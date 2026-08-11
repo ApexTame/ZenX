@@ -1,0 +1,45 @@
+#zenx-audio-compressor-root {
+  display: contents;
+
+  .zenx-audio-compressor-button {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    flex: none;
+    place-items: center;
+    padding: 0;
+    color: #fff;
+    background: transparent;
+    border: 0;
+    border-radius: var(--ZenX-border-radius);
+    cursor: pointer;
+    transition:
+      color 120ms ease,
+      transform 120ms ease;
+
+    &:hover,
+    &:focus-visible {
+      color: var(--ZenX-player-control-icon);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    &:active {
+      transform: scale(0.94);
+    }
+
+    &:disabled {
+      cursor: default;
+      opacity: 0.45;
+    }
+
+    &.active {
+      color: var(--zenx-kick-accent-color);
+    }
+
+    svg {
+      width: 20px;
+      height: 20px;
+    }
+  }
+}

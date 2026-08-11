@@ -1,0 +1,97 @@
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vite';
+import type { Plugin, UserConfig } from 'vite';
+import react, { reactCompilerPreset } from '@vitejs/plugin-react';
+import babel from '@rolldown/plugin-babel';
+import { createManifest } from './manifest.js';
+import type { BrowserTarget } from './manifest.js';
+
+function getBrowserTarget(mode: string): BrowserTarget {
+  return mode.startsWith('firefox') ? 'firefox' : 'chromium';
+}
+
+function createManifestPlugin(target: BrowserTarget): Plugin {
+  return {
+    name: 'zenx-manifest',
+    generateBundle(): void {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'manifest.json',
+        source: JSON.stringify(createManifest(target), null, 2),
+      });
+    },
+  };
+}
+
+function createModuleWatchPlugin(): Plugin {
+  const modulesDirectory = fileURLToPath(new URL('./src/modules', import.meta.url));
+
+  return {
+    name: 'zenx-watch-modules',
+    buildStart(): void {
+      this.addWatchFile(modulesDirectory);
+    },
+  };
+}
+
+function getEntryFileName(name: string): string {
+  if (name === 'main') return 'modules/main.js';
+  return `entry/${name}.js`;
+}
+
+function getOutputDirectory(target: BrowserTarget, development: boolean): string {
+  if (target === 'firefox') return 'dist/firefox-mv3';
+  return development ? 'dist/chrome-mv3-dev' : 'dist/chrome-mv3';
+}
+
+export default defineConfig(({ mode }): UserConfig => {
+  const target = getBrowserTarget(mode);
+  const development = mode.endsWith('-dev');
+
+  return {
+    base: './',
+    resolve: {
+      alias: {
+        '~': fileURLToPath(new URL('./src', import.meta.url)),
+      },
+    },
+    plugins: [
+      react(),
+      babel({ presets: [reactCompilerPreset()] }),
+      createModuleWatchPlugin(),
+      createManifestPlugin(target),
+    ],
+    build: {
+      outDir: getOutputDirectory(target, development),
+      emptyOutDir: true,
+      cssCodeSplit: false,
+      sourcemap: development,
+      rolldownOptions: {
+        input: {
+          background: fileURLToPath(new URL('./src/entry/Background.ts', import.meta.url)),
+          content: fileURLToPath(new URL('./src/entry/Content.ts', import.meta.url)),
+          main: fileURLToPath(new URL('./src/modules/main.ts', import.meta.url)),
+        },
+        output: {
+          entryFileNames: (chunk): string => getEntryFileName(chunk.name),
+          chunkFileNames: development ? 'chunks/[name].js' : 'chunks/[name]-[hash].js',
+          assetFileNames: 'assets/[name][extname]',
+          codeSplitting: {
+            groups: [
+              {
+                name: 'react',
+                test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/u,
+                priority: 20,
+              },
+              {
+                name: 'vendor',
+                test: /node_modules[\\/]/u,
+                priority: 10,
+              },
+            ],
+          },
+        },
+      },
+    },
+  };
+});

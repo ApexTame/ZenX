@@ -1,0 +1,53 @@
+.zenx-settings-header {
+  min-height: 48px;
+  flex: 0 0 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 17px;
+  border-bottom: 1px solid var(--ZenX-border-subtle);
+  cursor: grab;
+  touch-action: none;
+
+  .zenx-settings-header-logo {
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+
+    svg {
+      width: 30px;
+      height: 30px;
+    }
+  }
+
+  .zenx-settings-header-close {
+    width: 38px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    color: var(--ZenX-text-color-secondary);
+    background: transparent;
+    border: 0;
+    border-radius: var(--ZenX-border-radius-medium);
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      color: var(--ZenX-text-color-normal);
+      background: var(--ZenX-primary-hover);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--ZenX-primary);
+      outline-offset: 2px;
+    }
+
+    svg {
+      width: 23px;
+      height: 23px;
+      stroke-width: 2.35;
+    }
+  }
+}

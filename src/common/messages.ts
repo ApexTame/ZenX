@@ -1,0 +1,54 @@
+import type { ChatFeedItem } from '~/types/events';
+import type { TimestampFormat } from '~/store/timestamps';
+
+export function isChatAtBottom(scroller: HTMLElement, threshold = 32): boolean {
+  const remaining = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+  return remaining <= threshold;
+}
+
+export function getVisibleChatItems(items: ChatFeedItem[], pausedItems: ChatFeedItem[] | null): ChatFeedItem[] {
+  if (!pausedItems) return items;
+
+  const lastPausedItem = pausedItems.at(-1);
+  if (!lastPausedItem) return [];
+
+  const lastPausedKey = `${lastPausedItem.kind}-${lastPausedItem.id}`;
+  const lastPausedIndex = items.findIndex((item) => `${item.kind}-${item.id}` === lastPausedKey);
+  if (lastPausedIndex >= 0) return items.slice(0, lastPausedIndex + 1);
+
+  const currentIds = new Set(items.map((item) => `${item.kind}-${item.id}`));
+  return pausedItems.filter((item) => currentIds.has(`${item.kind}-${item.id}`));
+}
+
+export function getPendingChatCount(items: ChatFeedItem[], visibleItems: ChatFeedItem[]): number {
+  const visibleIds = new Set(visibleItems.map((item) => `${item.kind}-${item.id}`));
+  return items.filter((item) => !visibleIds.has(`${item.kind}-${item.id}`)).length;
+}
+
+export function formatModerationDuration(seconds: number): string {
+  if (seconds < 60) return `${Math.max(1, Math.round(seconds))} seconds`;
+  if (seconds < 3_600) return `${Math.round(seconds / 60)} minutes`;
+  if (seconds < 86_400) return `${Math.round(seconds / 3_600)} hours`;
+  return `${Math.round(seconds / 86_400)} days`;
+}
+
+export function formatChatTimestamp(value: string, format: TimestampFormat, replayStartedAt?: number): string {
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) return '';
+
+  if (replayStartedAt !== undefined) {
+    const elapsed = Math.max(0, Math.floor((timestamp - replayStartedAt) / 1_000));
+    const hours = Math.floor(elapsed / 3_600);
+    const minutes = Math.floor((elapsed % 3_600) / 60);
+    const seconds = elapsed % 60;
+    const clock = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    return hours ? `${hours}:${clock}` : clock;
+  }
+
+  const hour12 = format === 'system' ? undefined : format === '12-hour';
+  return new Date(timestamp).toLocaleTimeString([], {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12,
+  });
+}

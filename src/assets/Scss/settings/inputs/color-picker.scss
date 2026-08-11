@@ -1,0 +1,298 @@
+.zenx-color-picker {
+	width: 138px;
+	display: flex;
+	flex-direction: column;
+	justify-self: end;
+
+	&.disabled {
+		opacity: 0.5;
+	}
+}
+
+.zenx-color-picker-trigger {
+	height: 48px;
+	display: grid;
+	grid-template-columns: 26px minmax(0, 1fr) 14px;
+	align-items: center;
+	gap: 8px;
+	padding: 7px 8px;
+	color: var(--ZenX-text-color-normal);
+	background: var(--ZenX-input-background);
+	border: 1px solid var(--ZenX-input-border);
+	border-radius: var(--ZenX-border-radius-medium);
+	font-family: var(--ZenX-font-family);
+	text-align: left;
+	cursor: pointer;
+	transition:
+		background 120ms ease,
+		border-color 120ms ease;
+
+	&:hover:not(:disabled) {
+		background: var(--ZenX-primary-hover);
+		border-color: var(--ZenX-text-color-muted);
+	}
+
+	.zenx-color-picker.open & {
+		background: var(--ZenX-primary-hover);
+		border-color: var(--ZenX-primary);
+
+		.zenx-color-picker-indicator {
+			color: var(--ZenX-primary);
+			transform: rotate(180deg);
+		}
+	}
+
+	&:focus-visible {
+		border-color: var(--ZenX-primary);
+		outline: 1px solid var(--ZenX-primary);
+		outline-offset: 1px;
+	}
+}
+
+.zenx-transparency-grid {
+	background-color: var(--ZenX-checker-dark);
+	background-image:
+		linear-gradient(45deg, var(--ZenX-checker-light) 25%, transparent 25%),
+		linear-gradient(-45deg, var(--ZenX-checker-light) 25%, transparent 25%),
+		linear-gradient(45deg, transparent 75%, var(--ZenX-checker-light) 75%),
+		linear-gradient(-45deg, transparent 75%, var(--ZenX-checker-light) 75%);
+	background-position:
+		0 0,
+		0 4px,
+		4px -4px,
+		-4px 0;
+	background-size: 8px 8px;
+}
+
+.zenx-color-picker-preview,
+.zenx-color-picker-current {
+	position: relative;
+	overflow: hidden;
+	background-clip: padding-box;
+	border: 0;
+
+	> span {
+		position: absolute;
+		inset: -1px;
+		border-radius: inherit;
+	}
+}
+
+.zenx-color-picker-preview {
+	width: 26px;
+	height: 26px;
+	border-radius: 50%;
+}
+
+.zenx-color-picker-summary {
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+
+	> span:first-child {
+		font-size: 12px;
+		font-weight: 650;
+		line-height: 1;
+	}
+
+	> span:last-child {
+		color: var(--ZenX-text-color-muted);
+		font-size: 10px;
+		line-height: 1;
+		white-space: nowrap;
+	}
+}
+
+.zenx-color-picker-indicator {
+	width: 14px;
+	height: 14px;
+	color: var(--ZenX-text-color-muted);
+	stroke-width: 2;
+	transition:
+		color 120ms ease,
+		transform 120ms ease;
+}
+
+.zenx-color-picker-popover {
+	position: fixed;
+	z-index: 100001;
+	width: 288px;
+	padding: 12px;
+	color: var(--ZenX-text-color-normal);
+	background: var(--ZenX-background-elevated);
+	border: 1px solid var(--ZenX-border);
+	border-radius: 10px;
+	box-shadow: var(--ZenX-shadow-elevated);
+	transform-origin: top right;
+	animation: zenx-settings-popover-in 120ms ease-out;
+	contain: layout paint;
+
+	&.top {
+		transform-origin: bottom right;
+	}
+}
+
+.zenx-color-picker-popover-header {
+	display: grid;
+	grid-template-columns: 40px minmax(0, 1fr);
+	align-items: center;
+	gap: 10px;
+	margin-bottom: 10px;
+}
+
+.zenx-color-picker-current {
+	width: 40px;
+	height: 40px;
+	border-radius: 12px;
+}
+
+.zenx-color-picker-value {
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	color: var(--ZenX-text-color-muted);
+	font: 500 10px/1 var(--ZenX-font-family);
+}
+
+.zenx-color-picker-value-input {
+	min-height: 26px;
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	align-items: center;
+	padding: 0 8px;
+	color: var(--ZenX-text-color-muted);
+	background: var(--ZenX-input-background);
+	border: 1px solid var(--ZenX-input-border);
+	border-radius: var(--ZenX-border-radius-medium);
+	font-size: 12px;
+	font-weight: 650;
+
+	&:focus-within {
+		border-color: var(--ZenX-primary);
+		outline: 1px solid var(--ZenX-primary);
+	}
+
+	input {
+		min-width: 0;
+		padding: 0;
+		color: var(--ZenX-text-color-normal);
+		background: transparent;
+		border: 0;
+		outline: 0;
+		font: inherit;
+		text-transform: uppercase;
+	}
+}
+
+.zenx-color-picker-workspace {
+	height: 132px;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 18px;
+	gap: 8px;
+
+	&.alpha {
+		grid-template-columns: minmax(0, 1fr) 18px 18px;
+	}
+}
+
+.zenx-color-picker-saturation {
+	position: relative;
+	min-width: 0;
+	overflow: hidden;
+	background-image:
+		linear-gradient(to top, var(--ZenX-color-picker-dark), transparent),
+		linear-gradient(to right, var(--ZenX-color-picker-light), transparent);
+	border: 1px solid var(--ZenX-border);
+	border-radius: 8px;
+	cursor: crosshair;
+	touch-action: none;
+
+	&:focus-visible {
+		outline: 2px solid var(--ZenX-primary);
+		outline-offset: 2px;
+	}
+}
+
+.zenx-color-picker-cursor {
+	position: absolute;
+	width: 16px;
+	height: 16px;
+	border: 2px solid var(--ZenX-color-picker-light);
+	border-radius: 50%;
+	box-shadow: 0 0 0 1px var(--ZenX-background-shade-0);
+	pointer-events: none;
+	transform: translate(-50%, -50%);
+}
+
+.zenx-color-picker-rail {
+	position: relative;
+	min-width: 0;
+	overflow: hidden;
+	padding: 0;
+	background: transparent;
+	border: 1px solid var(--ZenX-border-subtle);
+	border-radius: 6px;
+	cursor: pointer;
+
+	&:focus-visible {
+		outline: 2px solid var(--ZenX-primary);
+		outline-offset: 2px;
+	}
+}
+
+.zenx-color-picker-rail-thumb {
+	position: absolute;
+	left: 50%;
+	z-index: 1;
+	width: 16px;
+	height: 6px;
+	background: var(--ZenX-color-picker-light);
+	border: 2px solid var(--ZenX-background-shade-0);
+	border-radius: 3px;
+	box-shadow: 0 0 0 1px var(--ZenX-border);
+	pointer-events: none;
+	transform: translate(-50%, -50%);
+}
+
+.zenx-color-picker-hue {
+	background: var(--ZenX-color-picker-spectrum);
+}
+
+.zenx-color-picker-alpha-color {
+	position: absolute;
+	inset: 0;
+}
+
+.zenx-color-picker-metrics {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-top: 9px;
+	color: var(--ZenX-text-color-muted);
+	font: 600 10px/1 var(--ZenX-font-family);
+
+	span {
+		display: inline-flex;
+		gap: 4px;
+	}
+
+	output {
+		min-width: 24px;
+		color: var(--ZenX-text-color-secondary);
+		font-variant-numeric: tabular-nums;
+		text-align: right;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.zenx-color-picker-popover {
+		animation: none;
+	}
+
+	.zenx-color-picker-indicator {
+		transition: none;
+	}
+}

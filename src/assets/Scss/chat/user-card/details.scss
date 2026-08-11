@@ -1,0 +1,26 @@
+.zenx-user-card {
+  .zenx-user-card-details {
+    display: grid;
+    flex: none;
+    gap: 3px;
+    padding: 7px 10px;
+
+    &:empty {
+      display: none;
+    }
+
+    > span {
+      display: flex;
+      min-height: 20px;
+      align-items: center;
+      gap: 7px;
+      color: var(--ZenX-text-color-normal);
+
+      svg {
+        width: 15px;
+        height: 15px;
+        flex: none;
+      }
+    }
+  }
+}

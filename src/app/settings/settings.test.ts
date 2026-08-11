@@ -1,0 +1,764 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { DefineModule, formatSliderValue } from '~/common/DefineModule';
+import type { ModuleDefinition } from '~/common/DefineModule';
+import type { ModerationController } from '~/composables/useModeration';
+import type { ChatMessage } from '~/types/chat';
+import { getTooltipPosition } from '~/common/tooltips';
+import { normalizeCurrentUser } from '~/lib/user';
+import { normalizeChannelSlug } from '~/common/channels';
+import { parseSettingsBackup } from '~/db/database';
+import { applyModuleEffect } from '~/common/ModuleRunner';
+import { keepHighestQualityVariant } from '~/common/quality';
+import { decideAdaptiveSpeed, formatAdaptiveSpeed, normalizeAdaptiveSpeedMode } from '~/common/adaptiveSpeed';
+import { Modules as KickModules } from '~/modules/kick/KickModules';
+import { Module as AutoMaxQuality } from '~/modules/auto-max-quality/autoMaxQualityModule';
+import { applyCompressorConfiguration } from '~/modules/audio-compressor/audioCompressor';
+import { normalizeKickAccentColor } from '~/modules/kick-accent-color/kickAccentColor';
+import { Module as PreventAutoQualityDrop } from '~/modules/prevent-auto-quality-drop/preventAutoQualityDropModule';
+import { Module as LocalTime } from '~/modules/local-time/localTimeModule';
+import { Module as ModerationSlider } from '~/modules/mod-slider/modSliderModule';
+import { Module as ModLogger } from '~/modules/mod-logger/modLoggerModule';
+import { Module as KeywordModerationRules } from '~/modules/keyword-moderation/keywordModerationModule';
+import { applyKeywordRuleAction } from '~/modules/keyword-moderation/keywordModeration';
+import { Modules as HiddenElementModules } from '~/modules/hideElements/hideElementsModule';
+import { Module as ChatLeftSide } from '~/modules/chat-left-side/chatLeftSideModule';
+import { moveChatToLeft } from '~/modules/chat-left-side/chatLeftSide';
+import { readLiveDelay } from '~/modules/adaptive-speed/adaptiveSpeed';
+import {
+  findKeywordRuleMatch,
+  getModerationLogCollections,
+  getModerationSliderAction,
+  normalizeKeywordText,
+  validateKeywordRule,
+} from '~/common/moderation';
+import { getChatPerformanceSettings } from '~/store/chatPerformance';
+import { normalizeTimestampFormat } from '~/store/timestamps';
+import {
+  Categorys,
+  createSettingsCategories,
+  findSettingsLocation,
+  getDefaultSelection,
+  getSubcategoryAnchorId,
+  isPrimarySubcategory,
+} from '~/app/settings/settings';
+
+const modules: Record<string, ModuleDefinition> = {
+  'test-chat': DefineModule('TOGGLE', {
+    path: [Categorys.Chat, 'Chat'],
+    label: 'Test Chat',
+    hint: 'Test module',
+    defaultValue: true,
+  }),
+};
+
+const categories = createSettingsCategories(modules);
+
+test('registers standalone modules in their declared settings categories', (): void => {
+  const categories = createSettingsCategories({ 'prevent-auto-quality-drop': PreventAutoQualityDrop });
+  const category = categories.find((item) => item.id === PreventAutoQualityDrop.path[0]);
+  const subcategory = category?.subcategories.find((item) => item.name === PreventAutoQualityDrop.path[1]);
+
+  assert.equal(subcategory?.modules[0]?.id, 'prevent-auto-quality-drop');
+
+  const video = createSettingsCategories({ 'local-time': LocalTime }).find((item) => item.id === Categorys.Video);
+  assert.equal(video?.subcategories[0]?.name, 'Video');
+  assert.equal(video?.subcategories[0]?.modules[0]?.id, 'local-time');
+
+  const quality = createSettingsCategories({ 'auto-max-quality': AutoMaxQuality }).find(
+    (item) => item.id === Categorys.Video,
+  );
+  assert.equal(quality?.subcategories[0]?.modules[0]?.id, 'auto-max-quality');
+});
+
+test('places moderation modules under the Chat moderation subcategory', (): void => {
+  const chat = createSettingsCategories({
+    'moderation-events': KickModules['moderation-events'],
+    'moderation-slider': ModerationSlider,
+    'mod-logger': ModLogger,
+    'keyword-moderation-rules': KeywordModerationRules,
+  }).find((category) => category.id === Categorys.Chat);
+
+  assert.equal(chat?.subcategories[0]?.name, 'Moderation');
+  assert.equal(chat?.subcategories[0]?.modules[0]?.id, 'moderation-events');
+  assert.equal(chat?.subcategories[0]?.modules[1]?.id, 'moderation-slider');
+  assert.equal(chat?.subcategories[0]?.modules[2]?.id, 'mod-logger');
+  assert.equal(chat?.subcategories[0]?.modules[3]?.id, 'keyword-moderation-rules');
+  assert.equal(KickModules['moderation-events']?.defaultValue, false);
+});
+
+test('routes matched keyword rules through permission-aware moderation actions', (): void => {
+  const calls: string[] = [];
+  const message: ChatMessage = {
+    id: 'message',
+    content: 'blocked phrase',
+    createdAt: '2026-08-11T12:00:00Z',
+    sender: { id: 10, username: 'Viewer', slug: 'viewer', identity: { color: '#fff', badges: [] } },
+    reply: null,
+  };
+  const moderation: ModerationController = {
+    access: { canModerate: true, broadcaster: true, userId: 1 },
+    canModerate: (): boolean => true,
+    isBusy: (): boolean => false,
+    ban: (): void => {
+      calls.push('ban');
+    },
+    delete: (): void => {
+      calls.push('delete');
+    },
+    timeout: (_message: ChatMessage, minutes = 10): void => {
+      calls.push(`timeout:${minutes}`);
+    },
+  };
+
+  assert.equal(
+    applyKeywordRuleAction(
+      moderation,
+      message,
+      {
+        ruleId: 'delete',
+        label: 'Phrase matched',
+        action: 'delete',
+        timeoutMinutes: 10,
+        channelSlugs: [],
+        crossChannelBan: false,
+      },
+      'apex',
+    ),
+    'applied',
+  );
+  assert.equal(
+    applyKeywordRuleAction(
+      moderation,
+      message,
+      {
+        ruleId: 'timeout',
+        label: 'Phrase matched',
+        action: 'timeout',
+        timeoutMinutes: 30,
+        channelSlugs: [],
+        crossChannelBan: false,
+      },
+      'apex',
+    ),
+    'applied',
+  );
+  assert.equal(
+    applyKeywordRuleAction(
+      moderation,
+      message,
+      {
+        ruleId: 'ban',
+        label: 'Phrase matched',
+        action: 'ban',
+        timeoutMinutes: 10,
+        channelSlugs: [],
+        crossChannelBan: false,
+      },
+      'apex',
+    ),
+    'applied',
+  );
+  assert.deepEqual(calls, ['delete', 'timeout:30', 'ban']);
+});
+
+test('maps moderation slider distance to safe actions and timeout durations', (): void => {
+  assert.deepEqual(getModerationSliderAction(0), { kind: 'none', label: '' });
+  assert.deepEqual(getModerationSliderAction(40), { kind: 'delete', label: 'Delete' });
+  assert.deepEqual(getModerationSliderAction(96), { kind: 'timeout', label: '1m Timeout', minutes: 1 });
+  assert.equal(getModerationSliderAction(200).kind, 'timeout');
+  assert.deepEqual(getModerationSliderAction(275), { kind: 'ban', label: 'Ban' });
+});
+
+test('collects moderation logger entries from the current chat feed', (): void => {
+  const message = {
+    kind: 'message' as const,
+    id: 'deleted-message',
+    message: {
+      id: 'deleted-message',
+      content: 'removed text',
+      createdAt: '2026-08-10T16:00:00Z',
+      sender: { id: 20, username: 'Viewer', slug: 'viewer', identity: { color: '#fff', badges: [] } },
+      reply: null,
+      moderationState: 'deleted' as const,
+    },
+  };
+  const timeout = {
+    kind: 'event' as const,
+    id: 'timeout-viewer',
+    event: { kind: 'timeout' as const, id: 'timeout-viewer', username: 'Viewer', moderator: 'Mod', duration: 600 },
+  };
+  const ban = {
+    kind: 'event' as const,
+    id: 'ban-viewer',
+    event: { kind: 'ban' as const, id: 'ban-viewer', username: 'Viewer', moderator: 'Mod' },
+  };
+
+  assert.deepEqual(getModerationLogCollections([message, timeout, ban]), {
+    deleted: [
+      {
+        id: 'deleted-message',
+        username: 'Viewer',
+        detail: 'removed text',
+        createdAt: '2026-08-10T16:00:00Z',
+      },
+    ],
+    timeouts: [{ id: 'timeout-viewer', username: 'Viewer', detail: 'Timed out for 10m by Mod' }],
+    bans: [{ id: 'ban-viewer', username: 'Viewer', detail: 'Permanently banned by Mod' }],
+  });
+});
+
+test('matches safe keyword moderation rules with normalized links and channel scopes', (): void => {
+  const sharedRule = {
+    id: 'shared-rule',
+    phrase: 'https://www.discord.gg/ViewBotFarm/',
+    matchMode: 'contains' as const,
+    action: 'ban' as const,
+    timeoutMinutes: 10,
+    scope: 'shared' as const,
+    channelSlug: 'channel-open-when-created',
+    enabled: true,
+    note: 'Known scam link',
+  };
+  const channelRule = {
+    ...sharedRule,
+    id: 'channel-rule',
+    phrase: '^free\\s+followers$',
+    matchMode: 'pattern' as const,
+    action: 'timeout' as const,
+    scope: 'channel' as const,
+    channelSlug: 'apex-tame',
+    note: '',
+  };
+
+  assert.equal(normalizeKeywordText('HTTPS://WWW.Example.com/'), 'example.com');
+  assert.equal(
+    findKeywordRuleMatch([{ ...sharedRule, action: 'delete' }], 'visit discord.gg/viewbotfarm now', 'another-channel'),
+    null,
+  );
+  assert.deepEqual(findKeywordRuleMatch([sharedRule], 'visit discord.gg/viewbotfarm now', 'another-channel'), {
+    ruleId: 'shared-rule',
+    label: 'Known scam link',
+    action: 'ban',
+    timeoutMinutes: 10,
+    channelSlugs: [],
+    crossChannelBan: true,
+  });
+  assert.equal(findKeywordRuleMatch([channelRule], 'FREE followers', 'another-channel'), null);
+  assert.equal(findKeywordRuleMatch([channelRule], 'FREE followers', 'APEX-TAME')?.action, 'timeout');
+  assert.equal(
+    findKeywordRuleMatch(
+      [{ ...channelRule, channelSlug: 'apex-tame, second-channel' }],
+      'FREE followers',
+      'second-channel',
+    )?.action,
+    'timeout',
+  );
+
+  const channelBan = findKeywordRuleMatch(
+    [{ ...sharedRule, scope: 'channel', channelSlug: 'apex-tame' }],
+    'discord.gg/viewbotfarm',
+    'apex-tame',
+  );
+  assert.equal(channelBan?.crossChannelBan, false);
+});
+
+test('rejects empty, short, invalid, and overly broad keyword rules', (): void => {
+  const rule = {
+    id: 'rule',
+    phrase: '',
+    matchMode: 'contains' as const,
+    action: 'delete' as const,
+    timeoutMinutes: 10,
+    scope: 'channel' as const,
+    channelSlug: 'apex-tame',
+    enabled: true,
+    note: '',
+  };
+
+  assert.match(validateKeywordRule(rule) ?? '', /Enter a phrase/u);
+  assert.match(validateKeywordRule({ ...rule, phrase: 'a' }) ?? '', /three characters/u);
+  assert.match(validateKeywordRule({ ...rule, phrase: '[', matchMode: 'pattern' }) ?? '', /valid advanced/u);
+  assert.match(validateKeywordRule({ ...rule, phrase: '.*', matchMode: 'pattern' }) ?? '', /empty messages/u);
+  assert.equal(validateKeywordRule({ ...rule, phrase: 'blocked phrase' }), null);
+});
+
+test('keeps only the highest stream quality in an IVS master playlist', (): void => {
+  const playlist = `#EXTM3U
+#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=640x360,FRAME-RATE=30
+360p.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1280x720,FRAME-RATE=60
+720p60.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=6000000,RESOLUTION=1920x1080,FRAME-RATE=60
+1080p60.m3u8
+`;
+  const result = keepHighestQualityVariant(playlist);
+
+  assert.match(result, /1080p60\.m3u8/u);
+  assert.doesNotMatch(result, /360p\.m3u8/u);
+  assert.doesNotMatch(result, /720p60\.m3u8/u);
+});
+
+test('applies every audio compressor setting to the Web Audio graph', (): void => {
+  const compressor = {
+    threshold: { value: 0 },
+    knee: { value: 0 },
+    ratio: { value: 0 },
+    attack: { value: 0 },
+    release: { value: 0 },
+  } as unknown as Pick<DynamicsCompressorNode, 'threshold' | 'knee' | 'ratio' | 'attack' | 'release'>;
+  const gain = { gain: { value: 0 } } as unknown as Pick<GainNode, 'gain'>;
+
+  applyCompressorConfiguration(compressor, gain, {
+    gain: 1.5,
+    threshold: -45,
+    knee: 30,
+    ratio: 10,
+    attack: 0.05,
+    release: 0.4,
+  });
+
+  assert.equal(gain.gain.value, 1.5);
+  assert.equal(compressor.threshold.value, -45);
+  assert.equal(compressor.knee.value, 30);
+  assert.equal(compressor.ratio.value, 10);
+  assert.equal(compressor.attack.value, 0.05);
+  assert.equal(compressor.release.value, 0.4);
+});
+
+test('normalizes adaptive speed modes and waits before catching up', (): void => {
+  assert.equal(normalizeAdaptiveSpeedMode('1.5x'), '1.5');
+  assert.equal(normalizeAdaptiveSpeedMode('invalid'), 'adaptive');
+  assert.equal(formatAdaptiveSpeed('0.75'), '0.75×');
+  assert.deepEqual(decideAdaptiveSpeed(2, 0), { delayedSamples: 1, playbackRate: 1 });
+  assert.deepEqual(decideAdaptiveSpeed(2, 1), { delayedSamples: 2, playbackRate: 2 });
+  assert.deepEqual(decideAdaptiveSpeed(0.5, 2), { delayedSamples: 0, playbackRate: 1 });
+});
+
+test('uses playable buffer instead of Kick live seekable sentinel values', (): void => {
+  const createRange = (start: number, end: number): TimeRanges =>
+    ({
+      length: 1,
+      start: (): number => start,
+      end: (): number => end,
+    }) as TimeRanges;
+  const video = {
+    buffered: createRange(250, 283),
+    currentTime: 281.8,
+    seekable: createRange(0, 1_073_741_824),
+  } as HTMLVideoElement;
+
+  assert.ok(Math.abs(readLiveDelay(video) - 1.2) < 0.001);
+  video.currentTime = 240;
+  assert.equal(readLiveDelay(video), 0);
+});
+
+test('normalizes Kick accent colors', (): void => {
+  assert.equal(normalizeKickAccentColor('#a1b2c3'), '#A1B2C3');
+  assert.equal(normalizeKickAccentColor('invalid'), '#53FC18');
+});
+
+test('groups alternate background controls under the Chat subcategory', (): void => {
+  const alternateCategories = createSettingsCategories(KickModules);
+  const chat = alternateCategories.find((category) => category.id === Categorys.Chat);
+  const alternateBackgroundColor = KickModules['alternate-background-color'];
+
+  assert.ok(alternateBackgroundColor);
+  assert.deepEqual(
+    chat?.subcategories.map((subcategory) => subcategory.name),
+    ['Chat', 'Performance', 'Moderation'],
+  );
+  assert.deepEqual(
+    chat?.subcategories[0]?.modules.map((module) => module.id),
+    [
+      'alternate-backgrounds',
+      'alternate-background-color',
+      'emote-size',
+      'emote-spacing',
+      'timestamp-format',
+      'emote-suggestions',
+      'badge-display',
+      'emote-tooltips',
+    ],
+  );
+  assert.equal(alternateBackgroundColor.defaultValue, '#0F0F0F');
+
+  const emoteSize = KickModules['emote-size'];
+  const emoteSpacing = KickModules['emote-spacing'];
+  const timestampFormat = KickModules['timestamp-format'];
+  assert.equal(emoteSize?.label, 'Emote Size');
+  assert.equal(emoteSize?.control === 'SLIDER' ? formatSliderValue(emoteSize.options, 1) : undefined, '1.0×');
+  assert.equal(emoteSpacing?.control === 'SLIDER' ? formatSliderValue(emoteSpacing.options, 2) : undefined, '2px');
+  assert.deepEqual(timestampFormat?.control === 'SELECT' ? timestampFormat.options.map((option) => option.value) : [], [
+    'system',
+    '12-hour',
+    '24-hour',
+  ]);
+});
+
+test('normalizes the persisted chat timestamp format', (): void => {
+  assert.equal(normalizeTimestampFormat('24-hour'), '24-hour');
+  assert.equal(normalizeTimestampFormat('12-hour'), '12-hour');
+  assert.equal(normalizeTimestampFormat('invalid'), 'system');
+});
+
+test('uses user-facing chat performance controls', (): void => {
+  const catchUp = KickModules['chat-catch-up'];
+  const messageDelay = KickModules['new-message-delay'];
+  const historySize = KickModules['chat-history-size'];
+
+  assert.ok(catchUp);
+  assert.ok(messageDelay);
+  assert.ok(historySize);
+  assert.equal(catchUp.label, 'Smooth Chat Catch-up');
+  assert.equal(messageDelay.label, 'New Message Delay');
+  assert.equal(historySize.label, 'Chat History Size');
+  assert.deepEqual(catchUp.path, [Categorys.Chat, 'Performance']);
+  assert.equal(catchUp.control, 'SLIDER');
+
+  const catchUpCleanup = applyModuleEffect(catchUp, 350);
+  const messageDelayCleanup = applyModuleEffect(messageDelay, 75);
+  const historySizeCleanup = applyModuleEffect(historySize, 300);
+  assert.equal(getChatPerformanceSettings().catchUpDuration, 350);
+  assert.equal(getChatPerformanceSettings().messageDelay, 75);
+  assert.equal(getChatPerformanceSettings().historyLimit, 300);
+  historySizeCleanup?.();
+  messageDelayCleanup?.();
+  catchUpCleanup?.();
+  assert.equal(getChatPerformanceSettings().catchUpDuration, 0);
+  assert.equal(getChatPerformanceSettings().messageDelay, 250);
+  assert.equal(getChatPerformanceSettings().historyLimit, 150);
+});
+
+test('applies alternate backgrounds through a persistent style rule', (): void => {
+  const module = KickModules['alternate-backgrounds'];
+  const appendedStyles: Array<{ textContent: string; removed: boolean }> = [];
+  const documentDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  const documentTarget = {
+    createElement: (): { textContent: string; removed: boolean; remove: () => void } => ({
+      textContent: '',
+      removed: false,
+      remove(): void {
+        this.removed = true;
+      },
+    }),
+    head: {
+      append: (style: { textContent: string; removed: boolean }): void => {
+        appendedStyles.push(style);
+      },
+    },
+  } as unknown as Document;
+
+  assert.ok(module);
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: documentTarget });
+
+  try {
+    const cleanup = applyModuleEffect(module, true);
+    assert.match(appendedStyles[0]?.textContent ?? '', /--ZenX-chat-alternate-background:/u);
+    cleanup?.();
+    assert.equal(appendedStyles[0]?.removed, true);
+  } finally {
+    if (documentDescriptor) Object.defineProperty(globalThis, 'document', documentDescriptor);
+    else Reflect.deleteProperty(globalThis, 'document');
+  }
+});
+
+test('applies emote sizing directly to the Kick body', (): void => {
+  const module = KickModules['emote-size'];
+  const properties = new Map<string, string>();
+  const documentDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  const style = {
+    getPropertyValue: (property: string): string => properties.get(property) ?? '',
+    setProperty: (property: string, value: string): void => {
+      properties.set(property, value);
+    },
+    removeProperty: (property: string): string => {
+      const value = properties.get(property) ?? '';
+      properties.delete(property);
+      return value;
+    },
+  } as CSSStyleDeclaration;
+  const documentTarget = { body: { style } } as unknown as Document;
+
+  assert.ok(module);
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: documentTarget });
+
+  try {
+    const cleanup = applyModuleEffect(module, 1.5);
+    assert.equal(properties.get('--ZenX-chat-emote-height'), '30px');
+    cleanup?.();
+    assert.equal(properties.has('--ZenX-chat-emote-height'), false);
+  } finally {
+    if (documentDescriptor) Object.defineProperty(globalThis, 'document', documentDescriptor);
+    else Reflect.deleteProperty(globalThis, 'document');
+  }
+});
+
+test('toggle modules activate only when enabled', (): void => {
+  let active = false;
+  const module = DefineModule('TOGGLE', {
+    path: [Categorys.General, 'General'],
+    label: 'Runtime test',
+    hint: 'Runtime test',
+    defaultValue: false,
+    effect: () => {
+      active = true;
+      return (): void => {
+        active = false;
+      };
+    },
+  });
+
+  assert.equal(applyModuleEffect(module, false), undefined);
+  assert.equal(active, false);
+  const cleanup = applyModuleEffect(module, true);
+  assert.equal(active, true);
+  cleanup?.();
+  assert.equal(active, false);
+});
+
+test('registers hidden element modules under General', (): void => {
+  for (const module of Object.values(HiddenElementModules)) {
+    assert.deepEqual(module.path, [Categorys.General, 'General']);
+    assert.equal(module.control, 'TOGGLE');
+    assert.equal(module.defaultValue, false);
+  }
+});
+
+test('hidden element effects add and clean up a focused style rule', (): void => {
+  const module = HiddenElementModules['hide-search-bar'];
+  const documentDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  let appendedStyle: { textContent: string; remove: () => void } | undefined;
+  let removed = false;
+  const documentTarget = {
+    createElement: (): { textContent: string; remove: () => void } => ({
+      textContent: '',
+      remove: (): void => {
+        removed = true;
+      },
+    }),
+    head: {
+      append: (style: { textContent: string; remove: () => void }): void => {
+        appendedStyle = style;
+      },
+    },
+  } as unknown as Document;
+
+  assert.ok(module);
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: documentTarget });
+
+  try {
+    const cleanup = applyModuleEffect(module, true);
+    assert.equal(appendedStyle?.textContent, 'nav form { display: none !important; }');
+    cleanup?.();
+    assert.equal(removed, true);
+  } finally {
+    if (documentDescriptor) Object.defineProperty(globalThis, 'document', documentDescriptor);
+    else Reflect.deleteProperty(globalThis, 'document');
+  }
+});
+
+test('registers left-side chat under the Chat subcategory', (): void => {
+  assert.deepEqual(ChatLeftSide.path, [Categorys.Chat, 'Chat']);
+  assert.equal(ChatLeftSide.control, 'TOGGLE');
+  assert.equal(ChatLeftSide.defaultValue, false);
+});
+
+test('moves desktop chat and sidebar with reversible layout rules', (): void => {
+  let css = '';
+  let removed = false;
+  const pageDocument = {
+    createElement: (): { textContent: string; remove: () => void } => ({
+      get textContent(): string {
+        return css;
+      },
+      set textContent(value: string) {
+        css = value;
+      },
+      remove: (): void => {
+        removed = true;
+      },
+    }),
+    head: { append: (): void => undefined },
+  } as unknown as Document;
+
+  const cleanup = moveChatToLeft(pageDocument);
+
+  assert.match(css, /#sidebar-wrapper/gu);
+  assert.match(css, /#channel-chatroom/gu);
+  assert.match(css, /min-width: 1024px/gu);
+  assert.match(css, /data-theatre='true'/gu);
+  assert.match(css, /div:has\(> main\)/gu);
+  assert.match(css, /aria-label='Loaded progress'/gu);
+  cleanup();
+  assert.equal(removed, true);
+});
+
+test('normalizes the signed-in Kick user for the settings sidebar', (): void => {
+  assert.deepEqual(
+    normalizeCurrentUser(
+      { data: { id: 42, username: 'Apex', slug: 'apex' } },
+      { profile_pic: 'https://kick.com/apex.png' },
+    ),
+    {
+      id: 42,
+      username: 'Apex',
+      slug: 'apex',
+      profileImageUrl: 'https://kick.com/apex.png',
+    },
+  );
+});
+
+test('reads nested Kick profile images', (): void => {
+  const user = normalizeCurrentUser(
+    { data: { id: 42, username: 'Apex', slug: 'apex' } },
+    { user: { profile_pic: 'https://kick.com/apex.png' } },
+  );
+
+  assert.equal(user?.profileImageUrl, 'https://kick.com/apex.png');
+});
+
+test('uses the public channel slug for the current user', (): void => {
+  const user = normalizeCurrentUser(
+    { data: { id: 42, username: 'Apex_Tame' } },
+    { slug: 'apex-tame', user: { profile_pic: 'https://kick.com/apex.png' } },
+  );
+
+  assert.equal(user?.slug, 'apex-tame');
+  assert.equal(user?.profileImageUrl, 'https://kick.com/apex.png');
+});
+
+test('normalizes channel names and Kick URLs for the moderated channel list', (): void => {
+  assert.equal(normalizeChannelSlug('Apex_Tame'), 'apex_tame');
+  assert.equal(normalizeChannelSlug('https://kick.com/Apex-Tame/videos'), 'apex-tame');
+  assert.equal(normalizeChannelSlug('@ChannelName'), 'channelname');
+});
+
+test('validates portable settings backups', (): void => {
+  assert.deepEqual(
+    parseSettingsBackup({
+      version: 1,
+      moduleSettings: { chat: true, scale: 1.25 },
+      favoriteEmotes: ['kick:wave'],
+    }),
+    {
+      version: 1,
+      moduleSettings: { chat: true, scale: 1.25 },
+      favoriteEmotes: ['kick:wave'],
+    },
+  );
+  assert.equal(parseSettingsBackup({ version: 2 }), null);
+});
+
+test('builds subcategories from module definitions', (): void => {
+  const chat = categories.find((category) => category.id === Categorys.Chat);
+
+  assert.deepEqual(chat?.subcategories, [
+    {
+      id: 'chat',
+      name: 'Chat',
+      modules: [
+        {
+          id: 'test-chat',
+          control: 'TOGGLE',
+          path: [Categorys.Chat, 'Chat'],
+          label: 'Test Chat',
+          hint: 'Test module',
+          defaultValue: true,
+        },
+      ],
+    },
+  ]);
+});
+
+test('lets each module define its own subcategory', (): void => {
+  const dynamicCategories = createSettingsCategories({
+    appearance: DefineModule('TOGGLE', {
+      path: [Categorys.Chat, 'Appearance'],
+      label: 'Appearance test',
+      hint: 'Test module-defined placement',
+      defaultValue: false,
+    }),
+  });
+  const chat = dynamicCategories.find((category) => category.id === Categorys.Chat);
+
+  assert.deepEqual(
+    chat?.subcategories.map((subcategory) => subcategory.name),
+    ['Appearance'],
+  );
+  assert.equal(chat?.subcategories[0]?.modules[0]?.id, 'appearance');
+});
+
+test('places the category-matching subcategory first without depending on registration order', (): void => {
+  const dynamicCategories = createSettingsCategories({
+    player: DefineModule('TOGGLE', {
+      path: [Categorys.Chat, 'Player'],
+      label: 'Player test',
+      hint: 'Secondary subcategory',
+      defaultValue: false,
+    }),
+    chat: DefineModule('TOGGLE', {
+      path: [Categorys.Chat, 'Chat'],
+      label: 'Chat test',
+      hint: 'Primary subcategory',
+      defaultValue: false,
+    }),
+  });
+  const chat = dynamicCategories.find((category) => category.id === Categorys.Chat);
+
+  assert.deepEqual(
+    chat?.subcategories.map((subcategory) => subcategory.name),
+    ['Chat', 'Player'],
+  );
+  assert.equal(isPrimarySubcategory('Video', 'video'), true);
+  assert.equal(isPrimarySubcategory('Chat', 'Player'), false);
+});
+
+test('creates stable anchors for scrolling between dynamic subcategories', (): void => {
+  assert.equal(getSubcategoryAnchorId(Categorys.Chat, 'player'), 'zenx-settings-3-player');
+});
+
+test('keeps Home as a standalone page while modules populate other categories', (): void => {
+  const home = categories.find((category) => category.id === Categorys.Home);
+
+  assert.deepEqual(home?.subcategories, []);
+});
+
+test('defaults to the first fixed category', (): void => {
+  assert.deepEqual(getDefaultSelection(categories), {
+    categoryId: Categorys.Home,
+    subcategoryId: null,
+  });
+});
+
+test('resolves one selected subcategory without relying on scrolling', (): void => {
+  const location = findSettingsLocation(categories, {
+    categoryId: Categorys.Chat,
+    subcategoryId: 'chat',
+  });
+
+  assert.equal(location.category.name, 'Chat');
+  assert.equal(location.subcategory?.name, 'Chat');
+});
+
+test('falls back to the first subcategory when a selection is stale', (): void => {
+  const location = findSettingsLocation(categories, {
+    categoryId: Categorys.Chat,
+    subcategoryId: 'removed-setting',
+  });
+
+  assert.equal(location.category.name, 'Chat');
+  assert.equal(location.subcategory?.name, 'Chat');
+});
+
+test('keeps reusable tooltips inside the viewport and aligned to their trigger', (): void => {
+  const position = getTooltipPosition(
+    { top: 4, right: 34, bottom: 24, left: 4, width: 30, height: 20 },
+    { top: 0, right: 100, bottom: 40, left: 0, width: 100, height: 40 },
+    'top',
+    320,
+    180,
+  );
+
+  assert.deepEqual(position, { top: 8, left: 8, arrowOffset: 11 });
+});

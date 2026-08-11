@@ -1,0 +1,156 @@
+.zenx-user-card {
+  .zenx-user-card-identity {
+    position: relative;
+    display: grid;
+    min-height: 80px;
+    flex: none;
+    grid-template-columns: 60px minmax(0, 1fr);
+    align-items: center;
+    gap: 11px;
+    padding: 10px 42px 10px 10px;
+    overflow: hidden;
+    border-bottom: 1px solid var(--ZenX-border);
+    background-position: center;
+    background-size: cover;
+    cursor: grab;
+    touch-action: none;
+
+    &::before {
+      position: absolute;
+      inset: 0;
+      background: color-mix(in srgb, var(--ZenX-background-shade-0) 62%, transparent);
+      content: '';
+      pointer-events: none;
+    }
+
+    &.banner::before {
+      background: rgb(0 0 0 / 30%);
+    }
+
+    .zenx-user-card-avatar,
+    .zenx-user-card-user,
+    .zenx-user-card-close {
+      position: relative;
+      z-index: 1;
+    }
+
+    .zenx-user-card-avatar {
+      display: grid;
+      width: 60px;
+      height: 60px;
+      place-items: center;
+      overflow: hidden;
+      border: 1px solid var(--ZenX-border);
+      border-radius: 50%;
+      background: var(--ZenX-background-shade-1);
+      font-size: 20px;
+      font-weight: 750;
+
+      img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+    }
+
+    .zenx-user-card-user {
+      min-width: 0;
+
+      > a {
+        display: flex;
+        width: fit-content;
+        max-width: 100%;
+        align-items: center;
+        gap: 5px;
+        overflow: hidden;
+        font-size: 14px;
+        font-weight: 800;
+        text-decoration: none;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+
+        svg {
+          width: 13px;
+          height: 13px;
+          flex: none;
+        }
+      }
+
+      .zenx-user-card-badges {
+        display: flex;
+        min-height: 18px;
+        align-items: center;
+        margin-top: 5px;
+
+        &:empty {
+          display: none;
+        }
+
+        .zenx-chat-user-badge-list {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 5px;
+
+          .zenx-chat-badge,
+          .zenx-chat-badge-image {
+            width: 18px;
+            height: 18px;
+          }
+
+          .zenx-chat-badge {
+            display: inline-flex;
+            flex: 0 0 18px;
+            align-items: center;
+            justify-content: center;
+          }
+
+          .zenx-chat-badge-image {
+            display: block;
+            object-fit: contain;
+          }
+
+          .zenx-chat-badge-text {
+            display: inline-flex;
+            width: 100%;
+            height: 100%;
+            align-items: center;
+            justify-content: center;
+            border-radius: 2px;
+            background: var(--ZenX-primary-hover);
+            color: var(--ZenX-text-color-secondary);
+            font-size: 10px;
+            font-weight: 700;
+          }
+        }
+      }
+    }
+
+    .zenx-user-card-close {
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      display: grid;
+      width: 28px;
+      height: 28px;
+      place-items: center;
+      padding: 0;
+      border: 0;
+      border-radius: 4px;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+
+      &:hover,
+      &:focus-visible {
+        background: var(--ZenX-primary-hover);
+        outline: 0;
+      }
+
+      svg {
+        width: 19px;
+        height: 19px;
+      }
+    }
+  }
+}

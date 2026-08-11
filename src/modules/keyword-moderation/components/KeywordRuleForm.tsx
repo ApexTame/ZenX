@@ -1,0 +1,130 @@
+import SelectBox from '~/app/settings/components/Inputs/SelectBox';
+import type { SelectOption } from '~/app/settings/components/Inputs/SelectBox';
+import Toggle from '~/app/settings/components/Inputs/Toggle';
+import type {
+  KeywordModerationRule,
+  KeywordRuleAction,
+  KeywordRuleMatchMode,
+  KeywordRuleScope,
+} from '~/types/moderation';
+
+const matchOptions: SelectOption<KeywordRuleMatchMode>[] = [
+  { label: 'Contains', value: 'contains' },
+  { label: 'Exact phrase', value: 'exact' },
+  { label: 'Advanced pattern', value: 'pattern' },
+];
+const actionOptions: SelectOption<KeywordRuleAction>[] = [
+  { label: 'Delete message', value: 'delete' },
+  { label: 'Timeout user', value: 'timeout' },
+  { label: 'Ban user', value: 'ban' },
+];
+const scopeOptions: SelectOption<KeywordRuleScope>[] = [
+  { label: 'All channels', value: 'shared' },
+  { label: 'Current channel', value: 'channel' },
+];
+const currentChannelScopeOptions = scopeOptions.filter((option) => option.value === 'channel');
+
+const matchDescriptions: Record<KeywordRuleMatchMode, string> = {
+  contains: 'Matches when the phrase appears anywhere in a message. Links and capitalization are normalized.',
+  exact: 'Matches only when the complete message is the same as the phrase.',
+  pattern: 'Uses a regular expression for advanced matching. Invalid or overly broad patterns are rejected.',
+};
+const currentChannelDescriptions: Record<KeywordRuleAction, string> = {
+  delete: "Deletes the user's message with the Matched Phrase in the Current Channel.",
+  timeout: 'Times out the user with the Matched Phrase in the Current Channel.',
+  ban: 'Bans the user with the Matched Phrase in the Current Channel.',
+};
+
+interface KeywordRuleFormProps {
+  draft: KeywordModerationRule;
+  status: string;
+  onCancel: () => void;
+  onSave: () => void;
+  onUpdate: <Key extends keyof KeywordModerationRule>(key: Key, value: KeywordModerationRule[Key]) => void;
+}
+
+export function KeywordRuleForm({
+  draft,
+  status,
+  onCancel,
+  onSave,
+  onUpdate,
+}: KeywordRuleFormProps): React.JSX.Element {
+  return (
+    <div className="zenx-keyword-form">
+      <label>
+        <span>Blocked phrase or pattern</span>
+        <input
+          value={draft.phrase}
+          placeholder="discord.gg/viewbotfarm"
+          onChange={(event) => onUpdate('phrase', event.target.value)}
+        />
+      </label>
+      <label>
+        <span>Optional note</span>
+        <input
+          value={draft.note}
+          placeholder="Known scam link"
+          onChange={(event) => onUpdate('note', event.target.value)}
+        />
+      </label>
+      <div className="zenx-keyword-form-row">
+        <label>
+          <span>Match</span>
+          <SelectBox
+            value={draft.matchMode}
+            options={matchOptions}
+            onChange={(value) => onUpdate('matchMode', value)}
+          />
+          <span className="zenx-keyword-description">{matchDescriptions[draft.matchMode]}</span>
+        </label>
+        <label>
+          <span>Action</span>
+          <SelectBox value={draft.action} options={actionOptions} onChange={(value) => onUpdate('action', value)} />
+        </label>
+        <label>
+          <span>Applies to</span>
+          <SelectBox
+            value={draft.scope}
+            options={draft.action === 'ban' ? scopeOptions : currentChannelScopeOptions}
+            onChange={(value) => onUpdate('scope', value)}
+          />
+          <span className="zenx-keyword-description">
+            {draft.scope === 'shared'
+              ? 'Bans the user with the Matched Phrase in All the Channels you Moderate. (need to add the channels you Moderate in Profile)'
+              : currentChannelDescriptions[draft.action]}
+          </span>
+        </label>
+      </div>
+      {draft.action === 'timeout' && (
+        <label>
+          <span>Timeout minutes</span>
+          <input
+            inputMode="numeric"
+            value={String(draft.timeoutMinutes)}
+            onChange={(event) => onUpdate('timeoutMinutes', Number(event.target.value.replace(/\D/gu, '')))}
+          />
+        </label>
+      )}
+      <div className="zenx-keyword-enabled">
+        <div>
+          <span className="zenx-keyword-enabled-title">Rule enabled</span>
+          <span>Disable the rule to prevent it from taking action.</span>
+        </div>
+        <Toggle
+          value={draft.enabled}
+          label="Rule enabled"
+          disabled={false}
+          onChange={(value) => onUpdate('enabled', value)}
+        />
+      </div>
+      {status && <div className="zenx-keyword-status">{status}</div>}
+      <div className="zenx-keyword-actions">
+        <button onClick={onCancel}>Cancel</button>
+        <button className="primary" onClick={onSave}>
+          Save rule
+        </button>
+      </div>
+    </div>
+  );
+}

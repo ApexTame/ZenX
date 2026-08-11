@@ -1,0 +1,85 @@
+.zenx-settings-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background: rgb(0 0 0 / 84%);
+  backdrop-filter: blur(5px);
+  pointer-events: auto;
+  animation: zenx-settings-layer-in 160ms ease-out;
+
+  &.closing {
+    animation: zenx-settings-layer-out 160ms ease-in forwards;
+
+    .zenx-settings-window {
+      animation: zenx-settings-window-out 160ms ease-in forwards;
+    }
+  }
+
+  .zenx-settings-window {
+    position: fixed;
+    width: min(920px, calc(100vw - 48px));
+    height: min(635px, calc(100vh - 48px));
+    min-height: 400px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    color: var(--ZenX-text-color-normal);
+    background: var(--ZenX-background);
+    border: 1px solid var(--ZenX-border);
+    border-radius: var(--ZenX-border-radius-large);
+    box-shadow: var(--ZenX-shadow-elevated);
+    user-select: none;
+    animation: zenx-settings-window-in 160ms ease-out;
+  }
+
+  .zenx-settings-body {
+    min-height: 0;
+    flex: 1;
+    display: grid;
+    grid-template-columns: 190px minmax(0, 1fr);
+  }
+}
+
+@keyframes zenx-settings-layer-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes zenx-settings-layer-out {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes zenx-settings-window-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes zenx-settings-window-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+}

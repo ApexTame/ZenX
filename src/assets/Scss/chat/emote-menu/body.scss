@@ -1,0 +1,20 @@
+.zenx-emote-menu-container {
+  .zenx-emote-menu {
+    .zenx-emote-menu-body {
+      min-height: 0;
+      overflow-y: auto;
+      scrollbar-color: var(--ZenX-border) transparent;
+      scrollbar-width: thin;
+
+      .zenx-emote-menu-empty {
+        padding: 52px 20px;
+        color: var(--ZenX-text-color-muted);
+        text-align: center;
+      }
+
+      .zenx-emote-set {
+        contain: layout style;
+      }
+    }
+  }
+}

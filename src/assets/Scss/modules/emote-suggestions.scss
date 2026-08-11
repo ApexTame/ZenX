@@ -1,0 +1,99 @@
+.zenx-emote-suggestions {
+  position: fixed;
+  z-index: 2147483190;
+  overflow: hidden;
+  border: 1px solid var(--ZenX-border);
+  border-radius: var(--ZenX-border-radius-large);
+  background: var(--ZenX-chat-input-background);
+  box-shadow: var(--ZenX-shadow-elevated);
+  color: var(--ZenX-text-color-normal);
+  font: 12px/1.25 var(--ZenX-font-family);
+  backdrop-filter: blur(1rem);
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  .zenx-emote-suggestions-title {
+    display: flex;
+    min-height: 32px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 9px;
+    border-bottom: 1px solid var(--ZenX-border);
+    color: var(--ZenX-text-color-muted);
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .zenx-emote-suggestions-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    padding: 6px;
+
+    button {
+      display: grid;
+      min-width: 0;
+      min-height: 62px;
+      grid-template: auto auto / 38px minmax(0, 1fr);
+      align-content: center;
+      align-items: center;
+      column-gap: 6px;
+      padding: 5px 6px;
+      overflow: hidden;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      background: transparent;
+      color: inherit;
+      text-align: left;
+      cursor: pointer;
+
+      &:hover,
+      &.active {
+        border-color: var(--ZenX-border);
+        background: var(--ZenX-background-shade-3);
+      }
+
+      &.active {
+        box-shadow: 0 0 0 1px var(--ZenX-primary) inset;
+      }
+
+      img {
+        width: 36px;
+        height: 36px;
+        grid-row: 1 / 3;
+        object-fit: contain;
+      }
+
+      span,
+      small {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      span {
+        align-self: end;
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 1.2;
+      }
+
+      small {
+        align-self: start;
+        color: var(--ZenX-text-color-muted);
+        font-size: 10px;
+        line-height: 1.2;
+
+        &.seventv {
+          color: var(--ZenX-provider-seventv);
+        }
+      }
+    }
+  }
+}

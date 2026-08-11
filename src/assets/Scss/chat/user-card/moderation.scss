@@ -1,0 +1,81 @@
+.zenx-user-card {
+  .zenx-user-card-moderation {
+    flex: none;
+    padding: 7px 8px;
+    border-top: 1px solid var(--ZenX-border);
+
+    > div {
+      display: grid;
+      width: 100%;
+      grid-template-columns: 29px minmax(0, 1fr) 29px;
+      gap: 5px;
+    }
+
+    .zenx-select-box {
+      width: 100%;
+      min-width: 0;
+      grid-column: 2;
+      grid-row: 1;
+
+      .zenx-select-box-trigger {
+        height: 29px;
+        min-height: 29px;
+        padding: 0 8px;
+      }
+    }
+
+    .zenx-user-card-mod-button {
+      position: relative;
+      display: grid;
+      width: 29px;
+      height: 29px;
+      place-items: center;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--ZenX-text-color-secondary);
+      cursor: pointer;
+
+      &:hover:not(:disabled),
+      &:focus-visible {
+        border-color: var(--ZenX-border);
+        background: var(--ZenX-primary-hover);
+        outline: 0;
+      }
+
+      &.ban {
+        grid-column: 1;
+        grid-row: 1;
+        color: #ff6b76;
+      }
+
+      &.unban {
+        grid-column: 1;
+        grid-row: 1;
+        color: #53fc18;
+      }
+
+      &.timeout {
+        grid-column: 3;
+        grid-row: 1;
+      }
+
+      &:disabled {
+        cursor: not-allowed;
+        opacity: 0.45;
+      }
+
+      svg {
+        width: 14px;
+        height: 14px;
+      }
+    }
+
+    .zenx-user-card-error {
+      display: block;
+      margin-top: 6px;
+      color: #ff6b76;
+    }
+  }
+}

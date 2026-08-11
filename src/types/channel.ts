@@ -1,0 +1,17 @@
+export interface KickChatroom {
+  id: number;
+  channel_id: number;
+  chat_mode: string;
+  slow_mode: boolean;
+  followers_mode: boolean;
+  subscribers_mode: boolean;
+  emotes_mode: boolean;
+  message_interval: number;
+}
+
+export interface KickChannel {
+  id: number;
+  user_id: number;
+  slug: string;
+  chatroom: KickChatroom;
+}

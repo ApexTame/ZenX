@@ -1,0 +1,37 @@
+@use "chat-tooltip";
+@use "kick-tooltip";
+
+.zenx-tooltip {
+  position: fixed;
+  z-index: 2147483647;
+  max-width: calc(100vw - 16px);
+  pointer-events: none;
+
+  .zenx-tooltip-content {
+    position: relative;
+    width: max-content;
+    max-width: 100%;
+    box-sizing: border-box;
+    user-select: none;
+    white-space: nowrap;
+
+    &::after {
+      content: "";
+      position: absolute;
+      width: 0;
+      height: 0;
+    }
+  }
+
+  &.top .zenx-tooltip-content::after,
+  &.bottom .zenx-tooltip-content::after {
+    left: var(--zenx-tooltip-arrow);
+    transform: translateX(-50%);
+  }
+
+  &.left .zenx-tooltip-content::after,
+  &.right .zenx-tooltip-content::after {
+    top: var(--zenx-tooltip-arrow);
+    transform: translateY(-50%);
+  }
+}

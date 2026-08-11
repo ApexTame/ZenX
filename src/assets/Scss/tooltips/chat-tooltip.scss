@@ -1,0 +1,14 @@
+.zenx-tooltip.chat {
+  --zenx-tooltip-surface: var(--ZenX-background-shade-2);
+  --zenx-tooltip-border: var(--ZenX-border);
+
+  .zenx-tooltip-content {
+    padding: 4px 9px;
+    color: var(--ZenX-text-color-secondary);
+    background: var(--zenx-tooltip-surface);
+    border: 1px solid var(--zenx-tooltip-border);
+    border-radius: 5px;
+    box-shadow: 0 4px 12px rgb(0 0 0 / 50%);
+    font: 600 10px/1.4 var(--ZenX-font-family);
+  }
+}

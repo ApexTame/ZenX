@@ -1,0 +1,26 @@
+import type { ChatMessage } from '~/types/chat';
+
+export interface PusherEnvelope {
+  event: string;
+  channel?: string;
+  data?: unknown;
+}
+
+export interface PusherEvent {
+  name: string;
+  data: unknown;
+}
+
+export type ChatEvent =
+  | { kind: 'sub'; id: string; username: string; months: number; message: string }
+  | { kind: 'gift'; id: string; username: string; count: number; total: number; recipients: string[] }
+  | { kind: 'host'; id: string; username: string; viewers: number }
+  | { kind: 'ban'; id: string; username: string; moderator: string }
+  | { kind: 'unban'; id: string; username: string; moderator: string }
+  | { kind: 'timeout'; id: string; username: string; moderator: string; duration: number }
+  | { kind: 'untimeout'; id: string; username: string; moderator: string }
+  | { kind: 'kicks'; id: string; username: string; giftName: string; amount: number; message: string }
+  | { kind: 'reward'; id: string; username: string; title: string; input: string; color: string };
+
+export type ChatFeedItem =
+  { kind: 'message'; id: string; message: ChatMessage } | { kind: 'event'; id: string; event: ChatEvent };

@@ -1,0 +1,112 @@
+import type { ModerationController } from '~/composables/useModeration';
+import type { ChatMessage as ChatMessageValue } from '~/types/chat';
+import type { EmoteMap } from '~/types/emotes';
+import type { UserCardRequest } from '~/types/userCard';
+import { ActionBar } from '~/app/chat/ActionBar/ActionBar';
+import { Badges } from '~/app/chat/badges/Badges';
+import { startReply } from '~/app/chat/reply/replySession';
+import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
+import { formatChatTimestamp } from '~/common/messages';
+import { useChatFeature } from '~/composables/useChatFeature';
+import { useTimestampSettings } from '~/composables/useTimestampSettings';
+import { ModerationSlider } from '~/modules/mod-slider/ModerationSlider';
+
+interface ChatMessageProps {
+  message: ChatMessageValue;
+  moderation: ModerationController;
+  emotes: EmoteMap;
+  replayStartedAt?: number;
+  onUserClick: (request: UserCardRequest) => void;
+}
+
+function getModerationLabel(state: ChatMessageValue['moderationState']): string | null {
+  if (state === 'deleted') return '(Deleted)';
+  if (state === 'banned') return '(Banned)';
+  if (state === 'timedout') return '(Timed out)';
+  return null;
+}
+
+export function ChatMessage({
+  message,
+  moderation,
+  emotes,
+  replayStartedAt,
+  onUserClick,
+}: ChatMessageProps): React.JSX.Element {
+  const color = message.sender.identity.color || '#ffffff';
+  const moderationState = moderation.access.canModerate ? message.moderationState : undefined;
+  const moderationLabel = getModerationLabel(moderationState);
+  const messageClassName = moderationState ? `zenx-user-message deleted ${moderationState}` : 'zenx-user-message';
+  const containerClassName = message.keywordMatch
+    ? 'zenx-chat-message-container keyword-match'
+    : 'zenx-chat-message-container';
+  const sliderEnabled = useChatFeature('moderationSlider');
+  const timestamps = useTimestampSettings();
+  const canUseSlider = sliderEnabled && moderation.canModerate(message);
+
+  const messageContent = (
+    <div className="zenx-chat-message-background" tabIndex={0}>
+      {message.keywordMatch && <span className="zenx-chat-keyword-label">Phrase matched</span>}
+      <span className={messageClassName}>
+        {message.reply && (
+          <span className="zenx-chat-message-reply">
+            Replying to <span className="zenx-chat-reply-username">{message.reply.username}</span>:{' '}
+            {message.reply.content}
+          </span>
+        )}
+        {timestamps.enabled && (
+          <span className="zenx-chat-message-timestamp">
+            {formatChatTimestamp(message.createdAt, timestamps.format, replayStartedAt)}
+          </span>
+        )}
+        <span className="zenx-chat-user">
+          <Badges sender={message.sender} />
+          <button
+            className="zenx-chat-user-username"
+            style={{ color }}
+            onPointerDown={(event) => {
+              if (event.button !== 0) return;
+              event.stopPropagation();
+              onUserClick({ sender: message.sender, x: event.clientX, y: event.clientY });
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' && event.key !== ' ') return;
+              const bounds = event.currentTarget.getBoundingClientRect();
+              onUserClick({ sender: message.sender, x: bounds.left, y: bounds.bottom });
+            }}
+          >
+            {message.sender.username}
+          </button>
+        </span>
+        <span className="zenx-chat-message-separator">: </span>
+        <span className="zenx-chat-message-body">
+          <MessageTokens content={message.content} emotes={emotes} />
+        </span>
+        {moderationLabel && (
+          <>
+            {' '}
+            <span className="zenx-chat-message-moderated">{moderationLabel}</span>
+          </>
+        )}
+        <ActionBar message={message} moderation={moderation} onReply={() => startReply(message)} />
+      </span>
+    </div>
+  );
+
+  return (
+    <div className={containerClassName}>
+      {canUseSlider ? (
+        <ModerationSlider
+          busy={moderation.isBusy(message.id)}
+          onBan={() => moderation.ban(message)}
+          onDelete={() => moderation.delete(message)}
+          onTimeout={(minutes) => moderation.timeout(message, minutes)}
+        >
+          {messageContent}
+        </ModerationSlider>
+      ) : (
+        messageContent
+      )}
+    </div>
+  );
+}

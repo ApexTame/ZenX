@@ -1,0 +1,162 @@
+import type { ChatEmote } from '~/types/emotes';
+import { getSevenTvSrcSet } from '~/common/emotes';
+import type { EditorNode, EditorNodeConstructor, EditorSelection, KickEditor, KickEditorElement } from '~/types/editor';
+
+const capturedSelections = new WeakMap<KickEditor, EditorSelection>();
+const patchedNodes = new WeakSet<object>();
+const sevenTvEmotes = new Map<string, ChatEmote>();
+const sevenTvNodeIds = new Map<string, number>();
+let nextSevenTvNodeId = -1;
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+}
+
+function getEditor(): KickEditor | null {
+  const input = document.querySelector<KickEditorElement>('#chat-input-wrapper [contenteditable]');
+  return input?.__lexicalEditor ?? null;
+}
+
+function getSelectionContext(selection: EditorSelection): { before: string; after: string } {
+  if (
+    selection.anchor.type !== 'text' ||
+    selection.anchor.key !== selection.focus.key ||
+    selection.anchor.offset !== selection.focus.offset
+  ) {
+    return { before: '', after: '' };
+  }
+
+  const text = selection.anchor.getNode?.().getTextContent() ?? '';
+  return {
+    before: text[selection.anchor.offset - 1] ?? '',
+    after: text[selection.anchor.offset] ?? '',
+  };
+}
+
+function insertWithSpacing(selection: EditorSelection, node: EditorNode): void {
+  const context = getSelectionContext(selection);
+  if (context.before && !/\s/u.test(context.before)) selection.insertText(' ');
+  selection.insertNodes([node]);
+  if (!context.after || !/\s/u.test(context.after)) selection.insertText(' ');
+}
+
+function getSevenTvNodeId(emoteId: string): number {
+  const existingId = sevenTvNodeIds.get(emoteId);
+  if (existingId !== undefined) return existingId;
+  const nodeId = nextSevenTvNodeId;
+  nextSevenTvNodeId -= 1;
+  sevenTvNodeIds.set(emoteId, nodeId);
+  return nodeId;
+}
+
+function createSevenTvImage(nativeElement: unknown, emote: ChatEmote): unknown {
+  const element = asRecord(nativeElement);
+  if (!element || !('$$typeof' in element)) return nativeElement;
+  const nativeProps = asRecord(element.props) ?? {};
+  const nativeStyle = asRecord(nativeProps.style) ?? {};
+
+  return {
+    ...element,
+    type: 'img',
+    ref: null,
+    props: {
+      src: emote.imageUrl,
+      srcSet: getSevenTvSrcSet(emote.imageUrl),
+      alt: emote.name,
+      title: emote.name,
+      draggable: false,
+      decoding: 'async',
+      ...(typeof nativeProps.className === 'string' ? { className: nativeProps.className } : {}),
+      style: {
+        ...nativeStyle,
+        display: 'inline-block',
+        width: '1.25rem',
+        height: '1.25rem',
+        objectFit: 'contain',
+      },
+    },
+  };
+}
+
+function patchSevenTvRenderer(EmoteNode: EditorNodeConstructor): boolean {
+  const prototype = EmoteNode.prototype;
+  if (patchedNodes.has(prototype)) return true;
+
+  const nativeDecorate = prototype.decorate;
+  const nativeGetTextContent = prototype.getTextContent;
+  if (typeof nativeDecorate !== 'function' || typeof nativeGetTextContent !== 'function') return false;
+
+  prototype.decorate = function decorate(...args: unknown[]): unknown {
+    const nativeElement = nativeDecorate.apply(this, args);
+    const emote = sevenTvEmotes.get(String(this.__emoteId));
+    return emote ? createSevenTvImage(nativeElement, emote) : nativeElement;
+  };
+  prototype.getTextContent = function getTextContent(): string {
+    return sevenTvEmotes.get(String(this.__emoteId))?.name ?? nativeGetTextContent.call(this);
+  };
+  patchedNodes.add(prototype);
+  return true;
+}
+
+function createEmoteNode(editor: KickEditor, emote: ChatEmote): EditorNode | null {
+  const EmoteNode = editor._nodes.get('custom-emote')?.klass;
+  if (!EmoteNode) return null;
+  if (emote.provider === 'kick') return new EmoteNode(Number(emote.id), emote.name);
+  if (!patchSevenTvRenderer(EmoteNode)) return null;
+
+  const nodeId = getSevenTvNodeId(emote.id);
+  sevenTvEmotes.set(String(nodeId), emote);
+  return new EmoteNode(nodeId, emote.name);
+}
+
+export function captureEditorSelection(): void {
+  const editor = getEditor();
+  if (!editor) return;
+
+  const capture = (): void => {
+    const selection = editor._editorState._selection;
+    if (selection) capturedSelections.set(editor, selection.clone?.() ?? selection);
+  };
+
+  if (editor._editorState._selection) capture();
+  else editor.focus(capture, { defaultSelection: 'rootEnd' });
+}
+
+export function insertEditorEmote(emote: ChatEmote, replaceBefore = 0): void {
+  const editor = getEditor();
+  if (!editor) return;
+
+  const insert = (): void => {
+    editor.update(() => {
+      const state = editor._pendingEditorState ?? editor._editorState;
+      const captured = capturedSelections.get(editor);
+      if (captured) state._selection = captured.clone?.() ?? captured;
+      const selection = state._selection;
+      if (!selection) return;
+
+      const textNode = selection.anchor.getNode?.();
+      if (
+        replaceBefore > 0 &&
+        textNode &&
+        selection.anchor.type === 'text' &&
+        selection.anchor.key === selection.focus.key &&
+        selection.anchor.offset === selection.focus.offset &&
+        selection.anchor.offset >= replaceBefore
+      ) {
+        selection.setTextNodeRange(
+          textNode,
+          selection.anchor.offset - replaceBefore,
+          textNode,
+          selection.anchor.offset,
+        );
+      }
+
+      const node = createEmoteNode(editor, emote);
+      if (node) insertWithSpacing(selection, node);
+      else selection.insertText(`${emote.name} `);
+    });
+  };
+
+  if (capturedSelections.has(editor) || editor._editorState._selection) insert();
+  else editor.focus(insert, { defaultSelection: 'rootEnd' });
+}

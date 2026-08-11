@@ -1,0 +1,65 @@
+.zenx-user-card {
+  position: fixed;
+  z-index: 2147483300;
+  display: flex;
+  width: min(372px, calc(100vw - 16px));
+  height: auto;
+  max-height: min(32rem, calc(100vh - 1rem));
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--ZenX-border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ZenX-background-shade-0) 78%, transparent);
+  box-shadow: var(--ZenX-shadow-elevated);
+  color: var(--ZenX-text-color-normal);
+  font-family: var(--ZenX-font-family);
+  font-size: 12px;
+  backdrop-filter: blur(16px);
+  animation: zenx-user-card-in 140ms ease-out;
+
+  &.dragging {
+    user-select: none;
+
+    .zenx-user-card-identity {
+      cursor: grabbing;
+    }
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  button,
+  select {
+    font: inherit;
+  }
+
+  .spin {
+    animation: zenx-user-card-spin 700ms linear infinite;
+  }
+}
+
+@keyframes zenx-user-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.99);
+  }
+}
+
+@keyframes zenx-user-card-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zenx-user-card {
+    animation: none;
+
+    .zenx-user-card-history-loader svg {
+      animation: none;
+    }
+  }
+}

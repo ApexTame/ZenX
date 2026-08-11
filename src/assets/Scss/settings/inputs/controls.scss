@@ -1,0 +1,98 @@
+.zenx-settings-subcategories {
+  .zenx-settings-subcategory-content {
+    h3 {
+      position: sticky;
+      top: 34px;
+      z-index: 1;
+      min-height: 34px;
+      display: flex;
+      align-items: center;
+      margin: 0;
+      padding: 0 12px;
+      color: var(--ZenX-text-color-normal);
+      background: var(--ZenX-background-elevated);
+      border-bottom: 1px solid var(--ZenX-border-subtle);
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.35;
+    }
+  }
+}
+
+.zenx-settings-options {
+  background: transparent;
+
+  .zenx-settings-option {
+    min-height: 58px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(160px, 280px);
+    align-items: center;
+    gap: 20px;
+    padding: 10px 12px;
+
+    &:hover,
+    &:focus-within {
+      background: var(--ZenX-background-highlight);
+    }
+
+    + .zenx-settings-option {
+      border-top: 1px solid var(--ZenX-border-subtle);
+    }
+  }
+
+  .zenx-settings-option-label {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+
+    .zenx-settings-option-title {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+
+      .zenx-settings-option-name {
+        color: var(--ZenX-text-color-normal);
+        font-size: 13px;
+        font-weight: 700;
+        line-height: 1.35;
+      }
+
+      .zenx-settings-option-reset {
+        width: 18px;
+        height: 18px;
+        display: grid;
+        flex: none;
+        place-items: center;
+        padding: 0;
+        color: var(--ZenX-primary);
+        background: transparent;
+        border: 0;
+        border-radius: var(--ZenX-border-radius);
+        cursor: pointer;
+
+        &:hover,
+        &:focus-visible {
+          background: var(--ZenX-primary-hover);
+        }
+
+        &:disabled {
+          cursor: default;
+          opacity: 0.45;
+        }
+
+        svg {
+          width: 14px;
+          height: 14px;
+          stroke-width: 2.4;
+        }
+      }
+    }
+
+    > span {
+      color: var(--ZenX-text-color-muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+  }
+}

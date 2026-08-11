@@ -1,0 +1,49 @@
+.zenx-toggle {
+  position: relative;
+  width: 42px;
+  height: 22px;
+  justify-self: end;
+  padding: 0;
+  background: var(--ZenX-input-background);
+  border: 1px solid var(--ZenX-input-border);
+  border-radius: 22px;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+
+  &:hover:not(:disabled) {
+    background: var(--ZenX-primary-hover);
+    border-color: var(--ZenX-border);
+  }
+
+  span {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    background: var(--ZenX-text-color-normal);
+    border-radius: 50%;
+    transition: transform 0.2s ease;
+  }
+
+  &.active {
+    background: var(--ZenX-primary);
+    border-color: var(--ZenX-primary);
+
+    &:hover:not(:disabled) {
+      background: var(--ZenX-primary);
+      border-color: var(--ZenX-primary);
+    }
+
+    span {
+      transform: translateX(20px);
+    }
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+}

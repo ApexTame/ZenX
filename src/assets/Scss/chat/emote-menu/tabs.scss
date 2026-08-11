@@ -1,0 +1,42 @@
+.zenx-emote-menu-container {
+  .zenx-emote-menu {
+    .zenx-emote-menu-tabs {
+      display: flex;
+      min-height: 39px;
+      gap: 5px;
+      padding: 0 10px 8px;
+      overflow-x: auto;
+      scrollbar-width: none;
+
+      &::-webkit-scrollbar {
+        display: none;
+      }
+
+      button {
+        min-width: max-content;
+        height: 30px;
+        flex: none;
+        padding: 0 11px;
+        border: 0;
+        border-radius: 7px;
+        background: var(--ZenX-background-shade-1);
+        color: var(--ZenX-text-color-secondary);
+        font-weight: 650;
+        white-space: nowrap;
+        cursor: pointer;
+
+        &:hover,
+        &:focus-visible {
+          background: var(--ZenX-background-shade-3);
+          color: var(--ZenX-text-color-normal);
+          outline: 0;
+        }
+
+        &.active {
+          background: var(--ZenX-primary);
+          color: var(--ZenX-text-color-normal);
+        }
+      }
+    }
+  }
+}

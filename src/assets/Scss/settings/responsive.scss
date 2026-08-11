@@ -1,0 +1,83 @@
+@media (max-width: 680px) {
+  .zenx-settings-layer {
+    .zenx-settings-window {
+      width: calc(100vw - 20px);
+      height: calc(100vh - 20px);
+      min-height: 0;
+    }
+
+    .zenx-settings-body {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .zenx-settings-sidebar {
+      padding: 8px 10px;
+      border-right: 0;
+      border-bottom: 1px solid var(--ZenX-border-subtle);
+
+      .zenx-settings-sidebar-search {
+        display: none;
+      }
+
+      .zenx-settings-sidebar-list {
+        flex-direction: row;
+        overflow-x: auto;
+      }
+
+      .zenx-settings-category {
+        flex: 1 0 auto;
+      }
+
+      .zenx-settings-category-button {
+        justify-content: center;
+      }
+
+      .zenx-settings-category-items,
+      .zenx-settings-category-arrow {
+        display: none;
+      }
+
+      .zenx-settings-user {
+        display: none;
+      }
+    }
+
+    .zenx-settings-content {
+      padding: 20px;
+    }
+
+    .zenx-settings-profile {
+      .zenx-settings-profile-actions {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+    }
+
+    .zenx-settings-options {
+      .zenx-settings-option {
+        grid-template-columns: minmax(0, 1fr);
+        align-items: flex-start;
+        gap: 10px;
+
+        .zenx-color-picker {
+          justify-self: start;
+        }
+
+      .zenx-select-box {
+        justify-self: start;
+      }
+
+      .zenx-slider {
+        justify-self: start;
+      }
+      }
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zenx-settings-layer .zenx-settings-window {
+    animation: none;
+  }
+}

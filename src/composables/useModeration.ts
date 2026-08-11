@@ -1,0 +1,147 @@
+import { useCallback, useEffect, useState } from 'react';
+import { banUser, deleteMessage, getModerationAccess, timeoutUser } from '~/lib/moderation';
+import { hideModeratedMessage, hideModeratedUser } from '~/db/database';
+import type { ChatMessage, ChatModerationState } from '~/types/chat';
+
+export interface ModerationController {
+  access: {
+    canModerate: boolean;
+    broadcaster: boolean;
+    userId: number | null;
+  };
+  canModerate: (message: ChatMessage) => boolean;
+  isBusy: (messageId: string) => boolean;
+  ban: (message: ChatMessage) => void;
+  delete: (message: ChatMessage) => void;
+  timeout: (message: ChatMessage, minutes?: number) => void;
+}
+
+interface ModerationState {
+  allowed: boolean;
+  broadcaster: boolean;
+  channelSlug: string | null;
+  currentUserId: number | null;
+  busyMessageIds: Set<string>;
+}
+
+const initialState: ModerationState = {
+  allowed: false,
+  broadcaster: false,
+  channelSlug: null,
+  currentUserId: null,
+  busyMessageIds: new Set(),
+};
+
+export function useModeration(
+  channelSlug: string,
+  chatroomId: number | null,
+  broadcasterId: number | null,
+  onModerated: (message: ChatMessage, state: ChatModerationState) => void,
+): ModerationController {
+  const [state, setState] = useState<ModerationState>(initialState);
+
+  useEffect(() => {
+    if (!channelSlug) return;
+
+    const controller = new AbortController();
+
+    void getModerationAccess(channelSlug, controller.signal)
+      .then((access) => {
+        if (controller.signal.aborted) return;
+        setState((current) => ({
+          ...current,
+          allowed: access.canModerate,
+          broadcaster: access.broadcaster,
+          channelSlug,
+          currentUserId: access.userId,
+        }));
+      })
+      .catch(() => undefined);
+
+    return (): void => controller.abort();
+  }, [channelSlug]);
+
+  const run = useCallback((messageId: string, action: () => Promise<void>, onSuccess?: () => void): void => {
+    setState((current) => ({
+      ...current,
+      busyMessageIds: new Set(current.busyMessageIds).add(messageId),
+    }));
+
+    void action()
+      .then(onSuccess)
+      .catch(() => undefined)
+      .finally(() => {
+        setState((current) => {
+          const busyMessageIds = new Set(current.busyMessageIds);
+          busyMessageIds.delete(messageId);
+          return { ...current, busyMessageIds };
+        });
+      });
+  }, []);
+
+  const canModerate = useCallback(
+    (message: ChatMessage): boolean =>
+      state.allowed &&
+      state.channelSlug === channelSlug &&
+      message.sender.id !== state.currentUserId &&
+      message.sender.id !== broadcasterId,
+    [broadcasterId, channelSlug, state.allowed, state.channelSlug, state.currentUserId],
+  );
+
+  const remove = useCallback(
+    (message: ChatMessage): void => {
+      if (!chatroomId) return;
+      run(
+        message.id,
+        () => deleteMessage(chatroomId, message.id),
+        () => {
+          onModerated(message, 'deleted');
+          void hideModeratedMessage(channelSlug, message.id);
+        },
+      );
+    },
+    [channelSlug, chatroomId, onModerated, run],
+  );
+
+  const timeout = useCallback(
+    (message: ChatMessage, minutes = 10): void => {
+      run(
+        message.id,
+        () => timeoutUser(channelSlug, message.sender.id, message.sender.username, minutes),
+        () => {
+          onModerated(message, 'timedout');
+          void hideModeratedUser(channelSlug, message.sender.username);
+        },
+      );
+    },
+    [channelSlug, onModerated, run],
+  );
+
+  const ban = useCallback(
+    (message: ChatMessage): void => {
+      run(
+        message.id,
+        () => banUser(channelSlug, message.sender.id, message.sender.username),
+        () => {
+          onModerated(message, 'banned');
+          void hideModeratedUser(channelSlug, message.sender.username);
+        },
+      );
+    },
+    [channelSlug, onModerated, run],
+  );
+
+  const isBusy = useCallback(
+    (messageId: string): boolean => state.busyMessageIds.has(messageId),
+    [state.busyMessageIds],
+  );
+
+  return {
+    access: { canModerate: state.allowed, broadcaster: state.broadcaster, userId: state.currentUserId },
+    canModerate,
+    isBusy,
+    ban,
+    delete: remove,
+    timeout,
+  };
+}

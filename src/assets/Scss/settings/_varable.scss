@@ -1,0 +1,84 @@
+:root {
+	--ZenX-primary: #ff3131;
+	--ZenX-kick: #53fc18;
+	--ZenX-background: #0a0a0a;
+	--ZenX-background-elevated: #0f0f0f;
+	--ZenX-background-highlight: #121212;
+	--ZenX-player-menu-background: rgb(0 0 0 / 95%);
+	--ZenX-player-menu-hover: rgb(255 255 255 / 10%);
+	--ZenX-background-shade-0: #09090a;
+	--ZenX-background-shade-1: #121214;
+	--ZenX-background-shade-2: #18181a;
+	--ZenX-background-shade-3: #202023;
+	--ZenX-provider-seventv: #9d7bff;
+	--ZenX-chat-input-background: #0b0b0c;
+	--ZenX-primary-hover: #141414;
+	--ZenX-border: rgb(255 255 255 / 12%);
+	--ZenX-border-subtle: rgb(255 255 255 / 6%);
+	--ZenX-input-background: #2320202e;
+	--ZenX-input-border: rgb(71 67 67 / 18%);
+	--ZenX-checker-light: #6f6f73;
+	--ZenX-checker-dark: #303033;
+	--ZenX-color-picker-light: #fff;
+	--ZenX-color-picker-dark: #000;
+	--ZenX-color-picker-spectrum: linear-gradient(to top, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+	--ZenX-chat-alternate-background-color: #0f0f0f;
+	--ZenX-chat-alternate-background: transparent;
+	--ZenX-chat-emote-height: 20px;
+	--ZenX-chat-emote-spacing: 2px;
+	--ZenX-favorite: #ffd02f;
+	--zenx-kick-accent-color: var(--ZenX-kick);
+	--ZenX-text-color-normal: #f0f0f0;
+	--ZenX-text-color-secondary: rgb(240 240 240 / 70%);
+	--ZenX-text-color-muted: rgb(240 240 240 / 50%);
+	--ZenX-text-color-disabled: rgb(240 240 240 / 38%);
+	--ZenX-player-control-icon: #fff;
+	--ZenX-font-family: "Inter", ui-sans-serif, system-ui, -apple-system, blinkmacsystemfont, "Segoe UI", sans-serif;
+	--ZenX-border-radius: 4px;
+	--ZenX-border-radius-medium: 5px;
+	--ZenX-border-radius-large: 6px;
+	--ZenX-shadow-elevated: 0 28px 90px rgb(0 0 0 / 72%), 0 0 0 1px rgb(0 0 0 / 35%);
+	--ZenX-player-menu-shadow: 0 10px 38px -10px rgb(22 23 24 / 35%), 0 10px 20px -15px rgb(22 23 24 / 20%);
+}
+
+@keyframes zenx-settings-popover-in {
+	from {
+		opacity: 0;
+		transform: translateY(-3px) scale(0.985);
+	}
+
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+
+#zenx-settings-root {
+	position: fixed;
+	inset: 0;
+	z-index: 99999;
+	margin: 0;
+	color: var(--ZenX-text-color-normal);
+	font-family: var(--ZenX-font-family);
+	font-size: 13px;
+	line-height: 1.4;
+	pointer-events: none;
+
+	*,
+	*::before,
+	*::after {
+		box-sizing: border-box;
+	}
+
+	button,
+	input {
+		font: inherit;
+	}
+}
+
+body {
+	font-family: var(--ZenX-font-family);
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+	text-rendering: optimizeLegibility;
+}

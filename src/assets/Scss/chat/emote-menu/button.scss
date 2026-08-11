@@ -1,0 +1,43 @@
+.zenx-emote-menu-button-root {
+  display: inline-flex;
+  flex: none;
+
+  .zenx-emote-menu-button {
+    display: grid;
+    width: 36px;
+    height: 36px;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--ZenX-text-color-normal);
+    cursor: pointer;
+
+    &:hover,
+    &[aria-expanded="true"] {
+      background: var(--ZenX-background-highlight);
+    }
+
+    &:active {
+      transform: scale(0.96);
+    }
+
+    svg {
+      width: 1.15rem;
+      height: 1.15rem;
+
+      path {
+        fill: currentColor;
+      }
+    }
+  }
+}
+
+#channel-chatroom .bg-surface-base:has(#chat-input-wrapper) {
+  background-color: var(--ZenX-chat-input-background) !important;
+}
+
+.bg-surface-base.rounded-t.break-all {
+  background-color: var(--ZenX-chat-input-background) !important;
+}

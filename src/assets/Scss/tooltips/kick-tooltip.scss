@@ -1,0 +1,42 @@
+.zenx-tooltip.kick {
+  --zenx-tooltip-surface: var(--ZenX-text-color-normal);
+  --zenx-tooltip-border: var(--zenx-tooltip-surface);
+
+  .zenx-tooltip-content {
+    padding: 5px 7px;
+    color: #080808;
+    background: var(--zenx-tooltip-surface);
+    border-radius: 6px;
+    font: 500 14px/20px var(--ZenX-font-family);
+  }
+}
+
+.zenx-tooltip {
+  &.top .zenx-tooltip-content::after {
+    top: 100%;
+    border-top: 5px solid var(--zenx-tooltip-surface);
+    border-right: 5px solid transparent;
+    border-left: 5px solid transparent;
+  }
+
+  &.bottom .zenx-tooltip-content::after {
+    bottom: 100%;
+    border-right: 5px solid transparent;
+    border-bottom: 5px solid var(--zenx-tooltip-surface);
+    border-left: 5px solid transparent;
+  }
+
+  &.left .zenx-tooltip-content::after {
+    left: 100%;
+    border-top: 5px solid transparent;
+    border-bottom: 5px solid transparent;
+    border-left: 5px solid var(--zenx-tooltip-surface);
+  }
+
+  &.right .zenx-tooltip-content::after {
+    right: 100%;
+    border-top: 5px solid transparent;
+    border-right: 5px solid var(--zenx-tooltip-surface);
+    border-bottom: 5px solid transparent;
+  }
+}

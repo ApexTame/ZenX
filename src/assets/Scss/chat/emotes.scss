@@ -1,0 +1,46 @@
+zenx-container {
+  .zenx-chat-emote {
+    display: inline-block;
+    width: auto;
+    height: var(--ZenX-chat-emote-height);
+    margin: 0 var(--ZenX-chat-emote-spacing);
+    object-fit: contain;
+    vertical-align: middle;
+  }
+
+  .zenx-chat-message-link {
+    color: inherit;
+    text-decoration: underline;
+
+    &:hover,
+    &:focus-visible {
+      color: #53fc18;
+    }
+  }
+
+  .zenx-chat-message-mention {
+    color: #53fc18;
+    font-weight: 700;
+  }
+}
+
+.zenx-emote-tooltip {
+  display: flex;
+  min-width: 120px;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  white-space: normal;
+
+  .zenx-emote-tooltip-preview {
+    max-width: 96px;
+    max-height: 96px;
+    object-fit: contain;
+  }
+
+  .zenx-emote-tooltip-name {
+    font-size: 13px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+}

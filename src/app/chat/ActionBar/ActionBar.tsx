@@ -1,0 +1,28 @@
+import type { ModerationController } from '~/composables/useModeration';
+import type { ChatMessage } from '~/types/chat';
+import { BanButton } from '~/app/chat/ActionBar/button/BanButton';
+import { CopyButton } from '~/app/chat/ActionBar/button/CopyButton';
+import { DeleteButton } from '~/app/chat/ActionBar/button/DeleteButton';
+import { ReplyButton } from '~/app/chat/ActionBar/button/ReplyButton';
+import { TimeoutButton } from '~/app/chat/ActionBar/button/TimeoutButton';
+
+interface ActionBarProps {
+  message: ChatMessage;
+  moderation: ModerationController;
+  onReply: () => void;
+}
+
+export function ActionBar({ message, moderation, onReply }: ActionBarProps): React.JSX.Element {
+  const canModerate = moderation.canModerate(message);
+  const busy = moderation.isBusy(message.id);
+
+  return (
+    <span className="zenx-chat-message-buttons">
+      {canModerate && <DeleteButton disabled={busy} onClick={() => moderation.delete(message)} />}
+      {canModerate && <TimeoutButton disabled={busy} onClick={() => moderation.timeout(message)} />}
+      {canModerate && <BanButton disabled={busy} onClick={() => moderation.ban(message)} />}
+      <CopyButton content={message.content} />
+      <ReplyButton onClick={onReply} />
+    </span>
+  );
+}

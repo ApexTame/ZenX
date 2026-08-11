@@ -1,0 +1,21 @@
+import { X } from 'lucide-react';
+import type { PointerEventHandler } from 'react';
+import ZenXIcon from '~/assets/Icons/global/ZenXIcon';
+
+interface SettingsHeaderProps {
+  onClose: () => void;
+  onPointerDown: PointerEventHandler<HTMLElement>;
+}
+
+export default function SettingsHeader({ onClose, onPointerDown }: SettingsHeaderProps): React.JSX.Element {
+  return (
+    <div className="zenx-settings-header" onPointerDown={onPointerDown}>
+      <span className="zenx-settings-header-logo">
+        <ZenXIcon />
+      </span>
+      <button className="zenx-settings-header-close" aria-label="Close ZenX settings" onClick={onClose}>
+        <X />
+      </button>
+    </div>
+  );
+}
