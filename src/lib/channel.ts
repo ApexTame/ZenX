@@ -1,9 +1,6 @@
 import type { KickChannel } from '~/types/channel';
 import type { SubscriberBadge } from '~/types/badges';
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
-}
+import { asRecord } from '~/common/objects';
 
 function isKickChannel(value: unknown): value is KickChannel {
   if (!value || typeof value !== 'object') return false;

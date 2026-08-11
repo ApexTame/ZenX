@@ -11,6 +11,7 @@ const emptyProfile: UserCardProfile = {
   subscribedAt: null,
   monthsSubscribed: null,
   isSubscribed: null,
+  isLive: false,
   banned: false,
 };
 

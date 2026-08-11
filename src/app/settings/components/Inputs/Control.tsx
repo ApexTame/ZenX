@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import XIcon from '~/assets/Icons/global/XIcon';
 import type { SettingsModule, SettingsSubcategory } from '~/app/settings/settings';
-import { getSubcategoryAnchorId, isPrimarySubcategory } from '~/app/settings/settings';
+import {
+  getSubcategoryActivationLine,
+  getSubcategoryAnchorId,
+  getVisibleSubcategoryId,
+  isPrimarySubcategory,
+} from '~/app/settings/settings';
 import ColorPicker from '~/app/settings/components/Inputs/ColorPicker';
 import SelectBox from '~/app/settings/components/Inputs/SelectBox';
 import Slider from '~/app/settings/components/Inputs/Slider';
@@ -111,11 +116,11 @@ function ModuleControl({ module, definitions }: ModuleControlProps): React.JSX.E
               title="Reset to default"
               onClick={resetValue}
             >
-              <X aria-hidden="true" />
+              <XIcon aria-hidden="true" />
             </button>
           )}
         </div>
-        <span>{module.hint}</span>
+        <span>{module.description}</span>
       </div>
 
       {module.control === 'TOGGLE' && (
@@ -185,7 +190,7 @@ function EditorControl({ module, onOpen }: EditorControlProps): React.JSX.Elemen
         <div className="zenx-settings-option-title">
           <span className="zenx-settings-option-name">{editorModule.label}</span>
         </div>
-        <span>{editorModule.hint}</span>
+        <span>{editorModule.description}</span>
       </div>
       <button className="zenx-settings-editor-button" onClick={() => onOpen(editorModule)}>
         {hasData ? 'Edit' : 'Add'}
@@ -203,6 +208,8 @@ export default function Control({
   onEditorOpen,
 }: ControlProps): React.JSX.Element {
   const contentRef = useRef<HTMLDivElement>(null);
+  const primarySubcategory =
+    subcategories.find((subcategory) => isPrimarySubcategory(categoryName, subcategory.name)) ?? subcategories[0];
 
   useEffect(() => {
     const scroller = contentRef.current?.closest<HTMLElement>('.zenx-settings-content');
@@ -210,38 +217,23 @@ export default function Control({
     if (!scroller) return;
 
     const updateVisibleSubcategory = (): void => {
-      const lastSubcategory = subcategories.at(-1);
-
-      if (
-        lastSubcategory &&
+      const atEnd =
         scroller.scrollHeight > scroller.clientHeight &&
-        scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1
-      ) {
-        onVisibleSubcategoryChange(categoryId, lastSubcategory.id);
-        return;
-      }
+        scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1;
 
       const scrollerBounds = scroller.getBoundingClientRect();
-      let visibleSubcategory = subcategories[0];
-      let largestVisibleArea = 0;
-
-      for (const subcategory of subcategories) {
+      const positions = subcategories.flatMap((subcategory) => {
         const element = document.getElementById(getSubcategoryAnchorId(categoryId, subcategory.id));
+        return element ? [{ id: subcategory.id, top: element.getBoundingClientRect().top }] : [];
+      });
+      const activationLine = getSubcategoryActivationLine(
+        scrollerBounds.top,
+        scroller.clientHeight,
+        scroller.scrollTop,
+      );
+      const visibleId = getVisibleSubcategoryId(positions, activationLine, atEnd);
 
-        if (!element) continue;
-
-        const bounds = element.getBoundingClientRect();
-        const visibleArea = Math.max(
-          0,
-          Math.min(bounds.bottom, scrollerBounds.bottom) - Math.max(bounds.top, scrollerBounds.top + 34),
-        );
-
-        if (visibleArea <= largestVisibleArea) continue;
-        largestVisibleArea = visibleArea;
-        visibleSubcategory = subcategory;
-      }
-
-      if (visibleSubcategory) onVisibleSubcategoryChange(categoryId, visibleSubcategory.id);
+      if (visibleId) onVisibleSubcategoryChange(categoryId, visibleId);
     };
 
     updateVisibleSubcategory();
@@ -257,7 +249,7 @@ export default function Control({
           className="zenx-settings-subcategory-content"
           key={subcategory.id}
         >
-          {!isPrimarySubcategory(categoryName, subcategory.name) && <h3>{subcategory.name}</h3>}
+          {subcategory.id !== primarySubcategory?.id && <h3>{subcategory.name}</h3>}
           <div className="zenx-settings-options">
             {subcategory.modules.map((module) =>
               module.control === 'EDITOR' ? (

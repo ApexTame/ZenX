@@ -1,4 +1,5 @@
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus } from 'lucide-react';
+import TrashIcon from '~/assets/Icons/global/TrashIcon';
 import { useEffect, useState } from 'react';
 import { normalizeChannelSlug } from '~/common/channels';
 import {
@@ -51,7 +52,7 @@ export function ModeratedChannels(): React.JSX.Element {
         setChannelInput('');
         setMessage(`${channelSlug} was added.`);
       })
-      .catch(() => setMessage(`ZenX could not verify moderator access for ${channelSlug}.`))
+      .catch(() => setMessage(`You don't have moderator access for ${channelSlug}.`))
       .finally(() => setChecking(false));
   };
 
@@ -81,7 +82,7 @@ export function ModeratedChannels(): React.JSX.Element {
             <div key={channel}>
               <span>{channel}</span>
               <button aria-label={`Remove ${channel}`} onClick={() => void deleteModeratedChannel(channel)}>
-                <Trash2 aria-hidden="true" />
+                <TrashIcon aria-hidden="true" />
               </button>
             </div>
           ))}

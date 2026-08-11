@@ -6,6 +6,10 @@ export function mergeUserCardMessages(...groups: UserCardMessage[][]): UserCardM
   return [...messages.values()].sort((first, second) => Date.parse(first.createdAt) - Date.parse(second.createdAt));
 }
 
+export function hasActiveUserModeration(messages: UserCardMessage[]): boolean {
+  return messages.some((message) => message.moderationState === 'banned' || message.moderationState === 'timedout');
+}
+
 export function formatUserCardDate(value: string): string {
   const dateParts = value.match(/^(\d{4})-(\d{2})-(\d{2})$/u);
   const date = dateParts

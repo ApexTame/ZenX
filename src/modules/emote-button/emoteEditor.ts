@@ -1,5 +1,6 @@
 import type { ChatEmote } from '~/types/emotes';
 import { getSevenTvSrcSet } from '~/common/emotes';
+import { asRecord } from '~/common/objects';
 import type { EditorNode, EditorNodeConstructor, EditorSelection, KickEditor, KickEditorElement } from '~/types/editor';
 
 const capturedSelections = new WeakMap<KickEditor, EditorSelection>();
@@ -8,8 +9,9 @@ const sevenTvEmotes = new Map<string, ChatEmote>();
 const sevenTvNodeIds = new Map<string, number>();
 let nextSevenTvNodeId = -1;
 
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+interface InsertEditorEmoteOptions {
+  replaceBefore?: number;
+  restoreCapturedSelection?: boolean;
 }
 
 function getEditor(): KickEditor | null {
@@ -122,15 +124,19 @@ export function captureEditorSelection(): void {
   else editor.focus(capture, { defaultSelection: 'rootEnd' });
 }
 
-export function insertEditorEmote(emote: ChatEmote, replaceBefore = 0): void {
+export function insertEditorEmote(emote: ChatEmote, options: InsertEditorEmoteOptions = {}): void {
   const editor = getEditor();
   if (!editor) return;
+  const replaceBefore = options.replaceBefore ?? 0;
 
   const insert = (): void => {
     editor.update(() => {
       const state = editor._pendingEditorState ?? editor._editorState;
-      const captured = capturedSelections.get(editor);
-      if (captured) state._selection = captured.clone?.() ?? captured;
+      const captured = options.restoreCapturedSelection ? capturedSelections.get(editor) : undefined;
+      if (captured) {
+        state._selection = captured.clone?.() ?? captured;
+        capturedSelections.delete(editor);
+      }
       const selection = state._selection;
       if (!selection) return;
 
@@ -157,6 +163,6 @@ export function insertEditorEmote(emote: ChatEmote, replaceBefore = 0): void {
     });
   };
 
-  if (capturedSelections.has(editor) || editor._editorState._selection) insert();
+  if ((options.restoreCapturedSelection && capturedSelections.has(editor)) || editor._editorState._selection) insert();
   else editor.focus(insert, { defaultSelection: 'rootEnd' });
 }

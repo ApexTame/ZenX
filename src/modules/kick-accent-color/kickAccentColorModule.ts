@@ -6,9 +6,9 @@ import { mountKickAccentLogo } from '~/modules/kick-accent-color/mountKickAccent
 export const ModuleId = 'kick-accent-color';
 
 export const Module = DefineModule('COLOR', {
-  path: [Categorys.General, 'Appearance'],
+  category: [Categorys.General, 'Appearance'],
   label: 'Kick Accent Color',
-  hint: "Replace Kick's green accent with your preferred color.",
+  description: "Replace Kick's green accent with your preferred color.",
   defaultValue: '#53FC18',
   effect: (color): (() => void) => {
     const removeAccent = applyKickAccentColor(document, color);

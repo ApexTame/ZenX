@@ -1,5 +1,6 @@
-import { ChevronDown, Lock, Star } from 'lucide-react';
+import { ChevronDown, Globe2, Lock, Star } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import KickIcon from '~/assets/Icons/global/KickIcon';
 import { getEmoteKey } from '~/common/emotes';
 import type { ChatEmote, EmoteSet as EmoteSetValue } from '~/types/emotes';
 
@@ -13,6 +14,20 @@ interface EmoteSetProps {
 }
 
 const emoteBatchSize = 96;
+
+function SetAvatar({ set }: { set: EmoteSetValue }): React.JSX.Element {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const emote = set.emotes[0];
+  const provider = emote?.provider ?? 'kick';
+
+  if (set.key === 'favorites') return <Star />;
+  if (emote?.scope === 'global' && provider === 'kick') return <KickIcon viewBox="0 0 22.2326 26" />;
+  if (emote?.scope === 'global') return <Globe2 />;
+  if (set.avatarUrl && failedUrl !== set.avatarUrl) {
+    return <img src={set.avatarUrl} alt="" loading="lazy" onError={() => setFailedUrl(set.avatarUrl ?? null)} />;
+  }
+  return <span>{set.name.slice(0, 1).toUpperCase()}</span>;
+}
 
 export function EmoteSet({
   set,
@@ -48,15 +63,7 @@ export function EmoteSet({
       <button className="zenx-emote-set-header" aria-expanded={!collapsed} onClick={onToggle}>
         <ChevronDown className={collapsed ? 'collapsed' : ''} />
         <span className={`zenx-emote-set-avatar ${set.key === 'favorites' ? 'favorite' : provider}`}>
-          {set.key === 'favorites' ? (
-            <Star />
-          ) : set.avatarUrl ? (
-            <img src={set.avatarUrl} alt="" loading="lazy" />
-          ) : provider === 'seventv' ? (
-            '7'
-          ) : (
-            'K'
-          )}
+          <SetAvatar set={set} />
         </span>
         <span className="zenx-emote-set-name">{set.name}</span>
         <span className="zenx-emote-set-count">{set.emotes.length}</span>

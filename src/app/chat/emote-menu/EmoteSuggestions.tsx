@@ -56,6 +56,16 @@ function getPosition(editor: HTMLElement): React.CSSProperties {
   return { left, width: right - left, bottom: window.innerHeight - inputBounds.top + 7 };
 }
 
+function removeNativeSuggestions(): void {
+  document.querySelector<HTMLElement>('#chat-emote-suggestion-panel')?.remove();
+  document.querySelectorAll<HTMLElement>('.bg-surface-base.rounded-t').forEach((surface) => {
+    if (surface.closest('#chat-command-suggestion-panel')) return;
+    const list = surface.querySelector<HTMLElement>(':scope > div > ul');
+    const empty = list?.textContent?.trim() === 'No emote results';
+    if (empty || list?.querySelector('img')) surface.remove();
+  });
+}
+
 export function EmoteSuggestions({ emotes, enabled }: EmoteSuggestionsProps): React.JSX.Element | null {
   const [editor, setEditor] = useState<HTMLElement | null>(null);
   const [query, setQuery] = useState<SuggestionQuery | null>(null);
@@ -117,10 +127,20 @@ export function EmoteSuggestions({ emotes, enabled }: EmoteSuggestionsProps): Re
     };
   }, [editor, refresh]);
 
+  const queryActive = enabled && query !== null;
+  useEffect(() => {
+    if (!queryActive) return;
+    const observer = new MutationObserver(removeNativeSuggestions);
+    observer.observe(document.body, { childList: true, subtree: true });
+    queueMicrotask(removeNativeSuggestions);
+
+    return (): void => observer.disconnect();
+  }, [queryActive]);
+
   const select = useCallback(
-    (emote: ChatEmote): void => {
+    (emote: ChatEmote, restoreCapturedSelection = false): void => {
       if (!query) return;
-      insertEditorEmote(emote, query.length);
+      insertEditorEmote(emote, { replaceBefore: query.length, restoreCapturedSelection });
       queryRef.current = null;
       setQuery(null);
     },
@@ -164,7 +184,7 @@ export function EmoteSuggestions({ emotes, enabled }: EmoteSuggestionsProps): Re
               event.preventDefault();
               captureEditorSelection();
             }}
-            onClick={() => select(emote)}
+            onClick={() => select(emote, true)}
           >
             <img src={emote.imageUrl} alt="" />
             <span className="zenx-emote-suggestion-name">{emote.name}</span>

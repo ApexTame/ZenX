@@ -1,5 +1,11 @@
 export type ChatFeature =
-  'emoteSuggestions' | 'allBadges' | 'emoteTooltipImages' | 'moderationEvents' | 'moderationSlider' | 'moderationLogs';
+  | 'emoteSuggestions'
+  | 'allBadges'
+  | 'emoteTooltipImages'
+  | 'moderationEvents'
+  | 'dragToModerate'
+  | 'moderationLogs'
+  | 'actionCommand';
 
 type FeatureListener = () => void;
 
@@ -8,8 +14,9 @@ const features: Record<ChatFeature, boolean> = {
   allBadges: false,
   emoteTooltipImages: false,
   moderationEvents: false,
-  moderationSlider: false,
+  dragToModerate: false,
   moderationLogs: false,
+  actionCommand: false,
 };
 
 const listeners: Record<ChatFeature, Set<FeatureListener>> = {
@@ -17,8 +24,9 @@ const listeners: Record<ChatFeature, Set<FeatureListener>> = {
   allBadges: new Set(),
   emoteTooltipImages: new Set(),
   moderationEvents: new Set(),
-  moderationSlider: new Set(),
+  dragToModerate: new Set(),
   moderationLogs: new Set(),
+  actionCommand: new Set(),
 };
 
 export function getChatFeature(feature: ChatFeature): boolean {

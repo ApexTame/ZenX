@@ -1,5 +1,6 @@
-import { Clock3, Gavel, Trash2, X } from 'lucide-react';
+import { Clock3, Gavel, Trash2 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import XIcon from '~/assets/Icons/global/XIcon';
 import type { ModerationLogCollections, ModerationLogEntry, ModerationLogTab } from '~/common/moderation';
 
 interface PanelPosition {
@@ -74,8 +75,8 @@ export function ModLogPanel({
             <Gavel />
             Moderation Logger
           </span>
-          <button aria-label="Close moderation logger" onClick={onClose} tabIndex={open ? 0 : -1}>
-            <X />
+          <button aria-label="moderation logger" onClick={onClose} tabIndex={open ? 0 : -1}>
+            <XIcon />
           </button>
         </div>
         <div className="zenx-mod-logs-tabs">

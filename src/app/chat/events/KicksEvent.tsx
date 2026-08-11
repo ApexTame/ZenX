@@ -12,8 +12,8 @@ export function KicksEvent({ event }: KicksEventProps): React.JSX.Element {
         <span className="kicks-message-icon">
           <KicksIcon width={18} height={18} />
         </span>
+        <span className="kicks-username">{event.username}</span>
         <div className="kicks-message-text">
-          <span className="kicks-username">{event.username}</span>
           <span className="kicks-message">
             Sent <span className="bold">{event.amount.toLocaleString('en-US')}</span> {event.giftName}.
           </span>

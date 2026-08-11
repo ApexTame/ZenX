@@ -1,4 +1,9 @@
-import { ChevronDown, ChevronRight, Home, MessageSquareText, MonitorPlay, Search, Settings2, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, Search } from 'lucide-react';
+import ChatIcon from '~/assets/Icons/global/ChatIcon';
+import GeneralIcon from '~/assets/Icons/global/GeneralIcon';
+import HomeIcon from '~/assets/Icons/global/HomeIcon';
+import VideoIcon from '~/assets/Icons/global/VideoIcon';
+import XIcon from '~/assets/Icons/global/XIcon';
 import { useState } from 'react';
 import type { SettingsCategory } from '~/app/settings/settings';
 import type { CurrentUser } from '~/types/user';
@@ -37,7 +42,8 @@ export default function SettingsSidebar({
           subcategory.name.toLocaleLowerCase().includes(search) ||
           subcategory.modules.some(
             (module) =>
-              module.label.toLocaleLowerCase().includes(search) || module.hint.toLocaleLowerCase().includes(search),
+              module.label.toLocaleLowerCase().includes(search) ||
+              module.description.toLocaleLowerCase().includes(search),
           ),
       ),
     }))
@@ -46,10 +52,10 @@ export default function SettingsSidebar({
     );
 
   const getIcon = (categoryId: number): React.JSX.Element => {
-    if (categoryId === 1) return <Home />;
-    if (categoryId === 2) return <Settings2 />;
-    if (categoryId === 3) return <MessageSquareText />;
-    return <MonitorPlay />;
+    if (categoryId === 1) return <HomeIcon />;
+    if (categoryId === 2) return <GeneralIcon />;
+    if (categoryId === 3) return <ChatIcon />;
+    return <VideoIcon />;
   };
 
   return (
@@ -58,13 +64,13 @@ export default function SettingsSidebar({
         <Search />
         <input
           value={query}
-          placeholder="Search..."
-          aria-label="Search settings"
+          placeholder="Search"
+          aria-label="settings"
           onChange={(event) => setQuery(event.target.value)}
         />
         {query && (
           <button aria-label="Clear settings search" onClick={() => setQuery('')}>
-            <X />
+            <XIcon />
           </button>
         )}
       </label>

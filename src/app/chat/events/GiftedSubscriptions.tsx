@@ -5,7 +5,28 @@ interface GiftedSubscriptionsProps {
   event: Extract<ChatEvent, { kind: 'gift' }>;
 }
 
-export function GiftedSubscriptions({ event }: GiftedSubscriptionsProps): React.JSX.Element {
+export function GiftedSubscriptions({ event }: GiftedSubscriptionsProps): React.JSX.Element | null {
+  const firstRecipient = event.recipients[0];
+  if (!firstRecipient) return null;
+
+  if (event.count <= 1) {
+    return (
+      <div className="zenx-sub-message-container">
+        <div className="sub-part">
+          <span className="sub-message-icon">
+            <Gift width={18} height={18} />
+          </span>
+          <div className="sub-message-text">
+            <span className="sub-username bold">{event.username}</span>
+            <span className="sub-message">
+              Gifted a Subscription to <span className="bold">{firstRecipient}</span>
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const firstGift = event.total === event.count;
 
   return (
@@ -16,16 +37,17 @@ export function GiftedSubscriptions({ event }: GiftedSubscriptionsProps): React.
             <Gift width={18} height={18} />
           </span>
           <div className="sub-message-text">
-            <span className="sub-username">{event.username}</span>
+            <span className="sub-username bold">{event.username}</span>
             <span className="sub-message">
-              Gifted <span className="bold">{event.count}</span>{' '}
-              {event.count === 1 ? 'subscription.' : 'subscriptions.'}
+              is gifting <span className="bold">{event.count}</span> Subscriptions.
             </span>
-            <span className="sub-message">
-              {firstGift
-                ? 'This is their first time gifting here.'
-                : `They have gifted ${event.total} subscriptions here.`}
-            </span>
+            {firstGift ? (
+              <span className="sub-message">it's their first time gifting in this channel.</span>
+            ) : (
+              <span className="sub-message">
+                They've gifted a total of <span className="bold">{event.total}</span> subscriptions in this channel.
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -35,10 +57,12 @@ export function GiftedSubscriptions({ event }: GiftedSubscriptionsProps): React.
             <span className="sub-message-icon">
               <Gift width={18} height={18} />
             </span>
-            <span className="sub-message">
-              <span className="sub-username">{event.username}</span> gifted a subscription to{' '}
-              <span className="bold">{recipient}</span>.
-            </span>
+            <div className="sub-message-text">
+              <span className="sub-username bold">{event.username}</span>
+              <span className="sub-message">
+                Gifted a Subscription to <span className="bold">{recipient}</span>
+              </span>
+            </div>
           </div>
         </div>
       ))}

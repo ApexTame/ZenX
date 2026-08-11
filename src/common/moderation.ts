@@ -1,37 +1,45 @@
 import type { ChatFeedItem } from '~/types/events';
 import type { KeywordModerationRule, KeywordRuleMatch } from '~/types/moderation';
 
-export const moderationSliderMaximum = 300;
+export const dragToModerateMaximum = 300;
 
-export type ModerationSliderAction =
+export type DragToModerateAction =
   | { kind: 'none'; label: '' }
   | { kind: 'delete'; label: 'Delete' }
   | { kind: 'timeout'; label: string; minutes: number }
-  | { kind: 'ban'; label: 'Ban' };
+  | { kind: 'ban'; label: 'Ban' }
+  | { kind: 'unban'; label: 'Unban' };
 
-const timeoutStart = 96;
-const timeoutEnd = 260;
-const maximumTimeoutMinutes = 7 * 24 * 60;
+export const dragToModerateOptions: DragToModerateAction[] = [
+  { kind: 'delete', label: 'Delete' },
+  { kind: 'timeout', label: '1m', minutes: 1 },
+  { kind: 'timeout', label: '5m', minutes: 5 },
+  { kind: 'timeout', label: '10m', minutes: 10 },
+  { kind: 'timeout', label: '1h', minutes: 60 },
+  { kind: 'timeout', label: '12h', minutes: 720 },
+  { kind: 'timeout', label: '24h', minutes: 1_440 },
+  { kind: 'ban', label: 'Ban' },
+];
+
+const dragDeadzone = 8;
 
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.min(maximum, Math.max(minimum, value));
 }
 
-export function getModerationSliderAction(position: number): ModerationSliderAction {
-  const distance = clamp(position, 0, moderationSliderMaximum);
-  if (distance < 40) return { kind: 'none', label: '' };
-  if (distance < timeoutStart) return { kind: 'delete', label: 'Delete' };
-  if (distance >= 275) return { kind: 'ban', label: 'Ban' };
-
-  const progress = clamp((distance - timeoutStart) / (timeoutEnd - timeoutStart), 0, 1);
-  const minutes = Math.round(Math.pow(maximumTimeoutMinutes, progress));
-  return { kind: 'timeout', label: formatTimeoutMinutes(minutes), minutes };
+export function getDragToModerateOptions(banned: boolean): DragToModerateAction[] {
+  if (!banned) return dragToModerateOptions;
+  return dragToModerateOptions.map((option) => (option.kind === 'ban' ? { kind: 'unban', label: 'Unban' } : option));
 }
 
-function formatTimeoutMinutes(minutes: number): string {
-  if (minutes < 60) return `${minutes}m Timeout`;
-  if (minutes < 1_440) return `${Math.round(minutes / 60)}h Timeout`;
-  return `${Math.round(minutes / 1_440)}d Timeout`;
+export function getDragToModerateAction(position: number, banned = false): DragToModerateAction {
+  const distance = clamp(position, 0, dragToModerateMaximum);
+  if (distance < dragDeadzone) return { kind: 'none', label: '' };
+
+  const options = getDragToModerateOptions(banned);
+  const optionWidth = dragToModerateMaximum / options.length;
+  const optionIndex = Math.min(options.length - 1, Math.floor(distance / optionWidth));
+  return options[optionIndex] ?? { kind: 'none', label: '' };
 }
 
 export type ModerationLogTab = 'deleted' | 'timeouts' | 'bans';
@@ -122,7 +130,7 @@ export function validateKeywordRule(rule: KeywordModerationRule): string | null 
   return null;
 }
 
-export function getKeywordRuleChannels(rule: KeywordModerationRule): string[] {
+function getKeywordRuleChannels(rule: KeywordModerationRule): string[] {
   return [
     ...new Set(
       rule.channelSlug

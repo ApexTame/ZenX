@@ -1,5 +1,7 @@
-import type { ChatFeedItem } from '~/types/events';
+import type { ChatEvent, ChatFeedItem } from '~/types/events';
 import type { TimestampFormat } from '~/store/timestamps';
+
+type ModerationEventValue = Extract<ChatEvent, { kind: 'ban' | 'unban' | 'timeout' | 'untimeout' }>;
 
 export function isChatAtBottom(scroller: HTMLElement, threshold = 32): boolean {
   const remaining = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
@@ -30,6 +32,13 @@ export function formatModerationDuration(seconds: number): string {
   if (seconds < 3_600) return `${Math.round(seconds / 60)} minutes`;
   if (seconds < 86_400) return `${Math.round(seconds / 3_600)} hours`;
   return `${Math.round(seconds / 86_400)} days`;
+}
+
+export function formatModerationEvent(event: ModerationEventValue): string {
+  if (event.kind === 'ban') return `${event.moderator} banned ${event.username}.`;
+  if (event.kind === 'unban') return `${event.moderator} unbanned ${event.username}.`;
+  if (event.kind === 'untimeout') return `${event.moderator} removed ${event.username}'s timeout.`;
+  return `${event.moderator} timed out ${event.username} for ${formatModerationDuration(event.duration)}.`;
 }
 
 export function formatChatTimestamp(value: string, format: TimestampFormat, replayStartedAt?: number): string {

@@ -23,9 +23,9 @@ test('restores loaded module settings from the database snapshot', async (): Pro
 
   const stop = startModules({
     'startup-module': DefineModule('TOGGLE', {
-      path: [Categorys.General, 'General'],
+      category: [Categorys.General, 'General'],
       label: 'Startup module',
-      hint: 'Startup module',
+      description: 'Startup module',
       defaultValue: false,
       effect: (): void => {
         active = true;

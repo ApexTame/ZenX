@@ -7,6 +7,31 @@
 	&.disabled {
 		opacity: 0.5;
 	}
+
+	&.compact {
+		width: 24px;
+
+		.zenx-color-picker-trigger {
+			width: 24px;
+			height: 24px;
+			display: flex;
+			padding: 2px;
+			background: transparent;
+			border: 0;
+			border-radius: 50%;
+
+			&:hover:not(:disabled),
+			&:focus-visible {
+				background: var(--ZenX-primary-hover);
+				outline: 1px solid var(--ZenX-border);
+			}
+		}
+
+		.zenx-color-picker-preview {
+			width: 20px;
+			height: 20px;
+		}
+	}
 }
 
 .zenx-color-picker-trigger {
@@ -108,7 +133,6 @@
 	width: 14px;
 	height: 14px;
 	color: var(--ZenX-text-color-muted);
-	stroke-width: 2;
 	transition:
 		color 120ms ease,
 		transform 120ms ease;

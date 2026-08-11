@@ -1,5 +1,5 @@
-import { X } from 'lucide-react';
 import type { PointerEventHandler } from 'react';
+import XIcon from '~/assets/Icons/global/XIcon';
 import ZenXIcon from '~/assets/Icons/global/ZenXIcon';
 
 interface SettingsHeaderProps {
@@ -13,8 +13,8 @@ export default function SettingsHeader({ onClose, onPointerDown }: SettingsHeade
       <span className="zenx-settings-header-logo">
         <ZenXIcon />
       </span>
-      <button className="zenx-settings-header-close" aria-label="Close ZenX settings" onClick={onClose}>
-        <X />
+      <button className="zenx-settings-header-close" aria-label="ZenX settings" onClick={onClose}>
+        <XIcon />
       </button>
     </div>
   );

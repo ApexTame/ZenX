@@ -2,8 +2,10 @@ import type { ModerationController } from '~/composables/useModeration';
 import type { ChatEvent, ChatFeedItem } from '~/types/events';
 import type { EmoteMap } from '~/types/emotes';
 import type { UserCardRequest } from '~/types/userCard';
+import type { HighlightUsersSettings } from '~/types/highlight';
+import { CelebrationEvent } from '~/app/chat/events/Celebration';
 import { GiftedSubscriptions } from '~/app/chat/events/GiftedSubscriptions';
-import { HostEvent } from '~/app/chat/events/HostEvent';
+import { RaidEvent } from '~/app/chat/events/RaidEvent';
 import { KicksEvent } from '~/app/chat/events/KicksEvent';
 import { ModerationEvent } from '~/app/chat/events/ModerationEvent';
 import { RewardEvent } from '~/app/chat/events/RewardEvent';
@@ -17,13 +19,18 @@ interface ChatListProps {
   moderation: ModerationController;
   emotes: EmoteMap;
   replayStartedAt?: number;
+  highlightSettings: HighlightUsersSettings | null;
+  currentUsername: string | null;
+  zenxAccentColor: string;
+  firstLiveMessageId: string | null;
   onUserClick: (request: UserCardRequest) => void;
 }
 
-function renderEvent(event: ChatEvent): React.JSX.Element {
+function renderEvent(event: ChatEvent, emotes: EmoteMap): React.JSX.Element {
   if (event.kind === 'sub') return <Subscription event={event} />;
+  if (event.kind === 'celebration') return <CelebrationEvent event={event} emotes={emotes} />;
   if (event.kind === 'gift') return <GiftedSubscriptions event={event} />;
-  if (event.kind === 'host') return <HostEvent event={event} />;
+  if (event.kind === 'raid') return <RaidEvent event={event} />;
   if (event.kind === 'kicks') return <KicksEvent event={event} />;
   if (event.kind === 'reward') return <RewardEvent event={event} />;
   return <ModerationEvent event={event} />;
@@ -34,6 +41,10 @@ export function ChatList({
   moderation,
   emotes,
   replayStartedAt,
+  highlightSettings,
+  currentUsername,
+  zenxAccentColor,
+  firstLiveMessageId,
   onUserClick,
 }: ChatListProps): React.JSX.Element {
   const viewerModerationEvents = useChatFeature('moderationEvents');
@@ -47,16 +58,24 @@ export function ChatList({
     <main className="zenx-chat-list">
       {visibleItems.map((item) => (
         <div key={`${item.kind}-${item.id}`} className="zenx-message">
+          {item.kind === 'message' && item.id === firstLiveMessageId && (
+            <div className="zenx-new-messages">
+              <span>New messages</span>
+            </div>
+          )}
           {item.kind === 'message' ? (
             <ChatMessage
               message={item.message}
               moderation={moderation}
               emotes={emotes}
               replayStartedAt={replayStartedAt}
+              highlightSettings={highlightSettings}
+              currentUsername={currentUsername}
+              zenxAccentColor={zenxAccentColor}
               onUserClick={onUserClick}
             />
           ) : (
-            renderEvent(item.event)
+            renderEvent(item.event, emotes)
           )}
         </div>
       ))}

@@ -6,7 +6,10 @@ import {
   getBadgeLookupKeys,
   getDisplayedImageBadges,
   getImageBadgeKeys,
+  getImageBadgeTooltip,
+  getLevelBadgeCount,
   getSubscriberBadgeImage,
+  getTextBadgeTooltip,
   isSubscriberLevelBadge,
 } from '~/common/badges';
 import type { BadgeComponentProps, SubscriberBadge } from '~/types/badges';
@@ -54,6 +57,7 @@ export function Badges({ sender, includeSprites = true }: BadgesProps): React.JS
       !getBadgeLookupKeys(badge).some((key) => imageBadgeKeys.has(key)) ||
       (getBadgeLookupKeys(badge).includes('subscriber') && imageBadges.some(isSubscriberLevelBadge)),
   );
+  const level = getLevelBadgeCount(sender.identity.badges ?? []);
 
   if (!imageBadges.length && !textBadges.length) return null;
 
@@ -68,7 +72,11 @@ export function Badges({ sender, includeSprites = true }: BadgesProps): React.JS
         const Badge = badgeKey ? badgeComponents[badgeKey] : null;
 
         return (
-          <Tooltip key={`${badge.badge_type}-${badge.name}`} content={badge.name} variant="chat">
+          <Tooltip
+            key={`${badge.badge_type}-${badge.name}`}
+            content={getImageBadgeTooltip(badge, level)}
+            variant="chat"
+          >
             <span className="zenx-chat-badge">
               {imageUrl ? (
                 <img className="zenx-chat-badge-image" src={imageUrl} alt={badge.name} />
@@ -87,7 +95,7 @@ export function Badges({ sender, includeSprites = true }: BadgesProps): React.JS
         const subscriberImage = getSubscriberBadgeImage(subscriberBadges, badge);
 
         return (
-          <Tooltip key={`${badge.type}-${badge.text}`} content={badge.text} variant="chat">
+          <Tooltip key={`${badge.type}-${badge.text}`} content={getTextBadgeTooltip(badge)} variant="chat">
             <span className="zenx-chat-badge">
               {subscriberImage ? (
                 <img className="zenx-chat-badge-image" src={subscriberImage} alt={badge.text} />

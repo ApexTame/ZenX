@@ -1,9 +1,12 @@
 .zenx-user-card {
   .zenx-user-card-details {
-    display: grid;
-    flex: none;
-    gap: 3px;
-    padding: 7px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    grid-column: 2 / 4;
+    gap: 2px;
+    padding: 0;
+    background: transparent;
 
     &:empty {
       display: none;
@@ -11,15 +14,18 @@
 
     > span {
       display: flex;
-      min-height: 20px;
+      min-height: 16px;
       align-items: center;
-      gap: 7px;
+      gap: 5px;
       color: var(--ZenX-text-color-normal);
+      font-size: 11px;
+      white-space: nowrap;
 
       svg {
-        width: 15px;
-        height: 15px;
+        width: 14px;
+        height: 14px;
         flex: none;
+        color: var(--ZenX-text-color-normal);
       }
     }
   }

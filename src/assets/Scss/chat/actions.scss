@@ -25,6 +25,9 @@ zenx-container {
     background: transparent;
     color: var(--ZenX-text-color-muted);
     cursor: pointer;
+    transition:
+      color 180ms ease,
+      background-color 180ms ease;
 
     svg {
       width: 14px;
@@ -48,6 +51,12 @@ zenx-container {
     &:hover,
     &:focus-visible {
       color: #ff0000;
+    }
+  }
+
+  .zenx-button-pin {
+    svg {
+      transform: rotate(35deg);
     }
   }
 }

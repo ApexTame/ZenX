@@ -1,64 +1,92 @@
 .zenx-user-card {
   .zenx-user-card-moderation {
     flex: none;
-    padding: 7px 8px;
-    border-top: 1px solid var(--ZenX-border);
+    padding: 5px 10px;
+    border-bottom: 1px solid var(--ZenX-border-subtle);
+    background: var(--ZenX-background);
 
     > div {
       display: grid;
       width: 100%;
-      grid-template-columns: 29px minmax(0, 1fr) 29px;
-      gap: 5px;
+      grid-template-columns: 26px minmax(0, 1fr) 26px;
+      align-items: center;
+      gap: 3px;
     }
 
-    .zenx-select-box {
-      width: 100%;
-      min-width: 0;
+    .zenx-user-card-timeouts {
+      display: grid;
       grid-column: 2;
       grid-row: 1;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: 0;
 
-      .zenx-select-box-trigger {
-        height: 29px;
-        min-height: 29px;
-        padding: 0 8px;
+      button {
+        display: grid;
+        height: 26px;
+        min-width: 0;
+        place-items: center;
+        padding: 0;
+        border: 1px solid var(--ZenX-border);
+        border-radius: 0;
+        background: transparent;
+        color: var(--ZenX-text-color-secondary);
+        font-size: 10px;
+        font-weight: 650;
+        cursor: pointer;
+
+        & + button {
+          border-left: 0;
+        }
+
+        &:hover:not(:disabled),
+        &:focus-visible {
+          background: var(--ZenX-background-highlight);
+          color: var(--ZenX-text-color-normal);
+          outline: 0;
+        }
+
+        &:disabled {
+          cursor: not-allowed;
+          opacity: 0.35;
+        }
+
+        svg {
+          width: 12px;
+          height: 12px;
+        }
       }
     }
 
     .zenx-user-card-mod-button {
       position: relative;
       display: grid;
-      width: 29px;
-      height: 29px;
+      width: 26px;
+      height: 26px;
       place-items: center;
       padding: 0;
       border: 1px solid transparent;
-      border-radius: 5px;
+      border-radius: 0;
       background: transparent;
       color: var(--ZenX-text-color-secondary);
       cursor: pointer;
 
       &:hover:not(:disabled),
       &:focus-visible {
-        border-color: var(--ZenX-border);
-        background: var(--ZenX-primary-hover);
+        border-color: transparent;
+        background: var(--ZenX-background-highlight);
         outline: 0;
       }
 
       &.ban {
         grid-column: 1;
         grid-row: 1;
-        color: #ff6b76;
+        color: #ff3038;
       }
 
       &.unban {
-        grid-column: 1;
-        grid-row: 1;
-        color: #53fc18;
-      }
-
-      &.timeout {
         grid-column: 3;
         grid-row: 1;
+        color: #53fc18;
       }
 
       &:disabled {
@@ -67,8 +95,8 @@
       }
 
       svg {
-        width: 14px;
-        height: 14px;
+        width: 13px;
+        height: 13px;
       }
     }
 

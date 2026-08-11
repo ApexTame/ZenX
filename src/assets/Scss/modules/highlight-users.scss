@@ -1,0 +1,216 @@
+.zenx-highlight-editor {
+  max-width: 720px;
+  color: var(--ZenX-text-color-normal);
+
+  input,
+  button {
+    font: inherit;
+  }
+
+  button:not(.zenx-toggle, .zenx-color-picker-trigger, .zenx-color-picker-rail) {
+    min-height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 12px;
+    color: var(--ZenX-text-color-normal);
+    background: var(--ZenX-input-background);
+    border: 1px solid var(--ZenX-input-border);
+    border-radius: var(--ZenX-border-radius);
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      transform 140ms ease;
+
+    &:hover,
+    &:focus-visible {
+      background: var(--ZenX-background-highlight);
+      border-color: var(--ZenX-border);
+    }
+
+    &:active {
+      transform: scale(0.97);
+    }
+
+    &.primary {
+      color: var(--ZenX-primary-text);
+      background: var(--ZenX-primary);
+      border-color: var(--ZenX-primary);
+    }
+
+    svg {
+      width: 15px;
+      height: 15px;
+    }
+  }
+
+  .zenx-highlight-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    animation: zenx-highlight-content-in 160ms ease-out;
+
+    > label,
+    .zenx-highlight-user-field > label {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+
+      > span:first-child {
+        color: var(--ZenX-text-color-normal);
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      .zenx-highlight-description {
+        color: var(--ZenX-text-color-muted);
+        font-size: 11px;
+      }
+
+      input {
+        min-height: 36px;
+        padding: 0 10px;
+        color: var(--ZenX-text-color-normal);
+        background: var(--ZenX-input-background);
+        border: 1px solid var(--ZenX-border);
+        border-radius: var(--ZenX-border-radius);
+        outline: 0;
+
+        &:focus {
+          border-color: var(--ZenX-primary);
+        }
+      }
+    }
+  }
+
+  .zenx-highlight-user-field {
+    display: flex;
+    flex-direction: column;
+
+    > label input {
+      border-radius: var(--ZenX-border-radius) var(--ZenX-border-radius) 0 0;
+    }
+  }
+
+  .zenx-highlight-users {
+    min-height: 46px;
+    display: flex;
+    align-items: center;
+    flex-flow: row wrap;
+    gap: 6px;
+    margin-top: -1px;
+    padding: 6px;
+    background: var(--ZenX-input-background);
+    border: 1px solid var(--ZenX-border);
+    border-radius: 0 0 var(--ZenX-border-radius) var(--ZenX-border-radius);
+
+    .zenx-highlight-user {
+      min-height: 30px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 2px 3px 2px 9px;
+      background: var(--ZenX-background-highlight);
+      border-radius: var(--ZenX-border-radius);
+      font-size: 12px;
+      font-weight: 650;
+
+      .zenx-highlight-user-actions {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+      }
+
+      .zenx-highlight-user-delete,
+      .zenx-highlight-color-reset {
+        width: 24px;
+        min-height: 24px;
+        padding: 0;
+        color: var(--ZenX-text-color-muted);
+        background: transparent;
+        border: 0;
+
+        &:hover,
+        &:focus-visible {
+          color: var(--ZenX-primary);
+          background: var(--ZenX-primary-hover);
+        }
+      }
+    }
+
+    .zenx-highlight-empty {
+      padding: 0 3px;
+      color: var(--ZenX-text-color-muted);
+      font-size: 11px;
+    }
+  }
+
+  .zenx-highlight-option {
+    min-height: 58px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 8px 10px;
+    background: var(--ZenX-input-background);
+    border: 1px solid var(--ZenX-border-subtle);
+    border-radius: var(--ZenX-border-radius);
+
+    > div:first-child {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+
+      span {
+        color: var(--ZenX-text-color-muted);
+        font-size: 11px;
+      }
+
+      .zenx-highlight-option-title {
+        color: var(--ZenX-text-color-normal);
+        font-size: 12px;
+        font-weight: 700;
+      }
+    }
+  }
+
+  .zenx-highlight-color-control {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+
+    .zenx-highlight-color-reset {
+      width: 30px;
+      min-height: 30px;
+      padding: 0;
+      color: var(--ZenX-text-color-muted);
+
+      &:hover,
+      &:focus-visible {
+        color: var(--ZenX-primary);
+      }
+    }
+  }
+
+  .zenx-highlight-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+}
+
+@keyframes zenx-highlight-content-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

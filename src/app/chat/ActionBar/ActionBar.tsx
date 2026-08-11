@@ -3,6 +3,7 @@ import type { ChatMessage } from '~/types/chat';
 import { BanButton } from '~/app/chat/ActionBar/button/BanButton';
 import { CopyButton } from '~/app/chat/ActionBar/button/CopyButton';
 import { DeleteButton } from '~/app/chat/ActionBar/button/DeleteButton';
+import { PinButton } from '~/app/chat/ActionBar/button/PinButton';
 import { ReplyButton } from '~/app/chat/ActionBar/button/ReplyButton';
 import { TimeoutButton } from '~/app/chat/ActionBar/button/TimeoutButton';
 
@@ -21,6 +22,7 @@ export function ActionBar({ message, moderation, onReply }: ActionBarProps): Rea
       {canModerate && <DeleteButton disabled={busy} onClick={() => moderation.delete(message)} />}
       {canModerate && <TimeoutButton disabled={busy} onClick={() => moderation.timeout(message)} />}
       {canModerate && <BanButton disabled={busy} onClick={() => moderation.ban(message)} />}
+      {canModerate && <PinButton disabled={busy} onClick={() => moderation.pin(message)} />}
       <CopyButton content={message.content} />
       <ReplyButton onClick={onReply} />
     </span>

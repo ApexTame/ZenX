@@ -27,6 +27,8 @@ export function startReply(message: ChatMessage): void {
     userId: message.sender.id,
     username: message.sender.username,
     content: message.content,
+    createdAt: message.createdAt,
+    color: message.sender.identity.color || '#ffffff',
   });
 
   document.querySelector<HTMLElement>('#chat-input-wrapper [contenteditable]')?.focus();

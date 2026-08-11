@@ -1,0 +1,72 @@
+zenx-container {
+  .zenx-celebration-message-container {
+    width: 100%;
+    max-width: 100%;
+    margin-bottom: 5px;
+    padding: 8px 12px;
+    border-left: 5px solid var(--ZenX-kick);
+    background: var(--ZenX-background-shade-1);
+
+    .celebration-part {
+      display: grid;
+      grid-template-columns: 20px minmax(0, 1fr);
+      column-gap: 8px;
+    }
+
+    .celebration-icon {
+      grid-row: 1 / span 2;
+      margin-top: 2px;
+      color: var(--ZenX-text-color-normal);
+      fill: var(--ZenX-kick);
+
+      svg {
+        display: block;
+      }
+    }
+
+    .celebration-content {
+      display: flex;
+      min-width: 0;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .celebration-username {
+      color: var(--ZenX-kick);
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .celebration-message {
+      color: var(--ZenX-text-color-normal);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .message-part {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      margin-top: 4px;
+      margin-left: 28px;
+      font-size: 12px;
+
+      .sub-username {
+        flex: none;
+        margin-right: 2px;
+        font-weight: 700;
+      }
+
+      .message-text {
+        min-width: 0;
+        color: var(--ZenX-text-color-normal);
+        overflow-wrap: anywhere;
+      }
+    }
+
+    .bold {
+      font-weight: 700;
+    }
+  }
+}

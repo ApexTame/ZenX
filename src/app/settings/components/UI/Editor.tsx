@@ -18,7 +18,7 @@ export function SettingsEditor({ module, onClose }: SettingsEditorProps): React.
         </button>
         <div>
           <span className="zenx-settings-editor-title">{module.label}</span>
-          <span>{module.hint}</span>
+          <span>{module.description}</span>
         </div>
       </div>
       <div className="zenx-settings-editor-content">

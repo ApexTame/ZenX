@@ -1,0 +1,293 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  appendChatEvent,
+  appendChatMessage,
+  applyModerationEvent,
+  filterModeratedMessages,
+  getFirstLiveMessageId,
+  mergeChatHistory,
+  setMessageModeration,
+  setUserModeration,
+} from '~/common/chatFeed';
+import { findKeywordRuleMatch } from '~/common/moderation';
+import { clearModeratedUser, hideModeratedMessage, hideModeratedUser } from '~/db/database';
+import { getChannel, getSubscriberBadges } from '~/lib/channel';
+import { getChatHistory, parseLiveChatMessage } from '~/lib/chat';
+import { getDeletedMessageId, isChatCleared, parseChatEvent } from '~/lib/events';
+import { getClipReplaySource, getVodReplaySource } from '~/lib/playback';
+import { getActiveModerationHides } from '~/lib/moderationHides';
+import { connectChatEvents } from '~/lib/pusher';
+import { getMessageHighlight, playHighlightSound } from '~/modules/highlight-users/highlightUsers';
+import { applyKeywordRuleAction } from '~/modules/keyword-moderation/keywordModeration';
+import { getChatPerformanceSettings } from '~/store/chatPerformance';
+import type { SubscriberBadge } from '~/types/badges';
+import type { ChatMessage, ChatModerationState } from '~/types/chat';
+import type { ChatFeedItem, PusherEvent } from '~/types/events';
+import type { KeywordRuleMatch } from '~/types/moderation';
+import type { KickRoute, ReplaySource } from '~/types/playback';
+import type { ModerationController } from '~/composables/useModeration';
+import { useModeration } from '~/composables/useModeration';
+import { useReplayChat } from '~/composables/useReplayChat';
+import { useChatSettings } from '~/composables/chat/useChatSettings';
+import type { ChatSettings } from '~/composables/chat/useChatSettings';
+
+interface ChatSessionState {
+  loading: boolean;
+  error: string | null;
+  items: ChatFeedItem[];
+  chatroomId: number | null;
+  historyChannelId: number | null;
+  broadcasterId: number | null;
+  channelId: number | null;
+  subscriberBadges: SubscriberBadge[];
+  channelSlug: string;
+  replaySource: ReplaySource | null;
+  firstLiveMessageId: string | null;
+}
+
+interface ChatSession {
+  state: ChatSessionState;
+  moderation: ModerationController;
+  settings: ChatSettings;
+  loadPreviousReplayMessages: () => Promise<void>;
+}
+
+type ChatItemUpdate = (items: ChatFeedItem[]) => ChatFeedItem[];
+
+interface PendingKeywordAction {
+  message: ChatMessage;
+  match: KeywordRuleMatch;
+}
+
+const initialState: ChatSessionState = {
+  loading: true,
+  error: null,
+  items: [],
+  chatroomId: null,
+  historyChannelId: null,
+  broadcasterId: null,
+  channelId: null,
+  subscriberBadges: [],
+  channelSlug: '',
+  replaySource: null,
+  firstLiveMessageId: null,
+};
+
+export function useChatSession(route: KickRoute): ChatSession {
+  const [state, setState] = useState<ChatSessionState>(initialState);
+  const settings = useChatSettings();
+  const markModerated = useCallback((message: ChatMessage, moderationState: ChatModerationState | null): void => {
+    setState((current) => ({
+      ...current,
+      items:
+        moderationState === 'deleted'
+          ? setMessageModeration(current.items, message.id, moderationState)
+          : setUserModeration(current.items, message.sender.id, moderationState),
+    }));
+  }, []);
+  const moderation = useModeration(
+    state.channelSlug || route.channelSlug,
+    state.chatroomId,
+    state.broadcasterId,
+    markModerated,
+  );
+  const moderationRef = useRef(moderation);
+  const settingsRef = useRef(settings);
+  const channelSlugRef = useRef(state.channelSlug || route.channelSlug);
+  const pendingKeywordActions = useRef<Map<string, PendingKeywordAction>>(new Map());
+  const firstLiveMessageId = useRef<string | null>(null);
+
+  useEffect(() => {
+    moderationRef.current = moderation;
+    settingsRef.current = settings;
+    channelSlugRef.current = state.channelSlug || route.channelSlug;
+  }, [moderation, route.channelSlug, settings, state.channelSlug]);
+
+  useEffect(() => {
+    if (!moderation.access.canModerate || !pendingKeywordActions.current.size) return;
+
+    pendingKeywordActions.current.forEach(({ message, match }, messageId) => {
+      applyKeywordRuleAction(moderation, message, match, channelSlugRef.current);
+      pendingKeywordActions.current.delete(messageId);
+    });
+  }, [moderation]);
+
+  const handleReplayMessages = useCallback((messages: ChatMessage[]): void => {
+    setState((current) => ({ ...current, loading: false, error: null, items: mergeChatHistory(messages, []) }));
+  }, []);
+  const handleReplayError = useCallback((message: string): void => {
+    setState((current) => ({ ...current, loading: false, error: message }));
+  }, []);
+  const replay = useReplayChat({
+    source: state.replaySource,
+    channelId: state.historyChannelId,
+    onMessages: handleReplayMessages,
+    onError: handleReplayError,
+  });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const routePendingKeywordActions = pendingKeywordActions.current;
+    let disconnectEvents: (() => void) | null = null;
+    let updateTimer: number | null = null;
+    let pendingUpdates: ChatItemUpdate[] = [];
+
+    const flushUpdates = (): void => {
+      updateTimer = null;
+      const updates = pendingUpdates;
+      pendingUpdates = [];
+      if (!updates.length) return;
+
+      setState((current) => ({
+        ...current,
+        items: updates.reduce((items, update) => update(items), current.items),
+      }));
+    };
+
+    const queueUpdate = (update: ChatItemUpdate): void => {
+      const delay = getChatPerformanceSettings().messageDelay;
+      if (delay <= 0) {
+        setState((current) => ({ ...current, items: update(current.items) }));
+        return;
+      }
+
+      pendingUpdates.push(update);
+      updateTimer ??= window.setTimeout(flushUpdates, delay);
+    };
+
+    const handleEvent = (event: PusherEvent): void => {
+      const message = parseLiveChatMessage(event.name, event.data);
+      if (message) {
+        const nextFirstLiveMessageId = getFirstLiveMessageId(firstLiveMessageId.current, message.id);
+        if (nextFirstLiveMessageId !== firstLiveMessageId.current) {
+          firstLiveMessageId.current = nextFirstLiveMessageId;
+          setState((current) => ({ ...current, firstLiveMessageId: message.id }));
+        }
+
+        const currentSettings = settingsRef.current;
+        const highlight = getMessageHighlight(
+          message,
+          currentSettings.highlights,
+          currentSettings.currentUser?.username ?? null,
+          currentSettings.accentColor,
+        );
+        if (highlight && currentSettings.highlights?.playSound) playHighlightSound();
+        const match = findKeywordRuleMatch(currentSettings.keywordRules, message.content, channelSlugRef.current);
+        const matchedMessage: ChatMessage = match
+          ? { ...message, keywordMatch: { ruleId: match.ruleId, label: match.label } }
+          : message;
+        queueUpdate((items) => appendChatMessage(items, matchedMessage));
+
+        if (match) {
+          const result = applyKeywordRuleAction(moderationRef.current, matchedMessage, match, channelSlugRef.current);
+          if (result === 'not-ready') {
+            routePendingKeywordActions.set(matchedMessage.id, { message: matchedMessage, match });
+          }
+        }
+        return;
+      }
+
+      const deletedMessageId = getDeletedMessageId(event.name, event.data);
+      if (deletedMessageId) {
+        void hideModeratedMessage(channelSlugRef.current, deletedMessageId);
+        queueUpdate((items) => setMessageModeration(items, deletedMessageId, 'deleted'));
+        return;
+      }
+
+      if (isChatCleared(event.name)) {
+        pendingUpdates = [];
+        if (updateTimer !== null) window.clearTimeout(updateTimer);
+        updateTimer = null;
+        setState((current) => ({ ...current, items: [] }));
+        return;
+      }
+
+      const chatEvent = parseChatEvent(event.name, event.data);
+      if (!chatEvent) return;
+      if (chatEvent.kind === 'ban' || chatEvent.kind === 'timeout') {
+        void hideModeratedUser(channelSlugRef.current, chatEvent.username);
+      } else if (chatEvent.kind === 'unban' || chatEvent.kind === 'untimeout') {
+        void clearModeratedUser(channelSlugRef.current, chatEvent.username);
+      }
+      queueUpdate((items) => appendChatEvent(applyModerationEvent(items, chatEvent), chatEvent));
+    };
+
+    async function loadChat(): Promise<void> {
+      try {
+        firstLiveMessageId.current = null;
+        setState(initialState);
+        const clipSource =
+          route.kind === 'clip' ? await getClipReplaySource(route.clipId, route.channelSlug, controller.signal) : null;
+        const channelSlug = clipSource?.channelSlug ?? route.channelSlug;
+        if (!channelSlug) throw new Error('Could not resolve the Kick channel for this replay.');
+
+        const channelPromise = getChannel(channelSlug, controller.signal);
+        const subscriberBadgesPromise = getSubscriberBadges(channelSlug, controller.signal);
+        const channel = await channelPromise;
+        const replaySourcePromise =
+          route.kind === 'vod'
+            ? getVodReplaySource(route.videoId, channel.id, channel.slug, controller.signal)
+            : Promise.resolve(clipSource);
+        const [replaySource, subscriberBadges] = await Promise.all([replaySourcePromise, subscriberBadgesPromise]);
+        if (controller.signal.aborted) return;
+
+        let messages: ChatMessage[] = [];
+        let historyError: string | null = null;
+        if (!replaySource) {
+          try {
+            const [history, moderationHides] = await Promise.all([
+              getChatHistory(channel.chatroom.channel_id, controller.signal),
+              getActiveModerationHides(channel.slug, controller.signal),
+            ]);
+            messages = filterModeratedMessages(history, moderationHides);
+          } catch (error) {
+            if (controller.signal.aborted) return;
+            historyError = error instanceof Error ? error.message : 'Could not load chat history.';
+          }
+        }
+        if (controller.signal.aborted) return;
+
+        setState({
+          loading: Boolean(replaySource),
+          error: historyError,
+          items: mergeChatHistory(messages, []),
+          chatroomId: channel.chatroom.id,
+          historyChannelId: channel.chatroom.channel_id,
+          broadcasterId: channel.user_id,
+          channelId: channel.id,
+          subscriberBadges,
+          channelSlug: replaySource?.channelSlug ?? channel.slug,
+          replaySource,
+          firstLiveMessageId: null,
+        });
+
+        if (!replaySource) {
+          disconnectEvents = connectChatEvents({
+            chatroomId: channel.chatroom.id,
+            channelId: channel.id,
+            onEvent: handleEvent,
+          });
+        }
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setState({
+          ...initialState,
+          loading: false,
+          error: error instanceof Error ? error.message : 'Could not load chat.',
+          channelSlug: route.channelSlug,
+        });
+      }
+    }
+
+    void loadChat();
+    return (): void => {
+      controller.abort();
+      if (updateTimer !== null) window.clearTimeout(updateTimer);
+      pendingUpdates = [];
+      routePendingKeywordActions.clear();
+      disconnectEvents?.();
+    };
+  }, [route]);
+
+  return { state, moderation, settings, loadPreviousReplayMessages: replay.loadPrevious };
+}

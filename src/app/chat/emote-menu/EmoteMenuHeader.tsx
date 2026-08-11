@@ -1,5 +1,6 @@
-import { Search, X } from 'lucide-react';
+import { Search } from 'lucide-react';
 import type { RefObject } from 'react';
+import XIcon from '~/assets/Icons/global/XIcon';
 import ZenXIcon from '~/assets/Icons/global/ZenXIcon';
 
 interface EmoteMenuHeaderProps {
@@ -21,8 +22,8 @@ export function EmoteMenuHeader({
         <span className="zenx-emote-menu-logo" title="ZenX emotes">
           <ZenXIcon />
         </span>
-        <button className="zenx-emote-menu-close" aria-label="Close emote menu" onClick={onClose}>
-          <X />
+        <button className="zenx-emote-menu-close" aria-label="emote menu" onClick={onClose}>
+          <XIcon />
         </button>
       </div>
       <label className="zenx-emote-menu-search">
@@ -31,7 +32,7 @@ export function EmoteMenuHeader({
           ref={searchInput}
           className="zenx-emote-menu-search-input"
           value={query}
-          placeholder="Search emotes"
+          placeholder="emotes"
           onChange={(event) => onQueryChange(event.target.value)}
         />
         <kbd>ESC</kbd>

@@ -15,11 +15,23 @@ import { Modules as KickModules } from '~/modules/kick/KickModules';
 import { Module as AutoMaxQuality } from '~/modules/auto-max-quality/autoMaxQualityModule';
 import { applyCompressorConfiguration } from '~/modules/audio-compressor/audioCompressor';
 import { normalizeKickAccentColor } from '~/modules/kick-accent-color/kickAccentColor';
-import { Module as PreventAutoQualityDrop } from '~/modules/prevent-auto-quality-drop/preventAutoQualityDropModule';
+import { Module as ZenXAccentColor } from '~/modules/zenx-accent-color/zenxAccentColorModule';
+import { normalizeZenXAccentColor } from '~/modules/zenx-accent-color/zenxAccentColor';
 import { Module as LocalTime } from '~/modules/local-time/localTimeModule';
-import { Module as ModerationSlider } from '~/modules/mod-slider/modSliderModule';
-import { Module as ModLogger } from '~/modules/mod-logger/modLoggerModule';
+import { Module as ShowHiddenViewerCount } from '~/modules/show-hidden-viewer-count/showHiddenViewerCountModule';
+import { formatSidebarViewerCount, readViewerCount } from '~/modules/show-hidden-viewer-count/showHiddenViewerCount';
+import { Module as DragToModerate } from '~/modules/drag-to-moderate/dragToModerateModule';
+import { Module as ModerationLogger } from '~/modules/mod-logger/modLoggerModule';
 import { Module as KeywordModerationRules } from '~/modules/keyword-moderation/keywordModerationModule';
+import { Module as ActionCommand } from '~/modules/custom-commands/commands/action/actionCommandModule';
+import { Module as HighlightUsers } from '~/modules/highlight-users/highlightUsersModule';
+import {
+  DefaultHighlightColor,
+  DefaultHighlightUsersSettings,
+  DefaultMentionColor,
+  getMessageHighlight,
+  parseHighlightUsersSettings,
+} from '~/modules/highlight-users/highlightUsers';
 import { applyKeywordRuleAction } from '~/modules/keyword-moderation/keywordModeration';
 import { Modules as HiddenElementModules } from '~/modules/hideElements/hideElementsModule';
 import { Module as ChatLeftSide } from '~/modules/chat-left-side/chatLeftSideModule';
@@ -28,7 +40,7 @@ import { readLiveDelay } from '~/modules/adaptive-speed/adaptiveSpeed';
 import {
   findKeywordRuleMatch,
   getModerationLogCollections,
-  getModerationSliderAction,
+  getDragToModerateAction,
   normalizeKeywordText,
   validateKeywordRule,
 } from '~/common/moderation';
@@ -39,15 +51,17 @@ import {
   createSettingsCategories,
   findSettingsLocation,
   getDefaultSelection,
+  getSubcategoryActivationLine,
   getSubcategoryAnchorId,
+  getVisibleSubcategoryId,
   isPrimarySubcategory,
 } from '~/app/settings/settings';
 
 const modules: Record<string, ModuleDefinition> = {
   'test-chat': DefineModule('TOGGLE', {
-    path: [Categorys.Chat, 'Chat'],
+    category: [Categorys.Chat, 'Chat'],
     label: 'Test Chat',
-    hint: 'Test module',
+    description: 'Test module',
     defaultValue: true,
   }),
 };
@@ -55,12 +69,6 @@ const modules: Record<string, ModuleDefinition> = {
 const categories = createSettingsCategories(modules);
 
 test('registers standalone modules in their declared settings categories', (): void => {
-  const categories = createSettingsCategories({ 'prevent-auto-quality-drop': PreventAutoQualityDrop });
-  const category = categories.find((item) => item.id === PreventAutoQualityDrop.path[0]);
-  const subcategory = category?.subcategories.find((item) => item.name === PreventAutoQualityDrop.path[1]);
-
-  assert.equal(subcategory?.modules[0]?.id, 'prevent-auto-quality-drop');
-
   const video = createSettingsCategories({ 'local-time': LocalTime }).find((item) => item.id === Categorys.Video);
   assert.equal(video?.subcategories[0]?.name, 'Video');
   assert.equal(video?.subcategories[0]?.modules[0]?.id, 'local-time');
@@ -69,22 +77,136 @@ test('registers standalone modules in their declared settings categories', (): v
     (item) => item.id === Categorys.Video,
   );
   assert.equal(quality?.subcategories[0]?.modules[0]?.id, 'auto-max-quality');
+
+  const viewerCount = createSettingsCategories({ 'show-hidden-viewer-count': ShowHiddenViewerCount }).find(
+    (item) => item.id === Categorys.General,
+  );
+  assert.equal(viewerCount?.subcategories[0]?.name, 'Layout');
+  assert.equal(viewerCount?.subcategories[0]?.modules[0]?.id, 'show-hidden-viewer-count');
+});
+
+test('reads hidden live viewer counts from Kick channel responses', (): void => {
+  assert.equal(readViewerCount({ livestream: { viewer_count: 580 } }), 580);
+  assert.equal(readViewerCount({ livestream: null }), null);
+  assert.equal(readViewerCount({ livestream: { viewer_count: null } }), null);
+  assert.equal(readViewerCount({ livestream: { viewer_count: -1 } }), null);
+  assert.equal(formatSidebarViewerCount(371), '371');
+  assert.match(formatSidebarViewerCount(10_000), /^10K$/iu);
 });
 
 test('places moderation modules under the Chat moderation subcategory', (): void => {
   const chat = createSettingsCategories({
     'moderation-events': KickModules['moderation-events'],
-    'moderation-slider': ModerationSlider,
-    'mod-logger': ModLogger,
+    'drag-to-moderate': DragToModerate,
+    'mod-logger': ModerationLogger,
     'keyword-moderation-rules': KeywordModerationRules,
+    'action-command': ActionCommand,
   }).find((category) => category.id === Categorys.Chat);
 
   assert.equal(chat?.subcategories[0]?.name, 'Moderation');
   assert.equal(chat?.subcategories[0]?.modules[0]?.id, 'moderation-events');
-  assert.equal(chat?.subcategories[0]?.modules[1]?.id, 'moderation-slider');
+  assert.equal(chat?.subcategories[0]?.modules[1]?.id, 'drag-to-moderate');
   assert.equal(chat?.subcategories[0]?.modules[2]?.id, 'mod-logger');
   assert.equal(chat?.subcategories[0]?.modules[3]?.id, 'keyword-moderation-rules');
+  assert.equal(chat?.subcategories[0]?.modules[4]?.id, 'action-command');
+  assert.equal(DragToModerate.label, 'Drag to Moderate');
+  assert.equal(ModerationLogger.label, 'Moderation Logger');
   assert.equal(KickModules['moderation-events']?.defaultValue, false);
+  assert.equal(ActionCommand.defaultValue, false);
+  assert.match(ActionCommand.description, /dangerous/iu);
+});
+
+test('places Highlight Users under the Chat User subcategory', (): void => {
+  const chat = createSettingsCategories({ 'highlight-users': HighlightUsers }).find(
+    (category) => category.id === Categorys.Chat,
+  );
+
+  assert.equal(chat?.subcategories[0]?.name, 'User');
+  assert.equal(chat?.subcategories[0]?.modules[0]?.id, 'highlight-users');
+  assert.deepEqual(DefaultHighlightUsersSettings.users, []);
+  assert.notEqual(DefaultHighlightColor, DefaultMentionColor);
+  assert.notEqual(DefaultHighlightColor, '#FF3131');
+  assert.equal(DefaultHighlightUsersSettings.replyColor, null);
+});
+
+test('matches highlighted users, replies, and username mentions', (): void => {
+  const settings = parseHighlightUsersSettings(
+    JSON.stringify({
+      version: 3,
+      users: [
+        { username: '@Viewer', color: '#ff3131' },
+        { username: 'AnotherUser', color: '#4da3ff' },
+      ],
+      mentionColor: '#00ff00',
+      replyColor: '#0000ff',
+      playSound: true,
+      highlightReplies: true,
+    }),
+  );
+  const message: ChatMessage = {
+    id: 'highlight',
+    content: 'hello Apex_Tame',
+    createdAt: '2026-08-11T12:00:00Z',
+    sender: { id: 10, username: 'Viewer', slug: 'viewer', identity: { color: '#fff', badges: [] } },
+    reply: null,
+  };
+
+  assert.deepEqual(settings?.users, [
+    { username: 'viewer', color: '#ff3131' },
+    { username: 'anotheruser', color: '#4da3ff' },
+  ]);
+  assert.deepEqual(getMessageHighlight(message, settings, null), {
+    color: '#ff3131',
+    label: 'Highlighted user',
+  });
+  assert.deepEqual(getMessageHighlight(message, settings, 'Apex_Tame'), {
+    color: '#00ff00',
+    label: 'Mentioned you',
+  });
+  assert.deepEqual(
+    getMessageHighlight(
+      { ...message, content: 'hello', reply: { username: 'Apex_Tame', content: 'test' } },
+      settings,
+      'apex_tame',
+    ),
+    { color: '#0000ff', label: 'Replying to you' },
+  );
+});
+
+test('migrates older Highlight Users settings to the new distinct defaults', (): void => {
+  const settings = parseHighlightUsersSettings(
+    JSON.stringify({ usernames: ['viewer'], color: '#123456', highlightReplies: true }),
+  );
+
+  assert.deepEqual(settings?.users, [{ username: 'viewer', color: '#123456' }]);
+  assert.equal(settings?.mentionColor, '#FFD02F');
+  assert.equal(settings?.replyColor, null);
+  assert.equal(
+    getMessageHighlight(
+      {
+        id: 'reply',
+        content: 'hello',
+        createdAt: '2026-08-11T12:00:00Z',
+        sender: { id: 10, username: 'viewer', slug: 'viewer', identity: { color: '#fff', badges: [] } },
+        reply: { username: 'Apex_Tame', content: 'test' },
+      },
+      settings,
+      'Apex_Tame',
+      '#abcdef',
+    )?.color,
+    '#ABCDEF',
+  );
+});
+
+test('places the ZenX accent color under General Appearance', (): void => {
+  const general = createSettingsCategories({ 'zenx-accent-color': ZenXAccentColor }).find(
+    (category) => category.id === Categorys.General,
+  );
+
+  assert.equal(general?.subcategories[0]?.name, 'Appearance');
+  assert.equal(general?.subcategories[0]?.modules[0]?.id, 'zenx-accent-color');
+  assert.equal(normalizeZenXAccentColor('#a1b2c3'), '#A1B2C3');
+  assert.equal(normalizeZenXAccentColor('invalid'), '#FF3131');
 });
 
 test('routes matched keyword rules through permission-aware moderation actions', (): void => {
@@ -106,8 +228,14 @@ test('routes matched keyword rules through permission-aware moderation actions',
     delete: (): void => {
       calls.push('delete');
     },
+    pin: (): void => {
+      calls.push('pin');
+    },
     timeout: (_message: ChatMessage, minutes = 10): void => {
       calls.push(`timeout:${minutes}`);
+    },
+    unban: (): void => {
+      calls.push('unban');
     },
   };
 
@@ -162,12 +290,14 @@ test('routes matched keyword rules through permission-aware moderation actions',
   assert.deepEqual(calls, ['delete', 'timeout:30', 'ban']);
 });
 
-test('maps moderation slider distance to safe actions and timeout durations', (): void => {
-  assert.deepEqual(getModerationSliderAction(0), { kind: 'none', label: '' });
-  assert.deepEqual(getModerationSliderAction(40), { kind: 'delete', label: 'Delete' });
-  assert.deepEqual(getModerationSliderAction(96), { kind: 'timeout', label: '1m Timeout', minutes: 1 });
-  assert.equal(getModerationSliderAction(200).kind, 'timeout');
-  assert.deepEqual(getModerationSliderAction(275), { kind: 'ban', label: 'Ban' });
+test('maps drag distance to safe moderation actions and timeout durations', (): void => {
+  assert.deepEqual(getDragToModerateAction(0), { kind: 'none', label: '' });
+  assert.deepEqual(getDragToModerateAction(16), { kind: 'delete', label: 'Delete' });
+  assert.deepEqual(getDragToModerateAction(52), { kind: 'timeout', label: '1m', minutes: 1 });
+  assert.deepEqual(getDragToModerateAction(200), { kind: 'timeout', label: '12h', minutes: 720 });
+  assert.deepEqual(getDragToModerateAction(235), { kind: 'timeout', label: '24h', minutes: 1_440 });
+  assert.deepEqual(getDragToModerateAction(275), { kind: 'ban', label: 'Ban' });
+  assert.deepEqual(getDragToModerateAction(275, true), { kind: 'unban', label: 'Unban' });
 });
 
 test('collects moderation logger entries from the current chat feed', (): void => {
@@ -330,8 +460,8 @@ test('normalizes adaptive speed modes and waits before catching up', (): void =>
   assert.equal(normalizeAdaptiveSpeedMode('1.5x'), '1.5');
   assert.equal(normalizeAdaptiveSpeedMode('invalid'), 'adaptive');
   assert.equal(formatAdaptiveSpeed('0.75'), '0.75×');
-  assert.deepEqual(decideAdaptiveSpeed(2, 0), { delayedSamples: 1, playbackRate: 1 });
-  assert.deepEqual(decideAdaptiveSpeed(2, 1), { delayedSamples: 2, playbackRate: 2 });
+  assert.deepEqual(decideAdaptiveSpeed(1, 0), { delayedSamples: 1, playbackRate: 1 });
+  assert.deepEqual(decideAdaptiveSpeed(1, 1), { delayedSamples: 2, playbackRate: 2 });
   assert.deepEqual(decideAdaptiveSpeed(0.5, 2), { delayedSamples: 0, playbackRate: 1 });
 });
 
@@ -350,7 +480,7 @@ test('uses playable buffer instead of Kick live seekable sentinel values', (): v
 
   assert.ok(Math.abs(readLiveDelay(video) - 1.2) < 0.001);
   video.currentTime = 240;
-  assert.equal(readLiveDelay(video), 0);
+  assert.equal(readLiveDelay(video), 43);
 });
 
 test('normalizes Kick accent colors', (): void => {
@@ -413,7 +543,7 @@ test('uses user-facing chat performance controls', (): void => {
   assert.equal(catchUp.label, 'Smooth Chat Catch-up');
   assert.equal(messageDelay.label, 'New Message Delay');
   assert.equal(historySize.label, 'Chat History Size');
-  assert.deepEqual(catchUp.path, [Categorys.Chat, 'Performance']);
+  assert.deepEqual(catchUp.category, [Categorys.Chat, 'Performance']);
   assert.equal(catchUp.control, 'SLIDER');
 
   const catchUpCleanup = applyModuleEffect(catchUp, 350);
@@ -497,9 +627,9 @@ test('applies emote sizing directly to the Kick body', (): void => {
 test('toggle modules activate only when enabled', (): void => {
   let active = false;
   const module = DefineModule('TOGGLE', {
-    path: [Categorys.General, 'General'],
+    category: [Categorys.General, 'General'],
     label: 'Runtime test',
-    hint: 'Runtime test',
+    description: 'Runtime test',
     defaultValue: false,
     effect: () => {
       active = true;
@@ -517,12 +647,33 @@ test('toggle modules activate only when enabled', (): void => {
   assert.equal(active, false);
 });
 
-test('registers hidden element modules under General', (): void => {
-  for (const module of Object.values(HiddenElementModules)) {
-    assert.deepEqual(module.path, [Categorys.General, 'General']);
+test('groups hidden element modules into focused General subcategories', (): void => {
+  const expectedSubcategories: Record<string, string> = {
+    'hide-search-bar': 'Browsing',
+    'hide-left-sidebar': 'Layout',
+    'hide-recommended-channels': 'Browsing',
+    'hide-featured-stream': 'Browsing',
+    'hide-top-categories': 'Browsing',
+    'hide-floating-player': 'Layout',
+    'hide-chat-panel': 'Layout',
+    'hide-chat-input': 'Chat Controls',
+    'hide-chat-Button': 'Chat Controls',
+    'hide-channel-points': 'Chat Controls',
+    'hide-kicks-button': 'Browsing',
+    'hide-gift-shop': 'Chat Controls',
+  };
+
+  for (const [id, module] of Object.entries(HiddenElementModules)) {
+    assert.deepEqual(module.category, [Categorys.General, expectedSubcategories[id]]);
     assert.equal(module.control, 'TOGGLE');
     assert.equal(module.defaultValue, false);
   }
+
+  const general = createSettingsCategories(HiddenElementModules).find((category) => category.id === Categorys.General);
+  assert.deepEqual(
+    general?.subcategories.map((subcategory) => subcategory.name),
+    ['Layout', 'Browsing', 'Chat Controls'],
+  );
 });
 
 test('hidden element effects add and clean up a focused style rule', (): void => {
@@ -559,7 +710,7 @@ test('hidden element effects add and clean up a focused style rule', (): void =>
 });
 
 test('registers left-side chat under the Chat subcategory', (): void => {
-  assert.deepEqual(ChatLeftSide.path, [Categorys.Chat, 'Chat']);
+  assert.deepEqual(ChatLeftSide.category, [Categorys.Chat, 'Chat']);
   assert.equal(ChatLeftSide.control, 'TOGGLE');
   assert.equal(ChatLeftSide.defaultValue, false);
 });
@@ -661,9 +812,9 @@ test('builds subcategories from module definitions', (): void => {
         {
           id: 'test-chat',
           control: 'TOGGLE',
-          path: [Categorys.Chat, 'Chat'],
+          category: [Categorys.Chat, 'Chat'],
           label: 'Test Chat',
-          hint: 'Test module',
+          description: 'Test module',
           defaultValue: true,
         },
       ],
@@ -674,9 +825,9 @@ test('builds subcategories from module definitions', (): void => {
 test('lets each module define its own subcategory', (): void => {
   const dynamicCategories = createSettingsCategories({
     appearance: DefineModule('TOGGLE', {
-      path: [Categorys.Chat, 'Appearance'],
+      category: [Categorys.Chat, 'Appearance'],
       label: 'Appearance test',
-      hint: 'Test module-defined placement',
+      description: 'Test module-defined placement',
       defaultValue: false,
     }),
   });
@@ -692,15 +843,15 @@ test('lets each module define its own subcategory', (): void => {
 test('places the category-matching subcategory first without depending on registration order', (): void => {
   const dynamicCategories = createSettingsCategories({
     player: DefineModule('TOGGLE', {
-      path: [Categorys.Chat, 'Player'],
+      category: [Categorys.Chat, 'Player'],
       label: 'Player test',
-      hint: 'Secondary subcategory',
+      description: 'Secondary subcategory',
       defaultValue: false,
     }),
     chat: DefineModule('TOGGLE', {
-      path: [Categorys.Chat, 'Chat'],
+      category: [Categorys.Chat, 'Chat'],
       label: 'Chat test',
-      hint: 'Primary subcategory',
+      description: 'Primary subcategory',
       defaultValue: false,
     }),
   });
@@ -739,6 +890,20 @@ test('resolves one selected subcategory without relying on scrolling', (): void 
 
   assert.equal(location.category.name, 'Chat');
   assert.equal(location.subcategory?.name, 'Chat');
+});
+
+test('keeps the current subcategory active until the next heading reaches the sticky line', (): void => {
+  const positions = [
+    { id: 'layout', top: 80 },
+    { id: 'browsing', top: 320 },
+    { id: 'chat-controls', top: 640 },
+  ];
+
+  assert.equal(getVisibleSubcategoryId(positions, 100, false), 'layout');
+  assert.equal(getVisibleSubcategoryId(positions, 320, false), 'browsing');
+  assert.equal(getVisibleSubcategoryId(positions, 100, true), 'chat-controls');
+  assert.equal(getSubcategoryActivationLine(50, 500, 0), 84);
+  assert.equal(getSubcategoryActivationLine(50, 500, 120), 250);
 });
 
 test('falls back to the first subcategory when a selection is stale', (): void => {

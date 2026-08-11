@@ -1,0 +1,53 @@
+zenx-container {
+  .zenx-kicks-container {
+    width: auto;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 8px 12px;
+    border-left: 5px solid var(--ZenX-kick);
+    background: var(--ZenX-background-shade-1);
+
+    .kicks-part {
+      display: grid;
+      grid-template-columns: 20px 1fr;
+      column-gap: 8px;
+    }
+
+    .kicks-message-icon {
+      grid-row: 1 / span 2;
+      margin-top: 2px;
+      color: var(--ZenX-text-color-normal);
+      fill: var(--ZenX-kick);
+
+      svg {
+        display: block;
+      }
+    }
+
+    .kicks-username {
+      color: var(--ZenX-kick);
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .kicks-message-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-family: var(--ZenX-font-family);
+
+      .kicks-message {
+        color: var(--ZenX-text-color-normal);
+        font-family: var(--ZenX-font-family);
+        font-size: 12px;
+        line-height: 1.35;
+
+        .bold {
+          color: var(--ZenX-kick);
+          font-weight: 700;
+        }
+      }
+    }
+  }
+}

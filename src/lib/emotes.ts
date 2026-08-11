@@ -1,9 +1,7 @@
 import { formatKickSetName, formatSevenTvSetName, mergeEmotes } from '~/common/emotes';
+import { asRecord } from '~/common/objects';
+import { waitForKickAuthorization } from '~/lib/kickAuth';
 import type { ChatEmote, EmoteScope } from '~/types/emotes';
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
-}
 
 function getString(value: unknown, key: string): string | null {
   const property = asRecord(value)?.[key];
@@ -58,6 +56,25 @@ async function fetchJson(url: string, signal: AbortSignal, includeCredentials = 
     const response = await fetch(url, {
       ...(includeCredentials ? { credentials: 'include' as const } : {}),
       headers: { Accept: 'application/json' },
+      signal,
+    });
+    return response.ok ? response.json() : null;
+  } catch (error) {
+    if (signal.aborted) throw error;
+    return null;
+  }
+}
+
+async function fetchAuthenticatedJson(url: string, signal: AbortSignal): Promise<unknown> {
+  try {
+    const authorization = await waitForKickAuthorization();
+    const response = await fetch(url, {
+      credentials: 'include',
+      headers: {
+        Accept: 'application/json',
+        'X-App-Platform': 'web',
+        ...(authorization ? { Authorization: authorization } : {}),
+      },
       signal,
     });
     return response.ok ? response.json() : null;
@@ -129,7 +146,7 @@ function parseSevenTvSet(
   const channelName = getString(resource, 'username') ?? fallbackName;
   const profile = asRecord(resource?.user);
   const avatarUrl =
-    scope === 'channel' ? (resolveImageUrl(getString(profile, 'avatar_url')) ?? fallbackAvatarUrl) : undefined;
+    scope === 'channel' ? (fallbackAvatarUrl ?? resolveImageUrl(getString(profile, 'avatar_url'))) : undefined;
   const setName = formatSevenTvSetName(channelName, scope);
   const emotes: ChatEmote[] = [];
 
@@ -159,12 +176,13 @@ export async function getEmotes(
   channelUserId: number,
   signal: AbortSignal,
 ): Promise<ChatEmote[]> {
-  const [kickGlobal, kickChannel, sevenTvGlobal, sevenTvChannel, viewerAccess] = await Promise.all([
+  const [kickGlobal, kickChannel, sevenTvGlobal, sevenTvChannel, viewerAccess, channelProfile] = await Promise.all([
     fetchJson('https://kick.com/emotes/kick', signal, true),
-    fetchJson(`https://kick.com/emotes/${encodeURIComponent(channelSlug)}`, signal, true),
+    fetchAuthenticatedJson(`https://kick.com/emotes/${encodeURIComponent(channelSlug)}`, signal),
     fetchJson('https://7tv.io/v3/emote-sets/global', signal),
     fetchJson(`https://7tv.io/v3/users/KICK/${channelUserId}`, signal),
-    fetchJson(`https://kick.com/api/v2/channels/${encodeURIComponent(channelSlug)}/me`, signal, true),
+    fetchAuthenticatedJson(`https://kick.com/api/v2/channels/${encodeURIComponent(channelSlug)}/me`, signal),
+    fetchJson(`https://kick.com/api/v1/channels/${encodeURIComponent(channelSlug)}`, signal, true),
   ]);
   const access = asRecord(viewerAccess);
   const canUseSubscriberOnly = access?.is_subscribed === true || access?.is_broadcaster === true;
@@ -176,7 +194,10 @@ export async function getEmotes(
     channelUserId,
     canUseSubscriberOnly,
   });
-  const channelAvatarUrl = kickChannelEmotes.find((emote) => emote.scope === 'channel')?.avatarUrl;
+  const channelUser = asRecord(asRecord(channelProfile)?.user);
+  const channelAvatarUrl =
+    resolveImageUrl(getString(channelUser, 'profile_pic')) ??
+    kickChannelEmotes.find((emote) => emote.scope === 'channel')?.avatarUrl;
 
   return mergeEmotes(
     parseKickSets(kickGlobal, { fallbackScope: 'global', channelSlug, canUseSubscriberOnly: true }),
@@ -184,54 +205,4 @@ export async function getEmotes(
     parseSevenTvSet(sevenTvGlobal, 'global', 'Global'),
     parseSevenTvSet(sevenTvChannel, 'channel', channelSlug, channelAvatarUrl),
   );
-}
-
-interface FollowedChannel {
-  slug: string;
-  avatarUrl?: string;
-}
-
-function parseFollowedChannels(value: unknown): FollowedChannel[] {
-  const payload = Array.isArray(value) ? value : asRecord(value)?.data;
-  if (!Array.isArray(payload)) return [];
-
-  return payload.flatMap((item) => {
-    const channel = asRecord(item);
-    const user = asRecord(channel?.user);
-    const slug = getString(channel, 'slug') ?? getString(user, 'username')?.toLocaleLowerCase();
-    if (!slug) return [];
-    const avatarUrl = resolveImageUrl(getString(user, 'profile_pic'));
-    return [{ slug, ...(avatarUrl ? { avatarUrl } : {}) }];
-  });
-}
-
-async function getSubscribedChannelEmotes(channel: FollowedChannel, signal: AbortSignal): Promise<ChatEmote[]> {
-  const encodedSlug = encodeURIComponent(channel.slug);
-  const viewerAccess = asRecord(await fetchJson(`https://kick.com/api/v2/channels/${encodedSlug}/me`, signal, true));
-  if (viewerAccess?.is_subscribed !== true && viewerAccess?.is_broadcaster !== true) return [];
-
-  const sets = await fetchJson(`https://kick.com/emotes/${encodedSlug}`, signal, true);
-  return parseKickSets(sets, {
-    fallbackScope: 'other-channel',
-    channelSlug: channel.slug,
-    canUseSubscriberOnly: true,
-    fallbackAvatarUrl: channel.avatarUrl,
-  }).filter((emote) => emote.scope === 'other-channel');
-}
-
-export async function getOtherChannelEmotes(channelSlug: string, signal: AbortSignal): Promise<ChatEmote[]> {
-  const followed = parseFollowedChannels(
-    await fetchJson('https://kick.com/api/v1/channels/followed', signal, true),
-  ).filter((channel) => channel.slug.toLocaleLowerCase() !== channelSlug.toLocaleLowerCase());
-  const emotes: ChatEmote[] = [];
-  const batchSize = 6;
-
-  for (let index = 0; index < followed.length; index += batchSize) {
-    const batch = await Promise.all(
-      followed.slice(index, index + batchSize).map((channel) => getSubscribedChannelEmotes(channel, signal)),
-    );
-    emotes.push(...batch.flat());
-  }
-
-  return emotes;
 }

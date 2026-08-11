@@ -13,7 +13,7 @@ export function UserCardDetails({ profile }: UserCardDetailsProps): React.JSX.El
     <div className="zenx-user-card-details">
       {profile.accountCreatedAt && (
         <span>
-          <CalendarDays /> Account created {formatUserCardDate(profile.accountCreatedAt)}
+          <CalendarDays /> Joined {formatUserCardDate(profile.accountCreatedAt)}
         </span>
       )}
       {profile.followedAt && (

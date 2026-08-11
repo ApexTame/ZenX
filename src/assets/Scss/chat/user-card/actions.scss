@@ -1,0 +1,90 @@
+.zenx-user-card {
+  .zenx-user-card-button-container {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-self: start;
+    align-items: center;
+    justify-self: end;
+    gap: 4px;
+
+    .zenx-user-card-button {
+      display: grid;
+      width: 25px;
+      height: 25px;
+      place-items: center;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      color: var(--ZenX-text-color-secondary);
+      cursor: pointer;
+      opacity: 0.65;
+      transition: background 120ms ease, color 120ms ease, opacity 120ms ease;
+
+      &:hover:not(:disabled),
+      &:focus-visible {
+        background: var(--ZenX-background-highlight);
+        color: var(--ZenX-text-color-normal);
+        opacity: 1;
+        outline: 0;
+      }
+
+      &.role:not(.active) {
+        opacity: 0.45;
+
+        &:hover:not(:disabled),
+        &:focus-visible {
+          opacity: 1;
+        }
+      }
+
+      &.gift,
+      &.close {
+        color: var(--ZenX-text-color-normal);
+      }
+
+      &.active {
+        opacity: 1;
+      }
+
+      &.close {
+        svg {
+          width: 18px;
+          height: 18px;
+        }
+      }
+
+      &:disabled {
+        cursor: default;
+        opacity: 0.35;
+      }
+
+      svg {
+        width: 14px;
+        height: 14px;
+      }
+    }
+  }
+
+  &:hover,
+  &:focus-within {
+    .zenx-user-card-button {
+      opacity: 1;
+    }
+  }
+
+  .zenx-user-card-role-error {
+    position: absolute;
+    z-index: 3;
+    top: 62px;
+    right: 8px;
+    max-width: 220px;
+    padding: 5px 7px;
+    border: 1px solid var(--ZenX-border);
+    border-radius: var(--ZenX-border-radius-medium);
+    background: var(--ZenX-background-shade-2);
+    color: #ff6b76;
+    font-size: 11px;
+  }
+}

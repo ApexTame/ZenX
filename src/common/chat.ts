@@ -1,6 +1,6 @@
 import type { EmoteMap } from '~/types/emotes';
 
-export type ChatToken =
+type ChatToken =
   | { kind: 'text'; content: string }
   | { kind: 'emote'; id: string; name: string; imageUrl?: string }
   | { kind: 'link'; url: string; content: string }

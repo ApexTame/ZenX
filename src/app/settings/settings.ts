@@ -21,9 +21,14 @@ export interface SettingsSelection {
   subcategoryId: string | null;
 }
 
-export interface SettingsLocation {
+interface SettingsLocation {
   category: SettingsCategory;
   subcategory: SettingsSubcategory | null;
+}
+
+interface SubcategoryPosition {
+  id: string;
+  top: number;
 }
 
 export const Categorys = {
@@ -35,6 +40,27 @@ export const Categorys = {
 
 export function getSubcategoryAnchorId(categoryId: number, subcategoryId: string): string {
   return `zenx-settings-${categoryId}-${subcategoryId}`;
+}
+
+export function getVisibleSubcategoryId(
+  positions: SubcategoryPosition[],
+  activationLine: number,
+  atEnd: boolean,
+): string | null {
+  if (!positions.length) return null;
+  if (atEnd) return positions.at(-1)?.id ?? null;
+
+  let visibleId = positions[0]?.id ?? null;
+  for (const position of positions) {
+    if (position.top > activationLine) break;
+    visibleId = position.id;
+  }
+  return visibleId;
+}
+
+export function getSubcategoryActivationLine(scrollerTop: number, scrollerHeight: number, scrollTop: number): number {
+  if (scrollTop <= 1) return scrollerTop + 34;
+  return scrollerTop + Math.max(34, scrollerHeight * 0.4);
 }
 
 function getSubcategoryId(name: string): string {
@@ -56,11 +82,11 @@ function createSubcategories(
 ): SettingsSubcategory[] {
   const subcategories = new Map<string, SettingsSubcategory>();
   const categoryModules = Object.entries(modules)
-    .filter(([, module]) => module.path[0] === categoryId)
+    .filter(([, module]) => module.category[0] === categoryId)
     .sort(([, first], [, second]) => (first.order ?? 0) - (second.order ?? 0));
 
   for (const [moduleId, module] of categoryModules) {
-    const name = module.path[1];
+    const name = module.category[1];
     const id = getSubcategoryId(name);
     const subcategory = subcategories.get(id) ?? { id, name, modules: [] };
     subcategory.modules.push({ id: moduleId, ...module });

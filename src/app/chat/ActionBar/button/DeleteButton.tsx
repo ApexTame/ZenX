@@ -8,7 +8,7 @@ interface DeleteButtonProps {
 
 export function DeleteButton({ disabled, onClick }: DeleteButtonProps): React.JSX.Element {
   return (
-    <Tooltip content="Delete message" variant="chat">
+    <Tooltip content="Delete" variant="chat">
       <button
         className="zenx-button zenx-button-delete"
         aria-label="Delete message"

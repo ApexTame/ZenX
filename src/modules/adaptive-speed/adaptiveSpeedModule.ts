@@ -6,9 +6,9 @@ import { mountAdaptiveSpeedButton } from '~/modules/adaptive-speed/mountAdaptive
 export const ModuleId = 'adaptive-speed';
 
 export const Module = DefineModule('TOGGLE', {
-  path: [Categorys.Video, 'Video'],
+  category: [Categorys.Video, 'Video'],
   label: 'Adaptive Speed',
-  hint: 'Add live playback speeds with automatic catch-up when the stream falls behind.',
+  description: 'Add live playback speeds with automatic catch-up when the stream falls behind.',
   defaultValue: false,
   effect: (): (() => void) => {
     const stopController = adaptiveSpeed.start(document, window);

@@ -12,6 +12,9 @@ type SnapshotListener = () => void;
 const modeSettingId = 'adaptive-speed-mode';
 
 function findPlayerVideo(pageDocument: Document): HTMLVideoElement | null {
+  const kickPlayer = pageDocument.querySelector<HTMLVideoElement>('#video-player');
+  if (kickPlayer?.isConnected) return kickPlayer;
+
   return [...pageDocument.querySelectorAll<HTMLVideoElement>('video')].reduce<HTMLVideoElement | null>(
     (largest, video) => {
       if (!video.isConnected) return largest;
@@ -22,27 +25,19 @@ function findPlayerVideo(pageDocument: Document): HTMLVideoElement | null {
   );
 }
 
-function readRangeDelay(ranges: TimeRanges, currentTime: number): number | null {
-  if (!ranges.length) return null;
-
+function readBufferedDelay(ranges: TimeRanges, currentTime: number): number {
+  if (!ranges.length) return 0.5;
   try {
-    for (let index = ranges.length - 1; index >= 0; index -= 1) {
-      const start = ranges.start(index);
-      const end = ranges.end(index);
-      if (currentTime < start || currentTime > end) continue;
-
-      const delay = end - currentTime;
-      return Number.isFinite(delay) ? Math.max(0, delay) : null;
-    }
+    const bufferEnd = ranges.end(ranges.length - 1);
+    const delay = bufferEnd - currentTime;
+    return Number.isFinite(delay) ? Math.max(0, delay) : 0.5;
   } catch {
-    return null;
+    return 0.5;
   }
-
-  return null;
 }
 
 export function readLiveDelay(video: HTMLVideoElement): number {
-  return readRangeDelay(video.buffered, video.currentTime) ?? 0;
+  return readBufferedDelay(video.buffered, video.currentTime);
 }
 
 class AdaptiveSpeedController {
@@ -50,7 +45,7 @@ class AdaptiveSpeedController {
   private mode: AdaptiveSpeedMode = 'adaptive';
   private snapshot: AdaptiveSpeedSnapshot = { mode: 'adaptive' };
   private delayedSamples = 0;
-  private applyingRate = false;
+  private lastRateApplyAt = 0;
   private stopController: (() => void) | null = null;
   private listeners = new Set<SnapshotListener>();
 
@@ -70,7 +65,8 @@ class AdaptiveSpeedController {
 
     const attachCurrentVideo = (event?: Event): void => {
       const eventVideo = event?.target instanceof HTMLVideoElement ? event.target : null;
-      const video = findPlayerVideo(pageDocument) ?? eventVideo;
+      const video =
+        pageDocument.querySelector<HTMLVideoElement>('#video-player') ?? eventVideo ?? findPlayerVideo(pageDocument);
       if (video && video !== this.video) this.attachVideo(video);
     };
     const handleRoute = (): void => this.applyCurrentMode();
@@ -111,35 +107,22 @@ class AdaptiveSpeedController {
     this.detachVideo();
     this.video = video;
     video.addEventListener('timeupdate', this.applyCurrentMode, { passive: true });
-    video.addEventListener('ratechange', this.handleRateChange, { passive: true });
     video.addEventListener('playing', this.applyCurrentMode, { passive: true });
-    video.addEventListener('seeking', this.handlePlaybackInterruption, { passive: true });
-    video.addEventListener('stalled', this.handlePlaybackInterruption, { passive: true });
-    video.addEventListener('waiting', this.handlePlaybackInterruption, { passive: true });
     this.applyCurrentMode();
   }
 
   private detachVideo(): void {
     this.video?.removeEventListener('timeupdate', this.applyCurrentMode);
-    this.video?.removeEventListener('ratechange', this.handleRateChange);
     this.video?.removeEventListener('playing', this.applyCurrentMode);
-    this.video?.removeEventListener('seeking', this.handlePlaybackInterruption);
-    this.video?.removeEventListener('stalled', this.handlePlaybackInterruption);
-    this.video?.removeEventListener('waiting', this.handlePlaybackInterruption);
     this.video = null;
     this.delayedSamples = 0;
+    this.lastRateApplyAt = 0;
   }
-
-  private handleRateChange = (): void => {
-    if (!this.applyingRate) this.applyCurrentMode();
-  };
-
-  private handlePlaybackInterruption = (): void => this.restoreNormalSpeed();
 
   private applyCurrentMode = (): void => {
     const video = this.video;
     const route = getKickRoute(location.pathname, location.search);
-    if (!video || video.paused || video.seeking || video.readyState < 3 || route.kind !== 'channel') {
+    if (!video || video.paused || route.kind !== 'channel') {
       this.restoreNormalSpeed();
       return;
     }
@@ -152,16 +135,15 @@ class AdaptiveSpeedController {
 
     const decision = decideAdaptiveSpeed(readLiveDelay(video), this.delayedSamples);
     this.delayedSamples = decision.delayedSamples;
-    this.applyRate(decision.playbackRate);
+    this.applyRate(decision.playbackRate, true);
   };
 
-  private applyRate(rate: number): void {
+  private applyRate(rate: number, throttle = false): void {
     if (!this.video || Math.abs(this.video.playbackRate - rate) <= 0.01) return;
-    this.applyingRate = true;
+    const now = Date.now();
+    if (throttle && now - this.lastRateApplyAt <= 250) return;
     this.video.playbackRate = rate;
-    queueMicrotask((): void => {
-      this.applyingRate = false;
-    });
+    this.lastRateApplyAt = now;
   }
 
   private restoreNormalSpeed(): void {

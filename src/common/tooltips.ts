@@ -1,7 +1,7 @@
 export type TooltipPlacement = 'top' | 'bottom' | 'left' | 'right';
 export type TooltipVariant = 'chat' | 'kick';
 
-export interface TooltipBounds {
+interface TooltipBounds {
   top: number;
   right: number;
   bottom: number;

@@ -35,6 +35,7 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
   const closeTimer = useRef<number | null>(null);
   const { category: activeCategory, subcategory: activeSubcategory } = findSettingsLocation(categories, selection);
   const isHome = activeCategory.id === Categorys.Home;
+  const contentCategoryName = activeCategory.subcategories[0]?.name ?? activeCategory.name;
 
   const closeAnimated = (): void => {
     if (closing) return;
@@ -118,6 +119,11 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
     scrollToSubcategory(categoryId, subcategoryId);
   };
 
+  const selectProfile = (): void => {
+    setEditorModule(null);
+    setProfileOpen(true);
+  };
+
   if (!open) {
     return <></>;
   }
@@ -150,7 +156,7 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
                 user={user}
                 onCategorySelect={selectCategory}
                 onSubcategorySelect={selectSubcategory}
-                onProfileSelect={() => setProfileOpen(true)}
+                onProfileSelect={selectProfile}
               />
 
               <div className="zenx-settings-content">
@@ -158,7 +164,7 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
                   <SettingsEditor module={editorModule} onClose={() => setEditorModule(null)} />
                 ) : (
                   <div className="zenx-settings-group">
-                    <h2>{profileOpen ? 'Profile' : isHome ? 'Changelog' : activeCategory.name}</h2>
+                    <h2>{profileOpen ? 'Profile' : isHome ? 'Changelog' : contentCategoryName}</h2>
                     {profileOpen ? (
                       <Profile user={user} />
                     ) : isHome ? (

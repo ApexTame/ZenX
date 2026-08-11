@@ -5,9 +5,9 @@ import { setChatFeature } from '~/store/chatFeatures';
 export const ModuleId = 'mod-logger';
 
 export const Module = DefineModule('TOGGLE', {
-  path: [Categorys.Chat, 'Moderation'],
-  label: 'Mod Logger',
-  hint: 'Show deleted messages, timeouts, and bans from the current chat session.',
+  category: [Categorys.Chat, 'Moderation'],
+  label: 'Moderation Logger',
+  description: 'Show deleted, timeouts, bans from the current chat session in a panel.',
   defaultValue: false,
   effect: (): (() => void) => {
     setChatFeature('moderationLogs', true);

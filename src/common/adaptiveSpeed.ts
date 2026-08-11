@@ -1,12 +1,12 @@
 export type AdaptiveSpeedMode = 'adaptive' | '0.5' | '0.75' | '1' | '1.25' | '1.5' | '2';
 export const adaptiveSpeedModes: AdaptiveSpeedMode[] = ['adaptive', '0.5', '0.75', '1', '1.25', '1.5', '2'];
 
-export interface AdaptiveSpeedDecision {
+interface AdaptiveSpeedDecision {
   delayedSamples: number;
   playbackRate: number;
 }
 
-const catchUpDelay = 1.5;
+const catchUpDelay = 1;
 const requiredSamples = 2;
 
 export function normalizeAdaptiveSpeedMode(value: unknown): AdaptiveSpeedMode {

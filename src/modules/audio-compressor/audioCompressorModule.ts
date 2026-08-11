@@ -3,14 +3,14 @@ import { DefineModule } from '~/common/DefineModule';
 import { audioCompressor } from '~/modules/audio-compressor/audioCompressor';
 import { mountAudioCompressorButton } from '~/modules/audio-compressor/mountAudioCompressorButton';
 
-const path: [number, string] = [Categorys.Video, 'Audio'];
+const category: [number, string] = [Categorys.Video, 'Audio'];
 const disabledIf = { setting: 'audio-compressor', equals: false };
 
 export const Modules = {
   'audio-compressor': DefineModule('TOGGLE', {
-    path,
+    category,
     label: 'Audio Compressor',
-    hint: 'Add an audio boost control to the Kick player.',
+    description: 'Add an audio boost control to the Kick player.',
     defaultValue: false,
     effect: (): (() => void) => {
       const stopCompressor = audioCompressor.start(document);
@@ -23,54 +23,54 @@ export const Modules = {
     },
   }),
   'audio-compressor-gain': DefineModule('SLIDER', {
-    path,
+    category,
     label: 'Compressor Loudness',
-    hint: 'Adjust the output gain after compression.',
+    description: 'Adjust the output gain after compression.',
     defaultValue: 100,
     disabledIf,
     options: { min: 0, max: 200, step: 5, unit: '%' },
     effect: (gain): void => audioCompressor.updateConfiguration({ gain: gain / 100 }),
   }),
   'audio-compressor-threshold': DefineModule('SLIDER', {
-    path,
+    category,
     label: 'Compressor Threshold',
-    hint: 'Choose the level where compression starts reducing loud audio.',
+    description: 'Choose the level where compression starts reducing loud audio.',
     defaultValue: -50,
     disabledIf,
     options: { min: -100, max: 0, step: 1, unit: ' dB' },
     effect: (threshold): void => audioCompressor.updateConfiguration({ threshold }),
   }),
   'audio-compressor-knee': DefineModule('SLIDER', {
-    path,
+    category,
     label: 'Compressor Knee',
-    hint: 'Control how smoothly compression transitions around the threshold.',
+    description: 'Control how smoothly compression transitions around the threshold.',
     defaultValue: 40,
     disabledIf,
     options: { min: 0, max: 40, step: 1, unit: ' dB' },
     effect: (knee): void => audioCompressor.updateConfiguration({ knee }),
   }),
   'audio-compressor-ratio': DefineModule('SLIDER', {
-    path,
+    category,
     label: 'Compressor Ratio',
-    hint: 'Set how strongly audio above the threshold is compressed.',
+    description: 'Set how strongly audio above the threshold is compressed.',
     defaultValue: 12,
     disabledIf,
     options: { min: 1, max: 20, step: 1, unit: ':1' },
     effect: (ratio): void => audioCompressor.updateConfiguration({ ratio }),
   }),
   'audio-compressor-attack': DefineModule('SLIDER', {
-    path,
+    category,
     label: 'Compressor Attack',
-    hint: 'Set how quickly compression reacts to loud audio.',
+    description: 'Set how quickly compression reacts to loud audio.',
     defaultValue: 0,
     disabledIf,
     options: { min: 0, max: 1000, step: 10, unit: ' ms' },
     effect: (attack): void => audioCompressor.updateConfiguration({ attack: attack / 1000 }),
   }),
   'audio-compressor-release': DefineModule('SLIDER', {
-    path,
+    category,
     label: 'Compressor Release',
-    hint: 'Set how quickly normal gain returns after loud audio ends.',
+    description: 'Set how quickly normal gain returns after loud audio ends.',
     defaultValue: 250,
     disabledIf,
     options: { min: 0, max: 1000, step: 10, unit: ' ms' },

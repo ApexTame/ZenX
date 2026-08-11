@@ -12,21 +12,69 @@ zenx-container {
   }
 
   .scrollable-contents {
+    width: 100%;
     flex: 1;
     min-height: 0;
     overflow-x: hidden;
-    overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: var(--ZenX-border) transparent;
+    overflow-y: scroll;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      width: 0;
+      height: 0;
+    }
+  }
+
+  .zenx-scrollbar {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 8px;
+    height: 100%;
+    padding: 0 2px;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s linear;
+    z-index: 4;
+
+    &.visible,
+    &.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    &.active {
+      background: var(--ZenX-background-shade-1);
+    }
+
+    &.disabled {
+      display: none;
+    }
+  }
+
+  .zenx-scrollbar-thumb {
+    position: relative;
+    width: 4px;
+    min-height: 8px;
+    border-radius: 4px;
+    background: var(--ZenX-border);
+    transition: background-color 150ms ease;
+
+    &:hover {
+      background: var(--ZenX-text-color-muted);
+    }
   }
 
   .zenx-message-container {
+    width: 100%;
     display: flex;
     min-height: 100%;
     flex-direction: column;
   }
 
   .zenx-chat-list {
+    width: 100%;
     display: flex;
     min-height: 100%;
     flex-direction: column;
@@ -35,7 +83,32 @@ zenx-container {
   }
 
   .zenx-message {
+    width: 100%;
+    margin: 0;
     overflow: visible;
+  }
+
+  .zenx-new-messages {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 5px;
+    color: var(--zenx-kick-accent-color, #53fc18);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+
+    &::before,
+    &::after {
+      height: 1px;
+      flex: 1;
+      background: currentColor;
+      content: '';
+    }
+
+    span {
+      flex: none;
+    }
   }
 
   .zenx-chat-scroll-btn {

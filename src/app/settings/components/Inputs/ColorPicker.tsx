@@ -12,6 +12,7 @@ interface ColorPickerProps {
   label?: string;
   disabled?: boolean;
   alpha?: boolean;
+  compact?: boolean;
 }
 
 interface PickerPosition {
@@ -133,6 +134,7 @@ export default function ColorPicker({
   label,
   disabled = false,
   alpha = false,
+  compact = false,
 }: ColorPickerProps): React.JSX.Element {
   const pickerId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -237,7 +239,9 @@ export default function ColorPicker({
   }, [close, isOpen]);
 
   return (
-    <div className={`zenx-color-picker${disabled ? ' disabled' : ''}${isOpen ? ' open' : ''}`}>
+    <div
+      className={`zenx-color-picker${compact ? ' compact' : ''}${disabled ? ' disabled' : ''}${isOpen ? ' open' : ''}`}
+    >
       <button
         ref={triggerRef}
         className="zenx-color-picker-trigger"
@@ -251,11 +255,15 @@ export default function ColorPicker({
         <span className="zenx-color-picker-preview zenx-transparency-grid" aria-hidden="true">
           <span style={{ backgroundColor: formatColor(rgba, true) }} />
         </span>
-        <span className="zenx-color-picker-summary">
-          <span>{hex}</span>
-          <span>{alpha ? `${Math.round(color.alpha * 100)}% opacity` : 'Solid color'}</span>
-        </span>
-        <ChevronDown className="zenx-color-picker-indicator" aria-hidden="true" />
+        {!compact && (
+          <>
+            <span className="zenx-color-picker-summary">
+              <span>{hex}</span>
+              <span>{alpha ? `${Math.round(color.alpha * 100)}% opacity` : 'Solid color'}</span>
+            </span>
+            <ChevronDown className="zenx-color-picker-indicator" aria-hidden="true" />
+          </>
+        )}
       </button>
 
       {isOpen &&

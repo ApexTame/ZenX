@@ -1,9 +1,6 @@
 import { parseKickTimestamp } from '~/common/playback';
+import { asRecord } from '~/common/objects';
 import type { ReplaySource } from '~/types/playback';
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
-}
 
 function getString(record: Record<string, unknown> | null, key: string): string | null {
   const value = record?.[key];

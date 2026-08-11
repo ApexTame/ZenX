@@ -8,7 +8,7 @@ interface BanButtonProps {
 
 export function BanButton({ disabled, onClick }: BanButtonProps): React.JSX.Element {
   return (
-    <Tooltip content="Permanently ban user" variant="chat">
+    <Tooltip content="ban" variant="chat">
       <button className="zenx-button zenx-button-ban" aria-label="Ban user" disabled={disabled} onClick={onClick}>
         <Ban />
       </button>

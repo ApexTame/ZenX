@@ -1,8 +1,6 @@
+import type { KickChatSender } from '~/types/chat';
 import type { ChatEvent } from '~/types/events';
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
-}
+import { asRecord } from '~/common/objects';
 
 function unwrap(value: unknown): Record<string, unknown> | null {
   const record = asRecord(value);
@@ -29,9 +27,38 @@ function getNestedRecord(record: Record<string, unknown>, key: string): Record<s
   return asRecord(record[key]);
 }
 
+function getRecord(value: unknown): Record<string, unknown> | null {
+  if (typeof value !== 'string') return asRecord(value);
+  try {
+    return asRecord(JSON.parse(value));
+  } catch {
+    return null;
+  }
+}
+
 function getUsernames(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return value.map(getUsername).filter(Boolean);
+}
+
+function getSender(value: unknown): KickChatSender | null {
+  const sender = asRecord(value);
+  const identity = asRecord(sender?.identity);
+  const id = Number(sender?.id);
+  const username = sender?.username;
+  if (!sender || !Number.isFinite(id) || typeof username !== 'string' || !identity) return null;
+  return {
+    id,
+    username,
+    slug: typeof sender.slug === 'string' ? sender.slug : username.toLocaleLowerCase(),
+    identity: {
+      color: typeof identity.color === 'string' ? identity.color : '#ffffff',
+      badges: Array.isArray(identity.badges) ? (identity.badges as KickChatSender['identity']['badges']) : [],
+      ...(Array.isArray(identity.badges_v2)
+        ? { badges_v2: identity.badges_v2 as KickChatSender['identity']['badges_v2'] }
+        : {}),
+    },
+  };
 }
 
 function getEventName(name: string): string {
@@ -47,6 +74,25 @@ export function parseChatEvent(name: string, value: unknown): ChatEvent | null {
   const eventName = getEventName(name);
   const record = unwrap(value);
   if (!record) return null;
+
+  if (eventName === 'ChatMessageEvent') {
+    const message = getNestedRecord(record, 'data') ?? record;
+    const metadata = getRecord(message.metadata);
+    const celebration = getRecord(metadata?.celebration);
+    const sender = getSender(message.sender);
+    const username = sender?.username ?? '';
+    const months = celebration ? getNumber(celebration, 'total_months') || getNumber(celebration, 'totalMonths') : 0;
+    if (getString(message, 'type') !== 'celebration' || celebration?.type !== 'subscription_renewed') return null;
+    if (!sender || !username || !months) return null;
+    return {
+      kind: 'celebration',
+      id: getString(message, 'id') || getEventId('celebration', message, username),
+      username,
+      months,
+      message: getString(message, 'content'),
+      sender,
+    };
+  }
 
   if (
     eventName === 'SubscriptionEvent' ||
@@ -67,8 +113,7 @@ export function parseChatEvent(name: string, value: unknown): ChatEvent | null {
         (message ? getNumber(message, 'months_subscribed') : 0) ||
         1,
     );
-    const optionalMessage = message ? getString(message, 'optional_message') : getString(record, 'optional_message');
-    return { kind: 'sub', id: getEventId('sub', record, username), username, months, message: optionalMessage };
+    return { kind: 'sub', id: getEventId('sub', record, username), username, months };
   }
 
   if (
@@ -76,13 +121,31 @@ export function parseChatEvent(name: string, value: unknown): ChatEvent | null {
     eventName === 'LuckyUsersWhoGotGiftSubscriptionsEvent' ||
     eventName === 'channel.subscription.gifts'
   ) {
-    const username = getUsername(record.gifter_username) || getUsername(record.gifter);
+    const username =
+      getUsername(record.gifter_username) ||
+      getUsername(record.gifterUsername) ||
+      getUsername(record.gifter) ||
+      getUsername(record.sender);
     const recipients = getUsernames(record.gifted_usernames).concat(
+      getUsernames(record.giftedUsers),
+      getUsernames(record.gifted_users),
       getUsernames(record.usernames),
       getUsernames(record.giftees),
+      getUsernames(record.recipients),
     );
-    const count = Math.max(1, getNumber(record, 'gifted_total') || getNumber(record, 'amount') || recipients.length);
-    const total = Math.max(count, getNumber(record, 'gifter_total') || count);
+    const count = Math.max(
+      1,
+      getNumber(record, 'gifted_total') ||
+        getNumber(record, 'giftedTotal') ||
+        getNumber(record, 'subscriptions_count') ||
+        getNumber(record, 'amount') ||
+        getNumber(record, 'count') ||
+        recipients.length,
+    );
+    const total = Math.max(
+      count,
+      getNumber(record, 'gifter_total') || getNumber(record, 'gifterTotal') || getNumber(record, 'total') || count,
+    );
     if (!username) return null;
     return { kind: 'gift', id: getEventId('gift', record, username), username, count, total, recipients };
   }
@@ -95,7 +158,7 @@ export function parseChatEvent(name: string, value: unknown): ChatEvent | null {
       getNumber(record, 'numberOfViewers') ||
       (message ? getNumber(message, 'numberOfViewers') : 0);
     if (!username) return null;
-    return { kind: 'host', id: getEventId('host', record, username), username, viewers };
+    return { kind: 'raid', id: getEventId('raid', record, username), username, viewers };
   }
 
   if (eventName === 'UserBannedEvent') {
@@ -103,7 +166,7 @@ export function parseChatEvent(name: string, value: unknown): ChatEvent | null {
     if (!username) return null;
     const moderator = getUsername(record.banned_by) || 'A moderator';
     const permanent = record.permanent === true;
-    const duration = getNumber(record, 'duration');
+    const duration = getNumber(record, 'duration') * 60;
     return permanent
       ? { kind: 'ban', id: getEventId('ban', record, username), username, moderator }
       : { kind: 'timeout', id: getEventId('timeout', record, username), username, moderator, duration };

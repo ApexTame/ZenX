@@ -1,6 +1,8 @@
 import type { ModerationController } from '~/composables/useModeration';
+import type { CSSProperties } from 'react';
 import type { ChatMessage as ChatMessageValue } from '~/types/chat';
 import type { EmoteMap } from '~/types/emotes';
+import type { HighlightUsersSettings } from '~/types/highlight';
 import type { UserCardRequest } from '~/types/userCard';
 import { ActionBar } from '~/app/chat/ActionBar/ActionBar';
 import { Badges } from '~/app/chat/badges/Badges';
@@ -9,14 +11,22 @@ import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
 import { formatChatTimestamp } from '~/common/messages';
 import { useChatFeature } from '~/composables/useChatFeature';
 import { useTimestampSettings } from '~/composables/useTimestampSettings';
-import { ModerationSlider } from '~/modules/mod-slider/ModerationSlider';
+import { DragToModerate } from '~/modules/drag-to-moderate/DragToModerate';
+import { getMessageHighlight } from '~/modules/highlight-users/highlightUsers';
 
 interface ChatMessageProps {
   message: ChatMessageValue;
   moderation: ModerationController;
   emotes: EmoteMap;
   replayStartedAt?: number;
+  highlightSettings: HighlightUsersSettings | null;
+  currentUsername: string | null;
+  zenxAccentColor: string;
   onUserClick: (request: UserCardRequest) => void;
+}
+
+interface HighlightStyle extends CSSProperties {
+  '--zenx-highlight-color'?: string;
 }
 
 function getModerationLabel(state: ChatMessageValue['moderationState']): string | null {
@@ -31,27 +41,39 @@ export function ChatMessage({
   moderation,
   emotes,
   replayStartedAt,
+  highlightSettings,
+  currentUsername,
+  zenxAccentColor,
   onUserClick,
 }: ChatMessageProps): React.JSX.Element {
   const color = message.sender.identity.color || '#ffffff';
   const moderationState = moderation.access.canModerate ? message.moderationState : undefined;
   const moderationLabel = getModerationLabel(moderationState);
   const messageClassName = moderationState ? `zenx-user-message deleted ${moderationState}` : 'zenx-user-message';
-  const containerClassName = message.keywordMatch
-    ? 'zenx-chat-message-container keyword-match'
-    : 'zenx-chat-message-container';
-  const sliderEnabled = useChatFeature('moderationSlider');
+  const highlight = getMessageHighlight(message, highlightSettings, currentUsername, zenxAccentColor);
+  const containerClassName = [
+    'zenx-chat-message-container',
+    highlight ? 'user-highlight' : '',
+    message.keywordMatch ? 'keyword-match' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const containerStyle: HighlightStyle | undefined = highlight
+    ? { '--zenx-highlight-color': highlight.color }
+    : undefined;
+  const dragToModerateEnabled = useChatFeature('dragToModerate');
   const timestamps = useTimestampSettings();
-  const canUseSlider = sliderEnabled && moderation.canModerate(message);
+  const canDragToModerate = dragToModerateEnabled && moderation.canModerate(message);
 
   const messageContent = (
     <div className="zenx-chat-message-background" tabIndex={0}>
       {message.keywordMatch && <span className="zenx-chat-keyword-label">Phrase matched</span>}
+      {!message.keywordMatch && highlight && <span className="zenx-chat-highlight-label">{highlight.label}</span>}
       <span className={messageClassName}>
         {message.reply && (
           <span className="zenx-chat-message-reply">
             Replying to <span className="zenx-chat-reply-username">{message.reply.username}</span>:{' '}
-            {message.reply.content}
+            <MessageTokens content={message.reply.content} emotes={emotes} />
           </span>
         )}
         {timestamps.enabled && (
@@ -94,16 +116,18 @@ export function ChatMessage({
   );
 
   return (
-    <div className={containerClassName}>
-      {canUseSlider ? (
-        <ModerationSlider
+    <div className={containerClassName} style={containerStyle}>
+      {canDragToModerate ? (
+        <DragToModerate
           busy={moderation.isBusy(message.id)}
+          banned={message.moderationState === 'banned'}
           onBan={() => moderation.ban(message)}
           onDelete={() => moderation.delete(message)}
           onTimeout={(minutes) => moderation.timeout(message, minutes)}
+          onUnban={() => moderation.unban(message)}
         >
           {messageContent}
-        </ModerationSlider>
+        </DragToModerate>
       ) : (
         messageContent
       )}

@@ -41,6 +41,13 @@ interface ScrollSnapshot {
   top: number;
 }
 
+interface MessageGroup {
+  key: string;
+  label: string;
+  live: boolean;
+  messages: UserCardMessage[];
+}
+
 export function UserCardHistory({
   sender,
   messages,
@@ -55,14 +62,22 @@ export function UserCardHistory({
   const loadPending = useRef(false);
   const scrollSnapshot = useRef<ScrollSnapshot | null>(null);
   const groups = useMemo(() => {
-    const grouped = new Map<string, UserCardMessage[]>();
+    const grouped: MessageGroup[] = [];
     messages.forEach((message) => {
-      const date = getUserCardDateKey(message.createdAt);
-      const group = grouped.get(date) ?? [];
-      group.push(message);
-      grouped.set(date, group);
+      const key = message.session ? 'live' : getUserCardDateKey(message.createdAt);
+      const previous = grouped.at(-1);
+      if (previous?.key === key) {
+        previous.messages.push(message);
+        return;
+      }
+      grouped.push({
+        key,
+        label: message.session ? 'Live' : formatUserCardDate(key),
+        live: message.session === true,
+        messages: [message],
+      });
     });
-    return [...grouped.entries()];
+    return grouped;
   }, [messages]);
 
   useLayoutEffect(() => {
@@ -108,12 +123,12 @@ export function UserCardHistory({
       >
         {loading && !messages.length && <span className="zenx-user-card-empty">Loading message history…</span>}
         {!loading && !messages.length && <span className="zenx-user-card-empty">No messages found.</span>}
-        {groups.map(([date, group]) => (
-          <div key={date} className="zenx-user-card-message-group">
-            <div className="zenx-user-card-date-boundary">
-              <span>{formatUserCardDate(date)}</span>
+        {groups.map((group) => (
+          <div key={group.key} className="zenx-user-card-message-group">
+            <div className={group.live ? 'zenx-user-card-date-boundary live' : 'zenx-user-card-date-boundary'}>
+              <span>{group.label}</span>
             </div>
-            {group.map((message) => {
+            {group.messages.map((message) => {
               const moderationLabel = getModerationLabel(message);
               const className = message.moderationState
                 ? `zenx-user-card-message deleted ${message.moderationState}`

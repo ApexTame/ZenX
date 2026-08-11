@@ -1,4 +1,4 @@
-import type { IconProps } from '~/assets/Icons/Icons';
+import type { IconProps } from '~/types/icons';
 
 export default function SubscriptionIcon({ width, height }: IconProps): React.JSX.Element {
   return (

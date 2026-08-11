@@ -1,13 +1,6 @@
 import type { CurrentUser } from '~/types/user';
 import { waitForKickAuthorization } from '~/lib/kickAuth';
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
-}
-
-function readPath(value: unknown, path: string): unknown {
-  return path.split('.').reduce<unknown>((current, key) => asRecord(current)?.[key], value);
-}
+import { asRecord, readPath } from '~/common/objects';
 
 function getString(records: unknown[], paths: string[]): string | null {
   for (const record of records) {

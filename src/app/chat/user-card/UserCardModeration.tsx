@@ -1,9 +1,8 @@
-import { Ban, Clock, LoaderCircle, RotateCcw } from 'lucide-react';
+import { Ban, LoaderCircle, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { banUser, timeoutUser, unbanUser } from '~/lib/moderation';
-import { hideModeratedUser } from '~/db/database';
+import { clearModeratedUser, hideModeratedUser } from '~/db/database';
 import type { KickChatSender } from '~/types/chat';
-import SelectBox from '~/app/settings/components/Inputs/SelectBox';
 import { Tooltip } from '~/app/settings/components/Tooltip';
 
 interface UserCardModerationProps {
@@ -12,17 +11,17 @@ interface UserCardModerationProps {
   initiallyBanned: boolean;
 }
 
-type ModerationAction = 'ban' | 'timeout' | 'unban';
-type TimeoutValue = '1' | '10' | '30' | '60' | '240' | '1440' | '10080';
+type ModerationAction = 'ban' | 'unban' | number;
 
-const timeoutOptions: Array<{ label: string; value: TimeoutValue }> = [
-  { label: '1 minute', value: '1' },
-  { label: '10 minutes', value: '10' },
-  { label: '30 minutes', value: '30' },
-  { label: '1 hour', value: '60' },
-  { label: '4 hours', value: '240' },
-  { label: '1 day', value: '1440' },
-  { label: '7 days', value: '10080' },
+const timeoutOptions: Array<{ label: string; minutes: number }> = [
+  { label: '1m', minutes: 1 },
+  { label: '10m', minutes: 10 },
+  { label: '30m', minutes: 30 },
+  { label: '1h', minutes: 60 },
+  { label: '4h', minutes: 240 },
+  { label: '12h', minutes: 720 },
+  { label: '1d', minutes: 1440 },
+  { label: '7d', minutes: 10080 },
 ];
 
 export function UserCardModeration({
@@ -30,13 +29,11 @@ export function UserCardModeration({
   sender,
   initiallyBanned,
 }: UserCardModerationProps): React.JSX.Element {
-  const [timeoutMinutes, setTimeoutMinutes] = useState<TimeoutValue>('10');
   const [banOverride, setBanOverride] = useState<boolean | null>(null);
   const [busyAction, setBusyAction] = useState<ModerationAction | null>(null);
   const [error, setError] = useState('');
   const banned = banOverride ?? initiallyBanned;
   const busy = busyAction !== null;
-  const timeoutLabel = timeoutOptions.find((option) => option.value === timeoutMinutes)?.label ?? '10 minutes';
 
   const moderate = async (action: ModerationAction): Promise<void> => {
     setBusyAction(action);
@@ -48,14 +45,15 @@ export function UserCardModeration({
         setBanOverride(true);
       } else if (action === 'unban') {
         await unbanUser(channelSlug, sender.id, sender.username);
+        await clearModeratedUser(channelSlug, sender.username);
         setBanOverride(false);
       } else {
-        await timeoutUser(channelSlug, sender.id, sender.username, Number(timeoutMinutes));
+        await timeoutUser(channelSlug, sender.id, sender.username, action);
         await hideModeratedUser(channelSlug, sender.username);
         setBanOverride(true);
       }
     } catch {
-      setError(`Could not ${action} ${sender.username}.`);
+      setError(`Could not ${typeof action === 'number' ? 'timeout' : action} ${sender.username}.`);
     } finally {
       setBusyAction(null);
     }
@@ -64,37 +62,33 @@ export function UserCardModeration({
   return (
     <div className="zenx-user-card-moderation">
       <div>
-        <Tooltip content={`${banned ? 'Unban' : 'Ban'} ${sender.username}`} variant="chat" placement="bottom">
+        <Tooltip content="Ban" variant="chat" placement="bottom">
           <button
-            className={`zenx-user-card-mod-button ${banned ? 'unban' : 'ban'}`}
-            aria-label={`${banned ? 'Unban' : 'Ban'} ${sender.username}`}
-            disabled={busy}
-            onClick={() => void moderate(banned ? 'unban' : 'ban')}
+            className="zenx-user-card-mod-button ban"
+            aria-label={`Ban ${sender.username}`}
+            disabled={busy || banned}
+            onClick={() => void moderate('ban')}
           >
-            {busyAction === 'ban' || busyAction === 'unban' ? (
-              <LoaderCircle className="spin" />
-            ) : banned ? (
-              <RotateCcw />
-            ) : (
-              <Ban />
-            )}
+            {busyAction === 'ban' ? <LoaderCircle className="spin" /> : <Ban />}
           </button>
         </Tooltip>
-        <SelectBox
-          ariaLabel="Timeout duration"
-          value={timeoutMinutes}
-          options={timeoutOptions}
-          disabled={busy || banned}
-          onChange={setTimeoutMinutes}
-        />
-        <Tooltip content={`Timeout ${sender.username} for ${timeoutLabel}`} variant="chat" placement="bottom">
+        <div className="zenx-user-card-timeouts" aria-label="Timeout duration">
+          {timeoutOptions.map(({ label, minutes }) => (
+            <Tooltip key={minutes} content={`Timeout for ${label}`} variant="chat" placement="bottom">
+              <button disabled={busy || banned} onClick={() => void moderate(minutes)}>
+                {busyAction === minutes ? <LoaderCircle className="spin" /> : label}
+              </button>
+            </Tooltip>
+          ))}
+        </div>
+        <Tooltip content="Unban" variant="chat" placement="bottom">
           <button
-            className="zenx-user-card-mod-button timeout"
-            aria-label={`Timeout ${sender.username} for ${timeoutLabel}`}
-            disabled={busy || banned}
-            onClick={() => void moderate('timeout')}
+            className="zenx-user-card-mod-button unban"
+            aria-label={`Unban ${sender.username}`}
+            disabled={busy || !banned}
+            onClick={() => void moderate('unban')}
           >
-            {busyAction === 'timeout' ? <LoaderCircle className="spin" /> : <Clock />}
+            {busyAction === 'unban' ? <LoaderCircle className="spin" /> : <RotateCcw />}
           </button>
         </Tooltip>
       </div>

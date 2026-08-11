@@ -42,12 +42,43 @@ zenx-container {
     white-space: nowrap;
   }
 
+  .zenx-chat-highlight-label {
+    position: absolute;
+    top: 3px;
+    right: 8px;
+    z-index: 1;
+    max-width: 45%;
+    overflow: hidden;
+    color: var(--zenx-highlight-color);
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
   .zenx-message:nth-child(even) .zenx-chat-message-background {
     background-color: var(--ZenX-chat-alternate-background);
 
     &:hover,
     &:focus-within {
       background: var(--ZenX-background-shade-2);
+    }
+  }
+
+  .zenx-chat-message-container.user-highlight {
+    border-color: var(--zenx-highlight-color);
+
+    .zenx-chat-message-background {
+      position: relative;
+      background: color-mix(in srgb, var(--zenx-highlight-color) 20%, transparent);
+      box-shadow: inset -2px 0 var(--zenx-highlight-color);
+
+      &:hover,
+      &:focus-within {
+        background: color-mix(in srgb, var(--zenx-highlight-color) 24%, transparent);
+      }
     }
   }
 
@@ -63,10 +94,6 @@ zenx-container {
       &:focus-within {
         background: rgb(222 170 30 / 16%);
       }
-    }
-
-    .zenx-user-message {
-      padding-top: 16px;
     }
   }
 
@@ -106,6 +133,8 @@ zenx-container {
   }
 
   .zenx-chat-user-username {
+    display: inline-flex;
+    align-items: center;
     padding: 0;
     background: transparent;
     border: 0;
@@ -113,6 +142,7 @@ zenx-container {
     font-size: 12px;
     line-height: 1.2;
     white-space: nowrap;
+    vertical-align: middle;
     cursor: pointer;
 
     &:hover,
@@ -124,20 +154,18 @@ zenx-container {
   }
 
   .zenx-chat-message-separator {
-    display: inline-flex;
-    align-items: center;
-    margin-right: 4px;
+    display: inline;
     color: var(--ZenX-text-color-muted);
-    line-height: 1.2;
+    line-height: inherit;
     user-select: none;
-    vertical-align: middle;
+    vertical-align: baseline;
   }
 
   .zenx-chat-message-body {
     display: inline;
     min-width: 0;
     color: var(--ZenX-text-color-normal);
-    line-height: 1.5;
+    line-height: inherit;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
     word-break: normal;
@@ -161,6 +189,10 @@ zenx-container {
     font-size: 11px;
     text-overflow: ellipsis;
     white-space: nowrap;
+
+    .zenx-chat-emote {
+      height: 16px;
+    }
 
     .zenx-chat-reply-username {
       font-weight: 700;

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
-import { mergeEmotes } from '~/common/emotes';
 import { getChannel } from '~/lib/channel';
-import { getEmotes, getOtherChannelEmotes } from '~/lib/emotes';
+import { getEmotes } from '~/lib/emotes';
 import { getLoadedEmotes, setLoadedEmotes, subscribeToEmotes } from '~/store/emotes';
 import type { ChatEmote, EmoteMap } from '~/types/emotes';
 
@@ -23,12 +22,6 @@ export function useChannelEmotes(channelSlug: string): EmoteState {
       if (controller.signal.aborted) return;
       setLoadedEmotes(emotes);
       setState({ channelSlug, emotes, loading: false });
-
-      const otherChannels = await getOtherChannelEmotes(channelSlug, controller.signal);
-      if (controller.signal.aborted || !otherChannels.length) return;
-      const allEmotes = mergeEmotes(emotes, otherChannels);
-      setLoadedEmotes(allEmotes);
-      setState({ channelSlug, emotes: allEmotes, loading: false });
     }
 
     void load().catch(() => {

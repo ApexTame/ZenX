@@ -5,10 +5,10 @@ import { useUserCardData } from '~/composables/useUserCardData';
 import type { EmoteMap } from '~/types/emotes';
 import type { UserCardMessage, UserCardRequest } from '~/types/userCard';
 import { Draggable } from '~/app/settings/components/Draggable';
-import { UserCardDetails } from '~/app/chat/user-card/UserCardDetails';
 import { UserCardHeader } from '~/app/chat/user-card/UserCardHeader';
 import { UserCardHistory } from '~/app/chat/user-card/UserCardHistory';
 import { UserCardModeration } from '~/app/chat/user-card/UserCardModeration';
+import { hasActiveUserModeration } from '~/common/userCard';
 
 interface UserCardProps {
   request: UserCardRequest;
@@ -22,7 +22,7 @@ interface UserCardProps {
 }
 
 function getCardPosition(x: number, y: number): { x: number; y: number } {
-  const width = Math.min(372, window.innerWidth - 16);
+  const width = Math.min(392, window.innerWidth - 16);
   const height = Math.min(512, window.innerHeight - 16);
   const requestedX = x > window.innerWidth / 2 ? x - width - 12 : x + 12;
   return {
@@ -50,8 +50,9 @@ export function UserCard({
     moderation.access.canModerate &&
     request.sender.id !== moderation.access.userId &&
     request.sender.id !== broadcasterId;
+  const canManageRoles = moderation.access.broadcaster && canManage;
   const user = useUserCardData(request, channelSlug, channelId, canViewHistory, sessionMessages);
-  const sessionBanned = sessionMessages.some((message) => message.moderationState === 'banned');
+  const sessionRestricted = hasActiveUserModeration(sessionMessages);
   const position = useMemo(() => getCardPosition(request.x, request.y), [request.x, request.y]);
 
   return createPortal(
@@ -64,18 +65,23 @@ export function UserCard({
       {(startDragging) => (
         <>
           <UserCardHeader
+            key={request.sender.id}
             sender={request.sender}
             profileImageUrl={normalizeImageUrl(user.profile.profileImageUrl)}
-            bannerImageUrl={normalizeImageUrl(user.profile.bannerImageUrl)}
+            profileBadges={user.profile.badges ?? []}
+            profileBadgesV2={user.profile.badgesV2 ?? []}
+            isLive={user.profile.isLive}
+            profile={user.profile}
+            channelSlug={channelSlug}
+            canManageRoles={canManageRoles}
             onClose={onClose}
             onDragStart={startDragging}
           />
-          <UserCardDetails profile={user.profile} />
           {canManage && (
             <UserCardModeration
               channelSlug={channelSlug}
               sender={request.sender}
-              initiallyBanned={user.profile.banned || sessionBanned}
+              initiallyBanned={user.profile.banned || sessionRestricted}
             />
           )}
           <UserCardHistory

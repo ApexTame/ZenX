@@ -3,7 +3,7 @@
 	--ZenX-kick: #53fc18;
 	--ZenX-background: #0a0a0a;
 	--ZenX-background-elevated: #0f0f0f;
-	--ZenX-background-highlight: #121212;
+	--ZenX-background-highlight: rgb(255 255 255 / 7%);
 	--ZenX-player-menu-background: rgb(0 0 0 / 95%);
 	--ZenX-player-menu-hover: rgb(255 255 255 / 10%);
 	--ZenX-background-shade-0: #09090a;
@@ -12,7 +12,7 @@
 	--ZenX-background-shade-3: #202023;
 	--ZenX-provider-seventv: #9d7bff;
 	--ZenX-chat-input-background: #0b0b0c;
-	--ZenX-primary-hover: #141414;
+	--ZenX-primary-hover: var(--ZenX-background-highlight);
 	--ZenX-border: rgb(255 255 255 / 12%);
 	--ZenX-border-subtle: rgb(255 255 255 / 6%);
 	--ZenX-input-background: #2320202e;
@@ -39,6 +39,16 @@
 	--ZenX-border-radius-large: 6px;
 	--ZenX-shadow-elevated: 0 28px 90px rgb(0 0 0 / 72%), 0 0 0 1px rgb(0 0 0 / 35%);
 	--ZenX-player-menu-shadow: 0 10px 38px -10px rgb(22 23 24 / 35%), 0 10px 20px -15px rgb(22 23 24 / 20%);
+}
+
+:where(
+	[class^="zenx-"],
+	[class*=" zenx-"],
+	#zenx-settings-root button,
+	#zenx-settings-root a,
+	#zenx-settings-root [tabindex]
+) {
+	transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, opacity 160ms ease;
 }
 
 @keyframes zenx-settings-popover-in {
@@ -74,6 +84,24 @@
 	input {
 		font: inherit;
 	}
+
+	button {
+		transform: none;
+		translate: none;
+		scale: none;
+
+		&:hover,
+		&:focus-visible,
+		&:active {
+			transform: none;
+			translate: none;
+			scale: none;
+		}
+	}
+
+	:where(svg.zenx-icon, svg.lucide) {
+		transition: color 180ms ease;
+	}
 }
 
 body {
@@ -81,4 +109,5 @@ body {
 	-webkit-font-smoothing: antialiased;
 	-moz-osx-font-smoothing: grayscale;
 	text-rendering: optimizeLegibility;
+
 }

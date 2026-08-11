@@ -1,4 +1,3 @@
-import { Download, Upload } from 'lucide-react';
 import { useState } from 'react';
 import { exportSettingsBackup, importSettingsBackup, parseSettingsBackup } from '~/db/database';
 import type { CurrentUser } from '~/types/user';
@@ -70,14 +69,8 @@ export function Profile({ user }: ProfileProps): React.JSX.Element {
           <span>Move your ZenX settings and favorite emotes between browsers.</span>
         </div>
         <div className="zenx-settings-profile-buttons">
-          <button onClick={exportSettings}>
-            <Download />
-            Export
-          </button>
-          <button onClick={importSettings}>
-            <Upload />
-            Import
-          </button>
+          <button onClick={exportSettings}>Export</button>
+          <button onClick={importSettings}>Import</button>
         </div>
       </div>
       <ModeratedChannels />

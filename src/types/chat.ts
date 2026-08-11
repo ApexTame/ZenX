@@ -52,6 +52,8 @@ export interface ReplyTarget {
   userId: number;
   username: string;
   content: string;
+  createdAt: string;
+  color: string;
 }
 
 export type ChatModerationState = 'deleted' | 'banned' | 'timedout';

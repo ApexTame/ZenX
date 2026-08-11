@@ -6,10 +6,7 @@ import type {
   KickChatSender,
 } from '~/types/chat';
 import type { ReplayHistoryPage } from '~/types/playback';
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
-}
+import { asRecord } from '~/common/objects';
 
 function parseMetadata(value: unknown): Record<string, unknown> | null {
   if (typeof value !== 'string') return asRecord(value);
@@ -93,6 +90,7 @@ export function parseLiveChatMessage(name: string, value: unknown): ChatMessage 
   const id = typeof message.id === 'string' ? message.id : '';
   const content = typeof message.content === 'string' ? message.content : '';
   const createdAt = typeof message.created_at === 'string' ? message.created_at : '';
+  if (message.type === 'celebration') return null;
   if (!id || !content.trim() || !createdAt || !sender) return null;
 
   return normalizeMessage({

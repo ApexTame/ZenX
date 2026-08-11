@@ -1,8 +1,8 @@
 import type { ComponentType } from 'react';
 
 export type ModuleCleanup = () => void;
-export type ModuleValue = boolean | number | string;
-export type ModulePath = [category: number, subcategory: string];
+type ModuleValue = boolean | number | string;
+type ModuleCategory = [category: number, subcategory: string];
 
 export interface ModuleDisabledCondition {
   setting: string;
@@ -14,7 +14,7 @@ export interface SelectOption {
   value: string;
 }
 
-export interface SliderOptions {
+interface SliderOptions {
   min: number;
   max: number;
   step: number;
@@ -22,9 +22,9 @@ export interface SliderOptions {
 }
 
 interface ModuleConfig<Value extends ModuleValue> {
-  path: ModulePath;
+  category: ModuleCategory;
   label: string;
-  hint: string;
+  description: string;
   defaultValue: Value;
   disabledIf?: ModuleDisabledCondition;
   order?: number;
@@ -58,9 +58,9 @@ export interface ModuleEditorProps {
 }
 
 interface EditorModule {
-  path: ModulePath;
+  category: ModuleCategory;
   label: string;
-  hint: string;
+  description: string;
   control: 'EDITOR';
   defaultValue: false;
   editor: ComponentType<ModuleEditorProps>;

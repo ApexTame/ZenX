@@ -6,9 +6,9 @@ import { KeywordRulesEditor } from '~/modules/keyword-moderation/KeywordRulesEdi
 export const ModuleId = 'keyword-moderation-rules';
 
 export const Module = DefineModule('EDITOR', {
-  path: [Categorys.Chat, 'Moderation'],
+  category: [Categorys.Chat, 'Moderation'],
   label: 'Keyword Moderation Rules',
-  hint: 'Match blocked phrases and automatically delete, timeout, or ban the sender.',
+  description: 'Match blocked phrases and automatically delete, timeout, or ban the sender.',
   editor: KeywordRulesEditor,
   hasData: hasKeywordRules,
   subscribe: subscribeKeywordRules,

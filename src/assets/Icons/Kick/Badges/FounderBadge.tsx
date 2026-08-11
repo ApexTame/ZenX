@@ -1,4 +1,4 @@
-import type { IconProps } from '~/assets/Icons/Icons';
+import type { IconProps } from '~/types/icons';
 
 export function Badge({ width, height }: IconProps): React.JSX.Element {
   return (

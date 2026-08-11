@@ -10,12 +10,31 @@ const badgeAliases: Record<string, string> = {
   subscriptiongifter: 'subgifter',
 };
 
-export function normalizeBadgeKey(value: string): string {
+function normalizeBadgeKey(value: string): string {
   const key = value
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]/gu, '');
   return badgeAliases[key] ?? key;
+}
+
+function normalizeCount(value: unknown): number | null {
+  const count = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : NaN;
+  return Number.isFinite(count) && count >= 0 ? Math.trunc(count) : null;
+}
+
+function getTextCount(badge: KickChatBadge): number | null {
+  return normalizeCount(badge.count) ?? normalizeCount(badge.text.match(/\d+/u)?.[0]);
+}
+
+function getMetadataCount(badge: KickChatBadgeImage): number | null {
+  const metadata = badge.metadata;
+  if (!metadata) return null;
+  for (const key of ['level', 'months', 'count', 'quantity', 'gifted_subscriptions']) {
+    const count = normalizeCount(metadata[key]);
+    if (count !== null) return count;
+  }
+  return null;
 }
 
 export function getBadgeKeyFromPath(path: string): string {
@@ -36,6 +55,32 @@ export function getDisplayedImageBadges(badges: KickChatBadgeImage[], showAll: b
   return showAll ? badges : badges.filter((badge) => badge.selected !== false);
 }
 
+export function getTextBadgeTooltip(badge: KickChatBadge): string {
+  const keys = getBadgeLookupKeys(badge);
+  const count = getTextCount(badge);
+  if (keys.includes('subgifter') && count !== null) return `Sub Gifter - ${count}`;
+  if (keys.includes('subscriber') && count !== null) {
+    return `Subscriber - ${count} ${count === 1 ? 'month' : 'months'}`;
+  }
+  return badge.text;
+}
+
+export function getImageBadgeTooltip(badge: KickChatBadgeImage, fallbackCount: number | null = null): string {
+  const count = getMetadataCount(badge) ?? fallbackCount;
+  if (isSubscriberLevelBadge(badge) && count !== null) return `Level - ${count}`;
+  return badge.name;
+}
+
+export function getSubscriberMonths(badges: KickChatBadge[]): number | null {
+  const badge = badges.find((candidate) => getBadgeLookupKeys(candidate).includes('subscriber'));
+  return badge ? getTextCount(badge) : null;
+}
+
+export function getLevelBadgeCount(badges: KickChatBadge[]): number | null {
+  const levelBadge = badges.find((badge) => getBadgeLookupKeys(badge).includes('level'));
+  return levelBadge ? getTextCount(levelBadge) : getSubscriberMonths(badges);
+}
+
 export function getBadgeImageUrl(value: string): string {
   if (value.startsWith('//')) return `https:${value}`;
   if (value.startsWith('/')) return `https://kick.com${value}`;
@@ -43,13 +88,7 @@ export function getBadgeImageUrl(value: string): string {
 }
 
 export function isSubscriberLevelBadge(badge: KickChatBadgeImage): boolean {
-  return (
-    normalizeBadgeKey(badge.name) === 'level' &&
-    getBadgeLookupKeys({
-      type: badge.badge_type,
-      text: badge.name,
-    }).includes('subscriber')
-  );
+  return normalizeBadgeKey(badge.name) === 'level';
 }
 
 export function getSubscriberBadgeImage(badges: SubscriberBadge[], badge: KickChatBadge): string | null {

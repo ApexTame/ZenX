@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { banUser, deleteMessage, getModerationAccess, timeoutUser } from '~/lib/moderation';
-import { hideModeratedMessage, hideModeratedUser } from '~/db/database';
+import { banUser, deleteMessage, getModerationAccess, pinMessage, timeoutUser, unbanUser } from '~/lib/moderation';
+import { clearModeratedUser, hideModeratedMessage, hideModeratedUser } from '~/db/database';
 import type { ChatMessage, ChatModerationState } from '~/types/chat';
 
 export interface ModerationController {
@@ -13,7 +13,9 @@ export interface ModerationController {
   isBusy: (messageId: string) => boolean;
   ban: (message: ChatMessage) => void;
   delete: (message: ChatMessage) => void;
+  pin: (message: ChatMessage) => void;
   timeout: (message: ChatMessage, minutes?: number) => void;
+  unban: (message: ChatMessage) => void;
 }
 
 interface ModerationState {
@@ -36,7 +38,7 @@ export function useModeration(
   channelSlug: string,
   chatroomId: number | null,
   broadcasterId: number | null,
-  onModerated: (message: ChatMessage, state: ChatModerationState) => void,
+  onModerated: (message: ChatMessage, state: ChatModerationState | null) => void,
 ): ModerationController {
   const [state, setState] = useState<ModerationState>(initialState);
 
@@ -117,6 +119,13 @@ export function useModeration(
     [channelSlug, onModerated, run],
   );
 
+  const pin = useCallback(
+    (message: ChatMessage): void => {
+      run(message.id, () => pinMessage(channelSlug, message.id));
+    },
+    [channelSlug, run],
+  );
+
   const ban = useCallback(
     (message: ChatMessage): void => {
       run(
@@ -125,6 +134,20 @@ export function useModeration(
         () => {
           onModerated(message, 'banned');
           void hideModeratedUser(channelSlug, message.sender.username);
+        },
+      );
+    },
+    [channelSlug, onModerated, run],
+  );
+
+  const unban = useCallback(
+    (message: ChatMessage): void => {
+      run(
+        message.id,
+        () => unbanUser(channelSlug, message.sender.id, message.sender.username),
+        () => {
+          onModerated(message, null);
+          void clearModeratedUser(channelSlug, message.sender.username);
         },
       );
     },
@@ -142,6 +165,8 @@ export function useModeration(
     isBusy,
     ban,
     delete: remove,
+    pin,
     timeout,
+    unban,
   };
 }

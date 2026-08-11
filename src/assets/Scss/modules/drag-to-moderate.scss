@@ -1,0 +1,59 @@
+zenx-container {
+  .zenx-drag-to-moderate {
+    position: relative;
+    width: 100%;
+  }
+
+  .zenx-drag-to-moderate-background {
+    position: absolute;
+    top: 0;
+    right: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #080809;
+  }
+
+  .zenx-drag-to-moderate-options {
+    display: grid;
+    width: 300px;
+    height: 100%;
+    grid-template-columns: repeat(8, 1fr);
+
+    > span {
+      display: grid;
+      min-width: 0;
+      place-items: center;
+      border-right: 1px solid rgb(255 255 255 / 9%);
+      background: #0b0b0c;
+      color: var(--ZenX-text-color-muted);
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+
+      svg {
+        width: 11px;
+        height: 11px;
+      }
+
+      &.selected {
+        color: #fff;
+      }
+
+      &.selected.timeout {
+        background: #d9a514;
+      }
+
+      &.selected.delete {
+        background: #4b4e54;
+      }
+
+      &.selected.ban {
+        background: #e9113c;
+      }
+
+      &.selected.unban {
+        background: #53fc18;
+      }
+    }
+  }
+}

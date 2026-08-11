@@ -42,6 +42,10 @@ export function appendChatMessage(items: ChatFeedItem[], message: ChatMessage): 
   return [...items, item].slice(-maximumFeedItems);
 }
 
+export function getFirstLiveMessageId(currentId: string | null, messageId: string): string {
+  return currentId ?? messageId;
+}
+
 export function appendChatEvent(items: ChatFeedItem[], event: ChatEvent): ChatFeedItem[] {
   if (items.some((item) => item.kind === 'event' && item.id === event.id)) return items;
   const item: ChatFeedItem = { kind: 'event', id: event.id, event };

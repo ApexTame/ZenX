@@ -38,7 +38,6 @@
 		width: 15px;
 		height: 15px;
 		color: var(--ZenX-text-color-muted);
-		stroke-width: 2;
 		transition:
 			color 120ms ease,
 			transform 120ms ease;
@@ -55,9 +54,13 @@
 		outline-offset: 1px;
 	}
 
+	&:focus:not(:focus-visible) {
+		border-color: var(--ZenX-primary);
+	}
+
 	.zenx-select-box.open & {
 		background: var(--ZenX-primary-hover);
-		border-color: var(--ZenX-border);
+		border-color: var(--ZenX-primary);
 
 		svg {
 			color: var(--ZenX-primary);
@@ -113,7 +116,6 @@
 		width: 15px;
 		height: 15px;
 		color: var(--ZenX-primary);
-		stroke-width: 2.3;
 	}
 
 	&.highlighted {

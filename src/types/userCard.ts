@@ -1,4 +1,4 @@
-import type { ChatModerationState, KickChatSender } from '~/types/chat';
+import type { ChatModerationState, KickChatBadge, KickChatBadgeImage, KickChatSender } from '~/types/chat';
 
 export interface UserCardRequest {
   sender: KickChatSender;
@@ -14,7 +14,10 @@ export interface UserCardProfile {
   subscribedAt: string | null;
   monthsSubscribed: number | null;
   isSubscribed: boolean | null;
+  isLive: boolean;
   banned: boolean;
+  badges?: KickChatBadge[];
+  badgesV2?: KickChatBadgeImage[];
 }
 
 export interface UserCardMessage {
@@ -22,9 +25,18 @@ export interface UserCardMessage {
   content: string;
   createdAt: string;
   moderationState?: ChatModerationState;
+  session?: boolean;
 }
 
 export interface UserCardHistoryPage {
   messages: UserCardMessage[];
   cursor: number | null;
+}
+
+export type UserCardRole = 'moderator' | 'vip' | 'og';
+
+export interface UserCardRoles {
+  moderator: boolean;
+  vip: boolean;
+  og: boolean;
 }

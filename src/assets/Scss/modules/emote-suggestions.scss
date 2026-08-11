@@ -9,6 +9,8 @@
   color: var(--ZenX-text-color-normal);
   font: 12px/1.25 var(--ZenX-font-family);
   backdrop-filter: blur(1rem);
+  transform-origin: bottom center;
+  animation: zenx-emote-suggestions-open 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
 
   *,
   *::before,
@@ -51,6 +53,10 @@
       color: inherit;
       text-align: left;
       cursor: pointer;
+      transition:
+        background-color 140ms ease,
+        border-color 140ms ease,
+        box-shadow 140ms ease;
 
       &:hover,
       &.active {
@@ -95,5 +101,17 @@
         }
       }
     }
+  }
+}
+
+@keyframes zenx-emote-suggestions-open {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }

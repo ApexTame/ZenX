@@ -2,85 +2,96 @@
   .zenx-user-card-identity {
     position: relative;
     display: grid;
-    min-height: 80px;
+    min-height: 70px;
     flex: none;
-    grid-template-columns: 60px minmax(0, 1fr);
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
     align-items: center;
-    gap: 11px;
-    padding: 10px 42px 10px 10px;
-    overflow: hidden;
-    border-bottom: 1px solid var(--ZenX-border);
-    background-position: center;
-    background-size: cover;
+    column-gap: 9px;
+    row-gap: 2px;
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--ZenX-border-subtle);
+    background: var(--ZenX-background);
     cursor: grab;
     touch-action: none;
 
-    &::before {
-      position: absolute;
-      inset: 0;
-      background: color-mix(in srgb, var(--ZenX-background-shade-0) 62%, transparent);
-      content: '';
-      pointer-events: none;
-    }
-
-    &.banner::before {
-      background: rgb(0 0 0 / 30%);
-    }
-
     .zenx-user-card-avatar,
-    .zenx-user-card-user,
-    .zenx-user-card-close {
+    .zenx-user-card-user {
       position: relative;
       z-index: 1;
     }
 
     .zenx-user-card-avatar {
+      position: relative;
       display: grid;
-      width: 60px;
-      height: 60px;
+      width: 44px;
+      height: 44px;
       place-items: center;
-      overflow: hidden;
+      overflow: visible;
       border: 1px solid var(--ZenX-border);
       border-radius: 50%;
-      background: var(--ZenX-background-shade-1);
-      font-size: 20px;
+      background: var(--ZenX-background-shade-2);
+      font-size: 18px;
       font-weight: 750;
+      grid-row: 1 / 3;
+      align-self: start;
 
       img {
         width: 100%;
         height: 100%;
+        border-radius: 50%;
+        clip-path: circle(50%);
         object-fit: cover;
+
+        &.bundled {
+          object-fit: cover;
+          transform: scale(1.25);
+        }
+      }
+
+      &.live {
+        border: 2px solid var(--zenx-kick-accent-color, #53fc18);
+
+        .zenx-user-card-live {
+          position: absolute;
+          right: 50%;
+          bottom: -7px;
+          display: block;
+          padding: 1px 4px;
+          background: var(--zenx-kick-accent-color, #53fc18);
+          color: #080808;
+          font-size: 8px;
+          font-weight: 800;
+          line-height: 12px;
+          pointer-events: none;
+          transform: translateX(50%);
+        }
       }
     }
 
     .zenx-user-card-user {
+      display: flex;
       min-width: 0;
+      align-items: center;
+      gap: 7px;
 
       > a {
         display: flex;
         width: fit-content;
         max-width: 100%;
         align-items: center;
-        gap: 5px;
         overflow: hidden;
         font-size: 14px;
         font-weight: 800;
         text-decoration: none;
         text-overflow: ellipsis;
         white-space: nowrap;
-
-        svg {
-          width: 13px;
-          height: 13px;
-          flex: none;
-        }
       }
 
       .zenx-user-card-badges {
         display: flex;
-        min-height: 18px;
+        min-height: 13px;
         align-items: center;
-        margin-top: 5px;
 
         &:empty {
           display: none;
@@ -90,17 +101,17 @@
           display: flex;
           flex-wrap: wrap;
           align-items: center;
-          gap: 5px;
+          gap: 3px;
 
           .zenx-chat-badge,
           .zenx-chat-badge-image {
-            width: 18px;
-            height: 18px;
+            width: 13px;
+            height: 13px;
           }
 
           .zenx-chat-badge {
             display: inline-flex;
-            flex: 0 0 18px;
+            flex: 0 0 13px;
             align-items: center;
             justify-content: center;
           }
@@ -119,37 +130,10 @@
             border-radius: 2px;
             background: var(--ZenX-primary-hover);
             color: var(--ZenX-text-color-secondary);
-            font-size: 10px;
+            font-size: 8px;
             font-weight: 700;
           }
         }
-      }
-    }
-
-    .zenx-user-card-close {
-      position: absolute;
-      top: 7px;
-      right: 7px;
-      display: grid;
-      width: 28px;
-      height: 28px;
-      place-items: center;
-      padding: 0;
-      border: 0;
-      border-radius: 4px;
-      background: transparent;
-      color: inherit;
-      cursor: pointer;
-
-      &:hover,
-      &:focus-visible {
-        background: var(--ZenX-primary-hover);
-        outline: 0;
-      }
-
-      svg {
-        width: 19px;
-        height: 19px;
       }
     }
   }

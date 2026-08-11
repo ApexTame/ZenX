@@ -1,34 +1,9 @@
 import type { ModerationAccess } from '~/types/moderation';
-import { waitForKickAuthorization } from '~/lib/kickAuth';
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
-}
-
-function getXsrfToken(): string {
-  if (typeof document === 'undefined') return '';
-  const value = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/u)?.[1];
-  return value ? decodeURIComponent(value) : '';
-}
+import { asRecord } from '~/common/objects';
+import { kickApiRequest } from '~/lib/kickApi';
 
 async function request(url: string, options: RequestInit, signal?: AbortSignal): Promise<Response> {
-  const authorization = await waitForKickAuthorization();
-  const response = await fetch(url, {
-    ...options,
-    credentials: 'include',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      'X-App-Platform': 'web',
-      'X-XSRF-TOKEN': getXsrfToken(),
-      ...(authorization ? { Authorization: authorization } : {}),
-      ...options.headers,
-    },
-    signal,
-  });
-
-  if (!response.ok) throw new Error(`Kick moderation request failed (${response.status}).`);
-  return response;
+  return kickApiRequest(url, options, signal);
 }
 
 async function readJson(url: string, signal: AbortSignal): Promise<Record<string, unknown> | null> {
@@ -86,6 +61,18 @@ export function deleteMessage(chatroomId: number, messageId: string): Promise<vo
       options: { method: 'DELETE' },
     },
     { url: `https://kick.com/api/v2/messages/${encodedMessageId}`, options: { method: 'DELETE' } },
+  ]);
+}
+
+export function pinMessage(channelSlug: string, messageId: string, duration = 120): Promise<void> {
+  return requestFirst([
+    {
+      url: `https://kick.com/api/v2/channels/${encodeURIComponent(channelSlug)}/pinned-message`,
+      options: {
+        method: 'POST',
+        body: JSON.stringify({ message_id: messageId, duration }),
+      },
+    },
   ]);
 }
 

@@ -10,8 +10,9 @@
 @use "emote-menu";
 @use "user-card";
 @use "../modules/emote-suggestions";
-@use "../modules/moderation-slider";
+@use "../modules/drag-to-moderate";
 @use "../modules/mod-logger";
+@use "../modules/custom-commands";
 
 #chatroom-messages {
   & + .bottom-2 {

@@ -37,10 +37,6 @@ const GIFTER_TIERS: GifterTier[] = [
   { minCount: 0, variant: 'giftOrange' },
 ];
 
-export function normalizeSubGiftCount(count?: number): number {
-  return Number.isFinite(count) ? Math.max(0, Math.trunc(count!)) : 0;
-}
-
 export function resolveSubGifterVariant(count: number): SubGifterVariant {
   return GIFTER_TIERS.find((tier) => count >= tier.minCount)!.variant;
 }

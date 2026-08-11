@@ -1,6 +1,7 @@
 import Dexie from 'dexie';
 import type { Table } from 'dexie';
 import type { KeywordModerationRule } from '~/types/moderation';
+import { asRecord } from '~/common/objects';
 
 export type StoredSettingValue = boolean | number | string;
 type ModuleSettingListener = (value: StoredSettingValue) => void;
@@ -299,6 +300,10 @@ export async function hideModeratedUser(channelSlug: string, username: string): 
   });
 }
 
+export async function clearModeratedUser(channelSlug: string, username: string): Promise<void> {
+  await database.moderationHides.delete(getModerationHideKey(channelSlug, 'user', username));
+}
+
 export async function getModerationHides(channelSlug: string): Promise<ModerationHideRecord[]> {
   try {
     const records = await database.moderationHides
@@ -316,10 +321,6 @@ export async function getModerationHides(channelSlug: string): Promise<Moderatio
   } catch {
     return [];
   }
-}
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 }
 
 export function parseSettingsBackup(value: unknown): SettingsBackup | null {

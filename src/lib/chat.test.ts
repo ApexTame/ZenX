@@ -13,8 +13,12 @@ import {
   getBadgeKeyFromPath,
   getBadgeLookupKeys,
   getDisplayedImageBadges,
+  getImageBadgeTooltip,
   getImageBadgeKeys,
+  getLevelBadgeCount,
   getSubscriberBadgeImage,
+  getSubscriberMonths,
+  getTextBadgeTooltip,
   isSubscriberLevelBadge,
 } from '~/common/badges';
 import {
@@ -22,6 +26,7 @@ import {
   applyModerationEvent,
   createChatFeed,
   filterModeratedMessages,
+  getFirstLiveMessageId,
   getVisibleChatFeed,
   mergeChatHistory,
   setMessageModeration,
@@ -36,28 +41,44 @@ import {
   getSevenTvSrcSet,
   mergeEmotes,
 } from '~/common/emotes';
-import { formatChatTimestamp, getPendingChatCount, getVisibleChatItems } from '~/common/messages';
+import {
+  formatChatTimestamp,
+  formatModerationEvent,
+  getPendingChatCount,
+  getVisibleChatItems,
+} from '~/common/messages';
 import { addReplyMetadata } from '~/common/replies';
+import { getScrollbarThumb } from '~/common/customScrollbar';
 import {
   getPrependScrollTop,
   getSubscriptionText,
   getUserCardDateKey,
+  hasActiveUserModeration,
   mergeUserCardMessages,
   shouldLoadOlderMessages,
 } from '~/common/userCard';
 import { getChatHistory, getReplayChatHistory, normalizeChatHistory, parseLiveChatMessage } from '~/lib/chat';
-import { getEmotes, getOtherChannelEmotes } from '~/lib/emotes';
+import { getEmotes } from '~/lib/emotes';
 import { parseChatEvent } from '~/lib/events';
-import { banUserAcrossChannels, deleteMessage, getModerationAccess, unbanUser } from '~/lib/moderation';
+import { banUserAcrossChannels, deleteMessage, getModerationAccess, pinMessage, unbanUser } from '~/lib/moderation';
 import { captureKickAuthorization, readRequestAuthorization, waitForKickAuthorization } from '~/lib/kickAuth';
 import { parsePusherData, parsePusherEnvelope } from '~/lib/pusher';
 import { getClipReplaySource, getVodReplaySource } from '~/lib/playback';
 import { ReplayChat } from '~/lib/replayChat';
-import { getUserCardProfile, getUserMessageHistory } from '~/lib/userCard';
+import { getUserCardProfile, getUserMessageHistory, readUserModerationActive } from '~/lib/userCard';
+import { responseHasUserRole } from '~/lib/userCardRoles';
+import { isGiftSubscriptionLabel } from '~/lib/userGift';
 import { getCurrentUser } from '~/lib/user';
+import { getActionMessages, parseActionArguments } from '~/modules/custom-commands/commands/action/actionCommand';
+import { parseNativeUserCommand } from '~/composables/chat/useNativeUserCommand';
+import {
+  filterCustomCommands,
+  findCustomCommand,
+  getCustomCommandCompletion,
+} from '~/modules/custom-commands/commandRegistry';
 import type { KickChatMessageResponse } from '~/types/chat';
 import type { ChatEmote } from '~/types/emotes';
-import type { UserCardProfile } from '~/types/userCard';
+import type { UserCardMessage, UserCardProfile } from '~/types/userCard';
 
 function createMessage(id: string, content: string): KickChatMessageResponse {
   return {
@@ -86,6 +107,17 @@ test('normalizes chat history and links reply parents', () => {
 
   assert.equal(messages.length, 2);
   assert.deepEqual(messages[1]?.reply, { username: 'Apex', content: 'First message' });
+});
+
+test('keeps the first live message as the session boundary', () => {
+  const first = getFirstLiveMessageId(null, 'message-one');
+  assert.equal(first, 'message-one');
+  assert.equal(getFirstLiveMessageId(first, 'message-two'), 'message-one');
+});
+
+test('sizes and positions the custom chat scrollbar thumb', (): void => {
+  assert.deepEqual(getScrollbarThumb(1_000, 200, 400), { height: 40, top: 80 });
+  assert.deepEqual(getScrollbarThumb(200, 200, 0), { height: 0, top: 0 });
 });
 
 test('uses playback time for VOD chat timestamps', (): void => {
@@ -419,6 +451,17 @@ test('shows moderation events only to moderators or opted-in viewers', (): void 
   assert.equal(getVisibleChatFeed(items, true), items);
 });
 
+test('formats moderation events as compact system messages', () => {
+  assert.equal(
+    formatModerationEvent({ kind: 'ban', id: 'ban-one', moderator: 'apex_tame', username: 'development_12' }),
+    'apex_tame banned development_12.',
+  );
+  assert.equal(
+    formatModerationEvent({ kind: 'timeout', id: 'timeout-one', moderator: 'Mod', username: 'Viewer', duration: 600 }),
+    'Mod timed out Viewer for 10 minutes.',
+  );
+});
+
 test('tokenizes Kick emotes without losing surrounding text', () => {
   assert.deepEqual(tokenizeChatMessage('hello [emote:123:Wave] chat'), [
     { kind: 'text', content: 'hello ' },
@@ -469,6 +512,57 @@ test('moves through the emote suggestion grid with every arrow key', () => {
   assert.equal(getSuggestionIndex(0, 8, 'ArrowLeft'), 7);
 });
 
+test('parses safe bulk moderation commands and finds matching messages', () => {
+  assert.deepEqual(parseActionArguments('ban "spam link"'), { action: 'ban', phrase: 'spam link' });
+  assert.deepEqual(parseActionArguments('timeout repeated text'), { action: 'timeout', phrase: 'repeated text' });
+  assert.equal(parseActionArguments('ban x'), null);
+  assert.equal(parseActionArguments('unknown spam'), null);
+
+  const messages = normalizeChatHistory([
+    createMessage('one', 'This SPAM link is bad'),
+    createMessage('two', 'normal message'),
+  ]);
+  const feed = messages.map((message) => ({ kind: 'message' as const, id: message.id, message }));
+  assert.deepEqual(
+    getActionMessages(feed, 'spam link').map((message) => message.id),
+    ['one'],
+  );
+});
+
+test('registers moderator-only ZenX commands', () => {
+  assert.equal(findCustomCommand('/action ban spam')?.command.name, 'action');
+  assert.equal(findCustomCommand('/action ban spam')?.argumentsText, 'ban spam');
+  assert.deepEqual(filterCustomCommands('/ac', false), []);
+  assert.deepEqual(
+    filterCustomCommands('/ac', true).map((command) => command.name),
+    ['action'],
+  );
+  assert.equal(getCustomCommandCompletion('/acti', true)?.name, 'action');
+  assert.equal(getCustomCommandCompletion('/action ban', true), null);
+  assert.equal(findCustomCommand('/user @Apex'), null);
+  assert.deepEqual(filterCustomCommands('/us', true), []);
+  assert.equal(parseNativeUserCommand('/user @Apex'), 'Apex');
+  assert.equal(parseNativeUserCommand('/user Apex Tame'), null);
+});
+
+test('treats user-card bans and timeouts as removable restrictions', () => {
+  const message: UserCardMessage = {
+    id: 'one',
+    content: 'message',
+    createdAt: '2026-08-08T18:00:00Z',
+  };
+  assert.equal(hasActiveUserModeration([message]), false);
+  assert.equal(hasActiveUserModeration([{ ...message, moderationState: 'banned' }]), true);
+  assert.equal(hasActiveUserModeration([{ ...message, moderationState: 'timedout' }]), true);
+});
+
+test('keeps persisted user hides only while Kick reports active moderation', () => {
+  assert.equal(readUserModerationActive({ data: { is_banned: true } }), true);
+  assert.equal(readUserModerationActive({ data: { ban: { active: true } } }), true);
+  assert.equal(readUserModerationActive({ data: { is_banned: false } }), false);
+  assert.equal(readUserModerationActive(null), false);
+});
+
 test('uses concise Kick and 7TV emote set headings', () => {
   assert.equal(formatKickSetName('global', 'Global Emotes', 'Apex', 'global'), 'Global');
   assert.equal(formatKickSetName('emoji', 'Emoji Emotes', 'Apex', 'global'), 'Emojis');
@@ -508,13 +602,16 @@ test('sorts usable emotes before locked ones and filters subscribed channels', (
   );
 });
 
-test('locks unavailable channel emotes and loads subscribed channel collections', async () => {
+test('loads authenticated channel and subscribed emote collections', async () => {
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (input: RequestInfo | URL): Promise<Response> => {
+  captureKickAuthorization('emote-test-token');
+  let emotesAuthorization: string | null = null;
+  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = String(input);
     let body: unknown = {};
 
     if (url.endsWith('/emotes/apex')) {
+      emotesAuthorization = new Headers(init?.headers).get('Authorization');
       body = [
         {
           id: 10,
@@ -529,35 +626,14 @@ test('locks unavailable channel emotes and loads subscribed channel collections'
           emotes: [{ id: 4, channel_id: 30, name: 'ElsewhereEmote', subscribers_only: true }],
         },
       ];
-    } else if (url.endsWith('/channels/followed')) {
-      body = { data: [{ slug: 'subbed' }, { slug: 'followed' }] };
-    } else if (url.endsWith('/emotes/subbed')) {
-      body = [
-        {
-          id: 20,
-          name: 'Subbed',
-          user: { username: 'Subbed', profile_pic: '/subbed.png' },
-          emotes: [{ id: 2, name: 'Unlocked', subscribers_only: true }],
-        },
-      ];
-    } else if (url.endsWith('/emotes/followed')) {
-      body = [
-        {
-          id: 21,
-          name: 'Followed',
-          user: { username: 'Followed' },
-          emotes: [{ id: 3, name: 'FollowerEmote' }],
-        },
-      ];
     } else if (url.endsWith('/channels/apex/me')) {
       body = { is_subscribed: false };
-    } else if (url.endsWith('/channels/subbed/me')) {
-      body = { is_subscribed: true };
-    } else if (url.endsWith('/channels/followed/me')) {
-      body = { is_subscribed: false };
+    } else if (url.endsWith('/api/v1/channels/apex')) {
+      body = { user: { profile_pic: 'https://example.com/channel-avatar.webp' } };
     } else if (url.endsWith('/users/KICK/100')) {
       body = {
         username: 'Apex',
+        user: { avatar_url: 'https://cdn.7tv.app/seventv-avatar.webp' },
         emote_set: { emotes: [{ name: 'SevenWave', data: { id: 'seven-wave' } }] },
       };
     } else if (url.includes('/emote-sets/global') || url.includes('/users/KICK/')) {
@@ -572,7 +648,6 @@ test('locks unavailable channel emotes and loads subscribed channel collections'
   try {
     const signal = new AbortController().signal;
     const current = await getEmotes('apex', 10, 100, signal);
-    const other = await getOtherChannelEmotes('apex', signal);
 
     assert.equal(current.find((emote) => emote.name === 'SubOnly')?.locked, true);
     assert.deepEqual(
@@ -583,11 +658,11 @@ test('locks unavailable channel emotes and loads subscribed channel collections'
       createEmoteSets(current, 'other', '').map((set) => set.name),
       ['Elsewhere Emotes'],
     );
-    assert.deepEqual(
-      other.map((emote) => emote.name),
-      ['Unlocked'],
+    assert.equal(
+      createEmoteSets(current, 'channel', '').find((set) => set.name === 'Apex 7TV Emotes')?.avatarUrl,
+      'https://example.com/channel-avatar.webp',
     );
-    assert.equal(other[0]?.avatarUrl, 'https://kick.com/subbed.png');
+    assert.equal(emotesAuthorization, 'Bearer emote-test-token');
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -598,6 +673,20 @@ test('builds responsive 7TV sources for the Kick input renderer', () => {
     getSevenTvSrcSet('https://cdn.7tv.app/emote/one/2x.webp'),
     'https://cdn.7tv.app/emote/one/1x.webp 1x, https://cdn.7tv.app/emote/one/2x.webp 2x, https://cdn.7tv.app/emote/one/4x.webp 4x',
   );
+});
+
+test('finds user card roles in Kick community responses', () => {
+  const sender = createMessage('role-user', '').sender!;
+  assert.equal(responseHasUserRole({ data: { moderator: sender } }, 'moderator', sender), true);
+  assert.equal(responseHasUserRole({ data: { vips: [{ id: 99, username: 'Other' }, sender] } }, 'vip', sender), true);
+  assert.equal(responseHasUserRole({ data: [sender] }, 'og', sender), true);
+  assert.equal(responseHasUserRole({ data: [] }, 'moderator', sender), false);
+});
+
+test('identifies native Kick gift-subscription actions without matching the KICKs shop', () => {
+  assert.equal(isGiftSubscriptionLabel('Gift a Sub'), true);
+  assert.equal(isGiftSubscriptionLabel('Gift Subscription'), true);
+  assert.equal(isGiftSubscriptionLabel('Open KICKs gift shop'), false);
 });
 
 test('merges user card messages chronologically without duplicates', () => {
@@ -637,6 +726,7 @@ test('describes active and previous subscriptions without rendering zero', () =>
     subscribedAt: null,
     monthsSubscribed: 0,
     isSubscribed: false,
+    isLive: false,
     banned: false,
   };
 
@@ -646,9 +736,11 @@ test('describes active and previous subscriptions without rendering zero', () =>
   assert.equal(getSubscriptionText({ ...profile, monthsSubscribed: 8, isSubscribed: true }), 'Subscribed for 8 months');
 });
 
-test('loads user card profile details and moderator message history', async () => {
+test('loads user card profile details and authenticated moderator message history', async () => {
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (input: RequestInfo | URL): Promise<Response> => {
+  let historyAuthorization: string | null = null;
+  captureKickAuthorization('user-history-token');
+  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = String(input);
     let body: unknown = {};
 
@@ -659,11 +751,20 @@ test('loads user card profile details and moderator message history', async () =
           following_since: '2026-01-01T00:00:00Z',
           months_subscribed: null,
           is_subscribed: false,
+          badges: [{ type: 'vip', text: 'VIP' }],
+          badges_v2: [
+            { name: 'Moderator', badge_type: 'moderator', image_url: 'https://example.com/mod.png', selected: true },
+          ],
         },
       };
     } else if (url.endsWith('/api/v2/channels/apex')) {
-      body = { banner_image: { url: 'https://example.com/banner.png' }, months_subscribed: 4 };
+      body = {
+        banner_image: { url: 'https://example.com/banner.png' },
+        months_subscribed: 4,
+        livestream: { is_live: true },
+      };
     } else if (url.includes('/messages?cursor=0')) {
+      historyAuthorization = new Headers(init?.headers).get('Authorization');
       body = {
         data: {
           cursor: 25,
@@ -685,6 +786,12 @@ test('loads user card profile details and moderator message history', async () =
     assert.equal(profile.bannerImageUrl, 'https://example.com/banner.png');
     assert.equal(profile.monthsSubscribed, 4);
     assert.equal(profile.isSubscribed, false);
+    assert.equal(profile.isLive, true);
+    assert.deepEqual(profile.badges, [{ type: 'vip', text: 'VIP' }]);
+    assert.deepEqual(profile.badgesV2, [
+      { name: 'Moderator', badge_type: 'moderator', image_url: 'https://example.com/mod.png', selected: true },
+    ]);
+    assert.equal(historyAuthorization, 'Bearer user-history-token');
     assert.deepEqual(history, {
       cursor: 25,
       messages: [{ id: 'message-one', content: 'hello', createdAt: '2026-08-08T18:00:00Z' }],
@@ -731,6 +838,13 @@ test('keeps subscriber level badges separate and selects the matching channel ba
   };
 
   assert.equal(isSubscriberLevelBadge(levelBadge), true);
+  assert.equal(isSubscriberLevelBadge({ ...levelBadge, badge_type: 'badge' }), true);
+  assert.equal(getImageBadgeTooltip({ ...levelBadge, metadata: { level: 42 } }), 'Level - 42');
+  assert.equal(getImageBadgeTooltip(levelBadge, 18), 'Level - 18');
+  assert.equal(getTextBadgeTooltip({ type: 'sub_gifter', text: 'Sub Gifter', count: 35 }), 'Sub Gifter - 35');
+  assert.equal(getTextBadgeTooltip({ type: 'channel_subscriber', text: '1 month' }), 'Subscriber - 1 month');
+  assert.equal(getSubscriberMonths([{ type: 'channel_subscriber', text: '24 months' }]), 24);
+  assert.equal(getLevelBadgeCount([{ type: 'level', text: '30' }]), 30);
   assert.equal(
     getSubscriberBadgeImage(
       [
@@ -768,7 +882,14 @@ test('tokenizes links and mentions into dedicated tokens', () => {
 test('adds Kick reply metadata to an outgoing chat message', () => {
   const body = addReplyMetadata(
     { content: 'response', metadata: { existing: true } },
-    { messageId: 'parent-one', userId: 20, username: 'Apex', content: 'original' },
+    {
+      messageId: 'parent-one',
+      userId: 20,
+      username: 'Apex',
+      content: 'original',
+      createdAt: '2026-08-08T18:00:00Z',
+      color: '#53FC18',
+    },
   );
 
   assert.equal(body.type, 'reply');
@@ -803,8 +924,29 @@ test('normalizes subscription events', () => {
     id: 'sub-Apex-{"username":"Apex","months":3}',
     username: 'Apex',
     months: 3,
-    message: '',
   });
+});
+
+test('normalizes renewal celebrations separately from subscription events', () => {
+  const sender = createMessage('sender', 'message').sender!;
+  const celebrationPayload = {
+    id: 'celebration-one',
+    type: 'celebration',
+    content: 'Two years!',
+    created_at: '2026-08-13T12:00:00Z',
+    sender,
+    metadata: { celebration: { type: 'subscription_renewed', total_months: 24 } },
+  };
+  const celebration = parseChatEvent('App\\Events\\ChatMessageEvent', celebrationPayload);
+  assert.deepEqual(celebration, {
+    kind: 'celebration',
+    id: 'celebration-one',
+    username: 'Apex',
+    months: 24,
+    message: 'Two years!',
+    sender,
+  });
+  assert.equal(parseLiveChatMessage('App\\Events\\ChatMessageEvent', celebrationPayload), null);
 });
 
 test('normalizes subscription gift variants and recipients', () => {
@@ -824,9 +966,35 @@ test('normalizes subscription gift variants and recipients', () => {
       recipients: ['One', 'Two'],
     },
   );
+  assert.deepEqual(
+    parseChatEvent('GiftedSubscriptionsEvent', {
+      gifterUsername: 'Apex',
+      giftedTotal: 50,
+      gifterTotal: 200,
+      giftedUsers: [],
+    }),
+    {
+      kind: 'gift',
+      id: 'gift-Apex-{"gifterUsername":"Apex","giftedTotal":50,"gifterTotal":200,"giftedUsers":[]}',
+      username: 'Apex',
+      count: 50,
+      total: 200,
+      recipients: [],
+    },
+  );
 });
 
 test('normalizes moderation event actors and untimeout state', () => {
+  assert.deepEqual(
+    parseChatEvent('App\\Events\\UserBannedEvent', {
+      id: 'timeout-one',
+      user: { username: 'Viewer' },
+      banned_by: { username: 'Mod' },
+      permanent: false,
+      duration: 10,
+    }),
+    { kind: 'timeout', id: 'timeout-timeout-one', username: 'Viewer', moderator: 'Mod', duration: 600 },
+  );
   assert.deepEqual(
     parseChatEvent('App\\Events\\UserUnbannedEvent', {
       id: 'unban-one',
@@ -838,7 +1006,7 @@ test('normalizes moderation event actors and untimeout state', () => {
   );
 });
 
-test('normalizes KICKs, rewards, and nested host events', () => {
+test('normalizes KICKs, rewards, and nested raid events', () => {
   assert.deepEqual(
     parseChatEvent('kicks.gifted', {
       gift_transaction_id: 'gift-one',
@@ -867,11 +1035,11 @@ test('normalizes KICKs, rewards, and nested host events', () => {
   assert.deepEqual(
     parseChatEvent('StreamHostedEvent', {
       user: { username: 'Raider' },
-      message: { id: 'host-one', numberOfViewers: 42 },
+      message: { id: 'raid-one', numberOfViewers: 42 },
     }),
     {
-      kind: 'host',
-      id: 'host-Raider-{"user":{"username":"Raider"},"message":{"id":"host-one","numberOfViewers":42}}',
+      kind: 'raid',
+      id: 'raid-Raider-{"user":{"username":"Raider"},"message":{"id":"raid-one","numberOfViewers":42}}',
       username: 'Raider',
       viewers: 42,
     },
@@ -976,6 +1144,30 @@ test('falls back to the alternate message deletion endpoint', async () => {
       'https://kick.com/api/v2/chatrooms/10/messages/message-one',
       'https://kick.com/api/v2/messages/message-one',
     ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('pins a message through the channel moderation endpoint', async (): Promise<void> => {
+  const originalFetch = globalThis.fetch;
+  let request: { body: string | null; method: string; url: string } | null = null;
+  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    request = {
+      body: typeof init?.body === 'string' ? init.body : null,
+      method: init?.method ?? 'GET',
+      url: String(input),
+    };
+    return new Response(null, { status: 204 });
+  };
+
+  try {
+    await pinMessage('Apex Tame', 'message-one');
+    assert.deepEqual(request, {
+      body: JSON.stringify({ message_id: 'message-one', duration: 120 }),
+      method: 'POST',
+      url: 'https://kick.com/api/v2/channels/Apex%20Tame/pinned-message',
+    });
   } finally {
     globalThis.fetch = originalFetch;
   }

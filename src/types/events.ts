@@ -1,4 +1,4 @@
-import type { ChatMessage } from '~/types/chat';
+import type { ChatMessage, KickChatSender } from '~/types/chat';
 
 export interface PusherEnvelope {
   event: string;
@@ -12,9 +12,10 @@ export interface PusherEvent {
 }
 
 export type ChatEvent =
-  | { kind: 'sub'; id: string; username: string; months: number; message: string }
+  | { kind: 'sub'; id: string; username: string; months: number }
+  | { kind: 'celebration'; id: string; username: string; months: number; message: string; sender: KickChatSender }
   | { kind: 'gift'; id: string; username: string; count: number; total: number; recipients: string[] }
-  | { kind: 'host'; id: string; username: string; viewers: number }
+  | { kind: 'raid'; id: string; username: string; viewers: number }
   | { kind: 'ban'; id: string; username: string; moderator: string }
   | { kind: 'unban'; id: string; username: string; moderator: string }
   | { kind: 'timeout'; id: string; username: string; moderator: string; duration: number }

@@ -1,10 +1,21 @@
-import { X } from 'lucide-react';
+import { Reply } from 'lucide-react';
 import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
+import XIcon from '~/assets/Icons/global/XIcon';
 import { cancelReply, getReply, subscribeToReply } from '~/app/chat/reply/replySession';
+import { formatChatTimestamp } from '~/common/messages';
+import { useTimestampSettings } from '~/composables/useTimestampSettings';
+import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
+import type { EmoteMap } from '~/types/emotes';
 
-export function ReplyBar(): React.ReactPortal | null {
+interface ReplyBarProps {
+  replayStartedAt?: number;
+  emotes: EmoteMap;
+}
+
+export function ReplyBar({ replayStartedAt, emotes }: ReplyBarProps): React.ReactPortal | null {
   const reply = useSyncExternalStore(subscribeToReply, getReply);
+  const timestamps = useTimestampSettings();
   const [portal] = useState(() => {
     const element = document.createElement('div');
     element.className = 'zenx-chat-reply-portal';
@@ -17,10 +28,13 @@ export function ReplyBar(): React.ReactPortal | null {
     const inputWrapper = document.querySelector<HTMLElement>('#chat-input-wrapper');
     if (!inputWrapper?.parentElement) return;
 
-    inputWrapper.parentElement.insertBefore(portal, inputWrapper);
+    const composer = inputWrapper.parentElement;
+    composer.classList.add('zenx-chat-reply-composer');
+    composer.insertBefore(portal, inputWrapper);
 
     return (): void => {
       portal.remove();
+      composer.classList.remove('zenx-chat-reply-composer');
     };
   }, [portal, reply]);
 
@@ -28,14 +42,28 @@ export function ReplyBar(): React.ReactPortal | null {
 
   return createPortal(
     <div className="zenx-chat-reply-bar">
-      <div className="zenx-chat-reply-copy">
-        <span>
-          Replying to <span className="zenx-chat-reply-username">{reply.username}</span>
+      <div className="zenx-chat-reply-context">
+        <span className="zenx-chat-reply-title">
+          <Reply />
+          Replying to {reply.username}:
         </span>
-        <span className="zenx-chat-reply-message">{reply.content}</span>
+        <span className="zenx-chat-reply-message">
+          {timestamps.enabled && (
+            <span className="zenx-chat-reply-timestamp">
+              {formatChatTimestamp(reply.createdAt, timestamps.format, replayStartedAt)}
+            </span>
+          )}
+          <span className="zenx-chat-reply-username" style={{ color: reply.color }}>
+            {reply.username}
+          </span>
+          <span className="zenx-chat-reply-separator">: </span>
+          <span className="zenx-chat-reply-content">
+            <MessageTokens content={reply.content} emotes={emotes} />
+          </span>
+        </span>
       </div>
       <button className="zenx-chat-reply-close" aria-label="Cancel reply" onClick={cancelReply}>
-        <X />
+        <XIcon />
       </button>
     </div>,
     portal,

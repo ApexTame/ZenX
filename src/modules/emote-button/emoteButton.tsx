@@ -58,7 +58,7 @@ function EmoteButton({ channelSlug }: { channelSlug: string }): React.JSX.Elemen
   }, [close, open]);
 
   const select = (emote: ChatEmote): void => {
-    insertEditorEmote(emote);
+    insertEditorEmote(emote, { restoreCapturedSelection: true });
     close();
   };
 
