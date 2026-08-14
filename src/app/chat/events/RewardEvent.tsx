@@ -1,4 +1,8 @@
 import type { ChatEvent } from '~/types/events';
+import type { EmoteMap } from '~/types/emotes';
+import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
+
+const rewardEmotes: EmoteMap = new Map();
 
 interface RewardEventProps {
   event: Extract<ChatEvent, { kind: 'reward' }>;
@@ -14,7 +18,11 @@ export function RewardEvent({ event }: RewardEventProps): React.JSX.Element {
         <div className="reward-message">
           has redeemed <span className="bold">{event.title}</span>
         </div>
-        {event.input && <div className="reward-user-input">{event.input}</div>}
+        {event.input && (
+          <div className="reward-user-input">
+            <MessageTokens content={event.input} emotes={rewardEmotes} />
+          </div>
+        )}
       </div>
     </div>
   );

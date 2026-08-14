@@ -1,4 +1,5 @@
 import type { ModerationController } from '~/composables/useModeration';
+import type { KickChatSender, MentionClickHandler } from '~/types/chat';
 import type { ChatEvent, ChatFeedItem } from '~/types/events';
 import type { EmoteMap } from '~/types/emotes';
 import type { UserCardRequest } from '~/types/userCard';
@@ -24,6 +25,8 @@ interface ChatListProps {
   zenxAccentColor: string;
   firstLiveMessageId: string | null;
   onUserClick: (request: UserCardRequest) => void;
+  chatters: Map<string, KickChatSender>;
+  onMentionClick: MentionClickHandler;
 }
 
 function renderEvent(event: ChatEvent, emotes: EmoteMap): React.JSX.Element {
@@ -46,6 +49,8 @@ export function ChatList({
   zenxAccentColor,
   firstLiveMessageId,
   onUserClick,
+  chatters,
+  onMentionClick,
 }: ChatListProps): React.JSX.Element {
   const viewerModerationEvents = useChatFeature('moderationEvents');
   const visibleItems = getVisibleChatFeed(items, moderation.access.canModerate || viewerModerationEvents);
@@ -69,6 +74,8 @@ export function ChatList({
               currentUsername={currentUsername}
               zenxAccentColor={zenxAccentColor}
               onUserClick={onUserClick}
+              chatters={chatters}
+              onMentionClick={onMentionClick}
             />
           ) : (
             renderEvent(item.event, emotes)

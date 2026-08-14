@@ -1,6 +1,6 @@
 import type { ModerationController } from '~/composables/useModeration';
 import type { CSSProperties } from 'react';
-import type { ChatMessage as ChatMessageValue } from '~/types/chat';
+import type { ChatMessage as ChatMessageValue, KickChatSender, MentionClickHandler } from '~/types/chat';
 import type { EmoteMap } from '~/types/emotes';
 import type { HighlightUsersSettings } from '~/types/highlight';
 import type { UserCardRequest } from '~/types/userCard';
@@ -23,6 +23,8 @@ interface ChatMessageProps {
   currentUsername: string | null;
   zenxAccentColor: string;
   onUserClick: (request: UserCardRequest) => void;
+  chatters: Map<string, KickChatSender>;
+  onMentionClick: MentionClickHandler;
 }
 
 interface HighlightStyle extends CSSProperties {
@@ -45,6 +47,8 @@ export function ChatMessage({
   currentUsername,
   zenxAccentColor,
   onUserClick,
+  chatters,
+  onMentionClick,
 }: ChatMessageProps): React.JSX.Element {
   const color = message.sender.identity.color || '#ffffff';
   const moderationState = moderation.access.canModerate ? message.moderationState : undefined;
@@ -73,7 +77,12 @@ export function ChatMessage({
         {message.reply && (
           <span className="zenx-chat-message-reply">
             Replying to <span className="zenx-chat-reply-username">{message.reply.username}</span>:{' '}
-            <MessageTokens content={message.reply.content} emotes={emotes} />
+            <MessageTokens
+              content={message.reply.content}
+              emotes={emotes}
+              chatters={chatters}
+              onMentionClick={onMentionClick}
+            />
           </span>
         )}
         {timestamps.enabled && (
@@ -102,7 +111,12 @@ export function ChatMessage({
         </span>
         <span className="zenx-chat-message-separator">: </span>
         <span className="zenx-chat-message-body">
-          <MessageTokens content={message.content} emotes={emotes} />
+          <MessageTokens
+            content={message.content}
+            emotes={emotes}
+            chatters={chatters}
+            onMentionClick={onMentionClick}
+          />
         </span>
         {moderationLabel && (
           <>

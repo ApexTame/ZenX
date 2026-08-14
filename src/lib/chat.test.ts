@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getChannelSlug, tokenizeChatMessage } from '~/common/chat';
+import { createChatterMap, getChannelSlug, tokenizeChatMessage } from '~/common/chat';
 import { getChatStatus } from '~/common/chatStatus';
 import { getAvatarKey, getDefaultAvatarIndex } from '~/common/avatars';
 import {
@@ -901,6 +901,15 @@ test('tokenizes links and mentions into dedicated tokens', () => {
     { kind: 'text', content: ' ' },
     { kind: 'mention', username: 'Apex', content: '@Apex' },
   ]);
+});
+
+test('indexes loaded chatters by username for mention colors and user cards', () => {
+  const [message] = normalizeChatHistory([createMessage('mention-user', 'hello')]);
+  assert.ok(message);
+
+  const chatters = createChatterMap([{ kind: 'message', id: message.id, message }]);
+  assert.equal(chatters.get('apex')?.identity.color, '#53fc18');
+  assert.equal(chatters.get('APEX'), undefined);
 });
 
 test('adds Kick reply metadata to an outgoing chat message', () => {

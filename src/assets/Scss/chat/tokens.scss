@@ -1,0 +1,29 @@
+.zenx-chat-message-link {
+  color: inherit;
+  text-decoration: underline;
+
+  &:hover,
+  &:focus-visible {
+    color: #53fc18;
+  }
+}
+
+:is(zenx-container, .zenx-user-card) {
+  .zenx-chat-message-mention {
+    padding: 0;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    font: inherit;
+    font-weight: 700;
+
+    &.clickable {
+      cursor: pointer;
+
+      &:hover,
+      &:focus-visible {
+        text-decoration: underline;
+      }
+    }
+  }
+}

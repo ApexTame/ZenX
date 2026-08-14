@@ -47,6 +47,8 @@ export interface ChatReply {
   content: string;
 }
 
+export type MentionClickHandler = (username: string, x: number, y: number) => void;
+
 export interface ReplyTarget {
   messageId: string;
   userId: number;

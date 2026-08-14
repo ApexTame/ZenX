@@ -12,8 +12,10 @@ import { useNativeUserCommand } from '~/composables/chat/useNativeUserCommand';
 import { CustomCommandMenu } from '~/modules/custom-commands/CustomCommandMenu';
 import { ModLogger } from '~/modules/mod-logger/ModLogger';
 import type { KickRoute } from '~/types/playback';
+import type { MentionClickHandler } from '~/types/chat';
 import type { UserCardMessage, UserCardRequest } from '~/types/userCard';
 import { getChannelUser } from '~/lib/userCard';
+import { createChatterMap } from '~/common/chat';
 
 interface ChatAppProps {
   route: KickRoute;
@@ -28,6 +30,7 @@ export function ChatApp({ route }: ChatAppProps): React.JSX.Element {
     () => state.items.slice(-settings.performance.historyLimit),
     [settings.performance.historyLimit, state.items],
   );
+  const chatters = useMemo(() => createChatterMap(state.items), [state.items]);
   const {
     items: visibleItems,
     onScroll,
@@ -59,19 +62,18 @@ export function ChatApp({ route }: ChatAppProps): React.JSX.Element {
       ];
     });
   }, [state.firstLiveMessageId, state.items, userCard]);
-  const openUserCard = useCallback(
-    (username: string): void => {
+  const openUserCard = useCallback<MentionClickHandler>(
+    (username, x, y): void => {
       const normalizedUsername = username.toLocaleLowerCase();
-      const loadedSender = [...state.items]
-        .reverse()
-        .find(
-          (item) => item.kind === 'message' && item.message.sender.username.toLocaleLowerCase() === normalizedUsername,
-        );
       const input = document.querySelector<HTMLElement>('#chat-input-wrapper');
       const bounds = input?.getBoundingClientRect();
-      const position = { x: bounds?.right ?? window.innerWidth - 12, y: bounds?.top ?? window.innerHeight - 80 };
-      if (loadedSender?.kind === 'message') {
-        setUserCard({ sender: loadedSender.message.sender, ...position });
+      const position = {
+        x: Number.isFinite(x) ? x : (bounds?.right ?? window.innerWidth - 12),
+        y: Number.isFinite(y) ? y : (bounds?.top ?? window.innerHeight - 80),
+      };
+      const loadedSender = chatters.get(normalizedUsername);
+      if (loadedSender) {
+        setUserCard({ sender: loadedSender, ...position });
         return;
       }
 
@@ -80,9 +82,13 @@ export function ChatApp({ route }: ChatAppProps): React.JSX.Element {
         .then((sender) => setUserCard({ sender, ...position }))
         .catch(() => undefined);
     },
-    [route.channelSlug, state.channelSlug, state.items],
+    [chatters, route.channelSlug, state.channelSlug],
   );
-  useNativeUserCommand(moderation.access.canModerate, openUserCard);
+  const openNativeUserCard = useCallback(
+    (username: string): void => openUserCard(username, Number.NaN, Number.NaN),
+    [openUserCard],
+  );
+  useNativeUserCommand(moderation.access.canModerate, openNativeUserCard);
 
   return (
     <SubscriberBadgeProvider badges={state.subscriberBadges}>
@@ -100,6 +106,8 @@ export function ChatApp({ route }: ChatAppProps): React.JSX.Element {
                 zenxAccentColor={settings.accentColor}
                 firstLiveMessageId={state.firstLiveMessageId}
                 onUserClick={setUserCard}
+                chatters={chatters}
+                onMentionClick={openUserCard}
               />
             )}
           </div>
@@ -123,6 +131,8 @@ export function ChatApp({ route }: ChatAppProps): React.JSX.Element {
           moderation={moderation}
           emotes={settings.emotes}
           sessionMessages={userMessages}
+          chatters={chatters}
+          onMentionClick={openUserCard}
           onClose={() => setUserCard(null)}
         />
       )}

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { ModerationController } from '~/composables/useModeration';
 import { useUserCardData } from '~/composables/useUserCardData';
 import type { EmoteMap } from '~/types/emotes';
+import type { KickChatSender, MentionClickHandler } from '~/types/chat';
 import type { UserCardMessage, UserCardRequest } from '~/types/userCard';
 import { Draggable } from '~/app/settings/components/Draggable';
 import { UserCardHeader } from '~/app/chat/user-card/UserCardHeader';
@@ -18,6 +19,8 @@ interface UserCardProps {
   moderation: ModerationController;
   emotes: EmoteMap;
   sessionMessages: UserCardMessage[];
+  chatters: Map<string, KickChatSender>;
+  onMentionClick: MentionClickHandler;
   onClose: () => void;
 }
 
@@ -43,6 +46,8 @@ export function UserCard({
   moderation,
   emotes,
   sessionMessages,
+  chatters,
+  onMentionClick,
   onClose,
 }: UserCardProps): React.ReactPortal {
   const canViewHistory = moderation.access.canModerate;
@@ -94,6 +99,8 @@ export function UserCard({
             historyVersion={user.historyVersion}
             hasMore={user.hasMore}
             onLoadMore={user.loadMore}
+            chatters={chatters}
+            onMentionClick={onMentionClick}
           />
         </>
       )}

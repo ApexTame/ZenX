@@ -1,4 +1,6 @@
 import type { EmoteMap } from '~/types/emotes';
+import type { ChatFeedItem } from '~/types/events';
+import type { KickChatSender } from '~/types/chat';
 
 type ChatToken =
   | { kind: 'text'; content: string }
@@ -14,6 +16,16 @@ export function getChannelSlug(pathname: string): string | null {
   const parts = pathname.split('/').filter(Boolean);
   if (parts[0] === 'popout') return parts[1] ?? null;
   return parts[0] ?? null;
+}
+
+export function createChatterMap(items: ChatFeedItem[]): Map<string, KickChatSender> {
+  const chatters = new Map<string, KickChatSender>();
+  items.forEach((item) => {
+    if (item.kind === 'message') {
+      chatters.set(item.message.sender.username.toLocaleLowerCase(), item.message.sender);
+    }
+  });
+  return chatters;
 }
 
 export function tokenizeChatMessage(content: string, emotes: EmoteMap = new Map()): ChatToken[] {

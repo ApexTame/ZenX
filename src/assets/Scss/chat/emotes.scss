@@ -8,20 +8,6 @@ zenx-container {
     vertical-align: middle;
   }
 
-  .zenx-chat-message-link {
-    color: inherit;
-    text-decoration: underline;
-
-    &:hover,
-    &:focus-visible {
-      color: #53fc18;
-    }
-  }
-
-  .zenx-chat-message-mention {
-    color: #53fc18;
-    font-weight: 700;
-  }
 }
 
 .zenx-emote-tooltip {

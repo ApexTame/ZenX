@@ -6,7 +6,7 @@ import {
   getUserCardDateKey,
   shouldPrefetchOlderMessages,
 } from '~/common/userCard';
-import type { KickChatSender } from '~/types/chat';
+import type { KickChatSender, MentionClickHandler } from '~/types/chat';
 import type { EmoteMap } from '~/types/emotes';
 import type { UserCardMessage } from '~/types/userCard';
 import { Badges } from '~/app/chat/badges/Badges';
@@ -21,6 +21,8 @@ interface UserCardHistoryProps {
   historyVersion: number;
   hasMore: boolean;
   onLoadMore: () => void;
+  chatters: Map<string, KickChatSender>;
+  onMentionClick: MentionClickHandler;
 }
 
 function formatTime(value: string): string {
@@ -73,6 +75,8 @@ export function UserCardHistory({
   historyVersion,
   hasMore,
   onLoadMore,
+  chatters,
+  onMentionClick,
 }: UserCardHistoryProps): React.JSX.Element {
   const messagesElement = useRef<HTMLDivElement>(null);
   const initialized = useRef(false);
@@ -176,7 +180,12 @@ export function UserCardHistory({
                     </span>
                     <span className="zenx-user-card-message-separator">: </span>
                     <span className="zenx-user-card-message-body">
-                      <MessageTokens content={message.content} emotes={emotes} />
+                      <MessageTokens
+                        content={message.content}
+                        emotes={emotes}
+                        chatters={chatters}
+                        onMentionClick={onMentionClick}
+                      />
                     </span>
                     {moderationLabel && <span className="zenx-chat-message-moderated"> {moderationLabel}</span>}
                   </span>
