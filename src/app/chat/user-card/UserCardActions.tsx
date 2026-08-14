@@ -1,15 +1,12 @@
-import { Gift, LoaderCircle } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 import XIcon from '~/assets/Icons/global/XIcon';
 import { Badge as ModeratorBadge } from '~/assets/Icons/Kick/Badges/ModeratorBadge';
 import { Badge as OgBadge } from '~/assets/Icons/Kick/Badges/OGBadge';
 import { Badge as VipBadge } from '~/assets/Icons/Kick/Badges/VipBadge';
-import type { KickChatSender } from '~/types/chat';
 import type { UserCardRole, UserCardRoles } from '~/types/userCard';
 import { Tooltip } from '~/app/settings/components/Tooltip';
-import { openGiftSubscription } from '~/lib/userGift';
 
 interface UserCardActionsProps {
-  sender: KickChatSender;
   canManageRoles: boolean;
   roles: UserCardRoles;
   busyRole: UserCardRole | null;
@@ -39,25 +36,14 @@ const roleButtons: Array<{
 ];
 
 export function UserCardActions({
-  sender,
   canManageRoles,
   roles,
   busyRole,
   onToggleRole,
   onClose,
 }: UserCardActionsProps): React.JSX.Element {
-  const openGiftShop = (): void => {
-    openGiftSubscription(sender.username);
-    onClose();
-  };
-
   return (
     <div className="zenx-user-card-button-container">
-      <Tooltip content="Gift a sub" variant="chat" placement="bottom">
-        <button className="zenx-user-card-button gift" aria-label="Gift a sub" onClick={openGiftShop}>
-          <Gift />
-        </button>
-      </Tooltip>
       {canManageRoles &&
         roleButtons.map(({ role, addLabel, removeLabel, icon }) => {
           const active = roles[role];

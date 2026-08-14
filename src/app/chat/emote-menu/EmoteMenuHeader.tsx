@@ -2,6 +2,7 @@ import { Search } from 'lucide-react';
 import type { RefObject } from 'react';
 import XIcon from '~/assets/Icons/global/XIcon';
 import ZenXIcon from '~/assets/Icons/global/ZenXIcon';
+import { openSettings } from '~/store/settings';
 
 interface EmoteMenuHeaderProps {
   query: string;
@@ -16,12 +17,17 @@ export function EmoteMenuHeader({
   onQueryChange,
   onClose,
 }: EmoteMenuHeaderProps): React.JSX.Element {
+  const showSettings = (): void => {
+    onClose();
+    openSettings();
+  };
+
   return (
     <>
       <div className="zenx-emote-menu-header">
-        <span className="zenx-emote-menu-logo" title="ZenX emotes">
+        <button className="zenx-emote-menu-logo" aria-label="Open ZenX settings" onClick={showSettings}>
           <ZenXIcon />
-        </span>
+        </button>
         <button className="zenx-emote-menu-close" aria-label="emote menu" onClick={onClose}>
           <XIcon />
         </button>

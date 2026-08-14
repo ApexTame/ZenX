@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { ChatList } from '~/app/chat/Chat/ChatList';
 import { ChatScrollButton } from '~/app/chat/Chat/ChatScrollButton';
+import { ChatStatus } from '~/app/chat/Chat/ChatStatus';
 import { SubscriberBadgeProvider } from '~/app/chat/badges/Badges';
 import { ReplyBar } from '~/app/chat/reply/ReplyBar';
 import { UserCard } from '~/app/chat/user-card/UserCard';
@@ -88,8 +89,6 @@ export function ChatApp({ route }: ChatAppProps): React.JSX.Element {
       <div className="scrollable-container zenx-chat-scroller">
         <div ref={scroller} className="scrollable-contents" onScroll={onScroll}>
           <div id="zenx-message-container" className="zenx-message-container">
-            {state.loading && <div className="zenx-chat-status">Loading chat…</div>}
-            {state.error && <div className="zenx-chat-status zenx-chat-status-error">{state.error}</div>}
             {!state.loading && state.chatroomId && (
               <ChatList
                 items={visibleItems}
@@ -108,6 +107,7 @@ export function ChatApp({ route }: ChatAppProps): React.JSX.Element {
         <div ref={scrollbar} className="zenx-scrollbar" aria-hidden="true">
           <div ref={scrollbarThumb} className="zenx-scrollbar-thumb" />
         </div>
+        <ChatStatus loading={state.loading} error={state.error} connection={state.connectionStatus} />
         <ChatScrollButton pendingCount={pendingCount} visible={paused} onResume={resume} />
       </div>
       <ReplyBar replayStartedAt={state.replaySource?.startedAt} emotes={settings.emotes} />

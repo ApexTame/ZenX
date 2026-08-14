@@ -111,7 +111,6 @@ export function UserCardHeader({
         </div>
       </div>
       <UserCardActions
-        sender={sender}
         canManageRoles={canManageRoles}
         roles={roleState.roles}
         busyRole={roleState.busyRole}

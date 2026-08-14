@@ -57,6 +57,7 @@ export interface ReplyTarget {
 }
 
 export type ChatModerationState = 'deleted' | 'banned' | 'timedout';
+export type ChatConnectionStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting';
 
 export interface ChatMessage {
   id: string;

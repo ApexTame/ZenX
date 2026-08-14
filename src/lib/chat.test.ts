@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getChannelSlug, tokenizeChatMessage } from '~/common/chat';
+import { getChatStatus } from '~/common/chatStatus';
 import {
   formatVodLocalTime,
   getKickRoute,
@@ -67,7 +68,6 @@ import { getClipReplaySource, getVodReplaySource } from '~/lib/playback';
 import { ReplayChat } from '~/lib/replayChat';
 import { getUserCardProfile, getUserMessageHistory, readUserModerationActive } from '~/lib/userCard';
 import { responseHasUserRole } from '~/lib/userCardRoles';
-import { isGiftSubscriptionLabel } from '~/lib/userGift';
 import { getCurrentUser } from '~/lib/user';
 import { getActionMessages, parseActionArguments } from '~/modules/custom-commands/commands/action/actionCommand';
 import { parseNativeUserCommand } from '~/composables/chat/useNativeUserCommand';
@@ -98,6 +98,22 @@ function createMessage(id: string, content: string): KickChatMessageResponse {
     },
   };
 }
+
+test('shows chat status only while the connection needs attention', (): void => {
+  assert.equal(getChatStatus({ loading: false, error: null, online: true, connection: 'connected' }), null);
+  assert.deepEqual(getChatStatus({ loading: true, error: null, online: true, connection: 'idle' }), {
+    kind: 'loading',
+    label: 'Loading chat',
+  });
+  assert.deepEqual(getChatStatus({ loading: false, error: null, online: false, connection: 'reconnecting' }), {
+    kind: 'offline',
+    label: 'No internet connection',
+  });
+  assert.deepEqual(getChatStatus({ loading: false, error: 'History unavailable', online: true, connection: 'idle' }), {
+    kind: 'error',
+    label: 'Chat failed: History unavailable',
+  });
+});
 
 test('normalizes chat history and links reply parents', () => {
   const parent = createMessage('parent', 'First message');
@@ -472,6 +488,8 @@ test('tokenizes Kick emotes without losing surrounding text', () => {
     { kind: 'emote', id: '123', name: 'Wave' },
     { kind: 'text', content: ' chat' },
   ]);
+  assert.deepEqual(tokenizeChatMessage('[emote:123:Wave]  '), [{ kind: 'emote', id: '123', name: 'Wave' }]);
+  assert.deepEqual(tokenizeChatMessage('   '), []);
 });
 
 test('filters grouped emotes and tokenizes loaded provider names', () => {
@@ -685,12 +703,6 @@ test('finds user card roles in Kick community responses', () => {
   assert.equal(responseHasUserRole({ data: { vips: [{ id: 99, username: 'Other' }, sender] } }, 'vip', sender), true);
   assert.equal(responseHasUserRole({ data: [sender] }, 'og', sender), true);
   assert.equal(responseHasUserRole({ data: [] }, 'moderator', sender), false);
-});
-
-test('identifies native Kick gift-subscription actions without matching the KICKs shop', () => {
-  assert.equal(isGiftSubscriptionLabel('Gift a Sub'), true);
-  assert.equal(isGiftSubscriptionLabel('Gift Subscription'), true);
-  assert.equal(isGiftSubscriptionLabel('Open KICKs gift shop'), false);
 });
 
 test('merges user card messages chronologically without duplicates', () => {
@@ -929,6 +941,8 @@ test('normalizes subscription events', () => {
     username: 'Apex',
     months: 3,
   });
+  assert.equal(parseChatEvent('App\\Events\\ChannelSubscriptionEvent', { username: 'Apex' }), null);
+  assert.equal(parseChatEvent('App\\Events\\ChatMessageSentEvent', { user: { username: 'Apex' } }), null);
 });
 
 test('normalizes renewal celebrations separately from subscription events', () => {
@@ -1037,16 +1051,24 @@ test('normalizes KICKs, rewards, and nested raid events', () => {
     'reward',
   );
   assert.deepEqual(
+    parseChatEvent('StreamHostEvent', {
+      id: 'raid-one',
+      host_username: 'Raider',
+      number_viewers: 42,
+    }),
+    {
+      kind: 'raid',
+      id: 'raid-raid-one',
+      username: 'Raider',
+      viewers: 42,
+    },
+  );
+  assert.equal(
     parseChatEvent('StreamHostedEvent', {
       user: { username: 'Raider' },
       message: { id: 'raid-one', numberOfViewers: 42 },
     }),
-    {
-      kind: 'raid',
-      id: 'raid-Raider-{"user":{"username":"Raider"},"message":{"id":"raid-one","numberOfViewers":42}}',
-      username: 'Raider',
-      viewers: 42,
-    },
+    null,
   );
 });
 

@@ -76,5 +76,10 @@ export function tokenizeChatMessage(content: string, emotes: EmoteMap = new Map(
     tokenizeText(content.slice(cursor));
   }
 
-  return tokens.length ? tokens : [{ kind: 'text', content }];
+  const firstToken = tokens[0];
+  if (firstToken?.kind === 'text' && !firstToken.content.trim()) tokens.shift();
+
+  const lastToken = tokens.at(-1);
+  if (lastToken?.kind === 'text' && !lastToken.content.trim()) tokens.pop();
+  return tokens;
 }

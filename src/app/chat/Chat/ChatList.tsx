@@ -50,10 +50,6 @@ export function ChatList({
   const viewerModerationEvents = useChatFeature('moderationEvents');
   const visibleItems = getVisibleChatFeed(items, moderation.access.canModerate || viewerModerationEvents);
 
-  if (!visibleItems.length) {
-    return <div className="zenx-chat-status">No chat messages yet.</div>;
-  }
-
   return (
     <main className="zenx-chat-list">
       {visibleItems.map((item) => (

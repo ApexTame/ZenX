@@ -94,11 +94,7 @@ export function parseChatEvent(name: string, value: unknown): ChatEvent | null {
     };
   }
 
-  if (
-    eventName === 'SubscriptionEvent' ||
-    eventName === 'ChannelSubscriptionEvent' ||
-    eventName === 'ChatMessageSentEvent'
-  ) {
+  if (eventName === 'SubscriptionEvent') {
     const message = getNestedRecord(record, 'message');
     const username =
       getUsername(record.username) ||
@@ -150,7 +146,7 @@ export function parseChatEvent(name: string, value: unknown): ChatEvent | null {
     return { kind: 'gift', id: getEventId('gift', record, username), username, count, total, recipients };
   }
 
-  if (eventName === 'StreamHostEvent' || eventName === 'StreamHostedEvent') {
+  if (eventName === 'StreamHostEvent') {
     const message = getNestedRecord(record, 'message');
     const username = getUsername(record.host_username) || getUsername(record.user);
     const viewers =

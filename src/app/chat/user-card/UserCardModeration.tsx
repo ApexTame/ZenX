@@ -15,6 +15,7 @@ type ModerationAction = 'ban' | 'unban' | number;
 
 const timeoutOptions: Array<{ label: string; minutes: number }> = [
   { label: '1m', minutes: 1 },
+  { label: '5m', minutes: 5 },
   { label: '10m', minutes: 10 },
   { label: '30m', minutes: 30 },
   { label: '1h', minutes: 60 },

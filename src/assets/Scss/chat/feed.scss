@@ -134,16 +134,57 @@ zenx-container {
   }
 
   .zenx-chat-status {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
     display: flex;
-    min-height: 100%;
+    width: 32px;
+    height: 32px;
     align-items: center;
     justify-content: center;
-    padding: 24px;
-    color: var(--ZenX-text-color-muted);
-    text-align: center;
+    border: 1px solid var(--ZenX-border-subtle);
+    border-radius: var(--ZenX-border-radius);
+    color: var(--ZenX-text-color-normal);
+    background: var(--ZenX-background-shade-2);
+    box-shadow: 0 6px 18px rgb(0 0 0 / 35%);
+    cursor: help;
+    animation: zenx-chat-status-in 220ms ease-out;
+    z-index: 3;
 
-    &.zenx-chat-status-error {
-      color: #f87171;
+    svg {
+      width: 17px;
+      height: 17px;
+    }
+
+    &.loading,
+    &.connecting,
+    &.reconnecting {
+      svg {
+        animation: zenx-chat-status-spin 800ms linear infinite;
+      }
+    }
+
+    &.offline,
+    &.error {
+      color: var(--ZenX-primary);
+    }
+  }
+
+  @keyframes zenx-chat-status-in {
+    from {
+      opacity: 0;
+      transform: translateX(calc(100% + 12px));
+    }
+
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes zenx-chat-status-spin {
+    to {
+      transform: rotate(360deg);
     }
   }
 }

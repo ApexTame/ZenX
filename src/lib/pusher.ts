@@ -1,4 +1,5 @@
 import type { PusherEnvelope, PusherEvent } from '~/types/events';
+import type { ChatConnectionStatus } from '~/types/chat';
 
 const socketUrl = 'wss://ws-us2.pusher.com/app/32cbd69e4b950bf97679?protocol=7&client=js&version=8.4.0&flash=false';
 const maximumReconnectDelay = 30_000;
@@ -10,6 +11,7 @@ interface ChatConnectionOptions {
   chatroomId: number;
   channelId: number;
   onEvent: (event: PusherEvent) => void;
+  onConnectionChange: (status: ChatConnectionStatus) => void;
 }
 
 export function parsePusherEnvelope(raw: string): PusherEnvelope | null {
@@ -88,7 +90,12 @@ export function interceptNativePusherEvents(): void {
   });
 }
 
-export function connectChatEvents({ chatroomId, channelId, onEvent }: ChatConnectionOptions): () => void {
+export function connectChatEvents({
+  chatroomId,
+  channelId,
+  onEvent,
+  onConnectionChange,
+}: ChatConnectionOptions): () => void {
   const channels = getChatChannels(chatroomId, channelId);
   const channelSet = new Set(channels);
   let socket: WebSocket | null = null;
@@ -101,14 +108,34 @@ export function connectChatEvents({ chatroomId, channelId, onEvent }: ChatConnec
   };
   nativeListeners.add(handleNativeEvent);
 
+  const scheduleReconnect = (): void => {
+    if (stopped) return;
+    onConnectionChange('reconnecting');
+    reconnectAttempts += 1;
+    const delay = Math.min(1_000 * 2 ** (reconnectAttempts - 1), maximumReconnectDelay);
+    reconnectTimer = setTimeout(connect, delay);
+  };
+
   const connect = (): void => {
     if (stopped) return;
 
-    const connection = new WebSocket(socketUrl);
+    onConnectionChange(reconnectAttempts ? 'reconnecting' : 'connecting');
+    let connection: WebSocket;
+    try {
+      connection = new WebSocket(socketUrl);
+    } catch {
+      scheduleReconnect();
+      return;
+    }
     socket = connection;
     zenxSockets.add(connection);
     connection.addEventListener('open', () => {
+      if (stopped) {
+        connection.close();
+        return;
+      }
       reconnectAttempts = 0;
+      onConnectionChange('connected');
       subscribe(connection, channels);
     });
     connection.addEventListener('message', (message: MessageEvent<unknown>) => {
@@ -129,10 +156,7 @@ export function connectChatEvents({ chatroomId, channelId, onEvent }: ChatConnec
     connection.addEventListener('close', () => {
       if (socket === connection) socket = null;
       if (stopped) return;
-
-      reconnectAttempts += 1;
-      const delay = Math.min(1_000 * 2 ** (reconnectAttempts - 1), maximumReconnectDelay);
-      reconnectTimer = setTimeout(connect, delay);
+      scheduleReconnect();
     });
   };
 

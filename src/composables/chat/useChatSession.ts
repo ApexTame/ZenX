@@ -22,7 +22,7 @@ import { getMessageHighlight, playHighlightSound } from '~/modules/highlight-use
 import { applyKeywordRuleAction } from '~/modules/keyword-moderation/keywordModeration';
 import { getChatPerformanceSettings } from '~/store/chatPerformance';
 import type { SubscriberBadge } from '~/types/badges';
-import type { ChatMessage, ChatModerationState } from '~/types/chat';
+import type { ChatConnectionStatus, ChatMessage, ChatModerationState } from '~/types/chat';
 import type { ChatFeedItem, PusherEvent } from '~/types/events';
 import type { KeywordRuleMatch } from '~/types/moderation';
 import type { KickRoute, ReplaySource } from '~/types/playback';
@@ -44,6 +44,7 @@ interface ChatSessionState {
   channelSlug: string;
   replaySource: ReplaySource | null;
   firstLiveMessageId: string | null;
+  connectionStatus: ChatConnectionStatus;
 }
 
 interface ChatSession {
@@ -72,6 +73,7 @@ const initialState: ChatSessionState = {
   channelSlug: '',
   replaySource: null,
   firstLiveMessageId: null,
+  connectionStatus: 'idle',
 };
 
 export function useChatSession(route: KickRoute): ChatSession {
@@ -261,6 +263,7 @@ export function useChatSession(route: KickRoute): ChatSession {
           channelSlug: replaySource?.channelSlug ?? channel.slug,
           replaySource,
           firstLiveMessageId: null,
+          connectionStatus: replaySource ? 'idle' : 'connecting',
         });
 
         if (!replaySource) {
@@ -268,6 +271,13 @@ export function useChatSession(route: KickRoute): ChatSession {
             chatroomId: channel.chatroom.id,
             channelId: channel.id,
             onEvent: handleEvent,
+            onConnectionChange: (connectionStatus) => {
+              setState((current) => ({
+                ...current,
+                connectionStatus,
+                error: connectionStatus === 'connected' && current.chatroomId ? null : current.error,
+              }));
+            },
           });
         }
       } catch (error) {

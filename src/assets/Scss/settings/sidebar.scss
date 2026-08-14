@@ -95,7 +95,7 @@
     &:hover,
     &:focus-visible {
       color: var(--ZenX-text-color-normal);
-      background: var(--ZenX-primary-hover);
+      background: var(--ZenX-background-elevated);
     }
 
     &:focus-visible {
@@ -169,10 +169,14 @@
       }
 
       &.active {
-        color: var(--ZenX-primary);
+        color: var(--ZenX-text-color-normal);
+
+        &:focus-visible {
+          outline-color: var(--ZenX-text-color-normal);
+        }
 
         &::before {
-          background: var(--ZenX-primary);
+          background: var(--ZenX-text-color-normal);
         }
       }
     }
