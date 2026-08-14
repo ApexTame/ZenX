@@ -7,6 +7,7 @@ import XIcon from '~/assets/Icons/global/XIcon';
 import { useState } from 'react';
 import type { SettingsCategory } from '~/app/settings/settings';
 import type { CurrentUser } from '~/types/user';
+import { Avatar } from '~/app/settings/components/Avatar';
 
 interface SettingsSidebarProps {
   categories: SettingsCategory[];
@@ -30,7 +31,6 @@ export default function SettingsSidebar({
   onProfileSelect,
 }: SettingsSidebarProps): React.JSX.Element {
   const [query, setQuery] = useState('');
-  const [avatarFailed, setAvatarFailed] = useState(false);
   const search = query.trim().toLocaleLowerCase();
   const visibleCategories = categories
     .map((category) => ({
@@ -119,13 +119,13 @@ export default function SettingsSidebar({
         aria-current={activeProfile ? 'page' : undefined}
         onClick={onProfileSelect}
       >
-        <span className="zenx-settings-user-avatar">
-          {user?.profileImageUrl && !avatarFailed ? (
-            <img src={user.profileImageUrl} alt="" referrerPolicy="no-referrer" onError={() => setAvatarFailed(true)} />
-          ) : (
-            (user?.username.slice(0, 1).toUpperCase() ?? '?')
-          )}
-        </span>
+        <Avatar
+          className="zenx-settings-user-avatar"
+          userId={user?.id ?? 0}
+          username={user?.username ?? 'Profile'}
+          profileImageUrl={user?.profileImageUrl ?? null}
+          loading={!user}
+        />
         <span className="zenx-settings-user-name">{user?.username ?? 'Profile'}</span>
         <ChevronRight className="zenx-settings-user-arrow" />
       </button>

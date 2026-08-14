@@ -68,6 +68,7 @@ export function UserCard({
             key={request.sender.id}
             sender={request.sender}
             profileImageUrl={normalizeImageUrl(user.profile.profileImageUrl)}
+            profileLoading={user.profileLoading}
             profileBadges={user.profile.badges ?? []}
             profileBadgesV2={user.profile.badgesV2 ?? []}
             isLive={user.profile.isLive}
@@ -90,6 +91,7 @@ export function UserCard({
             emotes={emotes}
             loading={canViewHistory && user.loading}
             loadingMore={user.loadingMore}
+            historyVersion={user.historyVersion}
             hasMore={user.hasMore}
             onLoadMore={user.loadMore}
           />

@@ -2,9 +2,9 @@ import { LoaderCircle } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
   formatUserCardDate,
-  getPrependScrollTop,
+  getAnchoredScrollTop,
   getUserCardDateKey,
-  shouldLoadOlderMessages,
+  shouldPrefetchOlderMessages,
 } from '~/common/userCard';
 import type { KickChatSender } from '~/types/chat';
 import type { EmoteMap } from '~/types/emotes';
@@ -18,6 +18,7 @@ interface UserCardHistoryProps {
   emotes: EmoteMap;
   loading: boolean;
   loadingMore: boolean;
+  historyVersion: number;
   hasMore: boolean;
   onLoadMore: () => void;
 }
@@ -36,8 +37,8 @@ function getModerationLabel(message: UserCardMessage): string | null {
 }
 
 interface ScrollSnapshot {
-  height: number;
-  messageCount: number;
+  anchor: HTMLElement;
+  offset: number;
   top: number;
 }
 
@@ -48,12 +49,28 @@ interface MessageGroup {
   messages: UserCardMessage[];
 }
 
+function captureScrollSnapshot(element: HTMLDivElement): ScrollSnapshot | null {
+  const containerTop = element.getBoundingClientRect().top;
+  const anchor =
+    Array.from(element.querySelectorAll<HTMLElement>('.zenx-user-card-message')).find(
+      (message) => message.getBoundingClientRect().bottom > containerTop,
+    ) ?? null;
+  if (!anchor) return null;
+
+  return {
+    anchor,
+    offset: anchor.getBoundingClientRect().top - containerTop,
+    top: element.scrollTop,
+  };
+}
+
 export function UserCardHistory({
   sender,
   messages,
   emotes,
   loading,
   loadingMore,
+  historyVersion,
   hasMore,
   onLoadMore,
 }: UserCardHistoryProps): React.JSX.Element {
@@ -89,13 +106,24 @@ export function UserCardHistory({
       initialized.current = true;
       return;
     }
+  }, [loading, messages.length]);
 
+  useLayoutEffect(() => {
+    const element = messagesElement.current;
     const snapshot = scrollSnapshot.current;
-    if (!snapshot || snapshot.messageCount === messages.length) return;
-    element.scrollTop = getPrependScrollTop(snapshot.top, snapshot.height, element.scrollHeight);
+    if (!element || !snapshot || historyVersion === 0) return;
+
+    if (!snapshot.anchor.isConnected) {
+      scrollSnapshot.current = null;
+      loadPending.current = false;
+      return;
+    }
+
+    const nextOffset = snapshot.anchor.getBoundingClientRect().top - element.getBoundingClientRect().top;
+    element.scrollTop = getAnchoredScrollTop(snapshot.top, snapshot.offset, nextOffset);
     scrollSnapshot.current = null;
     loadPending.current = false;
-  }, [loading, messages.length]);
+  }, [historyVersion]);
 
   useEffect(() => {
     if (loadingMore) return;
@@ -104,13 +132,16 @@ export function UserCardHistory({
   }, [loadingMore]);
 
   const loadOlderMessages = (element: HTMLDivElement): void => {
-    if (loadPending.current || !shouldLoadOlderMessages(element.scrollTop, hasMore, loadingMore)) return;
+    if (loadPending.current) {
+      scrollSnapshot.current = captureScrollSnapshot(element) ?? scrollSnapshot.current;
+      return;
+    }
+    if (!shouldPrefetchOlderMessages(element.scrollTop, element.clientHeight, hasMore, loadingMore)) return;
+    const snapshot = captureScrollSnapshot(element);
+    if (!snapshot) return;
+
     loadPending.current = true;
-    scrollSnapshot.current = {
-      height: element.scrollHeight,
-      messageCount: messages.length,
-      top: element.scrollTop,
-    };
+    scrollSnapshot.current = snapshot;
     onLoadMore();
   };
 

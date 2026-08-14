@@ -18,8 +18,10 @@ const emptyProfile: UserCardProfile = {
 interface UserCardData {
   profile: UserCardProfile;
   messages: UserCardMessage[];
+  profileLoading: boolean;
   loading: boolean;
   loadingMore: boolean;
+  historyVersion: number;
   hasMore: boolean;
   loadMore: () => void;
 }
@@ -34,8 +36,10 @@ export function useUserCardData(
   const [profile, setProfile] = useState<UserCardProfile>(emptyProfile);
   const [history, setHistory] = useState<UserCardMessage[]>([]);
   const [cursor, setCursor] = useState<number | null>(null);
+  const [profileLoading, setProfileLoading] = useState(true);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [historyVersion, setHistoryVersion] = useState(0);
   const controller = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -43,23 +47,35 @@ export function useUserCardData(
     const nextController = new AbortController();
     controller.current = nextController;
 
-    async function load(): Promise<void> {
-      const [nextProfile, page] = await Promise.all([
-        getUserCardProfile(channelSlug, request.sender, nextController.signal),
-        canViewHistory && channelId
-          ? getUserMessageHistory(channelId, request.sender.id, 0, nextController.signal)
-          : Promise.resolve({ messages: [], cursor: null }),
-      ]);
-      if (nextController.signal.aborted) return;
-      setProfile(nextProfile);
-      setHistory(page.messages);
-      setCursor(page.cursor);
-      setLoading(false);
+    async function loadProfile(): Promise<void> {
+      try {
+        const nextProfile = await getUserCardProfile(channelSlug, request.sender, nextController.signal);
+        if (!nextController.signal.aborted) setProfile(nextProfile);
+      } catch {
+        // The deterministic Kick avatar remains available when profile lookup fails.
+      } finally {
+        if (!nextController.signal.aborted) setProfileLoading(false);
+      }
     }
 
-    void load().catch(() => {
-      if (!nextController.signal.aborted) setLoading(false);
-    });
+    async function loadHistory(): Promise<void> {
+      try {
+        const page =
+          canViewHistory && channelId
+            ? await getUserMessageHistory(channelId, request.sender.id, 0, nextController.signal)
+            : { messages: [], cursor: null };
+        if (nextController.signal.aborted) return;
+        setHistory(page.messages);
+        setCursor(page.cursor);
+      } catch {
+        // Session messages remain available when history lookup fails.
+      } finally {
+        if (!nextController.signal.aborted) setLoading(false);
+      }
+    }
+
+    void loadProfile();
+    void loadHistory();
     return (): void => nextController.abort();
   }, [canViewHistory, channelId, channelSlug, request.sender]);
 
@@ -73,6 +89,7 @@ export function useUserCardData(
         if (nextController.signal.aborted) return;
         setHistory((current) => mergeUserCardMessages(page.messages, current));
         setCursor(page.cursor);
+        setHistoryVersion((current) => current + 1);
       })
       .catch(() => undefined)
       .finally(() => {
@@ -82,5 +99,14 @@ export function useUserCardData(
 
   const messages = useMemo(() => mergeUserCardMessages(history, sessionMessages), [history, sessionMessages]);
 
-  return { profile, messages, loading, loadingMore, hasMore: cursor !== null, loadMore };
+  return {
+    profile,
+    messages,
+    profileLoading,
+    loading,
+    loadingMore,
+    historyVersion,
+    hasMore: cursor !== null,
+    loadMore,
+  };
 }

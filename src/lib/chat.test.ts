@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getChannelSlug, tokenizeChatMessage } from '~/common/chat';
 import { getChatStatus } from '~/common/chatStatus';
+import { getAvatarKey, getDefaultAvatarIndex } from '~/common/avatars';
 import {
   formatVodLocalTime,
   getKickRoute,
@@ -51,12 +52,12 @@ import {
 import { addReplyMetadata } from '~/common/replies';
 import { getScrollbarThumb } from '~/common/customScrollbar';
 import {
-  getPrependScrollTop,
+  getAnchoredScrollTop,
   getSubscriptionText,
   getUserCardDateKey,
   hasActiveUserModeration,
   mergeUserCardMessages,
-  shouldLoadOlderMessages,
+  shouldPrefetchOlderMessages,
 } from '~/common/userCard';
 import { getChatHistory, getReplayChatHistory, normalizeChatHistory, parseLiveChatMessage } from '~/lib/chat';
 import { getEmotes } from '~/lib/emotes';
@@ -113,6 +114,12 @@ test('shows chat status only while the connection needs attention', (): void => 
     kind: 'error',
     label: 'Chat failed: History unavailable',
   });
+});
+
+test('resolves bundled and deterministic default avatars', (): void => {
+  assert.equal(getAvatarKey('https://files.kick.com/images/default-avatar-2.png?width=64'), 'default-avatar-2');
+  assert.equal(getDefaultAvatarIndex(7, 4), 3);
+  assert.equal(getDefaultAvatarIndex(7, 0), -1);
 });
 
 test('normalizes chat history and links reply parents', () => {
@@ -726,11 +733,12 @@ test('merges user card messages chronologically without duplicates', () => {
 });
 
 test('loads older user card messages at the top and preserves the visible position', () => {
-  assert.equal(shouldLoadOlderMessages(20, true, false), true);
-  assert.equal(shouldLoadOlderMessages(25, true, false), false);
-  assert.equal(shouldLoadOlderMessages(0, false, false), false);
-  assert.equal(shouldLoadOlderMessages(0, true, true), false);
-  assert.equal(getPrependScrollTop(12, 400, 560), 172);
+  assert.equal(shouldPrefetchOlderMessages(190, 256, true, false), true);
+  assert.equal(shouldPrefetchOlderMessages(193, 256, true, false), false);
+  assert.equal(shouldPrefetchOlderMessages(0, 256, false, false), false);
+  assert.equal(shouldPrefetchOlderMessages(0, 256, true, true), false);
+  assert.equal(getAnchoredScrollTop(12, 18, 178), 172);
+  assert.equal(getAnchoredScrollTop(0, 4, 164), 160);
 });
 
 test('describes active and previous subscriptions without rendering zero', () => {

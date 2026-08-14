@@ -12,6 +12,7 @@
       height: auto;
       max-height: 16rem;
       flex: 0 1 auto;
+      overflow-anchor: none;
       overflow-y: auto;
       scrollbar-color: var(--ZenX-border) transparent;
       scrollbar-width: thin;

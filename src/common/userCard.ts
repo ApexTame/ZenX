@@ -46,10 +46,16 @@ export function getUserCardDateKey(value: string): string {
   return `${year}-${month}-${day}`;
 }
 
-export function shouldLoadOlderMessages(scrollTop: number, hasMore: boolean, loading: boolean): boolean {
-  return scrollTop <= 24 && hasMore && !loading;
+export function shouldPrefetchOlderMessages(
+  scrollTop: number,
+  viewportHeight: number,
+  hasMore: boolean,
+  loading: boolean,
+): boolean {
+  const prefetchDistance = Math.max(96, viewportHeight * 0.75);
+  return scrollTop <= prefetchDistance && hasMore && !loading;
 }
 
-export function getPrependScrollTop(scrollTop: number, previousHeight: number, nextHeight: number): number {
-  return scrollTop + Math.max(0, nextHeight - previousHeight);
+export function getAnchoredScrollTop(scrollTop: number, previousOffset: number, nextOffset: number): number {
+  return scrollTop + nextOffset - previousOffset;
 }

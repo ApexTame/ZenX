@@ -1,9 +1,5 @@
 import type { PointerEventHandler } from 'react';
-import { useMemo, useState } from 'react';
-import defaultAvatarTwo from '~/assets/images/default-avatar-2.png';
-import defaultAvatarFour from '~/assets/images/default-avatar-4.jpg';
-import defaultAvatar from '~/assets/images/default.jpeg';
-import defaultAvatarSix from '~/assets/images/default6-medium.png';
+import { useMemo } from 'react';
 import type { KickChatSender } from '~/types/chat';
 import type { KickChatBadge, KickChatBadgeImage } from '~/types/chat';
 import type { UserCardProfile } from '~/types/userCard';
@@ -12,36 +8,12 @@ import { UserCardActions } from '~/app/chat/user-card/UserCardActions';
 import { UserCardDetails } from '~/app/chat/user-card/UserCardDetails';
 import { useUserCardRoles } from '~/composables/useUserCardRoles';
 import { getBadgeLookupKeys } from '~/common/badges';
-
-const defaultAvatars = [defaultAvatarTwo, defaultAvatarFour, defaultAvatar, defaultAvatarSix];
-const bundledAvatars = new Map([
-  ['default-avatar-2', defaultAvatarTwo],
-  ['default-avatar-4', defaultAvatarFour],
-  ['default', defaultAvatar],
-  ['default6-medium', defaultAvatarSix],
-]);
-
-function getAvatarKey(value: string): string {
-  const path = value.split(/[?#]/u, 1)[0].replace(/\\/gu, '/');
-  const fileName = path.slice(path.lastIndexOf('/') + 1);
-  const extension = fileName.lastIndexOf('.');
-  return (extension > 0 ? fileName.slice(0, extension) : fileName).toLowerCase();
-}
-
-function getDefaultAvatar(userId: number): string {
-  return defaultAvatars[Math.abs(Math.trunc(userId)) % defaultAvatars.length] ?? defaultAvatar;
-}
-
-function getProfileImages(profileImageUrl: string | null, userId: number): string[] {
-  const fallback = getDefaultAvatar(userId);
-  if (!profileImageUrl) return [fallback];
-  const preferred = bundledAvatars.get(getAvatarKey(profileImageUrl)) ?? profileImageUrl;
-  return preferred === fallback ? [preferred] : [preferred, fallback];
-}
+import { Avatar } from '~/app/settings/components/Avatar';
 
 interface UserCardHeaderProps {
   sender: KickChatSender;
   profileImageUrl: string | null;
+  profileLoading: boolean;
   profileBadges: KickChatBadge[];
   profileBadgesV2: KickChatBadgeImage[];
   isLive: boolean;
@@ -55,6 +27,7 @@ interface UserCardHeaderProps {
 export function UserCardHeader({
   sender,
   profileImageUrl,
+  profileLoading,
   profileBadges,
   profileBadgesV2,
   isLive,
@@ -64,8 +37,6 @@ export function UserCardHeader({
   onClose,
   onDragStart,
 }: UserCardHeaderProps): React.JSX.Element {
-  const [failedImages, setFailedImages] = useState<string[]>([]);
-  const avatarUrl = getProfileImages(profileImageUrl, sender.id).find((url) => !failedImages.includes(url));
   const roleState = useUserCardRoles(channelSlug, sender, true);
   const senderWithRoles = useMemo<KickChatSender>(() => {
     const roleNames = new Set(['moderator', 'vip', 'og']);
@@ -83,20 +54,15 @@ export function UserCardHeader({
 
   return (
     <div className="zenx-user-card-identity" onPointerDown={onDragStart}>
-      <span className={isLive ? 'zenx-user-card-avatar live' : 'zenx-user-card-avatar'}>
-        {avatarUrl ? (
-          <img
-            className={defaultAvatars.includes(avatarUrl) ? 'bundled' : undefined}
-            src={avatarUrl}
-            alt={sender.username}
-            referrerPolicy="no-referrer"
-            onError={() => setFailedImages((current) => [...current, avatarUrl])}
-          />
-        ) : (
-          sender.username.slice(0, 1).toUpperCase()
-        )}
+      <Avatar
+        className={isLive ? 'zenx-user-card-avatar live' : 'zenx-user-card-avatar'}
+        userId={sender.id}
+        username={sender.username}
+        profileImageUrl={profileImageUrl}
+        loading={profileLoading}
+      >
         {isLive && <span className="zenx-user-card-live">LIVE</span>}
-      </span>
+      </Avatar>
       <div className="zenx-user-card-user">
         <a
           href={`https://kick.com/${encodeURIComponent(sender.slug || sender.username)}`}

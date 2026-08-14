@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { exportSettingsBackup, importSettingsBackup, parseSettingsBackup } from '~/db/database';
 import type { CurrentUser } from '~/types/user';
 import { ModeratedChannels } from '~/app/settings/components/UI/ModeratedChannels';
+import { Avatar } from '~/app/settings/components/Avatar';
 
 interface ProfileProps {
   user: CurrentUser | null;
@@ -17,7 +18,6 @@ function downloadBackup(content: string): void {
 }
 
 export function Profile({ user }: ProfileProps): React.JSX.Element {
-  const [avatarFailed, setAvatarFailed] = useState(false);
   const [message, setMessage] = useState('');
 
   const exportSettings = (): void => {
@@ -50,13 +50,13 @@ export function Profile({ user }: ProfileProps): React.JSX.Element {
   return (
     <div className="zenx-settings-profile">
       <div className="zenx-settings-profile-user">
-        <span className="zenx-settings-profile-avatar">
-          {user?.profileImageUrl && !avatarFailed ? (
-            <img src={user.profileImageUrl} alt="" onError={() => setAvatarFailed(true)} />
-          ) : (
-            (user?.username.slice(0, 1).toUpperCase() ?? '?')
-          )}
-        </span>
+        <Avatar
+          className="zenx-settings-profile-avatar"
+          userId={user?.id ?? 0}
+          username={user?.username ?? 'Kick user'}
+          profileImageUrl={user?.profileImageUrl ?? null}
+          loading={!user}
+        />
         <div>
           <span className="zenx-settings-profile-name">{user?.username ?? 'Kick user'}</span>
           <span>{user ? `kick.com/${user.slug}` : 'Kick account unavailable'}</span>
