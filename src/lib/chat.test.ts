@@ -32,8 +32,10 @@ import {
   getVisibleChatFeed,
   mergeChatHistory,
   setMessageModeration,
+  setMessageDeletion,
   setUserModeration,
 } from '~/common/chatFeed';
+import { getDeletedMessageUpdate, getVisibleModerationState } from '~/common/autoModeration';
 import {
   createEmoteMap,
   createEmoteSets,
@@ -949,6 +951,51 @@ test('parses and deduplicates live chat messages', () => {
   assert.ok(message);
   const feed = createChatFeed([]);
   assert.equal(appendChatMessage(appendChatMessage(feed, message), message).length, 1);
+});
+
+test('normalizes inline AutoMod state and deletion events', () => {
+  const autoModerated = parseLiveChatMessage('App\\Events\\ChatMessageEvent', {
+    ...createMessage('auto-modded', 'Blocked message'),
+    ai_moderated: true,
+    violated_rules: [{ name: 'sexual_content' }, 'harassment'],
+  });
+
+  assert.deepEqual(autoModerated?.autoModeration, { rules: ['sexual_content', 'harassment'] });
+  assert.equal(autoModerated?.moderationState, 'deleted');
+
+  const update = getDeletedMessageUpdate({
+    data: {
+      message: { id: 'auto-modded' },
+      isAiModerated: true,
+      rules: [{ category: 'spam' }],
+    },
+  });
+  assert.deepEqual(update, {
+    messageId: 'auto-modded',
+    deleted: true,
+    autoModeration: { rules: ['spam'] },
+  });
+
+  assert.deepEqual(getDeletedMessageUpdate({ message: { id: 'regular-delete' } }), {
+    messageId: 'regular-delete',
+    deleted: true,
+  });
+});
+
+test('applies AutoMod details while marking a feed message deleted', () => {
+  const message = parseLiveChatMessage('ChatMessageEvent', createMessage('auto-modded', 'Blocked message'));
+  assert.ok(message);
+
+  const items = setMessageDeletion(createChatFeed([message]), message.id, { rules: ['spam'] });
+  const updated = items[0]?.kind === 'message' ? items[0].message : null;
+  assert.equal(updated?.moderationState, 'deleted');
+  assert.deepEqual(updated?.autoModeration, { rules: ['spam'] });
+});
+
+test('keeps AutoMod deletions visible when inline details are disabled', () => {
+  assert.equal(getVisibleModerationState('deleted', { rules: ['spam'] }, false), 'deleted');
+  assert.equal(getVisibleModerationState('deleted', undefined, false), undefined);
+  assert.equal(getVisibleModerationState('timedout', undefined, true), 'timedout');
 });
 
 test('normalizes subscription events', () => {

@@ -8,11 +8,13 @@ import { ActionBar } from '~/app/chat/ActionBar/ActionBar';
 import { Badges } from '~/app/chat/badges/Badges';
 import { startReply } from '~/app/chat/reply/replySession';
 import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
+import { getVisibleModerationState } from '~/common/autoModeration';
 import { formatChatTimestamp } from '~/common/messages';
 import { useChatFeature } from '~/composables/useChatFeature';
 import { useTimestampSettings } from '~/composables/useTimestampSettings';
 import { DragToModerate } from '~/modules/drag-to-moderate/DragToModerate';
 import { getMessageHighlight } from '~/modules/highlight-users/highlightUsers';
+import { InlineAutoMod } from '~/modules/inline-auto-mod/InlineAutoMod';
 
 interface ChatMessageProps {
   message: ChatMessageValue;
@@ -51,7 +53,13 @@ export function ChatMessage({
   onMentionClick,
 }: ChatMessageProps): React.JSX.Element {
   const color = message.sender.identity.color || '#ffffff';
-  const moderationState = moderation.access.canModerate ? message.moderationState : undefined;
+  const inlineAutoModEnabled = useChatFeature('inlineAutoMod');
+  const showAutoModeration = Boolean(message.autoModeration) && (moderation.access.canModerate || inlineAutoModEnabled);
+  const moderationState = getVisibleModerationState(
+    message.moderationState,
+    message.autoModeration,
+    moderation.access.canModerate,
+  );
   const moderationLabel = getModerationLabel(moderationState);
   const messageClassName = moderationState ? `zenx-user-message deleted ${moderationState}` : 'zenx-user-message';
   const highlight = getMessageHighlight(message, highlightSettings, currentUsername, zenxAccentColor);
@@ -124,6 +132,7 @@ export function ChatMessage({
             <span className="zenx-chat-message-moderated">{moderationLabel}</span>
           </>
         )}
+        {showAutoModeration && message.autoModeration && <InlineAutoMod moderation={message.autoModeration} />}
         <ActionBar message={message} moderation={moderation} onReply={() => startReply(message)} />
       </span>
     </div>

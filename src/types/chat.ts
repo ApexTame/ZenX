@@ -61,6 +61,10 @@ export interface ReplyTarget {
 export type ChatModerationState = 'deleted' | 'banned' | 'timedout';
 export type ChatConnectionStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting';
 
+export interface ChatAutoModeration {
+  rules: string[];
+}
+
 export interface ChatMessage {
   id: string;
   content: string;
@@ -68,6 +72,7 @@ export interface ChatMessage {
   sender: KickChatSender;
   reply: ChatReply | null;
   moderationState?: ChatModerationState;
+  autoModeration?: ChatAutoModeration;
   keywordMatch?: {
     ruleId: string;
     label: string;

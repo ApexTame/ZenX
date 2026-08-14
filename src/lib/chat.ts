@@ -7,6 +7,7 @@ import type {
 } from '~/types/chat';
 import type { ReplayHistoryPage } from '~/types/playback';
 import { asRecord } from '~/common/objects';
+import { getMessageModerationDetails } from '~/common/autoModeration';
 
 function parseMetadata(value: unknown): Record<string, unknown> | null {
   if (typeof value !== 'string') return asRecord(value);
@@ -63,8 +64,10 @@ function parseSender(value: unknown): KickChatSender | null {
   };
 }
 
-function normalizeMessage(message: KickChatMessageResponse): ChatMessage | null {
+function normalizeMessage(message: KickChatMessageResponse, moderationSource: unknown = message): ChatMessage | null {
   if (!message.id || !message.content.trim() || !message.created_at || !isSender(message.sender)) return null;
+
+  const moderation = getMessageModerationDetails(moderationSource);
 
   return {
     id: message.id,
@@ -72,6 +75,8 @@ function normalizeMessage(message: KickChatMessageResponse): ChatMessage | null 
     createdAt: message.created_at,
     sender: message.sender,
     reply: getReply(message),
+    ...(moderation ? { moderationState: 'deleted' as const } : {}),
+    ...(moderation?.autoModeration ? { autoModeration: moderation.autoModeration } : {}),
   };
 }
 
@@ -93,17 +98,20 @@ export function parseLiveChatMessage(name: string, value: unknown): ChatMessage 
   if (message.type === 'celebration') return null;
   if (!id || !content.trim() || !createdAt || !sender) return null;
 
-  return normalizeMessage({
-    id,
-    chat_id: Number(message.chat_id ?? message.chatroom_id) || 0,
-    user_id: Number(message.user_id ?? sender.id),
-    content,
-    type: typeof message.type === 'string' ? message.type : 'message',
-    metadata: message.metadata,
-    created_at: createdAt,
-    thread_parent_id: typeof message.thread_parent_id === 'string' ? message.thread_parent_id : null,
-    sender,
-  });
+  return normalizeMessage(
+    {
+      id,
+      chat_id: Number(message.chat_id ?? message.chatroom_id) || 0,
+      user_id: Number(message.user_id ?? sender.id),
+      content,
+      type: typeof message.type === 'string' ? message.type : 'message',
+      metadata: message.metadata,
+      created_at: createdAt,
+      thread_parent_id: typeof message.thread_parent_id === 'string' ? message.thread_parent_id : null,
+      sender,
+    },
+    message,
+  );
 }
 
 export function normalizeChatHistory(messages: KickChatMessageResponse[]): ChatMessage[] {

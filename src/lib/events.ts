@@ -235,14 +235,10 @@ export function parseChatEvent(name: string, value: unknown): ChatEvent | null {
   return parser && record ? parser(record) : null;
 }
 
-export function getDeletedMessageId(name: string, value: unknown): string | null {
-  if (getEventName(name) !== 'MessageDeletedEvent') return null;
-  const record = unwrap(value);
-  if (!record) return null;
-  const message = asRecord(record.message);
-  return (message ? getString(message, 'id') : '') || getString(record, 'id') || null;
-}
-
 export function isChatCleared(name: string): boolean {
   return getEventName(name) === 'ChatroomClearEvent';
+}
+
+export function isMessageDeleted(name: string): boolean {
+  return getEventName(name) === 'MessageDeletedEvent';
 }

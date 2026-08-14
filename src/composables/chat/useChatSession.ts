@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { getDeletedMessageUpdate } from '~/common/autoModeration';
 import {
   appendChatEvent,
   appendChatMessage,
@@ -6,6 +7,7 @@ import {
   filterModeratedMessages,
   getFirstLiveMessageId,
   mergeChatHistory,
+  setMessageDeletion,
   setMessageModeration,
   setUserModeration,
 } from '~/common/chatFeed';
@@ -13,7 +15,7 @@ import { findKeywordRuleMatch } from '~/common/moderation';
 import { clearModeratedUser, hideModeratedMessage, hideModeratedUser } from '~/db/database';
 import { getChannel, getSubscriberBadges } from '~/lib/channel';
 import { getChatHistory, parseLiveChatMessage } from '~/lib/chat';
-import { getDeletedMessageId, isChatCleared, parseChatEvent } from '~/lib/events';
+import { isChatCleared, isMessageDeleted, parseChatEvent } from '~/lib/events';
 import { getClipReplaySource, getVodReplaySource } from '~/lib/playback';
 import { getActiveModerationHides } from '~/lib/moderationHides';
 import { connectChatEvents } from '~/lib/pusher';
@@ -190,10 +192,10 @@ export function useChatSession(route: KickRoute): ChatSession {
         return;
       }
 
-      const deletedMessageId = getDeletedMessageId(event.name, event.data);
-      if (deletedMessageId) {
-        void hideModeratedMessage(channelSlugRef.current, deletedMessageId);
-        queueUpdate((items) => setMessageModeration(items, deletedMessageId, 'deleted'));
+      const deletedMessage = isMessageDeleted(event.name) ? getDeletedMessageUpdate(event.data) : null;
+      if (deletedMessage) {
+        void hideModeratedMessage(channelSlugRef.current, deletedMessage.messageId);
+        queueUpdate((items) => setMessageDeletion(items, deletedMessage.messageId, deletedMessage.autoModeration));
         return;
       }
 

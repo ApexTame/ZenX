@@ -23,6 +23,7 @@ import { Module as ShowHiddenViewerCount } from '~/modules/show-hidden-viewer-co
 import { formatSidebarViewerCount, readViewerCount } from '~/modules/show-hidden-viewer-count/showHiddenViewerCount';
 import { Module as DragToModerate } from '~/modules/drag-to-moderate/dragToModerateModule';
 import { Module as ModerationLogger } from '~/modules/mod-logger/modLoggerModule';
+import { Module as InlineAutoMod } from '~/modules/inline-auto-mod/inlineAutoModModule';
 import { Module as KeywordModerationRules } from '~/modules/keyword-moderation/keywordModerationModule';
 import { Module as ActionCommand } from '~/modules/custom-commands/commands/action/actionCommandModule';
 import { Module as HighlightUsers } from '~/modules/highlight-users/highlightUsersModule';
@@ -46,6 +47,7 @@ import {
   validateKeywordRule,
 } from '~/common/moderation';
 import { getChatPerformanceSettings } from '~/store/chatPerformance';
+import { getChatFeature } from '~/store/chatFeatures';
 import { normalizeTimestampFormat } from '~/store/timestamps';
 import {
   Categorys,
@@ -116,19 +118,31 @@ test('places moderation modules under the Chat moderation subcategory', (): void
     'mod-logger': ModerationLogger,
     'keyword-moderation-rules': KeywordModerationRules,
     'action-command': ActionCommand,
+    'inline-auto-mod': InlineAutoMod,
   }).find((category) => category.id === Categorys.Chat);
 
   assert.equal(chat?.subcategories[0]?.name, 'Moderation');
   assert.equal(chat?.subcategories[0]?.modules[0]?.id, 'moderation-events');
   assert.equal(chat?.subcategories[0]?.modules[1]?.id, 'drag-to-moderate');
   assert.equal(chat?.subcategories[0]?.modules[2]?.id, 'mod-logger');
-  assert.equal(chat?.subcategories[0]?.modules[3]?.id, 'keyword-moderation-rules');
-  assert.equal(chat?.subcategories[0]?.modules[4]?.id, 'action-command');
+  assert.equal(chat?.subcategories[0]?.modules[3]?.id, 'inline-auto-mod');
+  assert.equal(chat?.subcategories[0]?.modules[4]?.id, 'keyword-moderation-rules');
+  assert.equal(chat?.subcategories[0]?.modules[5]?.id, 'action-command');
   assert.equal(DragToModerate.label, 'Drag to Moderate');
   assert.equal(ModerationLogger.label, 'Moderation Logger');
   assert.equal(KickModules['moderation-events']?.defaultValue, false);
   assert.equal(ActionCommand.defaultValue, false);
   assert.match(ActionCommand.description, /dangerous/iu);
+  assert.equal(InlineAutoMod.defaultValue, false);
+  assert.match(InlineAutoMod.description, /Moderators and broadcasters always see them/iu);
+});
+
+test('enables inline AutoMod visibility through its module effect', (): void => {
+  assert.equal(getChatFeature('inlineAutoMod'), false);
+  const cleanup = applyModuleEffect(InlineAutoMod, true);
+  assert.equal(getChatFeature('inlineAutoMod'), true);
+  cleanup?.();
+  assert.equal(getChatFeature('inlineAutoMod'), false);
 });
 
 test('places Highlight Users under the Chat User subcategory', (): void => {

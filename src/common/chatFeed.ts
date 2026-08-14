@@ -1,4 +1,4 @@
-import type { ChatMessage, ChatModerationState } from '~/types/chat';
+import type { ChatAutoModeration, ChatMessage, ChatModerationState } from '~/types/chat';
 import type { ChatEvent, ChatFeedItem } from '~/types/events';
 import type { ModerationHideRecord } from '~/db/database';
 
@@ -77,6 +77,24 @@ export function setMessageModeration(
   state: ChatModerationState,
 ): ChatFeedItem[] {
   return items.map((item) => updateMessageState(item, (message) => message.id === messageId, state));
+}
+
+export function setMessageDeletion(
+  items: ChatFeedItem[],
+  messageId: string,
+  autoModeration?: ChatAutoModeration,
+): ChatFeedItem[] {
+  return items.map((item) => {
+    if (item.kind !== 'message' || item.message.id !== messageId) return item;
+    return {
+      ...item,
+      message: {
+        ...item.message,
+        moderationState: 'deleted',
+        ...(autoModeration ? { autoModeration } : {}),
+      },
+    };
+  });
 }
 
 export function setUserModeration(
