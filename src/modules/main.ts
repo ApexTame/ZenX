@@ -10,6 +10,7 @@ import { mountEmoteButton } from '~/modules/emote-button/emoteButton';
 import { interceptChatReplies } from '~/lib/replies';
 import { interceptNativePusherEvents } from '~/lib/pusher';
 import { loadModuleSettings } from '~/db/database';
+import { configureUpdateNotices } from '~/store/updateNotices';
 
 const moduleFiles = import.meta.glob<ModuleFile>('./**/*Module*.{ts,tsx}', { eager: true });
 
@@ -29,19 +30,39 @@ for (const [path, moduleFile] of Object.entries(moduleFiles)) {
   }
 }
 
-function mountSettings(): void {
-  if (document.getElementById('zenx-settings-root')) return;
+configureUpdateNotices(import.meta.env.VITE_ZENX_VERSION, Object.keys(Modules));
 
-  if (!document.body) {
-    document.addEventListener('DOMContentLoaded', mountSettings, { once: true });
-    return;
-  }
+function mountSettings(): () => void {
+  let mountedRoot: ReturnType<typeof createRoot> | null = null;
+  let mountedElement: HTMLElement | null = null;
 
-  const settingsRoot = document.createElement('div');
-  settingsRoot.id = 'zenx-settings-root';
-  document.body.append(settingsRoot);
+  const mount = (): void => {
+    if (!document.body) return;
 
-  createRoot(settingsRoot).render(createElement(StrictMode, null, createElement(SettingsApp, { modules: Modules })));
+    const existingRoot = document.getElementById('zenx-settings-root');
+    if (existingRoot && document.body.contains(existingRoot)) return;
+
+    mountedRoot?.unmount();
+    existingRoot?.remove();
+    mountedElement?.remove();
+
+    const settingsRoot = document.createElement('div');
+    settingsRoot.id = 'zenx-settings-root';
+    document.body.append(settingsRoot);
+    mountedElement = settingsRoot;
+    mountedRoot = createRoot(settingsRoot);
+    mountedRoot.render(createElement(StrictMode, null, createElement(SettingsApp, { modules: Modules })));
+  };
+
+  mount();
+  const observer = new MutationObserver(mount);
+  observer.observe(document.documentElement, { childList: true, subtree: true });
+
+  return (): void => {
+    observer.disconnect();
+    mountedRoot?.unmount();
+    mountedElement?.remove();
+  };
 }
 
 function waitForDocumentBody(): Promise<void> {

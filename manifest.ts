@@ -1,3 +1,5 @@
+import packageJson from './package.json' with { type: 'json' };
+
 export type BrowserTarget = 'chromium' | 'firefox';
 
 type FirefoxDataCollectionPermission =
@@ -58,7 +60,7 @@ export function createManifest(target: BrowserTarget): ExtensionManifest {
     manifest_version: 3,
     name: 'ZenX',
     description: 'A Kick extension that provides a better experience.',
-    version: '0.0.0',
+    version: packageJson.version,
     icons,
     action: {
       default_title: 'ZenX',

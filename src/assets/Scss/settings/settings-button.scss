@@ -2,7 +2,19 @@
   display: flex;
 }
 
+.zenx-update-dot {
+  width: 7px;
+  height: 7px;
+  display: inline-block;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ZenX-primary);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--ZenX-primary) 55%, transparent);
+  animation: zenx-update-pulse 1.8s ease-out infinite;
+}
+
 .zenx-settings-button {
+  position: relative;
   width: 36px;
   height: 36px;
   display: grid;
@@ -27,5 +39,24 @@
   svg {
     width: 20px;
     height: 20px;
+  }
+
+  > .zenx-update-dot {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+  }
+}
+
+@keyframes zenx-update-pulse {
+  65%,
+  100% {
+    box-shadow: 0 0 0 5px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zenx-update-dot {
+    animation: none;
   }
 }

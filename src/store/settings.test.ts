@@ -13,6 +13,7 @@ test('registers the persistent ZenX data tables', (): void => {
     'moderatedChannels',
     'moderationHides',
     'moduleSettings',
+    'updateState',
   ]);
 });
 

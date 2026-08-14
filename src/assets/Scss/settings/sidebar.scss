@@ -121,6 +121,13 @@
       color: var(--ZenX-text-color-normal);
     }
 
+    .zenx-settings-category-label {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
     > svg {
       width: 16px;
       height: 16px;
@@ -155,6 +162,12 @@
       color: var(--ZenX-text-color-muted);
       font-size: 8px;
       font-weight: 600;
+
+      > span {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
 
       &::before {
         position: absolute;

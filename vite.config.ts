@@ -50,6 +50,9 @@ export default defineConfig(({ mode }): UserConfig => {
 
   return {
     base: './',
+    define: {
+      'import.meta.env.VITE_ZENX_VERSION': JSON.stringify(createManifest(target).version),
+    },
     resolve: {
       alias: {
         '~': fileURLToPath(new URL('./src', import.meta.url)),

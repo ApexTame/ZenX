@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createManifest } from './manifest.ts';
+import packageJson from './package.json' with { type: 'json' };
 
 test('creates a Chromium service worker manifest', (): void => {
   const manifest = createManifest('chromium');
@@ -10,6 +11,7 @@ test('creates a Chromium service worker manifest', (): void => {
     type: 'module',
   });
   assert.equal(manifest.browser_specific_settings, undefined);
+  assert.equal(manifest.version, packageJson.version);
 });
 
 test('creates a Firefox background script manifest', (): void => {

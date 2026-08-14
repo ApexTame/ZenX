@@ -16,12 +16,14 @@ import type { ModuleDefinition, ModuleDisabledCondition } from '~/common/DefineM
 import type { ValueModuleDefinition } from '~/common/DefineModule';
 import { getModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/database';
 import type { StoredSettingValue } from '~/db/database';
+import { UpdateDot } from '~/app/settings/components/UpdateDot';
 
 interface ControlProps {
   categoryId: number;
   categoryName: string;
   subcategories: SettingsSubcategory[];
   definitions: Record<string, ModuleDefinition>;
+  moduleNoticeIds: Set<string>;
   onVisibleSubcategoryChange: (categoryId: number, subcategoryId: string) => void;
   onEditorOpen: (module: SettingsModule) => void;
 }
@@ -29,10 +31,12 @@ interface ControlProps {
 interface ModuleControlProps {
   module: SettingsModule;
   definitions: Record<string, ModuleDefinition>;
+  notice: boolean;
 }
 
 interface EditorControlProps {
   module: SettingsModule;
+  notice: boolean;
   onOpen: (module: SettingsModule) => void;
 }
 
@@ -50,7 +54,7 @@ function isDisabled(
   return (value ?? definitions[condition.setting]?.defaultValue) === condition.equals;
 }
 
-function ModuleControl({ module, definitions }: ModuleControlProps): React.JSX.Element {
+function ModuleControl({ module, definitions, notice }: ModuleControlProps): React.JSX.Element {
   if (module.control === 'EDITOR') throw new Error('Editor modules use EditorControl.');
   const [value, setValue] = useState<StoredSettingValue>(module.defaultValue);
   const [disabled, setDisabled] = useState(() =>
@@ -108,6 +112,7 @@ function ModuleControl({ module, definitions }: ModuleControlProps): React.JSX.E
       <div className="zenx-settings-option-label">
         <div className="zenx-settings-option-title">
           <span className="zenx-settings-option-name">{module.label}</span>
+          {notice && <UpdateDot />}
           {changed && (
             <button
               className="zenx-settings-option-reset"
@@ -163,7 +168,7 @@ function ModuleControl({ module, definitions }: ModuleControlProps): React.JSX.E
   );
 }
 
-function EditorControl({ module, onOpen }: EditorControlProps): React.JSX.Element {
+function EditorControl({ module, notice, onOpen }: EditorControlProps): React.JSX.Element {
   const editorModule = module.control === 'EDITOR' ? module : null;
   const [hasData, setHasData] = useState(false);
 
@@ -189,6 +194,7 @@ function EditorControl({ module, onOpen }: EditorControlProps): React.JSX.Elemen
       <div className="zenx-settings-option-label">
         <div className="zenx-settings-option-title">
           <span className="zenx-settings-option-name">{editorModule.label}</span>
+          {notice && <UpdateDot />}
         </div>
         <span>{editorModule.description}</span>
       </div>
@@ -204,6 +210,7 @@ export default function Control({
   categoryName,
   subcategories,
   definitions,
+  moduleNoticeIds,
   onVisibleSubcategoryChange,
   onEditorOpen,
 }: ControlProps): React.JSX.Element {
@@ -253,9 +260,19 @@ export default function Control({
           <div className="zenx-settings-options">
             {subcategory.modules.map((module) =>
               module.control === 'EDITOR' ? (
-                <EditorControl key={module.id} module={module} onOpen={onEditorOpen} />
+                <EditorControl
+                  key={module.id}
+                  module={module}
+                  notice={moduleNoticeIds.has(module.id)}
+                  onOpen={onEditorOpen}
+                />
               ) : (
-                <ModuleControl key={module.id} module={module} definitions={definitions} />
+                <ModuleControl
+                  key={module.id}
+                  module={module}
+                  definitions={definitions}
+                  notice={moduleNoticeIds.has(module.id)}
+                />
               ),
             )}
           </div>

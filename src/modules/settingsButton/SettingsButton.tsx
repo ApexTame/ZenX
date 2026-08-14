@@ -2,13 +2,21 @@
 import { createRoot } from 'react-dom/client';
 import ZenXIcon from '~/assets/Icons/global/ZenXIcon';
 import { Tooltip } from '~/app/settings/components/Tooltip';
+import { UpdateDot } from '~/app/settings/components/UpdateDot';
+import { useUpdateNotices } from '~/composables/useUpdateNotices';
 import { openSettings } from '~/store/settings';
 
 function SettingsButton(): React.JSX.Element {
+  const updates = useUpdateNotices();
+
   return (
     <Tooltip content="ZenX" placement="bottom">
-      <button className="zenx-settings-button" aria-label="Open ZenX settings" onClick={openSettings}>
+      <button
+        className="zenx-settings-button"
+        aria-label={updates.hasUnread ? 'Open ZenX settings, new updates available' : 'Open ZenX settings'}
+      >
         <ZenXIcon />
+        {updates.hasUnread && <UpdateDot />}
       </button>
     </Tooltip>
   );
@@ -34,7 +42,8 @@ export function mountSettingsButton(): () => void {
     if (!actions) return;
 
     const existingRoot = document.getElementById('zenx-settings-button-root');
-    if (existingRoot && existingRoot === mountedElement && actions.contains(existingRoot)) {
+    if (existingRoot && actions.contains(existingRoot)) {
+      existingRoot.addEventListener('click', openSettings, true);
       return;
     }
 
@@ -45,6 +54,7 @@ export function mountSettingsButton(): () => void {
 
     const buttonRoot = document.createElement('div');
     buttonRoot.id = 'zenx-settings-button-root';
+    buttonRoot.addEventListener('click', openSettings, true);
     actions.prepend(buttonRoot);
     mountedElement = buttonRoot;
     mountedRoot = createRoot(buttonRoot);
@@ -59,6 +69,5 @@ export function mountSettingsButton(): () => void {
     observer.disconnect();
     mountedRoot?.unmount();
     mountedElement?.remove();
-    document.getElementById('zenx-settings-button-root')?.remove();
   };
 }

@@ -8,6 +8,7 @@ import { Profile } from '~/app/settings/components/UI/Profile';
 import SettingsSidebar from '~/app/settings/components/UI/Sidebar';
 import { SettingsEditor } from '~/app/settings/components/UI/Editor';
 import { useCurrentUser } from '~/composables/useCurrentUser';
+import { useUpdateNotices } from '~/composables/useUpdateNotices';
 import type { ModuleDefinition } from '~/common/DefineModule';
 import type { SettingsModule, SettingsSelection } from '~/app/settings/settings';
 import {
@@ -27,6 +28,7 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
   const { open, closeSettings } = useSettings();
   const [closing, setClosing] = useState(false);
   const user = useCurrentUser();
+  const { fixes: fixNotice, moduleIds: moduleNoticeIds, markSeen } = useUpdateNotices();
   const [selection, setSelection] = useState<SettingsSelection>(() => getDefaultSelection(categories));
   const [profileOpen, setProfileOpen] = useState(false);
   const [editorModule, setEditorModule] = useState<SettingsModule | null>(null);
@@ -99,6 +101,20 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
     [],
   );
 
+  useEffect(() => {
+    if (!open || profileOpen || editorModule) return;
+
+    if (isHome) {
+      if (fixNotice) markSeen(true, []);
+      return;
+    }
+
+    const visibleModuleIds =
+      activeSubcategory?.modules.filter((module) => moduleNoticeIds.has(module.id)).map((module) => module.id) ?? [];
+
+    if (visibleModuleIds.length) markSeen(false, visibleModuleIds);
+  }, [activeSubcategory, editorModule, fixNotice, isHome, markSeen, moduleNoticeIds, open, profileOpen]);
+
   const selectCategory = (categoryId: number): void => {
     const category = categories.find((item) => item.id === categoryId);
 
@@ -153,6 +169,8 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
                 activeCategoryId={activeCategory.id}
                 activeSubcategoryId={activeSubcategory?.id ?? null}
                 activeProfile={profileOpen}
+                fixNotice={fixNotice}
+                moduleNoticeIds={moduleNoticeIds}
                 user={user}
                 onCategorySelect={selectCategory}
                 onSubcategorySelect={selectSubcategory}
@@ -175,6 +193,7 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
                         categoryName={activeCategory.name}
                         subcategories={activeCategory.subcategories}
                         definitions={modules}
+                        moduleNoticeIds={moduleNoticeIds}
                         onVisibleSubcategoryChange={setVisibleSubcategory}
                         onEditorOpen={setEditorModule}
                       />

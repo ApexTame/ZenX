@@ -5,15 +5,19 @@ import HomeIcon from '~/assets/Icons/global/HomeIcon';
 import VideoIcon from '~/assets/Icons/global/VideoIcon';
 import XIcon from '~/assets/Icons/global/XIcon';
 import { useState } from 'react';
+import { Categorys } from '~/app/settings/settings';
 import type { SettingsCategory } from '~/app/settings/settings';
 import type { CurrentUser } from '~/types/user';
 import { Avatar } from '~/app/settings/components/Avatar';
+import { UpdateDot } from '~/app/settings/components/UpdateDot';
 
 interface SettingsSidebarProps {
   categories: SettingsCategory[];
   activeCategoryId: number;
   activeSubcategoryId: string | null;
   activeProfile: boolean;
+  fixNotice: boolean;
+  moduleNoticeIds: Set<string>;
   user: CurrentUser | null;
   onCategorySelect: (categoryId: number) => void;
   onSubcategorySelect: (categoryId: number, subcategoryId: string) => void;
@@ -25,6 +29,8 @@ export default function SettingsSidebar({
   activeCategoryId,
   activeSubcategoryId,
   activeProfile,
+  fixNotice,
+  moduleNoticeIds,
   user,
   onCategorySelect,
   onSubcategorySelect,
@@ -52,9 +58,9 @@ export default function SettingsSidebar({
     );
 
   const getIcon = (categoryId: number): React.JSX.Element => {
-    if (categoryId === 1) return <HomeIcon />;
-    if (categoryId === 2) return <GeneralIcon />;
-    if (categoryId === 3) return <ChatIcon />;
+    if (categoryId === Categorys.Home) return <HomeIcon />;
+    if (categoryId === Categorys.General) return <GeneralIcon />;
+    if (categoryId === Categorys.Chat) return <ChatIcon />;
     return <VideoIcon />;
   };
 
@@ -78,6 +84,11 @@ export default function SettingsSidebar({
         {visibleCategories.map((category) => {
           const isActive = !activeProfile && category.id === activeCategoryId;
           const hasSubcategories = category.subcategories.length > 0;
+          const hasCategoryNotice =
+            (category.id === Categorys.Home && fixNotice) ||
+            category.subcategories.some((subcategory) =>
+              subcategory.modules.some((module) => moduleNoticeIds.has(module.id)),
+            );
 
           return (
             <div className="zenx-settings-category" key={category.id}>
@@ -88,7 +99,10 @@ export default function SettingsSidebar({
                 onClick={() => onCategorySelect(category.id)}
               >
                 {getIcon(category.id)}
-                <span>{category.name}</span>
+                <span className="zenx-settings-category-label">
+                  {category.name}
+                  {hasCategoryNotice && <UpdateDot />}
+                </span>
                 {hasSubcategories && <ChevronDown className="zenx-settings-category-arrow" />}
               </button>
 
@@ -96,6 +110,7 @@ export default function SettingsSidebar({
                 <div className="zenx-settings-category-items">
                   {category.subcategories.map((subcategory) => {
                     const isSubcategoryActive = subcategory.id === activeSubcategoryId;
+                    const hasSubcategoryNotice = subcategory.modules.some((module) => moduleNoticeIds.has(module.id));
 
                     return (
                       <button
@@ -104,7 +119,10 @@ export default function SettingsSidebar({
                         key={subcategory.id}
                         onClick={() => onSubcategorySelect(category.id, subcategory.id)}
                       >
-                        {subcategory.name}
+                        <span>
+                          {subcategory.name}
+                          {hasSubcategoryNotice && <UpdateDot />}
+                        </span>
                       </button>
                     );
                   })}

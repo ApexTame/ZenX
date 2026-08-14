@@ -31,6 +31,12 @@ interface ModeratedChannelRecord {
   slug: string;
 }
 
+export interface UpdateStateRecord {
+  id: string;
+  version: string;
+  moduleIds: string[];
+}
+
 export interface ModerationHideRecord {
   key: string;
   channelSlug: string;
@@ -51,6 +57,7 @@ class ZenXDatabase extends Dexie {
   keywordRules: Table<KeywordModerationRule, string>;
   moderatedChannels: Table<ModeratedChannelRecord, string>;
   moderationHides: Table<ModerationHideRecord, string>;
+  updateState: Table<UpdateStateRecord, string>;
 
   constructor() {
     super('ZenX');
@@ -83,11 +90,39 @@ class ZenXDatabase extends Dexie {
       moderatedChannels: 'slug',
       moderationHides: 'key, channelSlug, kind, performedAt',
     });
+    this.version(7).stores({
+      moduleSettings: 'id',
+      favoriteEmotes: 'key',
+      keywordRules: 'id, enabled, scope, channelSlug',
+      moderatedChannels: 'slug',
+      moderationHides: 'key, channelSlug, kind, performedAt',
+      updateNotices: 'id',
+    });
+    this.version(8).stores({
+      moduleSettings: 'id',
+      favoriteEmotes: 'key',
+      keywordRules: 'id, enabled, scope, channelSlug',
+      moderatedChannels: 'slug',
+      moderationHides: 'key, channelSlug, kind, performedAt',
+      updateNotices: null,
+      updateState: 'id',
+    });
+    this.version(9)
+      .stores({
+        moduleSettings: 'id',
+        favoriteEmotes: 'key',
+        keywordRules: 'id, enabled, scope, channelSlug',
+        moderatedChannels: 'slug',
+        moderationHides: 'key, channelSlug, kind, performedAt',
+        updateState: 'id',
+      })
+      .upgrade((transaction) => transaction.table('updateState').clear());
     this.moduleSettings = this.table('moduleSettings');
     this.favoriteEmotes = this.table('favoriteEmotes');
     this.keywordRules = this.table('keywordRules');
     this.moderatedChannels = this.table('moderatedChannels');
     this.moderationHides = this.table('moderationHides');
+    this.updateState = this.table('updateState');
   }
 }
 
@@ -203,6 +238,22 @@ export async function setFavoriteEmote(key: string, favorite: boolean): Promise<
     else await database.favoriteEmotes.delete(key);
   } catch {
     // Keep favorites in memory when IndexedDB is unavailable.
+  }
+}
+
+export async function getSeenUpdates(): Promise<UpdateStateRecord | null> {
+  try {
+    return (await database.updateState.get('settings')) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveSeenUpdates(version: string, moduleIds: string[]): Promise<void> {
+  try {
+    await database.updateState.put({ id: 'settings', version, moduleIds });
+  } catch {
+    // The current session still remembers viewed updates when IndexedDB is unavailable.
   }
 }
 

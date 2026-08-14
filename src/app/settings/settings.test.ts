@@ -5,6 +5,7 @@ import type { ModuleDefinition } from '~/common/DefineModule';
 import type { ModerationController } from '~/composables/useModeration';
 import type { ChatMessage } from '~/types/chat';
 import { getTooltipPosition } from '~/common/tooltips';
+import { getUpdateNoticeState } from '~/common/updateNotices';
 import { normalizeCurrentUser } from '~/lib/user';
 import { normalizeChannelSlug } from '~/common/channels';
 import { parseSettingsBackup } from '~/db/database';
@@ -67,6 +68,20 @@ const modules: Record<string, ModuleDefinition> = {
 };
 
 const categories = createSettingsCategories(modules);
+
+test('discovers fixes and new modules from the installed version and module registry', (): void => {
+  const state = getUpdateNoticeState('1.1.0', ['existing-module', 'new-module'], {
+    version: '1.0.0',
+    moduleIds: ['existing-module'],
+  });
+
+  assert.equal(state.fixes, true);
+  assert.deepEqual([...state.moduleIds], ['new-module']);
+  assert.deepEqual(getUpdateNoticeState('1.1.0', ['existing-module'], null), {
+    fixes: true,
+    moduleIds: new Set(['existing-module']),
+  });
+});
 
 test('registers standalone modules in their declared settings categories', (): void => {
   const video = createSettingsCategories({ 'local-time': LocalTime }).find((item) => item.id === Categorys.Video);
