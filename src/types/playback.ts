@@ -1,5 +1,6 @@
 export type KickRoute =
   | { kind: 'channel'; channelSlug: string }
+  | { kind: 'dashboard'; channelSlug: '' }
   | { kind: 'popout'; channelSlug: string }
   | { kind: 'vod'; channelSlug: string; videoId: string }
   | { kind: 'clip'; channelSlug: string; clipId: string }

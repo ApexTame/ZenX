@@ -15,7 +15,14 @@ function SettingsButton(): React.JSX.Element {
 }
 
 function findHeaderActions(pageDocument: Document): HTMLElement | null {
-  return pageDocument.querySelector<HTMLElement>('nav > .gap-2');
+  const siteActions =
+    pageDocument.querySelector<HTMLElement>('nav > .gap-2') ?? pageDocument.querySelector<HTMLElement>('nav > .gap-5');
+  if (siteActions) return siteActions;
+
+  const chat = pageDocument.querySelector<HTMLElement>('#chatroom-messages');
+  const chatContent = chat?.parentElement?.parentElement;
+  const chatHeader = chatContent?.previousElementSibling;
+  return chatHeader instanceof HTMLElement ? chatHeader : null;
 }
 
 export function mountSettingsButton(): () => void {

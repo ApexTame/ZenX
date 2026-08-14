@@ -19,12 +19,20 @@ test('creates a Firefox background script manifest', (): void => {
     scripts: ['entry/background.js'],
     type: 'module',
   });
-  assert.equal(manifest.browser_specific_settings?.gecko.strict_min_version, '121.0');
+  assert.equal(manifest.browser_specific_settings?.gecko.strict_min_version, '140.0');
+  assert.equal(manifest.browser_specific_settings?.gecko_android.strict_min_version, '142.0');
+  assert.deepEqual(manifest.browser_specific_settings?.gecko.data_collection_permissions.required, [
+    'authenticationInfo',
+    'personalCommunications',
+    'websiteActivity',
+    'websiteContent',
+  ]);
 });
 
-test('exposes the page script only on Kick', (): void => {
+test('exposes the page script on Kick and the Kick dashboard', (): void => {
   const manifest = createManifest('chromium');
 
   assert.deepEqual(manifest.web_accessible_resources[0]?.resources, ['modules/main.js', 'chunks/*.js', 'assets/*']);
-  assert.deepEqual(manifest.content_scripts[0]?.matches, ['https://kick.com/*', 'https://*.kick.com/*']);
+  assert.deepEqual(manifest.content_scripts[0]?.matches, ['https://kick.com/*', 'https://dashboard.kick.com/*']);
+  assert.deepEqual(manifest.host_permissions, ['https://kick.com/*', 'https://dashboard.kick.com/*']);
 });

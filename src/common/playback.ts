@@ -13,7 +13,11 @@ const ignoredRoutes = new Set([
   'subscriptions',
 ]);
 
-export function getKickRoute(pathname: string, search = ''): KickRoute {
+export function getKickRoute(pathname: string, search = '', hostname = 'kick.com'): KickRoute {
+  if (hostname === 'dashboard.kick.com') {
+    return { kind: 'dashboard', channelSlug: '' };
+  }
+
   const [first = '', second = '', third = ''] = pathname.split('/').filter(Boolean);
 
   if (first === 'popout' && second && third === 'chat') {

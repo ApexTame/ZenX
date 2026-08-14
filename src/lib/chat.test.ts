@@ -184,6 +184,10 @@ test('resolves Kick VOD routes without treating site pages as channels', () => {
     clipId: 'clip-one',
   });
   assert.deepEqual(getKickRoute('/browse'), { kind: 'unknown', channelSlug: '' });
+  assert.deepEqual(getKickRoute('/channel/stream', '', 'dashboard.kick.com'), {
+    kind: 'dashboard',
+    channelSlug: '',
+  });
 });
 
 test('loads typed VOD timing and timestamped replay history', async () => {

@@ -17,6 +17,7 @@ import { getDeletedMessageId, isChatCleared, parseChatEvent } from '~/lib/events
 import { getClipReplaySource, getVodReplaySource } from '~/lib/playback';
 import { getActiveModerationHides } from '~/lib/moderationHides';
 import { connectChatEvents } from '~/lib/pusher';
+import { getCurrentUser } from '~/lib/user';
 import { getMessageHighlight, playHighlightSound } from '~/modules/highlight-users/highlightUsers';
 import { applyKeywordRuleAction } from '~/modules/keyword-moderation/keywordModeration';
 import { getChatPerformanceSettings } from '~/store/chatPerformance';
@@ -218,7 +219,8 @@ export function useChatSession(route: KickRoute): ChatSession {
         setState(initialState);
         const clipSource =
           route.kind === 'clip' ? await getClipReplaySource(route.clipId, route.channelSlug, controller.signal) : null;
-        const channelSlug = clipSource?.channelSlug ?? route.channelSlug;
+        const dashboardUser = route.kind === 'dashboard' ? await getCurrentUser(controller.signal) : null;
+        const channelSlug = clipSource?.channelSlug ?? dashboardUser?.slug ?? route.channelSlug;
         if (!channelSlug) throw new Error('Could not resolve the Kick channel for this replay.');
 
         const channelPromise = getChannel(channelSlug, controller.signal);

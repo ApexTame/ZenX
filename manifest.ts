@@ -1,5 +1,8 @@
 export type BrowserTarget = 'chromium' | 'firefox';
 
+type FirefoxDataCollectionPermission =
+  'authenticationInfo' | 'personalCommunications' | 'websiteActivity' | 'websiteContent';
+
 interface ManifestBackground {
   service_worker?: string;
   scripts?: string[];
@@ -31,7 +34,13 @@ interface ExtensionManifest {
   }>;
   browser_specific_settings?: {
     gecko: {
+      data_collection_permissions: {
+        required: FirefoxDataCollectionPermission[];
+      };
       id: string;
+      strict_min_version: string;
+    };
+    gecko_android: {
       strict_min_version: string;
     };
   };
@@ -44,7 +53,7 @@ const icons = {
 };
 
 export function createManifest(target: BrowserTarget): ExtensionManifest {
-  const kickMatches = ['https://kick.com/*', 'https://*.kick.com/*'];
+  const kickMatches = ['https://kick.com/*', 'https://dashboard.kick.com/*'];
   const manifest: ExtensionManifest = {
     manifest_version: 3,
     name: 'ZenX',
@@ -80,8 +89,14 @@ export function createManifest(target: BrowserTarget): ExtensionManifest {
   if (target === 'firefox') {
     manifest.browser_specific_settings = {
       gecko: {
+        data_collection_permissions: {
+          required: ['authenticationInfo', 'personalCommunications', 'websiteActivity', 'websiteContent'],
+        },
         id: 'zenx@zenx.dev',
-        strict_min_version: '121.0',
+        strict_min_version: '140.0',
+      },
+      gecko_android: {
+        strict_min_version: '142.0',
       },
     };
   }

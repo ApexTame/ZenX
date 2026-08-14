@@ -1,33 +1,28 @@
-# Overhaul Workspace
+# ZenX
 
-This folder is the clean-room implementation workspace for the ZenX overhaul.
+ZenX is a browser extension that rebuilds the Kick chat experience with a faster, cleaner, and more customizable interface. It supports live streams, VODs, clips, popout chat, and the Kick creator dashboard.
 
-## Goals
+## A Better Chat Experience
 
-- start from zero inside this workspace;
-- preserve the existing custom build pipeline and public assets;
-- rebuild the UX/UI with the updated SCSS conventions;
-- move the finished implementation into the main source tree once complete.
+- Rebuilt chat with live events, chat history, replies, badges, and custom scroll behavior.
+- Kick and 7TV emotes with suggestions, favorites, channel collections, and a dedicated emote menu.
+- Synchronized VOD and clip chat replay.
+- Detailed user cards with message history and moderation controls.
+- Highlighted users, mentions, direct replies, and configurable colors.
+- Clean settings menu with searchable, dynamic categories and synchronized settings across tabs.
 
-## Folder Structure
+## Moderation
 
-- `src/app` — shell UI, app-level composition, and orchestration
-  - `src/app/settings` — settings interface and panels
-  - `src/app/chat` — chat interface and related UI
-- `src/modules` — module entry files, module-owned logic, and defined actions such as toggle, enable, disable, and other module-specific behaviors
-- `src/site` — Kick-specific DOM hooks, routing, interception, event bridging, and browser-side behavior
-- `src/lib` — API clients (Kick, 7TV), shared utilities, and domain helpers
-- `src/hooks` — reusable hooks that are not tied to a single feature
-- `src/store` — state containers, settings, and domain state
-- `src/common` — generic utilities and shared helpers
-- `src/types` — shared contracts and type definitions
-- `src/constants` — shared constants, enums, and registry metadata
-- `src/assets` — static resources: icons, images, and compiled SVG symbol maps
+- Inline delete, timeout, ban, unban, pin, and copy actions.
+- Drag to Moderate and a live Moderation Logger.
+- Keyword moderation rules with delete, timeout, and ban actions.
+- Custom moderator commands, including bulk actions against matching messages.
 
-## Build Output
+## Modules
 
-- `npm run dev` watches files and writes the unpacked development extension to `dist/chrome-mv3-dev`.
-- `npm run build` writes the Chromium release extension to `dist/chrome-mv3`.
-- Firefox development and release builds write to `dist/firefox-mv3`.
+- Adaptive Speed, Auto Max Quality, Audio Compressor, and Local Time.
+- Alternate chat backgrounds, emote sizing, timestamps, and accent colors.
+- Move chat to the left, restore hidden viewer counts, and hide unwanted Kick elements.
+- Customize both Kick and ZenX interface colors.
 
-Keep the development command running while editing. Its stable development chunk names are replaced in place, so the output folder does not need to be deleted between changes.
+ZenX is built with React, TypeScript, SCSS, and a module-oriented architecture designed to stay clean and easy to extend.

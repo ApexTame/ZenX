@@ -30,7 +30,7 @@ export function mountChat(): () => void {
 
   const mount = (): void => {
     const host = findMessageHost(document);
-    const route = getKickRoute(window.location.pathname, window.location.search);
+    const route = getKickRoute(window.location.pathname, window.location.search, window.location.hostname);
     const routeKey = getKickRouteKey(route);
     const existingContainer = host?.querySelector<HTMLElement>(':scope > zenx-container') ?? null;
 
