@@ -26,3 +26,10 @@ ZenX is a browser extension that rebuilds the Kick chat experience with a faster
 - Customize both Kick and ZenX interface colors.
 
 ZenX is built with React, TypeScript, SCSS, and a module-oriented architecture designed to stay clean and easy to extend.
+
+## Packaging
+
+- Chrome: `npm run package:chrome`
+- Firefox: `npm run package:firefox`
+
+Package archives are written to `release/`.

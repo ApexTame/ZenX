@@ -13,28 +13,20 @@ function normalizeTarget(value: string | undefined): PackageTarget | null {
   return null;
 }
 
-export function getPackageTarget(args: string[], environment: NodeJS.ProcessEnv = process.env): PackageTarget {
-  for (let index = 0; index < args.length; index += 1) {
-    const argument = args[index];
+export function getPackageTarget(args: string[]): PackageTarget {
+  for (const argument of args) {
     if (!argument) continue;
 
     const directTarget = normalizeTarget(argument);
     if (directTarget) return directTarget;
-
-    if (argument === '--mode') {
-      const modeTarget = normalizeTarget(args[index + 1]);
-      if (modeTarget) return modeTarget;
-    }
-
-    if (argument.startsWith('--mode=')) {
-      const modeTarget = normalizeTarget(argument.slice('--mode='.length));
-      if (modeTarget) return modeTarget;
-    }
   }
 
-  if (environment.npm_config_firefox === 'true') return 'firefox';
-  if (environment.npm_config_chrome === 'true' || environment.npm_config_chromium === 'true') return 'chrome';
-  return normalizeTarget(environment.npm_config_mode) ?? 'chrome';
+  return 'chrome';
+}
+
+export function getPackageOutputPath(projectDirectory: string, target: PackageTarget): string {
+  const outputName = target === 'firefox' ? 'firefox-mv3' : 'chrome-mv3';
+  return resolve(projectDirectory, 'release', `ZenX-${outputName}.zip`);
 }
 
 function runNodeTool(path: string, args: string[]): void {
@@ -74,7 +66,7 @@ export async function packageExtension(target: PackageTarget): Promise<string> {
   const mode = target === 'firefox' ? 'firefox' : 'chromium';
   const outputName = target === 'firefox' ? 'firefox-mv3' : 'chrome-mv3';
   const sourceDirectory = resolve(projectDirectory, 'dist', outputName);
-  const outputPath = resolve(projectDirectory, 'dist', 'packages', `ZenX-${outputName}.zip`);
+  const outputPath = getPackageOutputPath(projectDirectory, target);
 
   runNodeTool(resolve(projectDirectory, 'node_modules', 'typescript', 'bin', 'tsc'), ['-b']);
   runNodeTool(resolve(projectDirectory, 'node_modules', 'vite', 'bin', 'vite.js'), ['build', '--mode', mode]);
