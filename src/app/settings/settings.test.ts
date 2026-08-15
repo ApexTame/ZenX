@@ -23,7 +23,7 @@ import { Module as ShowHiddenViewerCount } from '~/modules/show-hidden-viewer-co
 import { formatSidebarViewerCount, readViewerCount } from '~/modules/show-hidden-viewer-count/showHiddenViewerCount';
 import { Module as DragToModerate } from '~/modules/drag-to-moderate/dragToModerateModule';
 import { Module as ModerationLogger } from '~/modules/mod-logger/modLoggerModule';
-import { isChatSettingsControl } from '~/modules/mod-logger/modLoggerDom';
+import { getModLoggerButtonMount } from '~/modules/mod-logger/modLoggerDom';
 import { Module as InlineAutoMod } from '~/modules/inline-auto-mod/inlineAutoModModule';
 import { Module as KeywordModerationRules } from '~/modules/keyword-moderation/keywordModerationModule';
 import { Module as ActionCommand } from '~/modules/custom-commands/commands/action/actionCommandModule';
@@ -368,10 +368,32 @@ test('collects moderation logger entries from the current chat feed', (): void =
   });
 });
 
-test('recognizes Kick chat settings controls when mounting the moderation logger', (): void => {
-  assert.equal(isChatSettingsControl('Chat settings', null), true);
-  assert.equal(isChatSettingsControl('', 'chat-settings-panel'), true);
-  assert.equal(isChatSettingsControl('Send a message', null), false);
+test('mounts the moderation logger directly before the Kick send button', (): void => {
+  const mount = { className: '', parentElement: null, nextElementSibling: null } as unknown as HTMLElement;
+  const actions = {
+    querySelector: (selector: string): HTMLElement | null => {
+      assert.equal(selector, ':scope > .zenx-mod-logs-button-container');
+      return null;
+    },
+    insertBefore: (element: HTMLElement, before: HTMLElement): void => {
+      assert.equal(element, mount);
+      assert.equal(before, sendButton);
+    },
+  } as unknown as HTMLElement;
+  const sendButton = { parentElement: actions } as unknown as HTMLElement;
+  const pageDocument = {
+    querySelector: (selector: string): HTMLElement | null => {
+      assert.equal(selector, '#chat-input-wrapper #send-message-button');
+      return sendButton;
+    },
+    createElement: (tagName: string): HTMLElement => {
+      assert.equal(tagName, 'span');
+      return mount;
+    },
+  } as unknown as Document;
+
+  assert.equal(getModLoggerButtonMount(pageDocument), mount);
+  assert.equal(mount.className, 'zenx-mod-logs-button-container');
 });
 
 test('matches safe keyword moderation rules with normalized links and channel scopes', (): void => {
