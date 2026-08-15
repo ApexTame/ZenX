@@ -1,0 +1,158 @@
+import { getChatInput, setEditorText } from '~/common/editor';
+import { insertEditorEmote } from '~/modules/emote-button/emoteEditor';
+import type { ChatEmote } from '~/types/emotes';
+
+const messageBodySelector = '.zenx-chat-message-body';
+const zeroWidthCharacters = /[\u200B-\u200D\u2060\uFEFF]/gu;
+
+export type QuickCopyMode = 'disabled' | 'emote-only' | 'emote-text' | 'text-only';
+
+function isQuickCopyMode(value: string): value is QuickCopyMode {
+  return value === 'disabled' || value === 'emote-only' || value === 'emote-text' || value === 'text-only';
+}
+
+type MessagePart = { kind: 'text'; value: string } | { kind: 'emote'; value: ChatEmote };
+let activeCleanup: (() => void) | null = null;
+
+function appendTextPart(parts: MessagePart[], value: string): void {
+  if (!value) return;
+  const previous = parts.at(-1);
+  if (previous?.kind === 'text') {
+    previous.value += value;
+    return;
+  }
+  parts.push({ kind: 'text', value });
+}
+
+export function parseCopiedEmote(name: string, source: string): ChatEmote | null {
+  const sevenTvId = source.match(/cdn\.7tv\.app\/emote\/([^/]+)/u)?.[1];
+  const kickId = source.match(/files\.kick\.com\/emotes\/([^/]+)/u)?.[1];
+  const provider = sevenTvId ? 'seventv' : kickId ? 'kick' : null;
+  const id = sevenTvId ?? kickId;
+  if (!provider || !id) return null;
+
+  return {
+    id,
+    name,
+    imageUrl: source,
+    provider,
+    scope: 'global',
+    setName: provider === 'seventv' ? '7TV' : 'Kick',
+  };
+}
+
+function readEmote(image: HTMLImageElement): ChatEmote | null {
+  const name = (image.alt || image.title).trim();
+  const source = image.getAttribute('src') ?? image.currentSrc;
+  return name && source ? parseCopiedEmote(name, source) : null;
+}
+
+function collectMessageParts(node: Node, parts: MessagePart[]): void {
+  if (node.nodeType === Node.TEXT_NODE) {
+    appendTextPart(parts, node.textContent ?? '');
+    return;
+  }
+
+  if (!(node instanceof HTMLElement)) return;
+  if (node instanceof HTMLImageElement) {
+    const emote = readEmote(node);
+    if (emote) parts.push({ kind: 'emote', value: emote });
+    else appendTextPart(parts, node.alt || node.title);
+    return;
+  }
+
+  node.childNodes.forEach((child) => collectMessageParts(child, parts));
+}
+
+function collectTextParts(node: Node, parts: MessagePart[]): void {
+  if (node.nodeType === Node.TEXT_NODE) {
+    appendTextPart(parts, node.textContent ?? '');
+    return;
+  }
+
+  if (!(node instanceof HTMLElement) || node instanceof HTMLImageElement) return;
+  node.childNodes.forEach((child) => collectTextParts(child, parts));
+}
+
+function readMessageParts(target: Element): MessagePart[] {
+  const body = target.closest<HTMLElement>(messageBodySelector);
+  if (!body || target.closest('a, button, input, textarea, select')) return [];
+
+  const copy = body.cloneNode(true) as HTMLElement;
+  const parts: MessagePart[] = [];
+  copy.childNodes.forEach((child) => collectMessageParts(child, parts));
+  return parts;
+}
+
+function readMessageText(target: Element): string {
+  const body = target.closest<HTMLElement>(messageBodySelector);
+  if (!body || target.closest('a, button, input, textarea, select')) return '';
+
+  const copy = body.cloneNode(true) as HTMLElement;
+  const parts: MessagePart[] = [];
+  copy.childNodes.forEach((child) => collectTextParts(child, parts));
+  return getPartText(parts);
+}
+
+function getPartText(parts: MessagePart[]): string {
+  return parts
+    .map((part) => (part.kind === 'text' ? part.value : part.value.name))
+    .join('')
+    .replace(zeroWidthCharacters, '')
+    .trim();
+}
+
+function insertText(parts: MessagePart[]): void {
+  const text = getPartText(parts);
+  if (!text) return;
+
+  setEditorText(text);
+  getChatInput()?.focus();
+}
+
+function insertEmote(emote: ChatEmote): void {
+  insertEditorEmote(emote);
+  getChatInput()?.focus();
+}
+
+export function mountQuickCopy(value: string): () => void {
+  activeCleanup?.();
+  activeCleanup = null;
+
+  if (!isQuickCopyMode(value) || value === 'disabled') return (): void => undefined;
+  const mode = value;
+
+  const modeClass = `zenx-quick-copy-${mode}`;
+  document.body?.classList.add('zenx-quick-copy-enabled', modeClass);
+
+  const handleMessageClick = (event: MouseEvent): void => {
+    if (event.button !== 0 || !(event.target instanceof Element)) return;
+
+    const clickedEmote = event.target.closest<HTMLImageElement>('img.zenx-chat-emote');
+    if (clickedEmote) {
+      if (mode === 'text-only') return;
+      const emote = readEmote(clickedEmote);
+      if (!emote) return;
+      insertEmote(emote);
+      return;
+    }
+
+    if (mode === 'emote-only') return;
+    if (mode === 'text-only') {
+      if (!event.target.closest('.zenx-chat-text')) return;
+      insertText([{ kind: 'text', value: readMessageText(event.target) }]);
+      return;
+    }
+    insertText(readMessageParts(event.target));
+  };
+
+  document.addEventListener('click', handleMessageClick);
+
+  const cleanup = (): void => {
+    document.removeEventListener('click', handleMessageClick);
+    document.body?.classList.remove('zenx-quick-copy-enabled', modeClass);
+    if (activeCleanup === cleanup) activeCleanup = null;
+  };
+  activeCleanup = cleanup;
+  return cleanup;
+}

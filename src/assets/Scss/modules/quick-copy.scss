@@ -1,0 +1,39 @@
+body.zenx-quick-copy-enabled {
+  zenx-container {
+    .zenx-chat-message-body {
+      cursor: default;
+    }
+  }
+}
+
+body.zenx-quick-copy-emote-only {
+  zenx-container {
+    .zenx-chat-message-body {
+      cursor: text;
+
+      .zenx-chat-text {
+        cursor: text;
+      }
+
+      .zenx-chat-emote {
+        cursor: pointer;
+      }
+    }
+  }
+}
+
+body.zenx-quick-copy-emote-text {
+  zenx-container {
+    .zenx-chat-message-body {
+      cursor: pointer;
+    }
+  }
+}
+
+body.zenx-quick-copy-text-only {
+  zenx-container {
+    .zenx-chat-message-body .zenx-chat-text {
+      cursor: pointer;
+    }
+  }
+}

@@ -2,6 +2,7 @@ export interface EditorSelection {
   anchor: EditorPoint;
   focus: EditorPoint;
   clone?: () => EditorSelection;
+  selectAll?: () => void;
   insertNodes: (nodes: EditorNode[]) => void;
   insertText: (text: string) => void;
   setTextNodeRange: (anchor: EditorTextNode, anchorOffset: number, focus: EditorTextNode, focusOffset: number) => void;
@@ -29,7 +30,7 @@ export interface EditorNodeConstructor {
   prototype: EditorNode;
 }
 
-interface EditorState {
+export interface EditorState {
   _selection: EditorSelection | null;
 }
 
@@ -37,6 +38,8 @@ export interface KickEditor {
   _nodes: Map<string, { klass: EditorNodeConstructor }>;
   _editorState: EditorState;
   _pendingEditorState?: EditorState;
+  getEditorState?: () => EditorState;
+  setEditorState?: (state: EditorState) => void;
   focus: (callback?: () => void, options?: { defaultSelection?: 'rootEnd' }) => void;
   update: (callback: () => void) => void;
 }

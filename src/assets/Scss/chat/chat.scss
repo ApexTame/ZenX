@@ -15,6 +15,7 @@
 @use "../modules/drag-to-moderate";
 @use "../modules/mod-logger";
 @use "../modules/custom-commands";
+@use "../modules/quick-copy";
 
 #chatroom-messages {
   & + .bottom-2 {
