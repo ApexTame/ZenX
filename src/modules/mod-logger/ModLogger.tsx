@@ -6,9 +6,9 @@ import { useChatFeature } from '~/composables/useChatFeature';
 import { getModerationLogCollections, type ModerationLogTab } from '~/common/moderation';
 import { Tooltip } from '~/app/settings/components/Tooltip';
 import { ModLogPanel } from '~/modules/mod-logger/ModLogPanel';
+import { getModLoggerButtonMount } from '~/modules/mod-logger/modLoggerDom';
 
 interface ModLoggerProps {
-  canModerate: boolean;
   items: ChatFeedItem[];
 }
 
@@ -16,24 +16,6 @@ interface PanelPosition {
   bottom: number;
   left: number;
   width: number;
-}
-
-function createButtonMount(): HTMLElement | null {
-  const wrapper = document.querySelector<HTMLElement>('#chat-input-wrapper');
-  const chat = wrapper?.closest<HTMLElement>('#channel-chatroom') ?? wrapper?.parentElement;
-  const sendButton =
-    wrapper?.querySelector<HTMLElement>('#send-message-button') ??
-    chat?.querySelector<HTMLElement>('#send-message-button');
-  const actionContainer = sendButton?.parentElement;
-  if (!actionContainer || !sendButton) return null;
-
-  const existing = actionContainer.querySelector<HTMLElement>(':scope > .zenx-mod-logs-button-root');
-  if (existing) return existing;
-
-  const mount = document.createElement('span');
-  mount.className = 'zenx-mod-logs-button-root';
-  actionContainer.insertBefore(mount, sendButton);
-  return mount;
 }
 
 function getPanelPosition(): PanelPosition | null {
@@ -49,7 +31,7 @@ function getPanelPosition(): PanelPosition | null {
   };
 }
 
-function ActiveModLogger({ items }: { items: ChatFeedItem[] }): React.JSX.Element {
+function ActiveModLogger({ items }: ModLoggerProps): React.JSX.Element {
   const [buttonMount, setButtonMount] = useState<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<ModerationLogTab>('deleted');
@@ -60,7 +42,7 @@ function ActiveModLogger({ items }: { items: ChatFeedItem[] }): React.JSX.Elemen
   useEffect(() => {
     let currentMount: HTMLElement | null = null;
     const synchronize = (): void => {
-      const nextMount = createButtonMount();
+      const nextMount = getModLoggerButtonMount();
       if (nextMount === currentMount) return;
       currentMount = nextMount;
       setButtonMount(nextMount);
@@ -141,8 +123,8 @@ function ActiveModLogger({ items }: { items: ChatFeedItem[] }): React.JSX.Elemen
   );
 }
 
-export function ModLogger({ canModerate, items }: ModLoggerProps): React.JSX.Element | null {
+export function ModLogger({ items }: ModLoggerProps): React.JSX.Element | null {
   const enabled = useChatFeature('moderationLogs');
-  if (!enabled || !canModerate) return null;
+  if (!enabled) return null;
   return <ActiveModLogger items={items} />;
 }

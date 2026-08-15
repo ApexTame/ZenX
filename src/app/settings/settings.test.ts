@@ -23,6 +23,7 @@ import { Module as ShowHiddenViewerCount } from '~/modules/show-hidden-viewer-co
 import { formatSidebarViewerCount, readViewerCount } from '~/modules/show-hidden-viewer-count/showHiddenViewerCount';
 import { Module as DragToModerate } from '~/modules/drag-to-moderate/dragToModerateModule';
 import { Module as ModerationLogger } from '~/modules/mod-logger/modLoggerModule';
+import { isChatSettingsControl } from '~/modules/mod-logger/modLoggerDom';
 import { Module as InlineAutoMod } from '~/modules/inline-auto-mod/inlineAutoModModule';
 import { Module as KeywordModerationRules } from '~/modules/keyword-moderation/keywordModerationModule';
 import { Module as ActionCommand } from '~/modules/custom-commands/commands/action/actionCommandModule';
@@ -365,6 +366,12 @@ test('collects moderation logger entries from the current chat feed', (): void =
     timeouts: [{ id: 'timeout-viewer', username: 'Viewer', detail: 'Timed out for 10m by Mod' }],
     bans: [{ id: 'ban-viewer', username: 'Viewer', detail: 'Permanently banned by Mod' }],
   });
+});
+
+test('recognizes Kick chat settings controls when mounting the moderation logger', (): void => {
+  assert.equal(isChatSettingsControl('Chat settings', null), true);
+  assert.equal(isChatSettingsControl('', 'chat-settings-panel'), true);
+  assert.equal(isChatSettingsControl('Send a message', null), false);
 });
 
 test('matches safe keyword moderation rules with normalized links and channel scopes', (): void => {

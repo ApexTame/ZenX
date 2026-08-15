@@ -119,7 +119,7 @@ export function ChatApp({ route }: ChatAppProps): React.JSX.Element {
         <ChatScrollButton pendingCount={pendingCount} visible={paused} onResume={resume} />
       </div>
       <ReplyBar replayStartedAt={state.replaySource?.startedAt} emotes={settings.emotes} />
-      <ModLogger items={state.items} canModerate={moderation.access.canModerate} />
+      <ModLogger items={state.items} />
       <CustomCommandMenu items={state.items} moderation={moderation} />
       {userCard && (
         <UserCard
