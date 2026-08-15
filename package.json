@@ -4,9 +4,10 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite build --watch --mode chromium-dev",
+    "dev": "vite build --watch --mode chrome-dev",
     "dev:firefox": "vite build --watch --mode firefox-dev",
-    "build": "tsc -b && vite build --mode chromium",
+    "build": "npm run build:chrome",
+    "build:chrome": "tsc -b && vite build --mode chrome",
     "build:firefox": "tsc -b && vite build --mode firefox",
     "package": "tsx scripts/package.ts",
     "package:chrome": "tsx scripts/package.ts --chrome",
@@ -14,7 +15,7 @@
     "lint": "eslint .",
     "test": "tsx --tsconfig tsconfig.app.json --test src/app/settings/settings.test.ts src/lib/chat.test.ts src/store/settings.test.ts manifest.test.ts package.test.ts",
     "typecheck": "tsc -b --pretty false",
-    "preview": "vite preview"
+    "preview": "vite preview --mode chrome"
   },
   "dependencies": {
     "dexie": "^4.4.4",

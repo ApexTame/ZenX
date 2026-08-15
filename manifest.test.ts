@@ -2,6 +2,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createManifest } from './manifest.ts';
 import packageJson from './package.json' with { type: 'json' };
+import { getBrowserTarget } from './vite.config.ts';
+
+test('resolves explicit Chrome and Firefox Vite modes', (): void => {
+  assert.equal(getBrowserTarget('chrome'), 'chromium');
+  assert.equal(getBrowserTarget('chrome-dev'), 'chromium');
+  assert.equal(getBrowserTarget('firefox'), 'firefox');
+  assert.equal(getBrowserTarget('firefox-dev'), 'firefox');
+  assert.throws(() => getBrowserTarget('production'), /Unsupported browser build mode/iu);
+});
 
 test('creates a Chromium service worker manifest', (): void => {
   const manifest = createManifest('chromium');

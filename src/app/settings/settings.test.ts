@@ -134,7 +134,7 @@ test('places moderation modules under the Chat moderation subcategory', (): void
   assert.equal(ActionCommand.defaultValue, false);
   assert.match(ActionCommand.description, /dangerous/iu);
   assert.equal(InlineAutoMod.defaultValue, false);
-  assert.match(InlineAutoMod.description, /Moderators and broadcasters always see them/iu);
+  assert.match(InlineAutoMod.description, /AutoMod removals and violations/iu);
 });
 
 test('enables inline AutoMod visibility through its module effect', (): void => {

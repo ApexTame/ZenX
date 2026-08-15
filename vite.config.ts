@@ -6,8 +6,11 @@ import babel from '@rolldown/plugin-babel';
 import { createManifest } from './manifest.js';
 import type { BrowserTarget } from './manifest.js';
 
-function getBrowserTarget(mode: string): BrowserTarget {
-  return mode.startsWith('firefox') ? 'firefox' : 'chromium';
+export function getBrowserTarget(mode: string): BrowserTarget {
+  const browser = mode.split('-')[0];
+  if (browser === 'chrome') return 'chromium';
+  if (browser === 'firefox') return 'firefox';
+  throw new Error(`Unsupported browser build mode: ${mode}`);
 }
 
 function createManifestPlugin(target: BrowserTarget): Plugin {

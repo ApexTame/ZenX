@@ -63,7 +63,7 @@ async function createZip(sourceDirectory: string, outputPath: string): Promise<v
 
 export async function packageExtension(target: PackageTarget): Promise<string> {
   const projectDirectory = fileURLToPath(new URL('..', import.meta.url));
-  const mode = target === 'firefox' ? 'firefox' : 'chromium';
+  const mode = target === 'firefox' ? 'firefox' : 'chrome';
   const outputName = target === 'firefox' ? 'firefox-mv3' : 'chrome-mv3';
   const sourceDirectory = resolve(projectDirectory, 'dist', outputName);
   const outputPath = getPackageOutputPath(projectDirectory, target);
