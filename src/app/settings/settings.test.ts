@@ -42,6 +42,7 @@ import { moveChatToLeft } from '~/modules/chat-left-side/chatLeftSide';
 import { readLiveDelay } from '~/modules/adaptive-speed/adaptiveSpeed';
 import {
   findKeywordRuleMatch,
+  getTrackpadDragDelta,
   getModerationLogCollections,
   getDragToModerateAction,
   normalizeKeywordText,
@@ -328,6 +329,12 @@ test('maps drag distance to safe moderation actions and timeout durations', (): 
   assert.deepEqual(getDragToModerateAction(235), { kind: 'timeout', label: '24h', minutes: 1_440 });
   assert.deepEqual(getDragToModerateAction(275), { kind: 'ban', label: 'Ban' });
   assert.deepEqual(getDragToModerateAction(275, true), { kind: 'unban', label: 'Unban' });
+});
+
+test('maps shifted trackpad swipes to moderation drag distance', (): void => {
+  assert.equal(getTrackpadDragDelta(24, 3), -24);
+  assert.equal(getTrackpadDragDelta(0, 24), 24);
+  assert.equal(getTrackpadDragDelta(0, 0), 0);
 });
 
 test('collects moderation logger entries from the current chat feed', (): void => {

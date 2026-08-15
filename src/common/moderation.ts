@@ -3,6 +3,11 @@ import type { KeywordModerationRule, KeywordRuleMatch } from '~/types/moderation
 
 export const dragToModerateMaximum = 300;
 
+export function getTrackpadDragDelta(deltaX: number, deltaY: number): number {
+  if (deltaX === 0 && deltaY === 0) return 0;
+  return Math.abs(deltaX) >= Math.abs(deltaY) && deltaX !== 0 ? -deltaX : deltaY;
+}
+
 export type DragToModerateAction =
   | { kind: 'none'; label: '' }
   | { kind: 'delete'; label: 'Delete' }
