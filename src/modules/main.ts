@@ -11,10 +11,13 @@ import { interceptChatReplies } from '~/lib/replies';
 import { interceptNativePusherEvents } from '~/lib/pusher';
 import { loadModuleSettings } from '~/db/database';
 import { configureUpdateNotices } from '~/store/updateNotices';
+import { log } from '~/common/logger';
 
 const moduleFiles = import.meta.glob<ModuleFile>('./**/*Module*.{ts,tsx}', { eager: true });
+const bootstrapStartedAt = performance.now();
 
 interceptNativePusherEvents();
+log.debug('Native event bridge initialized (site/kick)');
 
 export const Modules: Record<string, ModuleDefinition> = {};
 
@@ -31,6 +34,7 @@ for (const [path, moduleFile] of Object.entries(moduleFiles)) {
 }
 
 configureUpdateNotices(import.meta.env.VITE_ZENX_VERSION, Object.keys(Modules));
+log.info(`Loaded ${Object.keys(Modules).length} modules (site/kick)`);
 
 function mountSettings(): () => void {
   let mountedRoot: ReturnType<typeof createRoot> | null = null;
@@ -76,6 +80,7 @@ mountSettings();
 
 void Promise.all([loadModuleSettings(), waitForDocumentBody()]).then((): void => {
   startModules(Modules);
+  log.info(`ZenX initialized in ${Math.round(performance.now() - bootstrapStartedAt)}ms (site/kick)`);
 });
 
 interceptChatReplies();

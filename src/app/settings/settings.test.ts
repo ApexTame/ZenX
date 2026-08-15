@@ -51,6 +51,7 @@ import {
 import { getChatPerformanceSettings } from '~/store/chatPerformance';
 import { getChatFeature } from '~/store/chatFeatures';
 import { normalizeTimestampFormat } from '~/store/timestamps';
+import { getLogColor, getLogPrefix } from '~/common/logger';
 import {
   Categorys,
   createSettingsCategories,
@@ -72,6 +73,11 @@ const modules: Record<string, ModuleDefinition> = {
 };
 
 const categories = createSettingsCategories(modules);
+
+test('formats consistent colored logger prefixes', (): void => {
+  assert.equal(getLogPrefix('info'), '[ZenX] [INFO]');
+  assert.equal(getLogColor('warn'), '#FF5E00');
+});
 
 test('discovers fixes and new modules from the installed version and module registry', (): void => {
   const state = getUpdateNoticeState('1.1.0', ['existing-module', 'new-module'], {

@@ -1,6 +1,7 @@
 import type { ModuleCleanup, ModuleDefinition } from '~/common/DefineModule';
 import { readModuleSetting, subscribeModuleSetting } from '~/db/database';
 import type { StoredSettingValue } from '~/db/database';
+import { log } from '~/common/logger';
 
 export function applyModuleEffect(module: ModuleDefinition, value: StoredSettingValue): ModuleCleanup | undefined {
   if (module.control === 'EDITOR') return undefined;
@@ -14,10 +15,12 @@ export function applyModuleEffect(module: ModuleDefinition, value: StoredSetting
 export function startModules(modules: Record<string, ModuleDefinition>): ModuleCleanup {
   const cleanups = new Map<string, ModuleCleanup>();
   const unsubscribers: ModuleCleanup[] = [];
+  let startedCount = 0;
 
   for (const [id, module] of Object.entries(modules)) {
     if (module.control === 'EDITOR') continue;
     if (!module.effect) continue;
+    startedCount += 1;
 
     const apply = (value: StoredSettingValue): void => {
       cleanups.get(id)?.();
@@ -26,8 +29,8 @@ export function startModules(modules: Record<string, ModuleDefinition>): ModuleC
       try {
         const cleanup = applyModuleEffect(module, value);
         if (cleanup) cleanups.set(id, cleanup);
-      } catch {
-        // Leave the module disabled if the page does not allow its behavior.
+      } catch (error: unknown) {
+        log.warn(`Module effect failed: ${id}`, error);
       }
     };
 
@@ -38,6 +41,8 @@ export function startModules(modules: Record<string, ModuleDefinition>): ModuleC
       }),
     );
   }
+
+  log.debug(`Started ${startedCount} setting modules (site/kick)`);
 
   return (): void => {
     unsubscribers.forEach((unsubscribe) => unsubscribe());

@@ -2,6 +2,7 @@ import Dexie from 'dexie';
 import type { Table } from 'dexie';
 import type { KeywordModerationRule } from '~/types/moderation';
 import { asRecord } from '~/common/objects';
+import { log } from '~/common/logger';
 
 export type StoredSettingValue = boolean | number | string;
 type ModuleSettingListener = (value: StoredSettingValue) => void;
@@ -180,8 +181,9 @@ async function readModuleSettings(): Promise<void> {
   try {
     const settings = await database.moduleSettings.toArray();
     settings.forEach((setting) => applyModuleSettingValue(setting.id, setting.value));
-  } catch {
-    // Use the in-memory settings when IndexedDB is unavailable.
+    log.info(`User settings loaded (${settings.length} entries) (site/kick)`);
+  } catch (error: unknown) {
+    log.warn('IndexedDB unavailable; using in-memory settings (site/kick)', error);
   }
 }
 

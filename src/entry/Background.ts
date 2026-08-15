@@ -1,3 +1,5 @@
+import { log } from '~/common/logger';
+
 const installationKey = 'zenx-installed';
 
 type SettingValue = boolean | number | string;
@@ -35,6 +37,7 @@ async function synchronizeSetting(message: SettingUpdate, sourceTabId?: number):
 
 chrome.runtime.onInstalled.addListener((): void => {
   void chrome.storage.local.set({ [installationKey]: true });
+  log.info('Extension installed (background)');
 });
 
 chrome.runtime.onMessage.addListener((message: unknown, sender): false => {
@@ -43,3 +46,5 @@ chrome.runtime.onMessage.addListener((message: unknown, sender): false => {
   }
   return false;
 });
+
+log.info('Background synchronization initialized (extension)');

@@ -33,6 +33,7 @@ import { useModeration } from '~/composables/useModeration';
 import { useReplayChat } from '~/composables/useReplayChat';
 import { useChatSettings } from '~/composables/chat/useChatSettings';
 import type { ChatSettings } from '~/composables/chat/useChatSettings';
+import { log } from '~/common/logger';
 
 interface ChatSessionState {
   loading: boolean;
@@ -246,8 +247,10 @@ export function useChatSession(route: KickRoute): ChatSession {
               getActiveModerationHides(channel.slug, controller.signal),
             ]);
             messages = filterModeratedMessages(history, moderationHides);
+            log.info(`Chat history loaded (${messages.length} messages) (site/kick)`);
           } catch (error) {
             if (controller.signal.aborted) return;
+            log.warn('Chat history unavailable (site/kick)', error);
             historyError = error instanceof Error ? error.message : 'Could not load chat history.';
           }
         }
@@ -274,6 +277,7 @@ export function useChatSession(route: KickRoute): ChatSession {
             channelId: channel.id,
             onEvent: handleEvent,
             onConnectionChange: (connectionStatus) => {
+              if (connectionStatus === 'connected') log.debug(`Chat session connected (${channel.slug}) (site/kick)`);
               setState((current) => ({
                 ...current,
                 connectionStatus,
@@ -284,6 +288,7 @@ export function useChatSession(route: KickRoute): ChatSession {
         }
       } catch (error) {
         if (controller.signal.aborted) return;
+        log.error('Chat session failed to load (site/kick)', error);
         setState({
           ...initialState,
           loading: false,

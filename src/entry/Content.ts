@@ -1,3 +1,5 @@
+import { log } from '~/common/logger';
+
 const pageScriptId = 'zenx-page-script';
 
 type SettingValue = boolean | number | string;
@@ -59,3 +61,4 @@ chrome.runtime.onMessage.addListener((message: unknown): false => {
 });
 
 injectPageScript(document, chrome.runtime.getURL('modules/main.js'));
+log.info('Content bridge initialized (site/kick)');

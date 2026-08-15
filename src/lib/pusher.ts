@@ -1,5 +1,6 @@
 import type { PusherEnvelope, PusherEvent } from '~/types/events';
 import type { ChatConnectionStatus } from '~/types/chat';
+import { log } from '~/common/logger';
 
 const socketUrl = 'wss://ws-us2.pusher.com/app/32cbd69e4b950bf97679?protocol=7&client=js&version=8.4.0&flash=false';
 const maximumReconnectDelay = 30_000;
@@ -113,6 +114,7 @@ export function connectChatEvents({
     onConnectionChange('reconnecting');
     reconnectAttempts += 1;
     const delay = Math.min(1_000 * 2 ** (reconnectAttempts - 1), maximumReconnectDelay);
+    log.warn(`Chat events reconnecting in ${delay}ms (site/kick)`);
     reconnectTimer = setTimeout(connect, delay);
   };
 
@@ -137,6 +139,7 @@ export function connectChatEvents({
       reconnectAttempts = 0;
       onConnectionChange('connected');
       subscribe(connection, channels);
+      log.debug('Chat event socket connected (site/kick)');
     });
     connection.addEventListener('message', (message: MessageEvent<unknown>) => {
       if (typeof message.data !== 'string') return;

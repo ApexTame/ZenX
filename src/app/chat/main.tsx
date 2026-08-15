@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import '~/assets/Scss/chat/chat.scss';
 import { getKickRoute, getKickRouteKey } from '~/common/playback';
 import { ChatApp } from '~/app/chat/ChatApp';
+import { log } from '~/common/logger';
 
 function findMessageHost(pageDocument: Document): HTMLElement | null {
   const hosts = Array.from(pageDocument.querySelectorAll<HTMLElement>('#chatroom-messages'));
@@ -60,6 +61,7 @@ export function mountChat(): () => void {
         <ChatApp route={route} />
       </StrictMode>,
     );
+    log.info(`Custom chat mounted (${route.kind}) (site/kick)`);
   };
 
   mount();
