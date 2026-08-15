@@ -8,6 +8,23 @@ export type BulkAction = 'delete' | 'timeout' | 'ban';
 export interface ActionArguments {
   action: BulkAction;
   phrase: string;
+  timeoutMinutes?: number;
+}
+
+const DEFAULT_TIMEOUT_MINUTES = 10;
+const MAX_TIMEOUT_MINUTES = 7 * 24 * 60;
+
+/** Convert a command duration token to the minute value Kick expects. */
+export function parseActionTimeout(value: string): number | null {
+  const match = value.trim().match(/^(\d+)(m|h|d)?$/iu);
+  if (!match) return null;
+
+  const amount = Number(match[1]);
+  if (!Number.isSafeInteger(amount) || amount < 1) return null;
+
+  const unit = match[2]?.toLocaleLowerCase() ?? 'm';
+  const minutes = unit === 'h' ? amount * 60 : unit === 'd' ? amount * 1440 : amount;
+  return Number.isSafeInteger(minutes) && minutes > 0 && minutes <= MAX_TIMEOUT_MINUTES ? minutes : null;
 }
 
 export function parseActionArguments(value: string): ActionArguments | null {
@@ -15,8 +32,24 @@ export function parseActionArguments(value: string): ActionArguments | null {
   if (!match) return null;
 
   const action = match[1]?.toLocaleLowerCase() as BulkAction;
-  const phrase = (match[2] ?? '').trim().replace(/^(?:"(.+)"|'(.+)')$/u, '$1$2');
-  return normalizeKeywordText(phrase).length >= 3 ? { action, phrase } : null;
+  let phrase = (match[2] ?? '').trim();
+  let timeoutMinutes: number | undefined;
+
+  if (action === 'timeout') {
+    const durationMatch = phrase.match(/^(\S+)\s+(.+)$/u);
+    const parsedDuration = durationMatch ? parseActionTimeout(durationMatch[1] ?? '') : null;
+    if (parsedDuration !== null) {
+      timeoutMinutes = parsedDuration;
+      phrase = durationMatch?.[2] ?? '';
+    } else {
+      timeoutMinutes = DEFAULT_TIMEOUT_MINUTES;
+    }
+  }
+
+  phrase = phrase.replace(/^(?:"(.+)"|'(.+)')$/u, '$1$2');
+  return normalizeKeywordText(phrase).length >= 3
+    ? { action, phrase, ...(timeoutMinutes ? { timeoutMinutes } : {}) }
+    : null;
 }
 
 export function getActionMessages(items: ChatFeedItem[], phrase: string): ChatMessage[] {
@@ -32,8 +65,8 @@ export function getActionMessages(items: ChatFeedItem[], phrase: string): ChatMe
 
 export const ActionCommand: CustomCommand = {
   name: 'action',
-  usage: 'action <delete | timeout | ban> <string>',
-  description: 'Allows you to perform a bulk action on messages in chat that match a given string',
+  usage: 'action <delete | timeout [duration] | ban> <string>',
+  description: 'Allows you to perform a bulk mod action across multiple users in chat with the given string.',
   moderatorOnly: true,
   execute: (argumentsText, { items, moderation }): void => {
     const parsed = parseActionArguments(argumentsText);
@@ -46,7 +79,7 @@ export const ActionCommand: CustomCommand = {
     }
 
     const users = [...new Map(matches.map((message) => [message.sender.id, message])).values()];
-    if (parsed.action === 'timeout') users.forEach((message) => moderation.timeout(message));
+    if (parsed.action === 'timeout') users.forEach((message) => moderation.timeout(message, parsed.timeoutMinutes));
     else users.forEach(moderation.ban);
   },
 };

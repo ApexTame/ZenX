@@ -72,7 +72,11 @@ import { ReplayChat } from '~/lib/replayChat';
 import { getUserCardProfile, getUserMessageHistory, readUserModerationActive } from '~/lib/userCard';
 import { responseHasUserRole } from '~/lib/userCardRoles';
 import { getCurrentUser } from '~/lib/user';
-import { getActionMessages, parseActionArguments } from '~/modules/custom-commands/commands/action/actionCommand';
+import {
+  getActionMessages,
+  parseActionArguments,
+  parseActionTimeout,
+} from '~/modules/custom-commands/commands/action/actionCommand';
 import { parseNativeUserCommand } from '~/composables/chat/useNativeUserCommand';
 import {
   filterCustomCommands,
@@ -545,7 +549,27 @@ test('moves through the emote suggestion grid with every arrow key', () => {
 
 test('parses safe bulk moderation commands and finds matching messages', () => {
   assert.deepEqual(parseActionArguments('ban "spam link"'), { action: 'ban', phrase: 'spam link' });
-  assert.deepEqual(parseActionArguments('timeout repeated text'), { action: 'timeout', phrase: 'repeated text' });
+  assert.deepEqual(parseActionArguments('timeout repeated text'), {
+    action: 'timeout',
+    phrase: 'repeated text',
+    timeoutMinutes: 10,
+  });
+  assert.deepEqual(parseActionArguments('timeout 45m repeated text'), {
+    action: 'timeout',
+    phrase: 'repeated text',
+    timeoutMinutes: 45,
+  });
+  assert.deepEqual(parseActionArguments('timeout 2h "repeated text"'), {
+    action: 'timeout',
+    phrase: 'repeated text',
+    timeoutMinutes: 120,
+  });
+  assert.equal(parseActionTimeout('30s'), null);
+  assert.equal(parseActionTimeout('9999'), 9999);
+  assert.equal(parseActionTimeout('7d'), 10080);
+  assert.equal(parseActionTimeout('8d'), null);
+  assert.equal(parseActionTimeout('1d'), 1440);
+  assert.equal(parseActionTimeout('0m'), null);
   assert.equal(parseActionArguments('ban x'), null);
   assert.equal(parseActionArguments('unknown spam'), null);
 
