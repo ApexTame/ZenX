@@ -369,6 +369,41 @@ test('follows replay cursors until the continuous backlog window is loaded', asy
   }
 });
 
+test('cancels stale VOD replay requests when the playhead moves again', async () => {
+  const originalFetch = globalThis.fetch;
+  let abortCount = 0;
+  globalThis.fetch = async (_input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const signal = init?.signal;
+    return await new Promise<Response>((_resolve, reject) => {
+      if (!signal) {
+        reject(new Error('Expected a replay request signal.'));
+        return;
+      }
+      const abort = (): void => {
+        abortCount += 1;
+        reject(new DOMException('Replay request was cancelled.', 'AbortError'));
+      };
+      if (signal.aborted) abort();
+      else signal.addEventListener('abort', abort, { once: true });
+    });
+  };
+
+  try {
+    const replay = new ReplayChat(
+      { channelSlug: 'apex', startedAt: Date.parse('2026-08-08T17:00:00Z'), offsetSeconds: 0 },
+      987,
+      new AbortController().signal,
+    );
+    const pending = replay.getMessages(300, true);
+    replay.cancelPendingRequests();
+
+    await assert.rejects(pending, (error: unknown) => error instanceof Error && error.name === 'AbortError');
+    assert.equal(abortCount, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('merges chronological chat history without overwriting live messages', () => {
   const older = parseLiveChatMessage('ChatMessageEvent', {
     ...createMessage('older', 'Older'),

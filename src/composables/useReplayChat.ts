@@ -14,6 +14,9 @@ interface ReplayChatState {
   loadPrevious: () => Promise<void>;
 }
 
+const updateDelay = 200;
+const seekSyncDelay = 300;
+
 export function useReplayChat({ source, channelId, onMessages, onError }: ReplayChatOptions): ReplayChatState {
   const loadPreviousRef = useRef<(() => Promise<void>) | null>(null);
   const loadPrevious = useCallback(async (): Promise<void> => {
@@ -31,6 +34,8 @@ export function useReplayChat({ source, channelId, onMessages, onError }: Replay
     let requestToken = 0;
     let lastInterval = -1;
     let lastMessageSignature: string | null = null;
+    let backfillInProgress = false;
+    let queuedBackfillSeconds: number | null = null;
 
     const publish = (messages: ChatMessage[], token: number): void => {
       if (abortController.signal.aborted || token !== requestToken) return;
@@ -40,39 +45,65 @@ export function useReplayChat({ source, channelId, onMessages, onError }: Replay
       onMessages(messages);
     };
 
-    const synchronize = async (backfill: boolean): Promise<void> => {
+    const synchronize = async (playbackSeconds: number, backfill: boolean): Promise<void> => {
       if (!video) return;
       const token = ++requestToken;
+      if (backfill) backfillInProgress = true;
 
       try {
-        const messages = await replay.getMessages(video.currentTime, backfill);
+        const messages = await replay.getMessages(playbackSeconds, backfill);
         publish(messages, token);
       } catch (error) {
+        if (error instanceof Error && error.name === 'AbortError') return;
         if (!abortController.signal.aborted) {
           onError(error instanceof Error ? error.message : 'Could not synchronize replay chat.');
+        }
+      } finally {
+        if (backfill) {
+          backfillInProgress = false;
+          if (queuedBackfillSeconds !== null) scheduleBackfill(0);
         }
       }
     };
 
     const scheduleUpdate = (): void => {
-      if (!video || video.seeking) return;
+      if (!video || video.seeking || backfillInProgress || queuedBackfillSeconds !== null) return;
       const interval = Math.floor(video.currentTime / 3);
       if (interval === lastInterval) return;
       lastInterval = interval;
       window.clearTimeout(updateTimer);
-      updateTimer = window.setTimeout(() => void synchronize(false), 150);
+      updateTimer = window.setTimeout(() => {
+        if (video) void synchronize(video.currentTime, false);
+      }, updateDelay);
     };
+
+    function runBackfill(): void {
+      seekTimer = 0;
+      if (backfillInProgress || queuedBackfillSeconds === null) return;
+      const playbackSeconds = queuedBackfillSeconds;
+      queuedBackfillSeconds = null;
+      void synchronize(playbackSeconds, true);
+    }
+
+    function scheduleBackfill(delay = seekSyncDelay): void {
+      window.clearTimeout(seekTimer);
+      seekTimer = window.setTimeout(runBackfill, delay);
+    }
 
     const handleSeeking = (): void => {
       requestToken += 1;
+      replay.cancelPendingRequests();
       lastInterval = -1;
       window.clearTimeout(updateTimer);
       window.clearTimeout(seekTimer);
+      if (video) queuedBackfillSeconds = video.currentTime;
     };
 
     const handleSeeked = (): void => {
+      window.clearTimeout(updateTimer);
       window.clearTimeout(seekTimer);
-      seekTimer = window.setTimeout(() => void synchronize(true), 50);
+      if (video) queuedBackfillSeconds = video.currentTime;
+      scheduleBackfill();
     };
 
     const loadOlderMessages = async (): Promise<void> => {
@@ -100,7 +131,8 @@ export function useReplayChat({ source, channelId, onMessages, onError }: Replay
       video.addEventListener('timeupdate', scheduleUpdate, { passive: true });
       video.addEventListener('seeking', handleSeeking, { passive: true });
       video.addEventListener('seeked', handleSeeked, { passive: true });
-      void synchronize(true);
+      queuedBackfillSeconds = video.currentTime;
+      scheduleBackfill(0);
     };
 
     bindVideo();
@@ -110,9 +142,12 @@ export function useReplayChat({ source, channelId, onMessages, onError }: Replay
     return (): void => {
       if (loadPreviousRef.current === loadOlderMessages) loadPreviousRef.current = null;
       abortController.abort();
+      replay.cancelPendingRequests();
       observer.disconnect();
       window.clearTimeout(updateTimer);
       window.clearTimeout(seekTimer);
+      queuedBackfillSeconds = null;
+      backfillInProgress = false;
       video?.removeEventListener('timeupdate', scheduleUpdate);
       video?.removeEventListener('seeking', handleSeeking);
       video?.removeEventListener('seeked', handleSeeked);

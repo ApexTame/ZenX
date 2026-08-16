@@ -88,9 +88,33 @@ export function formatVodLocalTime(
   return `${time} ${date}`;
 }
 
+function getReplayMessageTime(message: ChatMessage): number {
+  return Date.parse(message.createdAt);
+}
+
+function findReplayMessageEnd(messages: ChatMessage[], playhead: number): number {
+  let low = 0;
+  let high = messages.length;
+
+  while (low < high) {
+    const middle = low + Math.floor((high - low) / 2);
+    if (getReplayMessageTime(messages[middle]) <= playhead) low = middle + 1;
+    else high = middle;
+  }
+
+  return low;
+}
+
+export function sortReplayMessages(messages: Iterable<ChatMessage>): ChatMessage[] {
+  return [...messages].sort((first, second) => getReplayMessageTime(first) - getReplayMessageTime(second));
+}
+
+export function selectSortedReplayMessages(messages: ChatMessage[], playhead: number, limit: number): ChatMessage[] {
+  const end = findReplayMessageEnd(messages, playhead);
+  const start = Math.max(0, end - Math.max(1, Math.floor(limit)));
+  return messages.slice(start, end);
+}
+
 export function selectReplayMessages(messages: Iterable<ChatMessage>, playhead: number, limit: number): ChatMessage[] {
-  return [...messages]
-    .filter((message) => Date.parse(message.createdAt) <= playhead)
-    .sort((first, second) => Date.parse(first.createdAt) - Date.parse(second.createdAt))
-    .slice(-Math.max(1, Math.floor(limit)));
+  return selectSortedReplayMessages(sortReplayMessages(messages), playhead, limit);
 }

@@ -1,5 +1,6 @@
 # August 15, 2026
 
+- Fix: performance issue caused by Vod Chat.
 - Fix: chat Paused that caused chat disappearing.
 - Fix: Reuse the legacy KICK event class names while keeping the new gift card layout.
 - Fix: Show the sender username on KICK gift cards instead of the generic KICK label.
@@ -10,8 +11,6 @@
 - Added: Quick Send Message module with Ctrl + Enter sending that keeps the message in the chat input, including emotes.
 - Added: Quick Copy module with separate emote-only, emote-and-text, and text-only modes.
 - Added: `/action timeout` durations with minute, hour, and day units for bulk moderation.
-- Added: Complete `/action` subcommands, including the timeout duration and phrase form.
-- Added: Placeholder-aware `/action` completion for menu selection.
 - Fix: Replace partial custom command input during menu completion instead of duplicating the command.
 - Fix: Restrict `/action timeout` to whole-minute durations with a seven-day maximum, matching Kick.
 - Fix: Replace copied text once instead of appending duplicate copies when messages share the same content.

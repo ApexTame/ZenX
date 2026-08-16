@@ -1,4 +1,4 @@
-import { selectReplayMessages } from '~/common/playback';
+import { selectSortedReplayMessages, sortReplayMessages } from '~/common/playback';
 import { getReplayChatHistory } from '~/lib/chat';
 import type { ChatMessage } from '~/types/chat';
 import type { ReplaySource } from '~/types/playback';
@@ -6,16 +6,26 @@ import type { ReplaySource } from '~/types/playback';
 const queryIntervalSeconds = 3;
 const backfillBucketSeconds = 30;
 const backfillWindowSeconds = 5 * 60;
-const maximumBackfillPages = 6;
+const maximumBackfillPages = 8;
 const initialHistoryLimit = 150;
 const historyPageSize = 150;
 const maximumHistoryLimit = 500;
 const previousLoadPages = 3;
-const maximumCachedMessages = 1_200;
+const minimumCachedMessages = 600;
+const cacheLimitMultiplier = 6;
+const trackedDestinationRadius = Math.ceil((backfillWindowSeconds * 2) / backfillBucketSeconds);
+
+interface ReplayRequest {
+  controller: AbortController;
+  cleanup: () => void;
+}
 
 export class ReplayChat {
   private messages = new Map<string, ChatMessage>();
+  private sortedMessages: ChatMessage[] = [];
+  private messagesChanged = false;
   private loadedIntervals = new Set<number>();
+  private pendingIntervals = new Map<number, Promise<void>>();
   private loadedDestinations = new Set<number>();
   private pendingBackfills = new Map<number, Promise<void>>();
   private backfillCursors = new Map<number, string | null>();
@@ -24,6 +34,7 @@ export class ReplayChat {
   private source: ReplaySource;
   private channelId: number;
   private signal: AbortSignal;
+  private activeRequests = new Set<ReplayRequest>();
 
   constructor(source: ReplaySource, channelId: number, signal: AbortSignal) {
     this.source = source;
@@ -31,20 +42,35 @@ export class ReplayChat {
     this.signal = signal;
   }
 
+  public cancelPendingRequests(): void {
+    for (const request of this.activeRequests) {
+      request.controller.abort();
+      request.cleanup();
+    }
+    this.activeRequests.clear();
+    this.pendingIntervals.clear();
+    this.pendingBackfills.clear();
+  }
+
   async getMessages(playbackSeconds: number, backfill: boolean): Promise<ChatMessage[]> {
     const absoluteSeconds = Math.max(0, playbackSeconds + this.source.offsetSeconds);
     const interval = Math.floor(absoluteSeconds / queryIntervalSeconds);
     const destination = Math.floor(absoluteSeconds / backfillBucketSeconds);
     const playhead = this.source.startedAt + absoluteSeconds * 1_000;
+    const request = this.startRequest();
 
-    if (backfill) {
-      this.activeDestination = destination;
-      await this.backfill(absoluteSeconds, destination);
-    } else await this.loadInterval(absoluteSeconds, interval);
+    try {
+      if (backfill) {
+        this.activeDestination = destination;
+        await this.backfill(absoluteSeconds, destination, request.controller.signal);
+      } else await this.loadInterval(absoluteSeconds, interval, request.controller.signal);
 
-    const messages = selectReplayMessages(this.messages.values(), playhead, this.visibleLimit);
-    this.prune(messages);
-    return messages;
+      if (request.controller.signal.aborted) throw createAbortError();
+      this.prune(playhead, interval, destination);
+      return selectSortedReplayMessages(this.getSortedMessages(), playhead, this.visibleLimit);
+    } finally {
+      this.finishRequest(request);
+    }
   }
 
   async getPreviousMessages(playbackSeconds: number): Promise<ChatMessage[]> {
@@ -62,36 +88,61 @@ export class ReplayChat {
     }
     if (destination !== null) this.backfillCursors.set(destination, cursor);
 
-    const messages = selectReplayMessages(this.messages.values(), playhead, this.visibleLimit);
-    this.prune(messages);
-    return messages;
+    this.prune(
+      playhead,
+      Math.floor(absoluteSeconds / queryIntervalSeconds),
+      Math.floor(absoluteSeconds / backfillBucketSeconds),
+    );
+    return selectSortedReplayMessages(this.getSortedMessages(), playhead, this.visibleLimit);
   }
 
   private store(messages: ChatMessage[]): void {
-    for (const message of messages) this.messages.set(message.id, message);
+    for (const message of messages) {
+      if (this.messages.has(message.id)) continue;
+      this.messages.set(message.id, message);
+      this.messagesChanged = true;
+    }
   }
 
-  private async loadInterval(absoluteSeconds: number, interval: number): Promise<void> {
+  private getSortedMessages(): ChatMessage[] {
+    if (!this.messagesChanged) return this.sortedMessages;
+    this.sortedMessages = sortReplayMessages(this.messages.values());
+    this.messagesChanged = false;
+    return this.sortedMessages;
+  }
+
+  private async loadInterval(absoluteSeconds: number, interval: number, signal: AbortSignal): Promise<void> {
     if (this.loadedIntervals.has(interval)) return;
+    const pending = this.pendingIntervals.get(interval);
+    if (pending) return pending;
+
     const startTime = new Date(this.source.startedAt + absoluteSeconds * 1_000).toISOString();
-    const page = await getReplayChatHistory(this.channelId, startTime, null, this.signal);
-    this.store(page.messages);
-    this.loadedIntervals.add(interval);
+    const request = getReplayChatHistory(this.channelId, startTime, null, signal)
+      .then((page) => {
+        if (signal.aborted) throw createAbortError();
+        this.store(page.messages);
+        this.loadedIntervals.add(interval);
+      })
+      .finally(() => {
+        if (this.pendingIntervals.get(interval) === request) this.pendingIntervals.delete(interval);
+      });
+    this.pendingIntervals.set(interval, request);
+    return request;
   }
 
-  private async backfill(absoluteSeconds: number, destination: number): Promise<void> {
+  private async backfill(absoluteSeconds: number, destination: number, signal: AbortSignal): Promise<void> {
     if (this.loadedDestinations.has(destination)) return;
     const pending = this.pendingBackfills.get(destination);
     if (pending) return pending;
 
-    const request = this.loadBackfillWindows(absoluteSeconds, destination).finally(() => {
-      this.pendingBackfills.delete(destination);
+    const request = this.loadBackfillWindows(absoluteSeconds, destination, signal).finally(() => {
+      if (this.pendingBackfills.get(destination) === request) this.pendingBackfills.delete(destination);
     });
     this.pendingBackfills.set(destination, request);
     return request;
   }
 
-  private async loadBackfillWindows(absoluteSeconds: number, destination: number): Promise<void> {
+  private async loadBackfillWindows(absoluteSeconds: number, destination: number, signal: AbortSignal): Promise<void> {
     const playhead = this.source.startedAt + absoluteSeconds * 1_000;
     const oldestWanted = Math.max(this.source.startedAt, playhead - backfillWindowSeconds * 1_000);
     let cursor: string | null = null;
@@ -102,11 +153,12 @@ export class ReplayChat {
         this.channelId,
         cursor ? null : new Date(playhead).toISOString(),
         cursor,
-        this.signal,
+        signal,
       );
+      if (signal.aborted) throw createAbortError();
       this.store(page.messages);
 
-      const available = selectReplayMessages(this.messages.values(), playhead, this.visibleLimit);
+      const available = selectSortedReplayMessages(this.getSortedMessages(), playhead, this.visibleLimit);
       const oldestLoaded = available[0] ? Date.parse(available[0].createdAt) : Number.POSITIVE_INFINITY;
       cursor = page.cursor;
       if (available.length >= this.visibleLimit || oldestLoaded <= oldestWanted) break;
@@ -118,18 +170,58 @@ export class ReplayChat {
     this.loadedDestinations.add(destination);
     this.backfillCursors.set(destination, cursor);
     for (const loadedDestination of this.loadedDestinations) {
-      if (Math.abs(loadedDestination - destination) > 10) {
+      if (Math.abs(loadedDestination - destination) > trackedDestinationRadius) {
         this.loadedDestinations.delete(loadedDestination);
         this.backfillCursors.delete(loadedDestination);
       }
     }
   }
 
-  private prune(visibleMessages: ChatMessage[]): void {
-    if (this.messages.size <= maximumCachedMessages) return;
-    const retained = visibleMessages.slice(-maximumCachedMessages);
-    this.messages = new Map(retained.map((message) => [message.id, message]));
-    this.loadedIntervals.clear();
-    this.loadedDestinations.clear();
+  private startRequest(): ReplayRequest {
+    const controller = new AbortController();
+    const abortFromSession = (): void => controller.abort();
+    if (this.signal.aborted) controller.abort();
+    else this.signal.addEventListener('abort', abortFromSession, { once: true });
+
+    const request: ReplayRequest = {
+      controller,
+      cleanup: () => this.signal.removeEventListener('abort', abortFromSession),
+    };
+    this.activeRequests.add(request);
+    return request;
   }
+
+  private finishRequest(request: ReplayRequest): void {
+    request.cleanup();
+    this.activeRequests.delete(request);
+  }
+
+  private prune(playhead: number, currentInterval: number, currentDestination: number): void {
+    const cacheLimit = Math.max(minimumCachedMessages, this.visibleLimit * cacheLimitMultiplier);
+    const sortedMessages = this.getSortedMessages();
+    if (this.messages.size > cacheLimit) {
+      const retained = selectSortedReplayMessages(sortedMessages, playhead, cacheLimit);
+      this.messages = new Map(retained.map((message) => [message.id, message]));
+      this.sortedMessages = retained;
+      this.messagesChanged = false;
+    }
+
+    const oldestMessage = this.sortedMessages[0];
+    const oldestInterval = oldestMessage
+      ? Math.floor((Date.parse(oldestMessage.createdAt) - this.source.startedAt) / 1_000 / queryIntervalSeconds)
+      : currentInterval;
+    for (const interval of this.loadedIntervals) {
+      if (interval < oldestInterval || interval > currentInterval) this.loadedIntervals.delete(interval);
+    }
+    for (const destination of this.loadedDestinations) {
+      if (Math.abs(destination - currentDestination) > trackedDestinationRadius) {
+        this.loadedDestinations.delete(destination);
+        this.backfillCursors.delete(destination);
+      }
+    }
+  }
+}
+
+function createAbortError(): DOMException {
+  return new DOMException('Replay request was cancelled.', 'AbortError');
 }
