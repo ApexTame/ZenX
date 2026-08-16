@@ -2,7 +2,6 @@ import TrashIcon from '~/assets/Icons/global/TrashIcon';
 import XIcon from '~/assets/Icons/global/XIcon';
 import { useState } from 'react';
 import ColorPicker from '~/app/settings/components/Inputs/ColorPicker';
-import Toggle from '~/app/settings/components/Inputs/Toggle';
 import {
   DefaultHighlightColor,
   DefaultMentionColor,
@@ -154,32 +153,6 @@ export function HighlightUsersForm({
           resetLabel="Use the ZenX accent for replies"
           onChange={(replyColor) => onUpdate({ ...settings, replyColor })}
           onReset={() => onUpdate({ ...settings, replyColor: null })}
-        />
-      </div>
-
-      <div className="zenx-highlight-option">
-        <div>
-          <span className="zenx-highlight-option-title">Replies and mentions</span>
-          <span>Highlight messages that reply to or mention your username, even without @.</span>
-        </div>
-        <Toggle
-          value={settings.highlightReplies}
-          label="Highlight replies and mentions"
-          disabled={false}
-          onChange={(highlightReplies) => onUpdate({ ...settings, highlightReplies })}
-        />
-      </div>
-
-      <div className="zenx-highlight-option">
-        <div>
-          <span className="zenx-highlight-option-title">Play sound</span>
-          <span>Play a short alert when a highlighted live message arrives.</span>
-        </div>
-        <Toggle
-          value={settings.playSound}
-          label="Play highlight sound"
-          disabled={false}
-          onChange={(playSound) => onUpdate({ ...settings, playSound })}
         />
       </div>
 

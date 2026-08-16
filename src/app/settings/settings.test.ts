@@ -27,7 +27,9 @@ import { getModLoggerButtonMount } from '~/modules/mod-logger/modLoggerDom';
 import { Module as InlineAutoMod } from '~/modules/inline-auto-mod/inlineAutoModModule';
 import { Module as KeywordModerationRules } from '~/modules/keyword-moderation/keywordModerationModule';
 import { Module as ActionCommand } from '~/modules/custom-commands/commands/action/actionCommandModule';
-import { Module as HighlightUsers } from '~/modules/highlight-users/highlightUsersModule';
+import { Module as HighlightReplies } from '~/modules/highlight-users/modules/highlightRepliesModule';
+import { Module as HighlightYourself } from '~/modules/highlight-users/modules/highlightYourselfModule';
+import { Module as HighlightUsers } from '~/modules/highlight-users/modules/highlightUsersModule';
 import {
   DefaultHighlightColor,
   DefaultHighlightUsersSettings,
@@ -154,16 +156,24 @@ test('enables inline AutoMod visibility through its module effect', (): void => 
 });
 
 test('places Highlight Users under the Chat User subcategory', (): void => {
-  const chat = createSettingsCategories({ 'highlight-users': HighlightUsers }).find(
-    (category) => category.id === Categorys.Chat,
-  );
+  const chat = createSettingsCategories({
+    'highlight-users': HighlightUsers,
+    'highlight-replies': HighlightReplies,
+    'highlight-yourself': HighlightYourself,
+  }).find((category) => category.id === Categorys.Chat);
 
   assert.equal(chat?.subcategories[0]?.name, 'User');
-  assert.equal(chat?.subcategories[0]?.modules[0]?.id, 'highlight-users');
+  assert.deepEqual(
+    chat?.subcategories[0]?.modules.map((module) => module.id),
+    ['highlight-users', 'highlight-yourself', 'highlight-replies'],
+  );
+  assert.equal(HighlightYourself.defaultValue, false);
+  assert.equal(HighlightYourself.label, 'Highlight Yourself');
   assert.deepEqual(DefaultHighlightUsersSettings.users, []);
   assert.notEqual(DefaultHighlightColor, DefaultMentionColor);
   assert.notEqual(DefaultHighlightColor, '#FF3131');
   assert.equal(DefaultHighlightUsersSettings.replyColor, null);
+  assert.equal(DefaultHighlightUsersSettings.highlightSelf, false);
 });
 
 test('matches highlighted users, replies, and username mentions', (): void => {
@@ -176,7 +186,6 @@ test('matches highlighted users, replies, and username mentions', (): void => {
       ],
       mentionColor: '#00ff00',
       replyColor: '#0000ff',
-      playSound: true,
       highlightReplies: true,
     }),
   );
@@ -199,6 +208,11 @@ test('matches highlighted users, replies, and username mentions', (): void => {
   assert.deepEqual(getMessageHighlight(message, settings, 'Apex_Tame'), {
     color: '#00ff00',
     label: 'Mentioned You',
+  });
+  assert.equal(getMessageHighlight(message, settings, 'Viewer'), null);
+  assert.deepEqual(getMessageHighlight(message, { ...settings!, highlightSelf: true }, 'Viewer'), {
+    color: '#ff3131',
+    label: 'Highlighted User',
   });
   assert.deepEqual(
     getMessageHighlight(

@@ -7,8 +7,8 @@ export interface HighlightUsersSettings {
   users: HighlightUser[];
   mentionColor: string;
   replyColor: string | null;
-  playSound: boolean;
   highlightReplies: boolean;
+  highlightSelf: boolean;
 }
 
 export interface MessageHighlight {

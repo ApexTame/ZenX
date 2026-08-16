@@ -20,7 +20,6 @@ import { getClipReplaySource, getVodReplaySource } from '~/lib/playback';
 import { getActiveModerationHides } from '~/lib/moderationHides';
 import { connectChatEvents } from '~/lib/pusher';
 import { getCurrentUser } from '~/lib/user';
-import { getMessageHighlight, playHighlightSound } from '~/modules/highlight-users/highlightUsers';
 import { applyKeywordRuleAction } from '~/modules/keyword-moderation/keywordModeration';
 import { getChatPerformanceSettings } from '~/store/chatPerformance';
 import type { SubscriberBadge } from '~/types/badges';
@@ -171,13 +170,6 @@ export function useChatSession(route: KickRoute): ChatSession {
         }
 
         const currentSettings = settingsRef.current;
-        const highlight = getMessageHighlight(
-          message,
-          currentSettings.highlights,
-          currentSettings.currentUser?.username ?? null,
-          currentSettings.accentColor,
-        );
-        if (highlight && currentSettings.highlights?.playSound) playHighlightSound();
         const match = findKeywordRuleMatch(currentSettings.keywordRules, message.content, channelSlugRef.current);
         const matchedMessage: ChatMessage = match
           ? { ...message, keywordMatch: { ruleId: match.ruleId, label: match.label } }

@@ -1,3 +1,12 @@
+# August 16, 2026
+
+- Added: Choose a built-in or custom sound for highlighted messages.
+- Changed: Highlighted and phrase-matched messages no longer show colored borders.
+- Changed: Highlight controls are now separate options under Chat > User.
+- Changed: Sound selection now uses an inline selector that unlocks custom audio controls when enabled.
+- Changed: Custom highlight sounds now use a side-by-side file control without a preview action.
+- Changed: Removed highlight sound settings and added an opt-in Highlight Yourself setting.
+
 # August 15, 2026
 
 - Fix: performance issue caused by Vod Chat.

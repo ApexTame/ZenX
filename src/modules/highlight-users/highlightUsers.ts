@@ -1,10 +1,12 @@
+import { asRecord } from '~/common/objects';
 import { getModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/database';
+import { DefaultZenXAccentColor, normalizeZenXAccentColor } from '~/modules/zenx-accent-color/zenxAccentColor';
 import type { ChatMessage } from '~/types/chat';
 import type { HighlightUser, HighlightUsersSettings, MessageHighlight } from '~/types/highlight';
-import { DefaultZenXAccentColor, normalizeZenXAccentColor } from '~/modules/zenx-accent-color/zenxAccentColor';
-import { asRecord } from '~/common/objects';
 
 export const HighlightUsersSettingId = 'highlight-users-settings';
+export const HighlightRepliesSettingId = 'highlight-replies';
+export const HighlightSelfSettingId = 'highlight-yourself';
 export const DefaultHighlightColor = '#4DA3FF';
 export const DefaultMentionColor = '#FFD02F';
 
@@ -12,8 +14,8 @@ export const DefaultHighlightUsersSettings: HighlightUsersSettings = {
   users: [],
   mentionColor: DefaultMentionColor,
   replyColor: null,
-  playSound: false,
   highlightReplies: true,
+  highlightSelf: false,
 };
 
 export function normalizeHighlightUsername(value: string): string {
@@ -55,15 +57,17 @@ export function parseHighlightUsersSettings(value: unknown): HighlightUsersSetti
   try {
     const record = asRecord(JSON.parse(value));
     if (!record) return null;
+    const version = typeof record.version === 'number' ? record.version : 1;
+
     return {
       users: migrateHighlightUsers(record),
       mentionColor: readColor(record.mentionColor, DefaultMentionColor),
       replyColor:
-        (record.version === 2 || record.version === 3) && typeof record.replyColor === 'string'
+        version >= 2 && typeof record.replyColor === 'string'
           ? readColor(record.replyColor, DefaultZenXAccentColor)
           : null,
-      playSound: record.playSound === true,
       highlightReplies: record.highlightReplies !== false,
+      highlightSelf: record.highlightSelf === true,
     };
   } catch {
     return null;
@@ -71,19 +75,40 @@ export function parseHighlightUsersSettings(value: unknown): HighlightUsersSetti
 }
 
 export async function getHighlightUsersSettings(): Promise<HighlightUsersSettings | null> {
-  return parseHighlightUsersSettings(await getModuleSetting(HighlightUsersSettingId));
+  const [storedSettings, storedReplies, storedSelf] = await Promise.all([
+    getModuleSetting(HighlightUsersSettingId),
+    getModuleSetting(HighlightRepliesSettingId),
+    getModuleSetting(HighlightSelfSettingId),
+  ]);
+  const parsed = parseHighlightUsersSettings(storedSettings);
+
+  if (!parsed && typeof storedReplies !== 'boolean' && typeof storedSelf !== 'boolean') return null;
+
+  const settings = parsed ?? DefaultHighlightUsersSettings;
+  const highlightReplies = typeof storedReplies === 'boolean' ? storedReplies : settings.highlightReplies;
+  const highlightSelf = typeof storedSelf === 'boolean' ? storedSelf : settings.highlightSelf;
+
+  if (typeof storedReplies !== 'boolean' && parsed) void setModuleSetting(HighlightRepliesSettingId, highlightReplies);
+  if (typeof storedSelf !== 'boolean' && parsed) void setModuleSetting(HighlightSelfSettingId, highlightSelf);
+
+  return { ...settings, highlightReplies, highlightSelf };
 }
 
 export async function saveHighlightUsersSettings(settings: HighlightUsersSettings): Promise<void> {
-  await setModuleSetting(HighlightUsersSettingId, JSON.stringify({ version: 3, ...settings }));
+  await setModuleSetting(HighlightUsersSettingId, JSON.stringify({ version: 5, ...settings }));
 }
 
 export async function hasHighlightUsersSettings(): Promise<boolean> {
-  return (await getHighlightUsersSettings()) !== null;
+  return parseHighlightUsersSettings(await getModuleSetting(HighlightUsersSettingId)) !== null;
 }
 
 export function subscribeHighlightUsersSettings(listener: () => void): () => void {
-  return subscribeModuleSetting(HighlightUsersSettingId, listener);
+  const unsubscribers = [
+    subscribeModuleSetting(HighlightUsersSettingId, listener),
+    subscribeModuleSetting(HighlightRepliesSettingId, listener),
+    subscribeModuleSetting(HighlightSelfSettingId, listener),
+  ];
+  return (): void => unsubscribers.forEach((unsubscribe) => unsubscribe());
 }
 
 function mentionsUsername(content: string, username: string): boolean {
@@ -102,6 +127,9 @@ export function getMessageHighlight(
   if (!settings) return null;
 
   const currentUser = normalizeHighlightUsername(currentUsername ?? '');
+  const sender = normalizeHighlightUsername(message.sender.username);
+  if (currentUser && sender === currentUser && !settings.highlightSelf) return null;
+
   if (settings.highlightReplies && currentUser) {
     if (normalizeHighlightUsername(message.reply?.username ?? '') === currentUser) {
       return { color: settings.replyColor ?? normalizeZenXAccentColor(zenxAccentColor), label: 'Replying To You' };
@@ -111,27 +139,6 @@ export function getMessageHighlight(
     }
   }
 
-  const sender = normalizeHighlightUsername(message.sender.username);
   const highlightedUser = settings.users.find((user) => user.username === sender);
   return highlightedUser ? { color: highlightedUser.color, label: 'Highlighted User' } : null;
-}
-
-export function playHighlightSound(): void {
-  try {
-    const context = new AudioContext();
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    const now = context.currentTime;
-
-    oscillator.frequency.setValueAtTime(660, now);
-    gain.gain.setValueAtTime(0.04, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-    oscillator.connect(gain);
-    gain.connect(context.destination);
-    oscillator.start(now);
-    oscillator.stop(now + 0.12);
-    oscillator.addEventListener('ended', () => void context.close(), { once: true });
-  } catch {
-    // Audio alerts must never interrupt live chat delivery.
-  }
 }

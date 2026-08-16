@@ -2,7 +2,6 @@ zenx-container {
   .zenx-chat-message-container {
     position: relative;
     width: 100%;
-    border-left: 2px solid transparent;
     line-height: 1.5;
     contain: layout style;
     overflow-wrap: anywhere;
@@ -66,12 +65,9 @@ zenx-container {
   }
 
   .zenx-chat-message-container.user-highlight {
-    border-color: var(--zenx-highlight-color);
-
     .zenx-chat-message-background {
       position: relative;
       background: color-mix(in srgb, var(--zenx-highlight-color) 20%, transparent);
-      box-shadow: inset -2px 0 var(--zenx-highlight-color);
 
       &:hover,
       &:focus-within {
@@ -81,12 +77,9 @@ zenx-container {
   }
 
   .zenx-chat-message-container.keyword-match {
-    border-color: #dea91e;
-
     .zenx-chat-message-background {
       position: relative;
       background: rgb(222 170 30 / 12%);
-      box-shadow: inset -2px 0 #dea91e;
 
       &:hover,
       &:focus-within {
@@ -100,7 +93,6 @@ zenx-container {
     box-sizing: border-box;
     padding: 5px 12px;
     color: var(--ZenX-text-color-normal);
-    border-left: 2px solid transparent;
     overflow: visible;
 
     &.user-highlight {
