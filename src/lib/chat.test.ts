@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { Subscription } from '~/app/chat/events/Subscription';
 import { createChatterMap, getChannelSlug, tokenizeChatMessage } from '~/common/chat';
 import { getChatStatus } from '~/common/chatStatus';
 import { getAvatarKey, getDefaultAvatarIndex } from '~/common/avatars';
@@ -1068,6 +1071,26 @@ test('normalizes subscription events', () => {
   });
   assert.equal(parseChatEvent('App\\Events\\ChannelSubscriptionEvent', { username: 'Apex' }), null);
   assert.equal(parseChatEvent('App\\Events\\ChatMessageSentEvent', { user: { username: 'Apex' } }), null);
+});
+
+test('uses native subscription wording for first-time and returning subscribers', () => {
+  const firstSubscription = renderToStaticMarkup(
+    createElement(Subscription, {
+      event: { kind: 'sub', id: 'sub-first', username: 'Apex', months: 1 },
+    }),
+  );
+  const returningSubscription = renderToStaticMarkup(
+    createElement(Subscription, {
+      event: { kind: 'sub', id: 'sub-returning', username: 'Apex', months: 12 },
+    }),
+  );
+
+  assert.match(firstSubscription, /Subscribed\./u);
+  assert.match(firstSubscription, /first time subscribing to this community/u);
+  assert.doesNotMatch(firstSubscription, /for.*month/u);
+  assert.match(returningSubscription, /Subscribed\./u);
+  assert.match(returningSubscription, /12<\/span> months subscribing to this community/u);
+  assert.doesNotMatch(returningSubscription, /first time|subscribed for/u);
 });
 
 test('normalizes renewal celebrations separately from subscription events', () => {
