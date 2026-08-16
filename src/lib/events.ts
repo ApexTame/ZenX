@@ -2,11 +2,6 @@ import type { KickChatSender } from '~/types/chat';
 import type { ChatEvent } from '~/types/events';
 import { asRecord } from '~/common/objects';
 
-function unwrap(value: unknown): Record<string, unknown> | null {
-  const record = asRecord(value);
-  return asRecord(record?.data) ?? record;
-}
-
 function getString(record: Record<string, unknown>, key: string): string {
   const value = record[key];
   return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
@@ -34,6 +29,12 @@ function getRecord(value: unknown): Record<string, unknown> | null {
   } catch {
     return null;
   }
+}
+
+function unwrap(value: unknown): Record<string, unknown> | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  return getRecord(record.data) ?? record;
 }
 
 function getUsernames(value: unknown): string[] {
@@ -185,17 +186,26 @@ function parseUnban(record: Record<string, unknown>): ChatEvent | null {
 }
 
 function parseKicksGift(record: Record<string, unknown>): ChatEvent | null {
-  const username = getUsername(record.sender) || getUsername(record.gifter);
-  if (!username) return null;
-
+  const sender = getNestedRecord(record, 'sender');
   const gift = getNestedRecord(record, 'gift');
+  const username = sender ? getString(sender, 'username') : '';
+  const giftId = gift ? getString(gift, 'gift_id') : '';
+  const giftName = gift ? getString(gift, 'name') : '';
+  const giftType = gift ? getString(gift, 'type') : '';
+  const tier = gift ? getString(gift, 'tier') : '';
+  if (!sender || !gift || !username || !giftId || !giftName || !giftType || !tier) return null;
+
   return {
     kind: 'kicks',
     id: getEventId('kicks', record, username),
     username,
-    giftName: (gift ? getString(gift, 'name') : '') || 'KICKs',
-    amount: (gift ? getNumber(gift, 'amount') : 0) || getNumber(record, 'amount'),
+    giftName,
+    amount: getNumber(gift, 'amount'),
     message: getString(record, 'message'),
+    giftId,
+    giftType,
+    tier,
+    pinnedTimeSeconds: getNumber(gift, 'pinned_time'),
   };
 }
 

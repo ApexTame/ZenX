@@ -20,7 +20,18 @@ export type ChatEvent =
   | { kind: 'unban'; id: string; username: string; moderator: string }
   | { kind: 'timeout'; id: string; username: string; moderator: string; duration: number }
   | { kind: 'untimeout'; id: string; username: string; moderator: string }
-  | { kind: 'kicks'; id: string; username: string; giftName: string; amount: number; message: string }
+  | {
+      kind: 'kicks';
+      id: string;
+      username: string;
+      giftName: string;
+      amount: number;
+      message: string;
+      giftId: string;
+      giftType: string;
+      tier: string;
+      pinnedTimeSeconds: number;
+    }
   | { kind: 'reward'; id: string; username: string; title: string; input: string; color: string };
 
 export type ChatFeedItem =

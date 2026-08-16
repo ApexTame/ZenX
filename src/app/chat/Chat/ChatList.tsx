@@ -34,7 +34,7 @@ function renderEvent(event: ChatEvent, emotes: EmoteMap): React.JSX.Element {
   if (event.kind === 'celebration') return <CelebrationEvent event={event} emotes={emotes} />;
   if (event.kind === 'gift') return <GiftedSubscriptions event={event} />;
   if (event.kind === 'raid') return <RaidEvent event={event} />;
-  if (event.kind === 'kicks') return <KicksEvent event={event} />;
+  if (event.kind === 'kicks') return <KicksEvent event={event} emotes={emotes} />;
   if (event.kind === 'reward') return <RewardEvent event={event} />;
   return <ModerationEvent event={event} />;
 }

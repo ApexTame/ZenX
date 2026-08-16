@@ -1114,19 +1114,40 @@ test('normalizes moderation event actors and untimeout state', () => {
 
 test('normalizes KICKs, rewards, and nested raid events', () => {
   assert.deepEqual(
-    parseChatEvent('kicks.gifted', {
-      gift_transaction_id: 'gift-one',
-      sender: { username: 'Apex' },
-      gift: { name: 'KICKs', amount: 250 },
-      message: 'Great stream',
+    parseChatEvent('KicksGifted', {
+      event: 'KicksGifted',
+      data: JSON.stringify({
+        gift_transaction_id: 'gift-one',
+        message: 'Great stream',
+        sender: {
+          id: 100,
+          username: 'Apex',
+          username_color: '#72ACED',
+          profile_picture: 'https://files.kick.com/images/user/apex.webp',
+        },
+        gift: {
+          gift_id: 'full_send',
+          name: 'Full Send',
+          amount: 250,
+          type: 'BASIC',
+          tier: 'BASIC',
+          character_limit: 0,
+          pinned_time: 0,
+        },
+        created_at: '2026-04-10T15:33:23.726534509Z',
+      }),
     }),
     {
       kind: 'kicks',
       id: 'kicks-gift-one',
       username: 'Apex',
-      giftName: 'KICKs',
+      giftName: 'Full Send',
       amount: 250,
       message: 'Great stream',
+      giftId: 'full_send',
+      giftType: 'BASIC',
+      tier: 'BASIC',
+      pinnedTimeSeconds: 0,
     },
   );
 
@@ -1137,6 +1158,33 @@ test('normalizes KICKs, rewards, and nested raid events', () => {
       reward_background_color: '#53fc18',
     })?.kind,
     'reward',
+  );
+  assert.deepEqual(
+    parseChatEvent('KicksGifted', {
+      gift_transaction_id: 'gift-flex',
+      sender: { username: 'Apex' },
+      gift: {
+        gift_id: 'flex',
+        name: 'Flex',
+        amount: 10000,
+        type: 'HIGH',
+        tier: 'gold',
+        pinned_time: 600,
+      },
+      message: 'Welcome to the jungle!',
+    }),
+    {
+      kind: 'kicks',
+      id: 'kicks-gift-flex',
+      username: 'Apex',
+      giftName: 'Flex',
+      amount: 10000,
+      message: 'Welcome to the jungle!',
+      giftId: 'flex',
+      giftType: 'HIGH',
+      tier: 'gold',
+      pinnedTimeSeconds: 600,
+    },
   );
   assert.deepEqual(
     parseChatEvent('StreamHostEvent', {
