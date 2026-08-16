@@ -50,6 +50,8 @@ import {
   formatModerationEvent,
   getPendingChatCount,
   getVisibleChatItems,
+  preservePausedChatItems,
+  retainChatItems,
 } from '~/common/messages';
 import { addReplyMetadata } from '~/common/replies';
 import { getScrollbarThumb } from '~/common/customScrollbar';
@@ -1220,6 +1222,38 @@ test('keeps new chat items pending while the feed is paused', () => {
 
   assert.equal(visibleItems.length, 1);
   assert.equal(getPendingChatCount(items, visibleItems), 1);
+});
+
+test('preserves a paused chat window when the history limit trims its items', () => {
+  const pausedItems = createChatFeed([
+    parseLiveChatMessage('ChatMessageEvent', createMessage('paused-one', 'One'))!,
+    parseLiveChatMessage('ChatMessageEvent', createMessage('paused-two', 'Two'))!,
+  ]);
+  const retainedItems = createChatFeed([
+    parseLiveChatMessage('ChatMessageEvent', createMessage('new-one', 'New one'))!,
+    parseLiveChatMessage('ChatMessageEvent', createMessage('new-two', 'New two'))!,
+  ]);
+  const scrollItems = preservePausedChatItems(retainedItems, pausedItems);
+  const visibleItems = getVisibleChatItems(scrollItems, pausedItems);
+
+  assert.deepEqual(
+    visibleItems.map((item) => item.id),
+    ['paused-one', 'paused-two'],
+  );
+  assert.equal(getPendingChatCount(scrollItems, visibleItems), 2);
+});
+
+test('keeps accepting new chat items while the display limit rolls the oldest out', () => {
+  const items = createChatFeed([
+    parseLiveChatMessage('ChatMessageEvent', createMessage('first', 'First'))!,
+    parseLiveChatMessage('ChatMessageEvent', createMessage('second', 'Second'))!,
+    parseLiveChatMessage('ChatMessageEvent', createMessage('third', 'Third'))!,
+  ]);
+
+  assert.deepEqual(
+    retainChatItems(items, 2).map((item) => item.id),
+    ['second', 'third'],
+  );
 });
 
 test('reveals prepended VOD messages without releasing pending new messages', () => {

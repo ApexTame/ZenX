@@ -3,6 +3,15 @@ import type { TimestampFormat } from '~/store/timestamps';
 
 type ModerationEventValue = Extract<ChatEvent, { kind: 'ban' | 'unban' | 'timeout' | 'untimeout' }>;
 
+function getChatItemKey(item: ChatFeedItem): string {
+  return `${item.kind}-${item.id}`;
+}
+
+export function retainChatItems(items: ChatFeedItem[], limit: number): ChatFeedItem[] {
+  const safeLimit = Math.max(1, Math.floor(limit));
+  return items.length <= safeLimit ? items : items.slice(-safeLimit);
+}
+
 export function isChatAtBottom(scroller: HTMLElement, threshold = 32): boolean {
   const remaining = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
   return remaining <= threshold;
@@ -14,17 +23,24 @@ export function getVisibleChatItems(items: ChatFeedItem[], pausedItems: ChatFeed
   const lastPausedItem = pausedItems.at(-1);
   if (!lastPausedItem) return [];
 
-  const lastPausedKey = `${lastPausedItem.kind}-${lastPausedItem.id}`;
-  const lastPausedIndex = items.findIndex((item) => `${item.kind}-${item.id}` === lastPausedKey);
+  const lastPausedKey = getChatItemKey(lastPausedItem);
+  const lastPausedIndex = items.findIndex((item) => getChatItemKey(item) === lastPausedKey);
   if (lastPausedIndex >= 0) return items.slice(0, lastPausedIndex + 1);
 
-  const currentIds = new Set(items.map((item) => `${item.kind}-${item.id}`));
-  return pausedItems.filter((item) => currentIds.has(`${item.kind}-${item.id}`));
+  return pausedItems;
+}
+
+export function preservePausedChatItems(items: ChatFeedItem[], pausedItems: ChatFeedItem[] | null): ChatFeedItem[] {
+  if (!pausedItems) return items;
+
+  const currentKeys = new Set(items.map(getChatItemKey));
+  const preservedItems = pausedItems.filter((item) => !currentKeys.has(getChatItemKey(item)));
+  return [...preservedItems, ...items];
 }
 
 export function getPendingChatCount(items: ChatFeedItem[], visibleItems: ChatFeedItem[]): number {
-  const visibleIds = new Set(visibleItems.map((item) => `${item.kind}-${item.id}`));
-  return items.filter((item) => !visibleIds.has(`${item.kind}-${item.id}`)).length;
+  const visibleIds = new Set(visibleItems.map(getChatItemKey));
+  return items.filter((item) => !visibleIds.has(getChatItemKey(item))).length;
 }
 
 export function formatModerationDuration(seconds: number): string {

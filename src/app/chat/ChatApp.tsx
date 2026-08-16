@@ -16,6 +16,7 @@ import type { MentionClickHandler } from '~/types/chat';
 import type { UserCardMessage, UserCardRequest } from '~/types/userCard';
 import { getChannelUser } from '~/lib/userCard';
 import { createChatterMap } from '~/common/chat';
+import { retainChatItems } from '~/common/messages';
 
 interface ChatAppProps {
   route: KickRoute;
@@ -26,8 +27,8 @@ export function ChatApp({ route }: ChatAppProps): React.JSX.Element {
   const { state, moderation, settings, loadPreviousReplayMessages } = useChatSession(route);
   const scrollbar = useRef<HTMLDivElement>(null);
   const scrollbarThumb = useRef<HTMLDivElement>(null);
-  const retainedItems = useMemo(
-    () => state.items.slice(-settings.performance.historyLimit),
+  const rollingItems = useMemo(
+    () => retainChatItems(state.items, settings.performance.historyLimit),
     [settings.performance.historyLimit, state.items],
   );
   const chatters = useMemo(() => createChatterMap(state.items), [state.items]);
@@ -39,7 +40,7 @@ export function ChatApp({ route }: ChatAppProps): React.JSX.Element {
     resume,
     scroller,
   } = useChatScroll(
-    retainedItems,
+    rollingItems,
     state.replaySource ? loadPreviousReplayMessages : undefined,
     settings.performance.catchUpDuration,
   );

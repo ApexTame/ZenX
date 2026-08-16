@@ -1,5 +1,6 @@
 # August 15, 2026
 
+- Fix: chat Paused that caused chat disappearing.
 - Fix: Reuse the legacy KICK event class names while keeping the new gift card layout.
 - Fix: Show the sender username on KICK gift cards instead of the generic KICK label.
 - Fix: Normalize KICK gift cards from the actual KicksGifted payload and remove unsupported gift metadata.

@@ -1,6 +1,6 @@
 import type { UIEvent } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { getPendingChatCount, getVisibleChatItems, isChatAtBottom } from '~/common/messages';
+import { getPendingChatCount, getVisibleChatItems, isChatAtBottom, preservePausedChatItems } from '~/common/messages';
 import type { ChatFeedItem } from '~/types/events';
 
 interface ChatScrollState {
@@ -23,8 +23,9 @@ export function useChatScroll(
   const loadingPrevious = useRef(false);
   const prependScrollHeight = useRef<number | null>(null);
   const [pausedItems, setPausedItems] = useState<ChatFeedItem[] | null>(null);
-  const visibleItems = useMemo(() => getVisibleChatItems(items, pausedItems), [items, pausedItems]);
-  const pendingCount = useMemo(() => getPendingChatCount(items, visibleItems), [items, visibleItems]);
+  const scrollItems = useMemo(() => preservePausedChatItems(items, pausedItems), [items, pausedItems]);
+  const visibleItems = useMemo(() => getVisibleChatItems(scrollItems, pausedItems), [pausedItems, scrollItems]);
+  const pendingCount = useMemo(() => getPendingChatCount(scrollItems, visibleItems), [scrollItems, visibleItems]);
 
   const scrollToBottom = useCallback((duration: number): void => {
     const element = scroller.current;
