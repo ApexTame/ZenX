@@ -12,5 +12,4 @@ export const Module = DefineModule('EDITOR', {
   editor: HighlightUsersEditor,
   hasData: hasHighlightUsersSettings,
   subscribe: subscribeHighlightUsersSettings,
-  order: 31,
 });

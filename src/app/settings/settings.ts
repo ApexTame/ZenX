@@ -81,9 +81,7 @@ function createSubcategories(
   modules: Record<string, ModuleDefinition>,
 ): SettingsSubcategory[] {
   const subcategories = new Map<string, SettingsSubcategory>();
-  const categoryModules = Object.entries(modules)
-    .filter(([, module]) => module.category[0] === categoryId)
-    .sort(([, first], [, second]) => (first.order ?? 0) - (second.order ?? 0));
+  const categoryModules = Object.entries(modules).filter(([, module]) => module.category[0] === categoryId);
 
   for (const [moduleId, module] of categoryModules) {
     const name = module.category[1];

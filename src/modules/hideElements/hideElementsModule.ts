@@ -8,7 +8,6 @@ export const Modules = {
     label: 'Hide Search Bar',
     description: 'Hide the search bar in the top navigation.',
     defaultValue: false,
-    order: -80,
     effect: (): (() => void) => hideElement('nav form'),
   }),
   'hide-left-sidebar': DefineModule('TOGGLE', {
@@ -16,7 +15,6 @@ export const Modules = {
     label: 'Hide Left Sidebar',
     description: 'Hide the followed and recommended channels sidebar.',
     defaultValue: false,
-    order: -100,
     effect: (): (() => void) => hideElement('#sidebar-wrapper'),
   }),
   'hide-recommended-channels': DefineModule('TOGGLE', {
@@ -24,7 +22,6 @@ export const Modules = {
     label: 'Hide Recommended Channels',
     description: 'Hide recommended channels without hiding followed channels.',
     defaultValue: false,
-    order: -80,
     effect: (): (() => void) =>
       hideElement('#sidebar-wrapper section:has([data-testid^="sidebar-recommended-channel"])'),
   }),
@@ -33,7 +30,6 @@ export const Modules = {
     label: 'Hide Featured Stream',
     description: 'Hide the featured stream carousel on the home page.',
     defaultValue: false,
-    order: -80,
     effect: (): (() => void) => hideElement('[data-testid="carousel"]'),
   }),
   'hide-top-categories': DefineModule('TOGGLE', {
@@ -41,7 +37,6 @@ export const Modules = {
     label: 'Hide Top Categories',
     description: 'Hide the top live categories row on the home page.',
     defaultValue: false,
-    order: -80,
     effect: (): (() => void) => hideElement('[data-testid="top-live-categories"]'),
   }),
   'hide-floating-player': DefineModule('TOGGLE', {
@@ -49,7 +44,6 @@ export const Modules = {
     label: 'Hide Floating Player',
     description: 'Hide the floating video player shown while browsing Kick.',
     defaultValue: false,
-    order: -100,
     effect: (): (() => void) => hideElement('#injected-embedded-channel-player'),
   }),
   'hide-chat-panel': DefineModule('TOGGLE', {
@@ -57,7 +51,6 @@ export const Modules = {
     label: 'Hide Chat Panel',
     description: 'Hide the chat panel beside streams and videos.',
     defaultValue: false,
-    order: -100,
     effect: (): (() => void) => hideElement('aside:has(#chatroom-messages)'),
   }),
   'hide-chat-input': DefineModule('TOGGLE', {
@@ -65,7 +58,6 @@ export const Modules = {
     label: 'Hide Chat Input',
     description: 'Hide the chat input box',
     defaultValue: false,
-    order: -60,
     effect: (): (() => void) => hideElement('#chat-input-wrapper'),
   }),
   'hide-chat-Button': DefineModule('TOGGLE', {
@@ -73,7 +65,6 @@ export const Modules = {
     label: 'Hide Chat Button',
     description: 'Hide the chat Send Button',
     defaultValue: false,
-    order: -60,
     effect: (): (() => void) => hideElement('#send-message-button'),
   }),
   'hide-channel-points': DefineModule('TOGGLE', {
@@ -81,7 +72,6 @@ export const Modules = {
     label: 'Hide Channel Points',
     description: 'Hide the Channels Points under the input',
     defaultValue: false,
-    order: -60,
     effect: (): (() => void) => hideElement('[data-testid="channel-points-button"]'),
   }),
   'hide-kicks-button': DefineModule('TOGGLE', {
@@ -89,7 +79,6 @@ export const Modules = {
     label: 'Hide Kicks Button',
     description: 'Hide the Kicks Button on the Top nav',
     defaultValue: false,
-    order: -80,
     effect: (): (() => void) => hideElement('[data-testid="kicks-top-nav"]'),
   }),
   'hide-gift-shop': DefineModule('TOGGLE', {
@@ -97,7 +86,6 @@ export const Modules = {
     label: 'Hide Kicks gift shop',
     description: 'Hide the Kicks gift shop under the input box',
     defaultValue: false,
-    order: -60,
     effect: (): (() => void) => hideElement('[data-testid="gift-shop-button"]'),
   }),
 };

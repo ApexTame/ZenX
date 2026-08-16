@@ -135,9 +135,9 @@ test('places moderation modules under the Chat moderation subcategory', (): void
   assert.equal(chat?.subcategories[0]?.modules[0]?.id, 'moderation-events');
   assert.equal(chat?.subcategories[0]?.modules[1]?.id, 'drag-to-moderate');
   assert.equal(chat?.subcategories[0]?.modules[2]?.id, 'mod-logger');
-  assert.equal(chat?.subcategories[0]?.modules[3]?.id, 'inline-auto-mod');
-  assert.equal(chat?.subcategories[0]?.modules[4]?.id, 'keyword-moderation-rules');
-  assert.equal(chat?.subcategories[0]?.modules[5]?.id, 'action-command');
+  assert.equal(chat?.subcategories[0]?.modules[3]?.id, 'keyword-moderation-rules');
+  assert.equal(chat?.subcategories[0]?.modules[4]?.id, 'action-command');
+  assert.equal(chat?.subcategories[0]?.modules[5]?.id, 'inline-auto-mod');
   assert.equal(DragToModerate.label, 'Drag to Moderate');
   assert.equal(ModerationLogger.label, 'Moderation Logger');
   assert.equal(KickModules['moderation-events']?.defaultValue, false);
@@ -165,7 +165,7 @@ test('places Highlight Users under the Chat User subcategory', (): void => {
   assert.equal(chat?.subcategories[0]?.name, 'User');
   assert.deepEqual(
     chat?.subcategories[0]?.modules.map((module) => module.id),
-    ['highlight-users', 'highlight-yourself', 'highlight-replies'],
+    ['highlight-users', 'highlight-replies', 'highlight-yourself'],
   );
   assert.equal(HighlightYourself.defaultValue, false);
   assert.equal(HighlightYourself.label, 'Highlight Yourself');
@@ -757,7 +757,7 @@ test('groups hidden element modules into focused General subcategories', (): voi
   const general = createSettingsCategories(HiddenElementModules).find((category) => category.id === Categorys.General);
   assert.deepEqual(
     general?.subcategories.map((subcategory) => subcategory.name),
-    ['Layout', 'Browsing', 'Chat Controls'],
+    ['Browsing', 'Layout', 'Chat Controls'],
   );
 });
 

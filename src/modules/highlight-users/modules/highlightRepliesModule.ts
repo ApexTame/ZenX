@@ -8,5 +8,4 @@ export const Module = DefineModule('TOGGLE', {
   label: 'Replies and mentions',
   description: 'Highlight messages that reply to you or mention your username',
   defaultValue: true,
-  order: 33,
 });

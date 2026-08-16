@@ -8,5 +8,4 @@ export const Module = DefineModule('TOGGLE', {
   label: 'Highlight Yourself',
   description: 'Highlight your own messages',
   defaultValue: false,
-  order: 32,
 });

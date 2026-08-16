@@ -12,5 +12,4 @@ export const Module = DefineModule('EDITOR', {
   editor: KeywordRulesEditor,
   hasData: hasKeywordRules,
   subscribe: subscribeKeywordRules,
-  order: 30,
 });

@@ -10,7 +10,6 @@ export const Module = DefineModule('TOGGLE', {
   description:
     'Enables a /action command that allows you to perform a actions in chat across multiple users this is dangerous if you dont know what you are doing',
   defaultValue: false,
-  order: 40,
   effect: (): (() => void) => {
     setChatFeature('actionCommand', true);
     return (): void => setChatFeature('actionCommand', false);

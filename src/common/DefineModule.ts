@@ -27,7 +27,6 @@ interface ModuleConfig<Value extends ModuleValue> {
   description: string;
   defaultValue: Value;
   disabledIf?: ModuleDisabledCondition;
-  order?: number;
 }
 
 interface ToggleModule extends ModuleConfig<boolean> {
@@ -66,7 +65,6 @@ interface EditorModule {
   editor: ComponentType<ModuleEditorProps>;
   hasData: () => Promise<boolean>;
   subscribe: (listener: () => void) => ModuleCleanup;
-  order?: number;
 }
 
 type ToggleConfig = Omit<ToggleModule, 'control'>;
