@@ -61,8 +61,14 @@ export function ChatMessage({
     moderation.access.canModerate,
   );
   const moderationLabel = getModerationLabel(moderationState);
-  const messageClassName = moderationState ? `zenx-user-message deleted ${moderationState}` : 'zenx-user-message';
   const highlight = getMessageHighlight(message, highlightSettings, currentUsername, zenxAccentColor);
+  const messageClassName = [
+    'zenx-user-message',
+    highlight ? 'user-highlight' : '',
+    moderationState ? `deleted ${moderationState}` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
   const containerClassName = [
     'zenx-chat-message-container',
     highlight ? 'user-highlight' : '',
@@ -79,7 +85,7 @@ export function ChatMessage({
 
   const messageContent = (
     <div className="zenx-chat-message-background" tabIndex={0}>
-      {message.keywordMatch && <span className="zenx-chat-keyword-label">Phrase matched</span>}
+      {message.keywordMatch && <span className="zenx-chat-keyword-label">Phrase Matched</span>}
       {!message.keywordMatch && highlight && <span className="zenx-chat-highlight-label">{highlight.label}</span>}
       <span className={messageClassName}>
         {message.reply && (

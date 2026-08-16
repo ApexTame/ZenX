@@ -13,5 +13,5 @@ export interface HighlightUsersSettings {
 
 export interface MessageHighlight {
   color: string;
-  label: 'Highlighted user' | 'Mentioned you' | 'Replying to you';
+  label: 'Highlighted User' | 'Mentioned You' | 'Replying To You';
 }

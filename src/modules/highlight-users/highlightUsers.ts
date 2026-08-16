@@ -104,16 +104,16 @@ export function getMessageHighlight(
   const currentUser = normalizeHighlightUsername(currentUsername ?? '');
   if (settings.highlightReplies && currentUser) {
     if (normalizeHighlightUsername(message.reply?.username ?? '') === currentUser) {
-      return { color: settings.replyColor ?? normalizeZenXAccentColor(zenxAccentColor), label: 'Replying to you' };
+      return { color: settings.replyColor ?? normalizeZenXAccentColor(zenxAccentColor), label: 'Replying To You' };
     }
     if (mentionsUsername(message.content, currentUser)) {
-      return { color: settings.mentionColor, label: 'Mentioned you' };
+      return { color: settings.mentionColor, label: 'Mentioned You' };
     }
   }
 
   const sender = normalizeHighlightUsername(message.sender.username);
   const highlightedUser = settings.users.find((user) => user.username === sender);
-  return highlightedUser ? { color: highlightedUser.color, label: 'Highlighted user' } : null;
+  return highlightedUser ? { color: highlightedUser.color, label: 'Highlighted User' } : null;
 }
 
 export function playHighlightSound(): void {

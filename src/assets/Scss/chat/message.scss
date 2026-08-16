@@ -38,13 +38,12 @@ zenx-container {
     font-weight: 700;
     line-height: 1.2;
     text-overflow: ellipsis;
-    text-transform: uppercase;
     white-space: nowrap;
   }
 
   .zenx-chat-highlight-label {
     position: absolute;
-    top: 3px;
+    top: 1px;
     right: 8px;
     z-index: 1;
     max-width: 45%;
@@ -54,7 +53,6 @@ zenx-container {
     font-weight: 700;
     line-height: 1.2;
     text-overflow: ellipsis;
-    text-transform: uppercase;
     white-space: nowrap;
   }
 
@@ -104,6 +102,10 @@ zenx-container {
     color: var(--ZenX-text-color-normal);
     border-left: 2px solid transparent;
     overflow: visible;
+
+    &.user-highlight {
+      padding: 0.5rem;
+    }
 
     &.deleted {
       .zenx-chat-message-body {

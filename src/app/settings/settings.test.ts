@@ -194,11 +194,11 @@ test('matches highlighted users, replies, and username mentions', (): void => {
   ]);
   assert.deepEqual(getMessageHighlight(message, settings, null), {
     color: '#ff3131',
-    label: 'Highlighted user',
+    label: 'Highlighted User',
   });
   assert.deepEqual(getMessageHighlight(message, settings, 'Apex_Tame'), {
     color: '#00ff00',
-    label: 'Mentioned you',
+    label: 'Mentioned You',
   });
   assert.deepEqual(
     getMessageHighlight(
@@ -206,7 +206,7 @@ test('matches highlighted users, replies, and username mentions', (): void => {
       settings,
       'apex_tame',
     ),
-    { color: '#0000ff', label: 'Replying to you' },
+    { color: '#0000ff', label: 'Replying To You' },
   );
 });
 
