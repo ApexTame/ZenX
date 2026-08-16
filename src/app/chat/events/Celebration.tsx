@@ -19,7 +19,7 @@ export function CelebrationEvent({ event, emotes }: CelebrationEventProps): Reac
         <div className="celebration-content">
           <span className="celebration-username">{event.username}</span>
           <span className="celebration-message">
-            Celebrated <span className="bold">{event.months}</span> months as a subscriber.
+            Celebrated <span className="bold">{event.months}</span> months in this community.
           </span>
         </div>
       </div>
