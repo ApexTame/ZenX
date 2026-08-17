@@ -42,10 +42,10 @@ export function GiftedSubscriptions({ event }: GiftedSubscriptionsProps): React.
               is gifting <span className="bold">{event.count}</span> Subscriptions.
             </span>
             {firstGift ? (
-              <span className="sub-message">it's their first time gifting in this channel.</span>
+              <span className="sub-message">it's their first time gifting in this community.</span>
             ) : (
               <span className="sub-message">
-                They've gifted a total of <span className="bold">{event.total}</span> subscriptions in this channel.
+                They've gifted a total of <span className="bold">{event.total}</span> subscriptions in this community.
               </span>
             )}
           </div>
