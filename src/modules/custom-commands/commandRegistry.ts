@@ -16,9 +16,3 @@ export function filterCustomCommands(value: string, canModerate: boolean): Custo
   const query = value.trimStart().slice(1).split(/\s/u, 1)[0]?.toLocaleLowerCase() ?? '';
   return CustomCommands.filter((command) => (!command.moderatorOnly || canModerate) && command.name.startsWith(query));
 }
-
-export function getCustomCommandCompletion(value: string, canModerate: boolean): CustomCommand | null {
-  const commandText = value.trimStart();
-  if (!/^\/\S*$/u.test(commandText)) return null;
-  return filterCustomCommands(commandText, canModerate)[0] ?? null;
-}

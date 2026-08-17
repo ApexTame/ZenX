@@ -65,7 +65,7 @@ export function getActionMessages(items: ChatFeedItem[], phrase: string): ChatMe
 
 export const ActionCommand: CustomCommand = {
   name: 'action',
-  usage: 'action <delete | timeout [duration] | ban> <string>',
+  usage: 'action <action> <string>',
   description: 'Allows you to perform a bulk mod action across multiple users in chat with the given string.',
   moderatorOnly: true,
   execute: (argumentsText, { items, moderation }): void => {

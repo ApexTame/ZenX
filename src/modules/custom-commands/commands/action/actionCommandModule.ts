@@ -7,8 +7,7 @@ export const ModuleId = 'action-command';
 export const Module = DefineModule('TOGGLE', {
   category: [Categorys.Chat, 'Moderation'],
   label: 'Action Command',
-  description:
-    'Enables a /action command that allows you to perform a actions in chat across multiple users this is dangerous if you dont know what you are doing',
+  description: 'Allows you to use a /action command to perform a actions in chat to mutitple users at once',
   defaultValue: false,
   effect: (): (() => void) => {
     setChatFeature('actionCommand', true);

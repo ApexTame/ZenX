@@ -83,11 +83,8 @@ import {
   parseActionTimeout,
 } from '~/modules/custom-commands/commands/action/actionCommand';
 import { parseNativeUserCommand } from '~/composables/chat/useNativeUserCommand';
-import {
-  filterCustomCommands,
-  findCustomCommand,
-  getCustomCommandCompletion,
-} from '~/modules/custom-commands/commandRegistry';
+import { filterCustomCommands, findCustomCommand } from '~/modules/custom-commands/commandRegistry';
+import { replaceCommandToken } from '~/modules/custom-commands/commandEditor';
 import type { KickChatMessageResponse } from '~/types/chat';
 import type { ChatEmote } from '~/types/emotes';
 import type { UserCardMessage, UserCardProfile } from '~/types/userCard';
@@ -632,8 +629,9 @@ test('registers moderator-only ZenX commands', () => {
     filterCustomCommands('/ac', true).map((command) => command.name),
     ['action'],
   );
-  assert.equal(getCustomCommandCompletion('/acti', true)?.name, 'action');
-  assert.equal(getCustomCommandCompletion('/action ban', true), null);
+  assert.equal(replaceCommandToken('/act', 'action'), '/action ');
+  assert.equal(replaceCommandToken('/act hello', 'action'), '/action hello');
+  assert.equal(replaceCommandToken('/action ', 'action'), '/action ');
   assert.equal(findCustomCommand('/user @Apex'), null);
   assert.deepEqual(filterCustomCommands('/us', true), []);
   assert.equal(parseNativeUserCommand('/user @Apex'), 'Apex');
