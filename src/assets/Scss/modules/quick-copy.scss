@@ -8,16 +8,11 @@ body.zenx-quick-copy-enabled {
 
 body.zenx-quick-copy-emote-only {
   zenx-container {
-    .zenx-chat-message-body {
+    .zenx-chat-message-body .zenx-chat-emote {
+      cursor: pointer;
+    }
+    .zenx-chat-text {
       cursor: text;
-
-      .zenx-chat-text {
-        cursor: text;
-      }
-
-      .zenx-chat-emote {
-        cursor: pointer;
-      }
     }
   }
 }

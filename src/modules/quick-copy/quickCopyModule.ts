@@ -7,7 +7,7 @@ export const ModuleId = 'quick-copy';
 export const Module = DefineModule('SELECT', {
   category: [Categorys.Chat, 'Chat'],
   label: 'Quick Copy',
-  description: 'Choose whether clicking chat text or emotes inserts them into the chat input.',
+  description: 'quickly insert emotes and text into the chat input with a single click',
   options: [
     { label: 'Disable', value: 'disabled' },
     { label: 'Emote only', value: 'emote-only' },
