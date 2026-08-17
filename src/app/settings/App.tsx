@@ -155,7 +155,7 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
   return (
     <div className={`zenx-settings-layer${closing ? ' closing' : ''}`}>
       <Draggable
-        className="zenx-settings-window"
+        className="zenx-settings-menu"
         initialPosition={initialPosition}
         outsideSelector="#zenx-settings-button-root, .zenx-settings-popover"
         onClose={closeAnimated}

@@ -1,29 +1,37 @@
-# August 16, 2026
+# Release
 
-- Added: Choose a built-in or custom sound for highlighted messages.
-- Changed: Highlighted and phrase-matched messages no longer show colored borders.
-- Changed: Highlight controls are now separate options under Chat > User.
-- Changed: Sound selection now uses an inline selector that unlocks custom audio controls when enabled.
-- Changed: Custom highlight sounds now use a side-by-side file control without a preview action.
-- Changed: Removed highlight sound settings and added an opt-in Highlight Yourself setting.
+ZenX is still in active development. This entry describes what is included in the current released build.
 
-# August 15, 2026
+## Completely Rebuilt Chat
 
-- Fix: performance issue caused by Vod Chat.
-- Fix: chat Paused that caused chat disappearing.
-- Fix: Reuse the legacy KICK event class names while keeping the new gift card layout.
-- Fix: Show the sender username on KICK gift cards instead of the generic KICK label.
-- Fix: Normalize KICK gift cards from the actual KicksGifted payload and remove unsupported gift metadata.
-- Added: Image-led KICK gift cards with native gift artwork, optional emote messages, and KICK amount styling.
-- Added: KICK gift entrance, artwork, shimmer, and amount animations with tier and event-color theming.
-- Fix: Preserve KICK gift artwork, id, type, tier, and pin-duration metadata when normalizing native gift events.
-- Added: Quick Send Message module with Ctrl + Enter sending that keeps the message in the chat input, including emotes.
-- Added: Quick Copy module with separate emote-only, emote-and-text, and text-only modes.
-- Added: `/action timeout` durations with minute, hour, and day units for bulk moderation.
-- Fix: Replace partial custom command input during menu completion instead of duplicating the command.
-- Fix: Restrict `/action timeout` to whole-minute durations with a seven-day maximum, matching Kick.
-- Fix: Replace copied text once instead of appending duplicate copies when messages share the same content.
-- Fix: Match the Quick Copy cursor and inserted content to the selected mode, excluding emote names in text-only mode.
-- Fix: Keep text-selection cursors in emote-only Quick Copy mode.
-- Fix: Share the editor selection and input helpers between custom commands, quick send, and quick copy.
-- Fix: Keep the classic content bridge and background entry free of ES module imports so Chrome and Firefox can load them safely.
+- A custom Kick chat built from the ground up for live streams, VODs, clips, popout chat, and the creator dashboard.
+- Fast chat history with synchronized VOD and clip replay, seeking, and smooth scrolling.
+- Replies, mentions, links, badges, user cards, message history, and native Kick chat events.
+
+## Emotes
+
+- Kick and 7TV emotes throughout chat, replies, celebrations, and the chat input.
+- A dedicated emote menu with channel emotes, subscribed channels, global emotes, favorites, and search.
+- Emote suggestions, tooltips, configurable sizing and spacing, and quick-copy controls.
+
+## Moderation
+
+- Inline actions for deleting, timing out, banning, unbanning, pinning, replying to, and copying messages.
+- Detailed user cards with message history and moderation controls.
+- Keyword moderation rules, AutoMod details, Drag to Moderate, a Moderation Logger, and bulk moderation commands.
+
+## Highlights and Personalization
+
+- Configurable highlights for users, mentions, replies, matched phrases, and your own messages.
+- Alternate chat backgrounds, timestamp formats, badge controls, accent colors, and emote appearance settings.
+- A draggable settings menu with searchable dynamic categories, settings import and export, and synchronization across tabs.
+
+## Layout and Video
+
+- Controls for moving chat to the left, restoring hidden viewer counts, and hiding unwanted Kick interface elements.
+- Auto Max Quality, Adaptive Speed, Audio Compressor, and local-time playback information.
+- Chat performance controls for history size, new-message delay, and smooth catch-up.
+
+## Browser Support
+
+- Support for Chrome and Firefox across Kick channels, VODs, clips, popout chat, and the creator dashboard.

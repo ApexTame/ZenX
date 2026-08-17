@@ -1,6 +1,6 @@
 @media (max-width: 680px) {
   .zenx-settings-layer {
-    .zenx-settings-window {
+    .zenx-settings-menu {
       width: calc(100vw - 20px);
       height: calc(100vh - 20px);
       min-height: 0;
@@ -64,20 +64,20 @@
           justify-self: start;
         }
 
-      .zenx-select-box {
-        justify-self: start;
-      }
+        .zenx-select-box {
+          justify-self: start;
+        }
 
-      .zenx-slider {
-        justify-self: start;
-      }
+        .zenx-slider {
+          justify-self: start;
+        }
       }
     }
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .zenx-settings-layer .zenx-settings-window {
+  .zenx-settings-layer .zenx-settings-menu {
     animation: none;
   }
 }
