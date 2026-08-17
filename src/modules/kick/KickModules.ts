@@ -131,7 +131,7 @@ export const Modules: Record<string, ModuleDefinition> = {
     category: [Categorys.Chat, 'Performance'],
     label: 'New Message Delay',
     description: 'Choose how long chat waits to display new messages together. Lower values show messages sooner.',
-    defaultValue: 150,
+    defaultValue: 0,
     options: { min: 0, max: 1_000, step: 25, unit: ' ms' },
     effect: (delay): (() => void) => {
       const previousDelay = getChatPerformanceSettings().messageDelay;
