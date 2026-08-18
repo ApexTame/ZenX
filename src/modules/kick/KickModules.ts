@@ -47,13 +47,19 @@ export const Modules: Record<string, ModuleDefinition> = {
     defaultValue: 1,
     options: { min: 0.5, max: 2.5, step: 0.1, unit: '×' },
     effect: (scale): (() => void) => {
-      const style = document.body.style;
-      const previousValue = style.getPropertyValue('--ZenX-chat-emote-height');
-      style.setProperty('--ZenX-chat-emote-height', `${20 * scale}px`);
+      // const style = document.body.style;
+      // const previousValue = style.getPropertyValue('--ZenX-chat-emote-height');
+      // style.setProperty('--ZenX-chat-emote-height', `${20 * scale}px`);
 
+      // return (): void => {
+      //   if (previousValue) style.setProperty('--ZenX-chat-emote-height', previousValue);
+      //   else style.removeProperty('--ZenX-chat-emote-height');
+      // };
+      const styles = document.createElement('style');
+      styles.textContent = `:root { --ZenX-chat-emote-height: ${20 * scale}px; }`;
+      document.head.append(styles);
       return (): void => {
-        if (previousValue) style.setProperty('--ZenX-chat-emote-height', previousValue);
-        else style.removeProperty('--ZenX-chat-emote-height');
+        styles.remove();
       };
     },
   }),
@@ -64,13 +70,21 @@ export const Modules: Record<string, ModuleDefinition> = {
     defaultValue: 2,
     options: { min: 0, max: 8, step: 1, unit: 'px' },
     effect: (spacing): (() => void) => {
-      const style = document.body.style;
-      const previousValue = style.getPropertyValue('--ZenX-chat-emote-spacing');
-      style.setProperty('--ZenX-chat-emote-spacing', `${spacing}px`);
+      // const style = document.body.style;
+      // const previousValue = style.getPropertyValue('--ZenX-chat-emote-spacing');
+      // style.setProperty('--ZenX-chat-emote-spacing', `${spacing}px`);
 
+      // return (): void => {
+      //   if (previousValue) style.setProperty('--ZenX-chat-emote-spacing', previousValue);
+      //   else style.removeProperty('--ZenX-chat-emote-spacing');
+      // };
+      const styles = document.createElement('style');
+      const previousValue = styles.textContent;
+      styles.textContent = `:root { --ZenX-chat-emote-spacing: ${spacing}px; }`;
+      document.head.append(styles);
       return (): void => {
-        if (previousValue) style.setProperty('--ZenX-chat-emote-spacing', previousValue);
-        else style.removeProperty('--ZenX-chat-emote-spacing');
+        if (previousValue) styles.textContent = previousValue;
+        else styles.remove();
       };
     },
   }),
