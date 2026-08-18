@@ -2,6 +2,7 @@ import { Categorys } from '~/app/settings/settings';
 import { DefineModule } from '~/common/DefineModule';
 import type { ModuleDefinition } from '~/common/DefineModule';
 import { setChatFeature } from '~/store/chatFeatures';
+import { load } from '~/common/load';
 import {
   getChatPerformanceSettings,
   setChatCatchUpDuration,
@@ -16,11 +17,14 @@ export const Modules: Record<string, ModuleDefinition> = {
     description: 'Use alternating background colors for chat messages.',
     defaultValue: false,
     effect: (): (() => void) => {
-      const styles = document.createElement('style');
-      styles.textContent = ':root { --ZenX-chat-alternate-background: var(--ZenX-chat-alternate-background-color); }';
-      document.head.append(styles);
+      load((): void => {
+        document.documentElement.style.setProperty(
+          '--ZenX-chat-alternate-background',
+          'var(--ZenX-chat-alternate-background-color)',
+        );
+      }, 1500);
       return (): void => {
-        styles.remove();
+        document.documentElement.style.removeProperty('--ZenX-chat-alternate-background');
       };
     },
   }),
@@ -32,11 +36,11 @@ export const Modules: Record<string, ModuleDefinition> = {
     defaultValue: '#0F0F0F',
     options: { alpha: true },
     effect: (color): (() => void) => {
-      const styles = document.createElement('style');
-      styles.textContent = `:root { --ZenX-chat-alternate-background-color: ${color}; }`;
-      document.head.append(styles);
+      load((): void => {
+        document.documentElement.style.setProperty('--ZenX-chat-alternate-background-color', color);
+      }, 1500);
       return (): void => {
-        styles.remove();
+        document.documentElement.style.removeProperty('--ZenX-chat-alternate-background-color');
       };
     },
   }),
@@ -47,19 +51,11 @@ export const Modules: Record<string, ModuleDefinition> = {
     defaultValue: 1,
     options: { min: 0.5, max: 2.5, step: 0.1, unit: '×' },
     effect: (scale): (() => void) => {
-      // const style = document.body.style;
-      // const previousValue = style.getPropertyValue('--ZenX-chat-emote-height');
-      // style.setProperty('--ZenX-chat-emote-height', `${20 * scale}px`);
-
-      // return (): void => {
-      //   if (previousValue) style.setProperty('--ZenX-chat-emote-height', previousValue);
-      //   else style.removeProperty('--ZenX-chat-emote-height');
-      // };
-      const styles = document.createElement('style');
-      styles.textContent = `:root { --ZenX-chat-emote-height: ${20 * scale}px; }`;
-      document.head.append(styles);
+      load((): void => {
+        document.documentElement.style.setProperty('--ZenX-chat-emote-height', `${20 * scale}px`);
+      }, 1500);
       return (): void => {
-        styles.remove();
+        document.documentElement.style.removeProperty('--ZenX-chat-emote-height');
       };
     },
   }),
@@ -70,21 +66,11 @@ export const Modules: Record<string, ModuleDefinition> = {
     defaultValue: 2,
     options: { min: 0, max: 8, step: 1, unit: 'px' },
     effect: (spacing): (() => void) => {
-      // const style = document.body.style;
-      // const previousValue = style.getPropertyValue('--ZenX-chat-emote-spacing');
-      // style.setProperty('--ZenX-chat-emote-spacing', `${spacing}px`);
-
-      // return (): void => {
-      //   if (previousValue) style.setProperty('--ZenX-chat-emote-spacing', previousValue);
-      //   else style.removeProperty('--ZenX-chat-emote-spacing');
-      // };
-      const styles = document.createElement('style');
-      const previousValue = styles.textContent;
-      styles.textContent = `:root { --ZenX-chat-emote-spacing: ${spacing}px; }`;
-      document.head.append(styles);
+      load((): void => {
+        document.documentElement.style.setProperty('--ZenX-chat-emote-spacing', `${spacing}px`);
+      }, 1500);
       return (): void => {
-        if (previousValue) styles.textContent = previousValue;
-        else styles.remove();
+        document.documentElement.style.removeProperty('--ZenX-chat-emote-spacing');
       };
     },
   }),

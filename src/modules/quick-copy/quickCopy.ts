@@ -1,5 +1,6 @@
 import { getChatInput, setEditorText } from '~/common/editor';
 import { insertEditorEmote } from '~/modules/emote-button/emoteEditor';
+import { load } from '~/common/load';
 import type { ChatEmote } from '~/types/emotes';
 
 const messageBodySelector = '.zenx-chat-message-body';
@@ -121,9 +122,11 @@ export function mountQuickCopy(value: string): () => void {
 
   if (!isQuickCopyMode(value) || value === 'disabled') return (): void => undefined;
   const mode = value;
-
   const modeClass = `zenx-quick-copy-${mode}`;
-  document.body?.classList.add('zenx-quick-copy-enabled', modeClass);
+
+  load((): void => {
+    document.body.classList.add('--ZenX-quick-copy-mode', modeClass);
+  }, 1500);
 
   const handleMessageClick = (event: MouseEvent): void => {
     if (event.button !== 0 || !(event.target instanceof Element)) return;
