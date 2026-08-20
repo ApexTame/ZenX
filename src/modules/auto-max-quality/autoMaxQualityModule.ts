@@ -16,7 +16,7 @@ if (controller) {
 export const Module = DefineModule('TOGGLE', {
   category: [Categorys.Video, 'Video'],
   label: 'Auto Max Quality',
-  description: 'Keep playback on the highest quality offered by the streamer.',
+  description: 'Auto selects the highest available quality',
   defaultValue: false,
   effect: (): (() => void) => {
     controller?.setEnabled(true);
