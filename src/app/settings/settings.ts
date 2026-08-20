@@ -38,6 +38,15 @@ export const Categorys = {
   Video: 4,
 };
 
+function getModulePlacement(module: SettingsModule): number {
+  if (module.control !== 'EDITOR') return 0;
+  return module.placement === 'start' ? -1 : 1;
+}
+
+function arrangeSubcategoryModules(modules: SettingsModule[]): SettingsModule[] {
+  return [...modules].sort((first, second) => getModulePlacement(first) - getModulePlacement(second));
+}
+
 export function getSubcategoryAnchorId(categoryId: number, subcategoryId: string): string {
   return `zenx-settings-${categoryId}-${subcategoryId}`;
 }
@@ -89,6 +98,10 @@ function createSubcategories(
     const subcategory = subcategories.get(id) ?? { id, name, modules: [] };
     subcategory.modules.push({ id: moduleId, ...module });
     subcategories.set(id, subcategory);
+  }
+
+  for (const subcategory of subcategories.values()) {
+    subcategory.modules = arrangeSubcategoryModules(subcategory.modules);
   }
 
   return [...subcategories.values()].sort((first, second) => {

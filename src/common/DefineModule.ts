@@ -62,6 +62,7 @@ interface EditorModule {
   description: string;
   control: 'EDITOR';
   defaultValue: false;
+  placement?: 'start' | 'end';
   editor: ComponentType<ModuleEditorProps>;
   hasData: () => Promise<boolean>;
   subscribe: (listener: () => void) => ModuleCleanup;

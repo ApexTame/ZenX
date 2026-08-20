@@ -142,9 +142,9 @@ test('places moderation modules under the Chat moderation subcategory', (): void
   assert.equal(chat?.subcategories[0]?.modules[0]?.id, 'moderation-events');
   assert.equal(chat?.subcategories[0]?.modules[1]?.id, 'drag-to-moderate');
   assert.equal(chat?.subcategories[0]?.modules[2]?.id, 'mod-logger');
-  assert.equal(chat?.subcategories[0]?.modules[3]?.id, 'keyword-moderation-rules');
-  assert.equal(chat?.subcategories[0]?.modules[4]?.id, 'action-command');
-  assert.equal(chat?.subcategories[0]?.modules[5]?.id, 'inline-auto-mod');
+  assert.equal(chat?.subcategories[0]?.modules[3]?.id, 'action-command');
+  assert.equal(chat?.subcategories[0]?.modules[4]?.id, 'inline-auto-mod');
+  assert.equal(chat?.subcategories[0]?.modules[5]?.id, 'keyword-moderation-rules');
   assert.equal(DragToModerate.label, 'Drag to Moderate');
   assert.equal(ModerationLogger.label, 'Moderation Logger');
   assert.equal(KickModules['moderation-events']?.defaultValue, false);
@@ -164,11 +164,11 @@ test('enables inline AutoMod visibility through its module effect', (): void => 
 
 test('places Highlight Users under the Chat User subcategory', (): void => {
   const chat = createSettingsCategories({
-    'highlight-users': HighlightUsers,
     'highlight-replies': HighlightReplies,
     'highlight-yourself': HighlightYourself,
     'mention-color': MentionColor,
     'reply-color': ReplyColor,
+    'highlight-users': HighlightUsers,
   }).find((category) => category.id === Categorys.Chat);
 
   assert.equal(chat?.subcategories[0]?.name, 'User');
