@@ -11,19 +11,20 @@ interface KicksEventProps {
 
 interface GiftTheme {
   accent: string;
-  background: string;
 }
 
 interface GiftStyle extends React.CSSProperties {
   '--zenx-kicks-accent': string;
-  '--zenx-kicks-background': string;
+  '--zenx-kicks-username': string;
 }
 
-const tierThemes: Record<string, GiftTheme> = {
-  BASIC: { accent: '#53fc18', background: '#14240f' },
-  MID: { accent: '#20e0ff', background: '#0d2830' },
-  HIGH: { accent: '#ffc14f', background: '#3b2610' },
-};
+const giftThemes = [
+  { amount: 10_000, accent: '#fcb645' },
+  { amount: 5_000, accent: '#18fbb0' },
+  { amount: 2_000, accent: '#fd72b8' },
+  { amount: 1_000, accent: '#18e9fb' },
+  { amount: 500, accent: '#45adfc' },
+];
 
 function toGiftSlug(value: string): string {
   return value
@@ -40,7 +41,7 @@ function getGiftImageUrl(event: Extract<ChatEvent, { kind: 'kicks' }>): string {
 }
 
 function getGiftTheme(event: Extract<ChatEvent, { kind: 'kicks' }>): GiftTheme {
-  return tierThemes[event.tier.toLocaleUpperCase()] ?? tierThemes.BASIC;
+  return giftThemes.find((theme) => event.amount >= theme.amount) ?? { accent: '#53fc18' };
 }
 
 export function KicksEvent({ event, emotes }: KicksEventProps): React.JSX.Element {
@@ -49,7 +50,7 @@ export function KicksEvent({ event, emotes }: KicksEventProps): React.JSX.Elemen
   const theme = getGiftTheme(event);
   const style: GiftStyle = {
     '--zenx-kicks-accent': theme.accent,
-    '--zenx-kicks-background': theme.background,
+    '--zenx-kicks-username': event.usernameColor,
   };
 
   return (

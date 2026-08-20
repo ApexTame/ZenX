@@ -24,6 +24,7 @@ export type ChatEvent =
       kind: 'kicks';
       id: string;
       username: string;
+      usernameColor: string;
       giftName: string;
       amount: number;
       message: string;

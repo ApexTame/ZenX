@@ -1,7 +1,8 @@
 zenx-container {
   .zenx-kicks-container {
     --zenx-kicks-accent: var(--ZenX-kick);
-    --zenx-kicks-background: #14240f;
+    --zenx-kicks-background: color-mix(in srgb, var(--zenx-kicks-accent) 35%, #0b0b0c);
+    --zenx-kicks-username: var(--ZenX-text-color-normal);
 
     position: relative;
     display: flex;
@@ -91,7 +92,7 @@ zenx-container {
     }
 
     .kicks-username {
-      color: var(--zenx-kicks-accent);
+      color: var(--zenx-kicks-username);
       font-weight: 800;
     }
 

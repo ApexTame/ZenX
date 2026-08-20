@@ -199,6 +199,7 @@ function parseKicksGift(record: Record<string, unknown>): ChatEvent | null {
     kind: 'kicks',
     id: getEventId('kicks', record, username),
     username,
+    usernameColor: getString(sender, 'username_color') || '#ffffff',
     giftName,
     amount: getNumber(gift, 'amount'),
     message: getString(record, 'message'),
