@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { KeyboardEvent, PointerEvent } from 'react';
+import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react';
 
 interface SliderProps {
   value: number;
@@ -11,6 +11,10 @@ interface SliderProps {
   formatValue?: (value: number) => string;
   onPreview?: (value: number) => void;
   onChange: (value: number) => void;
+}
+
+interface SliderStyle extends CSSProperties {
+  '--zenx-slider-progress': string;
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -29,9 +33,9 @@ export default function Slider({
   onChange,
 }: SliderProps): React.JSX.Element {
   const [draftValue, setDraftValue] = useState(value);
-  const [dragProgress, setDragProgress] = useState<number | null>(null);
   const draftRef = useRef(value);
   const draggingRef = useRef(false);
+  const outputRef = useRef<HTMLOutputElement>(null);
 
   useEffect(() => {
     if (draggingRef.current) return;
@@ -43,14 +47,15 @@ export default function Slider({
     const next = clamp(nextValue, min, max);
     if (Object.is(next, draftRef.current)) return;
     draftRef.current = next;
-    setDraftValue(next);
+    if (!draggingRef.current) setDraftValue(next);
+    if (outputRef.current) outputRef.current.value = formatValue?.(next) ?? String(next);
     onPreview?.(next);
   };
 
   const persistDraft = (): void => {
     if (!draggingRef.current) return;
     draggingRef.current = false;
-    setDragProgress(null);
+    setDraftValue(draftRef.current);
     if (!Object.is(draftRef.current, value)) onChange(draftRef.current);
   };
 
@@ -59,8 +64,9 @@ export default function Slider({
 
     const bounds = event.currentTarget.getBoundingClientRect();
     const progress = clamp((event.clientX - bounds.left) / bounds.width, 0, 1);
-    setDragProgress(progress * 100);
+    event.currentTarget.style.setProperty('--zenx-slider-progress', `${progress * 100}%`);
     const nextValue = min + Math.round(((max - min) * progress) / step) * step;
+    event.currentTarget.setAttribute('aria-valuenow', String(nextValue));
     updateDraft(nextValue);
   };
 
@@ -100,7 +106,7 @@ export default function Slider({
   };
 
   const valueProgress = max === min ? 0 : ((draftValue - min) / (max - min)) * 100;
-  const progress = dragProgress ?? valueProgress;
+  const sliderStyle: SliderStyle = { '--zenx-slider-progress': `${valueProgress}%` };
 
   return (
     <div className="zenx-slider">
@@ -110,6 +116,7 @@ export default function Slider({
         aria-valuemax={max}
         aria-valuenow={draftValue}
         disabled={disabled}
+        style={sliderStyle}
         onKeyDown={handleKeyDown}
         onPointerDown={startDragging}
         onPointerMove={continueDragging}
@@ -117,10 +124,10 @@ export default function Slider({
         onPointerCancel={stopDragging}
         onLostPointerCapture={persistDraft}
       >
-        <span className="zenx-slider-progress" style={{ width: `${progress}%` }} />
-        <span className="zenx-slider-thumb" style={{ left: `${progress}%` }} />
+        <span className="zenx-slider-progress" />
+        <span className="zenx-slider-thumb" />
       </button>
-      <output>{formatValue?.(draftValue) ?? draftValue}</output>
+      <output ref={outputRef}>{formatValue?.(draftValue) ?? draftValue}</output>
     </div>
   );
 }
