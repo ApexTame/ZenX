@@ -9,6 +9,7 @@ interface SliderProps {
   step: number;
   disabled: boolean;
   formatValue?: (value: number) => string;
+  onPreview?: (value: number) => void;
   onChange: (value: number) => void;
 }
 
@@ -24,6 +25,7 @@ export default function Slider({
   step,
   disabled,
   formatValue,
+  onPreview,
   onChange,
 }: SliderProps): React.JSX.Element {
   const [draftValue, setDraftValue] = useState(value);
@@ -38,8 +40,10 @@ export default function Slider({
 
   const updateDraft = (nextValue: number): void => {
     const next = clamp(nextValue, min, max);
+    if (Object.is(next, draftRef.current)) return;
     draftRef.current = next;
     setDraftValue(next);
+    onPreview?.(next);
   };
 
   const persistDraft = (): void => {

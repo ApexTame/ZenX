@@ -31,7 +31,7 @@ interface ModuleConfig<Value extends ModuleValue> {
 
 interface ToggleModule extends ModuleConfig<boolean> {
   control: 'TOGGLE';
-  effect?: () => ModuleCleanup | void;
+  effect?: (value: boolean) => ModuleCleanup | void;
 }
 
 interface SliderModule extends ModuleConfig<number> {

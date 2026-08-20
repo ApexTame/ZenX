@@ -10,6 +10,7 @@ import { normalizeCurrentUser } from '~/lib/user';
 import { normalizeChannelSlug } from '~/common/channels';
 import { parseSettingsBackup } from '~/db/database';
 import { applyModuleEffect } from '~/common/ModuleRunner';
+import { applyRootAppearance } from '~/store/rootAppearance';
 import { keepHighestQualityVariant } from '~/common/quality';
 import { decideAdaptiveSpeed, formatAdaptiveSpeed, normalizeAdaptiveSpeedMode } from '~/common/adaptiveSpeed';
 import { Modules as KickModules } from '~/modules/kick/KickModules';
@@ -149,9 +150,9 @@ test('places moderation modules under the Chat moderation subcategory', (): void
 
 test('enables inline AutoMod visibility through its module effect', (): void => {
   assert.equal(getChatFeature('inlineAutoMod'), false);
-  const cleanup = applyModuleEffect(InlineAutoMod, true);
+  applyModuleEffect(InlineAutoMod, true);
   assert.equal(getChatFeature('inlineAutoMod'), true);
-  cleanup?.();
+  applyModuleEffect(InlineAutoMod, false);
   assert.equal(getChatFeature('inlineAutoMod'), false);
 });
 
@@ -645,40 +646,44 @@ test('uses user-facing chat performance controls', (): void => {
   assert.equal(getChatPerformanceSettings().historyLimit, 150);
 });
 
-test('applies alternate backgrounds through a persistent style rule', (): void => {
+test('applies alternate backgrounds from the current toggle value', (): void => {
   const module = KickModules['alternate-backgrounds'];
-  const appendedStyles: Array<{ textContent: string; removed: boolean }> = [];
+  const classes = new Set<string>();
   const documentDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'document');
-  const documentTarget = {
-    createElement: (): { textContent: string; removed: boolean; remove: () => void } => ({
-      textContent: '',
-      removed: false,
-      remove(): void {
-        this.removed = true;
-      },
-    }),
-    head: {
-      append: (style: { textContent: string; removed: boolean }): void => {
-        appendedStyles.push(style);
-      },
+  const classList = {
+    add: (name: string): void => {
+      classes.add(name);
     },
-  } as unknown as Document;
+    contains: (name: string): boolean => classes.has(name),
+    toggle: (name: string, enabled: boolean): boolean => {
+      if (enabled) classes.add(name);
+      else classes.delete(name);
+      return enabled;
+    },
+  } as DOMTokenList;
+  const root = { classList, style: {} as CSSStyleDeclaration } as HTMLElement;
+  const documentTarget = { documentElement: root } as unknown as Document;
 
   assert.ok(module);
   Object.defineProperty(globalThis, 'document', { configurable: true, value: documentTarget });
 
   try {
-    const cleanup = applyModuleEffect(module, true);
-    assert.match(appendedStyles[0]?.textContent ?? '', /--ZenX-chat-alternate-background:/u);
-    cleanup?.();
-    assert.equal(appendedStyles[0]?.removed, true);
+    applyModuleEffect(module, true);
+    assert.equal(classes.has('zenx-alternate-backgrounds'), true);
+
+    classes.clear();
+    applyRootAppearance();
+    assert.equal(classes.has('zenx-alternate-backgrounds'), true);
+
+    applyModuleEffect(module, false);
+    assert.equal(classes.has('zenx-alternate-backgrounds'), false);
   } finally {
     if (documentDescriptor) Object.defineProperty(globalThis, 'document', documentDescriptor);
     else Reflect.deleteProperty(globalThis, 'document');
   }
 });
 
-test('applies emote sizing directly to the Kick body', (): void => {
+test('applies emote sizing directly to the page root', (): void => {
   const module = KickModules['emote-size'];
   const properties = new Map<string, string>();
   const documentDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'document');
@@ -693,42 +698,37 @@ test('applies emote sizing directly to the Kick body', (): void => {
       return value;
     },
   } as CSSStyleDeclaration;
-  const documentTarget = { body: { style } } as unknown as Document;
+  const documentTarget = { documentElement: { style } } as unknown as Document;
 
   assert.ok(module);
   Object.defineProperty(globalThis, 'document', { configurable: true, value: documentTarget });
 
   try {
-    const cleanup = applyModuleEffect(module, 1.5);
+    applyModuleEffect(module, 1.5);
     assert.equal(properties.get('--ZenX-chat-emote-height'), '30px');
-    cleanup?.();
-    assert.equal(properties.has('--ZenX-chat-emote-height'), false);
   } finally {
     if (documentDescriptor) Object.defineProperty(globalThis, 'document', documentDescriptor);
     else Reflect.deleteProperty(globalThis, 'document');
   }
 });
 
-test('toggle modules activate only when enabled', (): void => {
+test('toggle modules receive both enabled and disabled values', (): void => {
   let active = false;
   const module = DefineModule('TOGGLE', {
     category: [Categorys.General, 'General'],
     label: 'Runtime test',
     description: 'Runtime test',
     defaultValue: false,
-    effect: () => {
-      active = true;
-      return (): void => {
-        active = false;
-      };
+    effect: (enabled): void => {
+      active = enabled;
     },
   });
 
   assert.equal(applyModuleEffect(module, false), undefined);
   assert.equal(active, false);
-  const cleanup = applyModuleEffect(module, true);
+  applyModuleEffect(module, true);
   assert.equal(active, true);
-  cleanup?.();
+  applyModuleEffect(module, false);
   assert.equal(active, false);
 });
 

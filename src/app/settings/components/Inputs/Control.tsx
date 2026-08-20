@@ -14,7 +14,7 @@ import Toggle from '~/app/settings/components/Inputs/Toggle';
 import { formatSliderValue } from '~/common/DefineModule';
 import type { ModuleDefinition, ModuleDisabledCondition } from '~/common/DefineModule';
 import type { ValueModuleDefinition } from '~/common/DefineModule';
-import { getModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/database';
+import { getModuleSetting, previewModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/database';
 import type { StoredSettingValue } from '~/db/database';
 import { UpdateDot } from '~/app/settings/components/UpdateDot';
 
@@ -141,6 +141,7 @@ function ModuleControl({ module, definitions, notice }: ModuleControlProps): Rea
           step={module.options.step}
           disabled={disabled}
           formatValue={(nextValue): string => formatSliderValue(module.options, nextValue)}
+          onPreview={(nextValue): void => previewModuleSetting(module.id, nextValue)}
           onChange={updateValue}
         />
       )}
@@ -151,6 +152,7 @@ function ModuleControl({ module, definitions, notice }: ModuleControlProps): Rea
           label={module.label}
           disabled={disabled}
           alpha={module.options?.alpha}
+          onPreview={(nextValue): void => previewModuleSetting(module.id, nextValue)}
           onChange={updateValue}
         />
       )}

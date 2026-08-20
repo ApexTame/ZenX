@@ -2,7 +2,7 @@ import { Categorys } from '~/app/settings/settings';
 import { DefineModule } from '~/common/DefineModule';
 import type { ModuleDefinition } from '~/common/DefineModule';
 import { setChatFeature } from '~/store/chatFeatures';
-import { load } from '~/common/load';
+import { setRootAppearanceVariable, toggleRootAppearance } from '~/store/rootAppearance';
 import {
   getChatPerformanceSettings,
   setChatCatchUpDuration,
@@ -16,17 +16,7 @@ export const Modules: Record<string, ModuleDefinition> = {
     label: 'Alternate Backgrounds',
     description: 'Use alternating background colors for chat messages.',
     defaultValue: false,
-    effect: (): (() => void) => {
-      load((): void => {
-        document.documentElement.style.setProperty(
-          '--ZenX-chat-alternate-background',
-          'var(--ZenX-chat-alternate-background-color)',
-        );
-      }, 1500);
-      return (): void => {
-        document.documentElement.style.removeProperty('--ZenX-chat-alternate-background');
-      };
-    },
+    effect: (enabled): void => toggleRootAppearance('zenx-alternate-backgrounds', enabled),
   }),
   'alternate-background-color': DefineModule('COLOR', {
     category: [Categorys.Chat, 'Chat'],
@@ -35,14 +25,7 @@ export const Modules: Record<string, ModuleDefinition> = {
     disabledIf: { setting: 'alternate-backgrounds', equals: false },
     defaultValue: '#0F0F0F',
     options: { alpha: true },
-    effect: (color): (() => void) => {
-      load((): void => {
-        document.documentElement.style.setProperty('--ZenX-chat-alternate-background-color', color);
-      }, 1500);
-      return (): void => {
-        document.documentElement.style.removeProperty('--ZenX-chat-alternate-background-color');
-      };
-    },
+    effect: (color): void => setRootAppearanceVariable('--ZenX-chat-alternate-background-color', color),
   }),
   'emote-size': DefineModule('SLIDER', {
     category: [Categorys.Chat, 'Chat'],
@@ -50,14 +33,7 @@ export const Modules: Record<string, ModuleDefinition> = {
     description: 'Resize emotes in ZenX chat without changing the surrounding text.',
     defaultValue: 1,
     options: { min: 0.5, max: 2.5, step: 0.1, unit: '×' },
-    effect: (scale): (() => void) => {
-      load((): void => {
-        document.documentElement.style.setProperty('--ZenX-chat-emote-height', `${20 * scale}px`);
-      }, 1500);
-      return (): void => {
-        document.documentElement.style.removeProperty('--ZenX-chat-emote-height');
-      };
-    },
+    effect: (scale): void => setRootAppearanceVariable('--ZenX-chat-emote-height', `${20 * scale}px`),
   }),
   'emote-spacing': DefineModule('SLIDER', {
     category: [Categorys.Chat, 'Chat'],
@@ -65,14 +41,7 @@ export const Modules: Record<string, ModuleDefinition> = {
     description: 'Adjust the horizontal breathing room around chat emotes.',
     defaultValue: 2,
     options: { min: 0, max: 8, step: 1, unit: 'px' },
-    effect: (spacing): (() => void) => {
-      load((): void => {
-        document.documentElement.style.setProperty('--ZenX-chat-emote-spacing', `${spacing}px`);
-      }, 1500);
-      return (): void => {
-        document.documentElement.style.removeProperty('--ZenX-chat-emote-spacing');
-      };
-    },
+    effect: (spacing): void => setRootAppearanceVariable('--ZenX-chat-emote-spacing', `${spacing}px`),
   }),
   'timestamp-format': DefineModule('SELECT', {
     category: [Categorys.Chat, 'Chat'],
@@ -90,30 +59,21 @@ export const Modules: Record<string, ModuleDefinition> = {
     label: 'Emote Suggestions',
     description: 'Show ZenX emote suggestions when typing an emote name after a colon.',
     defaultValue: true,
-    effect: (): (() => void) => {
-      setChatFeature('emoteSuggestions', true);
-      return (): void => setChatFeature('emoteSuggestions', false);
-    },
+    effect: (enabled): void => setChatFeature('emoteSuggestions', enabled),
   }),
   'badge-display': DefineModule('TOGGLE', {
     category: [Categorys.Chat, 'Chat'],
     label: 'Badge Display',
     description: 'Show all of a chatter’s badges instead of only their selected badges.',
     defaultValue: false,
-    effect: (): (() => void) => {
-      setChatFeature('allBadges', true);
-      return (): void => setChatFeature('allBadges', false);
-    },
+    effect: (enabled): void => setChatFeature('allBadges', enabled),
   }),
   'emote-tooltips': DefineModule('TOGGLE', {
     category: [Categorys.Chat, 'Chat'],
     label: 'Emote Tooltip Images',
     description: 'Show an emote preview and details instead of only its name.',
     defaultValue: true,
-    effect: (): (() => void) => {
-      setChatFeature('emoteTooltipImages', true);
-      return (): void => setChatFeature('emoteTooltipImages', false);
-    },
+    effect: (enabled): void => setChatFeature('emoteTooltipImages', enabled),
   }),
   'chat-catch-up': DefineModule('SLIDER', {
     category: [Categorys.Chat, 'Performance'],
@@ -156,9 +116,6 @@ export const Modules: Record<string, ModuleDefinition> = {
     label: 'Moderation Events',
     description: 'Show timeouts, bans, untimeouts, and unbans when you are not a moderator.',
     defaultValue: false,
-    effect: (): (() => void) => {
-      setChatFeature('moderationEvents', true);
-      return (): void => setChatFeature('moderationEvents', false);
-    },
+    effect: (enabled): void => setChatFeature('moderationEvents', enabled),
   }),
 };

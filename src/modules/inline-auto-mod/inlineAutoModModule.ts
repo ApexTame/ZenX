@@ -9,8 +9,5 @@ export const Module = DefineModule('TOGGLE', {
   label: 'Show AutoMod Detection',
   description: 'Show AutoMod removals and violations in chat',
   defaultValue: false,
-  effect: (): (() => void) => {
-    setChatFeature('inlineAutoMod', true);
-    return (): void => setChatFeature('inlineAutoMod', false);
-  },
+  effect: (enabled): void => setChatFeature('inlineAutoMod', enabled),
 });

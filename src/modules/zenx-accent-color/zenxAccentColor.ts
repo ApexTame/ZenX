@@ -1,3 +1,5 @@
+import { setRootAppearanceVariable } from '~/store/rootAppearance';
+
 export const DefaultZenXAccentColor = '#FF3131';
 
 export function normalizeZenXAccentColor(value: unknown): string {
@@ -6,11 +8,7 @@ export function normalizeZenXAccentColor(value: unknown): string {
     : DefaultZenXAccentColor;
 }
 
-export function applyZenXAccentColor(value: string): () => void {
+export function applyZenXAccentColor(value: string): void {
   const color = normalizeZenXAccentColor(value);
-  document.body.style.setProperty('--ZenX-primary', color);
-
-  return (): void => {
-    document.body.style.removeProperty('--ZenX-primary');
-  };
+  setRootAppearanceVariable('--ZenX-primary', color);
 }

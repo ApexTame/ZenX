@@ -9,8 +9,5 @@ export const Module = DefineModule('TOGGLE', {
   label: 'Drag to Moderate',
   description: 'Middle-click and drag or hold Shift and drag to moderate',
   defaultValue: false,
-  effect: (): (() => void) => {
-    setChatFeature('dragToModerate', true);
-    return (): void => setChatFeature('dragToModerate', false);
-  },
+  effect: (enabled): void => setChatFeature('dragToModerate', enabled),
 });

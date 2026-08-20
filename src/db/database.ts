@@ -8,6 +8,9 @@ export type StoredSettingValue = boolean | number | string;
 type ModuleSettingListener = (value: StoredSettingValue) => void;
 
 const moduleSettingListeners = new Map<string, Set<ModuleSettingListener>>();
+const modulePreviewListeners = new Map<string, Set<ModuleSettingListener>>();
+const pendingModulePreviews = new Map<string, StoredSettingValue>();
+const scheduledModulePreviews = new Set<string>();
 const moduleSettingValues = new Map<string, StoredSettingValue>();
 const keywordRuleListeners = new Set<() => void>();
 const moderatedChannelListeners = new Set<() => void>();
@@ -203,6 +206,7 @@ export function readModuleSetting(id: string): StoredSettingValue | undefined {
 
 export async function setModuleSetting(id: string, value: StoredSettingValue): Promise<void> {
   await loadModuleSettings();
+  pendingModulePreviews.delete(id);
   applyModuleSettingValue(id, value);
 
   try {
@@ -222,6 +226,35 @@ export function subscribeModuleSetting(id: string, listener: ModuleSettingListen
   return (): void => {
     listeners.delete(listener);
     if (!listeners.size) moduleSettingListeners.delete(id);
+  };
+}
+
+export function previewModuleSetting(id: string, value: StoredSettingValue): void {
+  if (typeof window === 'undefined') {
+    modulePreviewListeners.get(id)?.forEach((listener) => listener(value));
+    return;
+  }
+
+  pendingModulePreviews.set(id, value);
+  if (scheduledModulePreviews.has(id)) return;
+  scheduledModulePreviews.add(id);
+  window.requestAnimationFrame((): void => {
+    scheduledModulePreviews.delete(id);
+    const nextValue = pendingModulePreviews.get(id);
+    if (nextValue === undefined) return;
+    pendingModulePreviews.delete(id);
+    modulePreviewListeners.get(id)?.forEach((listener) => listener(nextValue));
+  });
+}
+
+export function subscribeModuleSettingPreview(id: string, listener: ModuleSettingListener): () => void {
+  const listeners = modulePreviewListeners.get(id) ?? new Set<ModuleSettingListener>();
+  listeners.add(listener);
+  modulePreviewListeners.set(id, listeners);
+
+  return (): void => {
+    listeners.delete(listener);
+    if (!listeners.size) modulePreviewListeners.delete(id);
   };
 }
 

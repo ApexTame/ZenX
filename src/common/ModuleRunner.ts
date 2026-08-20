@@ -1,11 +1,11 @@
 import type { ModuleCleanup, ModuleDefinition } from '~/common/DefineModule';
-import { readModuleSetting, subscribeModuleSetting } from '~/db/database';
+import { readModuleSetting, subscribeModuleSetting, subscribeModuleSettingPreview } from '~/db/database';
 import type { StoredSettingValue } from '~/db/database';
 import { log } from '~/common/logger';
 
 export function applyModuleEffect(module: ModuleDefinition, value: StoredSettingValue): ModuleCleanup | undefined {
   if (module.control === 'EDITOR') return undefined;
-  if (module.control === 'TOGGLE' && value === true) return module.effect?.() ?? undefined;
+  if (module.control === 'TOGGLE' && typeof value === 'boolean') return module.effect?.(value) ?? undefined;
   if (module.control === 'SLIDER' && typeof value === 'number') return module.effect?.(value) ?? undefined;
   if (module.control === 'COLOR' && typeof value === 'string') return module.effect?.(value) ?? undefined;
   if (module.control === 'SELECT' && typeof value === 'string') return module.effect?.(value) ?? undefined;
@@ -39,6 +39,7 @@ export function startModules(modules: Record<string, ModuleDefinition>): ModuleC
       subscribeModuleSetting(id, (value) => {
         apply(value);
       }),
+      subscribeModuleSettingPreview(id, apply),
     );
   }
 

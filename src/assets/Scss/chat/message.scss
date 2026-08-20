@@ -56,7 +56,9 @@ zenx-container {
   }
 
   .zenx-message:nth-child(even) .zenx-chat-message-background {
-    background-color: var(--ZenX-chat-alternate-background);
+    .zenx-alternate-backgrounds & {
+      background-color: var(--ZenX-chat-alternate-background-color);
+    }
 
     &:hover,
     &:focus-within {

@@ -10,7 +10,9 @@ export const Module = DefineModule('TOGGLE', {
   label: 'Adaptive Speed',
   description: 'Add live playback speeds with automatic catch-up when the stream falls behind.',
   defaultValue: false,
-  effect: (): (() => void) => {
+  effect: (enabled): (() => void) | undefined => {
+    if (!enabled) return undefined;
+
     const stopController = adaptiveSpeed.start(document, window);
     const unmountButton = mountAdaptiveSpeedButton(document);
 

@@ -9,8 +9,5 @@ export const Module = DefineModule('TOGGLE', {
   label: 'Moderation Logger',
   description: 'Show deleted, timeouts, bans from the current chat session in a panel.',
   defaultValue: false,
-  effect: (): (() => void) => {
-    setChatFeature('moderationLogs', true);
-    return (): void => setChatFeature('moderationLogs', false);
-  },
+  effect: (enabled): void => setChatFeature('moderationLogs', enabled),
 });

@@ -1,6 +1,6 @@
 import { getChatInput, setEditorText } from '~/common/editor';
 import { insertEditorEmote } from '~/modules/emote-button/emoteEditor';
-import { load } from '~/common/load';
+import { toggleRootAppearance } from '~/store/rootAppearance';
 import type { ChatEmote } from '~/types/emotes';
 
 const messageBodySelector = '.zenx-chat-message-body';
@@ -124,9 +124,8 @@ export function mountQuickCopy(value: string): () => void {
   const mode = value;
   const modeClass = `zenx-quick-copy-${mode}`;
 
-  load((): void => {
-    document.body.classList.add('--ZenX-quick-copy-mode', modeClass);
-  }, 1500);
+  toggleRootAppearance('zenx-quick-copy-enabled', true);
+  toggleRootAppearance(modeClass, true);
 
   const handleMessageClick = (event: MouseEvent): void => {
     if (event.button !== 0 || !(event.target instanceof Element)) return;
@@ -153,7 +152,8 @@ export function mountQuickCopy(value: string): () => void {
 
   const cleanup = (): void => {
     document.removeEventListener('click', handleMessageClick);
-    document.body?.classList.remove('zenx-quick-copy-enabled', modeClass);
+    toggleRootAppearance('zenx-quick-copy-enabled', false);
+    toggleRootAppearance(modeClass, false);
     if (activeCleanup === cleanup) activeCleanup = null;
   };
   activeCleanup = cleanup;

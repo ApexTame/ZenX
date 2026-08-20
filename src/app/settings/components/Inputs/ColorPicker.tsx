@@ -9,6 +9,7 @@ import { colorToHex, formatColor, hsvaToRgba, normalizeHsva, parseColor, rgbaToH
 interface ColorPickerProps {
   value: string;
   onChange: (value: string) => void;
+  onPreview?: (value: string) => void;
   label?: string;
   disabled?: boolean;
   alpha?: boolean;
@@ -131,6 +132,7 @@ function usePickerPosition(open: boolean, triggerRef: RefObject<HTMLButtonElemen
 export default function ColorPicker({
   value,
   onChange,
+  onPreview,
   label,
   disabled = false,
   alpha = false,
@@ -159,12 +161,16 @@ export default function ColorPicker({
     setHexDraft(colorToHex(parseColor(value)));
   }, [value]);
 
-  const updateColor = useCallback((next: HsvaColor): void => {
-    const normalized = normalizeHsva(next);
-    colorRef.current = normalized;
-    setColor(normalized);
-    setHexDraft(colorToHex(hsvaToRgba(normalized)));
-  }, []);
+  const updateColor = useCallback(
+    (next: HsvaColor): void => {
+      const normalized = normalizeHsva(next);
+      colorRef.current = normalized;
+      setColor(normalized);
+      setHexDraft(colorToHex(hsvaToRgba(normalized)));
+      onPreview?.(formatColor(hsvaToRgba(normalized), alpha));
+    },
+    [alpha, onPreview],
+  );
 
   const persistColor = useCallback((): void => {
     const nextValue = formatColor(hsvaToRgba(colorRef.current), alpha);

@@ -18,8 +18,5 @@ export const Module = DefineModule('TOGGLE', {
   label: 'Auto Max Quality',
   description: 'Auto selects the highest available quality',
   defaultValue: false,
-  effect: (): (() => void) => {
-    controller?.setEnabled(true);
-    return (): void => controller?.setEnabled(false);
-  },
+  effect: (enabled): void => controller?.setEnabled(enabled),
 });

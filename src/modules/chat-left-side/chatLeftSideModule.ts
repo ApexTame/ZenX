@@ -9,5 +9,5 @@ export const Module = DefineModule('TOGGLE', {
   label: 'Chat on Left',
   description: 'Move chat to the left and the channel sidebar to the right.',
   defaultValue: false,
-  effect: (): (() => void) => moveChatToLeft(document),
+  effect: (enabled): (() => void) | undefined => (enabled ? moveChatToLeft(document) : undefined),
 });

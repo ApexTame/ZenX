@@ -4,6 +4,7 @@ import '~/assets/Scss/chat/chat.scss';
 import { getKickRoute, getKickRouteKey } from '~/common/playback';
 import { ChatApp } from '~/app/chat/ChatApp';
 import { log } from '~/common/logger';
+import { applyRootAppearance } from '~/store/rootAppearance';
 
 function findMessageHost(pageDocument: Document): HTMLElement | null {
   const hosts = Array.from(pageDocument.querySelectorAll<HTMLElement>('#chatroom-messages'));
@@ -40,6 +41,7 @@ export function mountChat(): () => void {
       return;
     }
 
+    applyRootAppearance();
     removeNativeChat(host);
     if (routeKey === mountedRoute && chatRoot && mountedContainer) {
       if (mountedContainer.parentElement !== host) host.append(mountedContainer);

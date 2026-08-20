@@ -3,7 +3,14 @@ import test from 'node:test';
 import { Categorys } from '~/app/settings/settings';
 import { DefineModule } from '~/common/DefineModule';
 import { startModules } from '~/common/ModuleRunner';
-import { database, getModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/database';
+import {
+  database,
+  getModuleSetting,
+  previewModuleSetting,
+  readModuleSetting,
+  setModuleSetting,
+  subscribeModuleSetting,
+} from '~/db/database';
 import { closeSettings, getSettingsOpen, openSettings, subscribeSettings } from '~/store/settings';
 
 test('registers the persistent ZenX data tables', (): void => {
@@ -28,8 +35,8 @@ test('restores loaded module settings from the database snapshot', async (): Pro
       label: 'Startup module',
       description: 'Startup module',
       defaultValue: false,
-      effect: (): void => {
-        active = true;
+      effect: (enabled): void => {
+        active = enabled;
       },
     }),
   });
@@ -44,12 +51,34 @@ test('notifies module subscribers only when a setting changes', async (): Promis
     values.push(value);
   });
 
+  previewModuleSetting('synced-module', 25);
   await setModuleSetting('synced-module', true);
   await setModuleSetting('synced-module', true);
   await setModuleSetting('synced-module', false);
 
   assert.deepEqual(values, [true, false]);
   unsubscribe();
+});
+
+test('previews module effects without persisting the draft value', (): void => {
+  let value = 1;
+  const stop = startModules({
+    'preview-module': DefineModule('SLIDER', {
+      category: [Categorys.General, 'General'],
+      label: 'Preview module',
+      description: 'Preview module',
+      defaultValue: 1,
+      options: { min: 1, max: 3, step: 1 },
+      effect: (nextValue): void => {
+        value = nextValue;
+      },
+    }),
+  });
+
+  previewModuleSetting('preview-module', 2);
+  assert.equal(value, 2);
+  assert.notEqual(readModuleSetting('preview-module'), 2);
+  stop();
 });
 
 test('notifies subscribers when Settings visibility changes', (): void => {

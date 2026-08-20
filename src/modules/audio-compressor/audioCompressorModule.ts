@@ -12,7 +12,9 @@ export const Modules = {
     label: 'Audio Compressor',
     description: 'Add an audio boost control to the Kick player.',
     defaultValue: false,
-    effect: (): (() => void) => {
+    effect: (enabled): (() => void) | undefined => {
+      if (!enabled) return undefined;
+
       const stopCompressor = audioCompressor.start(document);
       const unmountButton = mountAudioCompressorButton(document);
 

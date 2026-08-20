@@ -9,5 +9,5 @@ export const Module = DefineModule('TOGGLE', {
   label: 'Local Time',
   description: 'Show the local clock time beside VOD seek and current-time labels.',
   defaultValue: false,
-  effect: startLocalTime,
+  effect: (enabled): (() => void) | undefined => (enabled ? startLocalTime() : undefined),
 });

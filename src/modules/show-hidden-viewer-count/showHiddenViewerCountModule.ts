@@ -9,5 +9,5 @@ export const Module = DefineModule('TOGGLE', {
   label: 'Show Hidden Viewer Count',
   description: 'Restore the live viewer count when a streamer hides it on Kick.',
   defaultValue: false,
-  effect: showHiddenViewerCount,
+  effect: (enabled): (() => void) | undefined => (enabled ? showHiddenViewerCount() : undefined),
 });
