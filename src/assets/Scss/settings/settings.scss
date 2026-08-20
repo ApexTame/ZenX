@@ -10,6 +10,7 @@
 @use "../modules/keyword-moderation";
 @use "../modules/highlight-users";
 @use "../modules/vod-resume";
+@use "../modules/latency";
 @use "inputs/controls";
 @use "inputs/toggle";
 @use "inputs/slider";

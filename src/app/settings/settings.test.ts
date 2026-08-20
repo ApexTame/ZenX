@@ -27,6 +27,8 @@ import { Module as LocalTime } from '~/modules/local-time/localTimeModule';
 import { Module as VodResume } from '~/modules/vod-resume/vodResumeModule';
 import { Module as CustomSeekTimes } from '~/modules/custom-seek-times/customSeekTimesModule';
 import { getSeekDestination } from '~/modules/custom-seek-times/customSeekTimes';
+import { Module as Latency } from '~/modules/latency/latencyModule';
+import { formatLatency, getLatencyTone, LatencyUpdateInterval } from '~/modules/latency/latency';
 import {
   formatVodProgress,
   formatVodResumeLabel,
@@ -157,6 +159,20 @@ test('formats and validates saved VOD progress', (): void => {
   assert.equal(getVodResumeTime({ ...progress, seconds: progress.duration - 5 }, progress.duration, now), null);
   assert.equal(getSeekDestination(20, 100, -30), 0);
   assert.equal(getSeekDestination(90, 100, 30), 100);
+});
+
+test('registers live latency display options under Video', (): void => {
+  assert.deepEqual(Latency.category, [Categorys.Video, 'Video']);
+  assert.equal(Latency.defaultValue, 'disabled');
+  assert.deepEqual(Latency.control === 'SELECT' ? Latency.options.map((option) => option.value) : [], [
+    'disabled',
+    'player',
+    'chat',
+  ]);
+  assert.equal(formatLatency(0.754), '0.75s');
+  assert.equal(getLatencyTone(2.99), 'good');
+  assert.equal(getLatencyTone(3), 'bad');
+  assert.equal(LatencyUpdateInterval, 1_000);
 });
 
 test('reads hidden live viewer counts from Kick channel responses', (): void => {
