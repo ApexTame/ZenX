@@ -7,6 +7,6 @@ export const ModuleId = MentionColorSettingId;
 export const Module = DefineModule('COLOR', {
   category: [Categorys.Chat, 'User'],
   label: 'Mention color',
-  description: 'Used when a message mentions your username, with or without @.',
+  description: 'Sets the highlight color for messages that mention you.',
   defaultValue: DefaultMentionColor,
 });

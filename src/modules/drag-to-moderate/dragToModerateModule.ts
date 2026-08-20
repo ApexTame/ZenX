@@ -7,7 +7,7 @@ export const ModuleId = 'drag-to-moderate';
 export const Module = DefineModule('TOGGLE', {
   category: [Categorys.Chat, 'Moderation'],
   label: 'Drag to Moderate',
-  description: 'Middle-click and drag or hold Shift and drag to moderate',
+  description: 'Middle-click or Shift-drag messages to moderate them.',
   defaultValue: false,
   effect: (enabled): void => setChatFeature('dragToModerate', enabled),
 });

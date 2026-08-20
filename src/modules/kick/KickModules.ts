@@ -14,14 +14,14 @@ export const Modules: Record<string, ModuleDefinition> = {
   'alternate-backgrounds': DefineModule('TOGGLE', {
     category: [Categorys.Chat, 'Chat'],
     label: 'Alternate Backgrounds',
-    description: 'Use alternating background colors for chat messages.',
+    description: 'Adds alternating backgrounds to chat messages.',
     defaultValue: false,
     effect: (enabled): void => toggleRootAppearance('zenx-alternate-backgrounds', enabled),
   }),
   'alternate-background-color': DefineModule('COLOR', {
     category: [Categorys.Chat, 'Chat'],
     label: 'Alternate Background Color',
-    description: 'Choose the color used behind alternating chat messages.',
+    description: 'Sets the alternating chat background color.',
     disabledIf: { setting: 'alternate-backgrounds', equals: false },
     defaultValue: '#0F0F0F',
     options: { alpha: true },
@@ -30,7 +30,7 @@ export const Modules: Record<string, ModuleDefinition> = {
   'emote-size': DefineModule('SLIDER', {
     category: [Categorys.Chat, 'Chat'],
     label: 'Emote Size',
-    description: 'Resize emotes in ZenX chat without changing the surrounding text.',
+    description: 'Changes the size of emotes in chat.',
     defaultValue: 1,
     options: { min: 0.5, max: 2.5, step: 0.1, unit: '×' },
     effect: (scale): void => setRootAppearanceVariable('--ZenX-chat-emote-height', `${20 * scale}px`),
@@ -38,7 +38,7 @@ export const Modules: Record<string, ModuleDefinition> = {
   'emote-spacing': DefineModule('SLIDER', {
     category: [Categorys.Chat, 'Chat'],
     label: 'Emote Spacing',
-    description: 'Adjust the horizontal breathing room around chat emotes.',
+    description: 'Changes the space between chat emotes.',
     defaultValue: 2,
     options: { min: 0, max: 8, step: 1, unit: 'px' },
     effect: (spacing): void => setRootAppearanceVariable('--ZenX-chat-emote-spacing', `${spacing}px`),
@@ -46,7 +46,7 @@ export const Modules: Record<string, ModuleDefinition> = {
   'timestamp-format': DefineModule('SELECT', {
     category: [Categorys.Chat, 'Chat'],
     label: 'Timestamp Format',
-    description: "Choose the clock format used when Kick's native timestamps are enabled.",
+    description: 'Changes the chat timestamp format.',
     options: [
       { label: 'System', value: 'system' },
       { label: '12-hour', value: '12-hour' },
@@ -57,28 +57,28 @@ export const Modules: Record<string, ModuleDefinition> = {
   'emote-suggestions': DefineModule('TOGGLE', {
     category: [Categorys.Chat, 'Chat'],
     label: 'Emote Suggestions',
-    description: 'Show ZenX emote suggestions when typing an emote name after a colon.',
+    description: 'Shows emote suggestions while typing.',
     defaultValue: true,
     effect: (enabled): void => setChatFeature('emoteSuggestions', enabled),
   }),
   'badge-display': DefineModule('TOGGLE', {
     category: [Categorys.Chat, 'Chat'],
     label: 'Badge Display',
-    description: 'Show all of a chatter’s badges instead of only their selected badges.',
+    description: 'Shows all chat badges instead of selected badges.',
     defaultValue: false,
     effect: (enabled): void => setChatFeature('allBadges', enabled),
   }),
   'emote-tooltips': DefineModule('TOGGLE', {
     category: [Categorys.Chat, 'Chat'],
     label: 'Emote Tooltip Images',
-    description: 'Show an emote preview and details instead of only its name.',
+    description: 'Shows emote images and details in tooltips.',
     defaultValue: true,
     effect: (enabled): void => setChatFeature('emoteTooltipImages', enabled),
   }),
   'chat-catch-up': DefineModule('SLIDER', {
     category: [Categorys.Chat, 'Performance'],
     label: 'Smooth Chat Catch-up',
-    description: 'Choose how long chat takes to glide to new messages. Set to 0 to follow instantly.',
+    description: 'Controls how smoothly chat scrolls to new messages.',
     defaultValue: 0,
     options: { min: 0, max: 1_000, step: 50, unit: ' ms' },
     effect: (duration): (() => void) => {
@@ -90,7 +90,7 @@ export const Modules: Record<string, ModuleDefinition> = {
   'new-message-delay': DefineModule('SLIDER', {
     category: [Categorys.Chat, 'Performance'],
     label: 'New Message Delay',
-    description: 'Choose how long chat waits to display new messages together. Lower values show messages sooner.',
+    description: 'Controls how long chat waits before showing new messages.',
     defaultValue: 0,
     options: { min: 0, max: 1_000, step: 25, unit: ' ms' },
     effect: (delay): (() => void) => {
@@ -102,7 +102,7 @@ export const Modules: Record<string, ModuleDefinition> = {
   'chat-history-size': DefineModule('SLIDER', {
     category: [Categorys.Chat, 'Performance'],
     label: 'Chat History Size',
-    description: 'Choose how many recent messages remain available in chat. Higher values use more memory.',
+    description: 'Sets how many recent chat messages are kept.',
     defaultValue: 250,
     options: { min: 50, max: 1_000, step: 25 },
     effect: (limit): (() => void) => {
@@ -114,7 +114,7 @@ export const Modules: Record<string, ModuleDefinition> = {
   'moderation-events': DefineModule('TOGGLE', {
     category: [Categorys.Chat, 'Moderation'],
     label: 'Moderation Events',
-    description: 'Show timeouts, bans, untimeouts, and unbans when you are not a moderator.',
+    description: 'Shows moderation events to non-moderators.',
     defaultValue: false,
     effect: (enabled): void => setChatFeature('moderationEvents', enabled),
   }),

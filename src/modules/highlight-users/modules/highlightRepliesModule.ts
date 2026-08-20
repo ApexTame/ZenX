@@ -6,6 +6,6 @@ export const ModuleId = 'highlight-replies';
 export const Module = DefineModule('TOGGLE', {
   category: [Categorys.Chat, 'User'],
   label: 'Replies and mentions',
-  description: 'Highlight messages that reply to you or mention your username',
+  description: 'Highlights messages that reply to or mention you.',
   defaultValue: true,
 });

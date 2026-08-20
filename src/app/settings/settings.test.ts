@@ -149,9 +149,12 @@ test('places moderation modules under the Chat moderation subcategory', (): void
   assert.equal(ModerationLogger.label, 'Moderation Logger');
   assert.equal(KickModules['moderation-events']?.defaultValue, false);
   assert.equal(ActionCommand.defaultValue, false);
-  assert.match(ActionCommand.description, /dangerous/iu);
+  assert.equal(
+    ActionCommand.description,
+    'Moderates every user whose message matches a pattern using /action. Use carefully.',
+  );
   assert.equal(InlineAutoMod.defaultValue, false);
-  assert.match(InlineAutoMod.description, /AutoMod removals and violations/iu);
+  assert.equal(InlineAutoMod.description, 'Shows AutoMod details on deleted messages.');
 });
 
 test('enables inline AutoMod visibility through its module effect', (): void => {

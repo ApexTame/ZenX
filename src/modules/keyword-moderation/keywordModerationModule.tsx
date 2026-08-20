@@ -8,7 +8,7 @@ export const ModuleId = 'keyword-moderation-rules';
 export const Module = DefineModule('EDITOR', {
   category: [Categorys.Chat, 'Moderation'],
   label: 'Keyword Moderation Rules',
-  description: 'Match blocked phrases and automatically delete, timeout, or ban the sender.',
+  description: 'Automatically moderates messages that match blocked phrases.',
   placement: 'end',
   editor: KeywordRulesEditor,
   hasData: hasKeywordRules,

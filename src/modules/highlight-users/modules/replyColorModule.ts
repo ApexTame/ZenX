@@ -8,6 +8,6 @@ export const ModuleId = ReplyColorSettingId;
 export const Module = DefineModule('COLOR', {
   category: [Categorys.Chat, 'User'],
   label: 'Reply color',
-  description: 'Used when someone directly replies to one of your messages.',
+  description: 'Sets the highlight color for replies to you.',
   defaultValue: DefaultZenXAccentColor,
 });

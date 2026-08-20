@@ -6,6 +6,6 @@ export const ModuleId = 'highlight-yourself';
 export const Module = DefineModule('TOGGLE', {
   category: [Categorys.Chat, 'User'],
   label: 'Highlight Yourself',
-  description: 'Highlight your own messages',
+  description: 'Highlights your own messages.',
   defaultValue: false,
 });

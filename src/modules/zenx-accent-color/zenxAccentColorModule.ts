@@ -7,7 +7,7 @@ export const ModuleId = 'zenx-accent-color';
 export const Module = DefineModule('COLOR', {
   category: [Categorys.General, 'Appearance'],
   label: 'ZenX Accent Color',
-  description: 'Choose the accent used by ZenX menus, controls, and default reply highlights.',
+  description: 'Changes the accent color used by ZenX.',
   defaultValue: DefaultZenXAccentColor,
   effect: applyZenXAccentColor,
 });

@@ -7,7 +7,7 @@ export const ModuleId = 'auto-leave-raids';
 export const Module = DefineModule('TOGGLE', {
   category: [Categorys.Video, 'Raids'],
   label: 'Auto Leave Raids',
-  description: 'Reject incoming raids automatically before Kick redirects you.',
+  description: 'Automatically leaves incoming raids.',
   defaultValue: false,
   effect: (enabled): (() => void) | undefined => (enabled ? startAutoLeaveRaids() : undefined),
 });

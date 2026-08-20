@@ -7,7 +7,7 @@ export const ModuleId = 'inline-auto-mod';
 export const Module = DefineModule('TOGGLE', {
   category: [Categorys.Chat, 'Moderation'],
   label: 'Show AutoMod Detection',
-  description: 'Show AutoMod removals and violations in chat',
+  description: 'Shows AutoMod details on deleted messages.',
   defaultValue: false,
   effect: (enabled): void => setChatFeature('inlineAutoMod', enabled),
 });

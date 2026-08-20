@@ -8,7 +8,7 @@ export const ModuleId = 'highlight-users';
 export const Module = DefineModule('EDITOR', {
   category: [Categorys.Chat, 'User'],
   label: 'Highlight Users',
-  description: 'Highlight selected users with their chosen colors.',
+  description: 'Highlights selected users with custom colors.',
   placement: 'start',
   editor: HighlightUsersEditor,
   hasData: hasHighlightUsersSettings,

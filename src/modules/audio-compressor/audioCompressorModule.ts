@@ -10,7 +10,7 @@ export const Modules = {
   'audio-compressor': DefineModule('TOGGLE', {
     category,
     label: 'Audio Compressor',
-    description: 'Add an audio boost control to the Kick player.',
+    description: 'Adds an audio compressor control to the player.',
     defaultValue: false,
     effect: (enabled): (() => void) | undefined => {
       if (!enabled) return undefined;
@@ -27,7 +27,7 @@ export const Modules = {
   'audio-compressor-gain': DefineModule('SLIDER', {
     category,
     label: 'Compressor Loudness',
-    description: 'Adjust the output gain after compression.',
+    description: 'Controls the compressor output volume.',
     defaultValue: 100,
     disabledIf,
     options: { min: 0, max: 200, step: 5, unit: '%' },
@@ -36,7 +36,7 @@ export const Modules = {
   'audio-compressor-threshold': DefineModule('SLIDER', {
     category,
     label: 'Compressor Threshold',
-    description: 'Choose the level where compression starts reducing loud audio.',
+    description: 'Sets when loud audio starts being compressed.',
     defaultValue: -50,
     disabledIf,
     options: { min: -100, max: 0, step: 1, unit: ' dB' },
@@ -45,7 +45,7 @@ export const Modules = {
   'audio-compressor-knee': DefineModule('SLIDER', {
     category,
     label: 'Compressor Knee',
-    description: 'Control how smoothly compression transitions around the threshold.',
+    description: 'Controls how smoothly compression starts.',
     defaultValue: 40,
     disabledIf,
     options: { min: 0, max: 40, step: 1, unit: ' dB' },
@@ -54,7 +54,7 @@ export const Modules = {
   'audio-compressor-ratio': DefineModule('SLIDER', {
     category,
     label: 'Compressor Ratio',
-    description: 'Set how strongly audio above the threshold is compressed.',
+    description: 'Controls how strongly loud audio is compressed.',
     defaultValue: 12,
     disabledIf,
     options: { min: 1, max: 20, step: 1, unit: ':1' },
@@ -63,7 +63,7 @@ export const Modules = {
   'audio-compressor-attack': DefineModule('SLIDER', {
     category,
     label: 'Compressor Attack',
-    description: 'Set how quickly compression reacts to loud audio.',
+    description: 'Controls how quickly compression starts.',
     defaultValue: 0,
     disabledIf,
     options: { min: 0, max: 1000, step: 10, unit: ' ms' },
@@ -72,7 +72,7 @@ export const Modules = {
   'audio-compressor-release': DefineModule('SLIDER', {
     category,
     label: 'Compressor Release',
-    description: 'Set how quickly normal gain returns after loud audio ends.',
+    description: 'Controls how quickly compression stops.',
     defaultValue: 250,
     disabledIf,
     options: { min: 0, max: 1000, step: 10, unit: ' ms' },
