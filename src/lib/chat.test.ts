@@ -52,6 +52,7 @@ import {
 import {
   formatChatTimestamp,
   formatModerationEvent,
+  getCatchUpScrollTop,
   getPendingChatCount,
   getVisibleChatItems,
   preservePausedChatItems,
@@ -1399,6 +1400,16 @@ test('keeps new chat items pending while the feed is paused', () => {
 
   assert.equal(visibleItems.length, 1);
   assert.equal(getPendingChatCount(items, visibleItems), 1);
+});
+
+test('tracks a moving chat bottom during smooth catch-up', () => {
+  const firstFrame = getCatchUpScrollTop(0, 100, 250, 500);
+  const movingBottomFrame = getCatchUpScrollTop(0, 140, 300, 500);
+
+  assert.equal(firstFrame, 50);
+  assert.equal(movingBottomFrame, 84);
+  assert.equal(getCatchUpScrollTop(0, 140, 500, 500), 140);
+  assert.equal(getCatchUpScrollTop(0, 140, 16, 0), 140);
 });
 
 test('preserves a paused chat window when the history limit trims its items', () => {

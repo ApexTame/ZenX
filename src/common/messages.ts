@@ -43,6 +43,13 @@ export function getPendingChatCount(items: ChatFeedItem[], visibleItems: ChatFee
   return items.filter((item) => !visibleIds.has(getChatItemKey(item))).length;
 }
 
+export function getCatchUpScrollTop(start: number, target: number, elapsed: number, duration: number): number {
+  if (duration <= 0) return target;
+
+  const progress = Math.min(1, Math.max(0, elapsed / duration));
+  return start + (target - start) * progress;
+}
+
 export function formatModerationDuration(seconds: number): string {
   if (seconds < 60) return `${Math.max(1, Math.round(seconds))} seconds`;
   if (seconds < 3_600) return `${Math.round(seconds / 60)} minutes`;

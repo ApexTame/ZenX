@@ -1,6 +1,12 @@
 import type { UIEvent } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { getPendingChatCount, getVisibleChatItems, isChatAtBottom, preservePausedChatItems } from '~/common/messages';
+import {
+  getCatchUpScrollTop,
+  getPendingChatCount,
+  getVisibleChatItems,
+  isChatAtBottom,
+  preservePausedChatItems,
+} from '~/common/messages';
 import type { ChatFeedItem } from '~/types/events';
 
 interface ChatScrollState {
@@ -12,6 +18,10 @@ interface ChatScrollState {
   resume: () => void;
 }
 
+function getScrollBottom(element: HTMLElement): number {
+  return Math.max(0, element.scrollHeight - element.clientHeight);
+}
+
 export function useChatScroll(
   items: ChatFeedItem[],
   onLoadPrevious?: () => Promise<void>,
@@ -19,6 +29,9 @@ export function useChatScroll(
 ): ChatScrollState {
   const scroller = useRef<HTMLDivElement>(null);
   const scrollAnimation = useRef(0);
+  const scrollStart = useRef(0);
+  const scrollStartedAt = useRef(0);
+  const scrollDuration = useRef(0);
   const initialized = useRef(false);
   const loadingPrevious = useRef(false);
   const prependScrollHeight = useRef<number | null>(null);
@@ -29,26 +42,37 @@ export function useChatScroll(
 
   const scrollToBottom = useCallback((duration: number): void => {
     const element = scroller.current;
-    cancelAnimationFrame(scrollAnimation.current);
-    scrollAnimation.current = 0;
     if (!element) return;
 
-    const target = element.scrollHeight - element.clientHeight;
+    const target = getScrollBottom(element);
+    scrollDuration.current = duration;
     if (duration <= 0 || Math.abs(target - element.scrollTop) < 1) {
+      cancelAnimationFrame(scrollAnimation.current);
+      scrollAnimation.current = 0;
+      scrollStartedAt.current = 0;
       element.scrollTop = target;
       return;
     }
 
-    const start = element.scrollTop;
-    const distance = target - start;
-    const startedAt = performance.now();
-    const animate = (time: number): void => {
-      const progress = Math.min(1, (time - startedAt) / duration);
-      const easedProgress = 1 - (1 - progress) ** 3;
-      element.scrollTop = start + distance * easedProgress;
+    if (scrollAnimation.current) return;
 
-      if (progress < 1) scrollAnimation.current = requestAnimationFrame(animate);
-      else scrollAnimation.current = 0;
+    scrollStart.current = element.scrollTop;
+    scrollStartedAt.current = performance.now();
+
+    const animate = (time: number): void => {
+      const elapsed = time - scrollStartedAt.current;
+      const liveTarget = getScrollBottom(element);
+      const nextScrollTop = getCatchUpScrollTop(scrollStart.current, liveTarget, elapsed, scrollDuration.current);
+      element.scrollTop = nextScrollTop;
+
+      if (elapsed < scrollDuration.current) {
+        scrollAnimation.current = requestAnimationFrame(animate);
+        return;
+      }
+
+      element.scrollTop = getScrollBottom(element);
+      scrollAnimation.current = 0;
+      scrollStartedAt.current = 0;
     };
 
     scrollAnimation.current = requestAnimationFrame(animate);
