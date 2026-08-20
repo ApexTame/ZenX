@@ -1,6 +1,7 @@
 import Dexie from 'dexie';
 import type { Table } from 'dexie';
 import type { KeywordModerationRule } from '~/types/moderation';
+import type { VodProgressRecord } from '~/types/vod';
 import { asRecord } from '~/common/objects';
 import { log } from '~/common/logger';
 
@@ -62,6 +63,7 @@ class ZenXDatabase extends Dexie {
   moderatedChannels: Table<ModeratedChannelRecord, string>;
   moderationHides: Table<ModerationHideRecord, string>;
   updateState: Table<UpdateStateRecord, string>;
+  vodProgress: Table<VodProgressRecord, string>;
 
   constructor() {
     super('ZenX');
@@ -121,12 +123,22 @@ class ZenXDatabase extends Dexie {
         updateState: 'id',
       })
       .upgrade((transaction) => transaction.table('updateState').clear());
+    this.version(10).stores({
+      moduleSettings: 'id',
+      favoriteEmotes: 'key',
+      keywordRules: 'id, enabled, scope, channelSlug',
+      moderatedChannels: 'slug',
+      moderationHides: 'key, channelSlug, kind, performedAt',
+      updateState: 'id',
+      vodProgress: 'videoId, updatedAt',
+    });
     this.moduleSettings = this.table('moduleSettings');
     this.favoriteEmotes = this.table('favoriteEmotes');
     this.keywordRules = this.table('keywordRules');
     this.moderatedChannels = this.table('moderatedChannels');
     this.moderationHides = this.table('moderationHides');
     this.updateState = this.table('updateState');
+    this.vodProgress = this.table('vodProgress');
   }
 }
 
@@ -273,6 +285,46 @@ export async function setFavoriteEmote(key: string, favorite: boolean): Promise<
     else await database.favoriteEmotes.delete(key);
   } catch {
     // Keep favorites in memory when IndexedDB is unavailable.
+  }
+}
+
+export async function getVodProgress(videoId: string): Promise<VodProgressRecord | null> {
+  try {
+    return (await database.vodProgress.get(videoId)) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function getVodProgressEntries(updatedAfter: number): Promise<VodProgressRecord[]> {
+  try {
+    return await database.vodProgress.where('updatedAt').aboveOrEqual(updatedAfter).toArray();
+  } catch {
+    return [];
+  }
+}
+
+export async function deleteVodProgressBefore(updatedBefore: number): Promise<void> {
+  try {
+    await database.vodProgress.where('updatedAt').below(updatedBefore).delete();
+  } catch {
+    // Ignore cleanup failures when IndexedDB is unavailable.
+  }
+}
+
+export async function saveVodProgress(progress: VodProgressRecord): Promise<void> {
+  try {
+    await database.vodProgress.put(progress);
+  } catch {
+    // Resume remains available for the current page when IndexedDB is unavailable.
+  }
+}
+
+export async function deleteVodProgress(videoId: string): Promise<void> {
+  try {
+    await database.vodProgress.delete(videoId);
+  } catch {
+    // Ignore cleanup failures when IndexedDB is unavailable.
   }
 }
 

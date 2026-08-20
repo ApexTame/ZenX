@@ -24,6 +24,16 @@ import { normalizeKickAccentColor } from '~/modules/kick-accent-color/kickAccent
 import { Module as ZenXAccentColor } from '~/modules/zenx-accent-color/zenxAccentColorModule';
 import { normalizeZenXAccentColor } from '~/modules/zenx-accent-color/zenxAccentColor';
 import { Module as LocalTime } from '~/modules/local-time/localTimeModule';
+import { Module as VodResume } from '~/modules/vod-resume/vodResumeModule';
+import { Module as CustomSeekTimes } from '~/modules/custom-seek-times/customSeekTimesModule';
+import { getSeekDestination } from '~/modules/custom-seek-times/customSeekTimes';
+import {
+  formatVodProgress,
+  formatVodResumeLabel,
+  getVodIdFromUrl,
+  getVodResumeTime,
+  VodProgressMaxAge,
+} from '~/common/vodProgress';
 import { Module as ShowHiddenViewerCount } from '~/modules/show-hidden-viewer-count/showHiddenViewerCountModule';
 import { formatSidebarViewerCount, readViewerCount } from '~/modules/show-hidden-viewer-count/showHiddenViewerCount';
 import { Module as DragToModerate } from '~/modules/drag-to-moderate/dragToModerateModule';
@@ -104,7 +114,7 @@ test('discovers fixes and new modules from the installed version and module regi
 
 test('registers standalone modules in their declared settings categories', (): void => {
   const video = createSettingsCategories({ 'local-time': LocalTime }).find((item) => item.id === Categorys.Video);
-  assert.equal(video?.subcategories[0]?.name, 'Video');
+  assert.equal(video?.subcategories[0]?.name, 'VODs');
   assert.equal(video?.subcategories[0]?.modules[0]?.id, 'local-time');
 
   const quality = createSettingsCategories({ 'auto-max-quality': AutoMaxQuality }).find(
@@ -117,6 +127,36 @@ test('registers standalone modules in their declared settings categories', (): v
   );
   assert.equal(viewerCount?.subcategories[0]?.name, 'Layout');
   assert.equal(viewerCount?.subcategories[0]?.modules[0]?.id, 'show-hidden-viewer-count');
+});
+
+test('registers VOD controls separately from general video modules', (): void => {
+  const video = createSettingsCategories({
+    'vod-resume': VodResume,
+    'custom-seek-times': CustomSeekTimes,
+    'local-time': LocalTime,
+  }).find((item) => item.id === Categorys.Video);
+
+  assert.deepEqual(
+    video?.subcategories[0]?.modules.map((module) => module.id),
+    ['vod-resume', 'custom-seek-times', 'local-time'],
+  );
+  assert.equal(VodResume.defaultValue, false);
+  assert.equal(CustomSeekTimes.defaultValue, 10);
+});
+
+test('formats and validates saved VOD progress', (): void => {
+  const now = Date.now();
+  const progress = { videoId: 'video-one', seconds: 3_725, duration: 7_200, updatedAt: now };
+
+  assert.equal(getVodIdFromUrl('https://kick.com/apex/videos/video-one'), 'video-one');
+  assert.equal(getVodIdFromUrl('https://kick.com/apex'), null);
+  assert.equal(formatVodProgress(progress.seconds), '01:02:05');
+  assert.equal(formatVodResumeLabel(progress.seconds), 'Resume 01:02:05');
+  assert.equal(getVodResumeTime(progress, progress.duration, now), progress.seconds);
+  assert.equal(getVodResumeTime({ ...progress, updatedAt: now - VodProgressMaxAge - 1 }, progress.duration, now), null);
+  assert.equal(getVodResumeTime({ ...progress, seconds: progress.duration - 5 }, progress.duration, now), null);
+  assert.equal(getSeekDestination(20, 100, -30), 0);
+  assert.equal(getSeekDestination(90, 100, 30), 100);
 });
 
 test('reads hidden live viewer counts from Kick channel responses', (): void => {

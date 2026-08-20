@@ -5,7 +5,7 @@ import { startLocalTime } from '~/modules/local-time/localTime';
 export const ModuleId = 'local-time';
 
 export const Module = DefineModule('TOGGLE', {
-  category: [Categorys.Video, 'Video'],
+  category: [Categorys.Video, 'VODs'],
   label: 'Local Time',
   description: 'Shows your local time on VOD player labels.',
   defaultValue: false,

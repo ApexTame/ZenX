@@ -21,6 +21,7 @@ test('registers the persistent ZenX data tables', (): void => {
     'moderationHides',
     'moduleSettings',
     'updateState',
+    'vodProgress',
   ]);
 });
 

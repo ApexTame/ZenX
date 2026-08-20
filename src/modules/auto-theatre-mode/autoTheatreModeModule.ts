@@ -7,7 +7,7 @@ export const ModuleId = 'auto-theatre-mode';
 export const Module = DefineModule('TOGGLE', {
   category: [Categorys.Video, 'Video'],
   label: 'Auto Theatre Mode',
-  description: 'Automatically opens streams and videos in theatre mode.',
+  description: 'Automatically opens streams in theatre mode.',
   defaultValue: false,
   effect: (enabled): (() => void) | undefined => (enabled ? startAutoTheatreMode() : undefined),
 });
