@@ -26,11 +26,8 @@
       }
 
       .zenx-user-card-message {
-        display: grid;
+        display: block;
         width: 100%;
-        grid-template-columns: 48px minmax(0, 1fr);
-        align-items: baseline;
-        column-gap: 4px;
         padding: 4px 10px;
         font-family: var(--ZenX-font-family);
         font-size: 13px;
@@ -50,7 +47,9 @@
         }
 
         .zenx-user-card-message-time {
-          display: block;
+          display: inline-block;
+          width: 48px;
+          margin-right: 4px;
           color: var(--ZenX-text-color-muted);
           font-size: 10px;
           font-variant-numeric: tabular-nums;
@@ -68,7 +67,7 @@
         }
 
         .zenx-user-card-message-line {
-          display: block;
+          display: inline;
 
           .zenx-chat-user {
             display: inline-flex;
