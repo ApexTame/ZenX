@@ -9,18 +9,8 @@
   h4 {
     display: flex;
     align-items: center;
-    gap: 8px;
     color: var(--ZenX-text-color-normal);
     line-height: 1.2;
-
-    &::before {
-      width: 3px;
-      height: 14px;
-      flex: none;
-      content: "";
-      background: var(--ZenX-primary);
-      border-radius: 999px;
-    }
   }
 
   h3 {

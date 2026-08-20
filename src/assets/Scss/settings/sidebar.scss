@@ -95,7 +95,7 @@
     &:hover,
     &:focus-visible {
       color: var(--ZenX-text-color-normal);
-      background: var(--ZenX-background-elevated);
+      background: var(--ZenX-background-highlight);
     }
 
     &:focus-visible {
@@ -104,7 +104,8 @@
     }
 
     &.active {
-      background: var(--ZenX-primary-hover);
+      color: var(--ZenX-text-color-normal);
+      background: color-mix(in srgb, var(--ZenX-primary) 26%, var(--ZenX-background-highlight));
     }
   }
 
@@ -175,21 +176,27 @@
         left: -10px;
         width: 2px;
         height: 14px;
-        content: '';
         background: transparent;
-        border-radius: 999px;
+        border-radius: 1px;
+        content: '';
         transform: translateY(-50%);
+      }
+
+      &:hover,
+      &:focus-visible {
+        background: color-mix(in srgb, var(--ZenX-primary) 18%, var(--ZenX-background-highlight));
       }
 
       &.active {
         color: var(--ZenX-text-color-normal);
+        background: color-mix(in srgb, var(--ZenX-primary) 18%, var(--ZenX-background-highlight));
+
+        &::before {
+          background: color-mix(in srgb, var(--ZenX-primary) 18%, var(--ZenX-background-highlight));
+        }
 
         &:focus-visible {
           outline-color: var(--ZenX-text-color-normal);
-        }
-
-        &::before {
-          background: var(--ZenX-text-color-normal);
         }
       }
     }
@@ -214,7 +221,7 @@
 
     &:hover,
     &.active {
-      background: var(--ZenX-background-elevated);
+      background: var(--ZenX-background-highlight);
     }
 
     &:focus-visible {
