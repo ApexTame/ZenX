@@ -29,6 +29,7 @@ export default function Slider({
   onChange,
 }: SliderProps): React.JSX.Element {
   const [draftValue, setDraftValue] = useState(value);
+  const [dragProgress, setDragProgress] = useState<number | null>(null);
   const draftRef = useRef(value);
   const draggingRef = useRef(false);
 
@@ -49,6 +50,7 @@ export default function Slider({
   const persistDraft = (): void => {
     if (!draggingRef.current) return;
     draggingRef.current = false;
+    setDragProgress(null);
     if (!Object.is(draftRef.current, value)) onChange(draftRef.current);
   };
 
@@ -57,6 +59,7 @@ export default function Slider({
 
     const bounds = event.currentTarget.getBoundingClientRect();
     const progress = clamp((event.clientX - bounds.left) / bounds.width, 0, 1);
+    setDragProgress(progress * 100);
     const nextValue = min + Math.round(((max - min) * progress) / step) * step;
     updateDraft(nextValue);
   };
@@ -96,7 +99,8 @@ export default function Slider({
     onChange(nextValue);
   };
 
-  const progress = max === min ? 0 : ((draftValue - min) / (max - min)) * 100;
+  const valueProgress = max === min ? 0 : ((draftValue - min) / (max - min)) * 100;
+  const progress = dragProgress ?? valueProgress;
 
   return (
     <div className="zenx-slider">
@@ -113,7 +117,8 @@ export default function Slider({
         onPointerCancel={stopDragging}
         onLostPointerCapture={persistDraft}
       >
-        <span style={{ width: `${progress}%` }} />
+        <span className="zenx-slider-progress" style={{ width: `${progress}%` }} />
+        <span className="zenx-slider-thumb" style={{ left: `${progress}%` }} />
       </button>
       <output>{formatValue?.(draftValue) ?? draftValue}</output>
     </div>
