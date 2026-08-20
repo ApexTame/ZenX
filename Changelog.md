@@ -1,37 +1,18 @@
 # Release
 
-ZenX is still in active development. This entry describes what is included in the current released build.
+ZenX is currently new and still could be Bugs, i am working on this Project Actively
 
-## Completely Rebuilt Chat
+## Features
 
-- A custom Kick chat built from the ground up for live streams, VODs, clips, popout chat, and the creator dashboard.
-- Fast chat history with synchronized VOD and clip replay, seeking, and smooth scrolling.
-- Replies, mentions, links, badges, user cards, message history, and native Kick chat events.
-
-## Emotes
-
-- Kick and 7TV emotes throughout chat, replies, celebrations, and the chat input.
-- A dedicated emote menu with channel emotes, subscribed channels, global emotes, favorites, and search.
-- Emote suggestions, tooltips, configurable sizing and spacing, and quick-copy controls.
-
-## Moderation
-
-- Inline actions for deleting, timing out, banning, unbanning, pinning, replying to, and copying messages.
-- Detailed user cards with message history and moderation controls.
-- Keyword moderation rules, AutoMod details, Drag to Moderate, a Moderation Logger, and bulk moderation commands.
-
-## Highlights and Personalization
-
-- Configurable highlights for users, mentions, replies, matched phrases, and your own messages.
-- Alternate chat backgrounds, timestamp formats, badge controls, accent colors, and emote appearance settings.
-- A draggable settings menu with searchable dynamic categories, settings import and export, and synchronization across tabs.
-
-## Layout and Video
-
-- Controls for moving chat to the left, restoring hidden viewer counts, and hiding unwanted Kick interface elements.
-- Auto Max Quality, Adaptive Speed, Audio Compressor, and local-time playback information.
-- Chat performance controls for history size, new-message delay, and smooth catch-up.
-
-## Browser Support
-
-- Support for Chrome and Firefox across Kick channels, VODs, clips, popout chat, and the creator dashboard.
+- Completely rebuilt chat for live streams, VODs, clips, popout chat, and the creator dashboard.
+- Completely rebuilt Usercard with Mod Shortcuts and Vip Mod Og Badge Buttons.
+- Synchronized VOD and clip chat replay with history, seeking, and smooth scrolling.
+- Kick and 7TV emotes, badges, suggestions, favorites, tooltips, and a custom emote menu.
+- Replies, mentions, links, user cards, message history, highlights, and chat events.
+- Inline moderation, keyword rules, AutoMod details, Drag to Moderate, Moderation Logger, and bulk commands.
+- Custom chat colors, timestamps, emote sizing, badge controls, and ZenX and Kick accent colors.
+- VOD Resume, Custom Seek Times, Local Time, and live Latency displays.
+- Auto Max Quality, Adaptive Speed, Audio Compressor, and Auto Theatre Mode.
+- Layout controls for moving or hiding chat, sidebars, viewer counts, and other Kick elements.
+- Searchable draggable settings with cross-tab sync and settings import and export.
+- Chrome and Firefox support.
