@@ -2,7 +2,7 @@ zenx-container {
   display: flex;
   min-height: 0;
 
-  .scrollable-container {
+  .zenx-chat-content {
     position: relative;
     display: flex;
     width: 100%;
@@ -11,7 +11,7 @@ zenx-container {
     overflow: hidden;
   }
 
-  .scrollable-contents {
+  .zenx-chat-scroller {
     width: 100%;
     flex: 1;
     min-height: 0;

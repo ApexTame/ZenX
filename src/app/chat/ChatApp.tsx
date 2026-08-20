@@ -94,8 +94,8 @@ export function ChatApp({ route }: ChatAppProps): React.JSX.Element {
 
   return (
     <SubscriberBadgeProvider badges={state.subscriberBadges}>
-      <div className="scrollable-container zenx-chat-scroller">
-        <div ref={scroller} className="scrollable-contents" onScroll={onScroll}>
+      <div className="zenx-chat-content">
+        <div ref={scroller} className="zenx-chat-scroller" onScroll={onScroll}>
           <div id="zenx-message-container" className="zenx-message-container">
             {!state.loading && state.chatroomId && (
               <ChatList
