@@ -2,8 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ModerationController } from '~/composables/useModeration';
 import type { ChatFeedItem } from '~/types/events';
-import { CustomCommands, filterCustomCommands, findCustomCommand } from '~/modules/custom-commands/commandRegistry';
-import { completeCommandInput, replaceCommandInput } from '~/modules/custom-commands/commandEditor';
+import {
+  CustomCommands,
+  filterCustomCommands,
+  findCustomCommand,
+  getCustomCommandCompletion,
+} from '~/modules/custom-commands/commandRegistry';
+import { setEditorText } from '~/common/editor';
 import { useChatFeature } from '~/composables/useChatFeature';
 
 interface CustomCommandMenuProps {
@@ -12,6 +17,10 @@ interface CustomCommandMenuProps {
 }
 
 const nativeActiveClass = 'bg-[#2A2D32AA]';
+
+function completeCommand(commandName: string): void {
+  setEditorText(`/${commandName} `);
+}
 
 function getNativeCommandRows(list: HTMLUListElement, root: HTMLElement | null): HTMLElement[] {
   return Array.from(list.children).filter(
@@ -163,6 +172,18 @@ export function CustomCommandMenu({ items, moderation }: CustomCommandMenuProps)
       const selectedCustomIndex = customCommandIndexRef.current;
 
       if (state.open && state.commands.length && list && root) {
+        if (event.key === 'Tab') {
+          const command = getCustomCommandCompletion(state.commands, selectedCustomIndex, input.textContent ?? '');
+          if (command) {
+            stopKeyboardEvent(event);
+            completeCommand(command.name);
+            customCommandIndexRef.current = null;
+            setCustomCommandIndex(null);
+            setNativeCommandHighlight(list, root, firstNativeRow);
+            return;
+          }
+        }
+
         if (event.key === 'ArrowUp') {
           if (selectedCustomIndex !== null) {
             stopKeyboardEvent(event);
@@ -201,7 +222,7 @@ export function CustomCommandMenu({ items, moderation }: CustomCommandMenuProps)
           const command = state.commands[selectedCustomIndex];
           if (command) {
             stopKeyboardEvent(event);
-            completeCommandInput(command.name);
+            completeCommand(command.name);
             customCommandIndexRef.current = null;
             setCustomCommandIndex(null);
             setNativeCommandHighlight(list, root, firstNativeRow);
@@ -225,7 +246,7 @@ export function CustomCommandMenu({ items, moderation }: CustomCommandMenuProps)
         items: itemsRef.current,
         moderation: moderationRef.current,
       });
-      replaceCommandInput('');
+      setEditorText('');
     };
     window.addEventListener('keydown', execute, true);
     return (): void => window.removeEventListener('keydown', execute, true);
@@ -251,7 +272,7 @@ export function CustomCommandMenu({ items, moderation }: CustomCommandMenuProps)
               event.preventDefault();
               event.stopPropagation();
               event.nativeEvent.stopImmediatePropagation();
-              completeCommandInput(command.name);
+              completeCommand(command.name);
             }}
           >
             <span className="zenx-command-label">{renderCommandUsage(command.usage, command.name, commandQuery)}</span>

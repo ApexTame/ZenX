@@ -2,7 +2,6 @@ export interface EditorSelection {
   anchor: EditorPoint;
   focus: EditorPoint;
   clone?: () => EditorSelection;
-  selectAll?: () => void;
   insertNodes: (nodes: EditorNode[]) => void;
   insertText: (text: string) => void;
   setTextNodeRange: (anchor: EditorTextNode, anchorOffset: number, focus: EditorTextNode, focusOffset: number) => void;
@@ -12,6 +11,12 @@ export interface EditorNode {
   __emoteId: string | number;
   decorate: (...args: unknown[]) => unknown;
   getTextContent: () => string;
+}
+
+export interface EditorElementNode {
+  clear: () => void;
+  getFirstChild: () => EditorElementNode | null;
+  selectStart: () => EditorSelection;
 }
 
 export interface EditorTextNode {
@@ -32,6 +37,7 @@ export interface EditorNodeConstructor {
 
 export interface EditorState {
   _selection: EditorSelection | null;
+  _nodeMap?: Map<string, EditorElementNode | EditorNode>;
 }
 
 export interface KickEditor {

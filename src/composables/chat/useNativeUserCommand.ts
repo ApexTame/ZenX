@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { replaceCommandInput } from '~/modules/custom-commands/commandEditor';
+import { setEditorText } from '~/common/editor';
 
 export function parseNativeUserCommand(value: string): string | null {
   const text = value.replace(/[\u200B-\u200D\u2060\uFEFF]/gu, '').trim();
@@ -20,7 +20,7 @@ export function useNativeUserCommand(enabled: boolean, onOpen: (username: string
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();
-      replaceCommandInput('');
+      setEditorText('');
       onOpen(username);
     };
 

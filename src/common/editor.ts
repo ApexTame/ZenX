@@ -1,4 +1,4 @@
-import type { KickEditorElement } from '~/types/editor';
+import type { EditorElementNode, EditorNode, KickEditor, KickEditorElement } from '~/types/editor';
 
 const zeroWidthCharacters = /[\u200B-\u200D\u2060\uFEFF]/gu;
 
@@ -15,12 +15,26 @@ export function readEditorText(input: HTMLElement): string {
   return (copy.textContent ?? '').replace(zeroWidthCharacters, '').trim();
 }
 
-export function dispatchEditorInput(input: KickEditorElement, value: string): void {
-  const event =
-    typeof InputEvent === 'function'
-      ? new InputEvent('input', { bubbles: true, data: value, inputType: 'insertText' })
-      : new Event('input', { bubbles: true });
-  input.dispatchEvent(event);
+function notifyEditorChange(input: KickEditorElement): void {
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function isEditorElementNode(node: EditorElementNode | EditorNode | undefined): node is EditorElementNode {
+  return Boolean(node && 'clear' in node && 'getFirstChild' in node && 'selectStart' in node);
+}
+
+export function replaceEditorText(editor: KickEditor, value: string): void {
+  editor.update(() => {
+    const state = editor._pendingEditorState ?? editor._editorState;
+    const root = state._nodeMap?.get('root');
+    if (!isEditorElementNode(root)) return;
+
+    const paragraph = root.getFirstChild();
+    if (!paragraph) return;
+
+    paragraph.clear();
+    paragraph.selectStart().insertText(value);
+  });
 }
 
 export function setEditorText(value: string): void {
@@ -30,49 +44,12 @@ export function setEditorText(value: string): void {
 
   if (!editor) {
     input.textContent = value;
-    dispatchEditorInput(input, value);
+    notifyEditorChange(input);
     return;
   }
 
-  const replace = (): void => {
-    editor.update(() => {
-      const state = editor._pendingEditorState ?? editor._editorState;
-      const selection = state._selection;
-      if (!selection) return;
-
-      if (selection.selectAll) {
-        selection.selectAll();
-      } else {
-        const textNode = selection.anchor.getNode?.();
-        if (!textNode || selection.anchor.type !== 'text') return;
-        selection.setTextNodeRange(textNode, 0, textNode, textNode.getTextContent().length);
-      }
-      selection.insertText(value);
-    });
-    dispatchEditorInput(input, value);
-  };
+  const replace = (): void => replaceEditorText(editor, value);
 
   if (editor._editorState._selection) replace();
   else editor.focus(replace, { defaultSelection: 'rootEnd' });
-}
-
-export function insertEditorText(value: string): void {
-  if (!value) return;
-
-  const input = getChatInput();
-  const editor = input?.__lexicalEditor;
-  if (!input || !editor) return;
-
-  const insert = (): void => {
-    editor.update(() => {
-      const state = editor._pendingEditorState ?? editor._editorState;
-      const selection = state._selection;
-      if (!selection) return;
-      selection.insertText(value);
-    });
-    dispatchEditorInput(input, value);
-  };
-
-  if (editor._editorState._selection) insert();
-  else editor.focus(insert, { defaultSelection: 'rootEnd' });
 }

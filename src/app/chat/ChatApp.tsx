@@ -122,7 +122,7 @@ export function ChatApp({ route }: ChatAppProps): React.JSX.Element {
       </div>
       <ReplyBar replayStartedAt={state.replaySource?.startedAt} emotes={settings.emotes} />
       <ModLogger items={state.items} />
-      <CustomCommandMenu items={state.items} moderation={moderation} />
+      <CustomCommandMenu items={rollingItems} moderation={moderation} />
       {userCard && (
         <UserCard
           key={userCard.sender.id}

@@ -16,3 +16,14 @@ export function filterCustomCommands(value: string, canModerate: boolean): Custo
   const query = value.trimStart().slice(1).split(/\s/u, 1)[0]?.toLocaleLowerCase() ?? '';
   return CustomCommands.filter((command) => (!command.moderatorOnly || canModerate) && command.name.startsWith(query));
 }
+
+export function getCustomCommandCompletion(
+  commands: CustomCommand[],
+  selectedIndex: number | null,
+  value: string,
+): CustomCommand | null {
+  if (selectedIndex !== null) return commands[selectedIndex] ?? null;
+
+  const query = value.trimStart().match(/^\/(\S+)/u)?.[1] ?? '';
+  return query && commands.length === 1 ? (commands[0] ?? null) : null;
+}

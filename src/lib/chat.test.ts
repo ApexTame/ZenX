@@ -91,10 +91,15 @@ import {
   parseActionTimeout,
 } from '~/modules/custom-commands/commands/action/actionCommand';
 import { parseNativeUserCommand } from '~/composables/chat/useNativeUserCommand';
-import { filterCustomCommands, findCustomCommand } from '~/modules/custom-commands/commandRegistry';
-import { replaceCommandToken } from '~/modules/custom-commands/commandEditor';
+import { replaceEditorText } from '~/common/editor';
+import {
+  filterCustomCommands,
+  findCustomCommand,
+  getCustomCommandCompletion,
+} from '~/modules/custom-commands/commandRegistry';
 import type { KickChatMessageResponse } from '~/types/chat';
 import type { ChatEmote } from '~/types/emotes';
+import type { EditorElementNode, EditorSelection, KickEditor } from '~/types/editor';
 import type { UserCardMessage, UserCardProfile } from '~/types/userCard';
 
 function createMessage(id: string, content: string): KickChatMessageResponse {
@@ -642,13 +647,51 @@ test('registers moderator-only ZenX commands', () => {
     filterCustomCommands('/ac', true).map((command) => command.name),
     ['action'],
   );
-  assert.equal(replaceCommandToken('/act', 'action'), '/action ');
-  assert.equal(replaceCommandToken('/act hello', 'action'), '/action hello');
-  assert.equal(replaceCommandToken('/action ', 'action'), '/action ');
   assert.equal(findCustomCommand('/user @Apex'), null);
   assert.deepEqual(filterCustomCommands('/us', true), []);
   assert.equal(parseNativeUserCommand('/user @Apex'), 'Apex');
   assert.equal(parseNativeUserCommand('/user Apex Tame'), null);
+});
+
+test('completes a uniquely matched or selected ZenX command with Tab', () => {
+  const commands = filterCustomCommands('/act', true);
+  assert.equal(getCustomCommandCompletion(commands, null, '/act')?.name, 'action');
+  assert.equal(getCustomCommandCompletion(commands, 0, '/')?.name, 'action');
+  assert.equal(getCustomCommandCompletion(commands, null, '/'), null);
+});
+
+test('replaces the complete Kick editor paragraph without emitting a second insertion', () => {
+  let value = '/action /action';
+  const selection: EditorSelection = {
+    anchor: { key: 'text', offset: value.length, type: 'text' },
+    focus: { key: 'text', offset: value.length, type: 'text' },
+    insertNodes: (): void => undefined,
+    insertText: (nextValue): void => {
+      value += nextValue;
+    },
+    setTextNodeRange: (): void => undefined,
+  };
+  const paragraph: EditorElementNode = {
+    clear: (): void => {
+      value = '';
+    },
+    getFirstChild: (): EditorElementNode | null => null,
+    selectStart: (): EditorSelection => selection,
+  };
+  const root: EditorElementNode = {
+    clear: (): void => undefined,
+    getFirstChild: (): EditorElementNode => paragraph,
+    selectStart: (): EditorSelection => selection,
+  };
+  const editor: KickEditor = {
+    _nodes: new Map(),
+    _editorState: { _selection: selection, _nodeMap: new Map([['root', root]]) },
+    focus: (callback): void => callback?.(),
+    update: (callback): void => callback(),
+  };
+
+  replaceEditorText(editor, '/action ');
+  assert.equal(value, '/action ');
 });
 
 test('treats user-card bans and timeouts as removable restrictions', () => {
