@@ -45,21 +45,26 @@ zenx-container {
     }
 
     .message-part {
-      display: flex;
-      align-items: center;
-      gap: 3px;
+      display: block;
       margin-top: 4px;
       margin-left: 28px;
       font-size: 12px;
+      line-height: 1.35;
+
+      .zenx-chat-user-badge-list {
+        margin-top: 0;
+        margin-right: 4px;
+      }
 
       .sub-username {
-        flex: none;
-        margin-right: 2px;
+        display: inline;
+        margin-right: 4px;
         font-weight: 700;
+        white-space: nowrap;
       }
 
       .message-text {
-        min-width: 0;
+        display: inline;
         color: var(--ZenX-text-color-normal);
         overflow-wrap: anywhere;
       }
