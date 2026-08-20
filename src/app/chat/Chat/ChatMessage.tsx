@@ -123,8 +123,8 @@ export function ChatMessage({
           >
             {message.sender.username}
           </button>
+          <span className="zenx-chat-message-separator">:</span>
         </span>
-        <span className="zenx-chat-message-separator">:</span>
         <span className="zenx-chat-message-body">
           <MessageTokens
             content={message.content}
