@@ -11,6 +11,7 @@ import type { EmoteMap } from '~/types/emotes';
 import type { UserCardMessage } from '~/types/userCard';
 import { Badges } from '~/app/chat/badges/Badges';
 import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
+import { useSevenTvUsernameStyle } from '~/composables/useSeventvCosmetics';
 
 interface UserCardHistoryProps {
   sender: KickChatSender;
@@ -78,6 +79,7 @@ export function UserCardHistory({
   chatters,
   onMentionClick,
 }: UserCardHistoryProps): React.JSX.Element {
+  const usernameStyle = useSevenTvUsernameStyle(sender);
   const messagesElement = useRef<HTMLDivElement>(null);
   const initialized = useRef(false);
   const loadPending = useRef(false);
@@ -174,7 +176,7 @@ export function UserCardHistory({
                   <span className="zenx-user-card-message-line">
                     <span className="zenx-chat-user">
                       <Badges sender={sender} includeSprites={false} />
-                      <span className="zenx-chat-user-username" style={{ color: sender.identity.color || '#ffffff' }}>
+                      <span className="zenx-chat-user-username" style={usernameStyle}>
                         {sender.username}
                       </span>
                     </span>

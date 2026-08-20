@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { Subscription } from '~/app/chat/events/Subscription';
 import { createChatterMap, getChannelSlug, tokenizeChatMessage } from '~/common/chat';
 import { getChatStatus } from '~/common/chatStatus';
+import { createSevenTvUsernameStyle, sevenTvColorToRgba } from '~/common/Seventv';
 import { getAvatarKey, getDefaultAvatarIndex } from '~/common/avatars';
 import {
   formatVodLocalTime,
@@ -669,6 +670,36 @@ test('uses concise Kick and 7TV emote set headings', () => {
   assert.equal(formatKickSetName('42', 'Channel Emotes', 'Apex', 'channel'), 'Apex Emotes');
   assert.equal(formatSevenTvSetName('Apex', 'channel'), 'Apex 7TV Emotes');
   assert.equal(formatSevenTvSetName('Apex', 'global'), 'Global Emotes');
+});
+
+test('creates 7TV username colors and paint styles', () => {
+  assert.equal(sevenTvColorToRgba(0xff0000ff), 'rgba(255, 0, 0, 1.000)');
+  assert.deepEqual(createSevenTvUsernameStyle('#ffffff', { color: 0x00ff00ff, paint: null, badge: null }), {
+    color: 'rgba(0, 255, 0, 1.000)',
+  });
+
+  const style = createSevenTvUsernameStyle('#ffffff', {
+    color: null,
+    badge: null,
+    paint: {
+      id: 'paint',
+      name: 'Gradient',
+      function: 'LINEAR_GRADIENT',
+      color: null,
+      angle: 45,
+      shape: '',
+      image_url: '',
+      repeat: false,
+      stops: [
+        { at: 0, color: 0xff0000ff },
+        { at: 1, color: 0x0000ffff },
+      ],
+      shadows: [],
+    },
+  });
+
+  assert.equal(style.backgroundImage, 'linear-gradient(45deg, rgba(255, 0, 0, 1.000) 0%, rgba(0, 0, 255, 1.000) 100%)');
+  assert.equal(style.WebkitTextFillColor, 'transparent');
 });
 
 test('sorts usable emotes before locked ones and filters subscribed channels', () => {

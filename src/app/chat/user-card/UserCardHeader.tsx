@@ -9,6 +9,7 @@ import { UserCardDetails } from '~/app/chat/user-card/UserCardDetails';
 import { useUserCardRoles } from '~/composables/useUserCardRoles';
 import { getBadgeLookupKeys } from '~/common/badges';
 import { Avatar } from '~/app/settings/components/Avatar';
+import { useSevenTvUsernameStyle } from '~/composables/useSeventvCosmetics';
 
 interface UserCardHeaderProps {
   sender: KickChatSender;
@@ -37,6 +38,7 @@ export function UserCardHeader({
   onClose,
   onDragStart,
 }: UserCardHeaderProps): React.JSX.Element {
+  const usernameStyle = useSevenTvUsernameStyle(sender);
   const roleState = useUserCardRoles(channelSlug, sender, true);
   const senderWithRoles = useMemo<KickChatSender>(() => {
     const roleNames = new Set(['moderator', 'vip', 'og']);
@@ -68,7 +70,7 @@ export function UserCardHeader({
           href={`https://kick.com/${encodeURIComponent(sender.slug || sender.username)}`}
           target="_blank"
           rel="noreferrer"
-          style={{ color: sender.identity.color || '#ffffff' }}
+          style={usernameStyle}
         >
           {sender.username}
         </a>

@@ -12,6 +12,7 @@ import { getVisibleModerationState } from '~/common/autoModeration';
 import { formatChatTimestamp } from '~/common/messages';
 import { useChatFeature } from '~/composables/useChatFeature';
 import { useTimestampSettings } from '~/composables/useTimestampSettings';
+import { useSevenTvUsernameStyle } from '~/composables/useSeventvCosmetics';
 import { DragToModerate } from '~/modules/drag-to-moderate/DragToModerate';
 import { getMessageHighlight } from '~/modules/highlight-users/highlightUsers';
 import { InlineAutoMod } from '~/modules/inline-auto-mod/InlineAutoMod';
@@ -52,7 +53,7 @@ export function ChatMessage({
   chatters,
   onMentionClick,
 }: ChatMessageProps): React.JSX.Element {
-  const color = message.sender.identity.color || '#ffffff';
+  const usernameStyle = useSevenTvUsernameStyle(message.sender);
   const inlineAutoModEnabled = useChatFeature('inlineAutoMod');
   const showAutoModeration = Boolean(message.autoModeration) && (moderation.access.canModerate || inlineAutoModEnabled);
   const moderationState = getVisibleModerationState(
@@ -108,7 +109,7 @@ export function ChatMessage({
           <Badges sender={message.sender} />
           <button
             className="zenx-chat-user-username"
-            style={{ color }}
+            style={usernameStyle}
             onPointerDown={(event) => {
               if (event.button !== 0) return;
               event.stopPropagation();

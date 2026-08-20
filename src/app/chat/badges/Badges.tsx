@@ -16,6 +16,7 @@ import type { BadgeComponentProps, SubscriberBadge } from '~/types/badges';
 import type { KickChatSender } from '~/types/chat';
 import { Tooltip } from '~/app/settings/components/Tooltip';
 import { useChatFeature } from '~/composables/useChatFeature';
+import { useSevenTvCosmetics } from '~/composables/useSeventvCosmetics';
 
 interface BadgeFile {
   Badge?: ComponentType<BadgeComponentProps>;
@@ -58,8 +59,9 @@ export function Badges({ sender, includeSprites = true }: BadgesProps): React.JS
       (getBadgeLookupKeys(badge).includes('subscriber') && imageBadges.some(isSubscriberLevelBadge)),
   );
   const level = getLevelBadgeCount(sender.identity.badges ?? []);
+  const sevenTvBadge = useSevenTvCosmetics(sender.id)?.badge ?? null;
 
-  if (!imageBadges.length && !textBadges.length) return null;
+  if (!imageBadges.length && !textBadges.length && !sevenTvBadge) return null;
 
   return (
     <span className="zenx-chat-user-badge-list">
@@ -108,6 +110,18 @@ export function Badges({ sender, includeSprites = true }: BadgesProps): React.JS
           </Tooltip>
         );
       })}
+      {sevenTvBadge && (
+        <Tooltip content={sevenTvBadge.tooltip || sevenTvBadge.name} variant="chat">
+          <span className="zenx-chat-badge">
+            <img
+              className="zenx-chat-badge-image"
+              src={`https://cdn.7tv.app/badge/${sevenTvBadge.id}/1x.webp`}
+              srcSet={`https://cdn.7tv.app/badge/${sevenTvBadge.id}/2x.webp 2x, https://cdn.7tv.app/badge/${sevenTvBadge.id}/3x.webp 3x`}
+              alt={sevenTvBadge.name}
+            />
+          </span>
+        </Tooltip>
+      )}
     </span>
   );
 }
