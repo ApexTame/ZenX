@@ -15,6 +15,10 @@ import { keepHighestQualityVariant } from '~/common/quality';
 import { decideAdaptiveSpeed, formatAdaptiveSpeed, normalizeAdaptiveSpeedMode } from '~/common/adaptiveSpeed';
 import { Modules as KickModules } from '~/modules/kick/KickModules';
 import { Module as AutoMaxQuality } from '~/modules/auto-max-quality/autoMaxQualityModule';
+import { Module as AutoTheatreMode } from '~/modules/auto-theatre-mode/autoTheatreModeModule';
+import { enterTheatreModeOnce, getInactiveTheatreButton } from '~/modules/auto-theatre-mode/autoTheatreMode';
+import { Module as AutoLeaveRaids } from '~/modules/auto-leave-raids/autoLeaveRaidsModule';
+import { findRaidRejectButton } from '~/modules/auto-leave-raids/autoLeaveRaids';
 import { applyCompressorConfiguration } from '~/modules/audio-compressor/audioCompressor';
 import { normalizeKickAccentColor } from '~/modules/kick-accent-color/kickAccentColor';
 import { Module as ZenXAccentColor } from '~/modules/zenx-accent-color/zenxAccentColorModule';
@@ -798,6 +802,44 @@ test('registers left-side chat under the Chat subcategory', (): void => {
   assert.deepEqual(ChatLeftSide.category, [Categorys.Chat, 'Chat']);
   assert.equal(ChatLeftSide.control, 'TOGGLE');
   assert.equal(ChatLeftSide.defaultValue, false);
+});
+
+test('registers automatic theatre mode and raid rejection under Video', (): void => {
+  assert.deepEqual(AutoTheatreMode.category, [Categorys.Video, 'Video']);
+  assert.equal(AutoTheatreMode.control, 'TOGGLE');
+  assert.equal(AutoTheatreMode.defaultValue, false);
+  assert.deepEqual(AutoLeaveRaids.category, [Categorys.Video, 'Raids']);
+  assert.equal(AutoLeaveRaids.control, 'TOGGLE');
+  assert.equal(AutoLeaveRaids.defaultValue, false);
+});
+
+test('finds only inactive theatre and enabled raid controls', (): void => {
+  let theatreClicks = 0;
+  const theatreButton = { click: (): void => void (theatreClicks += 1) } as HTMLButtonElement;
+  const player = {
+    querySelector: (selector: string): HTMLButtonElement | null =>
+      selector === "[data-testid='video-player-theatre-mode']" ? theatreButton : null,
+  } as HTMLElement;
+  const theatreDocument = {
+    querySelector: (selector: string): typeof player | null => (selector === "[data-theatre='false']" ? player : null),
+  } as unknown as Document;
+
+  assert.equal(getInactiveTheatreButton(theatreDocument), theatreButton);
+  const enteredPlayers = new WeakSet<HTMLElement>();
+  assert.equal(enterTheatreModeOnce(theatreDocument, enteredPlayers), true);
+  assert.equal(enterTheatreModeOnce(theatreDocument, enteredPlayers), false);
+  assert.equal(theatreClicks, 1);
+
+  const buttons = [
+    { disabled: false, textContent: 'Cancel' },
+    { disabled: true, textContent: 'Reject' },
+    { disabled: false, textContent: ' Reject ' },
+  ] as HTMLButtonElement[];
+  const raidDocument = {
+    querySelectorAll: (): HTMLButtonElement[] => buttons,
+  } as unknown as Document;
+
+  assert.equal(findRaidRejectButton(raidDocument), buttons[2]);
 });
 
 test('moves desktop chat and sidebar with reversible layout rules', (): void => {
