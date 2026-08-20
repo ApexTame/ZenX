@@ -1,4 +1,4 @@
-import TrashIcon from '~/assets/Icons/global/TrashIcon';
+import DeleteIcon from '~/assets/Icons/ActionIcons/DeleteIcon';
 import Toggle from '~/app/settings/components/Inputs/Toggle';
 import { deleteKeywordRule, saveKeywordRule } from '~/db/database';
 import type { KeywordModerationRule } from '~/types/moderation';
@@ -32,7 +32,7 @@ export function KeywordRuleList({ rules, onEdit }: KeywordRuleListProps): React.
             aria-label={`Delete ${rule.phrase}`}
             onClick={() => void deleteKeywordRule(rule.id)}
           >
-            <TrashIcon aria-hidden="true" />
+            <DeleteIcon aria-hidden="true" />
           </button>
         </div>
       ))}

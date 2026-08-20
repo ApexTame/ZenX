@@ -1,6 +1,6 @@
 import type { PointerEventHandler } from 'react';
-import XIcon from '~/assets/Icons/global/XIcon';
-import ZenXIcon from '~/assets/Icons/global/ZenXIcon';
+import ZenXIcon from '~/assets/Icons/BrandIcons/ZenXIcon';
+import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 
 interface SettingsHeaderProps {
   onClose: () => void;
@@ -14,7 +14,7 @@ export default function SettingsHeader({ onClose, onPointerDown }: SettingsHeade
         <ZenXIcon />
       </span>
       <button className="zenx-settings-header-close" aria-label="ZenX settings" onClick={onClose}>
-        <XIcon />
+        <CloseIcon />
       </button>
     </div>
   );

@@ -1,6 +1,6 @@
-import type { SVGProps } from 'react';
+import type { IconProps } from '~/types/icons';
 
-export default function KickIcon(props: SVGProps<SVGSVGElement>): React.ReactNode {
+export default function KickIcon(props: IconProps): React.ReactNode {
   return (
     <svg width="97" height="26" viewBox="0 0 97 26" fill="none" xmlns="http://www.w3.org/2000/svg" {...props}>
       <path

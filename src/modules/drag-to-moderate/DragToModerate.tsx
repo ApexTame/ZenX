@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent, ReactNode } from 'react';
-import TrashIcon from '~/assets/Icons/global/TrashIcon';
+import DeleteIcon from '~/assets/Icons/ActionIcons/DeleteIcon';
 import {
   dragToModerateMaximum,
   getDragToModerateAction,
@@ -153,7 +153,7 @@ export function DragToModerate({
         <div className="zenx-drag-to-moderate-options">
           {options.map((option) => (
             <span className={`${option.kind}${isSelectedOption(option, action) ? ' selected' : ''}`} key={option.label}>
-              {option.kind === 'delete' ? <TrashIcon aria-hidden="true" /> : option.label}
+              {option.kind === 'delete' ? <DeleteIcon /> : option.label}
             </span>
           ))}
         </div>

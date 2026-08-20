@@ -1,7 +1,10 @@
-import { Clock3, Gavel, Trash2 } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
-import XIcon from '~/assets/Icons/global/XIcon';
+import type { ComponentType } from 'react';
+import DeleteIcon from '~/assets/Icons/ActionIcons/DeleteIcon';
+import TimeoutIcon from '~/assets/Icons/ActionIcons/TimeoutIcon';
+import ModerationLogsIcon from '~/assets/Icons/ChatIcons/ModerationLogsIcon';
+import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import type { ModerationLogCollections, ModerationLogEntry, ModerationLogTab } from '~/common/moderation';
+import type { IconProps } from '~/types/icons';
 
 interface PanelPosition {
   bottom: number;
@@ -24,10 +27,10 @@ const tabs: Array<{ id: ModerationLogTab; label: string }> = [
   { id: 'bans', label: 'Bans' },
 ];
 
-const icons: Record<ModerationLogTab, LucideIcon> = {
-  deleted: Trash2,
-  timeouts: Clock3,
-  bans: Gavel,
+const icons: Record<ModerationLogTab, ComponentType<IconProps>> = {
+  deleted: DeleteIcon,
+  timeouts: TimeoutIcon,
+  bans: ModerationLogsIcon,
 };
 
 function formatLogTime(value?: string): string {
@@ -72,11 +75,11 @@ export function ModLogPanel({
       <div className="zenx-mod-logs-panel" aria-label="Moderation logger">
         <div className="zenx-mod-logs-header">
           <span className="zenx-mod-logs-title">
-            <Gavel />
+            <ModerationLogsIcon />
             Moderation Logger
           </span>
           <button aria-label="moderation logger" onClick={onClose} tabIndex={open ? 0 : -1}>
-            <XIcon />
+            <CloseIcon />
           </button>
         </div>
         <div className="zenx-mod-logs-tabs">

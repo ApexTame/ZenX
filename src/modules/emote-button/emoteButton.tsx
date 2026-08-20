@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { EmoteMenu } from '~/app/chat/emote-menu/EmoteMenu';
 import { EmoteSuggestions } from '~/app/chat/emote-menu/EmoteSuggestions';
 import { Tooltip } from '~/app/settings/components/Tooltip';
-import ZenXIcon from '~/assets/Icons/global/ZenXIcon';
+import ZenXIcon from '~/assets/Icons/BrandIcons/ZenXIcon';
 import { getChannelSlug } from '~/common/chat';
 import { useChannelEmotes } from '~/composables/useEmotes';
 import type { ChatEmote } from '~/types/emotes';

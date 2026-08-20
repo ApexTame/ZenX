@@ -1,4 +1,6 @@
-import { CalendarDays, Heart, Star } from 'lucide-react';
+import CalendarIcon from '~/assets/Icons/ChatIcons/CalendarIcon';
+import HeartIcon from '~/assets/Icons/ChatIcons/HeartIcon';
+import StarIcon from '~/assets/Icons/ChatIcons/StarIcon';
 import { formatUserCardDate, getSubscriptionText } from '~/common/userCard';
 import type { UserCardProfile } from '~/types/userCard';
 
@@ -13,17 +15,17 @@ export function UserCardDetails({ profile }: UserCardDetailsProps): React.JSX.El
     <div className="zenx-user-card-details">
       {profile.accountCreatedAt && (
         <span>
-          <CalendarDays /> Joined {formatUserCardDate(profile.accountCreatedAt)}
+          <CalendarIcon /> Joined {formatUserCardDate(profile.accountCreatedAt)}
         </span>
       )}
       {profile.followedAt && (
         <span>
-          <Heart /> Following since {formatUserCardDate(profile.followedAt)}
+          <HeartIcon /> Following since {formatUserCardDate(profile.followedAt)}
         </span>
       )}
       {subscriptionText && (
         <span>
-          <Star />
+          <StarIcon />
           {subscriptionText}
         </span>
       )}

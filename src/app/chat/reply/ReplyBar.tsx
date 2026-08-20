@@ -1,7 +1,7 @@
-import { Reply } from 'lucide-react';
+import ReplyIcon from '~/assets/Icons/ActionIcons/ReplyIcon';
 import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import XIcon from '~/assets/Icons/global/XIcon';
+import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import { cancelReply, getReply, subscribeToReply } from '~/app/chat/reply/replySession';
 import { formatChatTimestamp } from '~/common/messages';
 import { useTimestampSettings } from '~/composables/useTimestampSettings';
@@ -44,7 +44,7 @@ export function ReplyBar({ replayStartedAt, emotes }: ReplyBarProps): React.Reac
     <div className="zenx-chat-reply-bar">
       <div className="zenx-chat-reply-context">
         <span className="zenx-chat-reply-title">
-          <Reply />
+          <ReplyIcon />
           Replying to {reply.username}:
         </span>
         <span className="zenx-chat-reply-message">
@@ -63,7 +63,7 @@ export function ReplyBar({ replayStartedAt, emotes }: ReplyBarProps): React.Reac
         </span>
       </div>
       <button className="zenx-chat-reply-close" aria-label="Cancel reply" onClick={cancelReply}>
-        <XIcon />
+        <CloseIcon />
       </button>
     </div>,
     portal,

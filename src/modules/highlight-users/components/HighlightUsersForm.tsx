@@ -1,5 +1,5 @@
-import TrashIcon from '~/assets/Icons/global/TrashIcon';
-import XIcon from '~/assets/Icons/global/XIcon';
+import DeleteIcon from '~/assets/Icons/ActionIcons/DeleteIcon';
+import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import { useState } from 'react';
 import ColorPicker from '~/app/settings/components/Inputs/ColorPicker';
 import {
@@ -33,7 +33,7 @@ function HighlightColorControl({
       <ColorPicker value={value} label={label} compact={compact} onChange={onChange} />
       {changed && (
         <button className="zenx-highlight-color-reset" aria-label={resetLabel} title="Reset color" onClick={onReset}>
-          <XIcon aria-hidden="true" />
+          <CloseIcon aria-hidden="true" />
         </button>
       )}
     </div>
@@ -115,7 +115,7 @@ export function HighlightUsersForm({
                       })
                     }
                   >
-                    <TrashIcon aria-hidden="true" />
+                    <DeleteIcon />
                   </button>
                 </div>
               </div>

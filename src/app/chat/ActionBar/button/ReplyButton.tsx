@@ -1,4 +1,4 @@
-import { Reply } from 'lucide-react';
+import ReplyIcon from '~/assets/Icons/ActionIcons/ReplyIcon';
 import { Tooltip } from '~/app/settings/components/Tooltip';
 
 interface ReplyButtonProps {
@@ -9,7 +9,7 @@ export function ReplyButton({ onClick }: ReplyButtonProps): React.JSX.Element {
   return (
     <Tooltip content="Reply" variant="chat">
       <button className="zenx-button zenx-button-reply" aria-label="Reply to message" onClick={onClick}>
-        <Reply />
+        <ReplyIcon />
       </button>
     </Tooltip>
   );

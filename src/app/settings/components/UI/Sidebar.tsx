@@ -1,9 +1,11 @@
-import { ChevronDown, ChevronRight, Search } from 'lucide-react';
-import ChatIcon from '~/assets/Icons/global/ChatIcon';
-import GeneralIcon from '~/assets/Icons/global/GeneralIcon';
-import HomeIcon from '~/assets/Icons/global/HomeIcon';
-import VideoIcon from '~/assets/Icons/global/VideoIcon';
-import XIcon from '~/assets/Icons/global/XIcon';
+import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
+import ChevronDownIcon from '~/assets/Icons/ControlIcons/ChevronDownIcon';
+import ChevronRightIcon from '~/assets/Icons/ControlIcons/ChevronRightIcon';
+import SearchIcon from '~/assets/Icons/ControlIcons/SearchIcon';
+import ChatIcon from '~/assets/Icons/SettingsIcons/ChatIcon';
+import GeneralIcon from '~/assets/Icons/SettingsIcons/GeneralIcon';
+import HomeIcon from '~/assets/Icons/SettingsIcons/HomeIcon';
+import VideoIcon from '~/assets/Icons/SettingsIcons/VideoIcon';
 import { useState } from 'react';
 import { Categorys } from '~/app/settings/settings';
 import type { SettingsCategory } from '~/app/settings/settings';
@@ -67,7 +69,7 @@ export default function SettingsSidebar({
   return (
     <div className="zenx-settings-sidebar">
       <label className="zenx-settings-sidebar-search">
-        <Search />
+        <SearchIcon />
         <input
           value={query}
           placeholder="Search"
@@ -76,7 +78,7 @@ export default function SettingsSidebar({
         />
         {query && (
           <button aria-label="Clear settings search" onClick={() => setQuery('')}>
-            <XIcon />
+            <CloseIcon />
           </button>
         )}
       </label>
@@ -103,7 +105,7 @@ export default function SettingsSidebar({
                   {category.name}
                   {hasCategoryNotice && <UpdateDot />}
                 </span>
-                {hasSubcategories && <ChevronDown className="zenx-settings-category-arrow" />}
+                {hasSubcategories && <ChevronDownIcon className="zenx-settings-category-arrow" />}
               </button>
 
               {isActive && hasSubcategories && (
@@ -145,7 +147,7 @@ export default function SettingsSidebar({
           loading={!user}
         />
         <span className="zenx-settings-user-name">{user?.username ?? 'Profile'}</span>
-        <ChevronRight className="zenx-settings-user-arrow" />
+        <ChevronRightIcon className="zenx-settings-user-arrow" />
       </button>
     </div>
   );

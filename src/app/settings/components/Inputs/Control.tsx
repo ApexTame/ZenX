@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import XIcon from '~/assets/Icons/global/XIcon';
+import ResetIcon from '~/assets/Icons/ActionIcons/ResetIcon';
 import type { SettingsModule, SettingsSubcategory } from '~/app/settings/settings';
 import {
   getSubcategoryActivationLine,
@@ -112,7 +112,6 @@ function ModuleControl({ module, definitions, notice }: ModuleControlProps): Rea
       <div className="zenx-settings-option-label">
         <div className="zenx-settings-option-title">
           <span className="zenx-settings-option-name">{module.label}</span>
-          {notice && <UpdateDot />}
           {changed && (
             <button
               className="zenx-settings-option-reset"
@@ -121,9 +120,10 @@ function ModuleControl({ module, definitions, notice }: ModuleControlProps): Rea
               title="Reset to default"
               onClick={resetValue}
             >
-              <XIcon aria-hidden="true" />
+              <ResetIcon aria-hidden="true" />
             </button>
           )}
+          {notice && <UpdateDot />}
         </div>
         <span>{module.description}</span>
       </div>

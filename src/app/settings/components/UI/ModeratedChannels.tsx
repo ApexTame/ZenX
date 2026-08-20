@@ -1,5 +1,5 @@
-import { Plus } from 'lucide-react';
-import TrashIcon from '~/assets/Icons/global/TrashIcon';
+import DeleteIcon from '~/assets/Icons/ActionIcons/DeleteIcon';
+import AddIcon from '~/assets/Icons/ControlIcons/AddIcon';
 import { useEffect, useState } from 'react';
 import { normalizeChannelSlug } from '~/common/channels';
 import {
@@ -73,7 +73,7 @@ export function ModeratedChannels(): React.JSX.Element {
           }}
         />
         <button disabled={checking} onClick={addChannel}>
-          <Plus aria-hidden="true" /> Add
+          <AddIcon aria-hidden="true" /> Add
         </button>
       </div>
       {channels.length > 0 && (
@@ -82,7 +82,7 @@ export function ModeratedChannels(): React.JSX.Element {
             <div key={channel}>
               <span>{channel}</span>
               <button aria-label={`Remove ${channel}`} onClick={() => void deleteModeratedChannel(channel)}>
-                <TrashIcon aria-hidden="true" />
+                <DeleteIcon />
               </button>
             </div>
           ))}

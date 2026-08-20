@@ -1,4 +1,6 @@
-import { Ban, LoaderCircle, RotateCcw } from 'lucide-react';
+import BanIcon from '~/assets/Icons/ActionIcons/BanIcon';
+import ResetIcon from '~/assets/Icons/ActionIcons/ResetIcon';
+import LoadingIcon from '~/assets/Icons/ControlIcons/LoadingIcon';
 import { useState } from 'react';
 import { banUser, timeoutUser, unbanUser } from '~/lib/moderation';
 import { clearModeratedUser, hideModeratedUser } from '~/db/database';
@@ -70,14 +72,14 @@ export function UserCardModeration({
             disabled={busy || banned}
             onClick={() => void moderate('ban')}
           >
-            {busyAction === 'ban' ? <LoaderCircle className="spin" /> : <Ban />}
+            {busyAction === 'ban' ? <LoadingIcon className="spin" /> : <BanIcon />}
           </button>
         </Tooltip>
         <div className="zenx-user-card-timeouts" aria-label="Timeout duration">
           {timeoutOptions.map(({ label, minutes }) => (
             <Tooltip key={minutes} content={`Timeout for ${label}`} variant="chat" placement="bottom">
               <button disabled={busy || banned} onClick={() => void moderate(minutes)}>
-                {busyAction === minutes ? <LoaderCircle className="spin" /> : label}
+                {busyAction === minutes ? <LoadingIcon className="spin" /> : label}
               </button>
             </Tooltip>
           ))}
@@ -89,7 +91,7 @@ export function UserCardModeration({
             disabled={busy || !banned}
             onClick={() => void moderate('unban')}
           >
-            {busyAction === 'unban' ? <LoaderCircle className="spin" /> : <RotateCcw />}
+            {busyAction === 'unban' ? <LoadingIcon className="spin" /> : <ResetIcon />}
           </button>
         </Tooltip>
       </div>

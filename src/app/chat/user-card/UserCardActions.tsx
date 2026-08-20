@@ -1,5 +1,5 @@
-import { LoaderCircle } from 'lucide-react';
-import XIcon from '~/assets/Icons/global/XIcon';
+import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
+import LoadingIcon from '~/assets/Icons/ControlIcons/LoadingIcon';
 import { Badge as ModeratorBadge } from '~/assets/Icons/Kick/Badges/ModeratorBadge';
 import { Badge as OgBadge } from '~/assets/Icons/Kick/Badges/OGBadge';
 import { Badge as VipBadge } from '~/assets/Icons/Kick/Badges/VipBadge';
@@ -56,13 +56,13 @@ export function UserCardActions({
                 disabled={busyRole !== null}
                 onClick={() => onToggleRole(role)}
               >
-                {busyRole === role ? <LoaderCircle className="spin" /> : icon}
+                {busyRole === role ? <LoadingIcon className="spin" /> : icon}
               </button>
             </Tooltip>
           );
         })}
       <button className="zenx-user-card-button close" aria-label="Close user card" onClick={onClose}>
-        <XIcon />
+        <CloseIcon />
       </button>
     </div>
   );

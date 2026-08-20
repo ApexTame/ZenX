@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import AddIcon from '~/assets/Icons/ControlIcons/AddIcon';
 import { useEffect, useState } from 'react';
 import { validateKeywordRule } from '~/common/moderation';
 import { getKeywordRules, saveKeywordRule, subscribeKeywordRules } from '~/db/database';
@@ -81,7 +81,7 @@ export function KeywordRulesEditor(): React.JSX.Element {
                 setDraft(createKeywordRule(getCurrentChannelSlug()));
               }}
             >
-              <Plus aria-hidden="true" /> Add rule
+              <AddIcon aria-hidden="true" /> Add rule
             </button>
           </div>
           {status && <div className="zenx-keyword-status">{status}</div>}

@@ -1,4 +1,4 @@
-import { Clock3 } from 'lucide-react';
+import TimeoutIcon from '~/assets/Icons/ActionIcons/TimeoutIcon';
 import { Tooltip } from '~/app/settings/components/Tooltip';
 
 interface TimeoutButtonProps {
@@ -15,7 +15,7 @@ export function TimeoutButton({ disabled, onClick }: TimeoutButtonProps): React.
         disabled={disabled}
         onClick={onClick}
       >
-        <Clock3 />
+        <TimeoutIcon />
       </button>
     </Tooltip>
   );

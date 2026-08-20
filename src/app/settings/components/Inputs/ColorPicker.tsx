@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react';
+import ChevronDownIcon from '~/assets/Icons/ControlIcons/ChevronDownIcon';
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode, RefObject } from 'react';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -261,7 +261,7 @@ export default function ColorPicker({
               <span>{hex}</span>
               <span>{alpha ? `${Math.round(color.alpha * 100)}% opacity` : 'Solid color'}</span>
             </span>
-            <ChevronDown className="zenx-color-picker-indicator" aria-hidden="true" />
+            <ChevronDownIcon className="zenx-color-picker-indicator" aria-hidden="true" />
           </>
         )}
       </button>

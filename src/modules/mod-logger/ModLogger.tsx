@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Gavel } from 'lucide-react';
+import ModerationLogsIcon from '~/assets/Icons/ChatIcons/ModerationLogsIcon';
 import type { ChatFeedItem } from '~/types/events';
 import { useChatFeature } from '~/composables/useChatFeature';
 import { getModerationLogCollections, type ModerationLogTab } from '~/common/moderation';
@@ -102,7 +102,7 @@ function ActiveModLogger({ items }: ModLoggerProps): React.JSX.Element {
               aria-expanded={open}
               onClick={toggle}
             >
-              <Gavel />
+              <ModerationLogsIcon />
             </button>
           </Tooltip>,
           buttonMount,

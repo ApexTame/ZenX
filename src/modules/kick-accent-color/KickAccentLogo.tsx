@@ -1,4 +1,4 @@
-import KickIcon from '~/assets/Icons/global/KickIcon';
+import KickIcon from '~/assets/Icons/BrandIcons/KickIcon';
 import '~/assets/Scss/modules/kick-accent-color.scss';
 
 export default function KickAccentLogo(): React.JSX.Element {

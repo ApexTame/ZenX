@@ -1,4 +1,5 @@
-import { Check, ChevronDown } from 'lucide-react';
+import CheckIcon from '~/assets/Icons/ControlIcons/CheckIcon';
+import ChevronDownIcon from '~/assets/Icons/ControlIcons/ChevronDownIcon';
 import type { KeyboardEvent, RefObject } from 'react';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -186,7 +187,7 @@ export default function SelectBox<T extends string>({
         onKeyDown={handleKeyDown}
       >
         <span>{selectedOption?.label ?? value}</span>
-        <ChevronDown aria-hidden="true" />
+        <ChevronDownIcon aria-hidden="true" />
       </button>
 
       {isOpen &&
@@ -216,7 +217,7 @@ export default function SelectBox<T extends string>({
                   onClick={() => selectOption(index)}
                 >
                   <span>{option.label}</span>
-                  {selected && <Check aria-hidden="true" />}
+                  {selected && <CheckIcon aria-hidden="true" />}
                 </button>
               );
             })}

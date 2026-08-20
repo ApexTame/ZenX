@@ -1,6 +1,9 @@
-import { ChevronDown, Globe2, Lock, Star } from 'lucide-react';
+import KickIcon from '~/assets/Icons/BrandIcons/KickIcon';
+import GlobeIcon from '~/assets/Icons/ChatIcons/GlobeIcon';
+import LockIcon from '~/assets/Icons/ChatIcons/LockIcon';
+import StarIcon from '~/assets/Icons/ChatIcons/StarIcon';
+import ChevronDownIcon from '~/assets/Icons/ControlIcons/ChevronDownIcon';
 import { useEffect, useRef, useState } from 'react';
-import KickIcon from '~/assets/Icons/global/KickIcon';
 import { getEmoteKey } from '~/common/emotes';
 import type { ChatEmote, EmoteSet as EmoteSetValue } from '~/types/emotes';
 
@@ -20,9 +23,9 @@ function SetAvatar({ set }: { set: EmoteSetValue }): React.JSX.Element {
   const emote = set.emotes[0];
   const provider = emote?.provider ?? 'kick';
 
-  if (set.key === 'favorites') return <Star />;
+  if (set.key === 'favorites') return <StarIcon />;
   if (emote?.scope === 'global' && provider === 'kick') return <KickIcon viewBox="0 0 22.2326 26" />;
-  if (emote?.scope === 'global') return <Globe2 />;
+  if (emote?.scope === 'global') return <GlobeIcon />;
   if (set.avatarUrl && failedUrl !== set.avatarUrl) {
     return <img src={set.avatarUrl} alt="" loading="lazy" onError={() => setFailedUrl(set.avatarUrl ?? null)} />;
   }
@@ -61,7 +64,7 @@ export function EmoteSet({
   return (
     <div className="zenx-emote-set">
       <button className="zenx-emote-set-header" aria-expanded={!collapsed} onClick={onToggle}>
-        <ChevronDown className={collapsed ? 'collapsed' : ''} />
+        <ChevronDownIcon className={collapsed ? 'collapsed' : ''} />
         <span className={`zenx-emote-set-avatar ${set.key === 'favorites' ? 'favorite' : provider}`}>
           <SetAvatar set={set} />
         </span>
@@ -86,7 +89,7 @@ export function EmoteSet({
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => onSelect(emote)}
                 >
-                  {emote.locked && <Lock className="zenx-emote-lock" />}
+                  {emote.locked && <LockIcon className="zenx-emote-lock" />}
                   <span className="zenx-emote-image">
                     <img src={emote.imageUrl} alt="" loading="lazy" decoding="async" />
                   </span>
@@ -98,7 +101,7 @@ export function EmoteSet({
                     aria-label={`${favorite ? 'Remove' : 'Add'} ${emote.name} ${favorite ? 'from' : 'to'} favorites`}
                     onClick={() => onToggleFavorite(emote)}
                   >
-                    <Star />
+                    <StarIcon />
                   </button>
                 )}
               </div>

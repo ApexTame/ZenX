@@ -1,4 +1,6 @@
-import { CircleAlert, LoaderCircle, WifiOff } from 'lucide-react';
+import AlertIcon from '~/assets/Icons/ChatIcons/AlertIcon';
+import WifiOffIcon from '~/assets/Icons/ChatIcons/WifiOffIcon';
+import LoadingIcon from '~/assets/Icons/ControlIcons/LoadingIcon';
 import { useEffect, useState } from 'react';
 import { Tooltip } from '~/app/settings/components/Tooltip';
 import { getChatStatus } from '~/common/chatStatus';
@@ -28,7 +30,7 @@ export function ChatStatus({ loading, error, connection }: ChatStatusProps): Rea
   if (!status) return null;
 
   const pending = status.kind === 'loading' || status.kind === 'connecting' || status.kind === 'reconnecting';
-  const icon = pending ? <LoaderCircle /> : status.kind === 'offline' ? <WifiOff /> : <CircleAlert />;
+  const icon = pending ? <LoadingIcon /> : status.kind === 'offline' ? <WifiOffIcon /> : <AlertIcon />;
 
   return (
     <Tooltip content={status.label} variant="chat" placement="left">

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy } from 'lucide-react';
+import CopyIcon from '~/assets/Icons/ActionIcons/CopyIcon';
+import CheckIcon from '~/assets/Icons/ControlIcons/CheckIcon';
 import { Tooltip } from '~/app/settings/components/Tooltip';
 
 interface CopyButtonProps {
@@ -31,7 +32,7 @@ export function CopyButton({ content }: CopyButtonProps): React.JSX.Element {
   return (
     <Tooltip content={copied ? 'Copied' : 'Copy'} variant="chat">
       <button className="zenx-button zenx-button-copy" aria-label="Copy message" onClick={copyMessage}>
-        {copied ? <Check /> : <Copy />}
+        {copied ? <CheckIcon /> : <CopyIcon />}
       </button>
     </Tooltip>
   );

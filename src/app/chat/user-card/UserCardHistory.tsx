@@ -1,4 +1,4 @@
-import { LoaderCircle } from 'lucide-react';
+import LoadingIcon from '~/assets/Icons/ControlIcons/LoadingIcon';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
   formatUserCardDate,
@@ -197,7 +197,7 @@ export function UserCardHistory({
       </div>
       {loadingMore && (
         <span className="zenx-user-card-history-loader" aria-label="Loading older messages">
-          <LoaderCircle />
+          <LoadingIcon />
         </span>
       )}
     </div>

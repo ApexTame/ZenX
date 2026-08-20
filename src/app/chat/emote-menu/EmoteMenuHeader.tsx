@@ -1,7 +1,7 @@
-import { Search } from 'lucide-react';
+import ZenXIcon from '~/assets/Icons/BrandIcons/ZenXIcon';
+import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
+import SearchIcon from '~/assets/Icons/ControlIcons/SearchIcon';
 import type { RefObject } from 'react';
-import XIcon from '~/assets/Icons/global/XIcon';
-import ZenXIcon from '~/assets/Icons/global/ZenXIcon';
 import { openSettings } from '~/store/settings';
 
 interface EmoteMenuHeaderProps {
@@ -29,11 +29,11 @@ export function EmoteMenuHeader({
           <ZenXIcon />
         </button>
         <button className="zenx-emote-menu-close" aria-label="emote menu" onClick={onClose}>
-          <XIcon />
+          <CloseIcon />
         </button>
       </div>
       <label className="zenx-emote-menu-search">
-        <Search />
+        <SearchIcon />
         <input
           ref={searchInput}
           className="zenx-emote-menu-search-input"

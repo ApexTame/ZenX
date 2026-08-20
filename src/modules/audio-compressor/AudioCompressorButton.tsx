@@ -1,4 +1,4 @@
-import { AudioLines } from 'lucide-react';
+import AudioIcon from '~/assets/Icons/ModuleIcons/AudioIcon';
 import { useSyncExternalStore } from 'react';
 import { Tooltip } from '~/app/settings/components/Tooltip';
 import { audioCompressor } from '~/modules/audio-compressor/audioCompressor';
@@ -21,7 +21,7 @@ export default function AudioCompressorButton(): React.JSX.Element {
         disabled={snapshot.transitioning}
         onClick={() => void audioCompressor.toggle()}
       >
-        <AudioLines aria-hidden="true" />
+        <AudioIcon aria-hidden="true" />
       </button>
     </Tooltip>
   );

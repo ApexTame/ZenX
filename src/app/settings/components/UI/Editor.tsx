@@ -1,4 +1,4 @@
-import { ArrowLeft } from 'lucide-react';
+import ArrowLeftIcon from '~/assets/Icons/ControlIcons/ArrowLeftIcon';
 import type { SettingsModule } from '~/app/settings/settings';
 
 interface SettingsEditorProps {
@@ -14,7 +14,7 @@ export function SettingsEditor({ module, onClose }: SettingsEditorProps): React.
     <div className="zenx-settings-editor">
       <div className="zenx-settings-editor-heading">
         <button aria-label="Back to settings" onClick={onClose}>
-          <ArrowLeft aria-hidden="true" />
+          <ArrowLeftIcon aria-hidden="true" />
         </button>
         <div>
           <span className="zenx-settings-editor-title">{module.label}</span>

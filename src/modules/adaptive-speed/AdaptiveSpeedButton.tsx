@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import AdaptiveSpeedIcon from '~/assets/Icons/Kick/AdaptiveSpeedIcon';
+import AdaptiveSpeedIcon from '~/assets/Icons/ModuleIcons/AdaptiveSpeedIcon';
 import { Tooltip } from '~/app/settings/components/Tooltip';
 import { adaptiveSpeedModes, formatAdaptiveSpeed } from '~/common/adaptiveSpeed';
 import type { AdaptiveSpeedMode } from '~/common/adaptiveSpeed';

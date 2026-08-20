@@ -1,6 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createRoot } from 'react-dom/client';
-import ZenXIcon from '~/assets/Icons/global/ZenXIcon';
+import ZenXIcon from '~/assets/Icons/BrandIcons/ZenXIcon';
 import { Tooltip } from '~/app/settings/components/Tooltip';
 import { UpdateDot } from '~/app/settings/components/UpdateDot';
 import { useUpdateNotices } from '~/composables/useUpdateNotices';

@@ -1,4 +1,4 @@
-import { Gift } from 'lucide-react';
+import GiftIcon from '~/assets/Icons/ChatIcons/GiftIcon';
 import type { ChatEvent } from '~/types/events';
 
 interface GiftedSubscriptionsProps {
@@ -14,7 +14,7 @@ export function GiftedSubscriptions({ event }: GiftedSubscriptionsProps): React.
       <div className="zenx-sub-message-container">
         <div className="sub-part">
           <span className="sub-message-icon">
-            <Gift width={18} height={18} />
+            <GiftIcon width={18} height={18} />
           </span>
           <div className="sub-message-text">
             <span className="sub-username bold">{event.username}</span>
@@ -34,7 +34,7 @@ export function GiftedSubscriptions({ event }: GiftedSubscriptionsProps): React.
       <div className="zenx-sub-message-container">
         <div className="sub-part">
           <span className="sub-message-icon">
-            <Gift width={18} height={18} />
+            <GiftIcon width={18} height={18} />
           </span>
           <div className="sub-message-text">
             <span className="sub-username bold">{event.username}</span>
@@ -55,7 +55,7 @@ export function GiftedSubscriptions({ event }: GiftedSubscriptionsProps): React.
         <div key={`${event.id}-${recipient}-${index}`} className="zenx-sub-message-container zenx-gift-recipient">
           <div className="sub-part">
             <span className="sub-message-icon">
-              <Gift width={18} height={18} />
+              <GiftIcon width={18} height={18} />
             </span>
             <div className="sub-message-text">
               <span className="sub-username bold">{event.username}</span>

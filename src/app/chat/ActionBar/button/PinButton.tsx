@@ -1,4 +1,4 @@
-import { Pin } from 'lucide-react';
+import PinIcon from '~/assets/Icons/ActionIcons/PinIcon';
 import { Tooltip } from '~/app/settings/components/Tooltip';
 
 interface PinButtonProps {
@@ -10,7 +10,7 @@ export function PinButton({ disabled, onClick }: PinButtonProps): React.JSX.Elem
   return (
     <Tooltip content="Pin" variant="chat">
       <button className="zenx-button zenx-button-pin" aria-label="Pin message" disabled={disabled} onClick={onClick}>
-        <Pin />
+        <PinIcon />
       </button>
     </Tooltip>
   );

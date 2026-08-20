@@ -1,4 +1,4 @@
-import { Trash2 } from 'lucide-react';
+import DeleteIcon from '~/assets/Icons/ActionIcons/DeleteIcon';
 import { Tooltip } from '~/app/settings/components/Tooltip';
 
 interface DeleteButtonProps {
@@ -15,7 +15,7 @@ export function DeleteButton({ disabled, onClick }: DeleteButtonProps): React.JS
         disabled={disabled}
         onClick={onClick}
       >
-        <Trash2 />
+        <DeleteIcon />
       </button>
     </Tooltip>
   );
