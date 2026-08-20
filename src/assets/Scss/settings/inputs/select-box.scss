@@ -44,7 +44,7 @@
 	}
 
 	&:hover:not(:disabled) {
-		background: var(--ZenX-primary-hover);
+		background: var(--ZenX-background-highlight);
 		border-color: var(--ZenX-border);
 	}
 
@@ -59,7 +59,7 @@
 	}
 
 	.zenx-select-box.open & {
-		background: var(--ZenX-primary-hover);
+		background: var(--ZenX-background-highlight);
 		border-color: var(--ZenX-primary);
 
 		svg {

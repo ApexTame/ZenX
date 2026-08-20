@@ -36,21 +36,13 @@ zenx-container {
 
     &:hover,
     &:focus-visible {
-      background: var(--ZenX-background-shade-2);
+      background: var(--ZenX-background-highlight);
       color: var(--ZenX-text-color-normal);
     }
 
     &:disabled {
       cursor: wait;
       opacity: 0.45;
-    }
-  }
-
-  .zenx-button-delete,
-  .zenx-button-ban {
-    &:hover,
-    &:focus-visible {
-      color: #ff0000;
     }
   }
 

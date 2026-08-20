@@ -23,12 +23,13 @@
   color: var(--ZenX-text-color-normal);
   background: transparent;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--ZenX-border-radius);
   cursor: pointer;
+  transition: background-color 120ms ease;
 
   &:hover,
   &:focus-visible {
-    background: rgb(255 255 255 / 10%);
+    background: var(--ZenX-background-highlight);
   }
 
   &:focus-visible {

@@ -13,15 +13,13 @@
     border: 0;
     border-radius: var(--ZenX-border-radius);
     cursor: pointer;
-    transition:
-      color 120ms ease,
-      transform 120ms ease;
+    transition: color 120ms ease, background-color 120ms ease;
 
     &:hover,
     &:focus-visible {
       color: var(--ZenX-player-control-icon);
-      text-decoration: underline;
-      text-underline-offset: 2px;
+      background: var(--ZenX-background-highlight);
+      outline: 0;
     }
 
     &[aria-expanded='true'] {
@@ -30,10 +28,6 @@
       svg path:first-child {
         fill: currentcolor;
       }
-    }
-
-    &:active {
-      transform: scale(0.94);
     }
 
     svg {

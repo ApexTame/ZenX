@@ -71,10 +71,11 @@
         border: 0;
         border-radius: var(--ZenX-border-radius);
         cursor: pointer;
+        transition: background-color 120ms ease;
 
         &:hover,
         &:focus-visible {
-          background: var(--ZenX-primary-hover);
+          background: var(--ZenX-background-shade-3);
         }
 
         &:disabled {

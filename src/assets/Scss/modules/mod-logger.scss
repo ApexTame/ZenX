@@ -11,20 +11,17 @@
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--ZenX-border-radius);
   background: transparent;
   color: var(--ZenX-text-color-normal);
   cursor: pointer;
+  transition: background-color 120ms ease;
 
   &:hover,
   &:focus-visible,
   &.active {
     background: var(--ZenX-background-highlight);
     outline: 0;
-  }
-
-  &:active {
-    transform: scale(0.95);
   }
 
   svg {

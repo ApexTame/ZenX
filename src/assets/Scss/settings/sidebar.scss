@@ -24,7 +24,7 @@
 
     &:focus-within {
       color: var(--ZenX-text-color-secondary);
-      background: var(--ZenX-primary-hover);
+      background: var(--ZenX-background-highlight);
       border-color: var(--ZenX-primary);
     }
 
@@ -237,7 +237,7 @@
       place-items: center;
       overflow: hidden;
       color: var(--ZenX-text-color-normal);
-      background: var(--ZenX-primary-hover);
+      background: var(--ZenX-background-highlight);
       border: 1px solid var(--ZenX-border-subtle);
       border-radius: 50%;
       font-size: 12px;
