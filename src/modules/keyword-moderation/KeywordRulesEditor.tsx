@@ -1,6 +1,6 @@
 import AddIcon from '~/assets/Icons/ControlIcons/AddIcon';
 import { useEffect, useState } from 'react';
-import { validateKeywordRule } from '~/common/moderation';
+import { supportsCrossChannelKeywordAction, validateKeywordRule } from '~/common/moderation';
 import { getKeywordRules, saveKeywordRule, subscribeKeywordRules } from '~/db/database';
 import { KeywordRuleForm } from '~/modules/keyword-moderation/components/KeywordRuleForm';
 import { KeywordRuleList } from '~/modules/keyword-moderation/components/KeywordRuleList';
@@ -13,7 +13,9 @@ function getCurrentChannelSlug(): string {
 }
 
 function normalizeRuleScope(rule: KeywordModerationRule): KeywordModerationRule {
-  if (rule.action === 'ban' && rule.scope === 'shared') return { ...rule, channelSlug: '' };
+  if (supportsCrossChannelKeywordAction(rule.action) && rule.scope === 'shared') {
+    return { ...rule, channelSlug: '' };
+  }
   return { ...rule, scope: 'channel', channelSlug: getCurrentChannelSlug() };
 }
 

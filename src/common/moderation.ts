@@ -1,5 +1,5 @@
 import type { ChatFeedItem } from '~/types/events';
-import type { KeywordModerationRule, KeywordRuleMatch } from '~/types/moderation';
+import type { KeywordModerationRule, KeywordRuleAction, KeywordRuleMatch } from '~/types/moderation';
 
 export const dragToModerateMaximum = 300;
 
@@ -129,10 +129,17 @@ export function validateKeywordRule(rule: KeywordModerationRule): string | null 
   if (rule.scope === 'channel' && !getKeywordRuleChannels(rule).length) {
     return 'Enter at least one channel for this rule.';
   }
+  if (rule.scope === 'shared' && !supportsCrossChannelKeywordAction(rule.action)) {
+    return 'All channels is only available for timeout and ban rules.';
+  }
   if (rule.action === 'timeout' && (!Number.isFinite(rule.timeoutMinutes) || rule.timeoutMinutes < 1)) {
     return 'Timeout duration must be at least one minute.';
   }
   return null;
+}
+
+export function supportsCrossChannelKeywordAction(action: KeywordRuleAction): boolean {
+  return action === 'timeout' || action === 'ban';
 }
 
 function getKeywordRuleChannels(rule: KeywordModerationRule): string[] {
@@ -161,7 +168,7 @@ function ruleMatches(rule: KeywordModerationRule, content: string): boolean {
 }
 
 function ruleAppliesToChannel(rule: KeywordModerationRule, channelSlug: string): boolean {
-  if (rule.scope === 'shared') return rule.action === 'ban';
+  if (rule.scope === 'shared') return supportsCrossChannelKeywordAction(rule.action);
   return getKeywordRuleChannels(rule).includes(channelSlug);
 }
 
@@ -186,6 +193,6 @@ export function findKeywordRuleMatch(
     action: rule.action,
     timeoutMinutes: rule.timeoutMinutes,
     channelSlugs: rule.scope === 'channel' ? getKeywordRuleChannels(rule) : [],
-    crossChannelBan: rule.action === 'ban' && rule.scope === 'shared',
+    crossChannelAction: supportsCrossChannelKeywordAction(rule.action) && rule.scope === 'shared',
   };
 }

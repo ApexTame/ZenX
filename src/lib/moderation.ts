@@ -110,7 +110,7 @@ export function banUser(channelSlug: string, userId: number, username: string): 
   ]);
 }
 
-export interface CrossChannelBanResult {
+export interface CrossChannelModerationResult {
   channelSlug: string;
   success: boolean;
 }
@@ -119,17 +119,16 @@ function wait(milliseconds: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
-export async function banUserAcrossChannels(
+async function moderateUserAcrossChannels(
   channelSlugs: string[],
   currentChannelSlug: string,
-  userId: number,
-  username: string,
-): Promise<CrossChannelBanResult[]> {
+  applyAction: (channelSlug: string) => Promise<void>,
+): Promise<CrossChannelModerationResult[]> {
   const currentChannel = currentChannelSlug.toLocaleLowerCase();
   const targets = [...new Set(channelSlugs.map((channel) => channel.toLocaleLowerCase()))].filter(
     (channel) => channel && channel !== currentChannel,
   );
-  const results: CrossChannelBanResult[] = [];
+  const results: CrossChannelModerationResult[] = [];
 
   for (let index = 0; index < targets.length; index += 1) {
     const channelSlug = targets[index];
@@ -140,7 +139,7 @@ export async function banUserAcrossChannels(
       if (!access.canModerate) {
         results.push({ channelSlug, success: false });
       } else {
-        await banUser(channelSlug, userId, username);
+        await applyAction(channelSlug);
         results.push({ channelSlug, success: true });
       }
     } catch {
@@ -150,6 +149,29 @@ export async function banUserAcrossChannels(
   }
 
   return results;
+}
+
+export function banUserAcrossChannels(
+  channelSlugs: string[],
+  currentChannelSlug: string,
+  userId: number,
+  username: string,
+): Promise<CrossChannelModerationResult[]> {
+  return moderateUserAcrossChannels(channelSlugs, currentChannelSlug, (channelSlug) =>
+    banUser(channelSlug, userId, username),
+  );
+}
+
+export function timeoutUserAcrossChannels(
+  channelSlugs: string[],
+  currentChannelSlug: string,
+  userId: number,
+  username: string,
+  minutes: number,
+): Promise<CrossChannelModerationResult[]> {
+  return moderateUserAcrossChannels(channelSlugs, currentChannelSlug, (channelSlug) =>
+    timeoutUser(channelSlug, userId, username, minutes),
+  );
 }
 
 export function unbanUser(channelSlug: string, userId: number, username: string): Promise<void> {

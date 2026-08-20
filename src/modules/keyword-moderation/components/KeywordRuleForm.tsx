@@ -1,6 +1,7 @@
 import SelectBox from '~/app/settings/components/Inputs/SelectBox';
 import type { SelectOption } from '~/app/settings/components/Inputs/SelectBox';
 import Toggle from '~/app/settings/components/Inputs/Toggle';
+import { supportsCrossChannelKeywordAction } from '~/common/moderation';
 import type {
   KeywordModerationRule,
   KeywordRuleAction,
@@ -27,13 +28,19 @@ const currentChannelScopeOptions = scopeOptions.filter((option) => option.value 
 const matchDescriptions: Record<KeywordRuleMatchMode, string> = {
   contains: 'Matches when the phrase appears anywhere in a message. Links and capitalization are normalized.',
   exact: 'Matches only when the complete message is the same as the phrase.',
-  pattern: 'Uses a regular expression for advanced matching. Invalid or overly broad patterns are rejected.',
+  pattern:
+    'Matches flexible text using a regular expression. For example, free\\s+followers matches “free followers”, “free   followers”, and “FREE FOLLOWERS”.',
 };
 const currentChannelDescriptions: Record<KeywordRuleAction, string> = {
   delete: "Deletes the user's message with the Matched Phrase in the Current Channel.",
   timeout: 'Times out the user with the Matched Phrase in the Current Channel.',
   ban: 'Bans the user with the Matched Phrase in the Current Channel.',
 };
+
+function getSharedScopeDescription(action: KeywordRuleAction): string {
+  const verb = action === 'timeout' ? 'Times out' : 'Bans';
+  return `${verb} the user with the Matched Phrase in all channels you moderate. Add moderated channels in Profile.`;
+}
 
 interface KeywordRuleFormProps {
   draft: KeywordModerationRule;
@@ -86,12 +93,12 @@ export function KeywordRuleForm({
           <span>Applies to</span>
           <SelectBox
             value={draft.scope}
-            options={draft.action === 'ban' ? scopeOptions : currentChannelScopeOptions}
+            options={supportsCrossChannelKeywordAction(draft.action) ? scopeOptions : currentChannelScopeOptions}
             onChange={(value) => onUpdate('scope', value)}
           />
           <span className="zenx-keyword-description">
             {draft.scope === 'shared'
-              ? 'Bans the user with the Matched Phrase in All the Channels you Moderate. (need to add the channels you Moderate in Profile)'
+              ? getSharedScopeDescription(draft.action)
               : currentChannelDescriptions[draft.action]}
           </span>
         </label>

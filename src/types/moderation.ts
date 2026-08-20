@@ -26,5 +26,5 @@ export interface KeywordRuleMatch {
   action: KeywordRuleAction;
   timeoutMinutes: number;
   channelSlugs: string[];
-  crossChannelBan: boolean;
+  crossChannelAction: boolean;
 }

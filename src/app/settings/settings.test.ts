@@ -313,7 +313,7 @@ test('routes matched keyword rules through permission-aware moderation actions',
         action: 'delete',
         timeoutMinutes: 10,
         channelSlugs: [],
-        crossChannelBan: false,
+        crossChannelAction: false,
       },
       'apex',
     ),
@@ -329,7 +329,7 @@ test('routes matched keyword rules through permission-aware moderation actions',
         action: 'timeout',
         timeoutMinutes: 30,
         channelSlugs: [],
-        crossChannelBan: false,
+        crossChannelAction: false,
       },
       'apex',
     ),
@@ -345,7 +345,7 @@ test('routes matched keyword rules through permission-aware moderation actions',
         action: 'ban',
         timeoutMinutes: 10,
         channelSlugs: [],
-        crossChannelBan: false,
+        crossChannelAction: false,
       },
       'apex',
     ),
@@ -470,7 +470,7 @@ test('matches safe keyword moderation rules with normalized links and channel sc
     action: 'ban',
     timeoutMinutes: 10,
     channelSlugs: [],
-    crossChannelBan: true,
+    crossChannelAction: true,
   });
   assert.equal(findKeywordRuleMatch([channelRule], 'FREE followers', 'another-channel'), null);
   assert.equal(findKeywordRuleMatch([channelRule], 'FREE followers', 'APEX-TAME')?.action, 'timeout');
@@ -488,7 +488,15 @@ test('matches safe keyword moderation rules with normalized links and channel sc
     'discord.gg/viewbotfarm',
     'apex-tame',
   );
-  assert.equal(channelBan?.crossChannelBan, false);
+  assert.equal(channelBan?.crossChannelAction, false);
+
+  const sharedTimeout = findKeywordRuleMatch(
+    [{ ...sharedRule, id: 'shared-timeout', action: 'timeout' }],
+    'discord.gg/viewbotfarm',
+    'another-channel',
+  );
+  assert.equal(sharedTimeout?.action, 'timeout');
+  assert.equal(sharedTimeout?.crossChannelAction, true);
 });
 
 test('rejects empty, short, invalid, and overly broad keyword rules', (): void => {

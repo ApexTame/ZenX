@@ -70,7 +70,14 @@ import {
 import { getChatHistory, getReplayChatHistory, normalizeChatHistory, parseLiveChatMessage } from '~/lib/chat';
 import { getEmotes } from '~/lib/emotes';
 import { parseChatEvent } from '~/lib/events';
-import { banUserAcrossChannels, deleteMessage, getModerationAccess, pinMessage, unbanUser } from '~/lib/moderation';
+import {
+  banUserAcrossChannels,
+  deleteMessage,
+  getModerationAccess,
+  pinMessage,
+  timeoutUserAcrossChannels,
+  unbanUser,
+} from '~/lib/moderation';
 import { captureKickAuthorization, readRequestAuthorization, waitForKickAuthorization } from '~/lib/kickAuth';
 import { parsePusherData, parsePusherEnvelope } from '~/lib/pusher';
 import { getClipReplaySource, getVodReplaySource } from '~/lib/playback';
@@ -1507,6 +1514,34 @@ test('cross-channel bans verify each target and skip the open channel', async ()
       { channelSlug: 'blocked', success: false },
     ]);
     assert.deepEqual(banUrls, ['https://kick.com/api/v2/channels/allowed/bans']);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('cross-channel timeouts use the selected duration and skip the open channel', async (): Promise<void> => {
+  const originalFetch = globalThis.fetch;
+  const timeoutRequests: Array<{ body: string; url: string }> = [];
+  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const url = String(input);
+    if (url.endsWith('/api/v1/user')) return Response.json({ data: { id: 42 } });
+    if (url.endsWith('/channels/allowed/me')) return Response.json({ is_moderator: true });
+    if (init?.method === 'POST') {
+      timeoutRequests.push({ body: String(init.body), url });
+      return new Response(null, { status: 204 });
+    }
+    return new Response(null, { status: 404 });
+  };
+
+  try {
+    const results = await timeoutUserAcrossChannels(['current', 'allowed'], 'current', 20, 'Viewer', 30);
+    assert.deepEqual(results, [{ channelSlug: 'allowed', success: true }]);
+    assert.deepEqual(timeoutRequests, [
+      {
+        body: JSON.stringify({ banned_username: 'Viewer', duration: 30, permanent: false, reason: '' }),
+        url: 'https://kick.com/api/v2/channels/allowed/bans',
+      },
+    ]);
   } finally {
     globalThis.fetch = originalFetch;
   }
