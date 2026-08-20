@@ -29,7 +29,7 @@ export function createChatterMap(items: ChatFeedItem[]): Map<string, KickChatSen
 }
 
 export function tokenizeChatMessage(content: string, emotes: EmoteMap = new Map()): ChatToken[] {
-  const normalizedContent = content.trim();
+  const normalizedContent = content.replace(/[\u200B\u2060\uFEFF]/gu, '').trim();
   const tokens: ChatToken[] = [];
   let cursor = 0;
 

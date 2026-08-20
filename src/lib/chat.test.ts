@@ -540,6 +540,7 @@ test('tokenizes Kick emotes without losing surrounding text', () => {
     { kind: 'text', content: ' chat' },
   ]);
   assert.deepEqual(tokenizeChatMessage('[emote:123:Wave]  '), [{ kind: 'emote', id: '123', name: 'Wave' }]);
+  assert.deepEqual(tokenizeChatMessage('[emote:123:Wave] \u200B'), [{ kind: 'emote', id: '123', name: 'Wave' }]);
   assert.deepEqual(tokenizeChatMessage('message with trailing line\n'), [
     { kind: 'text', content: 'message with trailing line' },
   ]);
