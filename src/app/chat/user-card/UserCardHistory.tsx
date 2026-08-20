@@ -187,7 +187,12 @@ export function UserCardHistory({
                         onMentionClick={onMentionClick}
                       />
                     </span>
-                    {moderationLabel && <span className="zenx-chat-message-moderated"> {moderationLabel}</span>}
+                    {moderationLabel && (
+                      <span className={`zenx-user-card-message-moderated ${message.moderationState}`}>
+                        {' '}
+                        {moderationLabel}
+                      </span>
+                    )}
                   </span>
                 </div>
               );

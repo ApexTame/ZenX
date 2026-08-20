@@ -72,6 +72,7 @@ export interface ChatMessage {
   sender: KickChatSender;
   reply: ChatReply | null;
   moderationState?: ChatModerationState;
+  moderationActive?: boolean;
   autoModeration?: ChatAutoModeration;
   keywordMatch?: {
     ruleId: string;

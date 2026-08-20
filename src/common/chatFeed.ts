@@ -66,8 +66,12 @@ function updateMessageState(
   if (item.message.moderationState === 'deleted' && state !== 'deleted') return item;
 
   const message = { ...item.message };
-  if (state) message.moderationState = state;
-  else delete message.moderationState;
+  if (state) {
+    message.moderationState = state;
+    if (state !== 'deleted') message.moderationActive = true;
+  } else if (message.moderationState && message.moderationState !== 'deleted') {
+    message.moderationActive = false;
+  }
   return { ...item, message };
 }
 

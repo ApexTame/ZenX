@@ -29,6 +29,7 @@ export function createChatterMap(items: ChatFeedItem[]): Map<string, KickChatSen
 }
 
 export function tokenizeChatMessage(content: string, emotes: EmoteMap = new Map()): ChatToken[] {
+  const normalizedContent = content.trim();
   const tokens: ChatToken[] = [];
   let cursor = 0;
 
@@ -70,22 +71,22 @@ export function tokenizeChatMessage(content: string, emotes: EmoteMap = new Map(
     flushText();
   };
 
-  for (const match of content.matchAll(emotePattern)) {
+  for (const match of normalizedContent.matchAll(emotePattern)) {
     const index = match.index;
     const id = match[1];
     const name = match[2];
     if (index === undefined || !id || !name) continue;
 
     if (index > cursor) {
-      tokenizeText(content.slice(cursor, index));
+      tokenizeText(normalizedContent.slice(cursor, index));
     }
 
     tokens.push({ kind: 'emote', id, name });
     cursor = index + match[0].length;
   }
 
-  if (cursor < content.length) {
-    tokenizeText(content.slice(cursor));
+  if (cursor < normalizedContent.length) {
+    tokenizeText(normalizedContent.slice(cursor));
   }
 
   const firstToken = tokens[0];

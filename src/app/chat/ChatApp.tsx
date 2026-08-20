@@ -58,6 +58,7 @@ export function ChatApp({ route }: ChatAppProps): React.JSX.Element {
           content: item.message.content,
           createdAt: item.message.createdAt,
           moderationState: item.message.moderationState,
+          moderationActive: item.message.moderationActive,
           session: sessionStarted,
         },
       ];

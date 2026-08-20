@@ -25,6 +25,7 @@ export interface UserCardMessage {
   content: string;
   createdAt: string;
   moderationState?: ChatModerationState;
+  moderationActive?: boolean;
   session?: boolean;
 }
 

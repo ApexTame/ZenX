@@ -40,7 +40,8 @@
         }
 
         &.deleted {
-          .zenx-user-card-message-body {
+          .zenx-user-card-message-body,
+          .zenx-user-card-message-moderated {
             color: var(--ZenX-text-color-muted);
             text-decoration: line-through;
           }
@@ -152,6 +153,14 @@
             object-fit: contain;
             vertical-align: middle;
           }
+        }
+
+        .zenx-user-card-message-moderated {
+          display: inline-block;
+          color: var(--ZenX-text-color-muted);
+          font-weight: 500;
+          vertical-align: middle;
+          white-space: nowrap;
         }
       }
 

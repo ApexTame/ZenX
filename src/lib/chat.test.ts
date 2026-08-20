@@ -493,7 +493,8 @@ test('preserves inline messages while applying moderator-only presentation state
     moderator: 'Mod',
   });
   assert.equal(restored[0]?.kind === 'message' ? restored[0].message.moderationState : null, 'deleted');
-  assert.equal(restored[1]?.kind === 'message' ? restored[1].message.moderationState : null, undefined);
+  assert.equal(restored[1]?.kind === 'message' ? restored[1].message.moderationState : null, 'timedout');
+  assert.equal(restored[1]?.kind === 'message' ? restored[1].message.moderationActive : null, false);
 });
 
 test('shows moderation events only to moderators or opted-in viewers', (): void => {
@@ -539,6 +540,9 @@ test('tokenizes Kick emotes without losing surrounding text', () => {
     { kind: 'text', content: ' chat' },
   ]);
   assert.deepEqual(tokenizeChatMessage('[emote:123:Wave]  '), [{ kind: 'emote', id: '123', name: 'Wave' }]);
+  assert.deepEqual(tokenizeChatMessage('message with trailing line\n'), [
+    { kind: 'text', content: 'message with trailing line' },
+  ]);
   assert.deepEqual(tokenizeChatMessage('   '), []);
 });
 
@@ -647,6 +651,7 @@ test('treats user-card bans and timeouts as removable restrictions', () => {
   assert.equal(hasActiveUserModeration([message]), false);
   assert.equal(hasActiveUserModeration([{ ...message, moderationState: 'banned' }]), true);
   assert.equal(hasActiveUserModeration([{ ...message, moderationState: 'timedout' }]), true);
+  assert.equal(hasActiveUserModeration([{ ...message, moderationState: 'banned', moderationActive: false }]), false);
 });
 
 test('keeps persisted user hides only while Kick reports active moderation', () => {

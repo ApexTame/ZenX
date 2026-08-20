@@ -7,7 +7,11 @@ export function mergeUserCardMessages(...groups: UserCardMessage[][]): UserCardM
 }
 
 export function hasActiveUserModeration(messages: UserCardMessage[]): boolean {
-  return messages.some((message) => message.moderationState === 'banned' || message.moderationState === 'timedout');
+  return messages.some(
+    (message) =>
+      message.moderationActive !== false &&
+      (message.moderationState === 'banned' || message.moderationState === 'timedout'),
+  );
 }
 
 export function formatUserCardDate(value: string): string {

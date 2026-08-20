@@ -8,25 +8,32 @@ zenx-container {
     text-decoration: none;
 
     .zenx-auto-mod-badge {
-      display: inline-block;
+      display: inline-flex;
+      height: 16px;
+      align-items: center;
+      justify-content: center;
       padding: 0 4px;
       color: var(--ZenX-text-color-contrast);
       background: var(--ZenX-warning);
       border-radius: 3px;
       font-size: 11px;
-      line-height: 16px;
-      vertical-align: 1px;
+      line-height: 1;
+      vertical-align: middle;
       white-space: nowrap;
     }
 
     .zenx-auto-mod-reasons {
-      display: block;
-      margin-top: 1px;
+      display: inline;
+      margin-left: 4px;
       color: var(--ZenX-text-color-normal);
       font-size: 12px;
       font-weight: 700;
       line-height: 1.25;
       text-decoration: none;
+
+      > span {
+        display: inline-block;
+      }
 
       span + span {
         margin-left: 4px;

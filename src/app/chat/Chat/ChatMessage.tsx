@@ -149,7 +149,7 @@ export function ChatMessage({
       {canDragToModerate ? (
         <DragToModerate
           busy={moderation.isBusy(message.id)}
-          banned={message.moderationState === 'banned'}
+          banned={message.moderationState === 'banned' && message.moderationActive !== false}
           onBan={() => moderation.ban(message)}
           onDelete={() => moderation.delete(message)}
           onTimeout={(minutes) => moderation.timeout(message, minutes)}
