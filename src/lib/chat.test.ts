@@ -96,6 +96,7 @@ import {
   filterCustomCommands,
   findCustomCommand,
   getCustomCommandCompletion,
+  getCustomCommandUsageParts,
 } from '~/modules/custom-commands/commandRegistry';
 import type { KickChatMessageResponse } from '~/types/chat';
 import type { ChatEmote } from '~/types/emotes';
@@ -658,6 +659,37 @@ test('completes a uniquely matched or selected ZenX command with Tab', () => {
   assert.equal(getCustomCommandCompletion(commands, null, '/act')?.name, 'action');
   assert.equal(getCustomCommandCompletion(commands, 0, '/')?.name, 'action');
   assert.equal(getCustomCommandCompletion(commands, null, '/'), null);
+});
+
+test('highlights typed custom command arguments in the suggestion usage', () => {
+  assert.deepEqual(getCustomCommandUsageParts('action <action> <pattern>', '/action delete spam links'), [
+    { text: 'action', highlightLength: 6 },
+    { text: ' ', highlightLength: 0 },
+    { text: '<action>', highlightLength: 8 },
+    { text: ' ', highlightLength: 0 },
+    { text: '<pattern>', highlightLength: 9 },
+  ]);
+  assert.deepEqual(getCustomCommandUsageParts('action <action> <pattern>', '/action delete'), [
+    { text: 'action', highlightLength: 6 },
+    { text: ' ', highlightLength: 0 },
+    { text: '<action>', highlightLength: 8 },
+    { text: ' ', highlightLength: 0 },
+    { text: '<pattern>', highlightLength: 0 },
+  ]);
+  assert.deepEqual(getCustomCommandUsageParts('action <action> <pattern>', '/action de sp'), [
+    { text: 'action', highlightLength: 6 },
+    { text: ' ', highlightLength: 0 },
+    { text: '<action>', highlightLength: 8 },
+    { text: ' ', highlightLength: 0 },
+    { text: '<pattern>', highlightLength: 3 },
+  ]);
+  assert.deepEqual(getCustomCommandUsageParts('action <action> <pattern>', '/act'), [
+    { text: 'action', highlightLength: 3 },
+    { text: ' ', highlightLength: 0 },
+    { text: '<action>', highlightLength: 0 },
+    { text: ' ', highlightLength: 0 },
+    { text: '<pattern>', highlightLength: 0 },
+  ]);
 });
 
 test('replaces the complete Kick editor paragraph without emitting a second insertion', () => {

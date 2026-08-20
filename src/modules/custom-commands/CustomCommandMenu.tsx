@@ -7,6 +7,7 @@ import {
   filterCustomCommands,
   findCustomCommand,
   getCustomCommandCompletion,
+  getCustomCommandUsageParts,
 } from '~/modules/custom-commands/commandRegistry';
 import { setEditorText } from '~/common/editor';
 import { useChatFeature } from '~/composables/useChatFeature';
@@ -44,18 +45,17 @@ function findCommandList(): HTMLUListElement | null {
   return document.querySelector<HTMLUListElement>('#chat-command-suggestion-panel ul');
 }
 
-function getCommandQuery(value: string): string {
-  return value.trimStart().match(/^\/(\S*)/u)?.[1] ?? '';
-}
-
-function renderCommandUsage(usage: string, commandName: string, query: string): React.JSX.Element {
-  const matchedLength = commandName.toLocaleLowerCase().startsWith(query.toLocaleLowerCase()) ? query.length : 0;
-  if (!matchedLength) return <>{usage}</>;
-
+function renderCommandUsage(usage: string, value: string): React.JSX.Element {
   return (
     <>
-      <span className="zenx-command-match">{usage.slice(0, matchedLength)}</span>
-      <span>{usage.slice(matchedLength)}</span>
+      {getCustomCommandUsageParts(usage, value).map((part, index) => (
+        <span key={`${index}-${part.text}`}>
+          {part.highlightLength > 0 && (
+            <span className="zenx-command-match">{part.text.slice(0, part.highlightLength)}</span>
+          )}
+          {part.text.slice(part.highlightLength)}
+        </span>
+      ))}
     </>
   );
 }
@@ -253,8 +253,6 @@ export function CustomCommandMenu({ items, moderation }: CustomCommandMenuProps)
   }, [enabled, input]);
 
   if (!commandMenuOpen || !mountPoint?.isConnected || !commands.length) return null;
-  const commandQuery = getCommandQuery(value);
-
   return createPortal(
     <>
       <div className="zenx-command-heading">ZenX Commands</div>
@@ -275,7 +273,7 @@ export function CustomCommandMenu({ items, moderation }: CustomCommandMenuProps)
               completeCommand(command.name);
             }}
           >
-            <span className="zenx-command-label">{renderCommandUsage(command.usage, command.name, commandQuery)}</span>
+            <span className="zenx-command-label">{renderCommandUsage(command.usage, value)}</span>
             <span className="zenx-command-description">{command.description}</span>
           </button>
         ))}

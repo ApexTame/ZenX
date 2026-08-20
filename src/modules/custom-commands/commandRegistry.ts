@@ -3,6 +3,56 @@ import type { CustomCommand } from '~/modules/custom-commands/types';
 
 export const CustomCommands: CustomCommand[] = [ActionCommand];
 
+export interface CommandUsagePart {
+  text: string;
+  highlightLength: number;
+}
+
+function isUsagePlaceholder(value: string): boolean {
+  return /^(?:<.+>|\[.+\])$/u.test(value);
+}
+
+function getPlaceholderHighlightLength(placeholder: string, argument: string, completed: boolean): number {
+  if (!argument) return 0;
+  if (completed || argument.length >= placeholder.length - 2) return placeholder.length;
+  return argument.length + 1;
+}
+
+export function getCustomCommandUsageParts(usage: string, value: string): CommandUsagePart[] {
+  const [commandName = '', ...usageArguments] = usage.split(/\s+/u);
+  const input = value.trimStart().match(/^\/(\S*)(?:\s+([\s\S]*))?$/u);
+  const commandQuery = input?.[1] ?? '';
+  const argumentTokens = (input?.[2] ?? '').trim().split(/\s+/u).filter(Boolean);
+  const matchesCommand = commandName.toLocaleLowerCase().startsWith(commandQuery.toLocaleLowerCase());
+  const parts: CommandUsagePart[] = [
+    {
+      text: commandName,
+      highlightLength: matchesCommand ? Math.min(commandQuery.length, commandName.length) : 0,
+    },
+  ];
+
+  let argumentIndex = 0;
+  usageArguments.forEach((token, index) => {
+    parts.push({ text: ' ', highlightLength: 0 });
+    const argument = argumentTokens[argumentIndex];
+    if (!isUsagePlaceholder(token)) {
+      parts.push({ text: token, highlightLength: 0 });
+      return;
+    }
+
+    const lastPlaceholder = !usageArguments.slice(index + 1).some(isUsagePlaceholder);
+    const argumentText = lastPlaceholder ? argumentTokens.slice(argumentIndex).join(' ') : (argument ?? '');
+    const completed = !lastPlaceholder && argumentTokens.length > argumentIndex + 1;
+    parts.push({
+      text: token,
+      highlightLength: getPlaceholderHighlightLength(token, argumentText, completed),
+    });
+    argumentIndex += lastPlaceholder ? argumentTokens.length - argumentIndex : 1;
+  });
+
+  return parts;
+}
+
 export function findCustomCommand(value: string): { command: CustomCommand; argumentsText: string } | null {
   const match = value.trim().match(/^\/(\S+)(?:\s+(.*))?$/u);
   if (!match) return null;
