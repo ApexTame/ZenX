@@ -12,20 +12,20 @@ zenx-container {
 
 .zenx-emote-tooltip {
   display: flex;
-  min-width: 120px;
+  min-width: 7.5rem;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 0.25rem;
   white-space: normal;
 
   .zenx-emote-tooltip-preview {
-    max-width: 96px;
-    max-height: 96px;
+    max-width: 6rem;
+    max-height: 6rem;
     object-fit: contain;
   }
 
   .zenx-emote-tooltip-name {
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 700;
     overflow-wrap: anywhere;
   }

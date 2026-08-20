@@ -2,9 +2,9 @@
   .zenx-emote-menu {
     .zenx-emote-menu-tabs {
       display: flex;
-      min-height: 39px;
-      gap: 5px;
-      padding: 0 10px 8px;
+      min-height: 2.4375rem;
+      gap: 0.3125rem;
+      padding: 0 0.625rem 0.5rem;
       overflow-x: auto;
       scrollbar-width: none;
 
@@ -14,11 +14,11 @@
 
       button {
         min-width: max-content;
-        height: 30px;
+        height: 1.875rem;
         flex: none;
-        padding: 0 11px;
+        padding: 0 0.6875rem;
         border: 0;
-        border-radius: 7px;
+        border-radius: 0.4375rem;
         background: var(--ZenX-background-shade-1);
         color: var(--ZenX-text-color-secondary);
         font-weight: 650;

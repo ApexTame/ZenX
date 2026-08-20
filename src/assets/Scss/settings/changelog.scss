@@ -1,7 +1,7 @@
 .zenx-settings-changelog {
-  padding: 14px 16px 28px;
+  padding: 0.875rem 1rem 1.75rem;
   color: var(--ZenX-text-color-muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1.4;
   user-select: text;
 
@@ -14,8 +14,8 @@
   }
 
   h3 {
-    margin: 18px 0 8px;
-    font-size: 17px;
+    margin: 1.125rem 0 0.5rem;
+    font-size: 1.0625rem;
     font-weight: 650;
 
     &:first-child {
@@ -24,36 +24,36 @@
   }
 
   h4 {
-    margin: 14px 0 7px;
-    font-size: 14px;
+    margin: 0.875rem 0 0.4375rem;
+    font-size: 0.875rem;
     font-weight: 650;
   }
 
   ul {
-    margin: 0 0 16px;
-    padding-left: 28px;
+    margin: 0 0 1rem;
+    padding-left: 1.75rem;
     list-style: square;
   }
 
   li + li {
-    margin-top: 5px;
+    margin-top: 0.3125rem;
   }
 
   li::marker {
     color: var(--ZenX-text-color-disabled);
-    font-size: 9px;
+    font-size: 0.5625rem;
   }
 
   p {
-    margin: 0 0 12px 11px;
+    margin: 0 0 0.75rem 0.6875rem;
   }
 
   code {
-    padding: 1px 4px;
+    padding: 0.0625rem 0.25rem;
     color: var(--ZenX-text-color-normal);
     background: var(--ZenX-background-elevated);
     border-radius: var(--ZenX-border-radius);
-    font-size: 12px;
+    font-size: 0.75rem;
   }
 
   .zenx-settings-changelog-bold {

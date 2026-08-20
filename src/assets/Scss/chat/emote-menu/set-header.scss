@@ -7,21 +7,21 @@
         top: 0;
         display: grid;
         width: 100%;
-        min-height: 36px;
-        grid-template-columns: 15px 25px minmax(0, 1fr) auto;
+        min-height: 2.25rem;
+        grid-template-columns: 0.9375rem 1.5625rem minmax(0, 1fr) auto;
         align-items: center;
-        gap: 7px;
-        padding: 0 12px;
+        gap: 0.4375rem;
+        padding: 0 0.75rem;
         border: 0;
         background: color-mix(in srgb, var(--ZenX-background-shade-0) 88%, transparent);
         color: inherit;
         font-weight: 750;
         cursor: pointer;
-        backdrop-filter: blur(8px);
+        backdrop-filter: blur(0.5rem);
 
         > svg {
-          width: 15px;
-          height: 15px;
+          width: 0.9375rem;
+          height: 0.9375rem;
           color: var(--ZenX-text-color-muted);
           transition: transform 130ms ease;
 
@@ -33,20 +33,20 @@
 
       .zenx-emote-set-avatar {
         display: grid;
-        width: 25px;
-        height: 25px;
+        width: 1.5625rem;
+        height: 1.5625rem;
         place-items: center;
         overflow: hidden;
-        border: 1px solid var(--ZenX-border);
+        border: 0.0625rem solid var(--ZenX-border);
         border-radius: 50%;
         background: var(--ZenX-background-shade-3);
         color: var(--ZenX-text-color-secondary);
-        font-size: 11px;
+        font-size: 0.6875rem;
         font-weight: 800;
 
         svg {
-          width: 15px;
-          height: 15px;
+          width: 0.9375rem;
+          height: 0.9375rem;
         }
 
         img {

@@ -1,7 +1,7 @@
 zenx-container {
   .zenx-auto-mod {
     display: inline;
-    margin-left: 4px;
+    margin-left: 0.25rem;
     font-style: normal;
     font-weight: 700;
     line-height: inherit;
@@ -9,14 +9,14 @@ zenx-container {
 
     .zenx-auto-mod-badge {
       display: inline-flex;
-      height: 16px;
+      height: 1rem;
       align-items: center;
       justify-content: center;
-      padding: 0 4px;
+      padding: 0 0.25rem;
       color: var(--ZenX-text-color-contrast);
       background: var(--ZenX-warning);
-      border-radius: 3px;
-      font-size: 11px;
+      border-radius: 0.1875rem;
+      font-size: 0.6875rem;
       line-height: 1;
       vertical-align: middle;
       white-space: nowrap;
@@ -24,9 +24,9 @@ zenx-container {
 
     .zenx-auto-mod-reasons {
       display: inline;
-      margin-left: 4px;
+      margin-left: 0.25rem;
       color: var(--ZenX-text-color-normal);
-      font-size: 12px;
+      font-size: 0.75rem;
       font-weight: 700;
       line-height: 1.25;
       text-decoration: none;
@@ -36,7 +36,7 @@ zenx-container {
       }
 
       span + span {
-        margin-left: 4px;
+        margin-left: 0.25rem;
       }
     }
   }

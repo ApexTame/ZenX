@@ -5,7 +5,7 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 0 32px;
+  padding: 0 0 2rem;
   scrollbar-color: var(--ZenX-border) transparent;
   scrollbar-width: thin;
 
@@ -19,26 +19,26 @@
       position: sticky;
       top: 0;
       z-index: 2;
-      min-height: 34px;
+      min-height: 2.125rem;
       display: flex;
       align-items: center;
       margin: 0;
-      padding: 0 12px;
+      padding: 0 0.75rem;
       color: var(--ZenX-text-color-normal);
       background: var(--ZenX-background-elevated);
-      border-bottom: 1px solid var(--ZenX-border-subtle);
-      font-size: 13px;
+      border-bottom: 0.0625rem solid var(--ZenX-border-subtle);
+      font-size: 0.8125rem;
       font-weight: 600;
       line-height: 1.35;
     }
 
     .zenx-settings-empty {
-      min-height: 180px;
+      min-height: 11.25rem;
       display: grid;
       place-items: center;
-      padding: 24px;
+      padding: 1.5rem;
       color: var(--ZenX-text-color-muted);
-      font-size: 13px;
+      font-size: 0.8125rem;
       text-align: center;
     }
   }

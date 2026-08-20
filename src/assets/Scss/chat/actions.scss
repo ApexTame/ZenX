@@ -1,14 +1,14 @@
 zenx-container {
   .zenx-chat-message-buttons {
     position: absolute;
-    right: 8px;
-    bottom: calc(100% - 2px);
+    right: 0.5rem;
+    bottom: calc(100% - 0.125rem);
     display: inline-flex;
     overflow: hidden;
-    border: 1px solid var(--ZenX-border);
+    border: 0.0625rem solid var(--ZenX-border);
     border-radius: var(--ZenX-border-radius-medium);
     background: var(--ZenX-background-elevated);
-    box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+    box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 35%);
     opacity: 0;
     pointer-events: none;
     z-index: 2;
@@ -16,8 +16,8 @@ zenx-container {
 
   .zenx-button {
     display: inline-flex;
-    width: 26px;
-    height: 26px;
+    width: 1.625rem;
+    height: 1.625rem;
     align-items: center;
     justify-content: center;
     padding: 0;
@@ -30,8 +30,8 @@ zenx-container {
       background-color 180ms ease;
 
     svg {
-      width: 14px;
-      height: 14px;
+      width: 0.875rem;
+      height: 0.875rem;
     }
 
     &:hover,

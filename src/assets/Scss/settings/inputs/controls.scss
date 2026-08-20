@@ -2,17 +2,17 @@
   .zenx-settings-subcategory-content {
     h3 {
       position: sticky;
-      top: 34px;
+      top: 2.125rem;
       z-index: 1;
-      min-height: 34px;
+      min-height: 2.125rem;
       display: flex;
       align-items: center;
       margin: 0;
-      padding: 0 12px;
+      padding: 0 0.75rem;
       color: var(--ZenX-text-color-normal);
       background: var(--ZenX-background-elevated);
-      border-bottom: 1px solid var(--ZenX-border-subtle);
-      font-size: 13px;
+      border-bottom: 0.0625rem solid var(--ZenX-border-subtle);
+      font-size: 0.8125rem;
       font-weight: 600;
       line-height: 1.35;
     }
@@ -23,12 +23,12 @@
   background: transparent;
 
   .zenx-settings-option {
-    min-height: 58px;
+    min-height: 3.625rem;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(160px, 280px);
+    grid-template-columns: minmax(0, 1fr) minmax(10rem, 17.5rem);
     align-items: center;
-    gap: 20px;
-    padding: 10px 12px;
+    gap: 1.25rem;
+    padding: 0.625rem 0.75rem;
 
     &:hover,
     &:focus-within {
@@ -36,7 +36,7 @@
     }
 
     + .zenx-settings-option {
-      border-top: 1px solid var(--ZenX-border-subtle);
+      border-top: 0.0625rem solid var(--ZenX-border-subtle);
     }
   }
 
@@ -44,27 +44,27 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 0.1875rem;
 
     .zenx-settings-option-title {
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: 0.3125rem;
 
       .zenx-settings-option-name {
         color: var(--ZenX-text-color-normal);
-        font-size: 13px;
+        font-size: 0.8125rem;
         font-weight: 700;
         line-height: 1.35;
       }
 
       .zenx-settings-option-reset {
-        width: 18px;
-        height: 18px;
+        width: 1.125rem;
+        height: 1.125rem;
         display: grid;
         flex: none;
         place-items: center;
-        margin-left: -2px;
+        margin-left: -0.125rem;
         padding: 0;
         color: var(--ZenX-primary);
         background: transparent;
@@ -84,15 +84,15 @@
         }
 
         svg {
-          width: 14px;
-          height: 14px;
+          width: 0.875rem;
+          height: 0.875rem;
         }
       }
     }
 
     > span {
       color: var(--ZenX-text-color-muted);
-      font-size: 12px;
+      font-size: 0.75rem;
       line-height: 1.4;
     }
   }

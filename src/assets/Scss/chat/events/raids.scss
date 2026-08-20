@@ -3,17 +3,17 @@ zenx-container {
     width: auto;
     max-width: 100%;
     box-sizing: border-box;
-    padding: 5px;
-    margin-bottom: 5px;
-    border-left: 3px solid var(--ZenX-kick);
+    padding: 0.3125rem;
+    margin-bottom: 0.3125rem;
+    border-left: 0.1875rem solid var(--ZenX-kick);
     background: var(--ZenX-background-shade-1);
 
     .raid-part {
-      margin-left: 10px;
+      margin-left: 0.625rem;
 
       .raid-username {
         color: var(--ZenX-text-color-normal);
-        font-size: 12px;
+        font-size: 0.75rem;
         font-weight: 700;
         line-height: 1.2;
       }
@@ -21,7 +21,7 @@ zenx-container {
       .raid-text {
         color: var(--ZenX-text-color-normal);
         font-family: var(--ZenX-font-family);
-        font-size: 12px;
+        font-size: 0.75rem;
         line-height: 1.35;
       }
 

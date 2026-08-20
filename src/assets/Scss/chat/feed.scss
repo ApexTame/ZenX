@@ -29,9 +29,9 @@ zenx-container {
     position: absolute;
     top: 0;
     right: 0;
-    width: 8px;
+    width: 0.5rem;
     height: 100%;
-    padding: 0 2px;
+    padding: 0 0.125rem;
     cursor: pointer;
     opacity: 0;
     pointer-events: none;
@@ -55,9 +55,9 @@ zenx-container {
 
   .zenx-scrollbar-thumb {
     position: relative;
-    width: 4px;
-    min-height: 8px;
-    border-radius: 4px;
+    width: 0.25rem;
+    min-height: 0.5rem;
+    border-radius: 0.25rem;
     background: var(--ZenX-border);
     transition: background-color 150ms ease;
 
@@ -79,7 +79,7 @@ zenx-container {
     min-height: 100%;
     flex-direction: column;
     justify-content: flex-end;
-    padding: 4px 0 8px;
+    padding: 0.25rem 0 0.5rem;
   }
 
   .zenx-message {
@@ -91,16 +91,16 @@ zenx-container {
   .zenx-new-messages {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 7px 5px;
+    gap: 0.5rem;
+    padding: 0.4375rem 0.3125rem;
     color: var(--zenx-kick-accent-color, #53fc18);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 700;
     line-height: 1;
 
     &::before,
     &::after {
-      height: 1px;
+      height: 0.0625rem;
       flex: 1;
       background: currentColor;
       content: '';
@@ -113,16 +113,16 @@ zenx-container {
 
   .zenx-chat-scroll-btn {
     position: absolute;
-    bottom: 10px;
+    bottom: 0.625rem;
     left: 50%;
-    padding: 6px 12px;
-    border: 1px solid var(--ZenX-border);
-    border-radius: 5px;
+    padding: 0.375rem 0.75rem;
+    border: 0.0625rem solid var(--ZenX-border);
+    border-radius: 0.3125rem;
     background: var(--ZenX-background-elevated);
     color: var(--ZenX-text-color-normal);
-    box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+    box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 35%);
     cursor: pointer;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     transform: translateX(-50%);
     z-index: 3;
@@ -135,25 +135,25 @@ zenx-container {
 
   .zenx-chat-status {
     position: absolute;
-    right: 10px;
-    bottom: 10px;
+    right: 0.625rem;
+    bottom: 0.625rem;
     display: flex;
-    width: 32px;
-    height: 32px;
+    width: 2rem;
+    height: 2rem;
     align-items: center;
     justify-content: center;
-    border: 1px solid var(--ZenX-border-subtle);
+    border: 0.0625rem solid var(--ZenX-border-subtle);
     border-radius: var(--ZenX-border-radius);
     color: var(--ZenX-text-color-normal);
     background: var(--ZenX-background-shade-2);
-    box-shadow: 0 6px 18px rgb(0 0 0 / 35%);
+    box-shadow: 0 0.375rem 1.125rem rgb(0 0 0 / 35%);
     cursor: help;
     animation: zenx-chat-status-in 220ms ease-out;
     z-index: 3;
 
     svg {
-      width: 17px;
-      height: 17px;
+      width: 1.0625rem;
+      height: 1.0625rem;
     }
 
     &.loading,
@@ -173,7 +173,7 @@ zenx-container {
   @keyframes zenx-chat-status-in {
     from {
       opacity: 0;
-      transform: translateX(calc(100% + 12px));
+      transform: translateX(calc(100% + 0.75rem));
     }
 
     to {

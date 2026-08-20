@@ -1,16 +1,16 @@
 .zenx-slider {
-  width: 180px;
+  width: 11.25rem;
   max-width: 100%;
   display: grid;
-  grid-template-columns: minmax(120px, 1fr) max-content;
+  grid-template-columns: minmax(7.5rem, 1fr) max-content;
   align-items: center;
-  gap: 10px;
+  gap: 0.625rem;
   justify-self: end;
 
   button {
     position: relative;
-    height: 32px;
-    margin: 0 9px;
+    height: 2rem;
+    margin: 0 0.5625rem;
     padding: 0;
     touch-action: none;
     user-select: none;
@@ -23,9 +23,9 @@
       top: 50%;
       right: 0;
       left: 0;
-      height: 8px;
+      height: 0.5rem;
       background: var(--ZenX-background-shade-3);
-      border-radius: 2px;
+      border-radius: 0.125rem;
       content: '';
       transform: translateY(-50%);
       transition: background-color 160ms ease;
@@ -35,9 +35,9 @@
       position: absolute;
       top: 50%;
       left: 0;
-      height: 8px;
+      height: 0.5rem;
       background: var(--ZenX-primary);
-      border-radius: 2px;
+      border-radius: 0.125rem;
       transform: translateY(-50%);
       transition: background-color 160ms ease;
       will-change: width;
@@ -46,12 +46,12 @@
     .zenx-slider-thumb {
       position: absolute;
       top: 50%;
-      width: 18px;
-      height: 17px;
+      width: 1.125rem;
+      height: 1.0625rem;
       background: var(--ZenX-primary);
       border: 0;
-      border-radius: 3px;
-      box-shadow: 0 2px 7px rgb(0 0 0 / 48%);
+      border-radius: 0.1875rem;
+      box-shadow: 0 0.125rem 0.4375rem rgb(0 0 0 / 48%);
       transform: translate(-50%, -50%);
       transition:
         background-color 160ms ease,
@@ -74,14 +74,14 @@
 
       .zenx-slider-thumb {
         box-shadow:
-          0 0 0 2px var(--ZenX-background),
-          0 0 0 4px color-mix(in srgb, var(--ZenX-primary) 72%, transparent),
-          0 2px 7px rgb(0 0 0 / 48%);
+          0 0 0 0.125rem var(--ZenX-background),
+          0 0 0 0.25rem color-mix(in srgb, var(--ZenX-primary) 72%, transparent),
+          0 0.125rem 0.4375rem rgb(0 0 0 / 48%);
       }
     }
 
     &:active .zenx-slider-thumb {
-      box-shadow: 0 1px 3px rgb(0 0 0 / 55%);
+      box-shadow: 0 0.0625rem 0.1875rem rgb(0 0 0 / 55%);
     }
 
     &:disabled {
@@ -92,7 +92,7 @@
 
   output {
     color: var(--ZenX-text-color-normal);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 650;
     font-variant-numeric: tabular-nums;
     line-height: 1;

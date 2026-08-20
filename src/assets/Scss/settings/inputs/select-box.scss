@@ -1,6 +1,6 @@
 .zenx-select-box {
 	position: relative;
-	width: 180px;
+	width: 11.25rem;
 	max-width: 100%;
 	justify-self: end;
 
@@ -11,17 +11,17 @@
 
 .zenx-select-box-trigger {
 	width: 100%;
-	min-height: 36px;
+	min-height: 2.25rem;
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) auto;
 	align-items: center;
-	gap: 10px;
-	padding: 7px 10px 7px 12px;
+	gap: 0.625rem;
+	padding: 0.4375rem 0.625rem 0.4375rem 0.75rem;
 	color: var(--ZenX-text-color-normal);
 	background: var(--ZenX-input-background);
-	border: 1px solid var(--ZenX-input-border);
+	border: 0.0625rem solid var(--ZenX-input-border);
 	border-radius: var(--ZenX-border-radius-medium);
-	font: 600 13px/1.2 var(--ZenX-font-family);
+	font: 600 0.8125rem/1.2 var(--ZenX-font-family);
 	text-align: left;
 	cursor: pointer;
 	transition:
@@ -35,8 +35,8 @@
 	}
 
 	svg {
-		width: 15px;
-		height: 15px;
+		width: 0.9375rem;
+		height: 0.9375rem;
 		color: var(--ZenX-text-color-muted);
 		transition:
 			color 120ms ease,
@@ -50,8 +50,8 @@
 
 	&:focus-visible {
 		border-color: var(--ZenX-primary);
-		outline: 1px solid var(--ZenX-primary);
-		outline-offset: 1px;
+		outline: 0.0625rem solid var(--ZenX-primary);
+		outline-offset: 0.0625rem;
 	}
 
 	&:focus:not(:focus-visible) {
@@ -74,12 +74,12 @@
 	z-index: 2147483400;
 	overflow-x: hidden;
 	overflow-y: auto;
-	padding: 4px;
+	padding: 0.25rem;
 	color: var(--ZenX-text-color-normal);
 	background: var(--ZenX-background-elevated);
-	border: 1px solid var(--ZenX-border);
+	border: 0.0625rem solid var(--ZenX-border);
 	border-radius: var(--ZenX-border-radius-large);
-	box-shadow: 0 14px 32px rgb(0 0 0 / 55%);
+	box-shadow: 0 0.875rem 2rem rgb(0 0 0 / 55%);
 	scrollbar-color: var(--ZenX-input-border) transparent;
 	scrollbar-width: thin;
 	transform-origin: top center;
@@ -92,17 +92,17 @@
 
 .zenx-select-box-option {
 	width: 100%;
-	min-height: 36px;
+	min-height: 2.25rem;
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) auto;
 	align-items: center;
-	gap: 10px;
-	padding: 8px 10px;
+	gap: 0.625rem;
+	padding: 0.5rem 0.625rem;
 	color: var(--ZenX-text-color-secondary);
 	background: transparent;
 	border: 0;
 	border-radius: var(--ZenX-border-radius);
-	font: 550 13px/1.25 var(--ZenX-font-family);
+	font: 550 0.8125rem/1.25 var(--ZenX-font-family);
 	text-align: left;
 	cursor: pointer;
 
@@ -113,8 +113,8 @@
 	}
 
 	svg {
-		width: 15px;
-		height: 15px;
+		width: 0.9375rem;
+		height: 0.9375rem;
 		color: var(--ZenX-primary);
 	}
 
@@ -129,8 +129,8 @@
 	}
 
 	&:focus-visible {
-		outline: 1px solid var(--ZenX-primary);
-		outline-offset: -1px;
+		outline: 0.0625rem solid var(--ZenX-primary);
+		outline-offset: -0.0625rem;
 	}
 }
 

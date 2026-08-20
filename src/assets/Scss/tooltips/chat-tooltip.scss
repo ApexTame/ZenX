@@ -3,12 +3,12 @@
   --zenx-tooltip-border: var(--ZenX-border);
 
   .zenx-tooltip-content {
-    padding: 4px 9px;
+    padding: 0.25rem 0.5625rem;
     color: var(--ZenX-text-color-secondary);
     background: var(--zenx-tooltip-surface);
-    border: 1px solid var(--zenx-tooltip-border);
-    border-radius: 5px;
-    box-shadow: 0 4px 12px rgb(0 0 0 / 50%);
-    font: 600 10px/1.4 var(--ZenX-font-family);
+    border: 0.0625rem solid var(--zenx-tooltip-border);
+    border-radius: 0.3125rem;
+    box-shadow: 0 0.25rem 0.75rem rgb(0 0 0 / 50%);
+    font: 600 0.625rem/1.4 var(--ZenX-font-family);
   }
 }

@@ -2,7 +2,7 @@
   position: fixed;
   z-index: 2147483200;
   color: var(--ZenX-text-color-normal);
-  font: 13px/1.4 var(--ZenX-font-family);
+  font: 0.8125rem/1.4 var(--ZenX-font-family);
 
   *,
   *::before,
@@ -21,7 +21,7 @@
     height: 100%;
     grid-template-rows: auto auto auto minmax(0, 1fr);
     overflow: hidden;
-    border: 1px solid var(--ZenX-border);
+    border: 0.0625rem solid var(--ZenX-border);
     border-radius: var(--ZenX-border-radius-large);
     background: color-mix(in srgb, var(--ZenX-background-shade-0) 88%, transparent);
     box-shadow: var(--ZenX-shadow-elevated);

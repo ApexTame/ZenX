@@ -1,25 +1,25 @@
 .zenx-settings-profile {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding: 20px;
+  gap: 1.125rem;
+  padding: 1.25rem;
 
   .zenx-settings-profile-user {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 0.75rem;
 
     .zenx-settings-profile-avatar {
-      width: 48px;
-      height: 48px;
+      width: 3rem;
+      height: 3rem;
       display: grid;
       flex: none;
       place-items: center;
       overflow: hidden;
       background: var(--ZenX-background-highlight);
-      border: 1px solid var(--ZenX-border);
+      border: 0.0625rem solid var(--ZenX-border);
       border-radius: 50%;
-      font-size: 16px;
+      font-size: 1rem;
       font-weight: 700;
 
       img {
@@ -37,17 +37,17 @@
       min-width: 0;
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: 0.125rem;
 
       .zenx-settings-profile-name {
         color: var(--ZenX-text-color-normal);
-        font-size: 14px;
+        font-size: 0.875rem;
         font-weight: 650;
       }
 
       > span:last-child {
         color: var(--ZenX-text-color-muted);
-        font-size: 11px;
+        font-size: 0.6875rem;
       }
     }
   }
@@ -56,27 +56,27 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 18px;
-    padding: 14px;
+    gap: 1.125rem;
+    padding: 0.875rem;
     background: var(--ZenX-input-background);
-    border: 1px solid var(--ZenX-input-border);
+    border: 0.0625rem solid var(--ZenX-input-border);
     border-radius: var(--ZenX-border-radius-large);
 
     > div:first-child {
       min-width: 0;
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 0.1875rem;
 
       .zenx-settings-profile-title {
         color: var(--ZenX-text-color-normal);
-        font-size: 12px;
+        font-size: 0.75rem;
         font-weight: 650;
       }
 
       > span:last-child {
         color: var(--ZenX-text-color-muted);
-        font-size: 11px;
+        font-size: 0.6875rem;
       }
     }
   }
@@ -84,17 +84,17 @@
   .zenx-settings-profile-buttons {
     display: flex;
     flex: none;
-    gap: 7px;
+    gap: 0.4375rem;
 
     button {
-      min-height: 30px;
+      min-height: 1.875rem;
       display: flex;
       align-items: center;
-      gap: 6px;
-      padding: 0 10px;
+      gap: 0.375rem;
+      padding: 0 0.625rem;
       color: var(--ZenX-text-color-secondary);
       background: var(--ZenX-input-background);
-      border: 1px solid var(--ZenX-border);
+      border: 0.0625rem solid var(--ZenX-border);
       border-radius: var(--ZenX-border-radius-medium);
       cursor: pointer;
 
@@ -110,47 +110,47 @@
 
   .zenx-settings-profile-message {
     color: var(--ZenX-primary);
-    font-size: 11px;
+    font-size: 0.6875rem;
   }
 
   .zenx-settings-moderated-channels {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding: 14px;
+    gap: 0.625rem;
+    padding: 0.875rem;
     background: var(--ZenX-input-background);
-    border: 1px solid var(--ZenX-input-border);
+    border: 0.0625rem solid var(--ZenX-input-border);
     border-radius: var(--ZenX-border-radius-large);
 
     .zenx-settings-moderated-heading {
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 0.1875rem;
 
       .zenx-settings-moderated-title {
         color: var(--ZenX-text-color-normal);
-        font-size: 12px;
+        font-size: 0.75rem;
         font-weight: 650;
       }
 
       > span:last-child {
         color: var(--ZenX-text-color-muted);
-        font-size: 11px;
+        font-size: 0.6875rem;
       }
     }
 
     .zenx-settings-moderated-add {
       display: flex;
-      gap: 7px;
+      gap: 0.4375rem;
 
       input {
         min-width: 0;
-        min-height: 34px;
+        min-height: 2.125rem;
         flex: 1;
-        padding: 0 10px;
+        padding: 0 0.625rem;
         color: var(--ZenX-text-color-normal);
         background: var(--ZenX-input-background);
-        border: 1px solid var(--ZenX-border);
+        border: 0.0625rem solid var(--ZenX-border);
         border-radius: var(--ZenX-border-radius-medium);
         outline: 0;
 
@@ -161,15 +161,15 @@
     }
 
     button {
-      min-height: 32px;
+      min-height: 2rem;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
-      padding: 0 10px;
+      gap: 0.375rem;
+      padding: 0 0.625rem;
       color: var(--ZenX-text-color-secondary);
       background: var(--ZenX-input-background);
-      border: 1px solid var(--ZenX-border);
+      border: 0.0625rem solid var(--ZenX-border);
       border-radius: var(--ZenX-border-radius-medium);
       cursor: pointer;
 
@@ -186,23 +186,23 @@
       }
 
       svg {
-        width: 13px;
-        height: 13px;
+        width: 0.8125rem;
+        height: 0.8125rem;
       }
     }
 
     .zenx-settings-moderated-list {
       overflow: hidden;
-      border: 1px solid var(--ZenX-border-subtle);
+      border: 0.0625rem solid var(--ZenX-border-subtle);
       border-radius: var(--ZenX-border-radius-medium);
 
       > div {
-        min-height: 38px;
+        min-height: 2.375rem;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 10px;
-        padding: 4px 5px 4px 10px;
+        gap: 0.625rem;
+        padding: 0.25rem 0.3125rem 0.25rem 0.625rem;
         background: var(--ZenX-input-background);
         transition: background-color 140ms ease;
 
@@ -211,21 +211,21 @@
         }
 
         + div {
-          border-top: 1px solid var(--ZenX-border-subtle);
+          border-top: 0.0625rem solid var(--ZenX-border-subtle);
         }
 
         > span {
           min-width: 0;
           overflow: hidden;
-          font-size: 12px;
+          font-size: 0.75rem;
           font-weight: 600;
           text-overflow: ellipsis;
           white-space: nowrap;
         }
 
         button {
-          width: 30px;
-          min-height: 30px;
+          width: 1.875rem;
+          min-height: 1.875rem;
           padding: 0;
           color: var(--ZenX-text-color-muted);
           background: transparent;

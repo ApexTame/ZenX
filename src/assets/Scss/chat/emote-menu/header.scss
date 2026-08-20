@@ -2,16 +2,16 @@
   .zenx-emote-menu {
     .zenx-emote-menu-header {
       display: flex;
-      min-height: 41px;
+      min-height: 2.5625rem;
       align-items: center;
       justify-content: space-between;
-      padding: 0 10px 0 12px;
-      border-bottom: 1px solid var(--ZenX-border);
+      padding: 0 0.625rem 0 0.75rem;
+      border-bottom: 0.0625rem solid var(--ZenX-border);
 
       .zenx-emote-menu-logo {
         display: grid;
-        width: 26px;
-        height: 26px;
+        width: 1.625rem;
+        height: 1.625rem;
         place-items: center;
         padding: 0;
         border: 0;
@@ -31,12 +31,12 @@
 
       .zenx-emote-menu-close {
         display: grid;
-        width: 30px;
-        height: 30px;
+        width: 1.875rem;
+        height: 1.875rem;
         place-items: center;
         padding: 0;
         border: 0;
-        border-radius: 7px;
+        border-radius: 0.4375rem;
         background: transparent;
         color: inherit;
         cursor: pointer;
@@ -48,8 +48,8 @@
         }
 
         svg {
-          width: 20px;
-          height: 20px;
+          width: 1.25rem;
+          height: 1.25rem;
         }
       }
     }

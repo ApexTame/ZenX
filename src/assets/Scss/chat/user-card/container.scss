@@ -2,18 +2,18 @@
   position: fixed;
   z-index: 2147483300;
   display: flex;
-  width: min(392px, calc(100vw - 16px));
+  width: min(24.5rem, calc(100vw - 1rem));
   height: auto;
   max-height: min(32rem, calc(100vh - 1rem));
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--ZenX-border);
-  border-radius: 4px;
+  border: 0.0625rem solid var(--ZenX-border);
+  border-radius: 0.25rem;
   background: var(--ZenX-background);
   box-shadow: var(--ZenX-shadow-elevated);
   color: var(--ZenX-text-color-normal);
   font-family: var(--ZenX-font-family);
-  font-size: 12px;
+  font-size: 0.75rem;
   animation: zenx-user-card-in 140ms ease-out;
 
   &.dragging {
@@ -43,7 +43,7 @@
 @keyframes zenx-user-card-in {
   from {
     opacity: 0;
-    transform: translateY(4px) scale(0.99);
+    transform: translateY(0.25rem) scale(0.99);
   }
 }
 

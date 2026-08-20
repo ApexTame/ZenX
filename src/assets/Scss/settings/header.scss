@@ -1,29 +1,29 @@
 .zenx-settings-header {
-  min-height: 48px;
-  flex: 0 0 48px;
+  min-height: 3rem;
+  flex: 0 0 3rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 17px;
-  border-bottom: 1px solid var(--ZenX-border-subtle);
+  padding: 0 1.0625rem;
+  border-bottom: 0.0625rem solid var(--ZenX-border-subtle);
   cursor: grab;
   touch-action: none;
 
   .zenx-settings-header-logo {
-    width: 30px;
-    height: 30px;
+    width: 1.875rem;
+    height: 1.875rem;
     display: grid;
     place-items: center;
 
     svg {
-      width: 30px;
-      height: 30px;
+      width: 1.875rem;
+      height: 1.875rem;
     }
   }
 
   .zenx-settings-header-close {
-    width: 38px;
-    height: 38px;
+    width: 2.375rem;
+    height: 2.375rem;
     display: grid;
     place-items: center;
     padding: 0;
@@ -40,13 +40,13 @@
     }
 
     &:focus-visible {
-      outline: 2px solid var(--ZenX-primary);
-      outline-offset: 2px;
+      outline: 0.125rem solid var(--ZenX-primary);
+      outline-offset: 0.125rem;
     }
 
     svg {
-      width: 23px;
-      height: 23px;
+      width: 1.4375rem;
+      height: 1.4375rem;
     }
   }
 }

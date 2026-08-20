@@ -15,7 +15,7 @@ zenx-container {
 
   .zenx-drag-to-moderate-options {
     display: grid;
-    width: 300px;
+    width: 18.75rem;
     height: 100%;
     grid-template-columns: repeat(8, 1fr);
 
@@ -23,16 +23,16 @@ zenx-container {
       display: grid;
       min-width: 0;
       place-items: center;
-      border-right: 1px solid rgb(255 255 255 / 9%);
+      border-right: 0.0625rem solid rgb(255 255 255 / 9%);
       background: #0b0b0c;
       color: var(--ZenX-text-color-muted);
-      font-size: 10px;
+      font-size: 0.625rem;
       font-weight: 700;
       white-space: nowrap;
 
       svg {
-        width: 11px;
-        height: 11px;
+        width: 0.6875rem;
+        height: 0.6875rem;
       }
 
       &.selected {
