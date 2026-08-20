@@ -13,12 +13,11 @@
     border: 0;
     border-radius: var(--ZenX-border-radius);
     cursor: pointer;
-    transition: color 120ms ease, background-color 120ms ease;
+    transition: color 120ms ease;
 
     &:hover,
     &:focus-visible {
       color: var(--ZenX-player-control-icon);
-      background: var(--ZenX-background-highlight);
       outline: 0;
     }
 
@@ -28,7 +27,7 @@
     }
 
     &.active {
-      color: var(--zenx-kick-accent-color);
+      color: var(--ZenX-kick);
     }
 
     svg {
