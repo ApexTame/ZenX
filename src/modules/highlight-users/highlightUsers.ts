@@ -7,6 +7,8 @@ import type { HighlightUser, HighlightUsersSettings, MessageHighlight } from '~/
 export const HighlightUsersSettingId = 'highlight-users-settings';
 export const HighlightRepliesSettingId = 'highlight-replies';
 export const HighlightSelfSettingId = 'highlight-yourself';
+export const MentionColorSettingId = 'mention-color';
+export const ReplyColorSettingId = 'reply-color';
 export const DefaultHighlightColor = '#4DA3FF';
 export const DefaultMentionColor = '#FFD02F';
 
@@ -75,23 +77,40 @@ export function parseHighlightUsersSettings(value: unknown): HighlightUsersSetti
 }
 
 export async function getHighlightUsersSettings(): Promise<HighlightUsersSettings | null> {
-  const [storedSettings, storedReplies, storedSelf] = await Promise.all([
+  const [storedSettings, storedReplies, storedSelf, storedMentionColor, storedReplyColor] = await Promise.all([
     getModuleSetting(HighlightUsersSettingId),
     getModuleSetting(HighlightRepliesSettingId),
     getModuleSetting(HighlightSelfSettingId),
+    getModuleSetting(MentionColorSettingId),
+    getModuleSetting(ReplyColorSettingId),
   ]);
   const parsed = parseHighlightUsersSettings(storedSettings);
 
-  if (!parsed && typeof storedReplies !== 'boolean' && typeof storedSelf !== 'boolean') return null;
+  if (
+    !parsed &&
+    typeof storedReplies !== 'boolean' &&
+    typeof storedSelf !== 'boolean' &&
+    typeof storedMentionColor !== 'string' &&
+    typeof storedReplyColor !== 'string'
+  ) {
+    return null;
+  }
 
   const settings = parsed ?? DefaultHighlightUsersSettings;
   const highlightReplies = typeof storedReplies === 'boolean' ? storedReplies : settings.highlightReplies;
   const highlightSelf = typeof storedSelf === 'boolean' ? storedSelf : settings.highlightSelf;
+  const mentionColor = readColor(storedMentionColor, settings.mentionColor);
+  const replyColor =
+    typeof storedReplyColor === 'string' ? readColor(storedReplyColor, DefaultZenXAccentColor) : settings.replyColor;
 
   if (typeof storedReplies !== 'boolean' && parsed) void setModuleSetting(HighlightRepliesSettingId, highlightReplies);
   if (typeof storedSelf !== 'boolean' && parsed) void setModuleSetting(HighlightSelfSettingId, highlightSelf);
+  if (typeof storedMentionColor !== 'string' && parsed) void setModuleSetting(MentionColorSettingId, mentionColor);
+  if (typeof storedReplyColor !== 'string' && parsed?.replyColor) {
+    void setModuleSetting(ReplyColorSettingId, parsed.replyColor);
+  }
 
-  return { ...settings, highlightReplies, highlightSelf };
+  return { ...settings, mentionColor, replyColor, highlightReplies, highlightSelf };
 }
 
 export async function saveHighlightUsersSettings(settings: HighlightUsersSettings): Promise<void> {
@@ -107,6 +126,8 @@ export function subscribeHighlightUsersSettings(listener: () => void): () => voi
     subscribeModuleSetting(HighlightUsersSettingId, listener),
     subscribeModuleSetting(HighlightRepliesSettingId, listener),
     subscribeModuleSetting(HighlightSelfSettingId, listener),
+    subscribeModuleSetting(MentionColorSettingId, listener),
+    subscribeModuleSetting(ReplyColorSettingId, listener),
   ];
   return (): void => unsubscribers.forEach((unsubscribe) => unsubscribe());
 }
@@ -140,5 +161,5 @@ export function getMessageHighlight(
   }
 
   const highlightedUser = settings.users.find((user) => user.username === sender);
-  return highlightedUser ? { color: highlightedUser.color, label: 'Highlighted User' } : null;
+  return highlightedUser ? { color: highlightedUser.color, label: `${message.sender.username} Sent a Message` } : null;
 }

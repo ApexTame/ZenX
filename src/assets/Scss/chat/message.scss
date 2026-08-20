@@ -28,7 +28,7 @@ zenx-container {
   .zenx-chat-keyword-label {
     position: absolute;
     top: 3px;
-    right: 8px;
+    left: 8px;
     z-index: 1;
     max-width: 45%;
     overflow: hidden;
@@ -43,7 +43,7 @@ zenx-container {
   .zenx-chat-highlight-label {
     position: absolute;
     top: 1px;
-    right: 8px;
+    left: 4px;
     z-index: 1;
     max-width: 45%;
     overflow: hidden;
@@ -99,6 +99,7 @@ zenx-container {
 
     &.user-highlight {
       padding: 0.5rem;
+      line-height: 1.5rem;
     }
 
     &.deleted {

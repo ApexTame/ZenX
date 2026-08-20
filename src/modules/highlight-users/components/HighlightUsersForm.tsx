@@ -2,11 +2,7 @@ import DeleteIcon from '~/assets/Icons/ActionIcons/DeleteIcon';
 import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import { useState } from 'react';
 import ColorPicker from '~/app/settings/components/Inputs/ColorPicker';
-import {
-  DefaultHighlightColor,
-  DefaultMentionColor,
-  normalizeHighlightUsername,
-} from '~/modules/highlight-users/highlightUsers';
+import { DefaultHighlightColor, normalizeHighlightUsername } from '~/modules/highlight-users/highlightUsers';
 import type { HighlightUsersSettings } from '~/types/highlight';
 
 interface HighlightColorControlProps {
@@ -42,17 +38,11 @@ function HighlightColorControl({
 
 interface HighlightUsersFormProps {
   settings: HighlightUsersSettings;
-  zenxAccentColor: string;
   onDone: () => void;
   onUpdate: (settings: HighlightUsersSettings) => void;
 }
 
-export function HighlightUsersForm({
-  settings,
-  zenxAccentColor,
-  onDone,
-  onUpdate,
-}: HighlightUsersFormProps): React.JSX.Element {
+export function HighlightUsersForm({ settings, onDone, onUpdate }: HighlightUsersFormProps): React.JSX.Element {
   const [username, setUsername] = useState('');
 
   const addUsername = (): void => {
@@ -124,36 +114,6 @@ export function HighlightUsersForm({
             <span className="zenx-highlight-empty">No highlighted users yet.</span>
           )}
         </div>
-      </div>
-
-      <div className="zenx-highlight-option">
-        <div>
-          <span className="zenx-highlight-option-title">Mention color</span>
-          <span>Used when a message mentions your username, with or without @.</span>
-        </div>
-        <HighlightColorControl
-          value={settings.mentionColor}
-          changed={settings.mentionColor.toLocaleLowerCase() !== DefaultMentionColor.toLocaleLowerCase()}
-          label="Mention color"
-          resetLabel="Reset mention color"
-          onChange={(mentionColor) => onUpdate({ ...settings, mentionColor })}
-          onReset={() => onUpdate({ ...settings, mentionColor: DefaultMentionColor })}
-        />
-      </div>
-
-      <div className="zenx-highlight-option">
-        <div>
-          <span className="zenx-highlight-option-title">Reply color</span>
-          <span>Used when someone directly replies to one of your messages.</span>
-        </div>
-        <HighlightColorControl
-          value={settings.replyColor ?? zenxAccentColor}
-          changed={settings.replyColor !== null}
-          label="Reply color"
-          resetLabel="Use the ZenX accent for replies"
-          onChange={(replyColor) => onUpdate({ ...settings, replyColor })}
-          onReset={() => onUpdate({ ...settings, replyColor: null })}
-        />
       </div>
 
       <div className="zenx-highlight-actions">
