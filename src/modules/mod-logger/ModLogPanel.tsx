@@ -1,10 +1,6 @@
-import type { ComponentType } from 'react';
-import DeleteIcon from '~/assets/Icons/ActionIcons/DeleteIcon';
-import TimeoutIcon from '~/assets/Icons/ActionIcons/TimeoutIcon';
 import ModerationLogsIcon from '~/assets/Icons/ChatIcons/ModerationLogsIcon';
 import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import type { ModerationLogCollections, ModerationLogEntry, ModerationLogTab } from '~/common/moderation';
-import type { IconProps } from '~/types/icons';
 
 interface PanelPosition {
   bottom: number;
@@ -27,12 +23,6 @@ const tabs: Array<{ id: ModerationLogTab; label: string }> = [
   { id: 'bans', label: 'Bans' },
 ];
 
-const icons: Record<ModerationLogTab, ComponentType<IconProps>> = {
-  deleted: DeleteIcon,
-  timeouts: TimeoutIcon,
-  bans: ModerationLogsIcon,
-};
-
 function formatLogTime(value?: string): string {
   if (!value) return '';
   const timestamp = Date.parse(value);
@@ -40,19 +30,15 @@ function formatLogTime(value?: string): string {
   return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(timestamp);
 }
 
-function ModLogRow({ entry, tab }: { entry: ModerationLogEntry; tab: ModerationLogTab }): React.JSX.Element {
-  const Icon = icons[tab];
+function ModLogRow({ entry }: { entry: ModerationLogEntry }): React.JSX.Element {
   const timestamp = formatLogTime(entry.createdAt);
 
   return (
-    <div className={`zenx-mod-log-row ${tab}`}>
-      <span className="zenx-mod-log-icon">
-        <Icon />
-      </span>
+    <div className="zenx-mod-log-row">
       <div className="zenx-mod-log-content">
         <div className="zenx-mod-log-heading">
           <span className="zenx-mod-log-username">{entry.username}</span>
-          {timestamp && <span>{timestamp}</span>}
+          {timestamp && <span className="zenx-mod-log-time">{timestamp}</span>}
         </div>
         <p>{entry.detail}</p>
       </div>
@@ -96,7 +82,7 @@ export function ModLogPanel({
         </div>
         <div className="zenx-mod-logs-list">
           {entries.length ? (
-            entries.map((entry) => <ModLogRow key={entry.id} entry={entry} tab={activeTab} />)
+            entries.map((entry) => <ModLogRow key={entry.id} entry={entry} />)
           ) : (
             <div className="zenx-mod-logs-empty">No {activeTab} recorded in this chat session.</div>
           )}

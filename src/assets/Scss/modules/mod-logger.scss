@@ -134,6 +134,9 @@
     color: var(--ZenX-text-color-secondary);
     font: 650 0.6875rem var(--ZenX-font-family);
     cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
 
     &::after {
       position: absolute;
@@ -148,13 +151,13 @@
 
     &:hover,
     &:focus-visible {
-      background: var(--ZenX-background-highlight);
+      background-color: var(--ZenX-background-highlight);
       color: var(--ZenX-text-color-normal);
       outline: 0;
     }
 
     &.active {
-      background: var(--ZenX-background-highlight);
+      background-color: var(--ZenX-background-highlight);
       color: var(--ZenX-text-color-normal);
 
       &::after {
@@ -172,10 +175,7 @@
 }
 
 .zenx-mod-log-row {
-  display: grid;
   min-width: 0;
-  grid-template-columns: 1.875rem minmax(0, 1fr);
-  gap: 0.5625rem;
   padding: 0.625rem 0.75rem;
   border-bottom: 0.0625rem solid var(--ZenX-border);
 
@@ -183,28 +183,6 @@
     background: var(--ZenX-background-highlight);
   }
 
-  &.timeouts .zenx-mod-log-icon {
-    color: #f59e0b;
-  }
-
-  &.bans .zenx-mod-log-icon {
-    color: #f87171;
-  }
-}
-
-.zenx-mod-log-icon {
-  display: grid;
-  width: 1.875rem;
-  height: 1.875rem;
-  place-items: center;
-  border-radius: 0.4375rem;
-  background: var(--ZenX-background-shade-1);
-  color: var(--ZenX-text-color-muted);
-
-  svg {
-    width: 0.9375rem;
-    height: 0.9375rem;
-  }
 }
 
 .zenx-mod-log-content {
@@ -213,7 +191,7 @@
   p {
     margin: 0.1875rem 0 0;
     color: var(--ZenX-text-color-secondary);
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     line-height: 1.4;
     overflow-wrap: anywhere;
   }
@@ -228,15 +206,18 @@
   .zenx-mod-log-username {
     min-width: 0;
     overflow: hidden;
+    color: var(--ZenX-text-color-normal);
+    font-size: 0.8125rem;
     font-weight: 700;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  span {
+  .zenx-mod-log-time {
     flex: none;
-    color: var(--ZenX-text-color-muted);
-    font-size: 0.625rem;
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
   }
 }
