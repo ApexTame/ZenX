@@ -36,11 +36,10 @@ function findPlayerPosition(pageDocument: Document): { parent: HTMLElement; time
   const player = video?.closest<HTMLElement>('[data-theatre]');
   if (!player) return null;
 
-  const live = [...player.querySelectorAll<HTMLElement>('span')].find(
-    (element) => element.textContent?.trim().toLocaleUpperCase() === 'LIVE',
-  );
-  const parent = live?.parentElement;
-  if (!live || !parent) return null;
+  const progress = player.querySelector<HTMLElement>("[aria-label='Loaded progress']");
+  const controls = progress?.parentElement?.parentElement;
+  const parent = controls?.querySelector<HTMLElement>(':scope > .flex-row.gap-2');
+  if (!parent) return null;
 
   const time =
     [...parent.children].find((element) => /^\d+(?::\d{2}){1,2}$/u.test(element.textContent?.trim() ?? '')) ?? null;
@@ -76,15 +75,21 @@ export function startLatency(placement: LatencyPlacement, pageDocument: Document
   if (!pageWindow) return (): void => undefined;
 
   const root = pageDocument.createElement('span');
-  const dot = pageDocument.createElement('span');
   const label = pageDocument.createElement('span');
-  root.append(dot, label);
+  root.append(label);
   let hiddenChatTitle: HTMLElement | null = null;
+  let hasLatency = false;
+  let animationFrame = 0;
+
+  const setChatTitleVisible = (visible: boolean): void => {
+    hiddenChatTitle?.classList.toggle('zenx-latency-hidden', !visible);
+  };
 
   const remove = (): void => {
     root.remove();
     hiddenChatTitle?.classList.remove('zenx-latency-hidden');
     hiddenChatTitle = null;
+    hasLatency = false;
   };
 
   const mount = (): boolean => {
@@ -104,7 +109,8 @@ export function startLatency(placement: LatencyPlacement, pageDocument: Document
         hiddenChatTitle = title;
         title.classList.add('zenx-latency-hidden');
       }
-      root.className = 'zenx-latency zenx-latency-chat';
+      root.classList.add('zenx-latency', 'zenx-latency-chat');
+      root.classList.remove('zenx-latency-player');
       if (root.parentElement !== parent) parent.append(root);
       return true;
     }
@@ -114,7 +120,8 @@ export function startLatency(placement: LatencyPlacement, pageDocument: Document
     const position = findPlayerPosition(pageDocument);
     if (!position) return false;
 
-    root.className = 'zenx-latency zenx-latency-player';
+    root.classList.add('zenx-latency', 'zenx-latency-player');
+    root.classList.remove('zenx-latency-chat');
     if (root.parentElement !== position.parent || position.time?.nextElementSibling !== root) {
       if (position.time) position.time.insertAdjacentElement('afterend', root);
       else position.parent.prepend(root);
@@ -123,12 +130,15 @@ export function startLatency(placement: LatencyPlacement, pageDocument: Document
   };
 
   const update = (): void => {
-    if (!mount()) return;
+    if (!root.isConnected) return;
     const video = findLiveVideo(pageDocument);
     const latency = video ? readLatency(video) : null;
-    root.hidden = latency === null;
+    const keepPausedLatency = Boolean(video?.paused && hasLatency);
+    root.hidden = latency === null && !keepPausedLatency;
+    setChatTitleVisible(root.hidden || placement !== 'chat');
     if (latency === null) return;
 
+    hasLatency = true;
     const tone = getLatencyTone(latency);
     root.classList.toggle('zenx-latency-good', tone === 'good');
     root.classList.toggle('zenx-latency-bad', tone === 'bad');
@@ -137,13 +147,26 @@ export function startLatency(placement: LatencyPlacement, pageDocument: Document
     root.title = `${text} behind the live stream`;
   };
 
-  update();
+  const mountCurrentTarget = (): void => {
+    animationFrame = 0;
+    const wasConnected = root.isConnected;
+    if (mount() && !wasConnected && !hasLatency) update();
+  };
+  const scheduleMount = (): void => {
+    if (!animationFrame) animationFrame = pageWindow.requestAnimationFrame(mountCurrentTarget);
+  };
+
+  mountCurrentTarget();
+  const observer = new pageWindow.MutationObserver(scheduleMount);
+  observer.observe(pageDocument.documentElement, { childList: true, subtree: true });
   const interval = pageWindow.setInterval(update, LatencyUpdateInterval);
-  pageWindow.addEventListener('popstate', update);
+  pageWindow.addEventListener('popstate', scheduleMount);
 
   return (): void => {
+    observer.disconnect();
+    if (animationFrame) pageWindow.cancelAnimationFrame(animationFrame);
     pageWindow.clearInterval(interval);
-    pageWindow.removeEventListener('popstate', update);
+    pageWindow.removeEventListener('popstate', scheduleMount);
     remove();
   };
 }

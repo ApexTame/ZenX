@@ -3,13 +3,16 @@
   align-items: center;
   gap: 0.25rem;
   color: var(--zenx-text-primary, #fff);
-  font-size: 0.75rem;
-  font-weight: 650;
-  line-height: 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
   white-space: nowrap;
   pointer-events: none;
 
-  > span:first-child {
+  &::before {
+    content: '';
+    display: block;
+    flex: 0 0 auto;
     width: 0.4375rem;
     height: 0.4375rem;
     border-radius: 50%;

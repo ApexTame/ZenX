@@ -1,3 +1,9 @@
+# August 21, 2026
+
+- Fixed: Live latency appearing outside the player controls in normal viewing mode.
+- Fixed: The chat title disappearing when latency is unavailable or the stream is paused.
+- Fixed: Latency briefly disappearing or refreshing too quickly when Kick updates the page.
+
 # Release
 
 ZenX is a chrome extension for kick. where rebuilds the chat experience with a custom Rebuilt Chat, Usercard, emote support, moderation tools, and a wide set of configurable modules for quality-of-life improvements any many more to come.
