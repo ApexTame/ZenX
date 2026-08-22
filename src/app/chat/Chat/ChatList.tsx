@@ -53,7 +53,8 @@ export function ChatList({
   onMentionClick,
 }: ChatListProps): React.JSX.Element {
   const viewerModerationEvents = useChatFeature('moderationEvents');
-  const visibleItems = getVisibleChatFeed(items, moderation.access.canModerate || viewerModerationEvents);
+  const showModerationState = moderation.access.canModerate || viewerModerationEvents;
+  const visibleItems = getVisibleChatFeed(items, showModerationState);
 
   return (
     <main className="zenx-chat-list">
@@ -73,6 +74,7 @@ export function ChatList({
               highlightSettings={highlightSettings}
               currentUsername={currentUsername}
               zenxAccentColor={zenxAccentColor}
+              showModerationState={showModerationState}
               onUserClick={onUserClick}
               chatters={chatters}
               onMentionClick={onMentionClick}

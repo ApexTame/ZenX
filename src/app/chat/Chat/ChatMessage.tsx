@@ -25,6 +25,7 @@ interface ChatMessageProps {
   highlightSettings: HighlightUsersSettings | null;
   currentUsername: string | null;
   zenxAccentColor: string;
+  showModerationState: boolean;
   onUserClick: (request: UserCardRequest) => void;
   chatters: Map<string, KickChatSender>;
   onMentionClick: MentionClickHandler;
@@ -49,6 +50,7 @@ export function ChatMessage({
   highlightSettings,
   currentUsername,
   zenxAccentColor,
+  showModerationState,
   onUserClick,
   chatters,
   onMentionClick,
@@ -59,7 +61,7 @@ export function ChatMessage({
   const moderationState = getVisibleModerationState(
     message.moderationState,
     message.autoModeration,
-    moderation.access.canModerate,
+    showModerationState,
   );
   const moderationLabel = getModerationLabel(moderationState);
   const highlight = getMessageHighlight(message, highlightSettings, currentUsername, zenxAccentColor);

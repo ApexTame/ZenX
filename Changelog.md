@@ -3,6 +3,7 @@
 - Fixed: Live latency appearing outside the player controls in normal viewing mode.
 - Fixed: The chat title disappearing when latency is unavailable or the stream is paused.
 - Fixed: Latency briefly disappearing or refreshing too quickly when Kick updates the page.
+- Fixed: Banned and timed-out messages not appearing moderated when Moderation Events was enabled.
 
 # Release
 

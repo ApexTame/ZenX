@@ -510,6 +510,16 @@ test('preserves inline messages while applying moderator-only presentation state
   assert.equal(restored[0]?.kind === 'message' ? restored[0].message.moderationState : null, 'deleted');
   assert.equal(restored[1]?.kind === 'message' ? restored[1].message.moderationState : null, 'timedout');
   assert.equal(restored[1]?.kind === 'message' ? restored[1].message.moderationActive : null, false);
+
+  const banned = applyModerationEvent(restored, {
+    kind: 'ban',
+    id: 'ban-apex',
+    username: 'Apex',
+    moderator: 'Mod',
+  });
+  assert.equal(banned[0]?.kind === 'message' ? banned[0].message.moderationState : null, 'deleted');
+  assert.equal(banned[1]?.kind === 'message' ? banned[1].message.moderationState : null, 'banned');
+  assert.equal(banned[1]?.kind === 'message' ? banned[1].message.moderationActive : null, true);
 });
 
 test('shows moderation events only to moderators or opted-in viewers', (): void => {
@@ -1177,6 +1187,7 @@ test('applies AutoMod details while marking a feed message deleted', () => {
 test('keeps AutoMod deletions visible when inline details are disabled', () => {
   assert.equal(getVisibleModerationState('deleted', { rules: ['spam'] }, false), 'deleted');
   assert.equal(getVisibleModerationState('deleted', undefined, false), undefined);
+  assert.equal(getVisibleModerationState('banned', undefined, true), 'banned');
   assert.equal(getVisibleModerationState('timedout', undefined, true), 'timedout');
 });
 
