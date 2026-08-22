@@ -10,6 +10,7 @@ import {
 import ColorPicker from '~/app/settings/components/Inputs/ColorPicker';
 import SelectBox from '~/app/settings/components/Inputs/SelectBox';
 import Slider from '~/app/settings/components/Inputs/Slider';
+import TextInput from '~/app/settings/components/Inputs/TextInput';
 import Toggle from '~/app/settings/components/Inputs/Toggle';
 import { formatSliderValue } from '~/common/DefineModule';
 import type { ModuleDefinition, ModuleDisabledCondition } from '~/common/DefineModule';
@@ -162,6 +163,16 @@ function ModuleControl({ module, definitions, notice }: ModuleControlProps): Rea
           value={String(value)}
           options={module.options}
           ariaLabel={module.label}
+          disabled={disabled}
+          onChange={updateValue}
+        />
+      )}
+
+      {module.control === 'TEXT' && (
+        <TextInput
+          value={String(value)}
+          label={module.label}
+          placeholder={module.placeholder}
           disabled={disabled}
           onChange={updateValue}
         />

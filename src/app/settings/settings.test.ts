@@ -10,6 +10,7 @@ import { normalizeCurrentUser } from '~/lib/user';
 import { normalizeChannelSlug } from '~/common/channels';
 import { parseSettingsBackup } from '~/db/database';
 import { applyModuleEffect } from '~/common/ModuleRunner';
+import { normalizeChatFontSize } from '~/common/chatFontSize';
 import { applyRootAppearance } from '~/store/rootAppearance';
 import { keepHighestQualityVariant } from '~/common/quality';
 import { decideAdaptiveSpeed, formatAdaptiveSpeed, normalizeAdaptiveSpeedMode } from '~/common/adaptiveSpeed';
@@ -668,6 +669,7 @@ test('groups alternate background controls under the Chat subcategory', (): void
     [
       'alternate-backgrounds',
       'alternate-background-color',
+      'custom-chat-font-size',
       'emote-size',
       'emote-spacing',
       'timestamp-format',
@@ -677,6 +679,10 @@ test('groups alternate background controls under the Chat subcategory', (): void
     ],
   );
   assert.equal(alternateBackgroundColor.defaultValue, '#0F0F0F');
+
+  const customFontSize = KickModules['custom-chat-font-size'];
+  assert.equal(customFontSize?.control, 'TEXT');
+  assert.equal(customFontSize?.defaultValue, '');
 
   const emoteSize = KickModules['emote-size'];
   const emoteSpacing = KickModules['emote-spacing'];
@@ -689,6 +695,15 @@ test('groups alternate background controls under the Chat subcategory', (): void
     '12-hour',
     '24-hour',
   ]);
+});
+
+test('normalizes custom chat font sizes without overriding an empty Kick value', (): void => {
+  assert.equal(normalizeChatFontSize('18'), '18px');
+  assert.equal(normalizeChatFontSize(' 18 '), '18px');
+  assert.equal(normalizeChatFontSize('18px'), null);
+  assert.equal(normalizeChatFontSize('110%'), null);
+  assert.equal(normalizeChatFontSize(''), null);
+  assert.equal(normalizeChatFontSize('large'), null);
 });
 
 test('normalizes the persisted chat timestamp format', (): void => {

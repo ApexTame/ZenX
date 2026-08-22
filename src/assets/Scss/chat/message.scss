@@ -35,7 +35,7 @@ zenx-container {
     max-width: 45%;
     overflow: hidden;
     color: #ffd76a;
-    font-size: 0.5625rem;
+    font-size: 0.75em;
     font-weight: 700;
     line-height: 1.2;
     text-overflow: ellipsis;
@@ -50,7 +50,7 @@ zenx-container {
     max-width: 45%;
     overflow: hidden;
     color: var(--zenx-highlight-color);
-    font-size: 0.5625rem;
+    font-size: 0.75em;
     font-weight: 700;
     line-height: 1.2;
     text-overflow: ellipsis;
@@ -118,7 +118,7 @@ zenx-container {
     display: inline-block;
     margin-right: 0.3125rem;
     color: var(--ZenX-text-color-muted);
-    font-size: 0.625rem;
+    font-size: 0.8333em;
     font-variant-numeric: tabular-nums;
     user-select: none;
     white-space: nowrap;
@@ -140,7 +140,7 @@ zenx-container {
     background: transparent;
     border: 0;
     font-weight: 650;
-    font-size: 0.75rem;
+    font-size: inherit;
     line-height: inherit;
     white-space: nowrap;
     vertical-align: baseline;
@@ -188,7 +188,7 @@ zenx-container {
     width: 100%;
     overflow: hidden;
     color: var(--ZenX-text-color-muted);
-    font-size: 0.6875rem;
+    font-size: 0.9167em;
     text-overflow: ellipsis;
     white-space: nowrap;
 

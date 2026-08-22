@@ -1,21 +1,21 @@
-@use "../settings/varable";
-@use "../settings/inputs/select-box";
-@use "feed";
-@use "message";
-@use "badges";
-@use "emotes";
-@use "tokens";
-@use "events";
-@use "actions";
-@use "reply";
-@use "emote-menu";
-@use "user-card";
-@use "../modules/emote-suggestions";
-@use "../modules/inline-auto-mod";
-@use "../modules/drag-to-moderate";
-@use "../modules/mod-logger";
-@use "../modules/custom-commands";
-@use "../modules/quick-copy";
+@use '../settings/varable';
+@use '../settings/inputs/select-box';
+@use 'feed';
+@use 'message';
+@use 'badges';
+@use 'emotes';
+@use 'tokens';
+@use 'events';
+@use 'actions';
+@use 'reply';
+@use 'emote-menu';
+@use 'user-card';
+@use '../modules/emote-suggestions';
+@use '../modules/inline-auto-mod';
+@use '../modules/drag-to-moderate';
+@use '../modules/mod-logger';
+@use '../modules/custom-commands';
+@use '../modules/quick-copy';
 
 #chatroom-messages {
   & + .bottom-2 {
@@ -36,7 +36,9 @@
     flex-direction: column;
     overflow: hidden;
     color: var(--ZenX-text-color-normal);
-    font: 0.75rem/1.4 var(--ZenX-font-family);
+    font-family: var(--ZenX-font-family);
+    font-size: var(--ZenX-chat-font-size, var(--chatroom-font-size));
+    line-height: 1.4;
     background: transparent;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;

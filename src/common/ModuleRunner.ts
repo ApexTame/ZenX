@@ -9,6 +9,7 @@ export function applyModuleEffect(module: ModuleDefinition, value: StoredSetting
   if (module.control === 'SLIDER' && typeof value === 'number') return module.effect?.(value) ?? undefined;
   if (module.control === 'COLOR' && typeof value === 'string') return module.effect?.(value) ?? undefined;
   if (module.control === 'SELECT' && typeof value === 'string') return module.effect?.(value) ?? undefined;
+  if (module.control === 'TEXT' && typeof value === 'string') return module.effect?.(value) ?? undefined;
   return undefined;
 }
 

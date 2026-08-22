@@ -1,8 +1,9 @@
 import { Categorys } from '~/app/settings/settings';
 import { DefineModule } from '~/common/DefineModule';
 import type { ModuleDefinition } from '~/common/DefineModule';
+import { normalizeChatFontSize } from '~/common/chatFontSize';
 import { setChatFeature } from '~/store/chatFeatures';
-import { setRootAppearanceVariable, toggleRootAppearance } from '~/store/rootAppearance';
+import { removeRootAppearanceVariable, setRootAppearanceVariable, toggleRootAppearance } from '~/store/rootAppearance';
 import {
   getChatPerformanceSettings,
   setChatCatchUpDuration,
@@ -26,6 +27,18 @@ export const Modules: Record<string, ModuleDefinition> = {
     defaultValue: '#0F0F0F',
     options: { alpha: true },
     effect: (color): void => setRootAppearanceVariable('--ZenX-chat-alternate-background-color', color),
+  }),
+  'custom-chat-font-size': DefineModule('TEXT', {
+    category: [Categorys.Chat, 'Chat'],
+    label: 'Custom Chat Font Size',
+    description: "Overrides Kick's chat font size. Leave blank to use Kick's font-size slider.",
+    defaultValue: '',
+    placeholder: '16',
+    effect: (value): void => {
+      const fontSize = normalizeChatFontSize(value);
+      if (fontSize) setRootAppearanceVariable('--ZenX-chat-font-size', fontSize);
+      else removeRootAppearanceVariable('--ZenX-chat-font-size');
+    },
   }),
   'emote-size': DefineModule('SLIDER', {
     category: [Categorys.Chat, 'Chat'],

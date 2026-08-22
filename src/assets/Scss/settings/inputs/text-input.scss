@@ -1,0 +1,49 @@
+.zenx-text-input-wrapper {
+  position: relative;
+  width: 11.25rem;
+  max-width: 100%;
+  justify-self: end;
+
+  .zenx-text-input {
+    width: 100%;
+    padding-right: 2.25rem;
+  }
+
+  .zenx-text-input-unit {
+    position: absolute;
+    top: 50%;
+    right: 0.75rem;
+    color: var(--ZenX-text-color-muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    pointer-events: none;
+    transform: translateY(-50%);
+  }
+}
+
+.zenx-text-input {
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  color: var(--ZenX-text-color-normal);
+  background: var(--ZenX-input-background);
+  border: 0.0625rem solid var(--ZenX-input-border);
+  border-radius: var(--ZenX-border-radius);
+  font-size: 0.8125rem;
+  outline: 0;
+  transition: border-color 120ms ease, background-color 120ms ease;
+
+  &::placeholder {
+    color: var(--ZenX-text-color-muted);
+  }
+
+  &:hover,
+  &:focus {
+    background: var(--ZenX-background-shade-2);
+    border-color: var(--ZenX-border);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.45;
+  }
+}

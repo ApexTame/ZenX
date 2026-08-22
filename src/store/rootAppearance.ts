@@ -30,3 +30,8 @@ export function setRootAppearanceVariable(property: string, value: string): void
   variables.set(property, value);
   document.documentElement.style.setProperty(property, value);
 }
+
+export function removeRootAppearanceVariable(property: string): void {
+  variables.delete(property);
+  document.documentElement.style.removeProperty(property);
+}
