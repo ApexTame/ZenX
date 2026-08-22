@@ -1,3 +1,14 @@
+# August 24, 2026
+
+- Added: a Emote category under Chat.
+- Added: 7TV emote additions and removals now update live in chat.
+- Added: Usercards can cross ban user(Add Channel you Moderate in profile).
+- Added: Emote names can turn into images in the chat input after pressing Space.
+- Added: Kick clip previews in chat with thumbnails, titles, and clip creators.
+- Added: A screenshot button that can save, copy, or copy and save the current video frame.
+- Added: Volume on Scroll-Wheel Option
+- Fixed: Moderated emotes now fade and receive the same line-through treatment as their message text.
+
 # August 21, 2026
 
 - Added: A custom chat font-size option that can override Kick's font-size slider.

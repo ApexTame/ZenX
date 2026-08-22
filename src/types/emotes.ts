@@ -14,6 +14,19 @@ export interface ChatEmote {
   locked?: boolean;
 }
 
+export interface EmoteLoadResult {
+  emotes: ChatEmote[];
+  seventvSetId: string | null;
+}
+
+export interface SeventvEmoteUpdate {
+  id: string;
+  channelSlug: string;
+  action: 'added' | 'removed';
+  actor: string | null;
+  emote: ChatEmote;
+}
+
 export interface EmoteSet {
   key: string;
   name: string;

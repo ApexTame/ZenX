@@ -62,6 +62,9 @@ import { Modules as HiddenElementModules } from '~/modules/hideElements/hideElem
 import { Module as ChatLeftSide } from '~/modules/chat-left-side/chatLeftSideModule';
 import { moveChatToLeft } from '~/modules/chat-left-side/chatLeftSide';
 import { readLiveDelay } from '~/modules/adaptive-speed/adaptiveSpeed';
+import { Modules as VolumeOnMouseWheelModules } from '~/modules/volume-on-mouse-wheel/volumeOnMouseWheelModule';
+import { getNextVolume } from '~/modules/volume-on-mouse-wheel/volumeOnMouseWheel';
+import { getScreenshotFileName } from '~/common/screenshots';
 import {
   findKeywordRuleMatch,
   getTrackpadDragDelta,
@@ -174,6 +177,46 @@ test('registers live latency display options under Video', (): void => {
   assert.equal(getLatencyTone(2.99), 'good');
   assert.equal(getLatencyTone(3), 'bad');
   assert.equal(LatencyUpdateInterval, 1_000);
+});
+
+test('registers volume scrolling under Video and clamps wheel changes', (): void => {
+  const volumeOnMouseWheel = VolumeOnMouseWheelModules['volume-on-mouse-wheel'];
+  const volumeStep = VolumeOnMouseWheelModules['volume-on-mouse-wheel-step'];
+
+  assert.deepEqual(volumeOnMouseWheel.category, [Categorys.Video, 'Video']);
+  assert.equal(volumeOnMouseWheel.defaultValue, false);
+  assert.equal(volumeStep.defaultValue, 5);
+  assert.deepEqual(volumeStep.disabledIf, { setting: 'volume-on-mouse-wheel', equals: false });
+  assert.equal(getNextVolume(0.5, -100), 0.52);
+  assert.equal(getNextVolume(0.5, 100), 0.48);
+  assert.equal(getNextVolume(1, -100), 1);
+  assert.equal(getNextVolume(0, 100), 0);
+  assert.equal(getNextVolume(0.5, -100, 0.05), 0.55);
+});
+
+test('creates safe screenshot filenames', (): void => {
+  assert.equal(
+    getScreenshotFileName('/apex-tame', new Date('2026-08-24T12:30:45.000Z')),
+    'apex-tame-2026-08-24T12-30-45-000Z.png',
+  );
+});
+
+test('registers optional Kick clip previews under Chat', (): void => {
+  const ClipPreviews = KickModules['clip-previews'];
+  assert.ok(ClipPreviews);
+  assert.deepEqual(ClipPreviews.category, [Categorys.Chat, 'Chat']);
+  assert.equal(ClipPreviews.defaultValue, false);
+  applyModuleEffect(ClipPreviews, true);
+  assert.equal(getChatFeature('clipPreviews'), true);
+  applyModuleEffect(ClipPreviews, false);
+  assert.equal(getChatFeature('clipPreviews'), false);
+});
+
+test('registers typed emote images under Chat', (): void => {
+  const typedEmotes = KickModules['typed-emote-images'];
+  assert.ok(typedEmotes);
+  assert.deepEqual(typedEmotes.category, [Categorys.Chat, 'Emotes']);
+  assert.equal(typedEmotes.defaultValue, false);
 });
 
 test('reads hidden live viewer counts from Kick channel responses', (): void => {
@@ -662,7 +705,7 @@ test('groups alternate background controls under the Chat subcategory', (): void
   assert.ok(alternateBackgroundColor);
   assert.deepEqual(
     chat?.subcategories.map((subcategory) => subcategory.name),
-    ['Chat', 'Performance', 'Moderation'],
+    ['Chat', 'Emotes', 'Performance', 'Moderation'],
   );
   assert.deepEqual(
     chat?.subcategories[0]?.modules.map((module) => module.id),
@@ -670,13 +713,15 @@ test('groups alternate background controls under the Chat subcategory', (): void
       'alternate-backgrounds',
       'alternate-background-color',
       'custom-chat-font-size',
-      'emote-size',
-      'emote-spacing',
       'timestamp-format',
       'emote-suggestions',
       'badge-display',
-      'emote-tooltips',
+      'clip-previews',
     ],
+  );
+  assert.deepEqual(
+    chat?.subcategories[1]?.modules.map((module) => module.id),
+    ['emote-size', 'emote-spacing', 'typed-emote-images', 'emote-tooltips'],
   );
   assert.equal(alternateBackgroundColor.defaultValue, '#0F0F0F');
 

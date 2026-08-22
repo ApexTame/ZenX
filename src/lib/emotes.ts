@@ -1,7 +1,7 @@
 import { formatKickSetName, formatSevenTvSetName, mergeEmotes } from '~/common/emotes';
 import { asRecord } from '~/common/objects';
 import { waitForKickAuthorization } from '~/lib/kickAuth';
-import type { ChatEmote, EmoteScope } from '~/types/emotes';
+import type { ChatEmote, EmoteLoadResult, EmoteScope } from '~/types/emotes';
 
 function getString(value: unknown, key: string): string | null {
   const property = asRecord(value)?.[key];
@@ -170,12 +170,12 @@ function parseSevenTvSet(
   return emotes;
 }
 
-export async function getEmotes(
+export async function getEmotesWithContext(
   channelSlug: string,
   channelId: number,
   channelUserId: number,
   signal: AbortSignal,
-): Promise<ChatEmote[]> {
+): Promise<EmoteLoadResult> {
   const [kickGlobal, kickChannel, sevenTvGlobal, sevenTvChannel, viewerAccess, channelProfile] = await Promise.all([
     fetchJson('https://kick.com/emotes/kick', signal, true),
     fetchAuthenticatedJson(`https://kick.com/emotes/${encodeURIComponent(channelSlug)}`, signal),
@@ -199,10 +199,25 @@ export async function getEmotes(
     resolveImageUrl(getString(channelUser, 'profile_pic')) ??
     kickChannelEmotes.find((emote) => emote.scope === 'channel')?.avatarUrl;
 
-  return mergeEmotes(
-    parseKickSets(kickGlobal, { fallbackScope: 'global', channelSlug, canUseSubscriberOnly: true }),
-    kickChannelEmotes,
-    parseSevenTvSet(sevenTvGlobal, 'global', 'Global'),
-    parseSevenTvSet(sevenTvChannel, 'channel', channelSlug, channelAvatarUrl),
-  );
+  const sevenTvResource = asRecord(sevenTvChannel);
+  const seventvSetId = getString(sevenTvResource?.emote_set, 'id');
+
+  return {
+    emotes: mergeEmotes(
+      parseKickSets(kickGlobal, { fallbackScope: 'global', channelSlug, canUseSubscriberOnly: true }),
+      kickChannelEmotes,
+      parseSevenTvSet(sevenTvGlobal, 'global', 'Global'),
+      parseSevenTvSet(sevenTvChannel, 'channel', channelSlug, channelAvatarUrl),
+    ),
+    seventvSetId,
+  };
+}
+
+export async function getEmotes(
+  channelSlug: string,
+  channelId: number,
+  channelUserId: number,
+  signal: AbortSignal,
+): Promise<ChatEmote[]> {
+  return (await getEmotesWithContext(channelSlug, channelId, channelUserId, signal)).emotes;
 }

@@ -38,6 +38,7 @@ export interface EditorNodeConstructor {
 export interface EditorState {
   _selection: EditorSelection | null;
   _nodeMap?: Map<string, EditorElementNode | EditorNode>;
+  read?: (callback: () => void) => void;
 }
 
 export interface KickEditor {

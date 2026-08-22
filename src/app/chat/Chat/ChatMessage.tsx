@@ -57,6 +57,7 @@ export function ChatMessage({
 }: ChatMessageProps): React.JSX.Element {
   const usernameStyle = useSevenTvUsernameStyle(message.sender);
   const inlineAutoModEnabled = useChatFeature('inlineAutoMod');
+  const clipPreviewsEnabled = useChatFeature('clipPreviews');
   const showAutoModeration = Boolean(message.autoModeration) && (moderation.access.canModerate || inlineAutoModEnabled);
   const moderationState = getVisibleModerationState(
     message.moderationState,
@@ -133,6 +134,7 @@ export function ChatMessage({
             emotes={emotes}
             chatters={chatters}
             onMentionClick={onMentionClick}
+            showClipPreviews={clipPreviewsEnabled}
           />
         </span>
         {moderationLabel && (

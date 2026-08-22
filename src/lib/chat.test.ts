@@ -49,6 +49,7 @@ import {
   getSevenTvSrcSet,
   mergeEmotes,
 } from '~/common/emotes';
+import { applySeventvEmoteUpdate, parseSeventvEmoteUpdates } from '~/common/SeventvEmoteUpdates';
 import {
   formatChatTimestamp,
   formatModerationEvent,
@@ -69,10 +70,11 @@ import {
   shouldPrefetchOlderMessages,
 } from '~/common/userCard';
 import { getChatHistory, getReplayChatHistory, normalizeChatHistory, parseLiveChatMessage } from '~/lib/chat';
-import { getEmotes } from '~/lib/emotes';
+import { getEmotesWithContext } from '~/lib/emotes';
 import { parseChatEvent } from '~/lib/events';
 import {
   banUserAcrossChannels,
+  banUserInAllModeratedChannels,
   deleteMessage,
   getModerationAccess,
   pinMessage,
@@ -82,6 +84,7 @@ import {
 import { captureKickAuthorization, readRequestAuthorization, waitForKickAuthorization } from '~/lib/kickAuth';
 import { parsePusherData, parsePusherEnvelope } from '~/lib/pusher';
 import { getClipReplaySource, getVodReplaySource } from '~/lib/playback';
+import { getKickClipId, normalizeKickClipPreview } from '~/lib/clips';
 import { ReplayChat } from '~/lib/replayChat';
 import { getUserCardProfile, getUserMessageHistory, readUserModerationActive } from '~/lib/userCard';
 import { responseHasUserRole } from '~/lib/userCardRoles';
@@ -92,6 +95,7 @@ import {
   parseActionTimeout,
 } from '~/modules/custom-commands/commands/action/actionCommand';
 import { parseNativeUserCommand } from '~/composables/chat/useNativeUserCommand';
+import { getTypedEmote } from '~/modules/emote-button/typedEmotes';
 import { replaceEditorText } from '~/common/editor';
 import {
   filterCustomCommands,
@@ -103,6 +107,29 @@ import type { KickChatMessageResponse } from '~/types/chat';
 import type { ChatEmote } from '~/types/emotes';
 import type { EditorElementNode, EditorSelection, KickEditor } from '~/types/editor';
 import type { UserCardMessage, UserCardProfile } from '~/types/userCard';
+
+test('recognizes Kick clip links and normalizes their preview details', (): void => {
+  const clipId = 'clip_01M0MTSYBR8SD8STFDD7PMEET5';
+  assert.equal(getKickClipId(`https://kick.com/capped/clips/${clipId}`), clipId);
+  assert.equal(getKickClipId(`https://kick.com/clip/${clipId}`), clipId);
+  assert.equal(getKickClipId(`https://example.com/capped/clips/${clipId}`), null);
+  assert.deepEqual(
+    normalizeKickClipPreview({
+      clip: {
+        id: clipId,
+        title: "Ventura's engines are coming soon",
+        thumbnail_url: `https://clips.kick.com/clips/a3/${clipId}/thumbnail.webp`,
+        creator: { username: 'rache_stephe' },
+      },
+    }),
+    {
+      id: clipId,
+      title: "Ventura's engines are coming soon",
+      creator: 'rache_stephe',
+      thumbnailUrl: `https://clips.kick.com/clips/a3/${clipId}/thumbnail.webp`,
+    },
+  );
+});
 
 function createMessage(id: string, content: string): KickChatMessageResponse {
   return {
@@ -572,6 +599,23 @@ test('tokenizes Kick emotes without losing surrounding text', () => {
   assert.deepEqual(tokenizeChatMessage('   '), []);
 });
 
+test('finds an unlocked emote after a completed input word', (): void => {
+  const emote: ChatEmote = {
+    id: 'yo',
+    name: 'yo',
+    imageUrl: 'https://cdn.7tv.app/emote/yo/2x.webp',
+    provider: 'seventv',
+    scope: 'channel',
+    setName: 'Channel Emotes',
+  };
+  const emotes = new Map([[emote.name, emote]]);
+
+  assert.equal(getTypedEmote('hello yo ', 9, emotes), emote);
+  assert.equal(getTypedEmote('hello yo later', 9, emotes), emote);
+  assert.equal(getTypedEmote('hello y ', 8, emotes), null);
+  assert.equal(getTypedEmote('hello yo ', 9, new Map([[emote.name, { ...emote, locked: true }]])), null);
+});
+
 test('filters grouped emotes and tokenizes loaded provider names', () => {
   const channelEmote: ChatEmote = {
     id: 'one',
@@ -857,7 +901,7 @@ test('loads authenticated channel and subscribed emote collections', async () =>
       body = {
         username: 'Apex',
         user: { avatar_url: 'https://cdn.7tv.app/seventv-avatar.webp' },
-        emote_set: { emotes: [{ name: 'SevenWave', data: { id: 'seven-wave' } }] },
+        emote_set: { id: 'apex-set', emotes: [{ name: 'SevenWave', data: { id: 'seven-wave' } }] },
       };
     } else if (url.includes('/emote-sets/global') || url.includes('/users/KICK/')) {
       body = {};
@@ -870,8 +914,10 @@ test('loads authenticated channel and subscribed emote collections', async () =>
 
   try {
     const signal = new AbortController().signal;
-    const current = await getEmotes('apex', 10, 100, signal);
+    const result = await getEmotesWithContext('apex', 10, 100, signal);
+    const current = result.emotes;
 
+    assert.equal(result.seventvSetId, 'apex-set');
     assert.equal(current.find((emote) => emote.name === 'SubOnly')?.locked, true);
     assert.deepEqual(
       createEmoteSets(current, 'channel', '').map((set) => set.name),
@@ -896,6 +942,56 @@ test('builds responsive 7TV sources for the Kick input renderer', () => {
     getSevenTvSrcSet('https://cdn.7tv.app/emote/one/2x.webp'),
     'https://cdn.7tv.app/emote/one/1x.webp 1x, https://cdn.7tv.app/emote/one/2x.webp 2x, https://cdn.7tv.app/emote/one/4x.webp 4x',
   );
+});
+
+test('parses and applies live 7TV emote set updates', () => {
+  const context = {
+    channelSlug: 'apex',
+    setId: 'set-one',
+    setName: 'Apex 7TV Emotes',
+    avatarUrl: 'https://example.com/apex.webp',
+  };
+  const added = parseSeventvEmoteUpdates(
+    {
+      op: 0,
+      s: 42,
+      d: {
+        type: 'emote_set.update',
+        body: {
+          id: 'set-one',
+          actor: { display_name: 'Editor' },
+          pushed: [{ key: 'emotes', value: { name: 'Wave', data: { id: 'wave-id' } } }],
+          pulled: [],
+        },
+      },
+    },
+    context,
+  );
+
+  assert.equal(added.length, 1);
+  assert.equal(added[0]?.action, 'added');
+  assert.equal(added[0]?.actor, 'Editor');
+  assert.equal(added[0]?.emote.imageUrl, 'https://cdn.7tv.app/emote/wave-id/2x.webp');
+  assert.deepEqual(applySeventvEmoteUpdate([], added[0]!), [added[0]!.emote]);
+
+  const removed = parseSeventvEmoteUpdates(
+    {
+      op: 0,
+      s: 43,
+      d: {
+        type: 'emote_set.update',
+        body: {
+          id: 'set-one',
+          pushed: [],
+          pulled: [{ key: 'emotes', old_value: { name: 'Wave', data: { id: 'wave-id' } } }],
+        },
+      },
+    },
+    context,
+  );
+
+  assert.equal(removed[0]?.action, 'removed');
+  assert.deepEqual(applySeventvEmoteUpdate([added[0]!.emote], removed[0]!), []);
 });
 
 test('finds user card roles in Kick community responses', () => {
@@ -1611,6 +1707,37 @@ test('cross-channel bans verify each target and skip the open channel', async ()
       { channelSlug: 'blocked', success: false },
     ]);
     assert.deepEqual(banUrls, ['https://kick.com/api/v2/channels/allowed/bans']);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('user-card cross bans include the open and saved moderated channels', async (): Promise<void> => {
+  const originalFetch = globalThis.fetch;
+  const banUrls: string[] = [];
+  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const url = String(input);
+    if (url.endsWith('/api/v1/user')) return Response.json({ data: { id: 42 } });
+    if (url.endsWith('/channels/current/me') || url.endsWith('/channels/allowed/me')) {
+      return Response.json({ is_moderator: true });
+    }
+    if (init?.method === 'POST') {
+      banUrls.push(url);
+      return new Response(null, { status: 204 });
+    }
+    return new Response(null, { status: 404 });
+  };
+
+  try {
+    const results = await banUserInAllModeratedChannels(['allowed', 'current'], 'current', 20, 'Viewer');
+    assert.deepEqual(results, [
+      { channelSlug: 'allowed', success: true },
+      { channelSlug: 'current', success: true },
+    ]);
+    assert.deepEqual(banUrls, [
+      'https://kick.com/api/v2/channels/allowed/bans',
+      'https://kick.com/api/v2/channels/current/bans',
+    ]);
   } finally {
     globalThis.fetch = originalFetch;
   }

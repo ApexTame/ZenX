@@ -1,4 +1,5 @@
 import type { ChatMessage, KickChatSender } from '~/types/chat';
+import type { SeventvEmoteUpdate } from '~/types/emotes';
 
 export interface PusherEnvelope {
   event: string;
@@ -33,7 +34,8 @@ export type ChatEvent =
       tier: string;
       pinnedTimeSeconds: number;
     }
-  | { kind: 'reward'; id: string; username: string; title: string; input: string; color: string };
+  | { kind: 'reward'; id: string; username: string; title: string; input: string; color: string }
+  | ({ kind: 'seventv-emote' } & SeventvEmoteUpdate);
 
 export type ChatFeedItem =
   { kind: 'message'; id: string; message: ChatMessage } | { kind: 'event'; id: string; event: ChatEvent };

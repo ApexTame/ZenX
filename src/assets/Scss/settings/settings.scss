@@ -11,6 +11,7 @@
 @use "../modules/highlight-users";
 @use "../modules/vod-resume";
 @use "../modules/latency";
+@use "../modules/volume-on-mouse-wheel";
 @use "inputs/controls";
 @use "inputs/toggle";
 @use "inputs/slider";

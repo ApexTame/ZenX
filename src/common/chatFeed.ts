@@ -110,7 +110,9 @@ export function setUserModeration(
 }
 
 export function applyModerationEvent(items: ChatFeedItem[], event: ChatEvent): ChatFeedItem[] {
-  if (!['ban', 'timeout', 'unban', 'untimeout'].includes(event.kind)) return items;
+  if (event.kind !== 'ban' && event.kind !== 'timeout' && event.kind !== 'unban' && event.kind !== 'untimeout') {
+    return items;
+  }
   const state = event.kind === 'ban' ? 'banned' : event.kind === 'timeout' ? 'timedout' : null;
   const username = event.username.toLocaleLowerCase();
   return items.map((item) =>

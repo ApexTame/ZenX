@@ -2,6 +2,7 @@ import { Categorys } from '~/app/settings/settings';
 import { DefineModule } from '~/common/DefineModule';
 import type { ModuleDefinition } from '~/common/DefineModule';
 import { normalizeChatFontSize } from '~/common/chatFontSize';
+import { mountTypedEmotes } from '~/modules/emote-button/typedEmotes';
 import { setChatFeature } from '~/store/chatFeatures';
 import { removeRootAppearanceVariable, setRootAppearanceVariable, toggleRootAppearance } from '~/store/rootAppearance';
 import {
@@ -41,7 +42,7 @@ export const Modules: Record<string, ModuleDefinition> = {
     },
   }),
   'emote-size': DefineModule('SLIDER', {
-    category: [Categorys.Chat, 'Chat'],
+    category: [Categorys.Chat, 'Emotes'],
     label: 'Emote Size',
     description: 'Changes the size of emotes in chat.',
     defaultValue: 1,
@@ -49,7 +50,7 @@ export const Modules: Record<string, ModuleDefinition> = {
     effect: (scale): void => setRootAppearanceVariable('--ZenX-chat-emote-height', `${20 * scale}px`),
   }),
   'emote-spacing': DefineModule('SLIDER', {
-    category: [Categorys.Chat, 'Chat'],
+    category: [Categorys.Chat, 'Emotes'],
     label: 'Emote Spacing',
     description: 'Changes the space between chat emotes.',
     defaultValue: 2,
@@ -74,6 +75,13 @@ export const Modules: Record<string, ModuleDefinition> = {
     defaultValue: true,
     effect: (enabled): void => setChatFeature('emoteSuggestions', enabled),
   }),
+  'typed-emote-images': DefineModule('TOGGLE', {
+    category: [Categorys.Chat, 'Emotes'],
+    label: 'Show Emote Images',
+    description: 'Turns a completed emote name into its image after pressing Space.',
+    defaultValue: false,
+    effect: (enabled): (() => void) | undefined => (enabled ? mountTypedEmotes() : undefined),
+  }),
   'badge-display': DefineModule('TOGGLE', {
     category: [Categorys.Chat, 'Chat'],
     label: 'Badge Display',
@@ -82,11 +90,18 @@ export const Modules: Record<string, ModuleDefinition> = {
     effect: (enabled): void => setChatFeature('allBadges', enabled),
   }),
   'emote-tooltips': DefineModule('TOGGLE', {
-    category: [Categorys.Chat, 'Chat'],
+    category: [Categorys.Chat, 'Emotes'],
     label: 'Emote Tooltip Images',
     description: 'Shows emote images and details in tooltips.',
     defaultValue: true,
     effect: (enabled): void => setChatFeature('emoteTooltipImages', enabled),
+  }),
+  'clip-previews': DefineModule('TOGGLE', {
+    category: [Categorys.Chat, 'Chat'],
+    label: 'Clip Previews',
+    description: 'Shows a thumbnail and details under Kick clip links.',
+    defaultValue: false,
+    effect: (enabled): void => setChatFeature('clipPreviews', enabled),
   }),
   'chat-catch-up': DefineModule('SLIDER', {
     category: [Categorys.Chat, 'Performance'],

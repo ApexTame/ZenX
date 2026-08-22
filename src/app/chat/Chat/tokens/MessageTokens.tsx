@@ -9,9 +9,16 @@ interface MessageTokensProps {
   emotes: EmoteMap;
   chatters?: Map<string, KickChatSender>;
   onMentionClick?: MentionClickHandler;
+  showClipPreviews?: boolean;
 }
 
-export function MessageTokens({ content, emotes, chatters, onMentionClick }: MessageTokensProps): React.JSX.Element {
+export function MessageTokens({
+  content,
+  emotes,
+  chatters,
+  onMentionClick,
+  showClipPreviews = false,
+}: MessageTokensProps): React.JSX.Element {
   const tokens = tokenizeChatMessage(content, emotes);
 
   return (
@@ -32,7 +39,14 @@ export function MessageTokens({ content, emotes, chatters, onMentionClick }: Mes
         }
 
         if (token.kind === 'link') {
-          return <LinkToken key={`link-${index}`} url={token.url} content={token.content} />;
+          return (
+            <LinkToken
+              key={`link-${index}`}
+              url={token.url}
+              content={token.content}
+              showClipPreview={showClipPreviews}
+            />
+          );
         }
 
         if (token.kind === 'mention') {

@@ -121,12 +121,12 @@ function wait(milliseconds: number): Promise<void> {
 
 async function moderateUserAcrossChannels(
   channelSlugs: string[],
-  currentChannelSlug: string,
+  excludedChannelSlug: string | null,
   applyAction: (channelSlug: string) => Promise<void>,
 ): Promise<CrossChannelModerationResult[]> {
-  const currentChannel = currentChannelSlug.toLocaleLowerCase();
+  const excludedChannel = excludedChannelSlug?.toLocaleLowerCase() ?? null;
   const targets = [...new Set(channelSlugs.map((channel) => channel.toLocaleLowerCase()))].filter(
-    (channel) => channel && channel !== currentChannel,
+    (channel) => channel && channel !== excludedChannel,
   );
   const results: CrossChannelModerationResult[] = [];
 
@@ -158,6 +158,17 @@ export function banUserAcrossChannels(
   username: string,
 ): Promise<CrossChannelModerationResult[]> {
   return moderateUserAcrossChannels(channelSlugs, currentChannelSlug, (channelSlug) =>
+    banUser(channelSlug, userId, username),
+  );
+}
+
+export function banUserInAllModeratedChannels(
+  channelSlugs: string[],
+  currentChannelSlug: string,
+  userId: number,
+  username: string,
+): Promise<CrossChannelModerationResult[]> {
+  return moderateUserAcrossChannels([...channelSlugs, currentChannelSlug], null, (channelSlug) =>
     banUser(channelSlug, userId, username),
   );
 }

@@ -6,7 +6,8 @@ export type ChatFeature =
   | 'inlineAutoMod'
   | 'dragToModerate'
   | 'moderationLogs'
-  | 'actionCommand';
+  | 'actionCommand'
+  | 'clipPreviews';
 
 type FeatureListener = () => void;
 
@@ -19,6 +20,7 @@ const features: Record<ChatFeature, boolean> = {
   dragToModerate: false,
   moderationLogs: false,
   actionCommand: false,
+  clipPreviews: false,
 };
 
 const listeners: Record<ChatFeature, Set<FeatureListener>> = {
@@ -30,6 +32,7 @@ const listeners: Record<ChatFeature, Set<FeatureListener>> = {
   dragToModerate: new Set(),
   moderationLogs: new Set(),
   actionCommand: new Set(),
+  clipPreviews: new Set(),
 };
 
 export function getChatFeature(feature: ChatFeature): boolean {

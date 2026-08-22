@@ -29,7 +29,9 @@ export function EmoteToken({ id, name, imageUrl, provider = 'Kick', setName }: E
         )
       }
     >
-      <img className="zenx-chat-emote" src={source} alt={name} />
+      <span className="zenx-chat-emote-wrap">
+        <img className="zenx-chat-emote" src={source} alt={name} />
+      </span>
     </Tooltip>
   );
 }

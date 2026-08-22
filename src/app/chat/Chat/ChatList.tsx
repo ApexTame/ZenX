@@ -11,6 +11,7 @@ import { KicksEvent } from '~/app/chat/events/KicksEvent';
 import { ModerationEvent } from '~/app/chat/events/ModerationEvent';
 import { RewardEvent } from '~/app/chat/events/RewardEvent';
 import { Subscription } from '~/app/chat/events/Subscription';
+import { SeventvEmoteUpdate } from '~/app/chat/events/SeventvEmoteUpdate';
 import { ChatMessage } from '~/app/chat/Chat/ChatMessage';
 import { useChatFeature } from '~/composables/useChatFeature';
 import { getVisibleChatFeed } from '~/common/chatFeed';
@@ -36,6 +37,7 @@ function renderEvent(event: ChatEvent, emotes: EmoteMap): React.JSX.Element {
   if (event.kind === 'raid') return <RaidEvent event={event} />;
   if (event.kind === 'kicks') return <KicksEvent event={event} emotes={emotes} />;
   if (event.kind === 'reward') return <RewardEvent event={event} />;
+  if (event.kind === 'seventv-emote') return <SeventvEmoteUpdate event={event} />;
   return <ModerationEvent event={event} />;
 }
 

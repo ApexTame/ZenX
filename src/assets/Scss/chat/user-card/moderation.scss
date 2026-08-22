@@ -8,7 +8,15 @@
     > div {
       display: grid;
       width: 100%;
-      grid-template-columns: 1.625rem minmax(0, 1fr) 1.625rem;
+      grid-template-columns: auto minmax(0, 1fr) 1.625rem;
+      align-items: center;
+      gap: 0.1875rem;
+    }
+
+    .zenx-user-card-ban-actions {
+      display: flex;
+      grid-column: 1;
+      grid-row: 1;
       align-items: center;
       gap: 0.1875rem;
     }
@@ -77,9 +85,8 @@
         outline: 0;
       }
 
-      &.ban {
-        grid-column: 1;
-        grid-row: 1;
+      &.ban,
+      &.cross-ban {
         color: #ff3038;
       }
 

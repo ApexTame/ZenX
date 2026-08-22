@@ -1,0 +1,55 @@
+.zenx-volume-popup-root {
+  display: contents;
+}
+
+.zenx-volume-popup {
+  position: absolute;
+  bottom: 4.25rem;
+  left: 50%;
+  z-index: 50;
+  width: 10rem;
+  padding: 0.75rem;
+  color: var(--ZenX-text-color-normal);
+  font-family: var(--ZenX-font-family);
+  background: rgb(10 10 10 / 92%);
+  border: 0.0625rem solid var(--ZenX-border);
+  border-radius: var(--ZenX-border-radius-large);
+  box-shadow: var(--ZenX-player-menu-shadow);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 0.375rem);
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease;
+
+  &.visible {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  .zenx-volume-popup-value {
+    display: block;
+    margin-bottom: 0.5rem;
+    color: var(--ZenX-text-color-normal);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    text-align: center;
+  }
+
+  .zenx-volume-popup-track {
+    height: 0.25rem;
+    overflow: hidden;
+    background: var(--ZenX-background-shade-3);
+    border-radius: 999rem;
+  }
+
+  .zenx-volume-popup-fill {
+    display: block;
+    height: 100%;
+    background: var(--ZenX-primary);
+    border-radius: inherit;
+    transition: width 80ms linear;
+  }
+}

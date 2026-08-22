@@ -22,6 +22,7 @@ import { connectChatEvents } from '~/lib/pusher';
 import { getCurrentUser } from '~/lib/user';
 import { applyKeywordRuleAction } from '~/modules/keyword-moderation/keywordModeration';
 import { getChatPerformanceSettings } from '~/store/chatPerformance';
+import { subscribeToEmoteUpdates } from '~/store/emotes';
 import type { SubscriberBadge } from '~/types/badges';
 import type { ChatConnectionStatus, ChatMessage, ChatModerationState } from '~/types/chat';
 import type { ChatFeedItem, PusherEvent } from '~/types/events';
@@ -160,6 +161,12 @@ export function useChatSession(route: KickRoute): ChatSession {
       updateTimer ??= window.setTimeout(flushUpdates, delay);
     };
 
+    const unsubscribeEmoteUpdates = subscribeToEmoteUpdates((update) => {
+      if (route.kind === 'vod' || route.kind === 'clip') return;
+      if (update.channelSlug.toLocaleLowerCase() !== channelSlugRef.current.toLocaleLowerCase()) return;
+      queueUpdate((items) => appendChatEvent(items, { kind: 'seventv-emote', ...update }));
+    });
+
     const handleEvent = (event: PusherEvent): void => {
       const message = parseLiveChatMessage(event.name, event.data);
       if (message) {
@@ -296,6 +303,7 @@ export function useChatSession(route: KickRoute): ChatSession {
       if (updateTimer !== null) window.clearTimeout(updateTimer);
       pendingUpdates = [];
       routePendingKeywordActions.clear();
+      unsubscribeEmoteUpdates();
       disconnectEvents?.();
     };
   }, [route]);

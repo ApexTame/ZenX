@@ -1,4 +1,10 @@
-zenx-container {
+:is(zenx-container, .zenx-user-card) {
+  .zenx-chat-emote-wrap {
+    position: relative;
+    display: inline-block;
+    vertical-align: middle;
+  }
+
   .zenx-chat-emote {
     display: inline-block;
     width: auto;
@@ -6,6 +12,24 @@ zenx-container {
     margin: 0 var(--ZenX-chat-emote-spacing);
     object-fit: contain;
     vertical-align: middle;
+  }
+
+  .zenx-user-message.deleted .zenx-chat-emote-wrap,
+  .zenx-user-card-message.deleted .zenx-chat-emote-wrap {
+    opacity: 0.55;
+  }
+
+  .zenx-user-message.deleted .zenx-chat-emote-wrap::after,
+  .zenx-user-card-message.deleted .zenx-chat-emote-wrap::after {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    left: 0;
+    height: 0.0625rem;
+    background: currentColor;
+    content: '';
+    pointer-events: none;
+    transform: translateY(-50%);
   }
 
 }

@@ -1,0 +1,33 @@
+#zenx-screenshot-button-root {
+  display: contents;
+
+  .zenx-screenshot-button {
+    width: 2.75rem;
+    height: 2.75rem;
+    display: grid;
+    flex: none;
+    place-items: center;
+    padding: 0;
+    color: #fff;
+    background: transparent;
+    border: 0;
+    border-radius: var(--ZenX-border-radius);
+    cursor: pointer;
+    transition: color 120ms ease;
+
+    &:hover,
+    &:focus-visible {
+      color: var(--ZenX-player-control-icon);
+      outline: 0;
+    }
+
+    &:active {
+      color: var(--zenx-kick-accent-color);
+    }
+
+    svg {
+      width: 1.125rem;
+      height: 1.125rem;
+    }
+  }
+}

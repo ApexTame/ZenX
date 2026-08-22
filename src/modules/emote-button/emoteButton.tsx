@@ -7,7 +7,7 @@ import { EmoteSuggestions } from '~/app/chat/emote-menu/EmoteSuggestions';
 import { Tooltip } from '~/app/settings/components/Tooltip';
 import ZenXIcon from '~/assets/Icons/BrandIcons/ZenXIcon';
 import { getChannelSlug } from '~/common/chat';
-import { useChannelEmotes } from '~/composables/useEmotes';
+import { useLoadedEmoteList } from '~/composables/useEmotes';
 import type { ChatEmote } from '~/types/emotes';
 import { captureEditorSelection, insertEditorEmote } from '~/modules/emote-button/emoteEditor';
 import { useChatFeature } from '~/composables/useChatFeature';
@@ -26,10 +26,11 @@ function getMenuPosition(): React.CSSProperties {
   };
 }
 
-function EmoteButton({ channelSlug }: { channelSlug: string }): React.JSX.Element {
+function EmoteButton(): React.JSX.Element {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<React.CSSProperties>({});
-  const { emotes, loading } = useChannelEmotes(channelSlug);
+  const emotes = useLoadedEmoteList();
+  const loading = emotes.length === 0;
   const suggestionsEnabled = useChatFeature('emoteSuggestions');
   const close = useCallback((): void => setOpen(false), []);
 
@@ -92,7 +93,6 @@ export function mountEmoteButton(): () => void {
   let mountPoint: HTMLSpanElement | null = null;
   let nativeButton: HTMLButtonElement | null = null;
   let mountedWrapper: HTMLElement | null = null;
-  let mountedSlug: string | null = null;
 
   const clearMount = (): void => {
     buttonRoot?.unmount();
@@ -101,7 +101,6 @@ export function mountEmoteButton(): () => void {
     mountPoint = null;
     nativeButton = null;
     mountedWrapper = null;
-    mountedSlug = null;
   };
 
   const mount = (): void => {
@@ -113,10 +112,6 @@ export function mountEmoteButton(): () => void {
     }
 
     if (wrapper === mountedWrapper && mountPoint?.isConnected) {
-      if (slug !== mountedSlug) {
-        mountedSlug = slug;
-        buttonRoot?.render(<EmoteButton channelSlug={slug} />);
-      }
       return;
     }
 
@@ -130,9 +125,8 @@ export function mountEmoteButton(): () => void {
     nativeButton = button;
     mountPoint = container;
     mountedWrapper = wrapper;
-    mountedSlug = slug;
     buttonRoot = createRoot(container);
-    buttonRoot.render(<EmoteButton channelSlug={slug} />);
+    buttonRoot.render(<EmoteButton />);
   };
 
   mount();

@@ -8,6 +8,7 @@ import { UserCard } from '~/app/chat/user-card/UserCard';
 import { useChatSession } from '~/composables/chat/useChatSession';
 import { useChatScroll } from '~/composables/useChatScroll';
 import { useCustomScrollbar } from '~/composables/useCustomScrollbar';
+import { useChannelEmotes } from '~/composables/useEmotes';
 import { useNativeUserCommand } from '~/composables/chat/useNativeUserCommand';
 import { CustomCommandMenu } from '~/modules/custom-commands/CustomCommandMenu';
 import { ModLogger } from '~/modules/mod-logger/ModLogger';
@@ -25,6 +26,7 @@ interface ChatAppProps {
 export function ChatApp({ route }: ChatAppProps): React.JSX.Element {
   const [userCard, setUserCard] = useState<UserCardRequest | null>(null);
   const { state, moderation, settings, loadPreviousReplayMessages } = useChatSession(route);
+  useChannelEmotes(state.channelSlug || route.channelSlug);
   const scrollbar = useRef<HTMLDivElement>(null);
   const scrollbarThumb = useRef<HTMLDivElement>(null);
   const rollingItems = useMemo(
