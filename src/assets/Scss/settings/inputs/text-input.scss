@@ -1,6 +1,6 @@
 .zenx-text-input-wrapper {
   position: relative;
-  width: 11.25rem;
+  width: 8.625rem;
   max-width: 100%;
   justify-self: end;
 
@@ -30,7 +30,9 @@
   border-radius: var(--ZenX-border-radius);
   font-size: 0.8125rem;
   outline: 0;
-  transition: border-color 120ms ease, background-color 120ms ease;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
 
   &::placeholder {
     color: var(--ZenX-text-color-muted);
