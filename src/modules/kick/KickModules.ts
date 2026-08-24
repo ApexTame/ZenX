@@ -69,7 +69,7 @@ export const Modules: Record<string, ModuleDefinition> = {
     defaultValue: 'system',
   }),
   'emote-suggestions': DefineModule('TOGGLE', {
-    category: [Categorys.Chat, 'Chat'],
+    category: [Categorys.Chat, 'Emotes'],
     label: 'Emote Suggestions',
     description: 'Shows emote suggestions while typing.',
     defaultValue: true,
