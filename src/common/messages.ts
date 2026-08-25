@@ -1,7 +1,7 @@
 import type { ChatEvent, ChatFeedItem } from '~/types/events';
 import type { TimestampFormat } from '~/store/timestamps';
 
-type ModerationEventValue = Extract<ChatEvent, { kind: 'ban' | 'unban' | 'timeout' | 'untimeout' }>;
+type ModerationEventValue = Extract<ChatEvent, { kind: 'ban' | 'unban' | 'timeout' | 'untimeout' | 'clear-prevented' }>;
 
 function getChatItemKey(item: ChatFeedItem): string {
   return `${item.kind}-${item.id}`;
@@ -58,6 +58,7 @@ export function formatModerationDuration(seconds: number): string {
 }
 
 export function formatModerationEvent(event: ModerationEventValue): string {
+  if (event.kind === 'clear-prevented') return 'Clear Chat Prevented By ZenX.';
   if (event.kind === 'ban') return `${event.moderator} banned ${event.username}.`;
   if (event.kind === 'unban') return `${event.moderator} unbanned ${event.username}.`;
   if (event.kind === 'untimeout') return `${event.moderator} removed ${event.username}'s timeout.`;

@@ -302,6 +302,7 @@ test('reads hidden live viewer counts from Kick channel responses', (): void => 
 test('places moderation modules under the Chat moderation subcategory', (): void => {
   const chat = createSettingsCategories({
     'moderation-events': KickModules['moderation-events'],
+    'ignore-clear-chat': KickModules['ignore-clear-chat'],
     'drag-to-moderate': DragToModerate,
     'mod-logger': ModerationLogger,
     'keyword-moderation-rules': KeywordModerationRules,
@@ -311,14 +312,16 @@ test('places moderation modules under the Chat moderation subcategory', (): void
 
   assert.equal(chat?.subcategories[0]?.name, 'Moderation');
   assert.equal(chat?.subcategories[0]?.modules[0]?.id, 'moderation-events');
-  assert.equal(chat?.subcategories[0]?.modules[1]?.id, 'drag-to-moderate');
-  assert.equal(chat?.subcategories[0]?.modules[2]?.id, 'mod-logger');
-  assert.equal(chat?.subcategories[0]?.modules[3]?.id, 'action-command');
-  assert.equal(chat?.subcategories[0]?.modules[4]?.id, 'inline-auto-mod');
-  assert.equal(chat?.subcategories[0]?.modules[5]?.id, 'keyword-moderation-rules');
+  assert.equal(chat?.subcategories[0]?.modules[1]?.id, 'ignore-clear-chat');
+  assert.equal(chat?.subcategories[0]?.modules[2]?.id, 'drag-to-moderate');
+  assert.equal(chat?.subcategories[0]?.modules[3]?.id, 'mod-logger');
+  assert.equal(chat?.subcategories[0]?.modules[4]?.id, 'action-command');
+  assert.equal(chat?.subcategories[0]?.modules[5]?.id, 'inline-auto-mod');
+  assert.equal(chat?.subcategories[0]?.modules[6]?.id, 'keyword-moderation-rules');
   assert.equal(DragToModerate.label, 'Drag to Moderate');
   assert.equal(ModerationLogger.label, 'Moderation Logger');
   assert.equal(KickModules['moderation-events']?.defaultValue, false);
+  assert.equal(KickModules['ignore-clear-chat']?.defaultValue, false);
   assert.equal(ActionCommand.defaultValue, false);
   assert.equal(
     ActionCommand.description,
@@ -326,6 +329,16 @@ test('places moderation modules under the Chat moderation subcategory', (): void
   );
   assert.equal(InlineAutoMod.defaultValue, false);
   assert.equal(InlineAutoMod.description, 'Shows AutoMod details on deleted messages.');
+});
+
+test('keeps clear-chat events optional through the chat feature flag', (): void => {
+  const IgnoreClearChat = KickModules['ignore-clear-chat'];
+  assert.ok(IgnoreClearChat);
+  assert.equal(getChatFeature('ignoreClearChat'), false);
+  applyModuleEffect(IgnoreClearChat, true);
+  assert.equal(getChatFeature('ignoreClearChat'), true);
+  applyModuleEffect(IgnoreClearChat, false);
+  assert.equal(getChatFeature('ignoreClearChat'), false);
 });
 
 test('enables inline AutoMod visibility through its module effect', (): void => {

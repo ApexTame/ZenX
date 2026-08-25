@@ -21,6 +21,7 @@ export type ChatEvent =
   | { kind: 'unban'; id: string; username: string; moderator: string }
   | { kind: 'timeout'; id: string; username: string; moderator: string; duration: number }
   | { kind: 'untimeout'; id: string; username: string; moderator: string }
+  | { kind: 'clear-prevented'; id: string }
   | {
       kind: 'kicks';
       id: string;

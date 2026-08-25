@@ -145,4 +145,11 @@ export const Modules: Record<string, ModuleDefinition> = {
     defaultValue: false,
     effect: (enabled): void => setChatFeature('moderationEvents', enabled),
   }),
+  'ignore-clear-chat': DefineModule('TOGGLE', {
+    category: [Categorys.Chat, 'Moderation'],
+    label: 'Ignore Clear Chat',
+    description: 'Keeps chat messages when a moderator or broadcaster clears chat.',
+    defaultValue: false,
+    effect: (enabled): void => setChatFeature('ignoreClearChat', enabled),
+  }),
 };

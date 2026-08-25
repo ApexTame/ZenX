@@ -576,6 +576,10 @@ test('shows moderation events only to moderators or opted-in viewers', (): void 
 
 test('formats moderation events as compact system messages', () => {
   assert.equal(
+    formatModerationEvent({ kind: 'clear-prevented', id: 'clear-prevented-one' }),
+    'Clear Prevented By ZenX.',
+  );
+  assert.equal(
     formatModerationEvent({ kind: 'ban', id: 'ban-one', moderator: 'apex_tame', username: 'development_12' }),
     'apex_tame banned development_12.',
   );

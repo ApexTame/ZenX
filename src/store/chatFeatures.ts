@@ -3,6 +3,7 @@ export type ChatFeature =
   | 'allBadges'
   | 'emoteTooltipImages'
   | 'moderationEvents'
+  | 'ignoreClearChat'
   | 'inlineAutoMod'
   | 'dragToModerate'
   | 'moderationLogs'
@@ -16,6 +17,7 @@ const features: Record<ChatFeature, boolean> = {
   allBadges: false,
   emoteTooltipImages: false,
   moderationEvents: false,
+  ignoreClearChat: false,
   inlineAutoMod: false,
   dragToModerate: false,
   moderationLogs: false,
@@ -28,6 +30,7 @@ const listeners: Record<ChatFeature, Set<FeatureListener>> = {
   allBadges: new Set(),
   emoteTooltipImages: new Set(),
   moderationEvents: new Set(),
+  ignoreClearChat: new Set(),
   inlineAutoMod: new Set(),
   dragToModerate: new Set(),
   moderationLogs: new Set(),

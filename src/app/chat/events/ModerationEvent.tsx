@@ -1,7 +1,7 @@
 import { formatModerationEvent } from '~/common/messages';
 import type { ChatEvent } from '~/types/events';
 
-type ModerationValue = Extract<ChatEvent, { kind: 'ban' | 'unban' | 'timeout' | 'untimeout' }>;
+type ModerationValue = Extract<ChatEvent, { kind: 'ban' | 'unban' | 'timeout' | 'untimeout' | 'clear-prevented' }>;
 
 interface ModerationEventProps {
   event: ModerationValue;

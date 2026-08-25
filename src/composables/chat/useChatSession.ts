@@ -34,6 +34,7 @@ import { useReplayChat } from '~/composables/useReplayChat';
 import { useChatSettings } from '~/composables/chat/useChatSettings';
 import type { ChatSettings } from '~/composables/chat/useChatSettings';
 import { log } from '~/common/logger';
+import { getChatFeature } from '~/store/chatFeatures';
 
 interface ChatSessionState {
   loading: boolean;
@@ -200,6 +201,15 @@ export function useChatSession(route: KickRoute): ChatSession {
       }
 
       if (isChatCleared(event.name)) {
+        if (getChatFeature('ignoreClearChat')) {
+          queueUpdate((items) =>
+            appendChatEvent(items, {
+              kind: 'clear-prevented',
+              id: `clear-prevented-${Date.now()}`,
+            }),
+          );
+          return;
+        }
         pendingUpdates = [];
         if (updateTimer !== null) window.clearTimeout(updateTimer);
         updateTimer = null;
