@@ -16,6 +16,13 @@ import { keepHighestQualityVariant } from '~/common/quality';
 import { decideAdaptiveSpeed, formatAdaptiveSpeed, normalizeAdaptiveSpeedMode } from '~/common/adaptiveSpeed';
 import { Modules as KickModules } from '~/modules/kick/KickModules';
 import { Module as AutoMaxQuality } from '~/modules/auto-max-quality/autoMaxQualityModule';
+import { Module as RememberStreamQuality } from '~/modules/auto-max-quality/rememberStreamQualityModule';
+import {
+  applyQualityPreference,
+  getAvailableQualityHeight,
+  isQualityPreferenceApplied,
+  normalizeQualityPreference,
+} from '~/modules/remember-stream-quality/rememberStreamQuality';
 import { Module as AutoTheatreMode } from '~/modules/auto-theatre-mode/autoTheatreModeModule';
 import { enterTheatreModeOnce, getInactiveTheatreButton } from '~/modules/auto-theatre-mode/autoTheatreMode';
 import { Module as AutoLeaveRaids } from '~/modules/auto-leave-raids/autoLeaveRaidsModule';
@@ -128,11 +135,59 @@ test('registers standalone modules in their declared settings categories', (): v
   );
   assert.equal(quality?.subcategories[0]?.modules[0]?.id, 'auto-max-quality');
 
+  const rememberedQuality = createSettingsCategories({
+    'auto-max-quality': AutoMaxQuality,
+    'remember-stream-quality': RememberStreamQuality,
+  }).find((item) => item.id === Categorys.Video);
+  assert.deepEqual(
+    rememberedQuality?.subcategories[0]?.modules.map((module) => module.id),
+    ['auto-max-quality', 'remember-stream-quality'],
+  );
+  assert.equal(RememberStreamQuality.disabledIf, undefined);
+
   const viewerCount = createSettingsCategories({ 'show-hidden-viewer-count': ShowHiddenViewerCount }).find(
     (item) => item.id === Categorys.General,
   );
   assert.equal(viewerCount?.subcategories[0]?.name, 'Layout');
   assert.equal(viewerCount?.subcategories[0]?.modules[0]?.id, 'show-hidden-viewer-count');
+});
+
+test('validates remembered native quality preferences', (): void => {
+  assert.equal(normalizeQualityPreference(1080), 1080);
+  assert.equal(normalizeQualityPreference(0), 0);
+  assert.equal(normalizeQualityPreference(-1), null);
+  assert.equal(normalizeQualityPreference(Number.NaN), null);
+  assert.equal(normalizeQualityPreference('1080'), null);
+});
+
+test('applies remembered manual and automatic stream qualities', (): void => {
+  const qualities = [{ height: 1080 }, { height: 720 }];
+  let automatic = true;
+  let currentQuality = qualities[1];
+  const player = {
+    getQualities: (): { height: number }[] => qualities,
+    getQuality: (): { height: number } => currentQuality,
+    isAutoQualityMode: (): boolean => automatic,
+    setAutoQualityMode: (enabled: boolean): void => {
+      automatic = enabled;
+    },
+    setQuality: (quality: { height: number }): void => {
+      automatic = false;
+      currentQuality = quality;
+    },
+  };
+
+  assert.equal(applyQualityPreference(player, 1080), true);
+  assert.equal(automatic, false);
+  assert.equal(currentQuality.height, 1080);
+  assert.equal(isQualityPreferenceApplied(player, 1080), true);
+  assert.equal(applyQualityPreference(player, 0), true);
+  assert.equal(automatic, true);
+  assert.equal(applyQualityPreference(player, 1440), true);
+  assert.equal(currentQuality.height, 1080);
+  assert.equal(getAvailableQualityHeight([1080, 720, 480], 936), 720);
+  assert.equal(getAvailableQualityHeight([1080, 720], 480), 720);
+  assert.equal(getAvailableQualityHeight([], 1080), null);
 });
 
 test('registers VOD controls separately from general video modules', (): void => {
@@ -714,14 +769,13 @@ test('groups alternate background controls under the Chat subcategory', (): void
       'alternate-background-color',
       'custom-chat-font-size',
       'timestamp-format',
-      'emote-suggestions',
       'badge-display',
       'clip-previews',
     ],
   );
   assert.deepEqual(
     chat?.subcategories[1]?.modules.map((module) => module.id),
-    ['emote-size', 'emote-spacing', 'typed-emote-images', 'emote-tooltips'],
+    ['emote-size', 'emote-spacing', 'emote-suggestions', 'typed-emote-images', 'emote-tooltips'],
   );
   assert.equal(alternateBackgroundColor.defaultValue, '#0F0F0F');
 

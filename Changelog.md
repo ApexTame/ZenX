@@ -1,3 +1,7 @@
+# August 25, 2026
+
+- Added: Remember Stream Quality restores your last selected quality when opening another stream.
+
 # August 24, 2026
 
 - Added: a Emote category under Chat.
