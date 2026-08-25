@@ -12,6 +12,7 @@ import {
   subscribeModuleSetting,
 } from '~/db/database';
 import { closeSettings, getSettingsOpen, openSettings, subscribeSettings } from '~/store/settings';
+import { isSettingMessage, mergeStoredModuleSetting, parseStoredModuleSettings } from '~/common/settingMessages';
 
 test('registers the persistent ZenX data tables', (): void => {
   assert.deepEqual(database.tables.map((table) => table.name).sort(), [
@@ -23,6 +24,17 @@ test('registers the persistent ZenX data tables', (): void => {
     'updateState',
     'vodProgress',
   ]);
+});
+
+test('keeps extension-owned module settings valid across browser reloads', (): void => {
+  const stored = mergeStoredModuleSetting({ existing: true, invalid: null }, 'timestamp-format', '24-hour');
+
+  assert.deepEqual(stored, { existing: true, 'timestamp-format': '24-hour' });
+  assert.deepEqual(parseStoredModuleSettings(stored), stored);
+  assert.equal(
+    isSettingMessage({ type: 'settings-update', id: 'timestamp-format', value: '24-hour' }, 'settings-update'),
+    true,
+  );
 });
 
 test('restores loaded module settings from the database snapshot', async (): Promise<void> => {

@@ -4,8 +4,10 @@ import type { KeywordModerationRule } from '~/types/moderation';
 import type { VodProgressRecord } from '~/types/vod';
 import { asRecord } from '~/common/objects';
 import { log } from '~/common/logger';
+import { isSettingMessage } from '~/common/settingMessages';
+import type { SettingMessage, SettingValue } from '~/common/settingMessages';
 
-export type StoredSettingValue = boolean | number | string;
+export type StoredSettingValue = SettingValue;
 type ModuleSettingListener = (value: StoredSettingValue) => void;
 
 const moduleSettingListeners = new Map<string, Set<ModuleSettingListener>>();
@@ -18,12 +20,6 @@ const moderatedChannelListeners = new Set<() => void>();
 let moduleSettingsPromise: Promise<void> | null = null;
 
 interface ModuleSettingRecord {
-  id: string;
-  value: StoredSettingValue;
-}
-
-interface ModuleSettingMessage {
-  type: 'zenx-setting-update' | 'zenx-setting-sync';
   id: string;
   value: StoredSettingValue;
 }
@@ -144,26 +140,17 @@ class ZenXDatabase extends Dexie {
 
 export const database = new ZenXDatabase();
 
-function isStoredSettingValue(value: unknown): value is StoredSettingValue {
-  return ['boolean', 'number', 'string'].includes(typeof value);
-}
-
 function applyModuleSettingValue(id: string, value: StoredSettingValue): void {
   if (moduleSettingValues.get(id) === value) return;
   moduleSettingValues.set(id, value);
   moduleSettingListeners.get(id)?.forEach((listener) => listener(value));
 }
 
-function isModuleSettingMessage(value: unknown, type: ModuleSettingMessage['type']): value is ModuleSettingMessage {
-  const message = asRecord(value);
-  return message?.type === type && typeof message.id === 'string' && isStoredSettingValue(message.value);
-}
-
 async function synchronizeModuleSetting(event: MessageEvent<unknown>): Promise<void> {
   if (
     event.source !== window ||
     event.origin !== window.location.origin ||
-    !isModuleSettingMessage(event.data, 'zenx-setting-sync')
+    !isSettingMessage(event.data, 'zenx-setting-sync')
   ) {
     return;
   }
@@ -188,7 +175,7 @@ if (typeof window !== 'undefined') {
 function broadcastModuleSetting(id: string, value: StoredSettingValue): void {
   if (typeof window === 'undefined') return;
 
-  const message: ModuleSettingMessage = { type: 'zenx-setting-update', id, value };
+  const message: SettingMessage = { type: 'zenx-setting-update', id, value };
   window.postMessage(message, window.location.origin);
 }
 

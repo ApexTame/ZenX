@@ -1,9 +1,10 @@
 const pageScriptId = 'zenx-page-script';
+const moduleSettingsStorageKey = 'zenx-module-settings';
 
 type SettingValue = boolean | number | string;
 
 interface SettingMessage {
-  type: 'zenx-setting-update' | 'settings-update';
+  type: 'zenx-setting-update' | 'zenx-setting-sync' | 'settings-update';
   id: string;
   value: SettingValue;
 }
@@ -26,14 +27,26 @@ function isSettingMessage(value: unknown, type: SettingMessage['type']): value i
   );
 }
 
-export function injectPageScript(pageDocument: Document, scriptUrl: string): void {
+function parseStoredModuleSettings(value: unknown): Record<string, SettingValue> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).filter(([id, setting]) => id.length > 0 && isSettingValue(setting)));
+}
+
+export function injectPageScript(pageDocument: Document, scriptUrl: string, onLoad?: () => void): void {
   if (pageDocument.getElementById(pageScriptId)) return;
 
   const script = pageDocument.createElement('script');
   script.id = pageScriptId;
   script.src = scriptUrl;
   script.type = 'module';
-  script.addEventListener('load', () => script.remove(), { once: true });
+  script.addEventListener(
+    'load',
+    () => {
+      script.remove();
+      onLoad?.();
+    },
+    { once: true },
+  );
   script.addEventListener('error', () => script.remove(), { once: true });
   pageDocument.documentElement.append(script);
 }
@@ -58,4 +71,15 @@ chrome.runtime.onMessage.addListener((message: unknown): false => {
   return false;
 });
 
-injectPageScript(document, chrome.runtime.getURL('modules/main.js'));
+async function hydrateModuleSettings(): Promise<void> {
+  const stored = await chrome.storage.local.get(moduleSettingsStorageKey);
+  const settings = parseStoredModuleSettings(stored[moduleSettingsStorageKey]);
+
+  Object.entries(settings).forEach(([id, value]) => {
+    window.postMessage({ type: 'zenx-setting-sync', id, value }, window.location.origin);
+  });
+}
+
+injectPageScript(document, chrome.runtime.getURL('modules/main.js'), () => {
+  void hydrateModuleSettings();
+});

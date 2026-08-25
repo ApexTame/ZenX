@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { getPackageOutputPath, getPackageTarget } from './scripts/package.ts';
@@ -19,4 +20,10 @@ test('places browser packages in the release directory', (): void => {
     getPackageOutputPath(projectDirectory, 'firefox'),
     resolve(projectDirectory, 'release', 'ZenX-firefox-mv3.zip'),
   );
+});
+
+test('keeps extension entry scripts standalone for Firefox', (): void => {
+  ['src/entry/Content.ts', 'src/entry/Background.ts'].forEach((path) => {
+    assert.doesNotMatch(readFileSync(resolve(path), 'utf8'), /^\s*import\s/mu);
+  });
 });
