@@ -888,7 +888,10 @@ test('loads authenticated channel and subscribed emote collections', async () =>
           id: 10,
           name: 'Apex',
           user: { username: 'Apex', profile_pic: '/apex.png' },
-          emotes: [{ id: 1, channel_id: 10, name: 'SubOnly', subscribers_only: true }],
+          emotes: [
+            { id: 1, channel_id: 10, name: 'SubOnly', subscribers_only: true },
+            { id: 2, channel_id: 10, name: 'LockedOnly', subscribers_only: true },
+          ],
         },
         {
           id: 30,
@@ -898,7 +901,7 @@ test('loads authenticated channel and subscribed emote collections', async () =>
         },
       ];
     } else if (url.endsWith('/channels/apex/me')) {
-      body = { is_subscribed: false };
+      body = { subscription: { id: 50 } };
     } else if (url.endsWith('/api/v1/channels/apex')) {
       body = { user: { profile_pic: 'https://example.com/channel-avatar.webp' } };
     } else if (url.endsWith('/users/KICK/100')) {
@@ -922,7 +925,8 @@ test('loads authenticated channel and subscribed emote collections', async () =>
     const current = result.emotes;
 
     assert.equal(result.seventvSetId, 'apex-set');
-    assert.equal(current.find((emote) => emote.name === 'SubOnly')?.locked, true);
+    assert.equal(current.find((emote) => emote.name === 'SubOnly')?.locked, undefined);
+    assert.equal(current.find((emote) => emote.name === 'LockedOnly')?.locked, undefined);
     assert.deepEqual(
       createEmoteSets(current, 'channel', '').map((set) => set.name),
       ['Apex 7TV Emotes', 'Apex Emotes'],
@@ -936,6 +940,31 @@ test('loads authenticated channel and subscribed emote collections', async () =>
       'https://example.com/channel-avatar.webp',
     );
     assert.equal(emotesAuthorization, 'Bearer emote-test-token');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('locks current-channel subscriber emotes without a Kick subscription', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input: RequestInfo | URL): Promise<Response> => {
+    const url = String(input);
+    if (url.endsWith('/emotes/apex')) {
+      return Response.json([
+        {
+          id: 10,
+          slug: 'apex',
+          emotes: [{ id: 1, channel_id: 10, name: 'SubOnly', subscribers_only: true }],
+        },
+      ]);
+    }
+    if (url.endsWith('/channels/apex/me')) return Response.json({ subscription: null });
+    return Response.json({});
+  };
+
+  try {
+    const result = await getEmotesWithContext('apex', 10, 100, new AbortController().signal);
+    assert.equal(result.emotes.find((emote) => emote.name === 'SubOnly')?.locked, true);
   } finally {
     globalThis.fetch = originalFetch;
   }

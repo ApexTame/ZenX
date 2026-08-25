@@ -185,7 +185,7 @@ export async function getEmotesWithContext(
     fetchJson(`https://kick.com/api/v1/channels/${encodeURIComponent(channelSlug)}`, signal, true),
   ]);
   const access = asRecord(viewerAccess);
-  const canUseSubscriberOnly = access?.is_subscribed === true || access?.is_broadcaster === true;
+  const canUseSubscriberOnly = Boolean(access?.subscription) || access?.is_broadcaster === true;
 
   const kickChannelEmotes = parseKickSets(kickChannel, {
     fallbackScope: 'channel',
