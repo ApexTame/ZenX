@@ -73,10 +73,7 @@ export function parseSeventvEmoteUpdates(payload: unknown, context: SeventvUpdat
   ];
 }
 
-export function applySeventvEmoteUpdate(
-  emotes: ChatEmote[],
-  update: SeventvEmoteUpdate,
-): ChatEmote[] {
+export function applySeventvEmoteUpdate(emotes: ChatEmote[], update: SeventvEmoteUpdate): ChatEmote[] {
   const withoutCurrent = emotes.filter(
     (emote) => !(emote.provider === 'seventv' && emote.scope === 'channel' && emote.id === update.emote.id),
   );

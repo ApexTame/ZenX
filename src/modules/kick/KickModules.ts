@@ -26,7 +26,6 @@ export const Modules: Record<string, ModuleDefinition> = {
     description: 'Sets the alternating chat background color.',
     disabledIf: { setting: 'alternate-backgrounds', equals: false },
     defaultValue: '#0F0F0F',
-    options: { alpha: true },
     effect: (color): void => setRootAppearanceVariable('--ZenX-chat-alternate-background-color', color),
   }),
   'custom-chat-font-size': DefineModule('TEXT', {

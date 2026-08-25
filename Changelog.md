@@ -1,5 +1,6 @@
 # August 25, 2026
 
+- Improved: Color Picker and Sliders Should be a little more Smoother.
 - Added: Remember Stream Quality restores your last selected quality when opening another stream.
 
 # August 24, 2026

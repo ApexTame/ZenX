@@ -1,7 +1,7 @@
 import DeleteIcon from '~/assets/Icons/ActionIcons/DeleteIcon';
 import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import { useState } from 'react';
-import ColorPicker from '~/app/settings/components/Inputs/ColorPicker';
+import ColorPicker from '~/app/settings/components/Inputs/ColorPicker/ColorPicker';
 import { DefaultHighlightColor, normalizeHighlightUsername } from '~/modules/highlight-users/highlightUsers';
 import type { HighlightUsersSettings } from '~/types/highlight';
 

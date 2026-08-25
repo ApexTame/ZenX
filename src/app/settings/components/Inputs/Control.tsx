@@ -7,7 +7,7 @@ import {
   getVisibleSubcategoryId,
   isPrimarySubcategory,
 } from '~/app/settings/settings';
-import ColorPicker from '~/app/settings/components/Inputs/ColorPicker';
+import ColorPicker from '~/app/settings/components/Inputs/ColorPicker/ColorPicker';
 import SelectBox from '~/app/settings/components/Inputs/SelectBox';
 import Slider from '~/app/settings/components/Inputs/Slider';
 import TextInput from '~/app/settings/components/Inputs/TextInput';
@@ -152,7 +152,6 @@ function ModuleControl({ module, definitions, notice }: ModuleControlProps): Rea
           value={String(value)}
           label={module.label}
           disabled={disabled}
-          alpha={module.options?.alpha}
           onPreview={(nextValue): void => previewModuleSetting(module.id, nextValue)}
           onChange={updateValue}
         />

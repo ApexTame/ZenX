@@ -11,6 +11,8 @@ import { normalizeChannelSlug } from '~/common/channels';
 import { parseSettingsBackup } from '~/db/database';
 import { applyModuleEffect } from '~/common/ModuleRunner';
 import { normalizeChatFontSize } from '~/common/chatFontSize';
+import { hexToHsv, hsvToHex, normalizeHexColor } from '~/common/color';
+import { getSliderProgress, getSliderValueAtPosition, normalizeSliderValue } from '~/common/slider';
 import { applyRootAppearance } from '~/store/rootAppearance';
 import { keepHighestQualityVariant } from '~/common/quality';
 import { decideAdaptiveSpeed, formatAdaptiveSpeed, normalizeAdaptiveSpeedMode } from '~/common/adaptiveSpeed';
@@ -105,6 +107,20 @@ const modules: Record<string, ModuleDefinition> = {
 };
 
 const categories = createSettingsCategories(modules);
+
+test('normalizes hex-only color values', (): void => {
+  assert.equal(normalizeHexColor('#53fc18'), '#53FC18');
+  assert.equal(normalizeHexColor('abc'), '#AABBCC');
+  assert.equal(normalizeHexColor('rgba(83, 252, 24, 1)'), null);
+  assert.equal(hsvToHex(hexToHsv('#53FC18')), '#53FC18');
+});
+
+test('snaps slider values without exceeding their range', (): void => {
+  assert.equal(normalizeSliderValue(0.56, 0.5, 2.5, 0.1), 0.6);
+  assert.equal(normalizeSliderValue(12, 0, 10, 1), 10);
+  assert.equal(getSliderProgress(1.5, 0.5, 2.5), 0.5);
+  assert.equal(getSliderValueAtPosition(75, 0, 100, 0, 10, 1), 8);
+});
 
 test('formats consistent colored logger prefixes', (): void => {
   assert.equal(getLogPrefix('info'), '[ZenX] [INFO]');

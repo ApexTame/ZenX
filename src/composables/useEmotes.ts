@@ -23,13 +23,9 @@ export function useChannelEmotes(channelSlug: string): EmoteState {
   const [state, setState] = useState<EmoteState>({ channelSlug, emotes: [], loading: true });
 
   useEffect(() => {
+    if (!channelSlug) return;
     const controller = new AbortController();
     let disconnectUpdates: (() => void) | null = null;
-
-    if (!channelSlug) {
-      setState({ channelSlug, emotes: [], loading: false });
-      return (): void => controller.abort();
-    }
 
     async function load(): Promise<void> {
       const channel = await getChannel(channelSlug, controller.signal);
@@ -44,9 +40,7 @@ export function useChannelEmotes(channelSlug: string): EmoteState {
       );
 
       if (!result.seventvSetId) return;
-      const channelSet = result.emotes.find(
-        (emote) => emote.provider === 'seventv' && emote.scope === 'channel',
-      );
+      const channelSet = result.emotes.find((emote) => emote.provider === 'seventv' && emote.scope === 'channel');
       disconnectUpdates = connectSeventvEmoteUpdates({
         channelSlug,
         setId: result.seventvSetId,
@@ -70,6 +64,7 @@ export function useChannelEmotes(channelSlug: string): EmoteState {
     };
   }, [channelSlug]);
 
+  if (!channelSlug) return { channelSlug, emotes: [], loading: false };
   return state.channelSlug === channelSlug ? state : { channelSlug, emotes: [], loading: true };
 }
 

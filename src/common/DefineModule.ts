@@ -42,7 +42,6 @@ interface SliderModule extends ModuleConfig<number> {
 
 interface ColorModule extends ModuleConfig<string> {
   control: 'COLOR';
-  options?: { alpha?: boolean };
   effect?: (value: string) => ModuleCleanup | void;
 }
 
