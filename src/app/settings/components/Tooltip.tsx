@@ -1,9 +1,8 @@
 import type { CSSProperties, FocusEventHandler, PointerEventHandler, ReactElement, ReactNode } from 'react';
 import { cloneElement, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import '~/assets/Scss/tooltips/tooltips.scss';
 import { getTooltipPosition } from '~/common/tooltips';
-import type { TooltipPlacement, TooltipPosition, TooltipVariant } from '~/common/tooltips';
+import type { TooltipAlignment, TooltipPlacement, TooltipPosition, TooltipVariant } from '~/common/tooltips';
 
 interface TooltipTriggerProps {
   onPointerEnter?: PointerEventHandler<HTMLElement>;
@@ -17,11 +16,18 @@ interface TooltipProps {
   content: ReactNode;
   variant?: TooltipVariant;
   placement?: TooltipPlacement;
+  alignment?: TooltipAlignment;
 }
 
 type TooltipStyle = CSSProperties & { '--zenx-tooltip-arrow': string };
 
-export function Tooltip({ children, content, variant = 'kick', placement = 'top' }: TooltipProps): React.JSX.Element {
+export function Tooltip({
+  children,
+  content,
+  variant = 'kick',
+  placement = 'top',
+  alignment = 'center',
+}: TooltipProps): React.JSX.Element {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [position, setPosition] = useState<TooltipPosition>({ top: 0, left: 0, arrowOffset: 0 });
   const tooltipRef = useRef<HTMLDivElement | null>(null);
@@ -36,10 +42,11 @@ export function Tooltip({ children, content, variant = 'kick', placement = 'top'
           placement,
           window.innerWidth,
           window.innerHeight,
+          alignment,
         ),
       );
     },
-    [anchor, placement],
+    [alignment, anchor, placement],
   );
 
   const setTooltip = useCallback(

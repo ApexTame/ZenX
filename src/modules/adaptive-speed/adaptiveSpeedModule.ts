@@ -3,22 +3,22 @@ import { DefineModule } from '~/common/DefineModule';
 import { adaptiveSpeed } from '~/modules/adaptive-speed/adaptiveSpeed';
 import { mountAdaptiveSpeedButton } from '~/modules/adaptive-speed/mountAdaptiveSpeedButton';
 
-export const ModuleId = 'adaptive-speed';
+export const Modules = {
+  'adaptive-speed': DefineModule('TOGGLE', {
+    category: [Categorys.Video, 'Video'],
+    label: 'Adaptive Speed',
+    description: 'Automatically speeds up live streams when they fall behind.',
+    defaultValue: false,
+    effect: (enabled): (() => void) | undefined => {
+      if (!enabled) return undefined;
 
-export const Module = DefineModule('TOGGLE', {
-  category: [Categorys.Video, 'Video'],
-  label: 'Adaptive Speed',
-  description: 'Automatically speeds up live streams when they fall behind.',
-  defaultValue: false,
-  effect: (enabled): (() => void) | undefined => {
-    if (!enabled) return undefined;
+      const stopController = adaptiveSpeed.start(document, window);
+      const unmountButton = mountAdaptiveSpeedButton(document);
 
-    const stopController = adaptiveSpeed.start(document, window);
-    const unmountButton = mountAdaptiveSpeedButton(document);
-
-    return (): void => {
-      unmountButton();
-      stopController();
-    };
-  },
-});
+      return (): void => {
+        unmountButton();
+        stopController();
+      };
+    },
+  }),
+};

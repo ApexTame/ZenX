@@ -1,3 +1,7 @@
+# August 26, 2026
+
+- Improved: Adaptive Speed now smoothly and Silently catches up.
+
 # August 25, 2026
 
 - Improved: Color Picker and Sliders Should be a little more Smoother.

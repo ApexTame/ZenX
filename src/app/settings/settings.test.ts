@@ -15,7 +15,12 @@ import { hexToHsv, hsvToHex, normalizeHexColor } from '~/common/color';
 import { getSliderProgress, getSliderValueAtPosition, normalizeSliderValue } from '~/common/slider';
 import { applyRootAppearance } from '~/store/rootAppearance';
 import { keepHighestQualityVariant } from '~/common/quality';
-import { decideAdaptiveSpeed, formatAdaptiveSpeed, normalizeAdaptiveSpeedMode } from '~/common/adaptiveSpeed';
+import {
+  decideAdaptiveSpeed,
+  formatAdaptiveSpeed,
+  initialAdaptiveSpeedState,
+  normalizeAdaptiveSpeedMode,
+} from '~/common/adaptiveSpeed';
 import { Modules as KickModules } from '~/modules/kick/KickModules';
 import { Module as AutoMaxQuality } from '~/modules/auto-max-quality/autoMaxQualityModule';
 import { Module as RememberStreamQuality } from '~/modules/auto-max-quality/rememberStreamQualityModule';
@@ -753,9 +758,45 @@ test('normalizes adaptive speed modes and waits before catching up', (): void =>
   assert.equal(normalizeAdaptiveSpeedMode('1.5x'), '1.5');
   assert.equal(normalizeAdaptiveSpeedMode('invalid'), 'adaptive');
   assert.equal(formatAdaptiveSpeed('0.75'), '0.75×');
-  assert.deepEqual(decideAdaptiveSpeed(1, 0), { delayedSamples: 1, playbackRate: 1 });
-  assert.deepEqual(decideAdaptiveSpeed(1, 1), { delayedSamples: 2, playbackRate: 2 });
-  assert.deepEqual(decideAdaptiveSpeed(0.5, 2), { delayedSamples: 0, playbackRate: 1 });
+
+  const waiting = decideAdaptiveSpeed(1, initialAdaptiveSpeedState);
+  assert.deepEqual(waiting, {
+    state: { delayedSamples: 1 },
+    playbackRate: 1,
+  });
+
+  const catchingUp = decideAdaptiveSpeed(1, waiting.state);
+  assert.equal(catchingUp.playbackRate, 1.04);
+  assert.equal(decideAdaptiveSpeed(3, catchingUp.state).playbackRate, 1.1);
+  assert.equal(decideAdaptiveSpeed(2, catchingUp.state).playbackRate, 1.07);
+});
+
+test('adaptive speed catches down to 0.6 seconds and protects the live buffer', (): void => {
+  const catchingUp = { delayedSamples: 2 };
+
+  assert.ok(decideAdaptiveSpeed(0.61, catchingUp).playbackRate > 1);
+  assert.deepEqual(decideAdaptiveSpeed(0.6, catchingUp), {
+    state: initialAdaptiveSpeedState,
+    playbackRate: 1,
+  });
+  assert.deepEqual(decideAdaptiveSpeed(0.99, initialAdaptiveSpeedState), {
+    state: initialAdaptiveSpeedState,
+    playbackRate: 1,
+  });
+  assert.deepEqual(decideAdaptiveSpeed(0.3, catchingUp), {
+    state: initialAdaptiveSpeedState,
+    playbackRate: 0.95,
+  });
+});
+
+test('adaptive speed keeps catching up while latency remains above one second', (): void => {
+  let decision = decideAdaptiveSpeed(2.2, initialAdaptiveSpeedState);
+
+  for (let sample = 0; sample < 20; sample += 1) {
+    decision = decideAdaptiveSpeed(2.2, decision.state);
+  }
+
+  assert.ok(decision.playbackRate > 1);
 });
 
 test('uses playable buffer instead of Kick live seekable sentinel values', (): void => {
@@ -1271,4 +1312,15 @@ test('keeps reusable tooltips inside the viewport and aligned to their trigger',
   );
 
   assert.deepEqual(position, { top: 8, left: 8, arrowOffset: 11 });
+
+  const startAligned = getTooltipPosition(
+    { top: 40, right: 120, bottom: 60, left: 80, width: 40, height: 20 },
+    { top: 0, right: 100, bottom: 60, left: 0, width: 100, height: 60 },
+    'right',
+    400,
+    200,
+    'start',
+  );
+
+  assert.deepEqual(startAligned, { top: 40, left: 128, arrowOffset: 10 });
 });

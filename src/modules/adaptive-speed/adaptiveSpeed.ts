@@ -1,5 +1,5 @@
-import { decideAdaptiveSpeed, normalizeAdaptiveSpeedMode } from '~/common/adaptiveSpeed';
-import type { AdaptiveSpeedMode } from '~/common/adaptiveSpeed';
+import { decideAdaptiveSpeed, initialAdaptiveSpeedState, normalizeAdaptiveSpeedMode } from '~/common/adaptiveSpeed';
+import type { AdaptiveSpeedMode, AdaptiveSpeedState } from '~/common/adaptiveSpeed';
 import { getKickRoute } from '~/common/playback';
 import { readModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/database';
 
@@ -44,7 +44,7 @@ class AdaptiveSpeedController {
   private video: HTMLVideoElement | null = null;
   private mode: AdaptiveSpeedMode = 'adaptive';
   private snapshot: AdaptiveSpeedSnapshot = { mode: 'adaptive' };
-  private delayedSamples = 0;
+  private catchUpState: AdaptiveSpeedState = { ...initialAdaptiveSpeedState };
   private lastRateApplyAt = 0;
   private stopController: (() => void) | null = null;
   private listeners = new Set<SnapshotListener>();
@@ -97,7 +97,7 @@ class AdaptiveSpeedController {
     if (mode === this.mode) return;
     this.mode = mode;
     this.snapshot = { mode };
-    this.delayedSamples = 0;
+    this.resetCatchUp();
     this.listeners.forEach((listener) => listener());
     this.applyCurrentMode();
   }
@@ -115,7 +115,7 @@ class AdaptiveSpeedController {
     this.video?.removeEventListener('timeupdate', this.applyCurrentMode);
     this.video?.removeEventListener('playing', this.applyCurrentMode);
     this.video = null;
-    this.delayedSamples = 0;
+    this.resetCatchUp();
     this.lastRateApplyAt = 0;
   }
 
@@ -128,18 +128,18 @@ class AdaptiveSpeedController {
     }
 
     if (this.mode !== 'adaptive') {
-      this.delayedSamples = 0;
+      this.resetCatchUp();
       this.applyRate(Number(this.mode));
       return;
     }
 
-    const decision = decideAdaptiveSpeed(readLiveDelay(video), this.delayedSamples);
-    this.delayedSamples = decision.delayedSamples;
-    this.applyRate(decision.playbackRate, true);
+    const decision = decideAdaptiveSpeed(readLiveDelay(video), this.catchUpState);
+    this.catchUpState = decision.state;
+    this.applyRate(decision.playbackRate, decision.playbackRate > 1);
   };
 
   private applyRate(rate: number, throttle = false): void {
-    if (!this.video || Math.abs(this.video.playbackRate - rate) <= 0.01) return;
+    if (!this.video || Math.abs(this.video.playbackRate - rate) <= 0.002) return;
     const now = Date.now();
     if (throttle && now - this.lastRateApplyAt <= 250) return;
     this.video.playbackRate = rate;
@@ -148,7 +148,11 @@ class AdaptiveSpeedController {
 
   private restoreNormalSpeed(): void {
     this.applyRate(1);
-    this.delayedSamples = 0;
+    this.resetCatchUp();
+  }
+
+  private resetCatchUp(): void {
+    this.catchUpState = { ...initialAdaptiveSpeedState };
   }
 }
 
