@@ -1,5 +1,6 @@
 import CheckIcon from '~/assets/Icons/ControlIcons/CheckIcon';
 import ChevronDownIcon from '~/assets/Icons/ControlIcons/ChevronDownIcon';
+import { Tooltip } from '~/app/settings/components/Tooltip';
 import type { KeyboardEvent, RefObject } from 'react';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -7,6 +8,7 @@ import { createPortal } from 'react-dom';
 export interface SelectOption<T extends string> {
   label: string;
   value: T;
+  description?: string;
 }
 
 interface SelectBoxProps<T extends string> {
@@ -207,7 +209,7 @@ export default function SelectBox<T extends string>({
           >
             {options.map((option, index) => {
               const selected = option.value === value;
-              return (
+              const optionButton = (
                 <button
                   key={option.value}
                   id={`${baseId}-option-${index}`}
@@ -219,6 +221,19 @@ export default function SelectBox<T extends string>({
                   <span>{option.label}</span>
                   {selected && <CheckIcon aria-hidden="true" />}
                 </button>
+              );
+
+              if (!option.description) return optionButton;
+              return (
+                <Tooltip
+                  key={option.value}
+                  content={option.description}
+                  variant="settings"
+                  placement="right"
+                  alignment="start"
+                >
+                  {optionButton}
+                </Tooltip>
               );
             })}
           </div>,

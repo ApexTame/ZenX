@@ -1,5 +1,6 @@
 export type TooltipPlacement = 'top' | 'bottom' | 'left' | 'right';
-export type TooltipVariant = 'chat' | 'kick';
+export type TooltipVariant = 'chat' | 'kick' | 'settings';
+export type TooltipAlignment = 'center' | 'start';
 
 interface TooltipBounds {
   top: number;
@@ -25,6 +26,7 @@ export function getTooltipPosition(
   placement: TooltipPlacement,
   viewportWidth: number,
   viewportHeight: number,
+  alignment: TooltipAlignment = 'center',
 ): TooltipPosition {
   const horizontal = placement === 'top' || placement === 'bottom';
   const requestedLeft = horizontal
@@ -36,7 +38,9 @@ export function getTooltipPosition(
     ? placement === 'top'
       ? anchor.top - tooltip.height - tooltipGap
       : anchor.bottom + tooltipGap
-    : anchor.top + (anchor.height - tooltip.height) / 2;
+    : alignment === 'start'
+      ? anchor.top
+      : anchor.top + (anchor.height - tooltip.height) / 2;
   const left = Math.min(Math.max(viewportPadding, requestedLeft), viewportWidth - tooltip.width - viewportPadding);
   const top = Math.min(Math.max(viewportPadding, requestedTop), viewportHeight - tooltip.height - viewportPadding);
   const center = horizontal ? anchor.left + anchor.width / 2 - left : anchor.top + anchor.height / 2 - top;

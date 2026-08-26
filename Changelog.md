@@ -1,3 +1,7 @@
+# August 26, 2026
+
+- Improved: Adaptive Speed now smoothly and Silently catches up.
+
 # August 25, 2026
 
 - Fixed: Subscriber emotes no longer appear locked for subscribed Users.
