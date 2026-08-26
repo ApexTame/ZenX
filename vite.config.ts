@@ -71,6 +71,7 @@ export default defineConfig(({ mode }): UserConfig => {
       outDir: getOutputDirectory(target, development),
       emptyOutDir: true,
       cssCodeSplit: false,
+      modulePreload: false,
       sourcemap: development,
       rolldownOptions: {
         input: {

@@ -2,7 +2,7 @@ import type { ModerationController } from '~/composables/useModeration';
 import type { ChatMessage } from '~/types/chat';
 import type { KeywordModerationRule, KeywordRuleMatch } from '~/types/moderation';
 import { banUserAcrossChannels, timeoutUserAcrossChannels } from '~/lib/moderation';
-import { getModeratedChannels } from '~/db/database';
+import { getModeratedChannels } from '~/db/moderation';
 
 export type KeywordActionResult = 'applied' | 'blocked' | 'not-ready';
 

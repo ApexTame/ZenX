@@ -1,5 +1,5 @@
 import { asRecord } from '~/common/objects';
-import { readModuleSetting, setModuleSetting } from '~/db/database';
+import { readModuleSetting, setModuleSetting } from '~/db/moduleSettings';
 
 const qualityPreferenceSettingId = 'remember-stream-quality-value';
 const streamQualityKey = 'stream_quality';

@@ -1,5 +1,5 @@
-import { clearModeratedUser, getModerationHides } from '~/db/database';
-import type { ModerationHideRecord } from '~/db/database';
+import { clearModeratedUser, getModerationHides } from '~/db/moderation';
+import type { ModerationHideRecord } from '~/db/moderation';
 import { isUserModerationActive } from '~/lib/userCard';
 
 export async function getActiveModerationHides(

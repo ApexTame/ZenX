@@ -1,7 +1,7 @@
 import AddIcon from '~/assets/Icons/ControlIcons/AddIcon';
 import { useEffect, useState } from 'react';
 import { supportsCrossChannelKeywordAction, validateKeywordRule } from '~/common/moderation';
-import { getKeywordRules, saveKeywordRule, subscribeKeywordRules } from '~/db/database';
+import { getKeywordRules, saveKeywordRule, subscribeKeywordRules } from '~/db/chatData';
 import { KeywordRuleForm } from '~/modules/keyword-moderation/components/KeywordRuleForm';
 import { KeywordRuleList } from '~/modules/keyword-moderation/components/KeywordRuleList';
 import { createKeywordRule } from '~/modules/keyword-moderation/keywordModeration';

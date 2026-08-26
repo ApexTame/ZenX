@@ -4,7 +4,7 @@ import ResetIcon from '~/assets/Icons/ActionIcons/ResetIcon';
 import LoadingIcon from '~/assets/Icons/ControlIcons/LoadingIcon';
 import { useState } from 'react';
 import { banUser, banUserInAllModeratedChannels, timeoutUser, unbanUser } from '~/lib/moderation';
-import { clearModeratedUser, getModeratedChannels, hideModeratedUser } from '~/db/database';
+import { clearModeratedUser, getModeratedChannels, hideModeratedUser } from '~/db/moderation';
 import type { KickChatSender } from '~/types/chat';
 import { Tooltip } from '~/app/settings/components/Tooltip';
 

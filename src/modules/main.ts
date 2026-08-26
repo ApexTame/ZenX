@@ -9,7 +9,7 @@ import { mountSettingsButton } from '~/modules/settingsButton/SettingsButton';
 import { mountEmoteButton } from '~/modules/emote-button/emoteButton';
 import { interceptChatReplies } from '~/lib/replies';
 import { interceptNativePusherEvents } from '~/lib/pusher';
-import { loadModuleSettings } from '~/db/database';
+import { loadModuleSettings } from '~/db/moduleSettings';
 import { configureUpdateNotices } from '~/store/updateNotices';
 import { log } from '~/common/logger';
 

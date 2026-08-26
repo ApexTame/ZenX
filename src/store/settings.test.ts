@@ -3,16 +3,16 @@ import test from 'node:test';
 import { Categorys } from '~/app/settings/settings';
 import { DefineModule } from '~/common/DefineModule';
 import { startModules } from '~/common/ModuleRunner';
+import { database } from '~/db/idb';
 import {
-  database,
   getModuleSetting,
   previewModuleSetting,
   readModuleSetting,
   setModuleSetting,
   subscribeModuleSetting,
-} from '~/db/database';
+} from '~/db/moduleSettings';
 import { closeSettings, getSettingsOpen, openSettings, subscribeSettings } from '~/store/settings';
-import { isSettingMessage, mergeStoredModuleSetting, parseStoredModuleSettings } from '~/common/settingMessages';
+import { isSettingMessage } from '~/common/settingMessages';
 
 test('registers the persistent ZenX data tables', (): void => {
   assert.deepEqual(database.tables.map((table) => table.name).sort(), [
@@ -21,16 +21,11 @@ test('registers the persistent ZenX data tables', (): void => {
     'moderatedChannels',
     'moderationHides',
     'moduleSettings',
-    'updateState',
     'vodProgress',
   ]);
 });
 
-test('keeps extension-owned module settings valid across browser reloads', (): void => {
-  const stored = mergeStoredModuleSetting({ existing: true, invalid: null }, 'timestamp-format', '24-hour');
-
-  assert.deepEqual(stored, { existing: true, 'timestamp-format': '24-hour' });
-  assert.deepEqual(parseStoredModuleSettings(stored), stored);
+test('validates extension-owned module setting messages', (): void => {
   assert.equal(
     isSettingMessage({ type: 'settings-update', id: 'timestamp-format', value: '24-hour' }, 'settings-update'),
     true,

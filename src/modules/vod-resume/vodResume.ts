@@ -12,7 +12,7 @@ import {
   getVodProgress,
   getVodProgressEntries,
   saveVodProgress,
-} from '~/db/database';
+} from '~/db/vodProgress';
 import type { VodProgressRecord } from '~/types/vod';
 
 const saveInterval = 5_000;

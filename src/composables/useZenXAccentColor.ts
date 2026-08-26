@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getModuleSetting, subscribeModuleSetting } from '~/db/database';
+import { getModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import { DefaultZenXAccentColor, normalizeZenXAccentColor } from '~/modules/zenx-accent-color/zenxAccentColor';
 
 const ZenXAccentSettingId = 'zenx-accent-color';

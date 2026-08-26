@@ -1,6 +1,10 @@
 import type { ModuleCleanup, ModuleDefinition } from '~/common/DefineModule';
-import { readModuleSetting, subscribeModuleSetting, subscribeModuleSettingPreview } from '~/db/database';
-import type { StoredSettingValue } from '~/db/database';
+import {
+  readModuleSetting,
+  subscribeModuleSetting,
+  subscribeModuleSettingPreview,
+} from '~/db/moduleSettings';
+import type { StoredSettingValue } from '~/db/moduleSettings';
 import { log } from '~/common/logger';
 
 export function applyModuleEffect(module: ModuleDefinition, value: StoredSettingValue): ModuleCleanup | undefined {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { banUser, deleteMessage, getModerationAccess, pinMessage, timeoutUser, unbanUser } from '~/lib/moderation';
-import { clearModeratedUser, hideModeratedMessage, hideModeratedUser } from '~/db/database';
+import { clearModeratedUser, hideModeratedMessage, hideModeratedUser } from '~/db/moderation';
 import type { ChatMessage, ChatModerationState } from '~/types/chat';
 
 export interface ModerationController {

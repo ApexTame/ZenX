@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { getKeywordRules, subscribeKeywordRules } from '~/db/database';
+import { getKeywordRules, subscribeKeywordRules } from '~/db/chatData';
 import { getHighlightUsersSettings, subscribeHighlightUsersSettings } from '~/modules/highlight-users/highlightUsers';
 import { getChatPerformanceSettings, subscribeChatPerformance } from '~/store/chatPerformance';
 import type { ChatPerformanceSettings } from '~/store/chatPerformance';

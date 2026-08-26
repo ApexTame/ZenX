@@ -1,5 +1,4 @@
 const pageScriptId = 'zenx-page-script';
-const moduleSettingsStorageKey = 'zenx-module-settings';
 
 type SettingValue = boolean | number | string;
 
@@ -72,12 +71,16 @@ chrome.runtime.onMessage.addListener((message: unknown): false => {
 });
 
 async function hydrateModuleSettings(): Promise<void> {
-  const stored = await chrome.storage.local.get(moduleSettingsStorageKey);
-  const settings = parseStoredModuleSettings(stored[moduleSettingsStorageKey]);
+  try {
+    const storedSettings = (await chrome.runtime.sendMessage({ type: 'settings-read' })) as unknown;
+    const settings = parseStoredModuleSettings(storedSettings);
 
-  Object.entries(settings).forEach(([id, value]) => {
-    window.postMessage({ type: 'zenx-setting-sync', id, value }, window.location.origin);
-  });
+    Object.entries(settings).forEach(([id, value]) => {
+      window.postMessage({ type: 'zenx-setting-sync', id, value }, window.location.origin);
+    });
+  } finally {
+    window.postMessage({ type: 'zenx-settings-hydrated' }, window.location.origin);
+  }
 }
 
 injectPageScript(document, chrome.runtime.getURL('modules/main.js'), () => {

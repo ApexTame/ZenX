@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { createEmoteSets, getEmoteKey } from '~/common/emotes';
-import { getFavoriteEmotes, setFavoriteEmote } from '~/db/database';
+import { getFavoriteEmotes, setFavoriteEmote } from '~/db/chatData';
 import type { ChatEmote, EmoteFilter } from '~/types/emotes';
 import { EmoteMenuHeader } from '~/app/chat/emote-menu/EmoteMenuHeader';
 import { EmoteMenuTabs } from '~/app/chat/emote-menu/EmoteMenuTabs';

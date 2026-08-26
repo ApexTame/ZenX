@@ -1,5 +1,5 @@
 import { asRecord } from '~/common/objects';
-import { getModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/database';
+import { getModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import { DefaultZenXAccentColor, normalizeZenXAccentColor } from '~/modules/zenx-accent-color/zenxAccentColor';
 import type { ChatMessage } from '~/types/chat';
 import type { HighlightUser, HighlightUsersSettings, MessageHighlight } from '~/types/highlight';

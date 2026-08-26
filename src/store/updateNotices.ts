@@ -1,5 +1,11 @@
-import { getSeenUpdates, saveSeenUpdates } from '~/db/database';
+import { parseSeenUpdates, SeenUpdatesSettingId } from '~/common/updateNotices';
 import type { SeenUpdates } from '~/common/updateNotices';
+import {
+  readModuleSetting,
+  setModuleSetting,
+  subscribeModuleSetting,
+  waitForModuleSettingsHydration,
+} from '~/db/moduleSettings';
 
 interface UpdateNoticeSnapshot {
   loaded: boolean;
@@ -40,8 +46,19 @@ export function configureUpdateNotices(version: string, moduleIds: string[]): vo
   };
 }
 
+function applySeenUpdates(value: unknown): void {
+  const seenUpdates = parseSeenUpdates(value);
+  if (!seenUpdates) return;
+  snapshot = { ...snapshot, loaded: true, seenUpdates };
+  notifyListeners();
+}
+
+subscribeModuleSetting(SeenUpdatesSettingId, applySeenUpdates);
+
 export function loadUpdateNotices(): Promise<void> {
-  loading ??= getSeenUpdates().then((seenUpdates) => {
+  loading ??= waitForModuleSettingsHydration().then(() => {
+    const storedValue = readModuleSetting(SeenUpdatesSettingId);
+    const seenUpdates = parseSeenUpdates(storedValue);
     snapshot = { ...snapshot, loaded: true, seenUpdates };
     notifyListeners();
   });
@@ -58,5 +75,5 @@ export async function markUpdatesSeen(fixes: boolean, moduleIds: string[]): Prom
   };
   snapshot = { ...snapshot, seenUpdates: nextSeenUpdates };
   notifyListeners();
-  await saveSeenUpdates(nextSeenUpdates.version, nextSeenUpdates.moduleIds);
+  await setModuleSetting(SeenUpdatesSettingId, JSON.stringify(nextSeenUpdates));
 }

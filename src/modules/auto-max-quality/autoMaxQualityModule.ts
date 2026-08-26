@@ -1,6 +1,6 @@
 import { Categorys } from '~/app/settings/settings';
 import { DefineModule } from '~/common/DefineModule';
-import { loadModuleSettings, readModuleSetting } from '~/db/database';
+import { loadModuleSettings, readModuleSetting } from '~/db/moduleSettings';
 import { interceptAutoMaxQualityWorkers } from '~/modules/auto-max-quality/autoMaxQuality';
 
 export const ModuleId = 'auto-max-quality';

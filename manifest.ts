@@ -66,7 +66,7 @@ export function createManifest(target: BrowserTarget): ExtensionManifest {
       default_title: 'ZenX',
       default_icon: icons,
     },
-    permissions: ['storage'],
+    permissions: [],
     host_permissions: kickMatches,
     background:
       target === 'firefox'

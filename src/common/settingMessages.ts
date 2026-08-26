@@ -7,8 +7,6 @@ export interface SettingMessage {
   value: SettingValue;
 }
 
-export const ModuleSettingsStorageKey = 'zenx-module-settings';
-
 export function isSettingValue(value: unknown): value is SettingValue {
   return (
     typeof value === 'boolean' || typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))
@@ -25,18 +23,4 @@ export function isSettingMessage(value: unknown, type: SettingMessageType): valu
     'value' in value &&
     isSettingValue(value.value)
   );
-}
-
-export function parseStoredModuleSettings(value: unknown): Record<string, SettingValue> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
-
-  return Object.fromEntries(Object.entries(value).filter(([id, setting]) => id.length > 0 && isSettingValue(setting)));
-}
-
-export function mergeStoredModuleSetting(
-  settings: unknown,
-  id: string,
-  value: SettingValue,
-): Record<string, SettingValue> {
-  return { ...parseStoredModuleSettings(settings), [id]: value };
 }

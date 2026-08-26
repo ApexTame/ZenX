@@ -21,6 +21,7 @@ test('creates a Chromium service worker manifest', (): void => {
   });
   assert.equal(manifest.browser_specific_settings, undefined);
   assert.equal(manifest.version, packageJson.version);
+  assert.deepEqual(manifest.permissions, []);
 });
 
 test('creates a Firefox background script manifest', (): void => {

@@ -5,10 +5,10 @@ import type { ModuleDefinition } from '~/common/DefineModule';
 import type { ModerationController } from '~/composables/useModeration';
 import type { ChatMessage } from '~/types/chat';
 import { getTooltipPosition } from '~/common/tooltips';
-import { getUpdateNoticeState } from '~/common/updateNotices';
+import { getUpdateNoticeState, parseSeenUpdates } from '~/common/updateNotices';
 import { normalizeCurrentUser } from '~/lib/user';
 import { normalizeChannelSlug } from '~/common/channels';
-import { parseSettingsBackup } from '~/db/database';
+import { parseSettingsBackup } from '~/db/moduleSettings';
 import { applyModuleEffect } from '~/common/ModuleRunner';
 import { normalizeChatFontSize } from '~/common/chatFontSize';
 import { hexToHsv, hsvToHex, normalizeHexColor } from '~/common/color';
@@ -144,6 +144,11 @@ test('discovers fixes and new modules from the installed version and module regi
     fixes: true,
     moduleIds: new Set(['existing-module']),
   });
+  assert.deepEqual(parseSeenUpdates('{"version":"1.1.0","moduleIds":["existing-module"]}'), {
+    version: '1.1.0',
+    moduleIds: ['existing-module'],
+  });
+  assert.equal(parseSeenUpdates('{"version":1,"moduleIds":[]}'), null);
 });
 
 test('registers standalone modules in their declared settings categories', (): void => {

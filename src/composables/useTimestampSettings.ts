@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
-import { readModuleSetting, subscribeModuleSetting } from '~/db/database';
+import { readModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import { getTimestampVisibility, normalizeTimestampFormat, subscribeTimestampVisibility } from '~/store/timestamps';
 import type { TimestampSettings } from '~/store/timestamps';
 

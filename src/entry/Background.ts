@@ -1,7 +1,3 @@
-const installationKey = 'zenx-installed';
-const moduleSettingsStorageKey = 'zenx-module-settings';
-let settingUpdates = Promise.resolve();
-
 type SettingValue = boolean | number | string;
 
 interface SettingMessage {
@@ -10,37 +6,28 @@ interface SettingMessage {
   value: SettingValue;
 }
 
-function isSettingValue(value: unknown): value is SettingValue {
-  return (
-    typeof value === 'boolean' || typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))
-  );
+interface SettingsReadMessage {
+  type: 'settings-read';
+}
+
+const databaseModule = import('~/db/idb');
+let settingUpdates = Promise.resolve();
+
+function isSettingsReadMessage(value: unknown): value is SettingsReadMessage {
+  return Boolean(value && typeof value === 'object' && 'type' in value && value.type === 'settings-read');
 }
 
 function isSettingMessage(value: unknown): value is SettingMessage {
   if (!value || typeof value !== 'object') return false;
+  const message = value as Partial<SettingMessage>;
   return (
-    'type' in value &&
-    value.type === 'settings-update' &&
-    'id' in value &&
-    typeof value.id === 'string' &&
-    'value' in value &&
-    isSettingValue(value.value)
+    message.type === 'settings-update' &&
+    typeof message.id === 'string' &&
+    ['boolean', 'number', 'string'].includes(typeof message.value)
   );
 }
 
-function mergeStoredModuleSetting(settings: unknown, id: string, value: SettingValue): Record<string, SettingValue> {
-  const entries =
-    settings && typeof settings === 'object' && !Array.isArray(settings)
-      ? Object.entries(settings).filter(([key, setting]) => key.length > 0 && isSettingValue(setting))
-      : [];
-  return { ...Object.fromEntries(entries), [id]: value };
-}
-
-async function synchronizeSetting(message: SettingMessage, sourceTabId?: number): Promise<void> {
-  const stored = await chrome.storage.local.get(moduleSettingsStorageKey);
-  const settings = mergeStoredModuleSetting(stored[moduleSettingsStorageKey], message.id, message.value);
-  await chrome.storage.local.set({ [moduleSettingsStorageKey]: settings });
-
+async function broadcastSetting(message: SettingMessage, sourceTabId?: number): Promise<void> {
   const tabs = await chrome.tabs.query({});
   await Promise.allSettled(
     tabs.map((tab) =>
@@ -51,20 +38,35 @@ async function synchronizeSetting(message: SettingMessage, sourceTabId?: number)
   );
 }
 
+async function synchronizeSetting(message: SettingMessage, sourceTabId?: number): Promise<void> {
+  const { writeExtensionSetting } = await databaseModule;
+  await writeExtensionSetting(message.id, message.value);
+  await broadcastSetting(message, sourceTabId);
+}
+
 function queueSettingUpdate(message: SettingMessage, sourceTabId?: number): Promise<void> {
   const update = settingUpdates.then(() => synchronizeSetting(message, sourceTabId));
   settingUpdates = update.catch(() => undefined);
   return update;
 }
 
-chrome.runtime.onInstalled.addListener((): void => {
-  void chrome.storage.local.set({ [installationKey]: true });
-});
-
 chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse): boolean => {
-  if (sender.id === chrome.runtime.id && isSettingMessage(message)) {
-    void queueSettingUpdate(message, sender.tab?.id).finally(sendResponse);
+  if (sender.id !== chrome.runtime.id) return false;
+
+  if (isSettingsReadMessage(message)) {
+    void databaseModule
+      .then(({ readExtensionSettings }) => readExtensionSettings())
+      .then(sendResponse)
+      .catch(() => sendResponse({}));
     return true;
   }
+
+  if (isSettingMessage(message)) {
+    void queueSettingUpdate(message, sender.tab?.id)
+      .then(() => sendResponse(undefined))
+      .catch(() => sendResponse(undefined));
+    return true;
+  }
+
   return false;
 });

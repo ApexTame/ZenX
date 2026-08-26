@@ -1,7 +1,7 @@
 import { decideAdaptiveSpeed, initialAdaptiveSpeedState, normalizeAdaptiveSpeedMode } from '~/common/adaptiveSpeed';
 import type { AdaptiveSpeedMode, AdaptiveSpeedState } from '~/common/adaptiveSpeed';
 import { getKickRoute } from '~/common/playback';
-import { readModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/database';
+import { readModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 
 export interface AdaptiveSpeedSnapshot {
   mode: AdaptiveSpeedMode;

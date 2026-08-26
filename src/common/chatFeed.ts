@@ -1,6 +1,6 @@
 import type { ChatAutoModeration, ChatMessage, ChatModerationState } from '~/types/chat';
 import type { ChatEvent, ChatFeedItem } from '~/types/events';
-import type { ModerationHideRecord } from '~/db/database';
+import type { ModerationHideRecord } from '~/db/moderation';
 
 const maximumFeedItems = 1_000;
 const moderationEventKinds = new Set(['ban', 'timeout', 'unban', 'untimeout']);

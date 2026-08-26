@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { exportSettingsBackup, importSettingsBackup, parseSettingsBackup } from '~/db/database';
+import { exportSettingsBackup, importSettingsBackup, parseSettingsBackup } from '~/db/moduleSettings';
 import type { CurrentUser } from '~/types/user';
 import { ModeratedChannels } from '~/app/settings/components/UI/ModeratedChannels';
 import { Avatar } from '~/app/settings/components/Avatar';

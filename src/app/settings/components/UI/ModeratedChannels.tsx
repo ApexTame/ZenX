@@ -7,7 +7,7 @@ import {
   getModeratedChannels,
   saveModeratedChannel,
   subscribeModeratedChannels,
-} from '~/db/database';
+} from '~/db/moderation';
 import { getModerationAccess } from '~/lib/moderation';
 
 export function ModeratedChannels(): React.JSX.Element {

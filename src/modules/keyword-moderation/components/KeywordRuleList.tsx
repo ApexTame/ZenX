@@ -1,6 +1,6 @@
 import DeleteIcon from '~/assets/Icons/ActionIcons/DeleteIcon';
 import Toggle from '~/app/settings/components/Inputs/Toggle';
-import { deleteKeywordRule, saveKeywordRule } from '~/db/database';
+import { deleteKeywordRule, saveKeywordRule } from '~/db/chatData';
 import type { KeywordModerationRule } from '~/types/moderation';
 
 interface KeywordRuleListProps {

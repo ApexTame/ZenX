@@ -24,6 +24,12 @@ test('places browser packages in the release directory', (): void => {
 
 test('keeps extension entry scripts standalone for Firefox', (): void => {
   ['src/entry/Content.ts', 'src/entry/Background.ts'].forEach((path) => {
-    assert.doesNotMatch(readFileSync(resolve(path), 'utf8'), /^\s*import\s/mu);
+    const source = readFileSync(resolve(path), 'utf8');
+    assert.doesNotMatch(source, /^\s*import\s/mu);
+    assert.doesNotMatch(source, /chrome\.storage/u);
   });
+});
+
+test('keeps DOM-based module preloading out of extension workers', (): void => {
+  assert.match(readFileSync(resolve('vite.config.ts'), 'utf8'), /modulePreload:\s*false/u);
 });

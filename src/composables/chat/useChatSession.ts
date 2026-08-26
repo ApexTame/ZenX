@@ -12,7 +12,7 @@ import {
   setUserModeration,
 } from '~/common/chatFeed';
 import { findKeywordRuleMatch } from '~/common/moderation';
-import { clearModeratedUser, hideModeratedMessage, hideModeratedUser } from '~/db/database';
+import { clearModeratedUser, hideModeratedMessage, hideModeratedUser } from '~/db/moderation';
 import { getChannel, getSubscriberBadges } from '~/lib/channel';
 import { getChatHistory, parseLiveChatMessage } from '~/lib/chat';
 import { isChatCleared, isMessageDeleted, parseChatEvent } from '~/lib/events';
