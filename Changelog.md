@@ -1,5 +1,6 @@
 # August 26, 2026
 
+- Fixed: emote menu closing adding emotes to the input.
 - Fixed: Seen update dots returning after refreshing Firefox.
 - Improved: Adaptive Speed now smoothly and Silently catches up.
 

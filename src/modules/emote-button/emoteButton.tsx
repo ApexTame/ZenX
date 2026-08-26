@@ -60,7 +60,6 @@ function EmoteButton(): React.JSX.Element {
 
   const select = (emote: ChatEmote): void => {
     insertEditorEmote(emote, { restoreCapturedSelection: true });
-    close();
   };
 
   return (
