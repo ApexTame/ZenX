@@ -12,7 +12,7 @@ dist
 dist-ssr
 /release/
 *.local
-legacy
+MD
 
 # Editor directories and files
 .vscode/*
