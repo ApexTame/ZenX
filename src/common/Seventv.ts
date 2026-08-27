@@ -24,9 +24,8 @@ export function createSevenTvUsernameStyle(
   fallbackColor: string,
   cosmetics: SevenTvUserCosmetics | null,
 ): CSSProperties {
-  const color = cosmetics?.color == null ? fallbackColor : sevenTvColorToRgba(cosmetics.color);
   const paint = cosmetics?.paint;
-  if (!paint) return { color };
+  if (!paint) return { color: fallbackColor };
 
   const shadows = paint.shadows
     .map(
@@ -36,7 +35,7 @@ export function createSevenTvUsernameStyle(
     .join(' ');
 
   return {
-    color: paint.color == null ? color : sevenTvColorToRgba(paint.color),
+    color: paint.color == null ? fallbackColor : sevenTvColorToRgba(paint.color),
     backgroundColor: 'currentColor',
     backgroundImage: createPaintBackground(paint),
     backgroundSize: 'cover',

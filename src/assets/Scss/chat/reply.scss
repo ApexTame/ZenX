@@ -38,11 +38,11 @@
 
   .zenx-chat-reply-message {
     display: block;
-    overflow: hidden;
+    min-width: 0;
     padding: 0 1.25rem;
     color: var(--ZenX-text-color-normal);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    white-space: normal;
 
     .zenx-chat-reply-timestamp {
       padding-right: 0.3125rem;
@@ -52,12 +52,8 @@
       font-variant-numeric: tabular-nums;
     }
 
-    .zenx-chat-reply-content {
-      font-weight: 400;
-
-      .zenx-chat-emote {
-        height: 1.125rem;
-      }
+    .zenx-chat-emote {
+      height: 1.125rem;
     }
   }
 

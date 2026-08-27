@@ -186,11 +186,10 @@ zenx-container {
   .zenx-chat-message-reply {
     display: block;
     width: 100%;
-    overflow: hidden;
     color: var(--ZenX-text-color-muted);
     font-size: 0.9167em;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    white-space: normal;
 
     .zenx-chat-emote {
       height: 1rem;

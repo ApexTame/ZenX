@@ -1,10 +1,4 @@
-import type {
-  SevenTvBadge,
-  SevenTvPaint,
-  SevenTvUserCosmetics,
-  SevenTvUserResponse,
-  SevenTvUserStyle,
-} from '~/types/Seventv';
+import type { SevenTvBadge, SevenTvPaint, SevenTvUserCosmetics, SevenTvUserResponse } from '~/types/Seventv';
 
 const sevenTvApi = 'https://7tv.io/v3';
 const sevenTvGraphQl = 'https://api.7tv.app/v3/gql';
@@ -39,8 +33,8 @@ async function fetchJson<Response>(url: string, init?: RequestInit): Promise<Res
   }
 }
 
-function emptyCosmetics(style: SevenTvUserStyle): SevenTvUserCosmetics {
-  return { color: style.color ?? null, paint: null, badge: null };
+function emptyCosmetics(): SevenTvUserCosmetics {
+  return { paint: null, badge: null };
 }
 
 export async function getSevenTvUserCosmetics(kickUserId: number): Promise<SevenTvUserCosmetics | null> {
@@ -51,7 +45,7 @@ export async function getSevenTvUserCosmetics(kickUserId: number): Promise<Seven
   if (!style) return null;
 
   const cosmeticIds = [style.paint_id, style.badge_id].filter((id): id is string => Boolean(id));
-  if (!cosmeticIds.length) return emptyCosmetics(style);
+  if (!cosmeticIds.length) return emptyCosmetics();
 
   const result = await fetchJson<CosmeticsResponse>(sevenTvGraphQl, {
     method: 'POST',
@@ -59,10 +53,9 @@ export async function getSevenTvUserCosmetics(kickUserId: number): Promise<Seven
     body: JSON.stringify({ query: cosmeticsQuery, variables: { list: cosmeticIds } }),
   });
   const cosmetics = result?.data?.cosmetics;
-  if (!cosmetics) return emptyCosmetics(style);
+  if (!cosmetics) return emptyCosmetics();
 
   return {
-    color: style.color ?? null,
     paint: cosmetics.paints?.find((paint) => paint.id === style.paint_id) ?? null,
     badge: cosmetics.badges?.find((badge) => badge.id === style.badge_id) ?? null,
   };

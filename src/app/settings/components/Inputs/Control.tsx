@@ -15,12 +15,7 @@ import Toggle from '~/app/settings/components/Inputs/Toggle';
 import { formatSliderValue } from '~/common/DefineModule';
 import type { ModuleDefinition, ModuleDisabledCondition } from '~/common/DefineModule';
 import type { ValueModuleDefinition } from '~/common/DefineModule';
-import {
-  getModuleSetting,
-  previewModuleSetting,
-  setModuleSetting,
-  subscribeModuleSetting,
-} from '~/db/moduleSettings';
+import { getModuleSetting, previewModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import type { StoredSettingValue } from '~/db/moduleSettings';
 import { UpdateDot } from '~/app/settings/components/UpdateDot';
 

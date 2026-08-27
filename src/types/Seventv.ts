@@ -1,5 +1,4 @@
 export interface SevenTvUserStyle {
-  color?: number | null;
   paint_id?: string | null;
   badge_id?: string | null;
 }
@@ -42,7 +41,6 @@ export interface SevenTvBadge {
 }
 
 export interface SevenTvUserCosmetics {
-  color: number | null;
   paint: SevenTvPaint | null;
   badge: SevenTvBadge | null;
 }

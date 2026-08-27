@@ -57,9 +57,7 @@ export function ReplyBar({ replayStartedAt, emotes }: ReplyBarProps): React.Reac
             {reply.username}
           </span>
           <span className="zenx-chat-reply-separator">: </span>
-          <span className="zenx-chat-reply-content">
-            <MessageTokens content={reply.content} emotes={emotes} />
-          </span>
+          <MessageTokens content={reply.content} emotes={emotes} />
         </span>
       </div>
       <button className="zenx-chat-reply-close" aria-label="Cancel reply" onClick={cancelReply}>

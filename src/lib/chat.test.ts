@@ -813,14 +813,13 @@ test('uses concise Kick and 7TV emote set headings', () => {
   assert.equal(formatSevenTvSetName('Apex', 'global'), 'Global Emotes');
 });
 
-test('creates 7TV username colors and paint styles', () => {
+test('keeps Kick username colors unless a 7TV paint is active', () => {
   assert.equal(sevenTvColorToRgba(0xff0000ff), 'rgba(255, 0, 0, 1.000)');
-  assert.deepEqual(createSevenTvUsernameStyle('#ffffff', { color: 0x00ff00ff, paint: null, badge: null }), {
-    color: 'rgba(0, 255, 0, 1.000)',
+  assert.deepEqual(createSevenTvUsernameStyle('#ff4da6', { paint: null, badge: null }), {
+    color: '#ff4da6',
   });
 
   const style = createSevenTvUsernameStyle('#ffffff', {
-    color: null,
     badge: null,
     paint: {
       id: 'paint',

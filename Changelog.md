@@ -1,5 +1,6 @@
 # August 26, 2026
 
+- Fixed: Username colors now match Kick when a user does not have a 7TV paint.
 - Fixed: emote menu closing adding emotes to the input.
 - Fixed: Seen update dots returning after refreshing Firefox.
 - Improved: Adaptive Speed now smoothly and Silently catches up.
