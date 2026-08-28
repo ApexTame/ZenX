@@ -44,6 +44,13 @@ interface InlineStyleValue {
 type StyleElement = HTMLElement | SVGElement;
 type PatchedProperties = Map<string, InlineStyleValue>;
 
+interface KickAccentController {
+  update: (value: string) => void;
+  stop: () => void;
+}
+
+const activeControllers = new WeakMap<Document, KickAccentController>();
+
 function isDefaultKickGreen(value: string): boolean {
   const compact = value.toLocaleLowerCase().replace(/\s/gu, '');
   return compact === '#53fc18' || compact === 'rgb(83,252,24)' || compact === 'rgba(83,252,24,1)';
@@ -81,8 +88,14 @@ export function normalizeKickAccentColor(value: unknown): string {
 }
 
 export function applyKickAccentColor(pageDocument: Document, value: string): () => void {
+  const activeController = activeControllers.get(pageDocument);
+  if (activeController) {
+    activeController.update(value);
+    return activeController.stop;
+  }
+
   const pageWindow = pageDocument.defaultView ?? window;
-  const color = normalizeKickAccentColor(value);
+  let color = normalizeKickAccentColor(value);
   const variables = new Set(kickBrandVariables);
   const patches = new Map<StyleElement, PatchedProperties>();
   const shallowPending = new Set<Element>();
@@ -157,6 +170,29 @@ export function applyKickAccentColor(pageDocument: Document, value: string): () 
     if (!animationFrame) animationFrame = pageWindow.requestAnimationFrame(flush);
   };
 
+  let stopped = false;
+  const controller: KickAccentController = {
+    update: (nextValue): void => {
+      if (stopped) return;
+      const nextColor = normalizeKickAccentColor(nextValue);
+      if (nextColor === color) return;
+      color = nextColor;
+      renderVariables();
+    },
+    stop: (): void => {
+      if (stopped) return;
+      stopped = true;
+      if (activeControllers.get(pageDocument) === controller) activeControllers.delete(pageDocument);
+      pageObserver.disconnect();
+      themeObserver.disconnect();
+      shallowPending.clear();
+      deepPending.clear();
+      if (animationFrame) pageWindow.cancelAnimationFrame(animationFrame);
+      for (const element of [...patches.keys()]) restoreElement(element);
+      style.remove();
+    },
+  };
+
   synchronizeVariables();
   if (pageDocument.body) patchTree(pageDocument.body);
 
@@ -178,16 +214,14 @@ export function applyKickAccentColor(pageDocument: Document, value: string): () 
     subtree: true,
   });
 
-  const themeObserver = new pageWindow.MutationObserver(synchronizeVariables);
+  const themeObserver = new pageWindow.MutationObserver((mutations) => {
+    const hasExternalChange = mutations.some(
+      (mutation) => mutation.target !== style && !style.contains(mutation.target),
+    );
+    if (hasExternalChange) synchronizeVariables();
+  });
   themeObserver.observe(pageDocument.head ?? pageDocument.documentElement, { childList: true, subtree: true });
+  activeControllers.set(pageDocument, controller);
 
-  return (): void => {
-    pageObserver.disconnect();
-    themeObserver.disconnect();
-    shallowPending.clear();
-    deepPending.clear();
-    if (animationFrame) pageWindow.cancelAnimationFrame(animationFrame);
-    for (const element of [...patches.keys()]) restoreElement(element);
-    style.remove();
-  };
+  return controller.stop;
 }

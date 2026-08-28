@@ -34,13 +34,25 @@ export function startModules(modules: Record<string, ModuleDefinition>): ModuleC
         log.warn(`Module effect failed: ${id}`, error);
       }
     };
+    const preview = (value: StoredSettingValue): void => {
+      if (module.control !== 'COLOR') {
+        apply(value);
+        return;
+      }
+
+      try {
+        applyModuleEffect(module, value);
+      } catch (error: unknown) {
+        log.warn(`Module preview failed: ${id}`, error);
+      }
+    };
 
     apply(readModuleSetting(id) ?? module.defaultValue);
     unsubscribers.push(
       subscribeModuleSetting(id, (value) => {
         apply(value);
       }),
-      subscribeModuleSettingPreview(id, apply),
+      subscribeModuleSettingPreview(id, preview),
     );
   }
 

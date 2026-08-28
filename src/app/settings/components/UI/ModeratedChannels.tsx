@@ -1,5 +1,5 @@
-import DeleteIcon from '~/assets/Icons/ActionIcons/DeleteIcon';
 import AddIcon from '~/assets/Icons/ControlIcons/AddIcon';
+import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import { useEffect, useState } from 'react';
 import { normalizeChannelSlug } from '~/common/channels';
 import {
@@ -82,7 +82,7 @@ export function ModeratedChannels(): React.JSX.Element {
             <div key={channel}>
               <span>{channel}</span>
               <button aria-label={`Remove ${channel}`} onClick={() => void deleteModeratedChannel(channel)}>
-                <DeleteIcon />
+                <CloseIcon />
               </button>
             </div>
           ))}

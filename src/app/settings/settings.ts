@@ -33,9 +33,26 @@ interface SubcategoryPosition {
 
 export const Categorys = {
   Home: 1,
-  General: 2,
+  Appearance: 2,
   Chat: 3,
   Video: 4,
+  Layout: 5,
+};
+
+const SubcategoryOrder: Partial<Record<number, string[]>> = {
+  [Categorys.Appearance]: ['Colors'],
+  [Categorys.Chat]: [
+    'Experience',
+    'Appearance',
+    'Cosmetics',
+    'Input',
+    'Emotes',
+    'Highlights',
+    'Moderation',
+    'Performance',
+  ],
+  [Categorys.Video]: ['Player', 'Stream Quality', 'Audio', 'VODs', 'Raids'],
+  [Categorys.Layout]: ['Chat', 'Nav', 'Sidebar', 'Browse', 'Video Player'],
 };
 
 function getModulePlacement(module: SettingsModule): number {
@@ -108,8 +125,16 @@ function createSubcategories(
     const firstIsPrimary = isPrimarySubcategory(categoryName, first.name);
     const secondIsPrimary = isPrimarySubcategory(categoryName, second.name);
 
-    if (firstIsPrimary === secondIsPrimary) return 0;
-    return firstIsPrimary ? -1 : 1;
+    if (firstIsPrimary !== secondIsPrimary) return firstIsPrimary ? -1 : 1;
+
+    const order = SubcategoryOrder[categoryId] ?? [];
+    const firstIndex = order.indexOf(first.name);
+    const secondIndex = order.indexOf(second.name);
+    const firstOrder = firstIndex === -1 ? order.length : firstIndex;
+    const secondOrder = secondIndex === -1 ? order.length : secondIndex;
+
+    if (firstOrder !== secondOrder) return firstOrder - secondOrder;
+    return first.name.localeCompare(second.name);
   });
 }
 

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createSevenTvUsernameStyle } from '~/common/Seventv';
 import { getSevenTvUserCosmetics } from '~/lib/SeventvCosmetics';
+import { useChatFeature } from '~/composables/useChatFeature';
 import type { KickChatSender } from '~/types/chat';
 import type { SevenTvUserCosmetics } from '~/types/Seventv';
 
@@ -22,13 +23,15 @@ function loadCosmetics(userId: number): Promise<SevenTvUserCosmetics | null> {
   return request;
 }
 
-export function useSevenTvCosmetics(userId: number): SevenTvUserCosmetics | null {
+export function useSevenTvCosmetics(userId: number, enabled = true): SevenTvUserCosmetics | null {
   const [state, setState] = useState<{ userId: number; cosmetics: SevenTvUserCosmetics | null }>(() => ({
     userId,
-    cosmetics: cosmeticsCache.get(userId) ?? null,
+    cosmetics: enabled ? (cosmeticsCache.get(userId) ?? null) : null,
   }));
 
   useEffect(() => {
+    if (!enabled) return;
+
     let active = true;
     void loadCosmetics(userId).then((result) => {
       if (active) setState({ userId, cosmetics: result });
@@ -36,13 +39,15 @@ export function useSevenTvCosmetics(userId: number): SevenTvUserCosmetics | null
     return (): void => {
       active = false;
     };
-  }, [userId]);
+  }, [enabled, userId]);
 
+  if (!enabled) return null;
   return state.userId === userId ? state.cosmetics : (cosmeticsCache.get(userId) ?? null);
 }
 
 export function useSevenTvUsernameStyle(sender: KickChatSender): React.CSSProperties {
-  const cosmetics = useSevenTvCosmetics(sender.id);
+  const enabled = useChatFeature('sevenTvUsernamePaints');
+  const cosmetics = useSevenTvCosmetics(sender.id, enabled);
   const fallbackColor = sender.identity.color || '#ffffff';
   return useMemo(() => createSevenTvUsernameStyle(fallbackColor, cosmetics), [cosmetics, fallbackColor]);
 }

@@ -5,7 +5,7 @@ import { startRememberStreamQuality } from '~/modules/remember-stream-quality/re
 export const ModuleId = 'remember-stream-quality';
 
 export const Module = DefineModule('TOGGLE', {
-  category: [Categorys.Video, 'Video'],
+  category: [Categorys.Video, 'Stream Quality'],
   label: 'Remember Stream Quality',
   description: 'Restores your last selected stream quality.',
   defaultValue: false,

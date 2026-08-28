@@ -5,7 +5,7 @@ import { mountAdaptiveSpeedButton } from '~/modules/adaptive-speed/mountAdaptive
 
 export const Modules = {
   'adaptive-speed': DefineModule('TOGGLE', {
-    category: [Categorys.Video, 'Video'],
+    category: [Categorys.Video, 'Player'],
     label: 'Adaptive Speed',
     description: 'Automatically speeds up live streams when they fall behind.',
     defaultValue: false,

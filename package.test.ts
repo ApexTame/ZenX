@@ -28,8 +28,20 @@ test('keeps extension entry scripts standalone for Firefox', (): void => {
     assert.doesNotMatch(source, /^\s*import\s/mu);
     assert.doesNotMatch(source, /chrome\.storage/u);
   });
+
+  assert.doesNotMatch(readFileSync(resolve('src/entry/Background.ts'), 'utf8'), /\bimport\s*\(/u);
 });
 
 test('keeps DOM-based module preloading out of extension workers', (): void => {
   assert.match(readFileSync(resolve('vite.config.ts'), 'utf8'), /modulePreload:\s*false/u);
+});
+
+test('persists favorite emotes in the extension-owned database', (): void => {
+  const background = readFileSync(resolve('src/entry/Background.ts'), 'utf8');
+  const content = readFileSync(resolve('src/entry/Content.ts'), 'utf8');
+  assert.match(background, /extensionDatabaseVersion = 6/u);
+  assert.match(background, /favorite-emotes-read/u);
+  assert.match(background, /favorite-emotes-update/u);
+  assert.match(content, /zenx-favorite-emotes-sync/u);
+  assert.match(content, /zenx-favorite-emotes-update/u);
 });

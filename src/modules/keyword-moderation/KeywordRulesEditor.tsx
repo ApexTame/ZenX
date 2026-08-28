@@ -1,9 +1,8 @@
 import AddIcon from '~/assets/Icons/ControlIcons/AddIcon';
 import { useEffect, useState } from 'react';
 import { supportsCrossChannelKeywordAction, validateKeywordRule } from '~/common/moderation';
-import { getKeywordRules, saveKeywordRule, subscribeKeywordRules } from '~/db/chatData';
+import { deleteKeywordRule, getKeywordRules, saveKeywordRule, subscribeKeywordRules } from '~/db/chatData';
 import { KeywordRuleForm } from '~/modules/keyword-moderation/components/KeywordRuleForm';
-import { KeywordRuleList } from '~/modules/keyword-moderation/components/KeywordRuleList';
 import { createKeywordRule } from '~/modules/keyword-moderation/keywordModeration';
 import type { KeywordModerationRule } from '~/types/moderation';
 
@@ -19,16 +18,29 @@ function normalizeRuleScope(rule: KeywordModerationRule): KeywordModerationRule 
   return { ...rule, scope: 'channel', channelSlug: getCurrentChannelSlug() };
 }
 
+function updateKeywordRule<Key extends keyof KeywordModerationRule>(
+  rule: KeywordModerationRule,
+  key: Key,
+  value: KeywordModerationRule[Key],
+): KeywordModerationRule {
+  const next = { ...rule, [key]: value };
+  if (key === 'action') return normalizeRuleScope(next);
+  if (key !== 'scope') return next;
+  return next.scope === 'channel' ? { ...next, channelSlug: getCurrentChannelSlug() } : { ...next, channelSlug: '' };
+}
+
 export function KeywordRulesEditor(): React.JSX.Element {
   const [rules, setRules] = useState<KeywordModerationRule[]>([]);
-  const [draft, setDraft] = useState<KeywordModerationRule | null>(null);
-  const [status, setStatus] = useState('');
+  const [newRule, setNewRule] = useState<KeywordModerationRule | null>(null);
+  const [statuses, setStatuses] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let active = true;
     const load = (): void => {
       void getKeywordRules().then((items) => {
-        if (active) setRules(items);
+        if (!active) return;
+        setRules(items);
+        setNewRule((current) => (items.length || current ? current : createKeywordRule(getCurrentChannelSlug())));
       });
     };
     load();
@@ -39,63 +51,86 @@ export function KeywordRulesEditor(): React.JSX.Element {
     };
   }, []);
 
-  const updateDraft = <Key extends keyof KeywordModerationRule>(key: Key, value: KeywordModerationRule[Key]): void => {
-    setDraft((current) => {
-      if (!current) return current;
-      const next = { ...current, [key]: value };
-      if (key === 'action') return normalizeRuleScope(next);
-      if (key !== 'scope') return next;
-      return value === 'channel' ? { ...next, channelSlug: getCurrentChannelSlug() } : { ...next, channelSlug: '' };
+  const setStatus = (ruleId: string, status: string): void => {
+    setStatuses((current) => ({ ...current, [ruleId]: status }));
+  };
+
+  const saveRule = (rule: KeywordModerationRule, isNew: boolean): void => {
+    const normalizedRule = normalizeRuleScope(rule);
+    const error = validateKeywordRule(normalizedRule);
+    if (error) {
+      setStatus(rule.id, error);
+      return;
+    }
+    void saveKeywordRule({ ...normalizedRule, phrase: normalizedRule.phrase.trim() }).then(() => {
+      setStatus(rule.id, 'Rule saved.');
+      if (isNew) setNewRule(null);
     });
   };
 
-  const saveDraft = (): void => {
-    if (!draft) return;
-    const normalizedDraft = normalizeRuleScope(draft);
-    const error = validateKeywordRule(normalizedDraft);
-    if (error) {
-      setStatus(error);
+  const removeRule = (ruleId: string, isNew: boolean): void => {
+    setStatuses((current) => {
+      const next = { ...current };
+      delete next[ruleId];
+      return next;
+    });
+
+    if (isNew) {
+      setNewRule(rules.length ? null : createKeywordRule(getCurrentChannelSlug()));
       return;
     }
-    void saveKeywordRule({ ...normalizedDraft, phrase: normalizedDraft.phrase.trim() }).then(() => {
-      setDraft(null);
-      setStatus('Rule saved.');
-    });
+
+    setRules((current) => current.filter((rule) => rule.id !== ruleId));
+    void deleteKeywordRule(ruleId);
   };
 
   return (
     <div className="zenx-keyword-editor">
-      {draft ? (
-        <KeywordRuleForm
-          draft={draft}
-          status={status}
-          onCancel={() => setDraft(null)}
-          onSave={saveDraft}
-          onUpdate={updateDraft}
-        />
-      ) : (
-        <>
-          <div className="zenx-keyword-toolbar">
-            <button
-              className="primary"
-              onClick={() => {
-                setStatus('');
-                setDraft(createKeywordRule(getCurrentChannelSlug()));
-              }}
-            >
-              <AddIcon aria-hidden="true" /> Add rule
-            </button>
-          </div>
-          {status && <div className="zenx-keyword-status">{status}</div>}
-          <KeywordRuleList
-            rules={rules}
-            onEdit={(rule) => {
-              setStatus('');
-              setDraft(normalizeRuleScope(rule));
+      <div className="zenx-keyword-toolbar zenx-editor-panel-heading">
+        <div>
+          <span className="zenx-editor-panel-title">Moderation rules</span>
+          <span className="zenx-editor-panel-description">
+            Review blocked patterns and control which rules are active.
+          </span>
+        </div>
+        <button
+          className="primary"
+          disabled={newRule !== null}
+          onClick={() => setNewRule(createKeywordRule(getCurrentChannelSlug()))}
+        >
+          <AddIcon aria-hidden="true" /> Add rule
+        </button>
+      </div>
+
+      <div className="zenx-keyword-rules">
+        {rules.map((rule) => (
+          <KeywordRuleForm
+            draft={rule}
+            status={statuses[rule.id] ?? ''}
+            key={rule.id}
+            onDelete={() => removeRule(rule.id, false)}
+            onSave={() => saveRule(rule, false)}
+            onUpdate={(key, value) => {
+              setStatus(rule.id, '');
+              setRules((current) =>
+                current.map((item) => (item.id === rule.id ? updateKeywordRule(item, key, value) : item)),
+              );
             }}
           />
-        </>
-      )}
+        ))}
+        {newRule && (
+          <KeywordRuleForm
+            draft={newRule}
+            status={statuses[newRule.id] ?? ''}
+            onDelete={() => removeRule(newRule.id, true)}
+            onSave={() => saveRule(newRule, true)}
+            onUpdate={(key, value) => {
+              setStatus(newRule.id, '');
+              setNewRule((current) => (current ? updateKeywordRule(current, key, value) : current));
+            }}
+          />
+        )}
+      </div>
     </div>
   );
 }

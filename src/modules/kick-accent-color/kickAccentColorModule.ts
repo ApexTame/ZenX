@@ -6,7 +6,7 @@ import { mountKickAccentLogo } from '~/modules/kick-accent-color/mountKickAccent
 export const ModuleId = 'kick-accent-color';
 
 export const Module = DefineModule('COLOR', {
-  category: [Categorys.General, 'Appearance'],
+  category: [Categorys.Appearance, 'Colors'],
   label: 'Kick Accent Color',
   description: "Changes Kick's green accent color.",
   defaultValue: '#53FC18',

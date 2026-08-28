@@ -1,6 +1,38 @@
+import { isSettingPreviewActive } from '~/store/settingPreview';
+
 const activeClasses = new Set<string>();
 const variables = new Map<string, string>();
+const previewTargets = new Map<string, Map<HTMLElement, string>>();
 let loadListenerAttached = false;
+
+function hasAppearancePreview(element: HTMLElement): boolean {
+  return Array.from(previewTargets.values()).some((targets) => targets.has(element));
+}
+
+function previewAppearanceVariable(property: string, value: string): void {
+  const targets = previewTargets.get(property) ?? new Map<HTMLElement, string>();
+  const elements = document.querySelectorAll<HTMLElement>('#zenx-settings-root, zenx-container');
+
+  elements.forEach((element) => {
+    if (!targets.has(element)) targets.set(element, element.style.getPropertyValue(property));
+    element.classList.add('zenx-appearance-preview');
+    element.style.setProperty(property, value);
+  });
+
+  previewTargets.set(property, targets);
+}
+
+function clearAppearancePreview(property: string): void {
+  const targets = previewTargets.get(property);
+  if (!targets) return;
+
+  previewTargets.delete(property);
+  targets.forEach((previousValue, element) => {
+    if (previousValue) element.style.setProperty(property, previousValue);
+    else element.style.removeProperty(property);
+    if (!hasAppearancePreview(element)) element.classList.remove('zenx-appearance-preview');
+  });
+}
 
 export function applyRootAppearance(): void {
   const root = document.documentElement;
@@ -26,12 +58,19 @@ export function toggleRootAppearance(className: string, enabled: boolean): void 
 }
 
 export function setRootAppearanceVariable(property: string, value: string): void {
+  if (isSettingPreviewActive()) {
+    previewAppearanceVariable(property, value);
+    return;
+  }
+
+  clearAppearancePreview(property);
   applyAppearanceAfterPageLoad();
   variables.set(property, value);
   document.documentElement.style.setProperty(property, value);
 }
 
 export function removeRootAppearanceVariable(property: string): void {
+  clearAppearancePreview(property);
   variables.delete(property);
   document.documentElement.style.removeProperty(property);
 }

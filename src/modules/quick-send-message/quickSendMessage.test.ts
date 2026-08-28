@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Categorys } from '~/app/settings/settings';
 import { isQuickSendShortcut } from './quickSendMessage';
+import { Module } from './quickSendMessageModule';
+
+test('places Quick Send under Chat Input', (): void => {
+  assert.deepEqual(Module.category, [Categorys.Chat, 'Input']);
+});
 
 test('recognizes Ctrl+Enter as the quick send shortcut', (): void => {
   assert.equal(

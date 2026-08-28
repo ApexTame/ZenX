@@ -2,7 +2,9 @@ import { asRecord } from '~/common/objects';
 import { log } from '~/common/logger';
 import { isSettingMessage } from '~/common/settingMessages';
 import type { SettingMessage, SettingValue } from '~/common/settingMessages';
+import { synchronizeFavoriteEmotes } from '~/db/chatData';
 import { database } from '~/db/idb';
+import { runSettingPreview } from '~/store/settingPreview';
 
 export type StoredSettingValue = SettingValue;
 type ModuleSettingListener = (value: StoredSettingValue) => void;
@@ -15,8 +17,6 @@ export interface SettingsBackup {
 
 const settingListeners = new Map<string, Set<ModuleSettingListener>>();
 const previewListeners = new Map<string, Set<ModuleSettingListener>>();
-const pendingPreviews = new Map<string, StoredSettingValue>();
-const scheduledPreviews = new Set<string>();
 const settingValues = new Map<string, StoredSettingValue>();
 let settingsPromise: Promise<void> | null = null;
 let resolveHydration: (() => void) | null = null;
@@ -108,7 +108,6 @@ export function readModuleSetting(id: string): StoredSettingValue | undefined {
 
 export async function setModuleSetting(id: string, value: StoredSettingValue): Promise<void> {
   await loadModuleSettings();
-  pendingPreviews.delete(id);
   applySetting(id, value);
 
   try {
@@ -131,20 +130,8 @@ export function subscribeModuleSetting(id: string, listener: ModuleSettingListen
 }
 
 export function previewModuleSetting(id: string, value: StoredSettingValue): void {
-  if (typeof window === 'undefined') {
+  runSettingPreview(() => {
     previewListeners.get(id)?.forEach((listener) => listener(value));
-    return;
-  }
-
-  pendingPreviews.set(id, value);
-  if (scheduledPreviews.has(id)) return;
-  scheduledPreviews.add(id);
-  window.requestAnimationFrame((): void => {
-    scheduledPreviews.delete(id);
-    const nextValue = pendingPreviews.get(id);
-    if (nextValue === undefined) return;
-    pendingPreviews.delete(id);
-    previewListeners.get(id)?.forEach((listener) => listener(nextValue));
   });
 }
 
@@ -192,6 +179,8 @@ export async function importSettingsBackup(backup: SettingsBackup): Promise<void
     await database.moduleSettings.bulkPut(Object.entries(backup.moduleSettings).map(([id, value]) => ({ id, value })));
     await database.favoriteEmotes.bulkPut(backup.favoriteEmotes.map((key) => ({ key })));
   });
+
+  synchronizeFavoriteEmotes(backup.favoriteEmotes);
 
   Object.entries(backup.moduleSettings).forEach(([id, value]) => {
     applySetting(id, value);

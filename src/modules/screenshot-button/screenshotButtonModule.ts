@@ -5,7 +5,7 @@ import { mountScreenshotButton } from '~/modules/screenshot-button/screenshotBut
 export const ModuleId = 'screenshot-button';
 
 export const Module = DefineModule('SELECT', {
-  category: [Categorys.Video, 'Video'],
+  category: [Categorys.Video, 'Player'],
   label: 'Screenshot Button',
   description: 'Adds a player button to copy or save the current frame.',
   options: [

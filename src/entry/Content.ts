@@ -8,6 +8,11 @@ interface SettingMessage {
   value: SettingValue;
 }
 
+interface FavoriteEmotesMessage {
+  type: 'zenx-favorite-emotes-update' | 'zenx-favorite-emotes-sync' | 'favorite-emotes-update';
+  keys: string[];
+}
+
 function isSettingValue(value: unknown): value is SettingValue {
   return (
     typeof value === 'boolean' || typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))
@@ -23,6 +28,18 @@ function isSettingMessage(value: unknown, type: SettingMessage['type']): value i
     typeof value.id === 'string' &&
     'value' in value &&
     isSettingValue(value.value)
+  );
+}
+
+function isFavoriteEmotesMessage(value: unknown, type: FavoriteEmotesMessage['type']): value is FavoriteEmotesMessage {
+  return Boolean(
+    value &&
+    typeof value === 'object' &&
+    'type' in value &&
+    value.type === type &&
+    'keys' in value &&
+    Array.isArray(value.keys) &&
+    value.keys.every((key) => typeof key === 'string' && key.length > 0),
   );
 }
 
@@ -51,21 +68,26 @@ export function injectPageScript(pageDocument: Document, scriptUrl: string, onLo
 }
 
 window.addEventListener('message', (event: MessageEvent<unknown>): void => {
-  if (
-    event.source !== window ||
-    event.origin !== window.location.origin ||
-    !isSettingMessage(event.data, 'zenx-setting-update')
-  ) {
+  if (event.source !== window || event.origin !== window.location.origin) return;
+
+  if (isSettingMessage(event.data, 'zenx-setting-update')) {
+    const message: SettingMessage = { type: 'settings-update', id: event.data.id, value: event.data.value };
+    void chrome.runtime.sendMessage(message);
     return;
   }
 
-  const message: SettingMessage = { type: 'settings-update', id: event.data.id, value: event.data.value };
-  void chrome.runtime.sendMessage(message);
+  if (isFavoriteEmotesMessage(event.data, 'zenx-favorite-emotes-update')) {
+    const message: FavoriteEmotesMessage = { type: 'favorite-emotes-update', keys: event.data.keys };
+    void chrome.runtime.sendMessage(message);
+  }
 });
 
 chrome.runtime.onMessage.addListener((message: unknown): false => {
   if (isSettingMessage(message, 'settings-update')) {
     window.postMessage({ type: 'zenx-setting-sync', id: message.id, value: message.value }, window.location.origin);
+  }
+  if (isFavoriteEmotesMessage(message, 'favorite-emotes-update')) {
+    window.postMessage({ type: 'zenx-favorite-emotes-sync', keys: message.keys }, window.location.origin);
   }
   return false;
 });
@@ -83,6 +105,15 @@ async function hydrateModuleSettings(): Promise<void> {
   }
 }
 
+async function hydrateFavoriteEmotes(): Promise<void> {
+  const storedFavorites = (await chrome.runtime.sendMessage({ type: 'favorite-emotes-read' })) as unknown;
+  if (!Array.isArray(storedFavorites) || !storedFavorites.every((key) => typeof key === 'string' && key.length > 0)) {
+    return;
+  }
+  window.postMessage({ type: 'zenx-favorite-emotes-sync', keys: storedFavorites }, window.location.origin);
+}
+
 injectPageScript(document, chrome.runtime.getURL('modules/main.js'), () => {
   void hydrateModuleSettings();
+  void hydrateFavoriteEmotes();
 });

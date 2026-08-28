@@ -6,7 +6,7 @@ import { ReplyColorSettingId } from '~/modules/highlight-users/highlightUsers';
 export const ModuleId = ReplyColorSettingId;
 
 export const Module = DefineModule('COLOR', {
-  category: [Categorys.Chat, 'User'],
+  category: [Categorys.Chat, 'Highlights'],
   label: 'Reply color',
   description: 'Sets the highlight color for replies to you.',
   defaultValue: DefaultZenXAccentColor,

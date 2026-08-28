@@ -52,6 +52,11 @@
 	transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, opacity 160ms ease;
 }
 
+.zenx-appearance-preview,
+.zenx-appearance-preview * {
+	transition-duration: 0s !important;
+}
+
 @keyframes zenx-settings-popover-in {
 	from {
 		opacity: 0;

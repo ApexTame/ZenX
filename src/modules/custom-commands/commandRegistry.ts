@@ -3,9 +3,44 @@ import type { CustomCommand } from '~/modules/custom-commands/types';
 
 export const CustomCommands: CustomCommand[] = [ActionCommand];
 
+const KickCommandNames: string[] = [
+  'ban',
+  'category',
+  'clear',
+  'emoteonly',
+  'followonly',
+  'kpp',
+  'mod',
+  'multi',
+  'og',
+  'poll',
+  'polldelete',
+  'prediction',
+  'raid',
+  'slow',
+  'subonly',
+  'timeout',
+  'title',
+  'unban',
+  'unmod',
+  'unog',
+  'unvip',
+  'user',
+  'vip',
+];
+
 export interface CommandUsagePart {
   text: string;
   highlightLength: number;
+}
+
+export function getQuickCommandQuery(value: string): string | null {
+  const query = value.match(/^([\w-]{1,40})$/u)?.[1];
+  if (!query) return null;
+
+  const search = query.toLocaleLowerCase();
+  const customCommandMatch = CustomCommands.some((command) => command.name.startsWith(search));
+  return customCommandMatch || KickCommandNames.some((command) => command.startsWith(search)) ? query : null;
 }
 
 function isUsagePlaceholder(value: string): boolean {

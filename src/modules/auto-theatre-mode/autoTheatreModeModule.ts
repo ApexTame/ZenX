@@ -5,7 +5,7 @@ import { startAutoTheatreMode } from '~/modules/auto-theatre-mode/autoTheatreMod
 export const ModuleId = 'auto-theatre-mode';
 
 export const Module = DefineModule('TOGGLE', {
-  category: [Categorys.Video, 'Video'],
+  category: [Categorys.Video, 'Player'],
   label: 'Auto Theatre Mode',
   description: 'Automatically opens streams in theatre mode.',
   defaultValue: false,

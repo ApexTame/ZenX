@@ -14,7 +14,7 @@ if (controller) {
 }
 
 export const Module = DefineModule('TOGGLE', {
-  category: [Categorys.Video, 'Video'],
+  category: [Categorys.Video, 'Stream Quality'],
   label: 'Auto Max Quality',
   description: 'Automatically selects the highest available quality.',
   defaultValue: false,

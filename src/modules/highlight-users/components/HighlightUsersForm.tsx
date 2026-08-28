@@ -1,4 +1,4 @@
-import DeleteIcon from '~/assets/Icons/ActionIcons/DeleteIcon';
+import AddIcon from '~/assets/Icons/ControlIcons/AddIcon';
 import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import { useState } from 'react';
 import ColorPicker from '~/app/settings/components/Inputs/ColorPicker/ColorPicker';
@@ -27,7 +27,7 @@ function HighlightColorControl({
   return (
     <div className="zenx-highlight-color-control">
       <ColorPicker value={value} label={label} compact={compact} onChange={onChange} />
-      {changed && (
+      {changed && !compact && (
         <button className="zenx-highlight-color-reset" aria-label={resetLabel} title="Reset color" onClick={onReset}>
           <CloseIcon aria-hidden="true" />
         </button>
@@ -44,6 +44,9 @@ interface HighlightUsersFormProps {
 
 export function HighlightUsersForm({ settings, onDone, onUpdate }: HighlightUsersFormProps): React.JSX.Element {
   const [username, setUsername] = useState('');
+  const normalizedUsername = normalizeHighlightUsername(username);
+  const canAddUsername =
+    normalizedUsername.length > 0 && !settings.users.some((user) => user.username === normalizedUsername);
 
   const addUsername = (): void => {
     const normalized = normalizeHighlightUsername(username);
@@ -63,22 +66,27 @@ export function HighlightUsersForm({ settings, onDone, onUpdate }: HighlightUser
   };
 
   return (
-    <div className="zenx-highlight-form">
+    <div className="zenx-highlight-form zenx-editor-panel">
       <div className="zenx-highlight-user-field">
-        <label>
-          <span>Users</span>
-          <span className="zenx-highlight-description">Add a Kick username and press Enter.</span>
-          <input
-            value={username}
-            placeholder="username"
-            onChange={(event) => setUsername(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter') return;
-              event.preventDefault();
-              addUsername();
-            }}
-          />
-        </label>
+        <div className="zenx-highlight-user-add">
+          <label>
+            <span>Username</span>
+            <span className="zenx-highlight-description">Add a Kick username to highlight in chat.</span>
+            <input
+              value={username}
+              placeholder="username"
+              onChange={(event) => setUsername(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter') return;
+                event.preventDefault();
+                addUsername();
+              }}
+            />
+          </label>
+          <button disabled={!canAddUsername} onClick={addUsername}>
+            <AddIcon aria-hidden="true" /> Add user
+          </button>
+        </div>
 
         <div className="zenx-highlight-users">
           {settings.users.length ? (
@@ -105,7 +113,7 @@ export function HighlightUsersForm({ settings, onDone, onUpdate }: HighlightUser
                       })
                     }
                   >
-                    <DeleteIcon />
+                    <CloseIcon />
                   </button>
                 </div>
               </div>
@@ -116,7 +124,7 @@ export function HighlightUsersForm({ settings, onDone, onUpdate }: HighlightUser
         </div>
       </div>
 
-      <div className="zenx-highlight-actions">
+      <div className="zenx-highlight-actions zenx-editor-actions">
         <button className="primary" onClick={onDone}>
           Done
         </button>

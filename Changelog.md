@@ -1,6 +1,15 @@
+# August 28, 2026
+
+- Fixed: Username colors now match Kick normal colors when a user does not have a 7TV paint.
+- Fixed: Native KICK gift banners no longer cover ZenX chat.
+- Added: Chat Cosmetics controls for 7TV badges and username paints.
+- Added: Pressing Tab after part of an emote or command now opens matching suggestions.
+- Added: Favorite Quick Emotes.
+- Improved: Settings Menu UI, Highlght User UI, Keyword Moderation UI.
+- Improved: Settings Menu Layout.
+
 # August 26, 2026
 
-- Fixed: Username colors now match Kick when a user does not have a 7TV paint.
 - Fixed: emote menu closing adding emotes to the input.
 - Fixed: Seen update dots returning after refreshing Firefox.
 - Improved: Adaptive Speed now smoothly and Silently catches up.

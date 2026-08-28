@@ -17,8 +17,8 @@
 
   .zenx-settings-menu {
     position: fixed;
-    width: min(57.5rem, calc(100vw - 3rem));
-    height: min(39.6875rem, calc(100vh - 3rem));
+    width: min(60rem, calc(100vw - 3rem));
+    height: min(41.25rem, calc(100vh - 3rem));
     min-height: 25rem;
     display: flex;
     flex-direction: column;
@@ -26,7 +26,7 @@
     color: var(--ZenX-text-color-normal);
     background: var(--ZenX-background);
     border: 0.0625rem solid var(--ZenX-border);
-    border-radius: var(--ZenX-border-radius-large);
+    border-radius: 0;
     box-shadow: var(--ZenX-shadow-elevated);
     user-select: none;
     animation: zenx-settings-menu-in 160ms ease-out;

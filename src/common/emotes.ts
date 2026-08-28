@@ -2,6 +2,22 @@ import type { ChatEmote, EmoteFilter, EmoteMap, EmoteSet } from '~/types/emotes'
 
 export type SuggestionArrow = 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown';
 
+export function getQuickEmoteQuery(value: string): string | null {
+  return value.match(/(?:^|\s)([\w-]{1,40})$/u)?.[1] ?? null;
+}
+
+export function getMatchingEmotes(emotes: ChatEmote[], query: string, limit = 8): ChatEmote[] {
+  const search = query.toLocaleLowerCase();
+  return emotes
+    .filter((emote) => !emote.locked && emote.name.toLocaleLowerCase().includes(search))
+    .sort((left, right) => {
+      const leftStarts = Number(!left.name.toLocaleLowerCase().startsWith(search));
+      const rightStarts = Number(!right.name.toLocaleLowerCase().startsWith(search));
+      return leftStarts - rightStarts || left.name.localeCompare(right.name);
+    })
+    .slice(0, limit);
+}
+
 export function getSuggestionIndex(index: number, count: number, key: SuggestionArrow, columns = 2): number {
   if (count < 1) return 0;
   const offset = key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : key === 'ArrowUp' ? -columns : columns;

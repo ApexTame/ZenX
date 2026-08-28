@@ -1,5 +1,4 @@
 .zenx-highlight-editor {
-  max-width: 45rem;
   color: var(--ZenX-text-color-normal);
 
   input,
@@ -32,12 +31,17 @@
       border-color: var(--ZenX-border);
     }
 
-    &:active {
+    &:disabled {
+      cursor: default;
+      opacity: 0.4;
+    }
+
+    &:active:not(:disabled) {
       transform: scale(0.97);
     }
 
     &.primary {
-      color: var(--ZenX-primary-text);
+      color: #fff;
       background: var(--ZenX-primary);
       border-color: var(--ZenX-primary);
     }
@@ -54,9 +58,10 @@
     gap: 0.75rem;
     animation: zenx-highlight-content-in 160ms ease-out;
 
-    > label,
-    .zenx-highlight-user-field > label {
+    label {
+      min-width: 0;
       display: flex;
+      flex: 1;
       flex-direction: column;
       gap: 0.3125rem;
 
@@ -90,10 +95,13 @@
   .zenx-highlight-user-field {
     display: flex;
     flex-direction: column;
+    gap: 0.625rem;
+  }
 
-    > label input {
-      border-radius: var(--ZenX-border-radius) var(--ZenX-border-radius) 0 0;
-    }
+  .zenx-highlight-user-add {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
   }
 
   .zenx-highlight-users {
@@ -102,19 +110,19 @@
     align-items: center;
     flex-flow: row wrap;
     gap: 0.375rem;
-    margin-top: -0.0625rem;
-    padding: 0.375rem;
-    background: var(--ZenX-input-background);
-    border: 0.0625rem solid var(--ZenX-border);
-    border-radius: 0 0 var(--ZenX-border-radius) var(--ZenX-border-radius);
+    padding: 0;
+    background: transparent;
+    border: 0;
 
     .zenx-highlight-user {
-      min-height: 1.875rem;
+      width: fit-content;
+      min-height: 2rem;
       display: inline-flex;
       align-items: center;
       gap: 0.4375rem;
       padding: 0.125rem 0.1875rem 0.125rem 0.5625rem;
-      background: var(--ZenX-background-highlight);
+      background: var(--ZenX-input-background);
+      border: 0.0625rem solid var(--ZenX-border-subtle);
       border-radius: var(--ZenX-border-radius);
       font-size: 0.75rem;
       font-weight: 650;
@@ -143,7 +151,7 @@
     }
 
     .zenx-highlight-empty {
-      padding: 0 0.1875rem;
+      padding: 0.5rem 0.25rem;
       color: var(--ZenX-text-color-muted);
       font-size: 0.6875rem;
     }
@@ -169,7 +177,7 @@
 
   .zenx-highlight-actions {
     display: flex;
-    justify-content: flex-end;
+    justify-content: center;
     gap: 0.5rem;
   }
 }
@@ -183,5 +191,12 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@media (max-width: 42.5rem) {
+  .zenx-highlight-editor .zenx-highlight-user-add {
+    align-items: stretch;
+    flex-direction: column;
   }
 }

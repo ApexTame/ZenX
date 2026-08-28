@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Categorys } from '~/app/settings/settings';
 import { parseCopiedEmote } from './quickCopy';
 import { Module } from './quickCopyModule';
 
@@ -27,6 +28,7 @@ test('ignores unsupported emote sources', (): void => {
 });
 
 test('exposes Quick Copy behavior as a select module', (): void => {
+  assert.deepEqual(Module.category, [Categorys.Chat, 'Input']);
   assert.equal(Module.control, 'SELECT');
   assert.equal(Module.defaultValue, 'disabled');
   assert.deepEqual(

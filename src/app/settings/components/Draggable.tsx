@@ -18,7 +18,7 @@ export function Draggable({
 }: DraggableProps): React.JSX.Element {
   const { element, style, startDragging } = useDraggable({
     initialPosition,
-    viewportPadding: 8,
+    viewportPadding: 0,
     closeOnOutside: true,
     onClose,
     outsideSelector,

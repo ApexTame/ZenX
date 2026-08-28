@@ -5,7 +5,7 @@ import { mountQuickSendMessage } from '~/modules/quick-send-message/quickSendMes
 export const ModuleId = 'quick-send-message';
 
 export const Module = DefineModule('TOGGLE', {
-  category: [Categorys.Chat, 'Chat'],
+  category: [Categorys.Chat, 'Input'],
   label: 'Quick Send Message',
   description: 'Sends with Ctrl + Enter while keeping the message in the input.',
   defaultValue: false,

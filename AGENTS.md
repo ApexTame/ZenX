@@ -26,6 +26,7 @@ The code should feel like it was written with maintainability in mind from the s
 - Use composables in `src/composables/` with the `use*` prefix.
 - if a Bug takes alot of trys to fix. and we ended up fixing it. remove the old dead code.
 - any fixes or feat update the Changelog.md with Fix: [bug fixes] or Added: [Feat], if like dependacys updates and changing package system no need to add that and if its a new day use the new date also dont do Dev a like change logs non dev users wont know.
+- only run the minimum number of tests necessary. and why? because some test are not necessary for some features thats be added.
 
 ## Development Workflow
 

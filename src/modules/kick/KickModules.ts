@@ -14,14 +14,14 @@ import {
 
 export const Modules: Record<string, ModuleDefinition> = {
   'alternate-backgrounds': DefineModule('TOGGLE', {
-    category: [Categorys.Chat, 'Chat'],
+    category: [Categorys.Chat, 'Appearance'],
     label: 'Alternate Backgrounds',
     description: 'Adds alternating backgrounds to chat messages.',
     defaultValue: false,
     effect: (enabled): void => toggleRootAppearance('zenx-alternate-backgrounds', enabled),
   }),
   'alternate-background-color': DefineModule('COLOR', {
-    category: [Categorys.Chat, 'Chat'],
+    category: [Categorys.Chat, 'Appearance'],
     label: 'Alternate Background Color',
     description: 'Sets the alternating chat background color.',
     disabledIf: { setting: 'alternate-backgrounds', equals: false },
@@ -29,7 +29,7 @@ export const Modules: Record<string, ModuleDefinition> = {
     effect: (color): void => setRootAppearanceVariable('--ZenX-chat-alternate-background-color', color),
   }),
   'custom-chat-font-size': DefineModule('TEXT', {
-    category: [Categorys.Chat, 'Chat'],
+    category: [Categorys.Chat, 'Appearance'],
     label: 'Custom Chat Font Size',
     description: "Overrides Kick's chat font size. Leave blank to use Kick's font-size slider.",
     defaultValue: '',
@@ -57,7 +57,7 @@ export const Modules: Record<string, ModuleDefinition> = {
     effect: (spacing): void => setRootAppearanceVariable('--ZenX-chat-emote-spacing', `${spacing}px`),
   }),
   'timestamp-format': DefineModule('SELECT', {
-    category: [Categorys.Chat, 'Chat'],
+    category: [Categorys.Chat, 'Appearance'],
     label: 'Timestamp Format',
     description: 'Changes the chat timestamp format.',
     options: [
@@ -82,7 +82,7 @@ export const Modules: Record<string, ModuleDefinition> = {
     effect: (enabled): (() => void) | undefined => (enabled ? mountTypedEmotes() : undefined),
   }),
   'badge-display': DefineModule('TOGGLE', {
-    category: [Categorys.Chat, 'Chat'],
+    category: [Categorys.Chat, 'Appearance'],
     label: 'Badge Display',
     description: 'Shows all chat badges instead of selected badges.',
     defaultValue: false,
@@ -96,7 +96,7 @@ export const Modules: Record<string, ModuleDefinition> = {
     effect: (enabled): void => setChatFeature('emoteTooltipImages', enabled),
   }),
   'clip-previews': DefineModule('TOGGLE', {
-    category: [Categorys.Chat, 'Chat'],
+    category: [Categorys.Chat, 'Experience'],
     label: 'Clip Previews',
     description: 'Shows a thumbnail and details under Kick clip links.',
     defaultValue: false,

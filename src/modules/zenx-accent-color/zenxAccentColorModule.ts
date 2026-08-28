@@ -5,7 +5,7 @@ import { applyZenXAccentColor, DefaultZenXAccentColor } from '~/modules/zenx-acc
 export const ModuleId = 'zenx-accent-color';
 
 export const Module = DefineModule('COLOR', {
-  category: [Categorys.General, 'Appearance'],
+  category: [Categorys.Appearance, 'Colors'],
   label: 'ZenX Accent Color',
   description: 'Changes the accent color used by ZenX.',
   defaultValue: DefaultZenXAccentColor,

@@ -3,7 +3,7 @@ import type { Table } from 'dexie';
 import type { SettingValue } from '~/common/settingMessages';
 import type { KeywordModerationRule } from '~/types/moderation';
 import type { VodProgressRecord } from '~/types/vod';
-import { defineExtensionDatabaseVersions, definePageDatabaseVersions } from '~/db/versions.idb';
+import { definePageDatabaseVersions } from '~/db/versions.idb';
 
 export interface ModuleSettingRecord {
   id: string;
@@ -46,24 +46,4 @@ class ZenXDatabase extends Dexie {
   }
 }
 
-class ExtensionDatabase extends Dexie {
-  moduleSettings: Table<ModuleSettingRecord, string>;
-
-  constructor() {
-    super('ZenXExtension');
-    defineExtensionDatabaseVersions(this);
-    this.moduleSettings = this.table('moduleSettings');
-  }
-}
-
 export const database = new ZenXDatabase();
-export const extensionDatabase = new ExtensionDatabase();
-
-export async function readExtensionSettings(): Promise<Record<string, SettingValue>> {
-  const settings = await extensionDatabase.moduleSettings.toArray();
-  return Object.fromEntries(settings.map(({ id, value }) => [id, value]));
-}
-
-export async function writeExtensionSetting(id: string, value: SettingValue): Promise<void> {
-  await extensionDatabase.moduleSettings.put({ id, value });
-}

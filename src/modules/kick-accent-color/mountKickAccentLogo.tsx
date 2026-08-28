@@ -1,11 +1,17 @@
 import { createRoot } from 'react-dom/client';
 import KickAccentLogo from '~/modules/kick-accent-color/KickAccentLogo';
 
+const activeMounts = new WeakMap<Document, () => void>();
+
 export function mountKickAccentLogo(pageDocument: Document): () => void {
+  const activeMount = activeMounts.get(pageDocument);
+  if (activeMount) return activeMount;
+
   let nativeLogo: HTMLImageElement | null = null;
   let logoRoot: ReturnType<typeof createRoot> | null = null;
   let host: HTMLSpanElement | null = null;
   let animationFrame = 0;
+  let stopped = false;
 
   const unmount = (): void => {
     logoRoot?.unmount();
@@ -40,11 +46,16 @@ export function mountKickAccentLogo(pageDocument: Document): () => void {
 
   mount();
   const observer = new MutationObserver(schedule);
-  observer.observe(pageDocument.documentElement, { childList: true, subtree: true });
+  observer.observe(pageDocument.body ?? pageDocument.documentElement, { childList: true, subtree: true });
 
-  return (): void => {
+  const stop = (): void => {
+    if (stopped) return;
+    stopped = true;
+    if (activeMounts.get(pageDocument) === stop) activeMounts.delete(pageDocument);
     observer.disconnect();
     if (animationFrame) cancelAnimationFrame(animationFrame);
     unmount();
   };
+  activeMounts.set(pageDocument, stop);
+  return stop;
 }

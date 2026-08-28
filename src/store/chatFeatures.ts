@@ -2,6 +2,8 @@ export type ChatFeature =
   | 'emoteSuggestions'
   | 'allBadges'
   | 'emoteTooltipImages'
+  | 'sevenTvBadges'
+  | 'sevenTvUsernamePaints'
   | 'moderationEvents'
   | 'ignoreClearChat'
   | 'inlineAutoMod'
@@ -16,6 +18,8 @@ const features: Record<ChatFeature, boolean> = {
   emoteSuggestions: false,
   allBadges: false,
   emoteTooltipImages: false,
+  sevenTvBadges: false,
+  sevenTvUsernamePaints: false,
   moderationEvents: false,
   ignoreClearChat: false,
   inlineAutoMod: false,
@@ -29,6 +33,8 @@ const listeners: Record<ChatFeature, Set<FeatureListener>> = {
   emoteSuggestions: new Set(),
   allBadges: new Set(),
   emoteTooltipImages: new Set(),
+  sevenTvBadges: new Set(),
+  sevenTvUsernamePaints: new Set(),
   moderationEvents: new Set(),
   ignoreClearChat: new Set(),
   inlineAutoMod: new Set(),

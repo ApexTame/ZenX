@@ -6,7 +6,7 @@ import { hasHighlightUsersSettings, subscribeHighlightUsersSettings } from '~/mo
 export const ModuleId = 'highlight-users';
 
 export const Module = DefineModule('EDITOR', {
-  category: [Categorys.Chat, 'User'],
+  category: [Categorys.Chat, 'Highlights'],
   label: 'Highlight Users',
   description: 'Highlights selected users with custom colors.',
   placement: 'start',

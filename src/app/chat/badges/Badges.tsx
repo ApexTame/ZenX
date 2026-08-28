@@ -51,6 +51,7 @@ export function SubscriberBadgeProvider({ badges, children }: SubscriberBadgePro
 export function Badges({ sender, includeSprites = true }: BadgesProps): React.JSX.Element | null {
   const subscriberBadges = useContext(SubscriberBadges);
   const showAllBadges = useChatFeature('allBadges');
+  const showSevenTvBadges = useChatFeature('sevenTvBadges');
   const imageBadges = getDisplayedImageBadges(sender.identity.badges_v2 ?? [], showAllBadges);
   const imageBadgeKeys = getImageBadgeKeys(imageBadges);
   const textBadges = (sender.identity.badges ?? []).filter(
@@ -59,7 +60,7 @@ export function Badges({ sender, includeSprites = true }: BadgesProps): React.JS
       (getBadgeLookupKeys(badge).includes('subscriber') && imageBadges.some(isSubscriberLevelBadge)),
   );
   const level = getLevelBadgeCount(sender.identity.badges ?? []);
-  const sevenTvBadge = useSevenTvCosmetics(sender.id)?.badge ?? null;
+  const sevenTvBadge = useSevenTvCosmetics(sender.id, showSevenTvBadges)?.badge ?? null;
 
   if (!imageBadges.length && !textBadges.length && !sevenTvBadge) return null;
 

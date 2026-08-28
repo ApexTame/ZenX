@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { DefineModule, formatSliderValue } from '~/common/DefineModule';
 import type { ModuleDefinition } from '~/common/DefineModule';
 import type { ModerationController } from '~/composables/useModeration';
@@ -22,6 +24,7 @@ import {
   normalizeAdaptiveSpeedMode,
 } from '~/common/adaptiveSpeed';
 import { Modules as KickModules } from '~/modules/kick/KickModules';
+import { Modules as ChatCosmeticModules } from '~/modules/chat-cosmetics/chatCosmeticsModule';
 import { Module as AutoMaxQuality } from '~/modules/auto-max-quality/autoMaxQualityModule';
 import { Module as RememberStreamQuality } from '~/modules/auto-max-quality/rememberStreamQualityModule';
 import {
@@ -71,7 +74,8 @@ import {
   getMessageHighlight,
   parseHighlightUsersSettings,
 } from '~/modules/highlight-users/highlightUsers';
-import { applyKeywordRuleAction } from '~/modules/keyword-moderation/keywordModeration';
+import { applyKeywordRuleAction, createKeywordRule } from '~/modules/keyword-moderation/keywordModeration';
+import { KeywordRuleForm } from '~/modules/keyword-moderation/components/KeywordRuleForm';
 import { Modules as HiddenElementModules } from '~/modules/hideElements/hideElementsModule';
 import { Module as ChatLeftSide } from '~/modules/chat-left-side/chatLeftSideModule';
 import { moveChatToLeft } from '~/modules/chat-left-side/chatLeftSide';
@@ -91,6 +95,7 @@ import { getChatPerformanceSettings } from '~/store/chatPerformance';
 import { getChatFeature } from '~/store/chatFeatures';
 import { normalizeTimestampFormat } from '~/store/timestamps';
 import { getLogColor, getLogPrefix } from '~/common/logger';
+import type { KeywordModerationRule } from '~/types/moderation';
 import {
   Categorys,
   createSettingsCategories,
@@ -159,6 +164,7 @@ test('registers standalone modules in their declared settings categories', (): v
   const quality = createSettingsCategories({ 'auto-max-quality': AutoMaxQuality }).find(
     (item) => item.id === Categorys.Video,
   );
+  assert.equal(quality?.subcategories[0]?.name, 'Stream Quality');
   assert.equal(quality?.subcategories[0]?.modules[0]?.id, 'auto-max-quality');
 
   const rememberedQuality = createSettingsCategories({
@@ -172,9 +178,9 @@ test('registers standalone modules in their declared settings categories', (): v
   assert.equal(RememberStreamQuality.disabledIf, undefined);
 
   const viewerCount = createSettingsCategories({ 'show-hidden-viewer-count': ShowHiddenViewerCount }).find(
-    (item) => item.id === Categorys.General,
+    (item) => item.id === Categorys.Layout,
   );
-  assert.equal(viewerCount?.subcategories[0]?.name, 'Layout');
+  assert.equal(viewerCount?.subcategories[0]?.name, 'Sidebar');
   assert.equal(viewerCount?.subcategories[0]?.modules[0]?.id, 'show-hidden-viewer-count');
 });
 
@@ -247,7 +253,7 @@ test('formats and validates saved VOD progress', (): void => {
 });
 
 test('registers live latency display options under Video', (): void => {
-  assert.deepEqual(Latency.category, [Categorys.Video, 'Video']);
+  assert.deepEqual(Latency.category, [Categorys.Video, 'Player']);
   assert.equal(Latency.defaultValue, 'disabled');
   assert.deepEqual(Latency.control === 'SELECT' ? Latency.options.map((option) => option.value) : [], [
     'disabled',
@@ -264,7 +270,7 @@ test('registers volume scrolling under Video and clamps wheel changes', (): void
   const volumeOnMouseWheel = VolumeOnMouseWheelModules['volume-on-mouse-wheel'];
   const volumeStep = VolumeOnMouseWheelModules['volume-on-mouse-wheel-step'];
 
-  assert.deepEqual(volumeOnMouseWheel.category, [Categorys.Video, 'Video']);
+  assert.deepEqual(volumeOnMouseWheel.category, [Categorys.Video, 'Player']);
   assert.equal(volumeOnMouseWheel.defaultValue, false);
   assert.equal(volumeStep.defaultValue, 5);
   assert.deepEqual(volumeStep.disabledIf, { setting: 'volume-on-mouse-wheel', equals: false });
@@ -285,7 +291,7 @@ test('creates safe screenshot filenames', (): void => {
 test('registers optional Kick clip previews under Chat', (): void => {
   const ClipPreviews = KickModules['clip-previews'];
   assert.ok(ClipPreviews);
-  assert.deepEqual(ClipPreviews.category, [Categorys.Chat, 'Chat']);
+  assert.deepEqual(ClipPreviews.category, [Categorys.Chat, 'Experience']);
   assert.equal(ClipPreviews.defaultValue, false);
   applyModuleEffect(ClipPreviews, true);
   assert.equal(getChatFeature('clipPreviews'), true);
@@ -341,6 +347,28 @@ test('places moderation modules under the Chat moderation subcategory', (): void
   assert.equal(InlineAutoMod.description, 'Shows AutoMod details on deleted messages.');
 });
 
+test('renders keyword moderation rules as independent editor cards', (): void => {
+  const rule = { ...createKeywordRule('current-channel'), phrase: 'free viewers' };
+  const updateRule = <Key extends keyof KeywordModerationRule>(key: Key, value: KeywordModerationRule[Key]): void => {
+    void key;
+    void value;
+  };
+  const markup = renderToStaticMarkup(
+    createElement(KeywordRuleForm, {
+      draft: rule,
+      status: '',
+      onDelete: (): void => undefined,
+      onSave: (): void => undefined,
+      onUpdate: updateRule,
+    }),
+  );
+
+  assert.match(markup, /zenx-keyword-form zenx-editor-panel/u);
+  assert.match(markup, /free viewers/u);
+  assert.match(markup, /Blocked phrase or pattern/u);
+  assert.doesNotMatch(markup, /zenx-keyword-rule-main/u);
+});
+
 test('keeps clear-chat events optional through the chat feature flag', (): void => {
   const IgnoreClearChat = KickModules['ignore-clear-chat'];
   assert.ok(IgnoreClearChat);
@@ -359,7 +387,7 @@ test('enables inline AutoMod visibility through its module effect', (): void => 
   assert.equal(getChatFeature('inlineAutoMod'), false);
 });
 
-test('places Highlight Users under the Chat User subcategory', (): void => {
+test('places Highlight Users under the Chat Highlights subcategory', (): void => {
   const chat = createSettingsCategories({
     'highlight-replies': HighlightReplies,
     'highlight-yourself': HighlightYourself,
@@ -368,7 +396,7 @@ test('places Highlight Users under the Chat User subcategory', (): void => {
     'highlight-users': HighlightUsers,
   }).find((category) => category.id === Categorys.Chat);
 
-  assert.equal(chat?.subcategories[0]?.name, 'User');
+  assert.equal(chat?.subcategories[0]?.name, 'Highlights');
   assert.deepEqual(
     chat?.subcategories[0]?.modules.map((module) => module.id),
     ['highlight-users', 'highlight-replies', 'highlight-yourself', 'mention-color', 'reply-color'],
@@ -459,13 +487,13 @@ test('migrates older Highlight Users settings to the new distinct defaults', ():
   );
 });
 
-test('places the ZenX accent color under General Appearance', (): void => {
-  const general = createSettingsCategories({ 'zenx-accent-color': ZenXAccentColor }).find(
-    (category) => category.id === Categorys.General,
+test('places the ZenX accent color under Appearance Colors', (): void => {
+  const appearance = createSettingsCategories({ 'zenx-accent-color': ZenXAccentColor }).find(
+    (category) => category.id === Categorys.Appearance,
   );
 
-  assert.equal(general?.subcategories[0]?.name, 'Appearance');
-  assert.equal(general?.subcategories[0]?.modules[0]?.id, 'zenx-accent-color');
+  assert.equal(appearance?.subcategories[0]?.name, 'Colors');
+  assert.equal(appearance?.subcategories[0]?.modules[0]?.id, 'zenx-accent-color');
   assert.equal(normalizeZenXAccentColor('#a1b2c3'), '#A1B2C3');
   assert.equal(normalizeZenXAccentColor('invalid'), '#FF3131');
 });
@@ -827,7 +855,7 @@ test('normalizes Kick accent colors', (): void => {
   assert.equal(normalizeKickAccentColor('invalid'), '#53FC18');
 });
 
-test('groups alternate background controls under the Chat subcategory', (): void => {
+test('groups Kick chat settings by user intent', (): void => {
   const alternateCategories = createSettingsCategories(KickModules);
   const chat = alternateCategories.find((category) => category.id === Categorys.Chat);
   const alternateBackgroundColor = KickModules['alternate-background-color'];
@@ -835,21 +863,24 @@ test('groups alternate background controls under the Chat subcategory', (): void
   assert.ok(alternateBackgroundColor);
   assert.deepEqual(
     chat?.subcategories.map((subcategory) => subcategory.name),
-    ['Chat', 'Emotes', 'Performance', 'Moderation'],
+    ['Experience', 'Appearance', 'Emotes', 'Moderation', 'Performance'],
   );
   assert.deepEqual(
     chat?.subcategories[0]?.modules.map((module) => module.id),
+    ['clip-previews'],
+  );
+  assert.deepEqual(
+    chat?.subcategories[1]?.modules.map((module) => module.id),
     [
       'alternate-backgrounds',
       'alternate-background-color',
       'custom-chat-font-size',
       'timestamp-format',
       'badge-display',
-      'clip-previews',
     ],
   );
   assert.deepEqual(
-    chat?.subcategories[1]?.modules.map((module) => module.id),
+    chat?.subcategories[2]?.modules.map((module) => module.id),
     ['emote-size', 'emote-spacing', 'emote-suggestions', 'typed-emote-images', 'emote-tooltips'],
   );
   assert.equal(alternateBackgroundColor.defaultValue, '#0F0F0F');
@@ -869,6 +900,32 @@ test('groups alternate background controls under the Chat subcategory', (): void
     '12-hour',
     '24-hour',
   ]);
+});
+
+test('registers optional 7TV cosmetics under Chat Cosmetics', (): void => {
+  const categories = createSettingsCategories(ChatCosmeticModules);
+  const chat = categories.find((category) => category.id === Categorys.Chat);
+
+  assert.deepEqual(
+    chat?.subcategories.map((subcategory) => subcategory.name),
+    ['Cosmetics'],
+  );
+  assert.deepEqual(
+    chat?.subcategories[0]?.modules.map((module) => module.id),
+    ['seven-tv-badges', 'username-paints'],
+  );
+  assert.equal(ChatCosmeticModules['seven-tv-badges']?.defaultValue, true);
+  assert.equal(ChatCosmeticModules['username-paints']?.defaultValue, true);
+
+  applyModuleEffect(ChatCosmeticModules['seven-tv-badges'], true);
+  applyModuleEffect(ChatCosmeticModules['username-paints'], true);
+  assert.equal(getChatFeature('sevenTvBadges'), true);
+  assert.equal(getChatFeature('sevenTvUsernamePaints'), true);
+
+  applyModuleEffect(ChatCosmeticModules['seven-tv-badges'], false);
+  applyModuleEffect(ChatCosmeticModules['username-paints'], false);
+  assert.equal(getChatFeature('sevenTvBadges'), false);
+  assert.equal(getChatFeature('sevenTvUsernamePaints'), false);
 });
 
 test('normalizes custom chat font sizes without overriding an empty Kick value', (): void => {
@@ -983,7 +1040,7 @@ test('applies emote sizing directly to the page root', (): void => {
 test('toggle modules receive both enabled and disabled values', (): void => {
   let active = false;
   const module = DefineModule('TOGGLE', {
-    category: [Categorys.General, 'General'],
+    category: [Categorys.Appearance, 'Colors'],
     label: 'Runtime test',
     description: 'Runtime test',
     defaultValue: false,
@@ -1000,32 +1057,32 @@ test('toggle modules receive both enabled and disabled values', (): void => {
   assert.equal(active, false);
 });
 
-test('groups hidden element modules into focused General subcategories', (): void => {
-  const expectedSubcategories: Record<string, string> = {
-    'hide-search-bar': 'Browsing',
-    'hide-left-sidebar': 'Layout',
-    'hide-recommended-channels': 'Browsing',
-    'hide-featured-stream': 'Browsing',
-    'hide-top-categories': 'Browsing',
-    'hide-floating-player': 'Layout',
-    'hide-chat-panel': 'Layout',
-    'hide-chat-input': 'Chat Controls',
-    'hide-chat-Button': 'Chat Controls',
-    'hide-channel-points': 'Chat Controls',
-    'hide-kicks-button': 'Browsing',
-    'hide-gift-shop': 'Chat Controls',
+test('groups hidden elements with the area they affect', (): void => {
+  const expectedCategories: Record<string, [number, string]> = {
+    'hide-search-bar': [Categorys.Layout, 'Nav'],
+    'hide-left-sidebar': [Categorys.Layout, 'Sidebar'],
+    'hide-recommended-channels': [Categorys.Layout, 'Sidebar'],
+    'hide-featured-stream': [Categorys.Layout, 'Browse'],
+    'hide-top-categories': [Categorys.Layout, 'Browse'],
+    'hide-floating-player': [Categorys.Layout, 'Browse'],
+    'hide-chat-panel': [Categorys.Layout, 'Chat'],
+    'hide-chat-input': [Categorys.Layout, 'Chat'],
+    'hide-chat-Button': [Categorys.Layout, 'Chat'],
+    'hide-channel-points': [Categorys.Layout, 'Chat'],
+    'hide-kicks-button': [Categorys.Layout, 'Nav'],
+    'hide-gift-shop': [Categorys.Layout, 'Chat'],
   };
 
   for (const [id, module] of Object.entries(HiddenElementModules)) {
-    assert.deepEqual(module.category, [Categorys.General, expectedSubcategories[id]]);
+    assert.deepEqual(module.category, expectedCategories[id]);
     assert.equal(module.control, 'TOGGLE');
     assert.equal(module.defaultValue, false);
   }
 
-  const general = createSettingsCategories(HiddenElementModules).find((category) => category.id === Categorys.General);
+  const layout = createSettingsCategories(HiddenElementModules).find((category) => category.id === Categorys.Layout);
   assert.deepEqual(
-    general?.subcategories.map((subcategory) => subcategory.name),
-    ['Browsing', 'Layout', 'Chat Controls'],
+    layout?.subcategories.map((subcategory) => subcategory.name),
+    ['Chat', 'Nav', 'Sidebar', 'Browse'],
   );
 });
 
@@ -1062,14 +1119,14 @@ test('hidden element effects add and clean up a focused style rule', (): void =>
   }
 });
 
-test('registers left-side chat under the Chat subcategory', (): void => {
-  assert.deepEqual(ChatLeftSide.category, [Categorys.Chat, 'Chat']);
+test('registers left-side chat under the Experience subcategory', (): void => {
+  assert.deepEqual(ChatLeftSide.category, [Categorys.Chat, 'Experience']);
   assert.equal(ChatLeftSide.control, 'TOGGLE');
   assert.equal(ChatLeftSide.defaultValue, false);
 });
 
 test('registers automatic theatre mode and raid rejection under Video', (): void => {
-  assert.deepEqual(AutoTheatreMode.category, [Categorys.Video, 'Video']);
+  assert.deepEqual(AutoTheatreMode.category, [Categorys.Video, 'Player']);
   assert.equal(AutoTheatreMode.control, 'TOGGLE');
   assert.equal(AutoTheatreMode.defaultValue, false);
   assert.deepEqual(AutoLeaveRaids.category, [Categorys.Video, 'Raids']);
@@ -1229,6 +1286,35 @@ test('lets each module define its own subcategory', (): void => {
     ['Appearance'],
   );
   assert.equal(chat?.subcategories[0]?.modules[0]?.id, 'appearance');
+});
+
+test('orders known subcategories independently of module discovery order', (): void => {
+  const chatModules: Record<string, ModuleDefinition> = {};
+
+  for (const name of [
+    'Performance',
+    'Moderation',
+    'Highlights',
+    'Emotes',
+    'Input',
+    'Cosmetics',
+    'Appearance',
+    'Experience',
+  ]) {
+    chatModules[name.toLocaleLowerCase()] = DefineModule('TOGGLE', {
+      category: [Categorys.Chat, name],
+      label: `${name} test`,
+      description: 'Test deterministic settings navigation',
+      defaultValue: false,
+    });
+  }
+
+  const chat = createSettingsCategories(chatModules).find((category) => category.id === Categorys.Chat);
+
+  assert.deepEqual(
+    chat?.subcategories.map((subcategory) => subcategory.name),
+    ['Experience', 'Appearance', 'Cosmetics', 'Input', 'Emotes', 'Highlights', 'Moderation', 'Performance'],
+  );
 });
 
 test('places the category-matching subcategory first without depending on registration order', (): void => {

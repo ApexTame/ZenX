@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { captureEditorSelection, insertEditorEmote } from '~/modules/emote-button/emoteEditor';
-import { getSuggestionIndex } from '~/common/emotes';
+import { captureEditorSelection, insertEditorEmote, prefixEditorQuery } from '~/modules/emote-button/emoteEditor';
+import { getMatchingEmotes, getQuickEmoteQuery, getSuggestionIndex } from '~/common/emotes';
+import { getQuickCommandQuery } from '~/modules/custom-commands/commandRegistry';
 import type { SuggestionArrow } from '~/common/emotes';
 import type { ChatEmote } from '~/types/emotes';
 
@@ -88,15 +89,7 @@ export function EmoteSuggestions({ emotes, enabled }: EmoteSuggestionsProps): Re
 
   const suggestions = useMemo(() => {
     if (!query) return [];
-    const search = query.text.toLocaleLowerCase();
-    return emotes
-      .filter((emote) => !emote.locked && emote.name.toLocaleLowerCase().includes(search))
-      .sort((left, right) => {
-        const leftStarts = Number(!left.name.toLocaleLowerCase().startsWith(search));
-        const rightStarts = Number(!right.name.toLocaleLowerCase().startsWith(search));
-        return leftStarts - rightStarts || left.name.localeCompare(right.name);
-      })
-      .slice(0, 8);
+    return getMatchingEmotes(emotes, query.text);
   }, [emotes, query]);
 
   useEffect(() => {
@@ -146,6 +139,46 @@ export function EmoteSuggestions({ emotes, enabled }: EmoteSuggestionsProps): Re
     },
     [query],
   );
+
+  useEffect(() => {
+    if (!editor || !enabled) return;
+    const openWithTab = (event: KeyboardEvent): void => {
+      if (
+        event.key !== 'Tab' ||
+        event.shiftKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.metaKey ||
+        event.isComposing ||
+        queryRef.current
+      ) {
+        return;
+      }
+      if (!(event.target instanceof Node) || (event.target !== editor && !editor.contains(event.target))) return;
+
+      const text = editor.textContent ?? '';
+      const beforeCaret = text.slice(0, getCaretOffset(editor));
+      const commandQuery = getQuickCommandQuery(beforeCaret);
+      if (commandQuery) {
+        if (!prefixEditorQuery(commandQuery, '/')) return;
+        consumeKeyboardEvent(event);
+        return;
+      }
+
+      const quickQuery = getQuickEmoteQuery(beforeCaret);
+      if (!quickQuery || !getMatchingEmotes(emotes, quickQuery).length) return;
+      if (!prefixEditorQuery(quickQuery, ':')) return;
+
+      consumeKeyboardEvent(event);
+      const next = { text: quickQuery, length: quickQuery.length + 1 };
+      queryRef.current = next;
+      setQuery(next);
+      setSelected(0);
+      setPosition(getPosition(editor));
+    };
+    window.addEventListener('keydown', openWithTab, true);
+    return (): void => window.removeEventListener('keydown', openWithTab, true);
+  }, [editor, emotes, enabled]);
 
   useEffect(() => {
     if (!editor || !query || !suggestions.length) return;

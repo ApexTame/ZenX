@@ -145,8 +145,8 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
   }
 
   const viewportInset = window.innerWidth <= 680 ? 10 : 24;
-  const menuWidth = Math.min(920, window.innerWidth - viewportInset * 2);
-  const menuHeight = Math.min(635, window.innerHeight - viewportInset * 2);
+  const menuWidth = Math.min(960, window.innerWidth - viewportInset * 2);
+  const menuHeight = Math.min(660, window.innerHeight - viewportInset * 2);
   const initialPosition = {
     x: Math.max(viewportInset, (window.innerWidth - menuWidth) / 2),
     y: Math.max(viewportInset, (window.innerHeight - menuHeight) / 2),

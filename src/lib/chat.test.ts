@@ -45,6 +45,8 @@ import {
   createEmoteSets,
   formatKickSetName,
   formatSevenTvSetName,
+  getMatchingEmotes,
+  getQuickEmoteQuery,
   getSuggestionIndex,
   getSevenTvSrcSet,
   mergeEmotes,
@@ -102,6 +104,7 @@ import {
   findCustomCommand,
   getCustomCommandCompletion,
   getCustomCommandUsageParts,
+  getQuickCommandQuery,
 } from '~/modules/custom-commands/commandRegistry';
 import type { KickChatMessageResponse } from '~/types/chat';
 import type { ChatEmote } from '~/types/emotes';
@@ -660,6 +663,54 @@ test('moves through the emote suggestion grid with every arrow key', () => {
   assert.equal(getSuggestionIndex(2, 8, 'ArrowUp'), 0);
   assert.equal(getSuggestionIndex(2, 8, 'ArrowDown'), 4);
   assert.equal(getSuggestionIndex(0, 8, 'ArrowLeft'), 7);
+});
+
+test('opens emote suggestions from a partial word', () => {
+  const emotes: ChatEmote[] = [
+    {
+      id: 'contains',
+      name: 'FeelsSNTMan',
+      imageUrl: 'contains.webp',
+      provider: 'seventv',
+      scope: 'channel',
+      setName: 'Channel Emotes',
+    },
+    {
+      id: 'starts',
+      name: 'SNTWave',
+      imageUrl: 'starts.webp',
+      provider: 'kick',
+      scope: 'global',
+      setName: 'Global Emotes',
+    },
+    {
+      id: 'locked',
+      name: 'SNTLocked',
+      imageUrl: 'locked.webp',
+      provider: 'kick',
+      scope: 'channel',
+      setName: 'Channel Emotes',
+      locked: true,
+    },
+  ];
+
+  assert.equal(getQuickEmoteQuery('snt'), 'snt');
+  assert.equal(getQuickEmoteQuery('hello snt'), 'snt');
+  assert.equal(getQuickEmoteQuery('/ban snt'), 'snt');
+  assert.equal(getQuickEmoteQuery(':snt'), null);
+  assert.deepEqual(
+    getMatchingEmotes(emotes, 'snt').map((emote) => emote.name),
+    ['SNTWave', 'FeelsSNTMan'],
+  );
+});
+
+test('recognizes command prefixes only at the start of an empty input', () => {
+  assert.equal(getQuickCommandQuery('ban'), 'ban');
+  assert.equal(getQuickCommandQuery('pred'), 'pred');
+  assert.equal(getQuickCommandQuery('action'), 'action');
+  assert.equal(getQuickCommandQuery('hello ban'), null);
+  assert.equal(getQuickCommandQuery('unknown'), null);
+  assert.equal(getQuickCommandQuery('/ban'), null);
 });
 
 test('parses safe bulk moderation commands and finds matching messages', () => {

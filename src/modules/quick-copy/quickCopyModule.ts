@@ -5,7 +5,7 @@ import { mountQuickCopy } from '~/modules/quick-copy/quickCopy';
 export const ModuleId = 'quick-copy';
 
 export const Module = DefineModule('SELECT', {
-  category: [Categorys.Chat, 'Chat'],
+  category: [Categorys.Chat, 'Input'],
   label: 'Quick Copy',
   description: 'Click chat text or emotes to add them to the input.',
   options: [

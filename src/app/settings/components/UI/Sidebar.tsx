@@ -3,8 +3,9 @@ import ChevronDownIcon from '~/assets/Icons/ControlIcons/ChevronDownIcon';
 import ChevronRightIcon from '~/assets/Icons/ControlIcons/ChevronRightIcon';
 import SearchIcon from '~/assets/Icons/ControlIcons/SearchIcon';
 import ChatIcon from '~/assets/Icons/SettingsIcons/ChatIcon';
-import GeneralIcon from '~/assets/Icons/SettingsIcons/GeneralIcon';
+import AppearanceIcon from '~/assets/Icons/SettingsIcons/AppearanceIcon';
 import HomeIcon from '~/assets/Icons/SettingsIcons/HomeIcon';
+import LayoutIcon from '~/assets/Icons/SettingsIcons/LayoutIcon';
 import VideoIcon from '~/assets/Icons/SettingsIcons/VideoIcon';
 import { useState } from 'react';
 import { Categorys } from '~/app/settings/settings';
@@ -61,8 +62,9 @@ export default function SettingsSidebar({
 
   const getIcon = (categoryId: number): React.JSX.Element => {
     if (categoryId === Categorys.Home) return <HomeIcon />;
-    if (categoryId === Categorys.General) return <GeneralIcon />;
+    if (categoryId === Categorys.Appearance) return <AppearanceIcon />;
     if (categoryId === Categorys.Chat) return <ChatIcon />;
+    if (categoryId === Categorys.Layout) return <LayoutIcon />;
     return <VideoIcon />;
   };
 

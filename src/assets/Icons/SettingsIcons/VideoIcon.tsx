@@ -1,13 +1,26 @@
 /**
- * Font Awesome Free 6.7.2, licensed under CC BY 4.0.
- * Copyright Fonticons, Inc. https://fontawesome.com/license/free
+ * Lucide Icons, licensed under ISC.
+ * Copyright (c) 2026 Lucide Icons and Contributors.
+ * https://github.com/lucide-icons/lucide/blob/main/LICENSE
  */
 import type { IconProps } from '~/types/icons';
 
 export default function VideoIcon(props: IconProps): React.JSX.Element {
   return (
-    <svg viewBox="0 0 576 512" fill="currentColor" xmlns="http://www.w3.org/2000/svg" {...props}>
-      <path d="M64 0C28.7 0 0 28.7 0 64L0 352c0 35.3 28.7 64 64 64l176 0-10.7 32L160 448c-17.7 0-32 14.3-32 32s14.3 32 32 32l256 0c17.7 0 32-14.3 32-32s-14.3-32-32-32l-69.3 0L336 416l176 0c35.3 0 64-28.7 64-64l0-288c0-35.3-28.7-64-64-64L64 0zM512 64l0 288L64 352 64 64l448 0z" />
+    <svg
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      xmlns="http://www.w3.org/2000/svg"
+      {...props}
+    >
+      <path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" />
+      <rect x="2" y="6" width="14" height="12" rx="2" />
     </svg>
   );
 }

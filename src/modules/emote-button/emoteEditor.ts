@@ -124,6 +124,34 @@ export function captureEditorSelection(): void {
   else editor.focus(capture, { defaultSelection: 'rootEnd' });
 }
 
+export function prefixEditorQuery(query: string, prefix: ':' | '/'): boolean {
+  const editor = getEditor();
+  if (!editor) return false;
+
+  let inserted = false;
+  editor.update(() => {
+    const state = editor._pendingEditorState ?? editor._editorState;
+    const selection = state._selection;
+    if (
+      !selection ||
+      selection.anchor.type !== 'text' ||
+      selection.anchor.key !== selection.focus.key ||
+      selection.anchor.offset !== selection.focus.offset
+    ) {
+      return;
+    }
+
+    const textNode = selection.anchor.getNode?.();
+    const start = selection.anchor.offset - query.length;
+    if (!textNode || start < 0 || textNode.getTextContent().slice(start, selection.anchor.offset) !== query) return;
+
+    selection.setTextNodeRange(textNode, start, textNode, selection.anchor.offset);
+    selection.insertText(`${prefix}${query}`);
+    inserted = true;
+  });
+  return inserted;
+}
+
 export function insertEditorEmote(emote: ChatEmote, options: InsertEditorEmoteOptions = {}): void {
   const editor = getEditor();
   if (!editor) return;
