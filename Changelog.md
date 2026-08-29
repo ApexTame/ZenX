@@ -1,3 +1,7 @@
+# August 29, 2026
+
+- Added: Sidebar stream previews
+
 # August 28, 2026
 
 - Fixed: Username colors now match Kick normal colors when a user does not have a 7TV paint.
