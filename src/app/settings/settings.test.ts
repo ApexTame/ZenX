@@ -16,6 +16,7 @@ import { normalizeChatFontSize } from '~/common/chatFontSize';
 import { hexToHsv, hsvToHex, normalizeHexColor } from '~/common/color';
 import { getSliderProgress, getSliderValueAtPosition, normalizeSliderValue } from '~/common/slider';
 import { applyRootAppearance } from '~/store/rootAppearance';
+import { SettingsSearchResults } from '~/app/settings/components/UI/SearchResults';
 import { keepHighestQualityVariant } from '~/common/quality';
 import {
   decideAdaptiveSpeed,
@@ -101,6 +102,8 @@ import {
   createSettingsCategories,
   findSettingsLocation,
   getDefaultSelection,
+  getModuleAnchorId,
+  getSettingsSearchResults,
   getSubcategoryActivationLine,
   getSubcategoryAnchorId,
   getVisibleSubcategoryId,
@@ -117,6 +120,40 @@ const modules: Record<string, ModuleDefinition> = {
 };
 
 const categories = createSettingsCategories(modules);
+
+test('finds settings modules by label, description, and category path', (): void => {
+  const searchCategories = createSettingsCategories({
+    'best-quality': DefineModule('TOGGLE', {
+      category: [Categorys.Video, 'Player'],
+      label: 'Always Use Best Quality',
+      description: 'Selects the highest stream quality.',
+      defaultValue: false,
+    }),
+    'chat-layout': DefineModule('TOGGLE', {
+      category: [Categorys.Layout, 'Chat'],
+      label: 'Compact Chat',
+      description: 'Reduces spacing.',
+      defaultValue: false,
+    }),
+  });
+
+  assert.deepEqual(
+    getSettingsSearchResults(searchCategories, 'quality').map((result) => result.module.id),
+    ['best-quality'],
+  );
+  assert.equal(getSettingsSearchResults(searchCategories, 'player')[0]?.subcategoryName, 'Player');
+  assert.equal(getSettingsSearchResults(searchCategories, 'spacing')[0]?.module.id, 'chat-layout');
+  assert.deepEqual(getSettingsSearchResults(searchCategories, '   '), []);
+  assert.equal(getModuleAnchorId('best-quality'), 'zenx-settings-module-best-quality');
+
+  const result = getSettingsSearchResults(searchCategories, 'quality')[0];
+  assert.ok(result);
+  const markup = renderToStaticMarkup(
+    createElement(SettingsSearchResults, { query: 'quality', results: [result], onSelect: () => undefined }),
+  );
+  assert.match(markup, /1 result for &quot;quality&quot;/u);
+  assert.match(markup, /Video &gt; Player/u);
+});
 
 test('normalizes hex-only color values', (): void => {
   assert.equal(normalizeHexColor('#53fc18'), '#53FC18');

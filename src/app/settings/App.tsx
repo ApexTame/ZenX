@@ -6,16 +6,19 @@ import Control from '~/app/settings/components/Inputs/Control';
 import SettingsHeader from '~/app/settings/components/UI/Header';
 import { Profile } from '~/app/settings/components/UI/Profile';
 import SettingsSidebar from '~/app/settings/components/UI/Sidebar';
+import { SettingsSearchResults } from '~/app/settings/components/UI/SearchResults';
 import { SettingsEditor } from '~/app/settings/components/UI/Editor';
 import { useCurrentUser } from '~/composables/useCurrentUser';
 import { useUpdateNotices } from '~/composables/useUpdateNotices';
 import type { ModuleDefinition } from '~/common/DefineModule';
-import type { SettingsModule, SettingsSelection } from '~/app/settings/settings';
+import type { SettingsModule, SettingsSearchResult, SettingsSelection } from '~/app/settings/settings';
 import {
   Categorys,
   createSettingsCategories,
   findSettingsLocation,
   getDefaultSelection,
+  getModuleAnchorId,
+  getSettingsSearchResults,
   getSubcategoryAnchorId,
 } from '~/app/settings/settings';
 
@@ -32,12 +35,15 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
   const [selection, setSelection] = useState<SettingsSelection>(() => getDefaultSelection(categories));
   const [profileOpen, setProfileOpen] = useState(false);
   const [editorModule, setEditorModule] = useState<SettingsModule | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
   const scrollingTo = useRef<SettingsSelection | null>(null);
   const scrollReleaseTimer = useRef<number | null>(null);
   const closeTimer = useRef<number | null>(null);
   const { category: activeCategory, subcategory: activeSubcategory } = findSettingsLocation(categories, selection);
   const isHome = activeCategory.id === Categorys.Home;
   const contentCategoryName = activeCategory.subcategories[0]?.name ?? activeCategory.name;
+  const searchResults = useMemo(() => getSettingsSearchResults(categories, searchQuery), [categories, searchQuery]);
+  const isSearching = Boolean(searchQuery.trim());
 
   const closeAnimated = (): void => {
     if (closing) return;
@@ -102,7 +108,7 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
   );
 
   useEffect(() => {
-    if (!open || profileOpen || editorModule) return;
+    if (!open || profileOpen || editorModule || isSearching) return;
 
     if (isHome) {
       if (fixNotice) markSeen(true, []);
@@ -113,7 +119,7 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
       activeSubcategory?.modules.filter((module) => moduleNoticeIds.has(module.id)).map((module) => module.id) ?? [];
 
     if (visibleModuleIds.length) markSeen(false, visibleModuleIds);
-  }, [activeSubcategory, editorModule, fixNotice, isHome, markSeen, moduleNoticeIds, open, profileOpen]);
+  }, [activeSubcategory, editorModule, fixNotice, isHome, isSearching, markSeen, moduleNoticeIds, open, profileOpen]);
 
   const selectCategory = (categoryId: number): void => {
     const category = categories.find((item) => item.id === categoryId);
@@ -124,6 +130,7 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
 
     setProfileOpen(false);
     setEditorModule(null);
+    setSearchQuery('');
     setSelection({ categoryId: category.id, subcategoryId: firstSubcategory?.id ?? null });
     scrollToSubcategory(category.id, firstSubcategory?.id ?? null);
   };
@@ -131,13 +138,44 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
   const selectSubcategory = (categoryId: number, subcategoryId: string): void => {
     setProfileOpen(false);
     setEditorModule(null);
+    setSearchQuery('');
     setSelection({ categoryId, subcategoryId });
     scrollToSubcategory(categoryId, subcategoryId);
   };
 
   const selectProfile = (): void => {
     setEditorModule(null);
+    setSearchQuery('');
     setProfileOpen(true);
+  };
+
+  const selectSearchResult = (result: SettingsSearchResult): void => {
+    if (scrollReleaseTimer.current !== null) window.clearTimeout(scrollReleaseTimer.current);
+    scrollingTo.current = { categoryId: result.categoryId, subcategoryId: result.subcategoryId };
+    setProfileOpen(false);
+    setEditorModule(null);
+    setSearchQuery('');
+    setSelection({ categoryId: result.categoryId, subcategoryId: result.subcategoryId });
+
+    requestAnimationFrame(() => {
+      const scroller = document.querySelector<HTMLElement>('.zenx-settings-content');
+      const target = document.getElementById(getModuleAnchorId(result.module.id));
+      if (!scroller || !target) {
+        scrollingTo.current = null;
+        return;
+      }
+
+      const top =
+        target.getBoundingClientRect().top -
+        scroller.getBoundingClientRect().top +
+        scroller.scrollTop -
+        (scroller.clientHeight - target.offsetHeight) / 2;
+      scroller.scrollTo({ top, behavior: 'smooth' });
+      scrollReleaseTimer.current = window.setTimeout(() => {
+        scrollingTo.current = null;
+        scrollReleaseTimer.current = null;
+      }, 500);
+    });
   };
 
   if (!open) {
@@ -171,14 +209,18 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
                 activeProfile={profileOpen}
                 fixNotice={fixNotice}
                 moduleNoticeIds={moduleNoticeIds}
+                query={searchQuery}
                 user={user}
                 onCategorySelect={selectCategory}
                 onSubcategorySelect={selectSubcategory}
                 onProfileSelect={selectProfile}
+                onQueryChange={setSearchQuery}
               />
 
               <div className="zenx-settings-content">
-                {editorModule ? (
+                {isSearching ? (
+                  <SettingsSearchResults query={searchQuery} results={searchResults} onSelect={selectSearchResult} />
+                ) : editorModule ? (
                   <SettingsEditor module={editorModule} onClose={() => setEditorModule(null)} />
                 ) : (
                   <div className="zenx-settings-group">

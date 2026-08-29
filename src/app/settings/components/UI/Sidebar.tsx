@@ -7,7 +7,6 @@ import AppearanceIcon from '~/assets/Icons/SettingsIcons/AppearanceIcon';
 import HomeIcon from '~/assets/Icons/SettingsIcons/HomeIcon';
 import LayoutIcon from '~/assets/Icons/SettingsIcons/LayoutIcon';
 import VideoIcon from '~/assets/Icons/SettingsIcons/VideoIcon';
-import { useState } from 'react';
 import { Categorys } from '~/app/settings/settings';
 import type { SettingsCategory } from '~/app/settings/settings';
 import type { CurrentUser } from '~/types/user';
@@ -21,10 +20,12 @@ interface SettingsSidebarProps {
   activeProfile: boolean;
   fixNotice: boolean;
   moduleNoticeIds: Set<string>;
+  query: string;
   user: CurrentUser | null;
   onCategorySelect: (categoryId: number) => void;
   onSubcategorySelect: (categoryId: number, subcategoryId: string) => void;
   onProfileSelect: () => void;
+  onQueryChange: (query: string) => void;
 }
 
 export default function SettingsSidebar({
@@ -34,32 +35,13 @@ export default function SettingsSidebar({
   activeProfile,
   fixNotice,
   moduleNoticeIds,
+  query,
   user,
   onCategorySelect,
   onSubcategorySelect,
   onProfileSelect,
+  onQueryChange,
 }: SettingsSidebarProps): React.JSX.Element {
-  const [query, setQuery] = useState('');
-  const search = query.trim().toLocaleLowerCase();
-  const visibleCategories = categories
-    .map((category) => ({
-      ...category,
-      subcategories: category.subcategories.filter(
-        (subcategory) =>
-          !search ||
-          category.name.toLocaleLowerCase().includes(search) ||
-          subcategory.name.toLocaleLowerCase().includes(search) ||
-          subcategory.modules.some(
-            (module) =>
-              module.label.toLocaleLowerCase().includes(search) ||
-              module.description.toLocaleLowerCase().includes(search),
-          ),
-      ),
-    }))
-    .filter(
-      (category) => !search || category.name.toLocaleLowerCase().includes(search) || category.subcategories.length,
-    );
-
   const getIcon = (categoryId: number): React.JSX.Element => {
     if (categoryId === Categorys.Home) return <HomeIcon />;
     if (categoryId === Categorys.Appearance) return <AppearanceIcon />;
@@ -75,17 +57,20 @@ export default function SettingsSidebar({
         <input
           value={query}
           placeholder="Search"
-          aria-label="settings"
-          onChange={(event) => setQuery(event.target.value)}
+          aria-label="Search settings"
+          onChange={(event) => onQueryChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') onQueryChange('');
+          }}
         />
         {query && (
-          <button aria-label="Clear settings search" onClick={() => setQuery('')}>
+          <button aria-label="Clear settings search" onClick={() => onQueryChange('')}>
             <CloseIcon />
           </button>
         )}
       </label>
       <div className="zenx-settings-sidebar-list">
-        {visibleCategories.map((category) => {
+        {categories.map((category) => {
           const isActive = !activeProfile && category.id === activeCategoryId;
           const hasSubcategories = category.subcategories.length > 0;
           const hasCategoryNotice =

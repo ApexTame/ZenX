@@ -4,6 +4,7 @@ import type { SettingsModule, SettingsSubcategory } from '~/app/settings/setting
 import {
   getSubcategoryActivationLine,
   getSubcategoryAnchorId,
+  getModuleAnchorId,
   getVisibleSubcategoryId,
   isPrimarySubcategory,
 } from '~/app/settings/settings';
@@ -109,7 +110,7 @@ function ModuleControl({ module, definitions, notice }: ModuleControlProps): Rea
   const changed = !Object.is(value, module.defaultValue);
 
   return (
-    <div className="zenx-settings-option">
+    <div id={getModuleAnchorId(module.id)} className="zenx-settings-option">
       <div className="zenx-settings-option-label">
         <div className="zenx-settings-option-title">
           <span className="zenx-settings-option-name">{module.label}</span>
@@ -202,7 +203,7 @@ function EditorControl({ module, notice, onOpen }: EditorControlProps): React.JS
 
   if (!editorModule) return <></>;
   return (
-    <div className="zenx-settings-option">
+    <div id={getModuleAnchorId(editorModule.id)} className="zenx-settings-option">
       <div className="zenx-settings-option-label">
         <div className="zenx-settings-option-title">
           <span className="zenx-settings-option-name">{editorModule.label}</span>

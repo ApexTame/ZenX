@@ -21,6 +21,14 @@ export interface SettingsSelection {
   subcategoryId: string | null;
 }
 
+export interface SettingsSearchResult {
+  categoryId: number;
+  categoryName: string;
+  module: SettingsModule;
+  subcategoryId: string;
+  subcategoryName: string;
+}
+
 interface SettingsLocation {
   category: SettingsCategory;
   subcategory: SettingsSubcategory | null;
@@ -66,6 +74,37 @@ function arrangeSubcategoryModules(modules: SettingsModule[]): SettingsModule[] 
 
 export function getSubcategoryAnchorId(categoryId: number, subcategoryId: string): string {
   return `zenx-settings-${categoryId}-${subcategoryId}`;
+}
+
+export function getModuleAnchorId(moduleId: string): string {
+  return `zenx-settings-module-${moduleId}`;
+}
+
+export function getSettingsSearchResults(categories: SettingsCategory[], query: string): SettingsSearchResult[] {
+  const search = query.trim().toLocaleLowerCase();
+  if (!search) return [];
+
+  return categories.flatMap((category) =>
+    category.subcategories.flatMap((subcategory) =>
+      subcategory.modules.flatMap((module) => {
+        const matches = [category.name, subcategory.name, module.label, module.description].some((value) =>
+          value.toLocaleLowerCase().includes(search),
+        );
+
+        return matches
+          ? [
+              {
+                categoryId: category.id,
+                categoryName: category.name,
+                module,
+                subcategoryId: subcategory.id,
+                subcategoryName: subcategory.name,
+              },
+            ]
+          : [];
+      }),
+    ),
+  );
 }
 
 export function getVisibleSubcategoryId(

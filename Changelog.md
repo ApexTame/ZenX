@@ -2,6 +2,7 @@
 
 - Added: Sidebar stream previews.
 - Added: Search followed channels.
+- Improved: Settings search now shows matching options with their category paths.
 
 # August 28, 2026
 
