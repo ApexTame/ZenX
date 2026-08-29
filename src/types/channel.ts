@@ -15,3 +15,14 @@ export interface KickChannel {
   slug: string;
   chatroom: KickChatroom;
 }
+
+export interface FollowedChannel {
+  categoryName: string;
+  channelSlug: string;
+  isLive: boolean;
+  profilePicture: string;
+  sessionTitle: string;
+  showViewerCount: boolean;
+  username: string;
+  viewerCount: number;
+}

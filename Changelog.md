@@ -1,6 +1,7 @@
 # August 29, 2026
 
-- Added: Sidebar stream previews
+- Added: Sidebar stream previews.
+- Added: Search followed channels.
 
 # August 28, 2026
 
