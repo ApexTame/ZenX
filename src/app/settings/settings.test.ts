@@ -21,6 +21,7 @@ import { keepHighestQualityVariant } from '~/common/quality';
 import {
   decideAdaptiveSpeed,
   formatAdaptiveSpeed,
+  getReleasedPlaybackRate,
   initialAdaptiveSpeedState,
   normalizeAdaptiveSpeedMode,
 } from '~/common/adaptiveSpeed';
@@ -867,6 +868,11 @@ test('adaptive speed keeps catching up while latency remains above one second', 
   }
 
   assert.ok(decision.playbackRate > 1);
+});
+
+test('adaptive speed leaves VOD playback rates alone after releasing control', (): void => {
+  assert.equal(getReleasedPlaybackRate(false), null);
+  assert.equal(getReleasedPlaybackRate(true), 1);
 });
 
 test('uses playable buffer instead of Kick live seekable sentinel values', (): void => {

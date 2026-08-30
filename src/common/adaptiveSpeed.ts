@@ -44,6 +44,10 @@ export function formatAdaptiveSpeed(mode: AdaptiveSpeedMode): string {
   return mode === 'adaptive' ? 'Adaptive' : `${Number(mode).toFixed(2)}×`;
 }
 
+export function getReleasedPlaybackRate(controlledByZenX: boolean): number | null {
+  return controlledByZenX ? 1 : null;
+}
+
 export function decideAdaptiveSpeed(delaySeconds: number, state: AdaptiveSpeedState): AdaptiveSpeedDecision {
   if (!Number.isFinite(delaySeconds)) return stopCatchUp();
   if (delaySeconds <= minimumLiveDelay) {

@@ -1,4 +1,9 @@
-import { decideAdaptiveSpeed, initialAdaptiveSpeedState, normalizeAdaptiveSpeedMode } from '~/common/adaptiveSpeed';
+import {
+  decideAdaptiveSpeed,
+  getReleasedPlaybackRate,
+  initialAdaptiveSpeedState,
+  normalizeAdaptiveSpeedMode,
+} from '~/common/adaptiveSpeed';
 import type { AdaptiveSpeedMode, AdaptiveSpeedState } from '~/common/adaptiveSpeed';
 import { getKickRoute } from '~/common/playback';
 import { readModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
@@ -46,6 +51,7 @@ class AdaptiveSpeedController {
   private snapshot: AdaptiveSpeedSnapshot = { mode: 'adaptive' };
   private catchUpState: AdaptiveSpeedState = { ...initialAdaptiveSpeedState };
   private lastRateApplyAt = 0;
+  private controlsPlaybackRate = false;
   private stopController: (() => void) | null = null;
   private listeners = new Set<SnapshotListener>();
 
@@ -122,7 +128,12 @@ class AdaptiveSpeedController {
   private applyCurrentMode = (): void => {
     const video = this.video;
     const route = getKickRoute(location.pathname, location.search);
-    if (!video || video.paused || route.kind !== 'channel') {
+    if (!video) return;
+    if (route.kind !== 'channel') {
+      this.restoreNormalSpeed();
+      return;
+    }
+    if (video.paused) {
       this.restoreNormalSpeed();
       return;
     }
@@ -139,7 +150,9 @@ class AdaptiveSpeedController {
   };
 
   private applyRate(rate: number, throttle = false): void {
-    if (!this.video || Math.abs(this.video.playbackRate - rate) <= 0.002) return;
+    if (!this.video) return;
+    this.controlsPlaybackRate = true;
+    if (Math.abs(this.video.playbackRate - rate) <= 0.002) return;
     const now = Date.now();
     if (throttle && now - this.lastRateApplyAt <= 250) return;
     this.video.playbackRate = rate;
@@ -147,7 +160,11 @@ class AdaptiveSpeedController {
   }
 
   private restoreNormalSpeed(): void {
-    this.applyRate(1);
+    const releasedRate = getReleasedPlaybackRate(this.controlsPlaybackRate);
+    if (this.video && releasedRate !== null && Math.abs(this.video.playbackRate - releasedRate) > 0.002) {
+      this.video.playbackRate = releasedRate;
+    }
+    this.controlsPlaybackRate = false;
     this.resetCatchUp();
   }
 
