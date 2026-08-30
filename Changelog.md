@@ -1,5 +1,6 @@
 # August 30, 2026
 
+- Added: Sidebar stream previews can now play audio.
 - Fixed: VOD playback speed no longer resets to normal speed.
 
 # August 29, 2026

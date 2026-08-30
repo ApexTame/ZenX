@@ -1,42 +1,35 @@
-import { useState } from 'react';
+import { getSidebarPlayerUrl } from '~/modules/sidebar-stream-preview/sidebarStreamPreview';
 import type { SidebarPreviewPosition } from '~/modules/sidebar-stream-preview/sidebarStreamPreview';
 
 interface SidebarStreamPreviewCardProps {
+  audioEnabled: boolean;
   avatarUrl: string;
   channelName: string;
   detail: string;
   position: SidebarPreviewPosition;
-  previewUrl: string;
+  slug: string;
   viewerCount: string;
 }
 
 export function SidebarStreamPreviewCard({
+  audioEnabled,
   avatarUrl,
   channelName,
   detail,
   position,
-  previewUrl,
+  slug,
   viewerCount,
 }: SidebarStreamPreviewCardProps): React.JSX.Element {
-  const [videoReady, setVideoReady] = useState(false);
-
   return (
     <div className="zenx-sidebar-stream-preview" style={{ left: position.left, top: position.top }} aria-hidden="true">
       <div className="zenx-sidebar-stream-preview-media">
         {avatarUrl ? <img src={avatarUrl} alt="" draggable={false} /> : null}
-        {previewUrl ? (
-          <video
-            className={videoReady ? 'ready' : ''}
-            src={previewUrl}
-            autoPlay
-            muted
-            loop
-            playsInline
-            preload="auto"
-            onCanPlay={() => setVideoReady(true)}
-            onError={() => setVideoReady(false)}
-          />
-        ) : null}
+        <iframe
+          src={getSidebarPlayerUrl(slug, audioEnabled)}
+          title={`${channelName} live preview`}
+          allow="autoplay"
+          tabIndex={-1}
+        />
         <span>LIVE</span>
       </div>
       <div className="zenx-sidebar-stream-preview-details">
@@ -45,10 +38,12 @@ export function SidebarStreamPreviewCard({
           <span>{channelName}</span>
           <small>{detail || 'Live now'}</small>
         </div>
-        <div className="zenx-sidebar-stream-preview-viewers">
-          <span />
-          {viewerCount}
-        </div>
+        {viewerCount ? (
+          <div className="zenx-sidebar-stream-preview-viewers">
+            <span />
+            {viewerCount}
+          </div>
+        ) : null}
       </div>
     </div>
   );
