@@ -59,6 +59,7 @@ function isDisabled(
 function ModuleControl({ module, definitions, notice }: ModuleControlProps): React.JSX.Element {
   if (module.control === 'EDITOR') throw new Error('Editor modules use EditorControl.');
   const [value, setValue] = useState<StoredSettingValue>(module.defaultValue);
+  const [defaultValue, setDefaultValue] = useState<StoredSettingValue>(module.defaultValue);
   const [disabled, setDisabled] = useState(() =>
     module.disabledIf ? isDisabled(module.disabledIf, definitions) : false,
   );
@@ -84,6 +85,25 @@ function ModuleControl({ module, definitions, notice }: ModuleControlProps): Rea
   }, [module.control, module.defaultValue, module.id]);
 
   useEffect(() => {
+    if (!module.defaultSetting) return;
+
+    const settingId = module.defaultSetting;
+    let active = true;
+    const applyDefault = (storedValue: StoredSettingValue): void => {
+      if (isValidValue(module.control, storedValue)) setDefaultValue(storedValue);
+    };
+    const unsubscribe = subscribeModuleSetting(settingId, applyDefault);
+    void getModuleSetting(settingId).then((storedValue) => {
+      if (active && storedValue !== undefined) applyDefault(storedValue);
+    });
+
+    return (): void => {
+      active = false;
+      unsubscribe();
+    };
+  }, [module.control, module.defaultSetting]);
+
+  useEffect(() => {
     if (!module.disabledIf) return;
 
     const condition = module.disabledIf;
@@ -106,8 +126,8 @@ function ModuleControl({ module, definitions, notice }: ModuleControlProps): Rea
     void setModuleSetting(module.id, nextValue);
   };
 
-  const resetValue = (): void => updateValue(module.defaultValue);
-  const changed = !Object.is(value, module.defaultValue);
+  const resetValue = (): void => updateValue(defaultValue);
+  const changed = !Object.is(value, defaultValue);
 
   return (
     <div id={getModuleAnchorId(module.id)} className="zenx-settings-option">

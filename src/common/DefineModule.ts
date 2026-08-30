@@ -27,6 +27,7 @@ interface ModuleConfig<Value extends ModuleValue> {
   label: string;
   description: string;
   defaultValue: Value;
+  defaultSetting?: string;
   disabledIf?: ModuleDisabledCondition;
 }
 

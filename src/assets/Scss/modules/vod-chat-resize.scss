@@ -1,0 +1,44 @@
+.zenx-vod-chat-resize-root {
+	display: contents;
+}
+
+.zenx-vod-chat-native-resize-hidden {
+	display: none !important;
+}
+
+.zenx-vod-chat-resize-handle {
+	position: absolute;
+	top: 0;
+	left: 0;
+	z-index: 101;
+	width: 0.25rem;
+	height: 100%;
+	padding: 0;
+	border: 0;
+	margin: 0;
+	background: var(--ZenX-kick);
+	cursor: ew-resize;
+	opacity: 0;
+	transition: opacity 200ms;
+
+	&:hover,
+	&:focus-visible,
+	&.zenx-vod-chat-resize-active {
+		opacity: 1;
+	}
+}
+
+.zenx-vod-chat-resize-tooltip {
+	--zenx-tooltip-arrow: 50%;
+
+	transform: translate(calc(-100% - 0.625rem), -50%);
+}
+
+#channel-chatroom.zenx-vod-chat-resizing {
+	transition: none !important;
+}
+
+body.zenx-vod-chat-resizing {
+	cursor: ew-resize !important;
+	user-select: none !important;
+}

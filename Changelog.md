@@ -1,5 +1,6 @@
 # August 30, 2026
 
+- Added: Kick-style chat resizing work for Vods.
 - Added: Sidebar stream previews can now play audio.
 - Fixed: VOD playback speed no longer resets to normal speed.
 
