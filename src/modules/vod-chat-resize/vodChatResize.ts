@@ -1,7 +1,7 @@
 export const VodChatWidthSettingId = 'vod-chat-custom-width';
 export const VodChatDefaultWidthSettingId = 'vod-chat-default-width';
 export const VodChatWidthDefault = 340;
-export const VodChatWidthMin = 280;
+export const VodChatWidthMin = 220;
 export const VodChatWidthMax = 420;
 
 export function clampVodChatWidth(width: number): number {

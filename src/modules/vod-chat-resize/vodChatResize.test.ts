@@ -30,6 +30,7 @@ test('places chat resizing and its dependent custom width setting in Chat Appear
 });
 
 test('keeps VOD chat width inside Kick native limits', () => {
+  assert.equal(VodChatWidthMin, 220);
   assert.equal(parseVodChatWidth(''), VodChatWidthDefault);
   assert.equal(parseVodChatWidth('360'), 360);
   assert.equal(parseVodChatWidth('invalid'), VodChatWidthDefault);
@@ -68,6 +69,9 @@ test('mounts one React handle on live and VOD chat using short native selectors'
   assert.match(mountSource, /if \(!mountedChat \|\| !resizeEnabled\)/u);
   assert.match(mountSource, /root\.render\(null\)/u);
   assert.match(mountSource, /setModuleSetting\(VodChatDefaultWidthSettingId/u);
+  assert.match(mountSource, /\[aria-label="Chat window width"\] \[role="radio"\]/u);
+  assert.match(mountSource, /document\.addEventListener\('click', handleNativeWidth\)/u);
+  assert.match(mountSource, /saveDefaultWidth\(width\)/u);
   assert.equal(VodChatDefaultWidthSettingId, 'vod-chat-default-width');
   assert.match(mountSource, /getComputedStyle\(document\.documentElement\)/u);
   assert.match(mountSource, /parent\.style\.setProperty\('--chat-width'/u);

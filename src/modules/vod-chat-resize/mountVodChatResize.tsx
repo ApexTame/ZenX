@@ -10,6 +10,8 @@ import {
   VodChatWidthSettingId,
 } from '~/modules/vod-chat-resize/vodChatResize';
 
+const nativeWidthSelector = '[aria-label="Chat window width"] [role="radio"]';
+
 interface MountedChat {
   chat: HTMLElement;
   nativeHandle: HTMLElement | null;
@@ -46,6 +48,13 @@ function readStoredWidth(value: unknown): number | null {
 function readKickWidth(chat: HTMLElement): number {
   const kickWidth = getComputedStyle(document.documentElement).getPropertyValue('--chat-width');
   return getInitialChatWidth(kickWidth, chat.getBoundingClientRect().width);
+}
+
+function readNativeWidth(target: EventTarget | null): number | null {
+  if (!(target instanceof Element)) return null;
+  const button = target.closest<HTMLButtonElement>(nativeWidthSelector);
+  const width = Number(button?.value);
+  return button && Number.isFinite(width) ? clampVodChatWidth(width) : null;
 }
 
 export function mountVodChatResize(resizeEnabled: boolean): () => void {
@@ -102,6 +111,11 @@ export function mountVodChatResize(resizeEnabled: boolean): () => void {
     void setModuleSetting(VodChatWidthSettingId, String(normalizedWidth));
   };
 
+  const handleNativeWidth = (event: MouseEvent): void => {
+    const width = readNativeWidth(event.target);
+    if (width !== null) saveDefaultWidth(width);
+  };
+
   const render = (): void => {
     if (!mountedChat || !resizeEnabled) {
       root.render(null);
@@ -151,6 +165,7 @@ export function mountVodChatResize(resizeEnabled: boolean): () => void {
 
   const observer = new MutationObserver(schedule);
   observer.observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('click', handleNativeWidth);
   window.addEventListener('popstate', schedule);
   const unsubscribeDefaultWidth = subscribeModuleSetting(VodChatDefaultWidthSettingId, (value): void => {
     const nextWidth = readStoredWidth(value);
@@ -170,6 +185,7 @@ export function mountVodChatResize(resizeEnabled: boolean): () => void {
 
   return (): void => {
     observer.disconnect();
+    document.removeEventListener('click', handleNativeWidth);
     window.removeEventListener('popstate', schedule);
     unsubscribeDefaultWidth();
     unsubscribeCustomWidth();

@@ -2,6 +2,8 @@
 
 - Added: Gift subscriptions directly to a chatter from their user card.
 - Fixed: Sidebar stream previews closing when new chat messages appear.
+- Fixed: Kick's chat appearance width buttons now resize and save the chat width.
+- Improved: min Chat Width now maxes out at 220px.
 
 # August 30, 2026
 
