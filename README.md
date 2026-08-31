@@ -31,5 +31,6 @@ ZenX is built with React, TypeScript, SCSS, and a module-oriented architecture d
 
 - Chrome: `npm run package:chrome`
 - Firefox: `npm run package:firefox`
+- All: `npm run package:All`
 
 Package archives are written to `release/`.

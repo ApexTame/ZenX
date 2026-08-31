@@ -10,6 +10,7 @@
     "build:chrome": "tsc -b && vite build --mode chrome",
     "build:firefox": "tsc -b && vite build --mode firefox",
     "package": "tsx scripts/package.ts",
+    "package:All": "tsx scripts/package.ts --all",
     "package:chrome": "tsx scripts/package.ts --chrome",
     "package:firefox": "tsx scripts/package.ts --firefox",
     "lint": "eslint .",
