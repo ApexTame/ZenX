@@ -49,6 +49,13 @@ test('only previews Kick sidebar rows marked as live', () => {
   assert.match(source, /!slug \|\| !isLiveSidebarChannel\(row\)/u);
 });
 
+test('keeps an open preview visible when chat messages scroll', () => {
+  const source = readFileSync(new URL('./mountSidebarStreamPreview.tsx', import.meta.url), 'utf8');
+  assert.match(source, /target\.contains\(activeRow\)/u);
+  assert.match(source, /addEventListener\('scroll', handleScroll, true\)/u);
+  assert.doesNotMatch(source, /addEventListener\('scroll', hide, true\)/u);
+});
+
 test('creates Kick embed URLs from sidebar channel slugs', () => {
   assert.equal(getSidebarChannelSlug('https://kick.com/apex-tame'), 'apex-tame');
   assert.equal(getSidebarChannelSlug('/anythingelse?ref=sidebar'), 'anythingelse');

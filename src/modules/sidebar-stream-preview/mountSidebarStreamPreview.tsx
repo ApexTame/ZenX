@@ -124,13 +124,18 @@ export function mountSidebarStreamPreview(): () => void {
     if (event.key === 'Escape') hide();
   };
 
+  const handleScroll = (event: Event): void => {
+    const target = event.target;
+    if (target === window || (activeRow && target instanceof Node && target.contains(activeRow))) hide();
+  };
+
   document.addEventListener('pointerover', handlePointerOver);
   document.addEventListener('pointerout', handlePointerOut);
   document.addEventListener('focusin', handleFocusIn);
   document.addEventListener('focusout', handleFocusOut);
   document.addEventListener('keydown', handleKeyDown);
   window.addEventListener('resize', hide);
-  window.addEventListener('scroll', hide, true);
+  window.addEventListener('scroll', handleScroll, true);
   const unsubscribeAudio = subscribeModuleSetting(SidebarPreviewAudioSettingId, (value) => {
     audioEnabled = value === true;
     if (activeRow) show(activeRow);
@@ -145,7 +150,7 @@ export function mountSidebarStreamPreview(): () => void {
     document.removeEventListener('focusout', handleFocusOut);
     document.removeEventListener('keydown', handleKeyDown);
     window.removeEventListener('resize', hide);
-    window.removeEventListener('scroll', hide, true);
+    window.removeEventListener('scroll', handleScroll, true);
     root.unmount();
     host.remove();
   };
