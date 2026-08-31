@@ -3,6 +3,58 @@ import type { UserCardHistoryPage, UserCardProfile } from '~/types/userCard';
 import { waitForKickAuthorization } from '~/lib/kickAuth';
 import { asRecord, readPath } from '~/common/objects';
 
+interface GiftSubscriptionDialog {
+  type: 'gift';
+  channelSlug: string;
+  channelId: number;
+  chatroomId: number;
+  gift: {
+    quantity: 1;
+    tier: 1;
+    recipient: {
+      id: number;
+      username: string;
+    };
+  };
+}
+
+const paymentDialogEvent = 'openPaymentDialog';
+
+export function getGiftSubscriptionDialog(
+  channelSlug: string,
+  channelId: number,
+  chatroomId: number,
+  recipient: Pick<KickChatSender, 'id' | 'username'>,
+): GiftSubscriptionDialog {
+  return {
+    type: 'gift',
+    channelSlug,
+    channelId,
+    chatroomId,
+    gift: {
+      quantity: 1,
+      tier: 1,
+      recipient: {
+        id: recipient.id,
+        username: recipient.username,
+      },
+    },
+  };
+}
+
+export function openGiftSubscriptionDialog(
+  channelSlug: string,
+  channelId: number,
+  chatroomId: number,
+  recipient: Pick<KickChatSender, 'id' | 'username'>,
+  closeUserCard: () => void,
+  schedule: (callback: () => void) => void = (callback) => requestAnimationFrame(callback),
+): void {
+  const detail = getGiftSubscriptionDialog(channelSlug, channelId, chatroomId, recipient);
+  closeUserCard();
+  schedule(() => window.dispatchEvent(new CustomEvent(paymentDialogEvent, { detail })));
+}
+
 function firstString(sources: unknown[], paths: string[]): string | null {
   for (const source of sources) {
     for (const path of paths) {
@@ -159,6 +211,8 @@ export async function getUserCardProfile(
     return data ? [data, response] : [response];
   });
   const badges = getProfileBadges(sources);
+  const monthsSubscribed = firstNumber(sources, ['months_subscribed', 'subscription.months', 'subscribed_for']);
+  const subscribed = firstBoolean(sources, ['is_subscribed', 'subscribed', 'subscription.is_subscribed']);
   const isLive =
     firstBoolean(sources, ['is_live', 'livestream.is_live', 'livestream.live']) ??
     sources.some((source) => asRecord(readPath(source, 'livestream')) !== null);
@@ -175,8 +229,8 @@ export async function getUserCardProfile(
     accountCreatedAt: firstString(sources, ['created_at', 'user.created_at', 'account_created_at']),
     followedAt: firstString(sources, ['following_since', 'followed_at', 'relationship.followed_at']),
     subscribedAt: firstString(sources, ['subscribed_at', 'subscription.created_at', 'subscription_since']),
-    monthsSubscribed: firstNumber(sources, ['months_subscribed', 'subscription.months', 'subscribed_for']),
-    isSubscribed: firstBoolean(sources, ['is_subscribed', 'subscribed', 'subscription.is_subscribed']),
+    monthsSubscribed,
+    isSubscribed: subscribed ?? (monthsSubscribed === null ? null : monthsSubscribed > 0),
     isLive,
     banned: firstBoolean(sources, ['is_banned', 'banned', 'ban.active']) === true,
     badges: badges.badges,

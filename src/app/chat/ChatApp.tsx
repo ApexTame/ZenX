@@ -131,6 +131,9 @@ export function ChatApp({ route }: ChatAppProps): React.JSX.Element {
           request={userCard}
           channelSlug={state.channelSlug || route.channelSlug}
           channelId={state.channelId}
+          chatroomId={state.chatroomId}
+          currentUserId={settings.currentUser?.id ?? moderation.access.userId}
+          subscriptionEnabled={state.subscriptionEnabled}
           broadcasterId={state.broadcasterId}
           moderation={moderation}
           emotes={settings.emotes}

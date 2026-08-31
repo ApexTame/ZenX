@@ -1,3 +1,7 @@
+# August 31, 2026
+
+- Added: Gift subscriptions directly to a chatter from their user card.
+
 # August 30, 2026
 
 - Added: Kick-style chat resizing work for Vods.

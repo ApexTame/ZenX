@@ -44,6 +44,7 @@ interface ChatSessionState {
   historyChannelId: number | null;
   broadcasterId: number | null;
   channelId: number | null;
+  subscriptionEnabled: boolean;
   subscriberBadges: SubscriberBadge[];
   channelSlug: string;
   replaySource: ReplaySource | null;
@@ -73,6 +74,7 @@ const initialState: ChatSessionState = {
   historyChannelId: null,
   broadcasterId: null,
   channelId: null,
+  subscriptionEnabled: false,
   subscriberBadges: [],
   channelSlug: '',
   replaySource: null,
@@ -273,6 +275,7 @@ export function useChatSession(route: KickRoute): ChatSession {
           historyChannelId: channel.chatroom.channel_id,
           broadcasterId: channel.user_id,
           channelId: channel.id,
+          subscriptionEnabled: channel.subscription_enabled === true,
           subscriberBadges,
           channelSlug: replaySource?.channelSlug ?? channel.slug,
           replaySource,

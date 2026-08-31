@@ -13,6 +13,7 @@ export interface KickChannel {
   id: number;
   user_id: number;
   slug: string;
+  subscription_enabled?: boolean;
   chatroom: KickChatroom;
 }
 

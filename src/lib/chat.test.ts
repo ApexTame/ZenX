@@ -3,6 +3,7 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Subscription } from '~/app/chat/events/Subscription';
+import { UserCardActions } from '~/app/chat/user-card/UserCardActions';
 import { createChatterMap, getChannelSlug, tokenizeChatMessage } from '~/common/chat';
 import { getChatStatus } from '~/common/chatStatus';
 import { createSevenTvUsernameStyle, sevenTvColorToRgba } from '~/common/Seventv';
@@ -88,7 +89,13 @@ import { parsePusherData, parsePusherEnvelope } from '~/lib/pusher';
 import { getClipReplaySource, getVodReplaySource } from '~/lib/playback';
 import { getKickClipId, normalizeKickClipPreview } from '~/lib/clips';
 import { ReplayChat } from '~/lib/replayChat';
-import { getUserCardProfile, getUserMessageHistory, readUserModerationActive } from '~/lib/userCard';
+import {
+  getGiftSubscriptionDialog,
+  getUserCardProfile,
+  getUserMessageHistory,
+  openGiftSubscriptionDialog,
+  readUserModerationActive,
+} from '~/lib/userCard';
 import { responseHasUserRole } from '~/lib/userCardRoles';
 import { getCurrentUser } from '~/lib/user';
 import {
@@ -1133,6 +1140,66 @@ test('describes active and previous subscriptions without rendering zero', () =>
   assert.equal(getSubscriptionText({ ...profile, monthsSubscribed: 8, isSubscribed: true }), 'Subscribed for 8 months');
 });
 
+test('targets Kick gift checkout to the selected user', (): void => {
+  const recipient = createMessage('gift-recipient', 'hello').sender!;
+  assert.deepEqual(getGiftSubscriptionDialog('live', 100, 200, recipient), {
+    type: 'gift',
+    channelSlug: 'live',
+    channelId: 100,
+    chatroomId: 200,
+    gift: {
+      quantity: 1,
+      tier: 1,
+      recipient: { id: recipient.id, username: recipient.username },
+    },
+  });
+
+  const button = renderToStaticMarkup(
+    createElement(UserCardActions, {
+      canGift: true,
+      canManageRoles: false,
+      giftLabel: `Gift a Sub to ${recipient.username}`,
+      roles: { moderator: false, vip: false, og: false },
+      busyRole: null,
+      onGift: () => undefined,
+      onToggleRole: () => undefined,
+      onClose: () => undefined,
+    }),
+  );
+  assert.doesNotMatch(button, />Gift a Sub</u);
+  assert.match(button, new RegExp(`Gift a Sub to ${recipient.username}`, 'u'));
+
+  const subscribed = renderToStaticMarkup(
+    createElement(UserCardActions, {
+      canGift: false,
+      canManageRoles: false,
+      giftLabel: `Gift a Sub to ${recipient.username}`,
+      roles: { moderator: false, vip: false, og: false },
+      busyRole: null,
+      onGift: () => undefined,
+      onToggleRole: () => undefined,
+      onClose: () => undefined,
+    }),
+  );
+  assert.doesNotMatch(subscribed, new RegExp(`Gift a Sub to ${recipient.username}`, 'u'));
+});
+
+test('closes the user card before queueing Kick gift checkout', (): void => {
+  const recipient = createMessage('gift-recipient', 'hello').sender!;
+  const calls: string[] = [];
+
+  openGiftSubscriptionDialog(
+    'live',
+    100,
+    200,
+    recipient,
+    () => calls.push('close'),
+    () => calls.push('schedule'),
+  );
+
+  assert.deepEqual(calls, ['close', 'schedule']);
+});
+
 test('loads user card profile details and authenticated moderator message history', async () => {
   const originalFetch = globalThis.fetch;
   let historyAuthorization: string | null = null;
@@ -1146,8 +1213,7 @@ test('loads user card profile details and authenticated moderator message histor
         data: {
           profile_pic: 'https://example.com/apex.png',
           following_since: '2026-01-01T00:00:00Z',
-          months_subscribed: null,
-          is_subscribed: false,
+          subscribed_for: 4,
           badges: [{ type: 'vip', text: 'VIP' }],
           badges_v2: [
             { name: 'Moderator', badge_type: 'moderator', image_url: 'https://example.com/mod.png', selected: true },
@@ -1157,7 +1223,6 @@ test('loads user card profile details and authenticated moderator message histor
     } else if (url.endsWith('/api/v2/channels/apex')) {
       body = {
         banner_image: { url: 'https://example.com/banner.png' },
-        months_subscribed: 4,
         livestream: { is_live: true },
       };
     } else if (url.includes('/messages?cursor=0')) {
@@ -1182,7 +1247,7 @@ test('loads user card profile details and authenticated moderator message histor
     assert.equal(profile.profileImageUrl, 'https://example.com/apex.png');
     assert.equal(profile.bannerImageUrl, 'https://example.com/banner.png');
     assert.equal(profile.monthsSubscribed, 4);
-    assert.equal(profile.isSubscribed, false);
+    assert.equal(profile.isSubscribed, true);
     assert.equal(profile.isLive, true);
     assert.deepEqual(profile.badges, [{ type: 'vip', text: 'VIP' }]);
     assert.deepEqual(profile.badgesV2, [

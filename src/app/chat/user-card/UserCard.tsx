@@ -15,6 +15,9 @@ interface UserCardProps {
   request: UserCardRequest;
   channelSlug: string;
   channelId: number | null;
+  chatroomId: number | null;
+  currentUserId: number | null;
+  subscriptionEnabled: boolean;
   broadcasterId: number | null;
   moderation: ModerationController;
   emotes: EmoteMap;
@@ -42,6 +45,9 @@ export function UserCard({
   request,
   channelSlug,
   channelId,
+  chatroomId,
+  currentUserId,
+  subscriptionEnabled,
   broadcasterId,
   moderation,
   emotes,
@@ -79,6 +85,10 @@ export function UserCard({
             isLive={user.profile.isLive}
             profile={user.profile}
             channelSlug={channelSlug}
+            channelId={channelId}
+            chatroomId={chatroomId}
+            currentUserId={currentUserId}
+            subscriptionEnabled={subscriptionEnabled}
             canManageRoles={canManageRoles}
             onClose={onClose}
             onDragStart={startDragging}

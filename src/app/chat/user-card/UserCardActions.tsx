@@ -1,4 +1,5 @@
 import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
+import GiftIcon from '~/assets/Icons/ChatIcons/GiftIcon';
 import LoadingIcon from '~/assets/Icons/ControlIcons/LoadingIcon';
 import { Badge as ModeratorBadge } from '~/assets/Icons/Kick/Badges/ModeratorBadge';
 import { Badge as OgBadge } from '~/assets/Icons/Kick/Badges/OGBadge';
@@ -7,9 +8,12 @@ import type { UserCardRole, UserCardRoles } from '~/types/userCard';
 import { Tooltip } from '~/app/settings/components/Tooltip';
 
 interface UserCardActionsProps {
+  canGift: boolean;
   canManageRoles: boolean;
+  giftLabel: string;
   roles: UserCardRoles;
   busyRole: UserCardRole | null;
+  onGift: () => void;
   onToggleRole: (role: UserCardRole) => void;
   onClose: () => void;
 }
@@ -36,14 +40,24 @@ const roleButtons: Array<{
 ];
 
 export function UserCardActions({
+  canGift,
   canManageRoles,
+  giftLabel,
   roles,
   busyRole,
+  onGift,
   onToggleRole,
   onClose,
 }: UserCardActionsProps): React.JSX.Element {
   return (
     <div className="zenx-user-card-button-container">
+      {canGift && (
+        <Tooltip content={giftLabel} variant="chat" placement="bottom">
+          <button className="zenx-user-card-button" aria-label={giftLabel} onClick={onGift}>
+            <GiftIcon />
+          </button>
+        </Tooltip>
+      )}
       {canManageRoles &&
         roleButtons.map(({ role, addLabel, removeLabel, icon }) => {
           const active = roles[role];

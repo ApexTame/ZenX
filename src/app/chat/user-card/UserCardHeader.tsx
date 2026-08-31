@@ -10,6 +10,7 @@ import { useUserCardRoles } from '~/composables/useUserCardRoles';
 import { getBadgeLookupKeys } from '~/common/badges';
 import { Avatar } from '~/app/settings/components/Avatar';
 import { useSevenTvUsernameStyle } from '~/composables/useSeventvCosmetics';
+import { openGiftSubscriptionDialog } from '~/lib/userCard';
 
 interface UserCardHeaderProps {
   sender: KickChatSender;
@@ -20,6 +21,10 @@ interface UserCardHeaderProps {
   isLive: boolean;
   profile: UserCardProfile;
   channelSlug: string;
+  channelId: number | null;
+  chatroomId: number | null;
+  currentUserId: number | null;
+  subscriptionEnabled: boolean;
   canManageRoles: boolean;
   onClose: () => void;
   onDragStart: PointerEventHandler<HTMLElement>;
@@ -34,12 +39,27 @@ export function UserCardHeader({
   isLive,
   profile,
   channelSlug,
+  channelId,
+  chatroomId,
+  currentUserId,
+  subscriptionEnabled,
   canManageRoles,
   onClose,
   onDragStart,
 }: UserCardHeaderProps): React.JSX.Element {
   const usernameStyle = useSevenTvUsernameStyle(sender);
   const roleState = useUserCardRoles(channelSlug, sender, true);
+  const canGift =
+    channelId !== null &&
+    chatroomId !== null &&
+    currentUserId !== null &&
+    subscriptionEnabled &&
+    profile.isSubscribed !== true;
+  const giftLabel = `Gift a Sub to ${sender.username}`;
+  const openGiftDialog = (): void => {
+    if (channelId === null || chatroomId === null) return;
+    openGiftSubscriptionDialog(channelSlug, channelId, chatroomId, sender, onClose);
+  };
   const senderWithRoles = useMemo<KickChatSender>(() => {
     const roleNames = new Set(['moderator', 'vip', 'og']);
     const sourceBadges = profileBadges.length ? profileBadges : sender.identity.badges;
@@ -79,9 +99,12 @@ export function UserCardHeader({
         </div>
       </div>
       <UserCardActions
+        canGift={canGift}
         canManageRoles={canManageRoles}
+        giftLabel={giftLabel}
         roles={roleState.roles}
         busyRole={roleState.busyRole}
+        onGift={openGiftDialog}
         onToggleRole={roleState.toggleRole}
         onClose={onClose}
       />
