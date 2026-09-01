@@ -36,6 +36,7 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
   const [profileOpen, setProfileOpen] = useState(false);
   const [editorModule, setEditorModule] = useState<SettingsModule | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const scrollingTo = useRef<SettingsSelection | null>(null);
   const scrollReleaseTimer = useRef<number | null>(null);
   const closeTimer = useRef<number | null>(null);
@@ -178,6 +179,24 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
     });
   };
 
+  const toggleSidebar = useCallback((): void => {
+    setSearchQuery('');
+    setSidebarCollapsed((current) => !current);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.repeat || !event.ctrlKey || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'b') return;
+      event.preventDefault();
+      toggleSidebar();
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return (): void => window.removeEventListener('keydown', handleKeyDown);
+  }, [open, toggleSidebar]);
+
   if (!open) {
     return <></>;
   }
@@ -201,7 +220,7 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
         {(startDragging) => (
           <>
             <SettingsHeader onClose={closeAnimated} onPointerDown={startDragging} />
-            <div className="zenx-settings-body">
+            <div className={`zenx-settings-body${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
               <SettingsSidebar
                 categories={categories}
                 activeCategoryId={activeCategory.id}
@@ -210,11 +229,13 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
                 fixNotice={fixNotice}
                 moduleNoticeIds={moduleNoticeIds}
                 query={searchQuery}
+                collapsed={sidebarCollapsed}
                 user={user}
                 onCategorySelect={selectCategory}
                 onSubcategorySelect={selectSubcategory}
                 onProfileSelect={selectProfile}
                 onQueryChange={setSearchQuery}
+                onToggle={toggleSidebar}
               />
 
               <div className="zenx-settings-content">

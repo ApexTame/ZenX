@@ -9,35 +9,30 @@ export function findRaidRejectButton(pageDocument: Document): HTMLButtonElement 
 }
 
 export function startAutoLeaveRaids(pageDocument: Document = document): () => void {
-  let animationFrame = 0;
   let rejectTimer = 0;
 
   const synchronize = (): void => {
-    animationFrame = 0;
     if (rejectTimer) return;
-
-    const rejectButton = findRaidRejectButton(pageDocument);
-    if (!rejectButton) return;
+    if (!findRaidRejectButton(pageDocument)) return;
 
     rejectTimer = window.setTimeout((): void => {
       rejectTimer = 0;
-      if (rejectButton.isConnected && !rejectButton.disabled && rejectButton.textContent?.trim() === 'Reject') {
-        rejectButton.click();
-      }
+      findRaidRejectButton(pageDocument)?.click();
     }, rejectDelay);
   };
 
-  const schedule = (): void => {
-    if (!animationFrame) animationFrame = requestAnimationFrame(synchronize);
-  };
-
   synchronize();
-  const observer = new MutationObserver(schedule);
-  observer.observe(pageDocument.body, { childList: true, subtree: true });
+  const observer = new MutationObserver(synchronize);
+  observer.observe(pageDocument.body, {
+    attributeFilter: ['disabled'],
+    attributes: true,
+    characterData: true,
+    childList: true,
+    subtree: true,
+  });
 
   return (): void => {
     observer.disconnect();
-    if (animationFrame) cancelAnimationFrame(animationFrame);
     if (rejectTimer) window.clearTimeout(rejectTimer);
   };
 }

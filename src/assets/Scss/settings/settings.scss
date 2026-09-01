@@ -15,7 +15,9 @@
 @use "../modules/volume-on-mouse-wheel";
 @use "../modules/sidebar-stream-preview";
 @use "../modules/sidebar-following-search";
+@use "../modules/show-hidden-viewer-count";
 @use "../modules/vod-chat-resize";
+@use "../modules/vod-downloader";
 @use "inputs/controls";
 @use "inputs/toggle";
 @use "inputs/slider";

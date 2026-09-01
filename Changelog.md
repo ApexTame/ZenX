@@ -1,3 +1,15 @@
+# September 4, 2026
+
+- Fixed: Live chat messages not appearing in Real Time.
+- Fixed: Hidden live viewer counts now appear in the sidebar and on stream thumbnails.
+- Fixed: Adaptive Speed now keeps working when Kick is in a background tab.
+- Fixed: Reply previews no longer leave an extra blank line above chat messages.
+- Added: Customize Kick's website, dashboard, panels, and popout background colors separately.
+- Added: Download Kick VODs.
+- Added: The ZenX settings sidebar can now collapse into a compact icon rail.
+- Fixed: Auto Leave Raids now works reliably when Kick is in a background tab.
+- Fixed: New Messages indicator now is bigger.
+
 # August 31, 2026
 
 - Added: Gift subscriptions directly to a chatter from their user card.

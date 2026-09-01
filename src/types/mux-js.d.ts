@@ -1,0 +1,30 @@
+declare module 'mux.js' {
+  interface Mp4Segment {
+    initSegment: Uint8Array;
+    data: Uint8Array;
+  }
+
+  interface TransmuxerOptions {
+    keepOriginalTimestamps?: boolean;
+    remux?: boolean;
+  }
+
+  interface Transmuxer {
+    on(event: 'data', listener: (segment: Mp4Segment) => void): void;
+    off(event: 'data', listener?: (segment: Mp4Segment) => void): void;
+    push(data: Uint8Array): void;
+    flush(): void;
+  }
+
+  interface TransmuxerConstructor {
+    new (options?: TransmuxerOptions): Transmuxer;
+  }
+
+  const muxjs: {
+    mp4: {
+      Transmuxer: TransmuxerConstructor;
+    };
+  };
+
+  export default muxjs;
+}

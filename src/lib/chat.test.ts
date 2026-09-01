@@ -85,7 +85,7 @@ import {
   unbanUser,
 } from '~/lib/moderation';
 import { captureKickAuthorization, readRequestAuthorization, waitForKickAuthorization } from '~/lib/kickAuth';
-import { parsePusherData, parsePusherEnvelope } from '~/lib/pusher';
+import { parseRealtimeEvents } from '~/lib/realtime';
 import { getClipReplaySource, getVodReplaySource } from '~/lib/playback';
 import { getKickClipId, normalizeKickClipPreview } from '~/lib/clips';
 import { ReplayChat } from '~/lib/replayChat';
@@ -1373,11 +1373,18 @@ test('adds Kick reply metadata to an outgoing chat message', () => {
   });
 });
 
-test('parses Pusher envelopes and nested JSON data', () => {
-  const envelope = parsePusherEnvelope('{"event":"App\\\\Events\\\\ChatMessageEvent","data":"{\\"id\\":\\"one\\"}"}');
+test('parses Kick realtime publications and newline-delimited frames', () => {
+  const events = parseRealtimeEvents(
+    '{"id":1,"connect":{"client":"client-id"}}\n' +
+      '{"push":{"channel":"chatrooms.42.v2","pub":{"data":{"event":"App\\\\Events\\\\ChatMessageEvent","data":"{\\"id\\":\\"one\\"}"},"tags":{"event":"App\\\\Events\\\\ChatMessageEvent"}}}}',
+  );
 
-  assert.equal(envelope?.event, 'App\\Events\\ChatMessageEvent');
-  assert.deepEqual(parsePusherData(envelope?.data), { id: 'one' });
+  assert.deepEqual(events, [
+    {
+      channel: 'chatrooms.42.v2',
+      event: { name: 'App\\Events\\ChatMessageEvent', data: { id: 'one' } },
+    },
+  ]);
 });
 
 test('parses and deduplicates live chat messages', () => {

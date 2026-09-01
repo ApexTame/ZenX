@@ -21,6 +21,10 @@ export function formatSidebarViewerCount(count: number): string {
   return Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(count);
 }
 
+export function formatThumbnailViewerCount(count: number): string {
+  return `${formatSidebarViewerCount(count)} watching`;
+}
+
 async function getViewerCount(channelSlug: string, signal: AbortSignal): Promise<number | null> {
   const response = await fetch(`https://kick.com/api/v1/channels/${encodeURIComponent(channelSlug)}`, {
     credentials: 'include',
@@ -38,9 +42,10 @@ export function showHiddenViewerCount(): () => void {
   let renderedCount: number | null = null;
   let controller: AbortController | null = null;
   let animationFrame = 0;
-  const sidebarControllers = new Map<string, AbortController>();
-  const sidebarCounts = new Map<string, number>();
+  const viewerCountRequests = new Map<string, AbortController>();
+  const viewerCounts = new Map<string, number>();
   const sidebarPatches = new Map<HTMLElement, SidebarCountPatch>();
+  const thumbnailCounts = new Set<HTMLElement>();
 
   const removeCount = (): void => {
     container.remove();
@@ -100,19 +105,19 @@ export function showHiddenViewerCount(): () => void {
     element.title = String(count);
   };
 
-  const refreshSidebarCount = (channelSlug: string): void => {
-    if (sidebarControllers.has(channelSlug)) return;
+  const refreshViewerCount = (channelSlug: string): void => {
+    if (viewerCountRequests.has(channelSlug)) return;
     const request = new AbortController();
-    sidebarControllers.set(channelSlug, request);
+    viewerCountRequests.set(channelSlug, request);
 
     void getViewerCount(channelSlug, request.signal)
       .then((count) => {
         if (request.signal.aborted || count === null) return;
-        sidebarCounts.set(channelSlug, count);
+        viewerCounts.set(channelSlug, count);
         schedule();
       })
       .catch(() => undefined)
-      .finally(() => sidebarControllers.delete(channelSlug));
+      .finally(() => viewerCountRequests.delete(channelSlug));
   };
 
   const synchronizeSidebar = (): void => {
@@ -122,22 +127,62 @@ export function showHiddenViewerCount(): () => void {
 
     const rows = document.querySelectorAll<HTMLAnchorElement>('#sidebar-wrapper a[href]');
     for (const row of rows) {
-      const statusDot = row.querySelector<HTMLElement>('.bg-green-500');
+      const statusDot = row.querySelector<HTMLElement>('.bg-kick-voltGreen-150, .bg-green-500');
       const countElement = statusDot?.nextElementSibling;
       if (!(countElement instanceof HTMLElement)) continue;
       if (!sidebarPatches.has(countElement) && countElement.textContent.trim().toLocaleUpperCase() !== 'LIVE') continue;
 
       const channelSlug = row.pathname.split('/').filter(Boolean)[0] ?? '';
       if (!channelSlug) continue;
-      const count = sidebarCounts.get(channelSlug);
-      if (count === undefined) refreshSidebarCount(channelSlug);
+      const count = viewerCounts.get(channelSlug);
+      if (count === undefined) refreshViewerCount(channelSlug);
       else patchSidebarCount(countElement, count);
+    }
+  };
+
+  const synchronizeThumbnails = (): void => {
+    for (const element of thumbnailCounts) {
+      if (!element.isConnected) thumbnailCounts.delete(element);
+    }
+
+    const thumbnails = document.querySelectorAll<HTMLAnchorElement>('a[data-testid="media-card-thumbnail"][href]');
+    for (const thumbnail of thumbnails) {
+      const injectedCount = thumbnail.querySelector<HTMLElement>(':scope > .zenx-thumbnail-viewer-count');
+      const children = [...thumbnail.children];
+      const isLive = children.some((element) => element.textContent?.trim().toLocaleUpperCase() === 'LIVE');
+      const hasNativeCount = children.some(
+        (element) => element !== injectedCount && element.textContent?.trim().toLocaleLowerCase().endsWith('watching'),
+      );
+
+      if (!isLive || hasNativeCount) {
+        injectedCount?.remove();
+        if (injectedCount) thumbnailCounts.delete(injectedCount);
+        continue;
+      }
+
+      const channelSlug = thumbnail.pathname.split('/').filter(Boolean)[0] ?? '';
+      if (!channelSlug) continue;
+      const count = viewerCounts.get(channelSlug);
+      if (count === undefined) {
+        refreshViewerCount(channelSlug);
+        continue;
+      }
+
+      const element = injectedCount ?? document.createElement('div');
+      if (!injectedCount) {
+        element.className = 'zenx-thumbnail-viewer-count';
+        thumbnail.append(element);
+        thumbnailCounts.add(element);
+      }
+      element.textContent = formatThumbnailViewerCount(count);
+      element.title = Intl.NumberFormat().format(count);
     }
   };
 
   const synchronize = (): void => {
     animationFrame = 0;
     synchronizeSidebar();
+    synchronizeThumbnails();
     const route = getKickRoute(window.location.pathname, window.location.search);
     const channelSlug = route.kind === 'channel' ? route.channelSlug : '';
 
@@ -168,8 +213,9 @@ export function showHiddenViewerCount(): () => void {
   const observer = new MutationObserver(schedule);
   observer.observe(document.documentElement, { childList: true, subtree: true });
   const interval = window.setInterval(() => {
-    sidebarCounts.clear();
+    viewerCounts.clear();
     synchronizeSidebar();
+    synchronizeThumbnails();
     if (activeChannel) refreshCount(activeChannel);
   }, refreshInterval);
 
@@ -178,10 +224,12 @@ export function showHiddenViewerCount(): () => void {
     window.clearInterval(interval);
     if (animationFrame) window.cancelAnimationFrame(animationFrame);
     controller?.abort();
-    sidebarControllers.forEach((request) => request.abort());
-    sidebarControllers.clear();
-    sidebarCounts.clear();
+    viewerCountRequests.forEach((request) => request.abort());
+    viewerCountRequests.clear();
+    viewerCounts.clear();
     [...sidebarPatches.keys()].forEach(restoreSidebarCount);
+    thumbnailCounts.forEach((element) => element.remove());
+    thumbnailCounts.clear();
     root.unmount();
     removeCount();
   };

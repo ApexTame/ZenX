@@ -37,6 +37,28 @@ The code should feel like it was written with maintainability in mind from the s
 - Add or update tests for changes you make.
 - When a request includes many features or fixes, implement and verify them one at a time; run tests and get approval before moving to the next item.
 
+## Skill Selection Workflow
+
+The installed skills are targeted guidance, not a bundle to run for every task. For each user prompt, first identify the requested outcome and affected code or design slice, then run only the skills whose trigger directly matches. If the user names a skill, use that skill. If the task spans several areas, use every matching skill. Do not run unrelated UI, SCSS, React, architecture, or performance skills just because they are installed. Read each selected skill's `SKILL.md` and any required reference before editing. Existing ZenX rules, local architecture, and explicit user requirements take precedence over generic examples in a skill.
+
+Before starting task work, tell the user in a concise commentary message which skills are being used for the current prompt and why they apply. If no installed skill matches, explicitly say that no additional skill is being used. Update the notice if the task scope changes, and only name skills whose instructions were actually read and followed.
+
+### Architecture and planning skills
+
+- `improve-codebase-architecture`: use when the prompt involves architecture, module structure, ownership, or a substantial refactor or cleanup. Inspect the affected module and recent hot spots for real deepening opportunities before changing structure. Use the `codebase-design` vocabulary: `module`, `interface`, `depth`, `seam`, `adapter`, `leverage`, and `locality`.
+- `codebase-design`: use when a task changes a module's interface, seam, testability, or ownership. Apply the deletion test, keep interfaces small, and test through the module interface. Do not add an adapter or seam until there is real variation to support.
+- `grill-me`: use for non-trivial plans or designs where requirements, constraints, dependencies, failure modes, migration needs, or verification choices need to be challenged. A narrow mechanical change does not require a grilling loop.
+
+### Domain skills
+
+- `scss-best-practices`: use when the prompt or changed slice includes SCSS, CSS, design tokens, or styling. Keep ownership aligned with ZenX's existing SCSS structure, use `@use`/`@forward`, keep nesting shallow, avoid unnecessary specificity and declarations, and validate the changed styles.
+- `vercel-react-best-practices`: use when the prompt or changed slice includes React, TSX, hooks, rendering, data loading, bundles, or React performance. Apply only the relevant rule files; avoid waterfalls, unnecessary re-renders, accidental bundle growth, and premature memoization. Ignore Next.js-only guidance when it does not apply to this extension.
+- `frontend-design`: use when the prompt asks for a new or reshaped interface. Establish a product-specific visual direction before coding, make typography and layout intentional, keep motion purposeful, and review responsive behavior, focus states, and reduced-motion behavior.
+- `anti-ui-slop`: use when the prompt asks for UI design, redesign, polish, critique, or a pre-ship review. Start from ZenX's existing UI, components, tokens, and interaction language; load at most one relevant playbook; render and inspect the result when the environment supports it; and fix observable visual or interaction breakage.
+- `performance`: use when the prompt or changed slice concerns loading, rendering, runtime responsiveness, network, storage, or bundle size. Establish evidence before optimizing, label static findings as hypotheses, and report comparable before/after conditions. Preserve existing project budgets and do not treat generic budgets as automatic pass/fail criteria.
+
+The UIZZE package also installs `ui-design` and `ui-radar`; use them only when the prompt specifically needs their UI design or UI research workflows. Do not claim a skill, measurement, render inspection, or verification was completed unless its workflow was actually followed. Do not add dependencies, abstractions, markup, or styling solely to satisfy a skill example.
+
 ## HTML Elements and Attributes
 
 ### Restricted Elements

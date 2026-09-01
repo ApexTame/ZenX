@@ -15,6 +15,8 @@ export interface AdaptiveSpeedSnapshot {
 type SnapshotListener = () => void;
 
 const modeSettingId = 'adaptive-speed-mode';
+const heartbeatInterval = 500;
+const refreshEvents = ['timeupdate', 'playing', 'progress', 'canplay', 'waiting', 'stalled', 'ratechange'];
 
 function findPlayerVideo(pageDocument: Document): HTMLVideoElement | null {
   const kickPlayer = pageDocument.querySelector<HTMLVideoElement>('#video-player');
@@ -45,8 +47,9 @@ export function readLiveDelay(video: HTMLVideoElement): number {
   return readBufferedDelay(video.buffered, video.currentTime);
 }
 
-class AdaptiveSpeedController {
+export class AdaptiveSpeedController {
   private video: HTMLVideoElement | null = null;
+  private pageWindow: Window | null = null;
   private mode: AdaptiveSpeedMode = 'adaptive';
   private snapshot: AdaptiveSpeedSnapshot = { mode: 'adaptive' };
   private catchUpState: AdaptiveSpeedState = { ...initialAdaptiveSpeedState };
@@ -66,32 +69,41 @@ class AdaptiveSpeedController {
 
   start(pageDocument: Document, pageWindow: Window): () => void {
     this.stopController?.();
+    this.pageWindow = pageWindow;
     this.mode = normalizeAdaptiveSpeedMode(readModuleSetting(modeSettingId));
     this.snapshot = { mode: this.mode };
 
-    const attachCurrentVideo = (event?: Event): void => {
-      const eventVideo = event?.target instanceof HTMLVideoElement ? event.target : null;
+    const synchronizeVideo = (event?: Event): void => {
+      const eventVideo = [...pageDocument.querySelectorAll<HTMLVideoElement>('video')].find(
+        (video) => video === event?.target,
+      );
       const video =
         pageDocument.querySelector<HTMLVideoElement>('#video-player') ?? eventVideo ?? findPlayerVideo(pageDocument);
       if (video && video !== this.video) this.attachVideo(video);
+      else if (!video && this.video && !this.video.isConnected) this.detachVideo();
+      this.applyCurrentMode();
     };
-    const handleRoute = (): void => this.applyCurrentMode();
     const unsubscribeMode = subscribeModuleSetting(modeSettingId, (value) =>
       this.setMode(normalizeAdaptiveSpeedMode(value)),
     );
 
-    attachCurrentVideo();
-    pageDocument.addEventListener('loadedmetadata', attachCurrentVideo, true);
-    pageDocument.addEventListener('playing', attachCurrentVideo, true);
-    pageWindow.addEventListener('popstate', handleRoute);
+    synchronizeVideo();
+    pageDocument.addEventListener('loadedmetadata', synchronizeVideo, true);
+    pageDocument.addEventListener('playing', synchronizeVideo, true);
+    pageDocument.addEventListener('visibilitychange', synchronizeVideo);
+    pageWindow.addEventListener('popstate', synchronizeVideo);
+    const heartbeat = pageWindow.setInterval(synchronizeVideo, heartbeatInterval);
 
     const stop = (): void => {
-      pageDocument.removeEventListener('loadedmetadata', attachCurrentVideo, true);
-      pageDocument.removeEventListener('playing', attachCurrentVideo, true);
-      pageWindow.removeEventListener('popstate', handleRoute);
+      pageDocument.removeEventListener('loadedmetadata', synchronizeVideo, true);
+      pageDocument.removeEventListener('playing', synchronizeVideo, true);
+      pageDocument.removeEventListener('visibilitychange', synchronizeVideo);
+      pageWindow.removeEventListener('popstate', synchronizeVideo);
+      pageWindow.clearInterval(heartbeat);
       unsubscribeMode();
       this.restoreNormalSpeed();
       this.detachVideo();
+      this.pageWindow = null;
       if (this.stopController === stop) this.stopController = null;
     };
 
@@ -112,14 +124,11 @@ class AdaptiveSpeedController {
     this.restoreNormalSpeed();
     this.detachVideo();
     this.video = video;
-    video.addEventListener('timeupdate', this.applyCurrentMode, { passive: true });
-    video.addEventListener('playing', this.applyCurrentMode, { passive: true });
-    this.applyCurrentMode();
+    refreshEvents.forEach((eventName) => video.addEventListener(eventName, this.applyCurrentMode, { passive: true }));
   }
 
   private detachVideo(): void {
-    this.video?.removeEventListener('timeupdate', this.applyCurrentMode);
-    this.video?.removeEventListener('playing', this.applyCurrentMode);
+    refreshEvents.forEach((eventName) => this.video?.removeEventListener(eventName, this.applyCurrentMode));
     this.video = null;
     this.resetCatchUp();
     this.lastRateApplyAt = 0;
@@ -127,8 +136,10 @@ class AdaptiveSpeedController {
 
   private applyCurrentMode = (): void => {
     const video = this.video;
-    const route = getKickRoute(location.pathname, location.search);
+    const location = this.pageWindow?.location;
     if (!video) return;
+    if (!location) return;
+    const route = getKickRoute(location.pathname, location.search);
     if (route.kind !== 'channel') {
       this.restoreNormalSpeed();
       return;

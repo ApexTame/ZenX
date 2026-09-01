@@ -1,13 +1,7 @@
 import type { ChatMessage, KickChatSender } from '~/types/chat';
 import type { SeventvEmoteUpdate } from '~/types/emotes';
 
-export interface PusherEnvelope {
-  event: string;
-  channel?: string;
-  data?: unknown;
-}
-
-export interface PusherEvent {
+export interface RealtimeEvent {
   name: string;
   data: unknown;
 }

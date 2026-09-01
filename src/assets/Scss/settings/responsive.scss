@@ -6,7 +6,8 @@
       min-height: 0;
     }
 
-    .zenx-settings-body {
+    .zenx-settings-body,
+    .zenx-settings-body.sidebar-collapsed {
       grid-template-columns: 1fr;
       grid-template-rows: auto minmax(0, 1fr);
     }
@@ -15,6 +16,10 @@
       padding: 0.5rem 0.625rem;
       border-right: 0;
       border-bottom: 0.0625rem solid var(--ZenX-border-subtle);
+
+      .zenx-settings-sidebar-toggle {
+        display: none;
+      }
 
       .zenx-settings-sidebar-search {
         display: none;
@@ -40,6 +45,14 @@
 
       .zenx-settings-user {
         display: none;
+      }
+
+      &.collapsed {
+        padding: 0.5rem 0.625rem;
+
+        .zenx-settings-category-label {
+          display: flex;
+        }
       }
     }
 

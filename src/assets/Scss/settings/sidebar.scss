@@ -6,10 +6,53 @@
   background: var(--ZenX-background);
   border-right: 0.0625rem solid var(--ZenX-border-subtle);
 
-  .zenx-settings-sidebar-search {
+  .zenx-settings-sidebar-top {
     width: 100%;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .zenx-settings-sidebar-toggle {
+    width: 2.25rem;
+    height: 2.25rem;
+    display: grid;
+    flex: none;
+    place-items: center;
+    padding: 0;
+    color: var(--ZenX-text-color-muted);
+    background: transparent;
+    border: 0.0625rem solid var(--ZenX-input-border);
+    border-radius: var(--ZenX-border-radius-medium);
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      color: var(--ZenX-text-color-normal);
+      background: var(--ZenX-background-highlight);
+      border-color: var(--ZenX-primary);
+    }
+
+    &:focus-visible {
+      outline: 0.0625rem solid var(--ZenX-primary);
+      outline-offset: -0.0625rem;
+    }
+
+    svg {
+      width: 1.125rem;
+      height: 1.125rem;
+      transform: rotate(180deg);
+      transition: transform 160ms ease;
+    }
+  }
+
+  .zenx-settings-sidebar-search {
+    width: auto;
+    min-width: 0;
     height: 2.25rem;
     display: flex;
+    flex: 1;
     align-items: center;
     gap: 0.4375rem;
     padding: 0 0.6875rem;
@@ -288,6 +331,47 @@
     &:hover .zenx-settings-user-arrow {
       color: var(--ZenX-text-color-secondary);
       transform: translateX(0.125rem);
+    }
+  }
+
+  &.collapsed {
+    padding-inline: 0.625rem;
+
+    .zenx-settings-sidebar-top {
+      justify-content: center;
+    }
+
+    .zenx-settings-sidebar-search,
+    .zenx-settings-category-label,
+    .zenx-settings-category-arrow,
+    .zenx-settings-category-items,
+    .zenx-settings-user-name,
+    .zenx-settings-user-arrow {
+      display: none;
+    }
+
+    .zenx-settings-sidebar-toggle svg {
+      transform: rotate(0);
+    }
+
+    .zenx-settings-category-button {
+      justify-content: center;
+      padding-inline: 0;
+    }
+
+    .zenx-settings-user {
+      min-height: 3.375rem;
+      grid-template-columns: 1.875rem;
+      justify-content: center;
+      padding-inline: 0;
+
+      &:not(.active) {
+        background: transparent;
+
+        &:hover {
+          background: var(--ZenX-background-highlight);
+        }
+      }
     }
   }
 }

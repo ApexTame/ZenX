@@ -18,14 +18,14 @@ import { getChatHistory, parseLiveChatMessage } from '~/lib/chat';
 import { isChatCleared, isMessageDeleted, parseChatEvent } from '~/lib/events';
 import { getClipReplaySource, getVodReplaySource } from '~/lib/playback';
 import { getActiveModerationHides } from '~/lib/moderationHides';
-import { connectChatEvents } from '~/lib/pusher';
+import { connectChatEvents } from '~/lib/realtime';
 import { getCurrentUser } from '~/lib/user';
 import { applyKeywordRuleAction } from '~/modules/keyword-moderation/keywordModeration';
 import { getChatPerformanceSettings } from '~/store/chatPerformance';
 import { subscribeToEmoteUpdates } from '~/store/emotes';
 import type { SubscriberBadge } from '~/types/badges';
 import type { ChatConnectionStatus, ChatMessage, ChatModerationState } from '~/types/chat';
-import type { ChatFeedItem, PusherEvent } from '~/types/events';
+import type { ChatFeedItem, RealtimeEvent } from '~/types/events';
 import type { KeywordRuleMatch } from '~/types/moderation';
 import type { KickRoute, ReplaySource } from '~/types/playback';
 import type { ModerationController } from '~/composables/useModeration';
@@ -170,7 +170,7 @@ export function useChatSession(route: KickRoute): ChatSession {
       queueUpdate((items) => appendChatEvent(items, { kind: 'seventv-emote', ...update }));
     });
 
-    const handleEvent = (event: PusherEvent): void => {
+    const handleEvent = (event: RealtimeEvent): void => {
       const message = parseLiveChatMessage(event.name, event.data);
       if (message) {
         const nextFirstLiveMessageId = getFirstLiveMessageId(firstLiveMessageId.current, message.id);

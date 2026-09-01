@@ -2,6 +2,7 @@ import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import ChevronDownIcon from '~/assets/Icons/ControlIcons/ChevronDownIcon';
 import ChevronRightIcon from '~/assets/Icons/ControlIcons/ChevronRightIcon';
 import SearchIcon from '~/assets/Icons/ControlIcons/SearchIcon';
+import SidebarToggleIcon from '~/assets/Icons/ControlIcons/SidebarToggleIcon';
 import ChatIcon from '~/assets/Icons/SettingsIcons/ChatIcon';
 import AppearanceIcon from '~/assets/Icons/SettingsIcons/AppearanceIcon';
 import HomeIcon from '~/assets/Icons/SettingsIcons/HomeIcon';
@@ -21,11 +22,13 @@ interface SettingsSidebarProps {
   fixNotice: boolean;
   moduleNoticeIds: Set<string>;
   query: string;
+  collapsed: boolean;
   user: CurrentUser | null;
   onCategorySelect: (categoryId: number) => void;
   onSubcategorySelect: (categoryId: number, subcategoryId: string) => void;
   onProfileSelect: () => void;
   onQueryChange: (query: string) => void;
+  onToggle: () => void;
 }
 
 export default function SettingsSidebar({
@@ -36,11 +39,13 @@ export default function SettingsSidebar({
   fixNotice,
   moduleNoticeIds,
   query,
+  collapsed,
   user,
   onCategorySelect,
   onSubcategorySelect,
   onProfileSelect,
   onQueryChange,
+  onToggle,
 }: SettingsSidebarProps): React.JSX.Element {
   const getIcon = (categoryId: number): React.JSX.Element => {
     if (categoryId === Categorys.Home) return <HomeIcon />;
@@ -51,24 +56,36 @@ export default function SettingsSidebar({
   };
 
   return (
-    <div className="zenx-settings-sidebar">
-      <label className="zenx-settings-sidebar-search">
-        <SearchIcon />
-        <input
-          value={query}
-          placeholder="Search"
-          aria-label="Search settings"
-          onChange={(event) => onQueryChange(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') onQueryChange('');
-          }}
-        />
-        {query && (
-          <button aria-label="Clear settings search" onClick={() => onQueryChange('')}>
-            <CloseIcon />
-          </button>
-        )}
-      </label>
+    <div className={`zenx-settings-sidebar${collapsed ? ' collapsed' : ''}`}>
+      <div className="zenx-settings-sidebar-top">
+        <label className="zenx-settings-sidebar-search">
+          <SearchIcon />
+          <input
+            value={query}
+            placeholder="Search"
+            aria-label="Search settings"
+            onChange={(event) => onQueryChange(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') onQueryChange('');
+            }}
+          />
+          {query && (
+            <button aria-label="Clear settings search" onClick={() => onQueryChange('')}>
+              <CloseIcon />
+            </button>
+          )}
+        </label>
+        <button
+          className="zenx-settings-sidebar-toggle"
+          aria-label={collapsed ? 'Expand settings sidebar' : 'Collapse settings sidebar'}
+          aria-expanded={!collapsed}
+          aria-keyshortcuts="Control+B"
+          title={`${collapsed ? 'Expand' : 'Collapse'} sidebar (Ctrl+B)`}
+          onClick={onToggle}
+        >
+          <SidebarToggleIcon />
+        </button>
+      </div>
       <div className="zenx-settings-sidebar-list">
         {categories.map((category) => {
           const isActive = !activeProfile && category.id === activeCategoryId;
@@ -85,6 +102,7 @@ export default function SettingsSidebar({
                 className={`zenx-settings-category-button${isActive ? ' active' : ''}`}
                 aria-current={isActive ? 'page' : undefined}
                 aria-expanded={isActive}
+                title={collapsed ? category.name : undefined}
                 onClick={() => onCategorySelect(category.id)}
               >
                 {getIcon(category.id)}
@@ -124,6 +142,7 @@ export default function SettingsSidebar({
       <button
         className={`zenx-settings-user${activeProfile ? ' active' : ''}`}
         aria-current={activeProfile ? 'page' : undefined}
+        title={collapsed ? (user?.username ?? 'Profile') : undefined}
         onClick={onProfileSelect}
       >
         <Avatar

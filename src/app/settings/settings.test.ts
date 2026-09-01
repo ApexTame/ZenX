@@ -41,6 +41,15 @@ import { Module as AutoLeaveRaids } from '~/modules/auto-leave-raids/autoLeaveRa
 import { findRaidRejectButton } from '~/modules/auto-leave-raids/autoLeaveRaids';
 import { applyCompressorConfiguration } from '~/modules/audio-compressor/audioCompressor';
 import { normalizeKickAccentColor } from '~/modules/kick-accent-color/kickAccentColor';
+import { Modules as KickBackgroundColorModules } from '~/modules/change-kick-background-colors/changeKickBackgroundColorsModule';
+import {
+  applyKickBackgroundColor,
+  applyKickSubUiColor,
+  DefaultKickBackgroundColor,
+  DefaultKickSubUiColor,
+  normalizeKickBackgroundColor,
+  normalizeKickSubUiColor,
+} from '~/modules/change-kick-background-colors/changeKickBackgroundColors';
 import { Module as ZenXAccentColor } from '~/modules/zenx-accent-color/zenxAccentColorModule';
 import { normalizeZenXAccentColor } from '~/modules/zenx-accent-color/zenxAccentColor';
 import { Module as LocalTime } from '~/modules/local-time/localTimeModule';
@@ -57,7 +66,11 @@ import {
   VodProgressMaxAge,
 } from '~/common/vodProgress';
 import { Module as ShowHiddenViewerCount } from '~/modules/show-hidden-viewer-count/showHiddenViewerCountModule';
-import { formatSidebarViewerCount, readViewerCount } from '~/modules/show-hidden-viewer-count/showHiddenViewerCount';
+import {
+  formatSidebarViewerCount,
+  formatThumbnailViewerCount,
+  readViewerCount,
+} from '~/modules/show-hidden-viewer-count/showHiddenViewerCount';
 import { Module as DragToModerate } from '~/modules/drag-to-moderate/dragToModerateModule';
 import { Module as ModerationLogger } from '~/modules/mod-logger/modLoggerModule';
 import { getModLoggerButtonMount } from '~/modules/mod-logger/modLoggerDom';
@@ -81,7 +94,7 @@ import { KeywordRuleForm } from '~/modules/keyword-moderation/components/Keyword
 import { Modules as HiddenElementModules } from '~/modules/hideElements/hideElementsModule';
 import { Module as ChatLeftSide } from '~/modules/chat-left-side/chatLeftSideModule';
 import { moveChatToLeft } from '~/modules/chat-left-side/chatLeftSide';
-import { readLiveDelay } from '~/modules/adaptive-speed/adaptiveSpeed';
+import { AdaptiveSpeedController, readLiveDelay } from '~/modules/adaptive-speed/adaptiveSpeed';
 import { Modules as VolumeOnMouseWheelModules } from '~/modules/volume-on-mouse-wheel/volumeOnMouseWheelModule';
 import { getNextVolume } from '~/modules/volume-on-mouse-wheel/volumeOnMouseWheel';
 import { getScreenshotFileName } from '~/common/screenshots';
@@ -351,6 +364,7 @@ test('reads hidden live viewer counts from Kick channel responses', (): void => 
   assert.equal(readViewerCount({ livestream: { viewer_count: -1 } }), null);
   assert.equal(formatSidebarViewerCount(371), '371');
   assert.match(formatSidebarViewerCount(10_000), /^10K$/iu);
+  assert.equal(formatThumbnailViewerCount(371), '371 watching');
 });
 
 test('places moderation modules under the Chat moderation subcategory', (): void => {
@@ -534,6 +548,68 @@ test('places the ZenX accent color under Appearance Colors', (): void => {
   assert.equal(appearance?.subcategories[0]?.modules[0]?.id, 'zenx-accent-color');
   assert.equal(normalizeZenXAccentColor('#a1b2c3'), '#A1B2C3');
   assert.equal(normalizeZenXAccentColor('invalid'), '#FF3131');
+});
+
+test('registers separate Kick page and sub UI background colors', (): void => {
+  const appearance = createSettingsCategories(KickBackgroundColorModules).find(
+    (category) => category.id === Categorys.Appearance,
+  );
+
+  assert.deepEqual(
+    appearance?.subcategories[0]?.modules.map((module) => module.id),
+    ['kick-background-color', 'kick-sub-ui-color'],
+  );
+  assert.equal(KickBackgroundColorModules['kick-background-color']?.defaultValue, DefaultKickBackgroundColor);
+  assert.equal(KickBackgroundColorModules['kick-sub-ui-color']?.defaultValue, DefaultKickSubUiColor);
+  assert.equal(normalizeKickBackgroundColor('#abc'), '#AABBCC');
+  assert.equal(normalizeKickBackgroundColor('invalid'), DefaultKickBackgroundColor);
+  assert.equal(normalizeKickSubUiColor('#123456'), '#123456');
+  assert.equal(normalizeKickSubUiColor(null), DefaultKickSubUiColor);
+});
+
+test('keeps Kick page and sub UI surface variables separate', (): void => {
+  interface FakeStyleElement {
+    isConnected: boolean;
+    textContent: string;
+    remove: () => void;
+  }
+
+  const styles: FakeStyleElement[] = [];
+  const pageDocument = {
+    createElement: (): FakeStyleElement => {
+      const style = {
+        isConnected: false,
+        textContent: '',
+        remove: (): void => {
+          style.isConnected = false;
+        },
+      };
+      styles.push(style);
+      return style;
+    },
+    head: {
+      append: (style: FakeStyleElement): void => {
+        style.isConnected = true;
+      },
+    },
+  } as unknown as Document;
+
+  const removeBackground = applyKickBackgroundColor(pageDocument, '#112233');
+  const removeSubUi = applyKickSubUiColor(pageDocument, '#445566');
+
+  assert.match(styles[0]?.textContent ?? '', /--edge-color-surface-bg-lowest:#112233!important/u);
+  assert.doesNotMatch(styles[0]?.textContent ?? '', /surface-bg-highest/u);
+  assert.match(styles[1]?.textContent ?? '', /--edge-color-surface-bg-default:#445566!important/u);
+  assert.match(styles[1]?.textContent ?? '', /--edge-color-surface-bg-highest:#445566!important/u);
+  assert.doesNotMatch(styles[1]?.textContent ?? '', /surface-bg-lowest/u);
+  assert.doesNotMatch(styles[1]?.textContent ?? '', /\[role=/u);
+
+  removeBackground();
+  removeSubUi();
+  assert.equal(
+    styles.every((style) => !style.isConnected),
+    true,
+  );
 });
 
 test('routes matched keyword rules through permission-aware moderation actions', (): void => {
@@ -868,6 +944,64 @@ test('adaptive speed keeps catching up while latency remains above one second', 
   }
 
   assert.ok(decision.playbackRate > 1);
+});
+
+test('adaptive speed heartbeat survives background player replacements', (): void => {
+  class FakeVideoElement extends EventTarget {
+    buffered: TimeRanges;
+    clientHeight = 720;
+    clientWidth = 1280;
+    currentTime = 10;
+    isConnected = true;
+    paused = false;
+    playbackRate = 1;
+
+    constructor(delay: number) {
+      super();
+      this.buffered = {
+        length: 1,
+        start: (): number => 0,
+        end: (): number => this.currentTime + delay,
+      };
+    }
+  }
+
+  let currentVideo = new FakeVideoElement(2.2);
+  const heartbeats: Array<() => void> = [];
+  const pageDocument = Object.assign(new EventTarget(), {
+    querySelector: (): FakeVideoElement => currentVideo,
+    querySelectorAll: (): FakeVideoElement[] => [currentVideo],
+  }) as unknown as Document;
+  const pageWindow = Object.assign(new EventTarget(), {
+    HTMLVideoElement: FakeVideoElement,
+    location: { pathname: '/xqc', search: '' },
+    setInterval: (callback: () => void): number => {
+      heartbeats.push(callback);
+      return 1;
+    },
+    clearInterval: (): void => {
+      heartbeats.length = 0;
+    },
+  }) as unknown as Window;
+  const controller = new AdaptiveSpeedController();
+  const stop = controller.start(pageDocument, pageWindow);
+
+  assert.equal(currentVideo.playbackRate, 1);
+  heartbeats[0]?.();
+  assert.ok(currentVideo.playbackRate > 1);
+
+  const previousVideo = currentVideo;
+  previousVideo.isConnected = false;
+  currentVideo = new FakeVideoElement(2.2);
+  heartbeats[0]?.();
+  heartbeats[0]?.();
+
+  assert.equal(previousVideo.playbackRate, 1);
+  assert.ok(currentVideo.playbackRate > 1);
+
+  stop();
+  assert.equal(currentVideo.playbackRate, 1);
+  assert.equal(heartbeats.length, 0);
 });
 
 test('adaptive speed leaves VOD playback rates alone after releasing control', (): void => {

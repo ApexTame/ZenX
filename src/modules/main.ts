@@ -8,15 +8,17 @@ import { mountChat } from '~/app/chat/main';
 import { mountSettingsButton } from '~/modules/settingsButton/SettingsButton';
 import { mountEmoteButton } from '~/modules/emote-button/emoteButton';
 import { interceptChatReplies } from '~/lib/replies';
-import { interceptNativePusherEvents } from '~/lib/pusher';
+import { interceptNativeRealtimeEvents } from '~/lib/realtime';
 import { loadModuleSettings } from '~/db/moduleSettings';
 import { configureUpdateNotices } from '~/store/updateNotices';
 import { log } from '~/common/logger';
+import { interceptVodPlayback } from '~/lib/vodPlayback';
 
 const moduleFiles = import.meta.glob<ModuleFile>('./**/*Module*.{ts,tsx}', { eager: true });
 const bootstrapStartedAt = performance.now();
 
-interceptNativePusherEvents();
+interceptVodPlayback();
+interceptNativeRealtimeEvents();
 log.debug('Native event bridge initialized (site/kick)');
 
 export const Modules: Record<string, ModuleDefinition> = {};
