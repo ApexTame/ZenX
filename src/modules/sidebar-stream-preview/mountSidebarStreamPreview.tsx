@@ -29,7 +29,7 @@ function isInsideRow(row: HTMLAnchorElement, target: EventTarget | null): boolea
 }
 
 function isLiveSidebarChannel(row: HTMLAnchorElement): boolean {
-  return Boolean(row.querySelector('.bg-green-500, .ring-green-500'));
+  return Boolean(row.querySelector('.bg-green-500, .ring-green-500, [class*="bg-kick-voltGreen"]'));
 }
 
 function getSidebarChannelDetails(row: HTMLAnchorElement): SidebarChannelDetails | null {

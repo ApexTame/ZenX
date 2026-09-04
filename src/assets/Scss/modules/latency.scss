@@ -32,14 +32,10 @@
   }
 
   &.zenx-latency-chat {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    z-index: 2;
-    transform: translate(-50%, -50%);
+    font-size: 0.875rem;
   }
 }
 
-.zenx-latency-hidden {
-  visibility: hidden;
+.zenx-latency-host {
+  font-size: 0;
 }

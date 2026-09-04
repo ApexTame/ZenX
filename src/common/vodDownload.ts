@@ -1,4 +1,4 @@
-export type VodDownloadFormat = 'mp4' | 'ts';
+export type VodDownloadFormat = 'mp4' | 'mp3';
 
 export interface VodVariant {
   id: string;
@@ -117,8 +117,13 @@ export function sanitizeVodFileName(value: string): string {
   return sanitized || 'kick-vod';
 }
 
-export function estimateVodDownloadBytes(variant: Pick<VodVariant, 'bandwidth'>, duration: number): number {
-  return Math.max(0, (variant.bandwidth * duration) / 8);
+export function estimateVodDownloadBytes(
+  variant: Pick<VodVariant, 'bandwidth'>,
+  duration: number,
+  format: VodDownloadFormat = 'mp4',
+): number {
+  const bitrate = format === 'mp3' ? 192_000 : variant.bandwidth;
+  return Math.max(0, (bitrate * duration) / 8);
 }
 
 export function formatVodDownloadBytes(bytes: number): string {

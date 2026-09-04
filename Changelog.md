@@ -1,3 +1,10 @@
+# September 5, 2026
+
+- Fixed: Chat stays available during long sessions and recovers automatically after disconnecting.
+- Fixed: Sidebar stream previews.
+- Added: VOD downloads now offer MP3 audio instead of MPEG-TS video.
+- Fixed: The latency indicator no longer shifts the Chat title.
+
 # September 4, 2026
 
 - Fixed: Live chat now reconnects and catches up automatically when Kick's connection starts late or drops.

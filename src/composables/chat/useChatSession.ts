@@ -251,6 +251,7 @@ export function useChatSession(route: KickRoute): ChatSession {
         if (controller.signal.aborted) return;
 
         let messages: ChatMessage[] = [];
+        let initialMessageIds: string[] = [];
         let historyError: string | null = null;
         if (!replaySource) {
           try {
@@ -258,6 +259,7 @@ export function useChatSession(route: KickRoute): ChatSession {
               getChatHistory(channel.chatroom.channel_id, controller.signal),
               getActiveModerationHides(channel.slug, controller.signal),
             ]);
+            initialMessageIds = history.map((message) => message.id);
             messages = filterModeratedMessages(history, moderationHides);
             log.info(`Chat history loaded (${messages.length} messages) (site/kick)`);
           } catch (error) {
@@ -311,6 +313,7 @@ export function useChatSession(route: KickRoute): ChatSession {
           disconnectEvents = connectChatEvents({
             chatroomId: channel.chatroom.id,
             channelId: channel.id,
+            initialMessageIds,
             onEvent: handleEvent,
             onRecovery: recoverChatHistory,
             onConnectionChange: (connectionStatus) => {

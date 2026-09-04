@@ -1,7 +1,7 @@
 {
   "name": "overhaul",
   "private": true,
-  "version": "0.6.5",
+  "version": "0.7.0",
   "type": "module",
   "scripts": {
     "dev": "vite build --watch --mode chrome-dev",
@@ -22,7 +22,8 @@
     "dexie": "^4.4.4",
     "mux.js": "^6.3.0",
     "react": "^19.2.8",
-    "react-dom": "^19.2.8"
+    "react-dom": "^19.2.8",
+    "wasm-media-encoders": "^0.7.0"
   },
   "devDependencies": {
     "@babel/core": "^7.29.7",

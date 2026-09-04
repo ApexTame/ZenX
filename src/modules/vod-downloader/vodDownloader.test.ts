@@ -39,7 +39,8 @@ test('renders the centered ZenX download controls with a duration slider', (): v
 
   assert.match(markup, /Download VOD/u);
   assert.match(markup, /MP4/u);
-  assert.match(markup, />TS</u);
+  assert.match(markup, /MP3/u);
+  assert.doesNotMatch(markup, />TS</u);
   assert.match(markup, /Player-friendly MP4/u);
   assert.match(markup, /Full VOD/u);
   assert.match(markup, /From current time/u);
@@ -142,4 +143,5 @@ test('formats VOD download names, ranges, and estimated sizes', (): void => {
   assert.equal(formatVodDownloadTime(26_332), '07:18:52');
   assert.equal(sanitizeVodFileName(' Silent: wedding / stream? '), 'Silent wedding stream');
   assert.equal(formatVodDownloadBytes(estimateVodDownloadBytes({ bandwidth: 8_000_000 }, 60)), '57 MB');
+  assert.equal(formatVodDownloadBytes(estimateVodDownloadBytes({ bandwidth: 8_000_000 }, 60, 'mp3')), '1.4 MB');
 });

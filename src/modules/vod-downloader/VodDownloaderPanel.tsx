@@ -27,11 +27,11 @@ function getVariantDetail(variant: VodVariant): string {
 }
 
 function getExtension(format: VodDownloadFormat): string {
-  return format === 'mp4' ? '.mp4' : '.ts';
+  return format === 'mp4' ? '.mp4' : '.mp3';
 }
 
 function getDownloadFileName(value: string, format: VodDownloadFormat): string {
-  const baseName = value.replace(/\.(?:mp4|ts)$/iu, '');
+  const baseName = value.replace(/\.(?:mp3|mp4|ts)$/iu, '');
   return `${sanitizeVodFileName(baseName)}${getExtension(format)}`;
 }
 
@@ -77,7 +77,7 @@ export default function VodDownloaderPanel({ playback, onClose }: VodDownloaderP
   const validRange = start >= 0 && end > start && end <= playback.duration + 1;
   const selectedDuration = validRange ? end - start : 0;
   const estimatedSize = selectedVariant
-    ? formatVodDownloadBytes(estimateVodDownloadBytes(selectedVariant, selectedDuration))
+    ? formatVodDownloadBytes(estimateVodDownloadBytes(selectedVariant, selectedDuration, format))
     : '';
   const progressPercent = progress.totalSegments
     ? Math.round((progress.completedSegments / progress.totalSegments) * 100)
@@ -85,8 +85,9 @@ export default function VodDownloaderPanel({ playback, onClose }: VodDownloaderP
   const downloadLabel = useMemo(() => {
     if (state === 'downloading') return `Saving ${progressPercent}%`;
     if (state === 'complete') return 'Saved';
-    return selectedVariant ? `Download ${selectedVariant.label}` : 'Loading qualities';
-  }, [progressPercent, selectedVariant, state]);
+    if (!selectedVariant) return 'Loading qualities';
+    return format === 'mp3' ? 'Download MP3' : `Download ${selectedVariant.label}`;
+  }, [format, progressPercent, selectedVariant, state]);
 
   const useCurrentTime = (): void => {
     const video = document.querySelector<HTMLVideoElement>('#video-player');
@@ -180,7 +181,7 @@ export default function VodDownloaderPanel({ playback, onClose }: VodDownloaderP
         <div className="zenx-vod-downloader-group">
           <span>Format</span>
           <div className="zenx-vod-downloader-formats">
-            {(['mp4', 'ts'] as VodDownloadFormat[]).map((item) => (
+            {(['mp4', 'mp3'] as VodDownloadFormat[]).map((item) => (
               <button
                 key={item}
                 className={item === format ? 'selected' : ''}
@@ -226,9 +227,7 @@ export default function VodDownloaderPanel({ playback, onClose }: VodDownloaderP
 
       <div className="zenx-vod-downloader-summary">
         <span>{selectedVariant ? `${estimatedSize} estimated` : 'Reading VOD source…'}</span>
-        <span>
-          {format === 'mp4' ? 'Player-friendly MP4 · source-segment range' : 'Original MPEG-TS · source-segment range'}
-        </span>
+        <span>{format === 'mp4' ? 'Player-friendly MP4 · source-segment range' : 'Audio-only MP3 · 192 kbps'}</span>
       </div>
 
       {state === 'downloading' && (

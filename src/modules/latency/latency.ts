@@ -77,18 +77,18 @@ export function startLatency(placement: LatencyPlacement, pageDocument: Document
   const root = pageDocument.createElement('span');
   const label = pageDocument.createElement('span');
   root.append(label);
-  let hiddenChatTitle: HTMLElement | null = null;
+  let chatTitle: HTMLElement | null = null;
   let hasLatency = false;
   let animationFrame = 0;
 
   const setChatTitleVisible = (visible: boolean): void => {
-    hiddenChatTitle?.classList.toggle('zenx-latency-hidden', !visible);
+    chatTitle?.classList.toggle('zenx-latency-host', !visible);
   };
 
   const remove = (): void => {
     root.remove();
-    hiddenChatTitle?.classList.remove('zenx-latency-hidden');
-    hiddenChatTitle = null;
+    chatTitle?.classList.remove('zenx-latency-host');
+    chatTitle = null;
     hasLatency = false;
   };
 
@@ -101,22 +101,21 @@ export function startLatency(placement: LatencyPlacement, pageDocument: Document
 
     if (placement === 'chat') {
       const title = findChatTitle(pageDocument);
-      const parent = title?.parentElement;
-      if (!title || !parent) return false;
+      if (!title) return false;
 
-      if (hiddenChatTitle !== title) {
-        hiddenChatTitle?.classList.remove('zenx-latency-hidden');
-        hiddenChatTitle = title;
-        title.classList.add('zenx-latency-hidden');
+      if (chatTitle !== title) {
+        chatTitle?.classList.remove('zenx-latency-host');
+        chatTitle = title;
       }
+      title.classList.toggle('zenx-latency-host', !root.hidden);
       root.classList.add('zenx-latency', 'zenx-latency-chat');
       root.classList.remove('zenx-latency-player');
-      if (root.parentElement !== parent) parent.append(root);
+      if (root.parentElement !== title) title.append(root);
       return true;
     }
 
-    hiddenChatTitle?.classList.remove('zenx-latency-hidden');
-    hiddenChatTitle = null;
+    chatTitle?.classList.remove('zenx-latency-host');
+    chatTitle = null;
     const position = findPlayerPosition(pageDocument);
     if (!position) return false;
 

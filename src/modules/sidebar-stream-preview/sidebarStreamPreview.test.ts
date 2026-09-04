@@ -46,6 +46,7 @@ test('keeps preview audio optional and dependent on sidebar previews', () => {
 test('only previews Kick sidebar rows marked as live', () => {
   const source = readFileSync(new URL('./mountSidebarStreamPreview.tsx', import.meta.url), 'utf8');
   assert.match(source, /\.bg-green-500, \.ring-green-500/u);
+  assert.match(source, /\[class\*="bg-kick-voltGreen"\]/u);
   assert.match(source, /!slug \|\| !isLiveSidebarChannel\(row\)/u);
 });
 

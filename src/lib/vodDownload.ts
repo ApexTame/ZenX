@@ -43,7 +43,7 @@ function toWritableChunk(data: Uint8Array): Uint8Array<ArrayBuffer> {
 function getFileType(format: VodDownloadFormat): { description: string; mime: string; extension: string } {
   return format === 'mp4'
     ? { description: 'MP4 video', mime: 'video/mp4', extension: '.mp4' }
-    : { description: 'MPEG transport stream', mime: 'video/mp2t', extension: '.ts' };
+    : { description: 'MP3 audio', mime: 'audio/mpeg', extension: '.mp3' };
 }
 
 function createPickerWriter(handle: FileSystemFileHandle): Promise<DownloadWriter> {
@@ -115,12 +115,14 @@ async function fetchSegment(segment: VodSegment, signal: AbortSignal): Promise<U
 function transmuxSegment(
   transmuxer: InstanceType<typeof muxjs.mp4.Transmuxer>,
   source: Uint8Array,
-  includeInitialization: boolean,
-): Uint8Array[] {
-  const output: Uint8Array[] = [];
-  const collect = (segment: { initSegment: Uint8Array; data: Uint8Array }): void => {
-    if (includeInitialization && output.length === 0) output.push(segment.initSegment);
-    output.push(segment.data);
+): Array<{ initSegment: Uint8Array; data: Uint8Array; type?: 'audio' | 'combined' | 'video' }> {
+  const output: Array<{ initSegment: Uint8Array; data: Uint8Array; type?: 'audio' | 'combined' | 'video' }> = [];
+  const collect = (segment: {
+    initSegment: Uint8Array;
+    data: Uint8Array;
+    type?: 'audio' | 'combined' | 'video';
+  }): void => {
+    output.push(segment);
   };
 
   transmuxer.on('data', collect);
@@ -130,13 +132,22 @@ function transmuxSegment(
   return output;
 }
 
-async function writeSegments(
+function joinChunks(...chunks: Uint8Array[]): Uint8Array<ArrayBuffer> {
+  const output = new Uint8Array(chunks.reduce((size, chunk) => size + chunk.byteLength, 0));
+  let offset = 0;
+  chunks.forEach((chunk) => {
+    output.set(chunk, offset);
+    offset += chunk.byteLength;
+  });
+  return output;
+}
+
+async function writeMp4Segments(
   options: VodDownloadOptions,
   writer: DownloadWriter,
   segments: VodSegment[],
 ): Promise<void> {
-  const transmuxer =
-    options.format === 'mp4' ? new muxjs.mp4.Transmuxer({ keepOriginalTimestamps: false, remux: true }) : null;
+  const transmuxer = new muxjs.mp4.Transmuxer({ keepOriginalTimestamps: false, remux: true });
   let initializationWritten = false;
   let downloadedBytes = 0;
   let completedSegments = 0;
@@ -149,12 +160,13 @@ async function writeSegments(
       if (options.signal.aborted) throw new DOMException('The VOD download was cancelled.', 'AbortError');
       downloadedBytes += source.byteLength;
 
-      if (transmuxer) {
-        const chunks = transmuxSegment(transmuxer, source, !initializationWritten);
-        for (const chunk of chunks) await writer.write(chunk);
-        if (chunks.length > 0) initializationWritten = true;
-      } else {
-        await writer.write(source);
+      const output = transmuxSegment(transmuxer, source);
+      for (const segment of output) {
+        if (!initializationWritten) {
+          await writer.write(segment.initSegment);
+          initializationWritten = true;
+        }
+        await writer.write(segment.data);
       }
 
       completedSegments += 1;
@@ -162,7 +174,68 @@ async function writeSegments(
     }
   }
 
-  if (transmuxer && !initializationWritten) throw new Error('The selected VOD range could not be converted to MP4.');
+  if (!initializationWritten) throw new Error('The selected VOD range could not be converted to MP4.');
+}
+
+async function writeMp3Segments(
+  options: VodDownloadOptions,
+  writer: DownloadWriter,
+  segments: VodSegment[],
+): Promise<void> {
+  const pageWindow = options.pageDocument.defaultView;
+  if (!pageWindow) throw new Error('MP3 conversion is unavailable in this window.');
+
+  const { createMp3Encoder } = await import('wasm-media-encoders');
+  const encoder = await createMp3Encoder();
+  const audioContext = new pageWindow.AudioContext();
+  const transmuxer = new muxjs.mp4.Transmuxer({ keepOriginalTimestamps: false, remux: false });
+  let encoderConfigured = false;
+  let encodedAudio = false;
+  let downloadedBytes = 0;
+  let completedSegments = 0;
+
+  try {
+    for (let index = 0; index < segments.length; index += parallelSegmentRequests) {
+      const batch = segments.slice(index, index + parallelSegmentRequests);
+      const sources = await Promise.all(batch.map((segment) => fetchSegment(segment, options.signal)));
+
+      for (const source of sources) {
+        if (options.signal.aborted) throw new DOMException('The VOD download was cancelled.', 'AbortError');
+        downloadedBytes += source.byteLength;
+
+        const audioSegment = transmuxSegment(transmuxer, source).find((segment) => segment.type === 'audio');
+        if (audioSegment) {
+          const media = joinChunks(audioSegment.initSegment, audioSegment.data);
+          const audio = await audioContext.decodeAudioData(media.buffer);
+          const channels = Math.min(2, audio.numberOfChannels) as 1 | 2;
+          if (!encoderConfigured) {
+            encoder.configure({ channels, sampleRate: audio.sampleRate, bitrate: 192 });
+            encoderConfigured = true;
+          }
+
+          const samples = Array.from({ length: channels }, (_, channel) => audio.getChannelData(channel));
+          const encoded = encoder.encode(samples);
+          if (encoded.length) {
+            await writer.write(encoded);
+            encodedAudio = true;
+          }
+        }
+
+        completedSegments += 1;
+        options.onProgress({ completedSegments, totalSegments: segments.length, downloadedBytes });
+      }
+    }
+
+    if (!encoderConfigured) throw new Error('The selected VOD range does not contain a supported audio track.');
+    const finalChunk = encoder.finalize();
+    if (finalChunk.length) {
+      await writer.write(finalChunk);
+      encodedAudio = true;
+    }
+    if (!encodedAudio) throw new Error('The selected VOD range could not be converted to MP3.');
+  } finally {
+    await audioContext.close();
+  }
 }
 
 export async function downloadVod(options: VodDownloadOptions): Promise<void> {
@@ -177,7 +250,8 @@ export async function downloadVod(options: VodDownloadOptions): Promise<void> {
     const segments = selectVodSegments(allSegments, options.start, options.end);
     if (segments.length === 0) throw new Error('The selected VOD range does not contain any video segments.');
 
-    await writeSegments(options, writer, segments);
+    if (options.format === 'mp4') await writeMp4Segments(options, writer, segments);
+    else await writeMp3Segments(options, writer, segments);
     await writer.complete();
   } catch (error: unknown) {
     await writer.abort().catch((): void => undefined);

@@ -2,6 +2,7 @@ declare module 'mux.js' {
   interface Mp4Segment {
     initSegment: Uint8Array;
     data: Uint8Array;
+    type?: 'audio' | 'combined' | 'video';
   }
 
   interface TransmuxerOptions {

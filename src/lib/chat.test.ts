@@ -3,6 +3,7 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Subscription } from '~/app/chat/events/Subscription';
+import { createChatSurfaceElement, isKickMessageListProps, replaceKickMessageList } from '~/app/chat/kickChatTree';
 import { UserCardActions } from '~/app/chat/user-card/UserCardActions';
 import { createChatterMap, getChannelSlug, tokenizeChatMessage } from '~/common/chat';
 import { getChatStatus } from '~/common/chatStatus';
@@ -117,6 +118,29 @@ import type { KickChatMessageResponse } from '~/types/chat';
 import type { ChatEmote } from '~/types/emotes';
 import type { EditorElementNode, EditorSelection, KickEditor } from '~/types/editor';
 import type { UserCardMessage, UserCardProfile } from '~/types/userCard';
+
+test('replaces the native Kick message list through its React renderer', (): void => {
+  const symbol = Symbol.for('react.transitional.element');
+  const ref = (): void => {};
+  const surface = createChatSurfaceElement(symbol, ref);
+  const nativeList = {
+    $$typeof: symbol,
+    type: 'div',
+    props: { className: 'no-scrollbar relative', children: [] },
+  };
+  const chatroom = {
+    $$typeof: symbol,
+    type: 'div',
+    props: { id: 'chatroom-messages', children: nativeList },
+  };
+
+  const result = replaceKickMessageList(chatroom, surface);
+  assert.equal(result.replaced, true);
+  assert.equal((result.node as typeof chatroom).props.children, surface);
+  assert.equal(surface.type, 'zenx-container');
+  assert.equal(surface.ref, ref);
+  assert.equal(isKickMessageListProps({ dynamicWidth: true, messages: [] }), true);
+});
 
 test('recognizes Kick clip links and normalizes their preview details', (): void => {
   const clipId = 'clip_01M0MTSYBR8SD8STFDD7PMEET5';
