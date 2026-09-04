@@ -77,6 +77,7 @@ export default defineConfig(({ mode }): UserConfig => {
         input: {
           background: fileURLToPath(new URL('./src/entry/Background.ts', import.meta.url)),
           content: fileURLToPath(new URL('./src/entry/Content.ts', import.meta.url)),
+          realtime: fileURLToPath(new URL('./src/entry/Realtime.ts', import.meta.url)),
           main: fileURLToPath(new URL('./src/modules/main.ts', import.meta.url)),
         },
         output: {

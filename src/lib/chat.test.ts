@@ -1387,6 +1387,20 @@ test('parses Kick realtime publications and newline-delimited frames', () => {
   ]);
 });
 
+test('parses Pusher chat events captured by the realtime bridge', (): void => {
+  const events = parseRealtimeEvents(
+    '{"event":"App\\\\Events\\\\ChatMessageEvent","channel":"chatrooms.42.v2","data":"{\\"id\\":\\"one\\"}"}',
+  );
+
+  assert.deepEqual(events, [
+    {
+      event: { name: 'App\\Events\\ChatMessageEvent', data: { id: 'one' } },
+      channel: 'chatrooms.42.v2',
+    },
+  ]);
+  assert.deepEqual(parseRealtimeEvents('{"event":"pusher:connection_established","data":"{}"}'), []);
+});
+
 test('parses and deduplicates live chat messages', () => {
   const source = createMessage('live', 'Live message');
   const message = parseLiveChatMessage('App\\Events\\ChatMessageEvent', source);

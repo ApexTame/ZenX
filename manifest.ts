@@ -27,8 +27,9 @@ interface ExtensionManifest {
   content_scripts: Array<{
     matches: string[];
     js: string[];
-    css: string[];
+    css?: string[];
     run_at: 'document_start';
+    world?: 'MAIN';
   }>;
   web_accessible_resources: Array<{
     resources: string[];
@@ -73,6 +74,12 @@ export function createManifest(target: BrowserTarget): ExtensionManifest {
         ? { scripts: ['entry/background.js'], type: 'module' }
         : { service_worker: 'entry/background.js', type: 'module' },
     content_scripts: [
+      {
+        matches: kickMatches,
+        js: ['entry/realtime.js'],
+        run_at: 'document_start',
+        world: 'MAIN',
+      },
       {
         matches: kickMatches,
         js: ['entry/content.js'],

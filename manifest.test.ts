@@ -45,6 +45,12 @@ test('exposes the page script on Kick and the Kick dashboard', (): void => {
   const manifest = createManifest('chromium');
 
   assert.deepEqual(manifest.web_accessible_resources[0]?.resources, ['modules/main.js', 'chunks/*.js', 'assets/*']);
-  assert.deepEqual(manifest.content_scripts[0]?.matches, ['https://kick.com/*', 'https://dashboard.kick.com/*']);
+  assert.deepEqual(manifest.content_scripts[0], {
+    matches: ['https://kick.com/*', 'https://dashboard.kick.com/*'],
+    js: ['entry/realtime.js'],
+    run_at: 'document_start',
+    world: 'MAIN',
+  });
+  assert.deepEqual(manifest.content_scripts[1]?.matches, ['https://kick.com/*', 'https://dashboard.kick.com/*']);
   assert.deepEqual(manifest.host_permissions, ['https://kick.com/*', 'https://dashboard.kick.com/*']);
 });

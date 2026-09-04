@@ -140,6 +140,7 @@ export function useChatSession(route: KickRoute): ChatSession {
     let disconnectEvents: (() => void) | null = null;
     let updateTimer: number | null = null;
     let pendingUpdates: ChatItemUpdate[] = [];
+    let historyRecoveryPending = false;
 
     const flushUpdates = (): void => {
       updateTimer = null;
@@ -284,10 +285,34 @@ export function useChatSession(route: KickRoute): ChatSession {
         });
 
         if (!replaySource) {
+          const recoverChatHistory = (): void => {
+            if (historyRecoveryPending || controller.signal.aborted) return;
+            historyRecoveryPending = true;
+            void Promise.all([
+              getChatHistory(channel.chatroom.channel_id, controller.signal),
+              getActiveModerationHides(channel.slug, controller.signal),
+            ])
+              .then(([history, moderationHides]): void => {
+                if (controller.signal.aborted) return;
+                const recoveredMessages = filterModeratedMessages(history, moderationHides);
+                queueUpdate((items) => mergeChatHistory(recoveredMessages, items));
+                setState((current) => ({ ...current, error: null }));
+                log.debug(`Chat history recovered (${recoveredMessages.length} messages) (site/kick)`);
+              })
+              .catch((error: unknown): void => {
+                if (controller.signal.aborted || (error instanceof Error && error.name === 'AbortError')) return;
+                log.warn('Chat history recovery unavailable (site/kick)', error);
+              })
+              .finally((): void => {
+                historyRecoveryPending = false;
+              });
+          };
+
           disconnectEvents = connectChatEvents({
             chatroomId: channel.chatroom.id,
             channelId: channel.id,
             onEvent: handleEvent,
+            onRecovery: recoverChatHistory,
             onConnectionChange: (connectionStatus) => {
               if (connectionStatus === 'connected') log.debug(`Chat session connected (${channel.slug}) (site/kick)`);
               setState((current) => ({

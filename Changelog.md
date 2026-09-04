@@ -1,6 +1,6 @@
 # September 4, 2026
 
-- Fixed: Live chat messages not appearing in Real Time.
+- Fixed: Live chat now reconnects and catches up automatically when Kick's connection starts late or drops.
 - Fixed: Hidden live viewer counts now appear in the sidebar and on stream thumbnails.
 - Fixed: Adaptive Speed now keeps working when Kick is in a background tab.
 - Fixed: Reply previews no longer leave an extra blank line above chat messages.
