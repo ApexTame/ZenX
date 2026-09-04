@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { connectChatEvents } from '~/lib/realtime';
+import { connectChatEvents, interceptNativeRealtimeEvents } from '~/lib/realtime';
 import type { ChatConnectionStatus } from '~/types/chat';
+import type { RealtimeEvent } from '~/types/events';
 
 interface ScheduledTimeout {
   callback: () => void;
@@ -9,23 +10,25 @@ interface ScheduledTimeout {
   id: number;
 }
 
-test('recovers chat history when the realtime bridge starts late', (): void => {
+class FakeWebSocket extends EventTarget {
+  url: string;
+
+  constructor(url: string | URL) {
+    super();
+    this.url = String(url);
+  }
+
+  close(): void {
+    this.dispatchEvent(new Event('close'));
+  }
+}
+
+test('captures Kick realtime events and recovers while its socket is unavailable', (): void => {
   const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
   const timeouts: ScheduledTimeout[] = [];
-  const messages: unknown[] = [];
-  const messageListeners: Array<(event: MessageEvent<unknown>) => void> = [];
   let nextTimeoutId = 1;
-
   const fakeWindow = {
-    location: { origin: 'https://kick.com' },
-    addEventListener: (_type: string, listener: EventListenerOrEventListenerObject): void => {
-      if (typeof listener === 'function') {
-        messageListeners.push(listener as (event: MessageEvent<unknown>) => void);
-      }
-    },
-    postMessage: (message: unknown): void => {
-      messages.push(message);
-    },
+    WebSocket: FakeWebSocket,
     setTimeout: (callback: TimerHandler, delay?: number): number => {
       if (typeof callback !== 'function') throw new Error('Expected a timeout callback.');
       const timeout = { callback: callback as () => void, delay: delay ?? 0, id: nextTimeoutId };
@@ -42,12 +45,16 @@ test('recovers chat history when the realtime bridge starts late', (): void => {
   Object.defineProperty(globalThis, 'window', { configurable: true, value: fakeWindow });
 
   try {
+    interceptNativeRealtimeEvents();
     const statuses: ChatConnectionStatus[] = [];
+    const events: RealtimeEvent[] = [];
     let recoveries = 0;
     const disconnect = connectChatEvents({
       chatroomId: 42,
       channelId: 24,
-      onEvent: (): void => undefined,
+      onEvent: (event): void => {
+        events.push(event);
+      },
       onConnectionChange: (status): void => {
         statuses.push(status);
       },
@@ -58,25 +65,26 @@ test('recovers chat history when the realtime bridge starts late', (): void => {
 
     assert.deepEqual(statuses, ['connecting']);
     assert.equal(timeouts[0]?.delay, 5_000);
-    assert.equal(messages.length, 1);
-
     timeouts.shift()?.callback();
     assert.equal(recoveries, 1);
     assert.equal(statuses.at(-1), 'reconnecting');
-    assert.equal(timeouts[0]?.delay, 10_000);
 
-    const listener = messageListeners[0];
-    assert.ok(listener);
-    listener({
-      source: fakeWindow,
-      origin: fakeWindow.location.origin,
-      data: { source: 'zenx-realtime', sender: 'bridge', type: 'state', connected: true },
-    } as unknown as MessageEvent<unknown>);
-
+    const socket = new fakeWindow.WebSocket('wss://ws-us2.pusher.com/app/example');
+    socket.dispatchEvent(new Event('open'));
     assert.equal(statuses.at(-1), 'connected');
     assert.equal(recoveries, 2);
-    assert.equal(timeouts.length, 0);
+
+    socket.dispatchEvent(
+      new MessageEvent('message', {
+        data: '{"event":"App\\\\Events\\\\ChatMessageEvent","channel":"chatrooms.42.v2","data":"{\\"id\\":\\"one\\"}"}',
+      }),
+    );
+    assert.deepEqual(events, [{ name: 'App\\Events\\ChatMessageEvent', data: { id: 'one' } }]);
+
+    socket.close();
+    assert.equal(statuses.at(-1), 'reconnecting');
     disconnect();
+    assert.equal(timeouts.length, 0);
   } finally {
     if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
     else Reflect.deleteProperty(globalThis, 'window');

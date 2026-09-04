@@ -47,10 +47,9 @@ test('exposes the page script on Kick and the Kick dashboard', (): void => {
   assert.deepEqual(manifest.web_accessible_resources[0]?.resources, ['modules/main.js', 'chunks/*.js', 'assets/*']);
   assert.deepEqual(manifest.content_scripts[0], {
     matches: ['https://kick.com/*', 'https://dashboard.kick.com/*'],
-    js: ['entry/realtime.js'],
+    js: ['entry/content.js'],
+    css: ['assets/style.css'],
     run_at: 'document_start',
-    world: 'MAIN',
   });
-  assert.deepEqual(manifest.content_scripts[1]?.matches, ['https://kick.com/*', 'https://dashboard.kick.com/*']);
   assert.deepEqual(manifest.host_permissions, ['https://kick.com/*', 'https://dashboard.kick.com/*']);
 });

@@ -1,15 +1,14 @@
 import { log } from '~/common/logger';
 import type { ChatConnectionStatus } from '~/types/chat';
 import type { RealtimeEvent } from '~/types/events';
-import type { RealtimeBridgeMessage, RealtimeStateRequestMessage } from '~/types/realtime';
 
 const connectionTimeout = 5_000;
 const recoveryInterval = 10_000;
 const eventListeners = new Set<(event: RealtimeEvent, channel?: string) => void>();
 const connectionListeners = new Set<(status: ChatConnectionStatus) => void>();
-let bridgeInitialized = false;
-let bridgeConnected = false;
-let bridgeWasConnected = false;
+const connectedSockets = new Set<WebSocket>();
+let nativeWebSocket: typeof WebSocket | null = null;
+let wasConnected = false;
 
 interface ChatConnectionOptions {
   chatroomId: number;
@@ -80,6 +79,66 @@ export function parseRealtimeEvents(raw: string): RealtimePublication[] {
   return publications;
 }
 
+function isKickRealtimeSocket(socket: WebSocket): boolean {
+  try {
+    const url = new URL(socket.url);
+    const hostname = url.hostname.toLocaleLowerCase();
+    const kickRealtime =
+      (hostname === 'platform.kick.com' || hostname.endsWith('.platform.kick.com')) &&
+      url.pathname.includes('websocket');
+    const pusherRealtime = hostname.endsWith('.pusher.com') || hostname.endsWith('.pusherapp.com');
+    return url.protocol === 'wss:' && (kickRealtime || pusherRealtime);
+  } catch {
+    return false;
+  }
+}
+
+function getConnectionStatus(): ChatConnectionStatus {
+  if (connectedSockets.size) return 'connected';
+  return wasConnected ? 'reconnecting' : 'connecting';
+}
+
+function publishConnectionStatus(): void {
+  const status = getConnectionStatus();
+  connectionListeners.forEach((listener) => listener(status));
+}
+
+function publishSocketMessage(message: MessageEvent<unknown>): void {
+  if (typeof message.data !== 'string') return;
+  for (const publication of parseRealtimeEvents(message.data)) {
+    eventListeners.forEach((listener) => listener(publication.event, publication.channel));
+  }
+}
+
+function trackRealtimeSocket(socket: WebSocket): void {
+  if (!isKickRealtimeSocket(socket)) return;
+
+  socket.addEventListener('message', publishSocketMessage);
+  socket.addEventListener('open', (): void => {
+    connectedSockets.add(socket);
+    wasConnected = true;
+    publishConnectionStatus();
+    log.debug('Kick realtime socket connected (site/kick)');
+  });
+  socket.addEventListener('close', (): void => {
+    connectedSockets.delete(socket);
+    publishConnectionStatus();
+  });
+}
+
+export function interceptNativeRealtimeEvents(): void {
+  if (nativeWebSocket) return;
+
+  nativeWebSocket = window.WebSocket;
+  window.WebSocket = new Proxy(nativeWebSocket, {
+    construct(target, argumentsList, newTarget) {
+      const socket = Reflect.construct(target, argumentsList, newTarget) as WebSocket;
+      trackRealtimeSocket(socket);
+      return socket;
+    },
+  });
+}
+
 function getChatChannels(chatroomId: number, channelId: number): Set<string> {
   return new Set([
     `chatrooms.${chatroomId}`,
@@ -88,61 +147,6 @@ function getChatChannels(chatroomId: number, channelId: number): Set<string> {
     `channel_${channelId}`,
     `channel.${channelId}`,
   ]);
-}
-
-function isBridgeMessage(value: unknown): value is RealtimeBridgeMessage {
-  const message = getRecord(value);
-  if (message?.source !== 'zenx-realtime' || message.sender !== 'bridge') return false;
-  if (message.type === 'state') return typeof message.connected === 'boolean';
-  return message.type === 'event' && typeof message.data === 'string';
-}
-
-function getConnectionStatus(): ChatConnectionStatus {
-  if (bridgeConnected) return 'connected';
-  return bridgeWasConnected ? 'reconnecting' : 'connecting';
-}
-
-function publishConnectionStatus(): void {
-  const status = getConnectionStatus();
-  connectionListeners.forEach((listener) => listener(status));
-}
-
-function setBridgeConnection(connected: boolean): void {
-  const changed = bridgeConnected !== connected;
-  bridgeConnected = connected;
-  if (connected) bridgeWasConnected = true;
-  if (!changed) return;
-
-  publishConnectionStatus();
-  if (connected) log.debug('Kick realtime bridge connected (site/kick)');
-}
-
-function handleBridgeMessage(event: MessageEvent<unknown>): void {
-  if (event.source !== window || event.origin !== window.location.origin || !isBridgeMessage(event.data)) return;
-  if (event.data.type === 'state') {
-    setBridgeConnection(event.data.connected);
-    return;
-  }
-
-  setBridgeConnection(true);
-  for (const publication of parseRealtimeEvents(event.data.data)) {
-    eventListeners.forEach((listener) => listener(publication.event, publication.channel));
-  }
-}
-
-function requestBridgeState(): void {
-  const message: RealtimeStateRequestMessage = {
-    source: 'zenx-realtime',
-    sender: 'client',
-    type: 'state-request',
-  };
-  window.postMessage(message, window.location.origin);
-}
-
-function initializeRealtimeBridge(): void {
-  if (bridgeInitialized) return;
-  bridgeInitialized = true;
-  window.addEventListener('message', handleBridgeMessage);
 }
 
 export function connectChatEvents({
@@ -164,13 +168,12 @@ export function connectChatEvents({
   };
 
   const scheduleRecovery = (delay: number): void => {
-    if (stopped || bridgeConnected || recoveryTimer !== null) return;
+    if (stopped || connectedSockets.size || recoveryTimer !== null) return;
     recoveryTimer = window.setTimeout((): void => {
       recoveryTimer = null;
       recoveryActive = true;
       onConnectionChange('reconnecting');
       onRecovery();
-      requestBridgeState();
       scheduleRecovery(recoveryInterval);
     }, delay);
   };
@@ -190,11 +193,9 @@ export function connectChatEvents({
     if (!channel || channels.has(channel)) onEvent(event);
   };
 
-  initializeRealtimeBridge();
   eventListeners.add(handleEvent);
   connectionListeners.add(handleConnectionChange);
   handleConnectionChange(getConnectionStatus());
-  requestBridgeState();
 
   return (): void => {
     stopped = true;
