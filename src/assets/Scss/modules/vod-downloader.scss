@@ -55,9 +55,9 @@
 }
 
 .zenx-vod-downloader-layer {
-  --zenx-vod-surface: #171a1c;
-  --zenx-vod-surface-raised: #232629;
-  --zenx-vod-surface-highest: #42474d;
+  --zenx-vod-surface: var(--edge-color-surface-bg-highest, #23272b);
+  --zenx-vod-surface-raised: color-mix(in srgb, var(--zenx-vod-surface) 68%, #000);
+  --zenx-vod-surface-highest: color-mix(in srgb, var(--zenx-vod-surface) 88%, #fff);
   --zenx-vod-text: #fff;
   --zenx-vod-text-secondary: #9fa6ad;
   --zenx-vod-text-subtle: #929ea6;

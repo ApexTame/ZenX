@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -46,6 +47,14 @@ test('renders the centered ZenX download controls with a duration slider', (): v
   assert.match(markup, /Download starts at 00:00:00/u);
   assert.match(markup, /Download ends at 02:00:00/u);
   assert.doesNotMatch(markup, /<video/u);
+});
+
+test('uses the current Kick sub UI surface for the downloader', (): void => {
+  const styles = readFileSync(new URL('../../assets/Scss/modules/vod-downloader.scss', import.meta.url), 'utf8');
+
+  assert.match(styles, /--zenx-vod-surface: var\(--edge-color-surface-bg-highest, #23272b\)/u);
+  assert.match(styles, /--zenx-vod-surface-raised: color-mix/u);
+  assert.doesNotMatch(styles, /--zenx-vod-surface(?:-raised|-highest)?: #(?:171a1c|232629|42474d)/u);
 });
 
 test('normalizes Kick VOD playback responses', (): void => {
