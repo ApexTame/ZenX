@@ -1,5 +1,5 @@
 import { Categorys } from '~/app/settings/settings';
-import { DefineModule } from '~/common/DefineModule';
+import { DefineModule } from '~/modules/moduleDefinition';
 import { adaptiveSpeed } from '~/modules/adaptive-speed/adaptiveSpeed';
 import { mountAdaptiveSpeedButton } from '~/modules/adaptive-speed/mountAdaptiveSpeedButton';
 

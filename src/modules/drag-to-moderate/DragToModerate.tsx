@@ -7,7 +7,7 @@ import {
   getDragToModerateOptions,
   getTrackpadDragDelta,
   type DragToModerateAction,
-} from '~/common/moderation';
+} from '~/modules/drag-to-moderate/dragModeration';
 
 interface DragToModerateProps {
   children: ReactNode;

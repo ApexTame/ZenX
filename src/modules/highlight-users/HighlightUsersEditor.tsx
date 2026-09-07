@@ -1,4 +1,4 @@
-import type { ModuleEditorProps } from '~/common/DefineModule';
+import type { ModuleEditorProps } from '~/modules/moduleDefinition';
 import { useHighlightUsersEditor } from '~/composables/useHighlightUsersEditor';
 import { HighlightUsersForm } from '~/modules/highlight-users/components/HighlightUsersForm';
 

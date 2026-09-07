@@ -5,7 +5,7 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 0 2rem;
+  padding: 0 0 32px;
   scrollbar-color: var(--ZenX-border) transparent;
   scrollbar-width: thin;
 
@@ -19,55 +19,55 @@
       position: sticky;
       top: 0;
       z-index: 2;
-      min-height: 2.125rem;
+      min-height: 34px;
       display: flex;
       align-items: center;
       margin: 0;
-      padding: 0 0.75rem;
+      padding: 0 12px;
       color: var(--ZenX-text-color-normal);
       background: var(--ZenX-background-elevated);
-      border-bottom: 0.0625rem solid var(--ZenX-border-subtle);
-      font-size: 0.8125rem;
+      border-bottom: 1px solid var(--ZenX-border-subtle);
+      font-size: 13px;
       font-weight: 600;
       line-height: 1.35;
     }
 
     .zenx-settings-empty {
-      min-height: 11.25rem;
+      min-height: 180px;
       display: grid;
       place-items: center;
-      padding: 1.5rem;
+      padding: 24px;
       color: var(--ZenX-text-color-muted);
-      font-size: 0.8125rem;
+      font-size: 13px;
       text-align: center;
     }
   }
 
   .zenx-settings-search-results {
-    padding: 0.875rem 1.25rem 2rem;
+    padding: 14px 20px 32px;
 
     .zenx-settings-search-summary {
       display: block;
       color: var(--ZenX-text-color-muted);
-      font-size: 0.75rem;
+      font-size: 12px;
       line-height: 1.4;
     }
 
     .zenx-settings-search-card {
-      margin-top: 0.75rem;
+      margin-top: 12px;
       overflow: hidden;
       background: var(--ZenX-background-elevated);
-      border: 0.0625rem solid var(--ZenX-border-subtle);
+      border: 1px solid var(--ZenX-border-subtle);
       border-radius: var(--ZenX-border-radius-large);
 
       .zenx-settings-search-result {
         width: 100%;
-        min-height: 3.625rem;
+        min-height: 58px;
         display: flex;
         align-items: flex-start;
         flex-direction: column;
-        gap: 0.1875rem;
-        padding: 0.625rem 0.75rem;
+        gap: 3px;
+        padding: 10px 12px;
         color: var(--ZenX-text-color-normal);
         background: transparent;
         border: 0;
@@ -80,34 +80,34 @@
         }
 
         &:focus-visible {
-          outline: 0.0625rem solid var(--ZenX-primary);
-          outline-offset: -0.0625rem;
+          outline: 1px solid var(--ZenX-primary);
+          outline-offset: -1px;
         }
 
         + .zenx-settings-search-result {
-          border-top: 0.0625rem solid var(--ZenX-border-subtle);
+          border-top: 1px solid var(--ZenX-border-subtle);
         }
 
         > span {
-          font-size: 0.8125rem;
+          font-size: 13px;
           font-weight: 700;
           line-height: 1.35;
         }
 
         > small {
           color: var(--ZenX-text-color-muted);
-          font-size: 0.75rem;
+          font-size: 12px;
           line-height: 1.4;
         }
       }
 
       .zenx-settings-search-empty {
-        min-height: 7rem;
+        min-height: 112px;
         display: grid;
         place-items: center;
-        padding: 1.25rem;
+        padding: 20px;
         color: var(--ZenX-text-color-muted);
-        font-size: 0.8125rem;
+        font-size: 13px;
       }
     }
   }

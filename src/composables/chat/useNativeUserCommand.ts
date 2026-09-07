@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { setEditorText } from '~/common/editor';
+import { setEditorText } from '~/common/chat/chatEditor';
 
 export function parseNativeUserCommand(value: string): string | null {
   const text = value.replace(/[\u200B-\u200D\u2060\uFEFF]/gu, '').trim();

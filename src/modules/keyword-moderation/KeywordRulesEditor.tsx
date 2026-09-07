@@ -1,21 +1,27 @@
 import AddIcon from '~/assets/Icons/ControlIcons/AddIcon';
 import { useEffect, useState } from 'react';
-import { supportsCrossChannelKeywordAction, validateKeywordRule } from '~/common/moderation';
+import { getKickRoute } from '~/common/kickRoute';
+import {
+  supportsCrossChannelKeywordAction,
+  validateKeywordRule,
+  createKeywordRule,
+} from '~/modules/keyword-moderation/keywordModeration';
 import { deleteKeywordRule, getKeywordRules, saveKeywordRule, subscribeKeywordRules } from '~/db/chatData';
 import { KeywordRuleForm } from '~/modules/keyword-moderation/components/KeywordRuleForm';
-import { createKeywordRule } from '~/modules/keyword-moderation/keywordModeration';
+
 import type { KeywordModerationRule } from '~/types/moderation';
 
 function getCurrentChannelSlug(): string {
   if (typeof window === 'undefined') return '';
-  return window.location.pathname.split('/').filter(Boolean)[0] ?? '';
+  const { pathname, search, hostname } = window.location;
+  return getKickRoute(pathname, search, hostname).channelSlug;
 }
 
 function normalizeRuleScope(rule: KeywordModerationRule): KeywordModerationRule {
   if (supportsCrossChannelKeywordAction(rule.action) && rule.scope === 'shared') {
     return { ...rule, channelSlug: '' };
   }
-  return { ...rule, scope: 'channel', channelSlug: getCurrentChannelSlug() };
+  return { ...rule, scope: 'channel', channelSlug: rule.channelSlug || getCurrentChannelSlug() };
 }
 
 function updateKeywordRule<Key extends keyof KeywordModerationRule>(

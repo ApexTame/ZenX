@@ -1,5 +1,5 @@
 import { Categorys } from '~/app/settings/settings';
-import { DefineModule } from '~/common/DefineModule';
+import { DefineModule } from '~/modules/moduleDefinition';
 import { loadModuleSettings, readModuleSetting } from '~/db/moduleSettings';
 import { interceptAutoMaxQualityWorkers } from '~/modules/auto-max-quality/autoMaxQuality';
 

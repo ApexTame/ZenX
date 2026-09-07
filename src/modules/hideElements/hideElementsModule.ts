@@ -1,6 +1,6 @@
 import { Categorys } from '~/app/settings/settings';
-import { DefineModule } from '~/common/DefineModule';
-import type { ModuleCleanup } from '~/common/DefineModule';
+import { DefineModule } from '~/modules/moduleDefinition';
+import type { ModuleCleanup } from '~/modules/moduleDefinition';
 import { hideElement } from '~/modules/hideElements/HideElement';
 
 function hideWhenEnabled(enabled: boolean, selector: string): ModuleCleanup | undefined {

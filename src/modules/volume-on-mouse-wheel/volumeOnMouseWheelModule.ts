@@ -1,5 +1,5 @@
 import { Categorys } from '~/app/settings/settings';
-import { DefineModule } from '~/common/DefineModule';
+import { DefineModule } from '~/modules/moduleDefinition';
 import { setVolumeStep, startVolumeOnMouseWheel } from '~/modules/volume-on-mouse-wheel/volumeOnMouseWheel';
 
 export const Modules = {

@@ -1,0 +1,117 @@
+import { asRecord } from '~/common/objects';
+import { FavoriteEmotesSettingId, isSettingValue, parseFavoriteEmotes } from '~/common/settings';
+import type { SettingValue } from '~/common/settings';
+
+interface ExtensionSettingRecord {
+  id: string;
+  value: SettingValue;
+}
+
+const extensionDatabaseName = 'ZenXExtension';
+const extensionDatabaseVersion = 7;
+const moduleSettingsStore = 'moduleSettings';
+const favoriteEmotesStore = 'favoriteEmotes';
+const legacyUpdatesStore = 'updates';
+let extensionDatabasePromise: Promise<IDBDatabase> | null = null;
+
+function upgradeExtensionDatabase(request: IDBOpenDBRequest): void {
+  const database = request.result;
+  const transaction = request.transaction;
+  if (!transaction) return;
+
+  if (!database.objectStoreNames.contains(moduleSettingsStore)) {
+    database.createObjectStore(moduleSettingsStore, { keyPath: 'id' });
+  }
+  if (database.objectStoreNames.contains(favoriteEmotesStore)) {
+    const favoritesRequest = transaction.objectStore(favoriteEmotesStore).get('favorites');
+    favoritesRequest.onsuccess = (): void => {
+      const favorites = asRecord(favoritesRequest.result);
+      const settings = transaction.objectStore(moduleSettingsStore);
+      const existingRequest = settings.get(FavoriteEmotesSettingId);
+      existingRequest.onsuccess = (): void => {
+        if (!existingRequest.result && Array.isArray(favorites?.keys)) {
+          settings.put({
+            id: FavoriteEmotesSettingId,
+            value: JSON.stringify(parseFavoriteEmotes(favorites.keys)),
+          } satisfies ExtensionSettingRecord);
+        }
+        database.deleteObjectStore(favoriteEmotesStore);
+      };
+    };
+  }
+  if (!database.objectStoreNames.contains(legacyUpdatesStore)) return;
+
+  const legacyRequest = transaction.objectStore(legacyUpdatesStore).get('seen-updates');
+  legacyRequest.onsuccess = (): void => {
+    const legacyRecord = legacyRequest.result as unknown;
+    if (
+      legacyRecord &&
+      typeof legacyRecord === 'object' &&
+      'value' in legacyRecord &&
+      isSettingValue(legacyRecord.value)
+    ) {
+      transaction
+        .objectStore(moduleSettingsStore)
+        .put({ id: 'zenx-seen-updates', value: legacyRecord.value } satisfies ExtensionSettingRecord);
+    }
+    database.deleteObjectStore(legacyUpdatesStore);
+  };
+}
+
+export function openExtensionDatabase(): Promise<IDBDatabase> {
+  if (extensionDatabasePromise) return extensionDatabasePromise;
+
+  const opening = new Promise<IDBDatabase>((resolve, reject): void => {
+    const request = indexedDB.open(extensionDatabaseName, extensionDatabaseVersion);
+    request.onupgradeneeded = (): void => upgradeExtensionDatabase(request);
+    request.onerror = (): void => reject(request.error ?? new Error('Unable to open the extension settings database.'));
+    request.onsuccess = (): void => {
+      const database = request.result;
+      database.onversionchange = (): void => {
+        database.close();
+        extensionDatabasePromise = null;
+      };
+      resolve(database);
+    };
+  });
+
+  extensionDatabasePromise = opening;
+  void opening.catch((): void => {
+    if (extensionDatabasePromise === opening) extensionDatabasePromise = null;
+  });
+  return opening;
+}
+
+export async function readExtensionSettings(): Promise<Record<string, SettingValue>> {
+  const database = await openExtensionDatabase();
+  return new Promise((resolve, reject): void => {
+    const transaction = database.transaction(moduleSettingsStore, 'readonly');
+    const request = transaction.objectStore(moduleSettingsStore).getAll();
+    request.onerror = (): void => reject(request.error ?? new Error('Unable to read extension settings.'));
+    request.onsuccess = (): void => {
+      const records = (request.result as unknown[]).filter((record): record is ExtensionSettingRecord =>
+        Boolean(
+          record &&
+          typeof record === 'object' &&
+          'id' in record &&
+          typeof record.id === 'string' &&
+          'value' in record &&
+          isSettingValue(record.value),
+        ),
+      );
+      resolve(Object.fromEntries(records.map(({ id, value }) => [id, value])));
+    };
+  });
+}
+
+export async function writeExtensionSetting(id: string, value: SettingValue): Promise<void> {
+  const database = await openExtensionDatabase();
+  await new Promise<void>((resolve, reject): void => {
+    const transaction = database.transaction(moduleSettingsStore, 'readwrite');
+    transaction.objectStore(moduleSettingsStore).put({ id, value } satisfies ExtensionSettingRecord);
+    transaction.oncomplete = (): void => resolve();
+    transaction.onerror = (): void => reject(transaction.error ?? new Error('Unable to save an extension setting.'));
+    transaction.onabort = (): void =>
+      reject(transaction.error ?? new Error('Saving an extension setting was aborted.'));
+  });
+}

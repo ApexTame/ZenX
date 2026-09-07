@@ -4,20 +4,20 @@
 
 .zenx-volume-popup {
   position: absolute;
-  bottom: 4.25rem;
+  bottom: 68px;
   left: 50%;
   z-index: 50;
-  width: 10rem;
-  padding: 0.75rem;
+  width: 160px;
+  padding: 12px;
   color: var(--ZenX-text-color-normal);
   font-family: var(--ZenX-font-family);
   background: rgb(10 10 10 / 92%);
-  border: 0.0625rem solid var(--ZenX-border);
+  border: 1px solid var(--ZenX-border);
   border-radius: var(--ZenX-border-radius-large);
   box-shadow: var(--ZenX-player-menu-shadow);
   opacity: 0;
   pointer-events: none;
-  transform: translate(-50%, 0.375rem);
+  transform: translate(-50%, 6px);
   transition:
     opacity 160ms ease,
     transform 160ms ease;
@@ -29,9 +29,9 @@
 
   .zenx-volume-popup-value {
     display: block;
-    margin-bottom: 0.5rem;
+    margin-bottom: 8px;
     color: var(--ZenX-text-color-normal);
-    font-size: 0.8125rem;
+    font-size: 13px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     line-height: 1;
@@ -39,10 +39,10 @@
   }
 
   .zenx-volume-popup-track {
-    height: 0.25rem;
+    height: 4px;
     overflow: hidden;
     background: var(--ZenX-background-shade-3);
-    border-radius: 999rem;
+    border-radius: 15984px;
   }
 
   .zenx-volume-popup-fill {

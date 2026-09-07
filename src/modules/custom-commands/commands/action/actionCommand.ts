@@ -1,4 +1,4 @@
-import { normalizeKeywordText } from '~/common/moderation';
+import { normalizeMessageText } from '~/common/messageText';
 import type { ChatMessage } from '~/types/chat';
 import type { ChatFeedItem } from '~/types/events';
 import type { CustomCommand } from '~/modules/custom-commands/types';
@@ -47,17 +47,17 @@ export function parseActionArguments(value: string): ActionArguments | null {
   }
 
   phrase = phrase.replace(/^(?:"(.+)"|'(.+)')$/u, '$1$2');
-  return normalizeKeywordText(phrase).length >= 3
+  return normalizeMessageText(phrase).length >= 3
     ? { action, phrase, ...(timeoutMinutes ? { timeoutMinutes } : {}) }
     : null;
 }
 
 export function getActionMessages(items: ChatFeedItem[], phrase: string): ChatMessage[] {
-  const normalizedPhrase = normalizeKeywordText(phrase);
+  const normalizedPhrase = normalizeMessageText(phrase);
   return items.flatMap((item) =>
     item.kind === 'message' &&
     !item.message.moderationState &&
-    normalizeKeywordText(item.message.content).includes(normalizedPhrase)
+    normalizeMessageText(item.message.content).includes(normalizedPhrase)
       ? [item.message]
       : [],
   );

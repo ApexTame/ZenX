@@ -1,5 +1,5 @@
 import { Categorys } from '~/app/settings/settings';
-import { DefineModule } from '~/common/DefineModule';
+import { DefineModule } from '~/modules/moduleDefinition';
 import { DefaultMentionColor, MentionColorSettingId } from '~/modules/highlight-users/highlightUsers';
 
 export const ModuleId = MentionColorSettingId;

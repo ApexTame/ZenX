@@ -3,7 +3,7 @@ import GlobeIcon from '~/assets/Icons/ChatIcons/GlobeIcon';
 import ResetIcon from '~/assets/Icons/ActionIcons/ResetIcon';
 import LoadingIcon from '~/assets/Icons/ControlIcons/LoadingIcon';
 import { useState } from 'react';
-import { banUser, banUserInAllModeratedChannels, timeoutUser, unbanUser } from '~/lib/moderation';
+import { banUser, banUserInAllModeratedChannels, timeoutUser, unbanUser } from '~/lib/Kick/moderation';
 import { clearModeratedUser, getModeratedChannels, hideModeratedUser } from '~/db/moderation';
 import type { KickChatSender } from '~/types/chat';
 import { Tooltip } from '~/app/settings/components/Tooltip';

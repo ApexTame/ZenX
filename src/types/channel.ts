@@ -27,3 +27,16 @@ export interface FollowedChannel {
   username: string;
   viewerCount: number;
 }
+
+export interface FollowedChannelsPage {
+  channels: FollowedChannel[];
+  nextCursor: number | string | null;
+}
+
+export type FollowedChannelsRequest = (url: string, init: RequestInit) => Promise<Response>;
+
+export interface SubscriberBadge {
+  id: number;
+  months: number;
+  imageUrl: string;
+}

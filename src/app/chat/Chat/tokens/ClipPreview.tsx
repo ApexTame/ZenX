@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getKickClipId, getKickClipPreview } from '~/lib/clips';
+import { getKickClipId, getKickClipPreview } from '~/lib/Kick/getClips';
 import type { KickClipPreview as KickClipPreviewValue } from '~/types/clips';
 
 interface ClipPreviewProps {

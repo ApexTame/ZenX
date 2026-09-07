@@ -1,5 +1,5 @@
 import { Categorys } from '~/app/settings/settings';
-import { DefineModule } from '~/common/DefineModule';
+import { DefineModule } from '~/modules/moduleDefinition';
 import { showHiddenViewerCount } from '~/modules/show-hidden-viewer-count/showHiddenViewerCount';
 
 export const ModuleId = 'show-hidden-viewer-count';

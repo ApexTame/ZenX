@@ -1,4 +1,4 @@
-import { getChatInput } from '~/common/editor';
+import { getChatInput } from '~/common/chat/chatEditor';
 import { insertEditorEmote } from '~/modules/emote-button/emoteEditor';
 import { getLoadedEmotes } from '~/store/emotes';
 import type { ChatEmote, EmoteMap } from '~/types/emotes';

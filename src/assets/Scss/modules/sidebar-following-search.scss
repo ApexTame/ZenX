@@ -2,17 +2,17 @@
   width: 100%;
 
   .zenx-sidebar-following-search {
-    height: 3rem;
+    height: 48px;
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 1rem;
-    padding: 0.25rem 1rem;
+    gap: 16px;
+    padding: 4px 16px;
     color: var(--ZenX-text-color-normal);
     background: transparent;
     border-radius: var(--ZenX-border-radius-medium);
     font-family: var(--ZenX-font-family);
-    font-size: 1rem;
+    font-size: 16px;
     font-weight: 600;
     box-sizing: border-box;
 
@@ -23,8 +23,8 @@
     }
 
     > svg {
-      width: 1.125rem;
-      height: 1.125rem;
+      width: 18px;
+      height: 18px;
       flex: none;
     }
 
@@ -45,8 +45,8 @@
     }
 
     button {
-      width: 1.25rem;
-      height: 1.25rem;
+      width: 20px;
+      height: 20px;
       display: grid;
       flex: none;
       place-items: center;
@@ -62,8 +62,8 @@
       }
 
       svg {
-        width: 0.625rem;
-        height: 0.625rem;
+        width: 10px;
+        height: 10px;
       }
     }
   }
@@ -80,9 +80,9 @@
 .zenx-sidebar-following-results-root {
   .zenx-sidebar-following-status {
     display: block;
-    padding: 0.5rem 1rem;
+    padding: 8px 16px;
     color: var(--ZenX-text-color-secondary);
-    font-size: 0.75rem;
+    font-size: 12px;
   }
 
   .zenx-sidebar-following-results {
@@ -92,16 +92,18 @@
     .zenx-sidebar-following-channel {
       width: 100%;
       min-width: 0;
-      height: 2.75rem;
+      height: 44px;
       display: flex;
       align-items: center;
-      gap: 0.5rem;
-      padding: 0 0.375rem;
+      gap: 8px;
+      padding: 0 6px;
       color: var(--ZenX-text-color-normal);
       border-radius: var(--ZenX-border-radius-medium);
       box-sizing: border-box;
       text-decoration: none;
-      transition: background-color 120ms ease, transform 120ms ease;
+      transition:
+        background-color 120ms ease,
+        transform 120ms ease;
 
       &:hover,
       &:focus-visible,
@@ -115,15 +117,15 @@
       }
 
       .zenx-sidebar-following-avatar {
-        width: 1.75rem;
-        height: 1.75rem;
+        width: 28px;
+        height: 28px;
         display: grid;
         flex: none;
         overflow: hidden;
         place-items: center;
         background: var(--ZenX-background-shade-3);
         border-radius: 50%;
-        font-size: 0.75rem;
+        font-size: 12px;
         font-weight: 700;
 
         img {
@@ -137,7 +139,7 @@
         min-width: 0;
         display: flex;
         flex: 1;
-        gap: 0.25rem;
+        gap: 4px;
         overflow: hidden;
 
         .zenx-sidebar-following-info {
@@ -146,7 +148,7 @@
           display: flex;
           flex: 1;
           flex-direction: column;
-          gap: 0.125rem;
+          gap: 2px;
 
           > span,
           > small {
@@ -157,14 +159,14 @@
 
           > span {
             flex-shrink: 0;
-            font-size: 0.875rem;
+            font-size: 14px;
             font-weight: 700;
             line-height: 1.2;
           }
 
           > small {
             color: var(--ZenX-text-color-secondary);
-            font-size: 0.75rem;
+            font-size: 12px;
             font-weight: 700;
             line-height: 1.5;
           }
@@ -176,15 +178,15 @@
           flex-wrap: nowrap;
           align-items: center;
           align-self: flex-start;
-          gap: 0.25rem;
+          gap: 4px;
           color: #fff;
-          font-size: 0.875rem;
+          font-size: 14px;
           font-weight: 600;
           line-height: 1.2;
 
           > span:first-child {
-            width: 0.5rem;
-            height: 0.5rem;
+            width: 8px;
+            height: 8px;
             flex: none;
             background: var(--ZenX-kick);
             border-radius: 50%;
@@ -192,8 +194,8 @@
         }
 
         .zenx-sidebar-following-offline {
-          width: 1rem;
-          height: 1rem;
+          width: 16px;
+          height: 16px;
           flex: none;
           align-self: flex-start;
 

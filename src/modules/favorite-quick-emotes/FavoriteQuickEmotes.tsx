@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getEmoteKey } from '~/common/emotes';
-import { getKickRoute } from '~/common/playback';
+import { getKickRoute } from '~/common/kickRoute';
 import { useLoadedEmoteList } from '~/composables/useEmotes';
 import { getFavoriteEmotes, subscribeFavoriteEmotes } from '~/db/chatData';
-import { log } from '~/common/logger';
+import { log } from '~/lib/logger';
 import { getFavoriteQuickEmotes } from '~/modules/favorite-quick-emotes/favoriteQuickEmoteList';
 import {
   prepareFavoriteQuickEmoteSender,

@@ -1,3 +1,24 @@
+export function formatChatTimestamp(value: string, format: TimestampFormat, replayStartedAt?: number): string {
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) return '';
+
+  if (replayStartedAt !== undefined) {
+    const elapsed = Math.max(0, Math.floor((timestamp - replayStartedAt) / 1_000));
+    const hours = Math.floor(elapsed / 3_600);
+    const minutes = Math.floor((elapsed % 3_600) / 60);
+    const seconds = elapsed % 60;
+    const clock = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    return hours ? `${hours}:${clock}` : clock;
+  }
+
+  const hour12 = format === 'system' ? undefined : format === '12-hour';
+  return new Date(timestamp).toLocaleTimeString([], {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12,
+  });
+}
+
 export type TimestampFormat = 'system' | '12-hour' | '24-hour';
 
 export interface TimestampSettings {
@@ -8,7 +29,9 @@ export interface TimestampSettings {
 type TimestampListener = () => void;
 
 const timestampListeners = new Set<TimestampListener>();
+
 let timestampObserver: MutationObserver | null = null;
+
 let enabledSnapshot = typeof document === 'undefined' ? true : readTimestampVisibility();
 
 function readTimestampVisibility(): boolean {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getCurrentUser } from '~/lib/user';
+import { getCurrentUser } from '~/lib/Kick/getUser';
 import type { CurrentUser } from '~/types/user';
 
 export function useCurrentUser(): CurrentUser | null {

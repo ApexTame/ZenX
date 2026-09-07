@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
-import { getUpdateNoticeState } from '~/common/updateNotices';
 import {
+  getUpdateNoticeState,
   getUpdateNoticeSnapshot,
   loadUpdateNotices,
   markUpdatesSeen,

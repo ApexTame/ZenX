@@ -1,5 +1,5 @@
 import type { ChatEmote } from '~/types/emotes';
-import { getSevenTvSrcSet } from '~/common/emotes';
+
 import { asRecord } from '~/common/objects';
 import type { EditorNode, EditorNodeConstructor, EditorSelection, KickEditor, KickEditorElement } from '~/types/editor';
 
@@ -72,8 +72,8 @@ function createSevenTvImage(nativeElement: unknown, emote: ChatEmote): unknown {
       style: {
         ...nativeStyle,
         display: 'inline-block',
-        width: '1.25rem',
-        height: '1.25rem',
+        width: '20px',
+        height: '20px',
         objectFit: 'contain',
       },
     },
@@ -193,4 +193,10 @@ export function insertEditorEmote(emote: ChatEmote, options: InsertEditorEmoteOp
 
   if ((options.restoreCapturedSelection && capturedSelections.has(editor)) || editor._editorState._selection) insert();
   else editor.focus(insert, { defaultSelection: 'rootEnd' });
+}
+
+export function getSevenTvSrcSet(imageUrl: string): string {
+  const oneScale = imageUrl.replace('/2x.webp', '/1x.webp');
+  const fourScale = imageUrl.replace('/2x.webp', '/4x.webp');
+  return `${oneScale} 1x, ${imageUrl} 2x, ${fourScale} 4x`;
 }

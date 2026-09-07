@@ -1,12 +1,12 @@
 .zenx-toggle {
   position: relative;
-  width: 2.625rem;
-  height: 1.375rem;
+  width: 42px;
+  height: 22px;
   justify-self: end;
   padding: 0;
   background: var(--ZenX-input-background);
-  border: 0.0625rem solid var(--ZenX-input-border);
-  border-radius: 1.375rem;
+  border: 1px solid var(--ZenX-input-border);
+  border-radius: 22px;
   cursor: pointer;
   transition:
     background-color 140ms ease,
@@ -19,10 +19,10 @@
 
   span {
     position: absolute;
-    top: 0.125rem;
-    left: 0.125rem;
-    width: 1rem;
-    height: 1rem;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
     background: var(--ZenX-text-color-normal);
     border-radius: 50%;
     transition: transform 0.2s ease;
@@ -38,7 +38,7 @@
     }
 
     span {
-      transform: translateX(1.25rem);
+      transform: translateX(20px);
     }
   }
 

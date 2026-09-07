@@ -11,8 +11,9 @@ import {
   getSubscriberBadgeImage,
   getTextBadgeTooltip,
   isSubscriberLevelBadge,
-} from '~/common/badges';
-import type { BadgeComponentProps, SubscriberBadge } from '~/types/badges';
+} from '~/common/chat/badgePresentation';
+import type { BadgeComponentProps } from '~/types/badges';
+import type { SubscriberBadge } from '~/types/channel';
 import type { KickChatSender } from '~/types/chat';
 import { Tooltip } from '~/app/settings/components/Tooltip';
 import { useChatFeature } from '~/composables/useChatFeature';

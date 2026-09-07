@@ -1,8 +1,7 @@
 import { asRecord } from '~/common/objects';
-import { log } from '~/common/logger';
-import { isSettingMessage } from '~/common/settingMessages';
-import type { SettingMessage, SettingValue } from '~/common/settingMessages';
-import { synchronizeFavoriteEmotes } from '~/db/chatData';
+import { log } from '~/lib/logger';
+import { FavoriteEmotesSettingId, isSettingValue, parseFavoriteEmotes } from '~/common/settings';
+import type { SettingValue } from '~/common/settings';
 import { database } from '~/db/idb';
 import { runSettingPreview } from '~/store/settingPreview';
 
@@ -10,9 +9,8 @@ export type StoredSettingValue = SettingValue;
 type ModuleSettingListener = (value: StoredSettingValue) => void;
 
 export interface SettingsBackup {
-  version: number;
+  version: 2;
   moduleSettings: Record<string, StoredSettingValue>;
-  favoriteEmotes: string[];
 }
 
 const settingListeners = new Map<string, Set<ModuleSettingListener>>();
@@ -34,16 +32,20 @@ function applySetting(id: string, value: StoredSettingValue): void {
 }
 
 async function synchronizeSetting(event: MessageEvent<unknown>): Promise<void> {
+  const message = asRecord(event.data);
   if (
     event.source !== window ||
     event.origin !== window.location.origin ||
-    !isSettingMessage(event.data, 'zenx-setting-sync')
+    message?.type !== 'settings-sync' ||
+    typeof message.id !== 'string' ||
+    !message.id ||
+    !isSettingValue(message.value)
   ) {
     return;
   }
 
   await loadModuleSettings();
-  const { id, value } = event.data;
+  const { id, value } = message;
   applySetting(id, value);
 
   try {
@@ -61,10 +63,12 @@ if (typeof window !== 'undefined') {
       event.data &&
       typeof event.data === 'object' &&
       'type' in event.data &&
-      event.data.type === 'zenx-settings-hydrated'
+      event.data.type === 'settings-hydrated'
     ) {
-      resolveHydration?.();
-      resolveHydration = null;
+      void loadModuleSettings().then((): void => {
+        resolveHydration?.();
+        resolveHydration = null;
+      });
       return;
     }
 
@@ -74,7 +78,7 @@ if (typeof window !== 'undefined') {
 
 function broadcastSetting(id: string, value: StoredSettingValue): void {
   if (typeof window === 'undefined') return;
-  const message: SettingMessage = { type: 'zenx-setting-update', id, value };
+  const message = { type: 'settings-update', id, value };
   window.postMessage(message, window.location.origin);
 }
 
@@ -149,38 +153,32 @@ export function parseSettingsBackup(value: unknown): SettingsBackup | null {
   const backup = asRecord(value);
   const rawSettings = asRecord(backup?.moduleSettings);
   const rawFavorites = backup?.favoriteEmotes;
-  if (backup?.version !== 1 || !rawSettings || !Array.isArray(rawFavorites)) return null;
+  if (!rawSettings || (backup?.version !== 1 && backup?.version !== 2)) return null;
+  if (backup.version === 1 && !Array.isArray(rawFavorites)) return null;
 
   const moduleSettings = Object.fromEntries(
-    Object.entries(rawSettings).filter(
-      ([id, setting]) => id.length > 0 && ['boolean', 'number', 'string'].includes(typeof setting),
-    ),
+    Object.entries(rawSettings).filter(([id, setting]) => id.length > 0 && isSettingValue(setting)),
   ) as Record<string, StoredSettingValue>;
-  const favoriteEmotes = rawFavorites.filter((key): key is string => typeof key === 'string' && key.length > 0);
-  return { version: 1, moduleSettings, favoriteEmotes };
+  moduleSettings[FavoriteEmotesSettingId] = JSON.stringify(
+    parseFavoriteEmotes(backup.version === 1 ? rawFavorites : moduleSettings[FavoriteEmotesSettingId]),
+  );
+  return { version: 2, moduleSettings };
 }
 
 export async function exportSettingsBackup(): Promise<SettingsBackup> {
-  const [settings, favorites] = await Promise.all([
-    database.moduleSettings.toArray(),
-    database.favoriteEmotes.toArray(),
-  ]);
+  const settings = await database.moduleSettings.toArray();
   return {
-    version: 1,
+    version: 2,
     moduleSettings: Object.fromEntries(settings.map(({ id, value }) => [id, value])),
-    favoriteEmotes: favorites.map(({ key }) => key),
   };
 }
 
 export async function importSettingsBackup(backup: SettingsBackup): Promise<void> {
-  await database.transaction('rw', database.moduleSettings, database.favoriteEmotes, async () => {
+  await loadModuleSettings();
+  await database.transaction('rw', database.moduleSettings, async () => {
     await database.moduleSettings.clear();
-    await database.favoriteEmotes.clear();
     await database.moduleSettings.bulkPut(Object.entries(backup.moduleSettings).map(([id, value]) => ({ id, value })));
-    await database.favoriteEmotes.bulkPut(backup.favoriteEmotes.map((key) => ({ key })));
   });
-
-  synchronizeFavoriteEmotes(backup.favoriteEmotes);
 
   Object.entries(backup.moduleSettings).forEach(([id, value]) => {
     applySetting(id, value);

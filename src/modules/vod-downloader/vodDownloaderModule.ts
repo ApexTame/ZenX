@@ -1,5 +1,5 @@
 import { Categorys } from '~/app/settings/settings';
-import { DefineModule } from '~/common/DefineModule';
+import { DefineModule } from '~/modules/moduleDefinition';
 import { mountVodDownloader } from '~/modules/vod-downloader/mountVodDownloader';
 
 export const ModuleId = 'vod-downloader';

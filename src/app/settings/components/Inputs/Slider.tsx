@@ -1,4 +1,8 @@
-import { getSliderProgress, getSliderValueAtPosition, normalizeSliderValue } from '~/common/slider';
+import {
+  getSliderProgress,
+  getSliderValueAtPosition,
+  normalizeSliderValue,
+} from '~/app/settings/components/Inputs/sliderValue';
 import type { CSSProperties, KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { useCallback, useEffect, useRef } from 'react';
 

@@ -1,4 +1,4 @@
-import { getKickRoute } from '~/common/playback';
+import { getKickRoute } from '~/common/kickRoute';
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;

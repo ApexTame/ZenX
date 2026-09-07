@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { ReplayChat } from '~/lib/replayChat';
+import { ReplayChat } from '~/common/chat/replayChat';
 import type { ChatMessage } from '~/types/chat';
 import type { ReplaySource } from '~/types/playback';
 
@@ -15,7 +15,7 @@ interface ReplayChatState {
 }
 
 const updateDelay = 200;
-const seekSyncDelay = 300;
+const seekSyncDelay = 0;
 
 export function useReplayChat({ source, channelId, onMessages, onError }: ReplayChatOptions): ReplayChatState {
   const loadPreviousRef = useRef<(() => Promise<void>) | null>(null);
@@ -51,11 +51,11 @@ export function useReplayChat({ source, channelId, onMessages, onError }: Replay
       if (backfill) backfillInProgress = true;
 
       try {
-        const messages = await replay.getMessages(playbackSeconds, backfill);
-        publish(messages, token);
+        const messages = await replay.getMessages(playbackSeconds, backfill, (page) => publish(page, token));
+        publish(replay.getCachedMessages(video.currentTime) ?? messages, token);
       } catch (error) {
         if (error instanceof Error && error.name === 'AbortError') return;
-        if (!abortController.signal.aborted) {
+        if (!abortController.signal.aborted && token === requestToken) {
           onError(error instanceof Error ? error.message : 'Could not synchronize replay chat.');
         }
       } finally {
@@ -68,6 +68,8 @@ export function useReplayChat({ source, channelId, onMessages, onError }: Replay
 
     const scheduleUpdate = (): void => {
       if (!video || video.seeking || backfillInProgress || queuedBackfillSeconds !== null) return;
+      const cached = replay.getCachedMessages(video.currentTime);
+      if (cached) publish(cached, requestToken);
       const interval = Math.floor(video.currentTime / 3);
       if (interval === lastInterval) return;
       lastInterval = interval;
@@ -102,7 +104,11 @@ export function useReplayChat({ source, channelId, onMessages, onError }: Replay
     const handleSeeked = (): void => {
       window.clearTimeout(updateTimer);
       window.clearTimeout(seekTimer);
-      if (video) queuedBackfillSeconds = video.currentTime;
+      if (video) {
+        queuedBackfillSeconds = video.currentTime;
+        const cached = replay.getCachedMessages(video.currentTime);
+        if (cached) publish(cached, requestToken);
+      }
       scheduleBackfill();
     };
 
@@ -121,7 +127,8 @@ export function useReplayChat({ source, channelId, onMessages, onError }: Replay
     loadPreviousRef.current = loadOlderMessages;
 
     const bindVideo = (): void => {
-      const nextVideo = document.querySelector<HTMLVideoElement>('video');
+      const nextVideo =
+        document.querySelector<HTMLVideoElement>('#video-player') ?? document.querySelector<HTMLVideoElement>('video');
       if (!nextVideo || nextVideo === video) return;
 
       video?.removeEventListener('timeupdate', scheduleUpdate);
@@ -136,14 +143,15 @@ export function useReplayChat({ source, channelId, onMessages, onError }: Replay
     };
 
     bindVideo();
-    const observer = new MutationObserver(bindVideo);
-    observer.observe(document.body, { childList: true, subtree: true });
+    document.addEventListener('loadedmetadata', bindVideo, true);
+    document.addEventListener('playing', bindVideo, true);
 
     return (): void => {
       if (loadPreviousRef.current === loadOlderMessages) loadPreviousRef.current = null;
       abortController.abort();
       replay.cancelPendingRequests();
-      observer.disconnect();
+      document.removeEventListener('loadedmetadata', bindVideo, true);
+      document.removeEventListener('playing', bindVideo, true);
       window.clearTimeout(updateTimer);
       window.clearTimeout(seekTimer);
       queuedBackfillSeconds = null;

@@ -1,8 +1,8 @@
-@media (max-width: 42.5rem) {
+@media (max-width: 680px) {
   .zenx-settings-layer {
     .zenx-settings-menu {
-      width: calc(100vw - 1.25rem);
-      height: calc(100vh - 1.25rem);
+      width: calc(100vw - 20px);
+      height: calc(100vh - 20px);
       min-height: 0;
     }
 
@@ -13,9 +13,9 @@
     }
 
     .zenx-settings-sidebar {
-      padding: 0.5rem 0.625rem;
+      padding: 8px 10px;
       border-right: 0;
-      border-bottom: 0.0625rem solid var(--ZenX-border-subtle);
+      border-bottom: 1px solid var(--ZenX-border-subtle);
 
       .zenx-settings-sidebar-toggle {
         display: none;
@@ -48,7 +48,7 @@
       }
 
       &.collapsed {
-        padding: 0.5rem 0.625rem;
+        padding: 8px 10px;
 
         .zenx-settings-category-label {
           display: flex;
@@ -57,7 +57,7 @@
     }
 
     .zenx-settings-content {
-      padding: 1.25rem;
+      padding: 20px;
     }
 
     .zenx-settings-profile {
@@ -71,7 +71,7 @@
       .zenx-settings-option {
         grid-template-columns: minmax(0, 1fr);
         align-items: flex-start;
-        gap: 0.625rem;
+        gap: 10px;
 
         .zenx-color-picker {
           justify-self: start;

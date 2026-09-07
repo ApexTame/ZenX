@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef } from 'react';
 import { ChatList } from '~/app/chat/Chat/ChatList';
 import { ChatScrollButton } from '~/app/chat/Chat/ChatScrollButton';
 import { ChatStatus } from '~/app/chat/Chat/ChatStatus';
@@ -9,22 +9,17 @@ import { useChatSession } from '~/composables/chat/useChatSession';
 import { useChatScroll } from '~/composables/useChatScroll';
 import { useCustomScrollbar } from '~/composables/useCustomScrollbar';
 import { useChannelEmotes } from '~/composables/useEmotes';
-import { useNativeUserCommand } from '~/composables/chat/useNativeUserCommand';
-import { CustomCommandMenu } from '~/modules/custom-commands/CustomCommandMenu';
-import { ModLogger } from '~/modules/mod-logger/ModLogger';
+import { useChatUserCard } from '~/composables/chat/useChatUserCard';
+import type { ChatModule } from '~/modules/moduleDefinition';
 import type { KickRoute } from '~/types/playback';
-import type { MentionClickHandler } from '~/types/chat';
-import type { UserCardMessage, UserCardRequest } from '~/types/userCard';
-import { getChannelUser } from '~/lib/userCard';
-import { createChatterMap } from '~/common/chat';
-import { retainChatItems } from '~/common/messages';
+import { createChatterMap, retainChatItems } from '~/common/chat/chatFeed';
 
 interface ChatAppProps {
   route: KickRoute;
+  chatModules: ChatModule[];
 }
 
-export function ChatApp({ route }: ChatAppProps): React.JSX.Element {
-  const [userCard, setUserCard] = useState<UserCardRequest | null>(null);
+export function ChatApp({ route, chatModules }: ChatAppProps): React.JSX.Element {
   const { state, moderation, settings, loadPreviousReplayMessages } = useChatSession(route);
   useChannelEmotes(state.channelSlug || route.channelSlug);
   const scrollbar = useRef<HTMLDivElement>(null);
@@ -44,55 +39,16 @@ export function ChatApp({ route }: ChatAppProps): React.JSX.Element {
   } = useChatScroll(
     rollingItems,
     state.replaySource ? loadPreviousReplayMessages : undefined,
-    settings.performance.catchUpDuration,
+    state.replaySource ? 0 : settings.performance.catchUpDuration,
   );
   useCustomScrollbar(scroller, scrollbar, scrollbarThumb);
-  const userMessages = useMemo<UserCardMessage[]>(() => {
-    if (!userCard) return [];
-    let sessionStarted = false;
-    return state.items.flatMap((item) => {
-      if (item.kind !== 'message') return [];
-      if (item.message.id === state.firstLiveMessageId) sessionStarted = true;
-      if (item.message.sender.id !== userCard.sender.id) return [];
-      return [
-        {
-          id: item.message.id,
-          content: item.message.content,
-          createdAt: item.message.createdAt,
-          moderationState: item.message.moderationState,
-          moderationActive: item.message.moderationActive,
-          session: sessionStarted,
-        },
-      ];
-    });
-  }, [state.firstLiveMessageId, state.items, userCard]);
-  const openUserCard = useCallback<MentionClickHandler>(
-    (username, x, y): void => {
-      const normalizedUsername = username.toLocaleLowerCase();
-      const input = document.querySelector<HTMLElement>('#chat-input-wrapper');
-      const bounds = input?.getBoundingClientRect();
-      const position = {
-        x: Number.isFinite(x) ? x : (bounds?.right ?? window.innerWidth - 12),
-        y: Number.isFinite(y) ? y : (bounds?.top ?? window.innerHeight - 80),
-      };
-      const loadedSender = chatters.get(normalizedUsername);
-      if (loadedSender) {
-        setUserCard({ sender: loadedSender, ...position });
-        return;
-      }
-
-      const controller = new AbortController();
-      void getChannelUser(state.channelSlug || route.channelSlug, username, controller.signal)
-        .then((sender) => setUserCard({ sender, ...position }))
-        .catch(() => undefined);
-    },
-    [chatters, route.channelSlug, state.channelSlug],
-  );
-  const openNativeUserCard = useCallback(
-    (username: string): void => openUserCard(username, Number.NaN, Number.NaN),
-    [openUserCard],
-  );
-  useNativeUserCommand(moderation.access.canModerate, openNativeUserCard);
+  const { userCard, setUserCard, userMessages, openUserCard } = useChatUserCard({
+    channelSlug: state.channelSlug || route.channelSlug,
+    items: state.items,
+    firstLiveMessageId: state.firstLiveMessageId,
+    chatters,
+    canModerate: moderation.access.canModerate,
+  });
 
   return (
     <SubscriberBadgeProvider badges={state.subscriberBadges}>
@@ -123,8 +79,9 @@ export function ChatApp({ route }: ChatAppProps): React.JSX.Element {
         <ChatScrollButton pendingCount={pendingCount} visible={paused} onResume={resume} />
       </div>
       <ReplyBar replayStartedAt={state.replaySource?.startedAt} emotes={settings.emotes} />
-      <ModLogger items={state.items} />
-      <CustomCommandMenu items={rollingItems} moderation={moderation} />
+      {chatModules.map(({ id, Component }) => (
+        <Component key={id} items={state.items} rollingItems={rollingItems} moderation={moderation} />
+      ))}
       {userCard && (
         <UserCard
           key={userCard.sender.id}

@@ -1,5 +1,5 @@
 import { Categorys } from '~/app/settings/settings';
-import { DefineModule } from '~/common/DefineModule';
+import { DefineModule } from '~/modules/moduleDefinition';
 import { mountSidebarFollowingSearch } from '~/modules/sidebar-following-tools/mountSidebarFollowingSearch';
 
 export const ModuleId = 'sidebar-following-tools';

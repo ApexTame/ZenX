@@ -2,15 +2,15 @@
   .zenx-user-card-identity {
     position: relative;
     display: grid;
-    min-height: 4.375rem;
+    min-height: 70px;
     flex: none;
-    grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
     grid-template-rows: auto auto;
     align-items: center;
-    column-gap: 0.5625rem;
-    row-gap: 0.125rem;
-    padding: 0.5625rem 0.625rem;
-    border-bottom: 0.0625rem solid var(--ZenX-border-subtle);
+    column-gap: 9px;
+    row-gap: 2px;
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--ZenX-border-subtle);
     background: var(--ZenX-background);
     cursor: move;
     touch-action: none;
@@ -24,14 +24,14 @@
     .zenx-user-card-avatar {
       position: relative;
       display: grid;
-      width: 2.75rem;
-      height: 2.75rem;
+      width: 44px;
+      height: 44px;
       place-items: center;
       overflow: visible;
-      border: 0.0625rem solid var(--ZenX-border);
+      border: 1px solid var(--ZenX-border);
       border-radius: 50%;
       background: var(--ZenX-background-shade-2);
-      font-size: 1.125rem;
+      font-size: 18px;
       font-weight: 750;
       grid-row: 1 / 3;
       align-self: start;
@@ -50,19 +50,19 @@
       }
 
       &.live {
-        border: 0.125rem solid var(--zenx-kick-accent-color, #53fc18);
+        border: 2px solid var(--zenx-kick-accent-color, #53fc18);
 
         .zenx-user-card-live {
           position: absolute;
           right: 50%;
-          bottom: -0.4375rem;
+          bottom: -7px;
           display: block;
-          padding: 0.0625rem 0.25rem;
+          padding: 1px 4px;
           background: var(--zenx-kick-accent-color, #53fc18);
           color: #080808;
-          font-size: 0.5rem;
+          font-size: 8px;
           font-weight: 800;
-          line-height: 0.75rem;
+          line-height: 12px;
           pointer-events: none;
           transform: translateX(50%);
         }
@@ -73,7 +73,7 @@
       display: flex;
       min-width: 0;
       align-items: center;
-      gap: 0.4375rem;
+      gap: 7px;
 
       > a {
         display: flex;
@@ -81,7 +81,7 @@
         max-width: 100%;
         align-items: center;
         overflow: hidden;
-        font-size: 0.875rem;
+        font-size: 14px;
         font-weight: 800;
         text-decoration: none;
         text-overflow: ellipsis;
@@ -90,7 +90,7 @@
 
       .zenx-user-card-badges {
         display: flex;
-        min-height: 0.8125rem;
+        min-height: 13px;
         align-items: center;
 
         &:empty {
@@ -101,17 +101,17 @@
           display: flex;
           flex-wrap: wrap;
           align-items: center;
-          gap: 0.1875rem;
+          gap: 3px;
 
           .zenx-chat-badge,
           .zenx-chat-badge-image {
-            width: 0.8125rem;
-            height: 0.8125rem;
+            width: 13px;
+            height: 13px;
           }
 
           .zenx-chat-badge {
             display: inline-flex;
-            flex: 0 0 0.8125rem;
+            flex: 0 0 13px;
             align-items: center;
             justify-content: center;
           }
@@ -127,10 +127,10 @@
             height: 100%;
             align-items: center;
             justify-content: center;
-            border-radius: 0.125rem;
+            border-radius: 2px;
             background: var(--ZenX-background-highlight);
             color: var(--ZenX-text-color-secondary);
-            font-size: 0.5rem;
+            font-size: 8px;
             font-weight: 700;
           }
         }

@@ -2,7 +2,7 @@ import DeleteIcon from '~/assets/Icons/ActionIcons/DeleteIcon';
 import SelectBox from '~/app/settings/components/Inputs/SelectBox';
 import type { SelectOption } from '~/app/settings/components/Inputs/SelectBox';
 import Toggle from '~/app/settings/components/Inputs/Toggle';
-import { supportsCrossChannelKeywordAction } from '~/common/moderation';
+import { supportsCrossChannelKeywordAction } from '~/modules/keyword-moderation/keywordModeration';
 import type {
   KeywordModerationRule,
   KeywordRuleAction,

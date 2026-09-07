@@ -26,16 +26,16 @@ The code should feel like it was written with maintainability in mind from the s
 - Use composables in `src/composables/` with the `use*` prefix.
 - if a Bug takes alot of trys to fix. and we ended up fixing it. remove the old dead code.
 - any fixes or feat update the Changelog.md with Fix: [bug fixes] or Added: [Feat], if like dependacys updates and changing package system no need to add that and if its a new day use the new date also dont do Dev a like change logs non dev users wont know.
-- only run the minimum number of tests necessary. and why? because some test are not necessary for some features thats be added.
+- Run only the checks relevant to the change; use `npm run check` for changes across the project.
 
 ## Development Workflow
 
 - Do not run `npm run dev` or `npm run build` inside agent sessions.
-- Run `npm eslint` and `npm eslint stc` to check for linting and type errors.
+- Run `npm run check` for TypeScript, ESLint, and Sass validation.
 - Run if theres eslint errors after running it run `npx eslint [direactor] --fix` to fix them.
-- Fix test and type errors until the project is green.
-- Add or update tests for changes you make.
-- When a request includes many features or fixes, implement and verify them one at a time; run tests and get approval before moving to the next item.
+- Fix check failures until the project is green.
+- Do not add test files or a test runner. Use static checks and verify changed behavior in the browser when available; report any unverified behavior.
+- When a request includes many features or fixes, implement and verify them one at a time; run checks and get approval before moving to the next item.
 
 ## Skill Selection Workflow
 
@@ -56,6 +56,10 @@ Before starting task work, tell the user in a concise commentary message which s
 - `frontend-design`: use when the prompt asks for a new or reshaped interface. Establish a product-specific visual direction before coding, make typography and layout intentional, keep motion purposeful, and review responsive behavior, focus states, and reduced-motion behavior.
 - `anti-ui-slop`: use when the prompt asks for UI design, redesign, polish, critique, or a pre-ship review. Start from ZenX's existing UI, components, tokens, and interaction language; load at most one relevant playbook; render and inspect the result when the environment supports it; and fix observable visual or interaction breakage.
 - `performance`: use when the prompt or changed slice concerns loading, rendering, runtime responsiveness, network, storage, or bundle size. Establish evidence before optimizing, label static findings as hypotheses, and report comparable before/after conditions. Preserve existing project budgets and do not treat generic budgets as automatic pass/fail criteria.
+
+### Explicit user-requested skills
+
+- `browser-skill`: use only when the user explicitly names this skill or clearly asks for automation of their real Chromium browser. Do not activate it merely because a prompt mentions a browser, page, or web work. Do not use it for installation, instructions, local static work, or ordinary browser testing that does not require the user's logged-in browser.
 
 The UIZZE package also installs `ui-design` and `ui-radar`; use them only when the prompt specifically needs their UI design or UI research workflows. Do not claim a skill, measurement, render inspection, or verification was completed unless its workflow was actually followed. Do not add dependencies, abstractions, markup, or styling solely to satisfy a skill example.
 

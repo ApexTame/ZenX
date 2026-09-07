@@ -40,4 +40,46 @@ export default defineConfig([
       '@typescript-eslint/no-non-null-assertion': 'off',
     },
   },
+  {
+    files: ['src/common/**/*.{ts,tsx}'],
+    ignores: ['src/common/chat/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '~/app/**',
+                '~/modules/**',
+                '~/composables/**',
+                '~/db/**',
+                '~/store/**',
+                '~/lib/**',
+                '../**',
+                'react',
+                'react-dom',
+                'react-dom/**',
+              ],
+              message: 'Common owns pure shared utilities and contracts. Keep implementation code with its owner.',
+            },
+          ],
+        },
+      ],
+      'no-restricted-globals': [
+        'error',
+        'window',
+        'document',
+        'navigator',
+        'chrome',
+        'browser',
+        'console',
+        'MutationObserver',
+        'ResizeObserver',
+        'setTimeout',
+        'setInterval',
+        'requestAnimationFrame',
+      ],
+    },
+  },
 ]);

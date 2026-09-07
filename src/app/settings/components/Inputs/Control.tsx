@@ -13,10 +13,11 @@ import SelectBox from '~/app/settings/components/Inputs/SelectBox';
 import Slider from '~/app/settings/components/Inputs/Slider';
 import TextInput from '~/app/settings/components/Inputs/TextInput';
 import Toggle from '~/app/settings/components/Inputs/Toggle';
-import { formatSliderValue } from '~/common/DefineModule';
-import type { ModuleDefinition, ModuleDisabledCondition } from '~/common/DefineModule';
-import type { ValueModuleDefinition } from '~/common/DefineModule';
-import { getModuleSetting, previewModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
+import { formatSliderValue } from '~/modules/moduleDefinition';
+import type { ModuleDefinition, ValueModuleDefinition } from '~/modules/moduleDefinition';
+
+import { previewModuleSetting, setModuleSetting } from '~/db/moduleSettings';
+import { useModuleSetting } from '~/composables/useModuleSetting';
 import type { StoredSettingValue } from '~/db/moduleSettings';
 import { UpdateDot } from '~/app/settings/components/UpdateDot';
 
@@ -31,98 +32,37 @@ interface ControlProps {
 }
 
 interface ModuleControlProps {
-  module: SettingsModule;
+  module: Exclude<SettingsModule, { control: 'EDITOR' }>;
   definitions: Record<string, ModuleDefinition>;
   notice: boolean;
 }
 
 interface EditorControlProps {
-  module: SettingsModule;
+  module: Extract<SettingsModule, { control: 'EDITOR' }>;
   notice: boolean;
   onOpen: (module: SettingsModule) => void;
 }
 
-function isValidValue(control: ValueModuleDefinition['control'], value: StoredSettingValue): boolean {
+function isValidValue(
+  control: ValueModuleDefinition['control'],
+  value: StoredSettingValue | undefined,
+): value is StoredSettingValue {
   if (control === 'TOGGLE') return typeof value === 'boolean';
   if (control === 'SLIDER') return typeof value === 'number';
   return typeof value === 'string';
 }
 
-function isDisabled(
-  condition: ModuleDisabledCondition,
-  definitions: Record<string, ModuleDefinition>,
-  value?: StoredSettingValue,
-): boolean {
-  return (value ?? definitions[condition.setting]?.defaultValue) === condition.equals;
-}
-
 function ModuleControl({ module, definitions, notice }: ModuleControlProps): React.JSX.Element {
-  if (module.control === 'EDITOR') throw new Error('Editor modules use EditorControl.');
-  const [value, setValue] = useState<StoredSettingValue>(module.defaultValue);
-  const [defaultValue, setDefaultValue] = useState<StoredSettingValue>(module.defaultValue);
-  const [disabled, setDisabled] = useState(() =>
-    module.disabledIf ? isDisabled(module.disabledIf, definitions) : false,
-  );
-
-  useEffect(() => {
-    let active = true;
-    let receivedUpdate = false;
-    const unsubscribe = subscribeModuleSetting(module.id, (storedValue) => {
-      receivedUpdate = true;
-      if (isValidValue(module.control, storedValue)) setValue(storedValue);
-    });
-
-    void getModuleSetting(module.id).then((storedValue) => {
-      if (active && !receivedUpdate && storedValue !== undefined && isValidValue(module.control, storedValue)) {
-        setValue(storedValue);
-      }
-    });
-
-    return (): void => {
-      active = false;
-      unsubscribe();
-    };
-  }, [module.control, module.defaultValue, module.id]);
-
-  useEffect(() => {
-    if (!module.defaultSetting) return;
-
-    const settingId = module.defaultSetting;
-    let active = true;
-    const applyDefault = (storedValue: StoredSettingValue): void => {
-      if (isValidValue(module.control, storedValue)) setDefaultValue(storedValue);
-    };
-    const unsubscribe = subscribeModuleSetting(settingId, applyDefault);
-    void getModuleSetting(settingId).then((storedValue) => {
-      if (active && storedValue !== undefined) applyDefault(storedValue);
-    });
-
-    return (): void => {
-      active = false;
-      unsubscribe();
-    };
-  }, [module.control, module.defaultSetting]);
-
-  useEffect(() => {
-    if (!module.disabledIf) return;
-
-    const condition = module.disabledIf;
-    let active = true;
-    void getModuleSetting(condition.setting).then((storedValue) => {
-      if (active) setDisabled(isDisabled(condition, definitions, storedValue));
-    });
-    const unsubscribe = subscribeModuleSetting(condition.setting, (storedValue) => {
-      setDisabled(isDisabled(condition, definitions, storedValue));
-    });
-
-    return (): void => {
-      active = false;
-      unsubscribe();
-    };
-  }, [definitions, module.disabledIf]);
+  const storedValue = useModuleSetting(module.id);
+  const storedDefault = useModuleSetting(module.defaultSetting);
+  const disabledSetting = useModuleSetting(module.disabledIf?.setting);
+  const value = isValidValue(module.control, storedValue) ? storedValue : module.defaultValue;
+  const defaultValue = isValidValue(module.control, storedDefault) ? storedDefault : module.defaultValue;
+  const disabled = module.disabledIf
+    ? (disabledSetting ?? definitions[module.disabledIf.setting]?.defaultValue) === module.disabledIf.equals
+    : false;
 
   const updateValue = (nextValue: StoredSettingValue): void => {
-    setValue(nextValue);
     void setModuleSetting(module.id, nextValue);
   };
 
@@ -202,36 +142,33 @@ function ModuleControl({ module, definitions, notice }: ModuleControlProps): Rea
 }
 
 function EditorControl({ module, notice, onOpen }: EditorControlProps): React.JSX.Element {
-  const editorModule = module.control === 'EDITOR' ? module : null;
   const [hasData, setHasData] = useState(false);
 
   useEffect(() => {
-    if (!editorModule) return;
     let active = true;
     const update = (): void => {
-      void editorModule.hasData().then((value) => {
+      void module.hasData().then((value) => {
         if (active) setHasData(value);
       });
     };
     update();
-    const unsubscribe = editorModule.subscribe(update);
+    const unsubscribe = module.subscribe(update);
     return (): void => {
       active = false;
       unsubscribe();
     };
-  }, [editorModule]);
+  }, [module]);
 
-  if (!editorModule) return <></>;
   return (
-    <div id={getModuleAnchorId(editorModule.id)} className="zenx-settings-option">
+    <div id={getModuleAnchorId(module.id)} className="zenx-settings-option">
       <div className="zenx-settings-option-label">
         <div className="zenx-settings-option-title">
-          <span className="zenx-settings-option-name">{editorModule.label}</span>
+          <span className="zenx-settings-option-name">{module.label}</span>
           {notice && <UpdateDot />}
         </div>
-        <span>{editorModule.description}</span>
+        <span>{module.description}</span>
       </div>
-      <button className="zenx-settings-editor-button" onClick={() => onOpen(editorModule)}>
+      <button className="zenx-settings-editor-button" onClick={() => onOpen(module)}>
         {hasData ? 'Edit' : 'Add'}
       </button>
     </div>

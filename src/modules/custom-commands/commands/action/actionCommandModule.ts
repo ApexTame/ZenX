@@ -1,5 +1,6 @@
+import { CustomCommandMenu } from '~/modules/custom-commands/CustomCommandMenu';
 import { Categorys } from '~/app/settings/settings';
-import { DefineModule } from '~/common/DefineModule';
+import { DefineModule } from '~/modules/moduleDefinition';
 import { setChatFeature } from '~/store/chatFeatures';
 
 export const ModuleId = 'action-command';
@@ -11,3 +12,5 @@ export const Module = DefineModule('TOGGLE', {
   defaultValue: false,
   effect: (enabled): void => setChatFeature('actionCommand', enabled),
 });
+
+export const Chat = CustomCommandMenu;

@@ -28,3 +28,8 @@ export interface KeywordRuleMatch {
   channelSlugs: string[];
   crossChannelAction: boolean;
 }
+
+export interface CrossChannelModerationResult {
+  channelSlug: string;
+  success: boolean;
+}

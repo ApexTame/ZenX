@@ -6,18 +6,18 @@
     font: inherit;
   }
 
-  button:not(.zenx-toggle, .zenx-color-picker-trigger, .zenx-color-picker-rail) {
-    min-height: 2rem;
+  button:not(.zenx-toggle, .zenx-color-picker-trigger) {
+    min-height: 32px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.375rem;
-    padding: 0 0.75rem;
+    gap: 6px;
+    padding: 0 12px;
     color: var(--ZenX-text-color-normal);
     background: var(--ZenX-input-background);
-    border: 0.0625rem solid var(--ZenX-input-border);
+    border: 1px solid var(--ZenX-input-border);
     border-radius: var(--ZenX-border-radius);
-    font-size: 0.75rem;
+    font-size: 12px;
     font-weight: 650;
     cursor: pointer;
     transition:
@@ -47,15 +47,15 @@
     }
 
     svg {
-      width: 0.9375rem;
-      height: 0.9375rem;
+      width: 15px;
+      height: 15px;
     }
   }
 
   .zenx-highlight-form {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: 12px;
     animation: zenx-highlight-content-in 160ms ease-out;
 
     label {
@@ -63,25 +63,25 @@
       display: flex;
       flex: 1;
       flex-direction: column;
-      gap: 0.3125rem;
+      gap: 5px;
 
       > span:first-child {
         color: var(--ZenX-text-color-normal);
-        font-size: 0.75rem;
+        font-size: 12px;
         font-weight: 700;
       }
 
       .zenx-highlight-description {
         color: var(--ZenX-text-color-muted);
-        font-size: 0.6875rem;
+        font-size: 11px;
       }
 
       input {
-        min-height: 2.25rem;
-        padding: 0 0.625rem;
+        min-height: 36px;
+        padding: 0 10px;
         color: var(--ZenX-text-color-normal);
         background: var(--ZenX-input-background);
-        border: 0.0625rem solid var(--ZenX-border);
+        border: 1px solid var(--ZenX-border);
         border-radius: var(--ZenX-border-radius);
         outline: 0;
 
@@ -95,48 +95,47 @@
   .zenx-highlight-user-field {
     display: flex;
     flex-direction: column;
-    gap: 0.625rem;
+    gap: 10px;
   }
 
   .zenx-highlight-user-add {
     display: flex;
     align-items: flex-end;
-    gap: 0.5rem;
+    gap: 8px;
   }
 
   .zenx-highlight-users {
-    min-height: 2.875rem;
+    min-height: 46px;
     display: flex;
     align-items: center;
     flex-flow: row wrap;
-    gap: 0.375rem;
+    gap: 6px;
     padding: 0;
     background: transparent;
     border: 0;
 
     .zenx-highlight-user {
       width: fit-content;
-      min-height: 2rem;
+      min-height: 32px;
       display: inline-flex;
       align-items: center;
-      gap: 0.4375rem;
-      padding: 0.125rem 0.1875rem 0.125rem 0.5625rem;
+      gap: 7px;
+      padding: 2px 3px 2px 9px;
       background: var(--ZenX-input-background);
-      border: 0.0625rem solid var(--ZenX-border-subtle);
+      border: 1px solid var(--ZenX-border-subtle);
       border-radius: var(--ZenX-border-radius);
-      font-size: 0.75rem;
+      font-size: 12px;
       font-weight: 650;
 
       .zenx-highlight-user-actions {
         display: flex;
         align-items: center;
-        gap: 0.125rem;
+        gap: 2px;
       }
 
-      .zenx-highlight-user-delete,
-      .zenx-highlight-color-reset {
-        width: 1.5rem;
-        min-height: 1.5rem;
+      .zenx-highlight-user-delete {
+        width: 24px;
+        min-height: 24px;
         padding: 0;
         color: var(--ZenX-text-color-muted);
         background: transparent;
@@ -151,41 +150,23 @@
     }
 
     .zenx-highlight-empty {
-      padding: 0.5rem 0.25rem;
+      padding: 8px 4px;
       color: var(--ZenX-text-color-muted);
-      font-size: 0.6875rem;
-    }
-  }
-
-  .zenx-highlight-color-control {
-    display: flex;
-    align-items: center;
-    gap: 0.3125rem;
-
-    .zenx-highlight-color-reset {
-      width: 1.875rem;
-      min-height: 1.875rem;
-      padding: 0;
-      color: var(--ZenX-text-color-muted);
-
-      &:hover,
-      &:focus-visible {
-        color: var(--ZenX-primary);
-      }
+      font-size: 11px;
     }
   }
 
   .zenx-highlight-actions {
     display: flex;
     justify-content: center;
-    gap: 0.5rem;
+    gap: 8px;
   }
 }
 
 @keyframes zenx-highlight-content-in {
   from {
     opacity: 0;
-    transform: translateY(0.25rem);
+    transform: translateY(4px);
   }
 
   to {
@@ -194,7 +175,7 @@
   }
 }
 
-@media (max-width: 42.5rem) {
+@media (max-width: 680px) {
   .zenx-highlight-editor .zenx-highlight-user-add {
     align-items: stretch;
     flex-direction: column;

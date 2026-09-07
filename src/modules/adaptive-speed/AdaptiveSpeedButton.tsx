@@ -2,9 +2,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { createPortal } from 'react-dom';
 import AdaptiveSpeedIcon from '~/assets/Icons/ModuleIcons/AdaptiveSpeedIcon';
 import { Tooltip } from '~/app/settings/components/Tooltip';
-import { adaptiveSpeedModes, formatAdaptiveSpeed } from '~/common/adaptiveSpeed';
-import type { AdaptiveSpeedMode } from '~/common/adaptiveSpeed';
-import { adaptiveSpeed, updateAdaptiveSpeedMode } from '~/modules/adaptive-speed/adaptiveSpeed';
+import {
+  adaptiveSpeed,
+  adaptiveSpeedModes,
+  formatAdaptiveSpeed,
+  updateAdaptiveSpeedMode,
+} from '~/modules/adaptive-speed/adaptiveSpeed';
+import type { AdaptiveSpeedMode } from '~/modules/adaptive-speed/adaptiveSpeed';
 import '~/assets/Scss/modules/adaptive-speed.scss';
 
 interface MenuPosition {

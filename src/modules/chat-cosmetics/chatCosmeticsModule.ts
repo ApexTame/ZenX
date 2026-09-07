@@ -1,6 +1,6 @@
 import { Categorys } from '~/app/settings/settings';
-import { DefineModule } from '~/common/DefineModule';
-import type { ModuleDefinition } from '~/common/DefineModule';
+import { DefineModule } from '~/modules/moduleDefinition';
+import type { ModuleDefinition } from '~/modules/moduleDefinition';
 import { setChatFeature } from '~/store/chatFeatures';
 
 export const Modules: Record<string, ModuleDefinition> = {

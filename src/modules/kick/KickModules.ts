@@ -1,7 +1,6 @@
 import { Categorys } from '~/app/settings/settings';
-import { DefineModule } from '~/common/DefineModule';
-import type { ModuleDefinition } from '~/common/DefineModule';
-import { normalizeChatFontSize } from '~/common/chatFontSize';
+import { DefineModule } from '~/modules/moduleDefinition';
+import type { ModuleDefinition } from '~/modules/moduleDefinition';
 import { mountTypedEmotes } from '~/modules/emote-button/typedEmotes';
 import { setChatFeature } from '~/store/chatFeatures';
 import { removeRootAppearanceVariable, setRootAppearanceVariable, toggleRootAppearance } from '~/store/rootAppearance';
@@ -12,7 +11,29 @@ import {
   setChatMessageDelay,
 } from '~/store/chatPerformance';
 
+const FontSizePattern = /^(?:\d+(?:\.\d+)?|\.\d+)$/u;
+
+export function normalizeChatFontSize(value: string): string | null {
+  const normalized = value.trim().toLowerCase();
+  if (!normalized || !FontSizePattern.test(normalized)) return null;
+  return `${normalized}px`;
+}
+
 export const Modules: Record<string, ModuleDefinition> = {
+  'message-style': DefineModule('SELECT', {
+    category: [Categorys.Chat, 'Appearance'],
+    label: 'Message Style',
+    description: 'Choose how chat message spacing and backgrounds look.',
+    defaultValue: 'zenx',
+    options: [
+      { label: 'ZenX', value: 'zenx' },
+      { label: 'Kick Native', value: 'kick-native' },
+    ],
+    effect: (style): (() => void) => {
+      toggleRootAppearance('zenx-native-messages', style === 'kick-native');
+      return (): void => toggleRootAppearance('zenx-native-messages', false);
+    },
+  }),
   'alternate-backgrounds': DefineModule('TOGGLE', {
     category: [Categorys.Chat, 'Appearance'],
     label: 'Alternate Backgrounds',

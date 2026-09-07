@@ -48,6 +48,7 @@ function findPlayerVideo(pageDocument: Document): HTMLVideoElement | null {
 }
 
 class AudioCompressor {
+  private activationVersion = 0;
   private context: AudioContext | null = null;
   private compressor: DynamicsCompressorNode | null = null;
   private gain: GainNode | null = null;
@@ -122,6 +123,7 @@ class AudioCompressor {
   };
 
   private async activate(): Promise<void> {
+    const version = this.activationVersion;
     const video = this.targetVideo ?? findPlayerVideo(document);
     if (!video) throw new Error('Kick player video was not found.');
 
@@ -133,6 +135,7 @@ class AudioCompressor {
     this.gain ??= this.context.createGain();
     applyCompressorConfiguration(this.compressor, this.gain, this.configuration);
     await this.context.resume();
+    if (version !== this.activationVersion || !video.isConnected) return;
     this.routeTo(video);
     this.publish({ active: true });
   }
@@ -173,6 +176,7 @@ class AudioCompressor {
   }
 
   private deactivate(): void {
+    this.activationVersion += 1;
     this.routeDirectly();
     this.publish({ active: false });
   }

@@ -4,7 +4,7 @@
     flex-direction: column;
     align-items: flex-start;
     grid-column: 2 / 4;
-    gap: 0.125rem;
+    gap: 2px;
     padding: 0;
     background: transparent;
 
@@ -14,16 +14,16 @@
 
     > span {
       display: flex;
-      min-height: 1rem;
+      min-height: 16px;
       align-items: center;
-      gap: 0.3125rem;
+      gap: 5px;
       color: var(--ZenX-text-color-normal);
-      font-size: 0.6875rem;
+      font-size: 11px;
       white-space: nowrap;
 
       svg {
-        width: 0.875rem;
-        height: 0.875rem;
+        width: 14px;
+        height: 14px;
         flex: none;
         color: var(--ZenX-text-color-normal);
       }

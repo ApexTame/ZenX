@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { getKickRoute } from '~/common/playback';
+import { getKickRoute } from '~/common/kickRoute';
 import { asRecord } from '~/common/objects';
 import { ViewerCount } from '~/modules/show-hidden-viewer-count/ViewerCount';
 
@@ -101,7 +101,8 @@ export function showHiddenViewerCount(): () => void {
         title: element.getAttribute('title'),
       });
     }
-    element.textContent = formatSidebarViewerCount(count);
+    const text = formatSidebarViewerCount(count);
+    if (element.textContent !== text) element.textContent = text;
     element.title = String(count);
   };
 
@@ -174,7 +175,8 @@ export function showHiddenViewerCount(): () => void {
         thumbnail.append(element);
         thumbnailCounts.add(element);
       }
-      element.textContent = formatThumbnailViewerCount(count);
+      const text = formatThumbnailViewerCount(count);
+      if (element.textContent !== text) element.textContent = text;
       element.title = Intl.NumberFormat().format(count);
     }
   };

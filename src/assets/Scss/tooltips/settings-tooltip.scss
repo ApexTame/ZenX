@@ -2,14 +2,14 @@
   --zenx-tooltip-surface: var(--ZenX-background-shade-2);
 
   .zenx-tooltip-content {
-    width: 17rem;
-    padding: 0.625rem 0.75rem;
+    width: 272px;
+    padding: 10px 12px;
     color: var(--ZenX-text-color-secondary);
     background: var(--zenx-tooltip-surface);
-    border: 0.0625rem solid var(--ZenX-border);
+    border: 1px solid var(--ZenX-border);
     border-radius: var(--ZenX-border-radius-medium);
-    box-shadow: 0 0.25rem 0.75rem rgb(0 0 0 / 50%);
-    font: 550 0.8125rem/1.4 var(--ZenX-font-family);
+    box-shadow: 0 4px 12px rgb(0 0 0 / 50%);
+    font: 550 13px/1.4 var(--ZenX-font-family);
     white-space: normal;
   }
 }

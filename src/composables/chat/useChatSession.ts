@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getDeletedMessageUpdate } from '~/common/autoModeration';
+import { getDeletedMessageUpdate } from '~/common/chat/moderation';
 import {
   appendChatEvent,
   appendChatMessage,
@@ -10,20 +10,21 @@ import {
   setMessageDeletion,
   setMessageModeration,
   setUserModeration,
-} from '~/common/chatFeed';
-import { findKeywordRuleMatch } from '~/common/moderation';
+} from '~/common/chat/chatFeed';
+import { findKeywordRuleMatch, applyKeywordRuleAction } from '~/modules/keyword-moderation/keywordModeration';
 import { clearModeratedUser, hideModeratedMessage, hideModeratedUser } from '~/db/moderation';
-import { getChannel, getSubscriberBadges } from '~/lib/channel';
-import { getChatHistory, parseLiveChatMessage } from '~/lib/chat';
-import { isChatCleared, isMessageDeleted, parseChatEvent } from '~/lib/events';
-import { getClipReplaySource, getVodReplaySource } from '~/lib/playback';
-import { getActiveModerationHides } from '~/lib/moderationHides';
-import { connectChatEvents } from '~/lib/realtime';
-import { getCurrentUser } from '~/lib/user';
-import { applyKeywordRuleAction } from '~/modules/keyword-moderation/keywordModeration';
+import { getChannel, getSubscriberBadges } from '~/lib/Kick/getChannel';
+import { getChatHistory } from '~/lib/Kick/getChat';
+import { parseLiveChatMessage } from '~/common/chat/messages';
+import { isChatCleared, isMessageDeleted, parseChatEvent } from '~/common/chat/events';
+import { getClipReplaySource, getVodReplaySource } from '~/lib/Kick/getVideo';
+import { getActiveModerationHides } from '~/common/chat/moderationHides';
+import { connectChatEvents } from '~/lib/Kick/realtime';
+import { getCurrentUser } from '~/lib/Kick/getUser';
+
 import { getChatPerformanceSettings } from '~/store/chatPerformance';
 import { subscribeToEmoteUpdates } from '~/store/emotes';
-import type { SubscriberBadge } from '~/types/badges';
+import type { SubscriberBadge } from '~/types/channel';
 import type { ChatConnectionStatus, ChatMessage, ChatModerationState } from '~/types/chat';
 import type { ChatFeedItem, RealtimeEvent } from '~/types/events';
 import type { KeywordRuleMatch } from '~/types/moderation';
@@ -33,7 +34,7 @@ import { useModeration } from '~/composables/useModeration';
 import { useReplayChat } from '~/composables/useReplayChat';
 import { useChatSettings } from '~/composables/chat/useChatSettings';
 import type { ChatSettings } from '~/composables/chat/useChatSettings';
-import { log } from '~/common/logger';
+import { log } from '~/lib/logger';
 import { getChatFeature } from '~/store/chatFeatures';
 
 interface ChatSessionState {
@@ -241,13 +242,15 @@ export function useChatSession(route: KickRoute): ChatSession {
         if (!channelSlug) throw new Error('Could not resolve the Kick channel for this replay.');
 
         const channelPromise = getChannel(channelSlug, controller.signal);
-        const subscriberBadgesPromise = getSubscriberBadges(channelSlug, controller.signal);
-        const channel = await channelPromise;
-        const replaySourcePromise =
-          route.kind === 'vod'
-            ? getVodReplaySource(route.videoId, channel.id, channel.slug, controller.signal)
-            : Promise.resolve(clipSource);
-        const [replaySource, subscriberBadges] = await Promise.all([replaySourcePromise, subscriberBadgesPromise]);
+        const [channel, replaySource, subscriberBadges] = await Promise.all([
+          channelPromise,
+          channelPromise.then((channel) =>
+            route.kind === 'vod'
+              ? getVodReplaySource(route.videoId, channel.id, channel.slug, controller.signal)
+              : clipSource,
+          ),
+          getSubscriberBadges(channelSlug, controller.signal),
+        ]);
         if (controller.signal.aborted) return;
 
         let messages: ChatMessage[] = [];

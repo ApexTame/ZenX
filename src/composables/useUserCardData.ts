@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { mergeUserCardMessages } from '~/common/userCard';
-import { getUserCardProfile, getUserMessageHistory } from '~/lib/userCard';
-import type { UserCardMessage, UserCardProfile, UserCardRequest } from '~/types/userCard';
+import { mergeUserCardMessages } from '~/common/chat/userCardModel';
+import { getUserCardProfile, getUserMessageHistory } from '~/lib/Kick/getUser';
+import type { UserCardMessage, UserCardProfile, UserCardRequest } from '~/types/user';
 
 const emptyProfile: UserCardProfile = {
   profileImageUrl: null,
@@ -26,6 +26,13 @@ interface UserCardData {
   loadMore: () => void;
 }
 
+interface HistoryState {
+  messages: UserCardMessage[];
+  cursor: number | null;
+  status: 'loading' | 'ready' | 'loading-more';
+  version: number;
+}
+
 export function useUserCardData(
   request: UserCardRequest,
   channelSlug: string,
@@ -33,13 +40,13 @@ export function useUserCardData(
   canViewHistory: boolean,
   sessionMessages: UserCardMessage[],
 ): UserCardData {
-  const [profile, setProfile] = useState<UserCardProfile>(emptyProfile);
-  const [history, setHistory] = useState<UserCardMessage[]>([]);
-  const [cursor, setCursor] = useState<number | null>(null);
-  const [profileLoading, setProfileLoading] = useState(true);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [historyVersion, setHistoryVersion] = useState(0);
+  const [profile, setProfile] = useState({ value: emptyProfile, loading: true });
+  const [history, setHistory] = useState<HistoryState>({
+    messages: [],
+    cursor: null,
+    status: 'loading',
+    version: 0,
+  });
   const controller = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -50,11 +57,10 @@ export function useUserCardData(
     async function loadProfile(): Promise<void> {
       try {
         const nextProfile = await getUserCardProfile(channelSlug, request.sender, nextController.signal);
-        if (!nextController.signal.aborted) setProfile(nextProfile);
+        if (!nextController.signal.aborted) setProfile({ value: nextProfile, loading: false });
       } catch {
         // The deterministic Kick avatar remains available when profile lookup fails.
-      } finally {
-        if (!nextController.signal.aborted) setProfileLoading(false);
+        if (!nextController.signal.aborted) setProfile((current) => ({ ...current, loading: false }));
       }
     }
 
@@ -65,12 +71,10 @@ export function useUserCardData(
             ? await getUserMessageHistory(channelId, request.sender.id, 0, nextController.signal)
             : { messages: [], cursor: null };
         if (nextController.signal.aborted) return;
-        setHistory(page.messages);
-        setCursor(page.cursor);
+        setHistory((current) => ({ ...current, messages: page.messages, cursor: page.cursor, status: 'ready' }));
       } catch {
         // Session messages remain available when history lookup fails.
-      } finally {
-        if (!nextController.signal.aborted) setLoading(false);
+        if (!nextController.signal.aborted) setHistory((current) => ({ ...current, status: 'ready' }));
       }
     }
 
@@ -80,33 +84,38 @@ export function useUserCardData(
   }, [canViewHistory, channelId, channelSlug, request.sender]);
 
   const loadMore = useCallback((): void => {
-    if (!channelId || cursor === null || loadingMore) return;
+    if (!channelId || history.cursor === null || history.status === 'loading-more') return;
     const nextController = controller.current;
     if (!nextController) return;
-    setLoadingMore(true);
-    void getUserMessageHistory(channelId, request.sender.id, cursor, nextController.signal)
+    setHistory((current) => ({ ...current, status: 'loading-more' }));
+    void getUserMessageHistory(channelId, request.sender.id, history.cursor, nextController.signal)
       .then((page) => {
         if (nextController.signal.aborted) return;
-        setHistory((current) => mergeUserCardMessages(page.messages, current));
-        setCursor(page.cursor);
-        setHistoryVersion((current) => current + 1);
+        setHistory((current) => ({
+          messages: mergeUserCardMessages(page.messages, current.messages),
+          cursor: page.cursor,
+          status: 'ready',
+          version: current.version + 1,
+        }));
       })
-      .catch(() => undefined)
-      .finally(() => {
-        if (!nextController.signal.aborted) setLoadingMore(false);
+      .catch(() => {
+        if (!nextController.signal.aborted) setHistory((current) => ({ ...current, status: 'ready' }));
       });
-  }, [channelId, cursor, loadingMore, request.sender.id]);
+  }, [channelId, history.cursor, history.status, request.sender.id]);
 
-  const messages = useMemo(() => mergeUserCardMessages(history, sessionMessages), [history, sessionMessages]);
+  const messages = useMemo(
+    () => mergeUserCardMessages(history.messages, sessionMessages),
+    [history.messages, sessionMessages],
+  );
 
   return {
-    profile,
+    profile: profile.value,
     messages,
-    profileLoading,
-    loading,
-    loadingMore,
-    historyVersion,
-    hasMore: cursor !== null,
+    profileLoading: profile.loading,
+    loading: history.status === 'loading',
+    loadingMore: history.status === 'loading-more',
+    historyVersion: history.version,
+    hasMore: history.cursor !== null,
     loadMore,
   };
 }

@@ -1,5 +1,5 @@
 import { Categorys } from '~/app/settings/settings';
-import { DefineModule } from '~/common/DefineModule';
+import { DefineModule } from '~/modules/moduleDefinition';
 import { mountFavoriteQuickEmotes } from '~/modules/favorite-quick-emotes/mountFavoriteQuickEmotes';
 
 export const ModuleId = 'favorite-quick-emotes';

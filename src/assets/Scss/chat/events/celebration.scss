@@ -2,20 +2,20 @@ zenx-container {
   .zenx-celebration-message-container {
     width: 100%;
     max-width: 100%;
-    margin-bottom: 0.3125rem;
-    padding: 0.5rem 0.75rem;
-    border-left: 0.3125rem solid var(--ZenX-kick);
+    margin-bottom: 5px;
+    padding: 8px 12px;
+    border-left: 5px solid var(--ZenX-kick);
     background: var(--ZenX-background-shade-1);
 
     .celebration-part {
       display: grid;
-      grid-template-columns: 1.25rem minmax(0, 1fr);
-      column-gap: 0.5rem;
+      grid-template-columns: 20px minmax(0, 1fr);
+      column-gap: 8px;
     }
 
     .celebration-icon {
       grid-row: 1 / span 2;
-      margin-top: 0.125rem;
+      margin-top: 2px;
       color: var(--ZenX-text-color-normal);
       fill: var(--ZenX-kick);
 
@@ -28,37 +28,37 @@ zenx-container {
       display: flex;
       min-width: 0;
       flex-direction: column;
-      gap: 0.125rem;
+      gap: 2px;
     }
 
     .celebration-username {
       color: var(--ZenX-kick);
-      font-size: 0.75rem;
+      font-size: 12px;
       font-weight: 700;
       line-height: 1.2;
     }
 
     .celebration-message {
       color: var(--ZenX-text-color-normal);
-      font-size: 0.75rem;
+      font-size: 12px;
       line-height: 1.35;
     }
 
     .message-part {
       display: block;
-      margin-top: 0.25rem;
-      margin-left: 1.75rem;
-      font-size: 0.75rem;
+      margin-top: 4px;
+      margin-left: 28px;
+      font-size: 12px;
       line-height: 1.35;
 
       .zenx-chat-user-badge-list {
         margin-top: 0;
-        margin-right: 0.25rem;
+        margin-right: 4px;
       }
 
       .sub-username {
         display: inline;
-        margin-right: 0.25rem;
+        margin-right: 4px;
         font-weight: 700;
         white-space: nowrap;
       }

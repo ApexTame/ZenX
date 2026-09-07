@@ -1,5 +1,5 @@
 import { Categorys } from '~/app/settings/settings';
-import { DefineModule } from '~/common/DefineModule';
+import { DefineModule } from '~/modules/moduleDefinition';
 import { HighlightUsersEditor } from '~/modules/highlight-users/HighlightUsersEditor';
 import { hasHighlightUsersSettings, subscribeHighlightUsersSettings } from '~/modules/highlight-users/highlightUsers';
 

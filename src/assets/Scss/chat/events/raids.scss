@@ -2,26 +2,24 @@ zenx-container {
   .zenx-raid-message-container {
     width: auto;
     max-width: 100%;
-    box-sizing: border-box;
-    padding: 0.3125rem;
-    margin-bottom: 0.3125rem;
-    border-left: 0.1875rem solid var(--ZenX-kick);
+    padding: 5px;
+    margin-bottom: 5px;
+    border-left: 3px solid var(--ZenX-kick);
     background: var(--ZenX-background-shade-1);
 
     .raid-part {
-      margin-left: 0.625rem;
+      margin-left: 10px;
 
       .raid-username {
         color: var(--ZenX-text-color-normal);
-        font-size: 0.75rem;
+        font-size: 12px;
         font-weight: 700;
         line-height: 1.2;
       }
 
       .raid-text {
         color: var(--ZenX-text-color-normal);
-        font-family: var(--ZenX-font-family);
-        font-size: 0.75rem;
+        font-size: 12px;
         line-height: 1.35;
       }
 

@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
-import { formatVodDownloadTime } from '~/common/vodDownload';
+import { formatMediaDownloadTime } from '~/lib/mediaDownload';
 
 interface VodDurationSliderProps {
   duration: number;
@@ -88,8 +88,8 @@ export default function VodDurationSlider({
         />
         <button
           className="start"
-          aria-label={`Download starts at ${formatVodDownloadTime(start)}`}
-          title={formatVodDownloadTime(start)}
+          aria-label={`Download starts at ${formatMediaDownloadTime(start)}`}
+          title={formatMediaDownloadTime(start)}
           disabled={disabled}
           style={{ left: `${startPercent}%` }}
           onKeyDown={(event) => handleKeyDown('start', event)}
@@ -98,8 +98,8 @@ export default function VodDurationSlider({
         />
         <button
           className="end"
-          aria-label={`Download ends at ${formatVodDownloadTime(end)}`}
-          title={formatVodDownloadTime(end)}
+          aria-label={`Download ends at ${formatMediaDownloadTime(end)}`}
+          title={formatMediaDownloadTime(end)}
           disabled={disabled}
           style={{ left: `${endPercent}%` }}
           onKeyDown={(event) => handleKeyDown('end', event)}
@@ -108,9 +108,9 @@ export default function VodDurationSlider({
         />
       </div>
       <div className="zenx-vod-duration-times">
-        <span>{formatVodDownloadTime(start)}</span>
-        <span>{formatVodDownloadTime(end - start)} selected</span>
-        <span>{formatVodDownloadTime(end)}</span>
+        <span>{formatMediaDownloadTime(start)}</span>
+        <span>{formatMediaDownloadTime(end - start)} selected</span>
+        <span>{formatMediaDownloadTime(end)}</span>
       </div>
     </div>
   );

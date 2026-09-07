@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import ModerationLogsIcon from '~/assets/Icons/ChatIcons/ModerationLogsIcon';
 import type { ChatFeedItem } from '~/types/events';
 import { useChatFeature } from '~/composables/useChatFeature';
-import { getModerationLogCollections, type ModerationLogTab } from '~/common/moderation';
+import { getModerationLogCollections, type ModerationLogTab } from '~/modules/mod-logger/modLogEntries';
 import { Tooltip } from '~/app/settings/components/Tooltip';
 import { ModLogPanel } from '~/modules/mod-logger/ModLogPanel';
 import { getModLoggerButtonMount } from '~/modules/mod-logger/modLoggerDom';

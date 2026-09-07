@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { getChannel } from '~/lib/channel';
-import { getEmotesWithContext } from '~/lib/emotes';
-import { connectSeventvEmoteUpdates } from '~/lib/SeventvEvents';
+import { getChannel } from '~/lib/Kick/getChannel';
+import { getEmotesWithContext } from '~/lib/getEmotes';
+import { connectSeventvEmoteUpdates } from '~/lib/seventv/SeventvEvents';
 import {
   applyLoadedEmoteUpdate,
   getLoadedEmoteList,
@@ -11,7 +11,7 @@ import {
   subscribeToEmotes,
 } from '~/store/emotes';
 import type { ChatEmote, EmoteMap } from '~/types/emotes';
-import { log } from '~/common/logger';
+import { log } from '~/lib/logger';
 
 interface EmoteState {
   channelSlug: string;

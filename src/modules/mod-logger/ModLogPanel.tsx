@@ -1,6 +1,10 @@
 import ModerationLogsIcon from '~/assets/Icons/ChatIcons/ModerationLogsIcon';
 import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
-import type { ModerationLogCollections, ModerationLogEntry, ModerationLogTab } from '~/common/moderation';
+import type {
+  ModerationLogCollections,
+  ModerationLogEntry,
+  ModerationLogTab,
+} from '~/modules/mod-logger/modLogEntries';
 
 interface PanelPosition {
   bottom: number;

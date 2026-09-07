@@ -34,3 +34,13 @@ ZenX is built with React, TypeScript, SCSS, and a module-oriented architecture d
 - All: `npm run package:All`
 
 Package archives are written to `release/`.
+
+## Checking changes
+
+Run `npm run check` to check TypeScript, ESLint, and all SCSS files without building the extension. `npm run check:styles` compiles styles in memory and checks pixel lengths. There is no test runner or test-file suite.
+
+For behavior changes, verify the affected flow in the loaded extension: channel navigation and reconnects, sending/replying to chat, emote loading, Settings persistence, or VOD playback/downloads as applicable. Check the browser console and network responses. Static checks do not establish that these flows work; record which were actually checked.
+
+## Chat module UI
+
+A module definition file can export `Chat`, a React component accepting the relevant fields of `ChatModuleProps`. The existing module loader discovers it and renders it under the chat providers. `items` contains session history; `rollingItems` contains the configured history window; `moderation` provides the current moderation controller. Each module owns its enable/disable behavior, DOM portals, and effect cleanup. Adding one requires no imports or feature-specific markup in `ChatApp.tsx`.

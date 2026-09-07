@@ -1,4 +1,4 @@
-import { tokenizeChatMessage } from '~/common/chat';
+import { tokenizeChatMessage } from '~/common/chat/tokenizeChatMessage';
 import type { KickChatSender, MentionClickHandler } from '~/types/chat';
 import type { EmoteMap } from '~/types/emotes';
 import { EmoteToken } from '~/app/chat/Chat/tokens/EmoteToken';

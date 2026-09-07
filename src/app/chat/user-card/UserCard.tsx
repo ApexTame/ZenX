@@ -4,12 +4,12 @@ import type { ModerationController } from '~/composables/useModeration';
 import { useUserCardData } from '~/composables/useUserCardData';
 import type { EmoteMap } from '~/types/emotes';
 import type { KickChatSender, MentionClickHandler } from '~/types/chat';
-import type { UserCardMessage, UserCardRequest } from '~/types/userCard';
+import type { UserCardMessage, UserCardRequest } from '~/types/user';
 import { Draggable } from '~/app/settings/components/Draggable';
 import { UserCardHeader } from '~/app/chat/user-card/UserCardHeader';
 import { UserCardHistory } from '~/app/chat/user-card/UserCardHistory';
 import { UserCardModeration } from '~/app/chat/user-card/UserCardModeration';
-import { hasActiveUserModeration } from '~/common/userCard';
+import { hasActiveUserModeration } from '~/common/chat/userCardModel';
 
 interface UserCardProps {
   request: UserCardRequest;

@@ -3,7 +3,7 @@ import WifiOffIcon from '~/assets/Icons/ChatIcons/WifiOffIcon';
 import LoadingIcon from '~/assets/Icons/ControlIcons/LoadingIcon';
 import { useEffect, useState } from 'react';
 import { Tooltip } from '~/app/settings/components/Tooltip';
-import { getChatStatus } from '~/common/chatStatus';
+import { getChatStatus } from '~/common/chat/chatConnectionStatus';
 import type { ChatConnectionStatus } from '~/types/chat';
 
 interface ChatStatusProps {

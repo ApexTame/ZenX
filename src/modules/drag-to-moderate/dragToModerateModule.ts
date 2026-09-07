@@ -1,5 +1,5 @@
 import { Categorys } from '~/app/settings/settings';
-import { DefineModule } from '~/common/DefineModule';
+import { DefineModule } from '~/modules/moduleDefinition';
 import { setChatFeature } from '~/store/chatFeatures';
 
 export const ModuleId = 'drag-to-moderate';

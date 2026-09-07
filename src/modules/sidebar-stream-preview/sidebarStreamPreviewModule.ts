@@ -1,5 +1,5 @@
 import { Categorys } from '~/app/settings/settings';
-import { DefineModule } from '~/common/DefineModule';
+import { DefineModule } from '~/modules/moduleDefinition';
 import { mountSidebarStreamPreview } from '~/modules/sidebar-stream-preview/mountSidebarStreamPreview';
 import { SidebarPreviewAudioSettingId } from '~/modules/sidebar-stream-preview/sidebarStreamPreview';
 

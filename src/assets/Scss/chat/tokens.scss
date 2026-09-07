@@ -10,12 +10,15 @@
 
 :is(zenx-container, .zenx-user-card) {
   .zenx-chat-message-mention {
+    display: inline;
+    margin: 0;
     padding: 0;
     color: inherit;
     background: transparent;
     border: 0;
     font: inherit;
     font-weight: 700;
+    vertical-align: baseline;
 
     &.clickable {
       cursor: pointer;

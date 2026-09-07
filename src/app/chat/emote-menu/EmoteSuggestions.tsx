@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { captureEditorSelection, insertEditorEmote, prefixEditorQuery } from '~/modules/emote-button/emoteEditor';
-import { getMatchingEmotes, getQuickEmoteQuery, getSuggestionIndex } from '~/common/emotes';
+import { getMatchingEmotes, getQuickEmoteQuery, getSuggestionIndex } from '~/common/chat/emoteMenuModel';
 import { getQuickCommandQuery } from '~/modules/custom-commands/commandRegistry';
-import type { SuggestionArrow } from '~/common/emotes';
+import type { SuggestionArrow } from '~/common/chat/emoteMenuModel';
 import type { ChatEmote } from '~/types/emotes';
 
 interface EmoteSuggestionsProps {

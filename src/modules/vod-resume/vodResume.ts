@@ -1,11 +1,4 @@
-import { getKickRoute } from '~/common/playback';
-import {
-  formatVodResumeLabel,
-  getVodIdFromUrl,
-  getVodProgressPercent,
-  getVodResumeTime,
-  VodProgressMaxAge,
-} from '~/common/vodProgress';
+import { getKickRoute } from '~/common/kickRoute';
 import {
   deleteVodProgress,
   deleteVodProgressBefore,
@@ -14,6 +7,47 @@ import {
   saveVodProgress,
 } from '~/db/vodProgress';
 import type { VodProgressRecord } from '~/types/vod';
+
+export const VodProgressMaxAge = 28 * 24 * 60 * 60 * 1_000;
+
+export function getVodIdFromUrl(value: string, baseUrl = 'https://kick.com'): string | null {
+  try {
+    const url = new URL(value, baseUrl);
+    const route = getKickRoute(url.pathname, url.search, url.hostname);
+    return route.kind === 'vod' ? route.videoId : null;
+  } catch {
+    return null;
+  }
+}
+
+export function formatVodProgress(seconds: number): string {
+  const totalSeconds = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(totalSeconds / 3_600);
+  const minutes = Math.floor((totalSeconds % 3_600) / 60);
+  const remainingSeconds = totalSeconds % 60;
+  const time = [minutes, remainingSeconds].map((part) => String(part).padStart(2, '0')).join(':');
+  return hours ? `${String(hours).padStart(2, '0')}:${time}` : time;
+}
+
+export function formatVodResumeLabel(seconds: number): string {
+  return `Resume ${formatVodProgress(seconds)}`;
+}
+
+export function isVodProgressCurrent(progress: VodProgressRecord, now = Date.now()): boolean {
+  return now - progress.updatedAt <= VodProgressMaxAge;
+}
+
+export function getVodResumeTime(progress: VodProgressRecord, duration: number, now = Date.now()): number | null {
+  if (!isVodProgressCurrent(progress, now)) return null;
+  if (!Number.isFinite(duration) || duration <= 0) return null;
+  if (!Number.isFinite(progress.seconds) || progress.seconds < 5 || progress.seconds >= duration - 10) return null;
+  return Math.min(progress.seconds, duration);
+}
+
+export function getVodProgressPercent(progress: VodProgressRecord): number {
+  if (!Number.isFinite(progress.duration) || progress.duration <= 0) return 0;
+  return Math.min(100, Math.max(0, (progress.seconds / progress.duration) * 100));
+}
 
 const saveInterval = 5_000;
 
@@ -47,7 +81,8 @@ function renderVodCard(pageDocument: Document, link: HTMLAnchorElement, progress
     time.className = 'zenx-vod-progress-time';
     thumbnail.append(time);
   }
-  time.textContent = formatVodResumeLabel(progress.seconds);
+  const label = formatVodResumeLabel(progress.seconds);
+  if (time.textContent !== label) time.textContent = label;
 
   let bar = link.querySelector<HTMLElement>('.zenx-vod-progress-bar');
   if (!bar) {
@@ -68,6 +103,7 @@ export function startVodResume(pageDocument: Document = document): () => void {
   let detachVideo: (() => void) | null = null;
   let animationFrame = 0;
   let request = 0;
+  let stopped = false;
 
   const renderCards = (): void => {
     for (const link of pageDocument.querySelectorAll<HTMLAnchorElement>('a[href*="/videos/"]')) {
@@ -79,7 +115,7 @@ export function startVodResume(pageDocument: Document = document): () => void {
   };
 
   const schedule = (): void => {
-    if (animationFrame) return;
+    if (stopped || animationFrame) return;
     animationFrame = pageWindow.requestAnimationFrame((): void => {
       animationFrame = 0;
       synchronize();
@@ -172,11 +208,16 @@ export function startVodResume(pageDocument: Document = document): () => void {
 
     const video = findVodVideo(pageDocument);
     if (video) attachVideo(route.videoId, video);
+    else {
+      detachVideo?.();
+      detachVideo = null;
+    }
   };
 
   const progressCutoff = Date.now() - VodProgressMaxAge;
   void Promise.all([getVodProgressEntries(progressCutoff), deleteVodProgressBefore(progressCutoff)]).then(
     ([entries]): void => {
+      if (stopped) return;
       entries.forEach((progress) => progressById.set(progress.videoId, progress));
       schedule();
     },
@@ -188,6 +229,7 @@ export function startVodResume(pageDocument: Document = document): () => void {
   pageWindow.addEventListener('popstate', schedule);
 
   return (): void => {
+    stopped = true;
     request += 1;
     observer.disconnect();
     pageWindow.removeEventListener('popstate', schedule);

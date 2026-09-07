@@ -4,7 +4,7 @@ import LoadingIcon from '~/assets/Icons/ControlIcons/LoadingIcon';
 import { Badge as ModeratorBadge } from '~/assets/Icons/Kick/Badges/ModeratorBadge';
 import { Badge as OgBadge } from '~/assets/Icons/Kick/Badges/OGBadge';
 import { Badge as VipBadge } from '~/assets/Icons/Kick/Badges/VipBadge';
-import type { UserCardRole, UserCardRoles } from '~/types/userCard';
+import type { UserCardRole, UserCardRoles } from '~/types/user';
 import { Tooltip } from '~/app/settings/components/Tooltip';
 
 interface UserCardActionsProps {

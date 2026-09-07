@@ -1,5 +1,5 @@
 import { Categorys } from '~/app/settings/settings';
-import { DefineModule } from '~/common/DefineModule';
+import { DefineModule } from '~/modules/moduleDefinition';
 import { applyZenXAccentColor, DefaultZenXAccentColor } from '~/modules/zenx-accent-color/zenxAccentColor';
 
 export const ModuleId = 'zenx-accent-color';

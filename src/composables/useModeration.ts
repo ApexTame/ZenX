@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { banUser, deleteMessage, getModerationAccess, pinMessage, timeoutUser, unbanUser } from '~/lib/moderation';
+import { banUser, deleteMessage, getModerationAccess, pinMessage, timeoutUser, unbanUser } from '~/lib/Kick/moderation';
 import { clearModeratedUser, hideModeratedMessage, hideModeratedUser } from '~/db/moderation';
 import type { ChatMessage, ChatModerationState } from '~/types/chat';
 

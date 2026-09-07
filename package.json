@@ -1,7 +1,7 @@
 {
-  "name": "overhaul",
+  "name": "ZenX",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.7.1",
   "type": "module",
   "scripts": {
     "dev": "vite build --watch --mode chrome-dev",
@@ -14,9 +14,10 @@
     "package:chrome": "tsx scripts/package.ts --chrome",
     "package:firefox": "tsx scripts/package.ts --firefox",
     "lint": "eslint .",
-    "test": "tsx --tsconfig tsconfig.app.json --test src/app/settings/settings.test.ts src/lib/chat.test.ts src/lib/realtime.test.ts src/store/settings.test.ts src/modules/auto-leave-raids/autoLeaveRaids.test.ts src/modules/quick-send-message/quickSendMessage.test.ts src/modules/quick-copy/quickCopy.test.ts src/modules/favorite-quick-emotes/favoriteQuickEmotes.test.ts src/modules/sidebar-stream-preview/sidebarStreamPreview.test.ts src/modules/sidebar-following-tools/sidebarFollowingSearch.test.ts src/modules/vod-chat-resize/vodChatResize.test.ts src/modules/vod-downloader/vodDownloader.test.ts manifest.test.ts package.test.ts",
     "typecheck": "tsc -b --pretty false",
-    "preview": "vite preview --mode chrome"
+    "preview": "vite preview --mode chrome",
+    "check:styles": "tsx scripts/checkStyles.ts",
+    "check": "npm run typecheck && npm run lint && npm run check:styles"
   },
   "dependencies": {
     "dexie": "^4.4.4",

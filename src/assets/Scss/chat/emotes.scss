@@ -25,31 +25,30 @@
     top: 50%;
     right: 0;
     left: 0;
-    height: 0.0625rem;
+    height: 1px;
     background: currentColor;
     content: '';
     pointer-events: none;
     transform: translateY(-50%);
   }
-
 }
 
 .zenx-emote-tooltip {
   display: flex;
-  min-width: 7.5rem;
+  min-width: 120px;
   flex-direction: column;
   align-items: center;
-  gap: 0.25rem;
+  gap: 4px;
   white-space: normal;
 
   .zenx-emote-tooltip-preview {
-    max-width: 6rem;
-    max-height: 6rem;
+    max-width: 96px;
+    max-height: 96px;
     object-fit: contain;
   }
 
   .zenx-emote-tooltip-name {
-    font-size: 0.8125rem;
+    font-size: 13px;
     font-weight: 700;
     overflow-wrap: anywhere;
   }

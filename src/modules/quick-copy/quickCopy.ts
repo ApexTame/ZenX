@@ -1,4 +1,4 @@
-import { getChatInput, setEditorText } from '~/common/editor';
+import { getChatInput, setEditorText } from '~/common/chat/chatEditor';
 import { insertEditorEmote } from '~/modules/emote-button/emoteEditor';
 import { toggleRootAppearance } from '~/store/rootAppearance';
 import type { ChatEmote } from '~/types/emotes';
@@ -79,9 +79,8 @@ function readMessageParts(target: Element): MessagePart[] {
   const body = target.closest<HTMLElement>(messageBodySelector);
   if (!body || target.closest('a, button, input, textarea, select')) return [];
 
-  const copy = body.cloneNode(true) as HTMLElement;
   const parts: MessagePart[] = [];
-  copy.childNodes.forEach((child) => collectMessageParts(child, parts));
+  body.childNodes.forEach((child) => collectMessageParts(child, parts));
   return parts;
 }
 
@@ -89,9 +88,8 @@ function readMessageText(target: Element): string {
   const body = target.closest<HTMLElement>(messageBodySelector);
   if (!body || target.closest('a, button, input, textarea, select')) return '';
 
-  const copy = body.cloneNode(true) as HTMLElement;
   const parts: MessagePart[] = [];
-  copy.childNodes.forEach((child) => collectTextParts(child, parts));
+  body.childNodes.forEach((child) => collectTextParts(child, parts));
   return getPartText(parts);
 }
 

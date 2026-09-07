@@ -138,7 +138,8 @@ export function startRememberStreamQuality(pageWindow: Window & typeof globalThi
   };
   storagePrototype.setItem = synchronizedSetItem;
 
-  const videoBindings = new Map<HTMLVideoElement, VideoQualityBinding>();
+  let currentVideo: HTMLVideoElement | null = null;
+  let currentBinding: VideoQualityBinding | null = null;
   let frame = 0;
   const bindVideo = (video: HTMLVideoElement): VideoQualityBinding => {
     let restoreTimer = 0;
@@ -189,12 +190,11 @@ export function startRememberStreamQuality(pageWindow: Window & typeof globalThi
   const synchronizePlayer = (): void => {
     frame = 0;
     const video = pageWindow.document.querySelector<HTMLVideoElement>('#video-player');
-    if (!video) return;
-    if (videoBindings.has(video)) return;
-
-    const binding = bindVideo(video);
-    videoBindings.set(video, binding);
-    binding.restart();
+    if (video === currentVideo) return;
+    currentBinding?.cleanup();
+    currentVideo = video;
+    currentBinding = video ? bindVideo(video) : null;
+    currentBinding?.restart();
   };
   const schedule = (): void => {
     if (frame) return;
@@ -208,8 +208,9 @@ export function startRememberStreamQuality(pageWindow: Window & typeof globalThi
   return (): void => {
     observer.disconnect();
     if (frame) pageWindow.cancelAnimationFrame(frame);
-    videoBindings.forEach((binding) => binding.cleanup());
-    videoBindings.clear();
+    currentBinding?.cleanup();
+    currentBinding = null;
+    currentVideo = null;
     if (storagePrototype.setItem === synchronizedSetItem) storagePrototype.setItem = nativeSetItem;
   };
 }

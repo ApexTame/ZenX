@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getFollowedChannels } from '~/lib/followedChannels';
+import { getFollowedChannels } from '~/lib/Kick/getChannel';
 import type { FollowedChannel } from '~/types/channel';
 
 interface FollowedChannelsState {

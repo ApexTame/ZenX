@@ -1,3 +1,28 @@
+# September 9, 2026
+
+- Improved: VOD chat loads faster and stays smoother when seeking.
+- Improved: Chat Ui Colors such as Hover messages, Rewards, Subscriptions, Raids etc. match the new Kick colors.
+- Improved: 7TV emote updates fill the chat width with square corners, like subscription notices.
+- Added: Ablity to Download Clips without Watermarks or Kick outro.
+- Added: Choose between ZenX and Kick Native chat message styles.
+- Fixed: Verification badges align correctly with chat usernames.
+- Fixed: Adaptive Speed Randomly Freezing for Streams.
+- Fixed: Chat input and emote suggestions use Kick's updated background color.
+- Fixed: Action buttons on the first chat message no longer extend above the chat.
+- Fixed: Collapsing a 7TV emote update no longer rotates the 7TV logo.
+- Fixed: Disabled VOD download buttons explain why downloading is unavailable in a tooltip.
+- Fixed: VOD downloads show a visible progress percentage while downloading.
+- Fixed: Chat no longer shows reply previews from ordinary-message metadata or references to the message itself.
+- Fixed: Repeated spaces, tabs, and embedded line breaks no longer create extra gaps in chat messages.
+- Fixed: User cards no longer reopen from an older lookup after closing them or selecting another user.
+- Fixed: Turning off Action Command fully removes its chat-input handling.
+- Fixed: Player controls and remembered stream quality recover cleanly when Kick replaces the player.
+- Fixed: Quick Send no longer restores an old draft after switching chats or disabling the feature.
+- Fixed: Cancelling or closing a VOD download stops its remaining work.
+- Fixed: Audio compression stays off when disabled while the audio player is starting.
+- Fixed: Editing a moderation rule preserves its channel, including in popout chat.
+- Fixed: Viewer counts and VOD progress labels no longer refresh repeatedly when their values have not changed.
+
 # September 5, 2026
 
 - Fixed: Chat stays available during long sessions and recovers automatically after disconnecting.

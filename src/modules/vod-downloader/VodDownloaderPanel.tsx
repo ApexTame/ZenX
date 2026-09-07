@@ -1,10 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import DownloadIcon from '~/assets/Icons/ModuleIcons/DownloadIcon';
-import type { VodDownloadFormat, VodVariant } from '~/common/vodDownload';
-import { estimateVodDownloadBytes, formatVodDownloadBytes, sanitizeVodFileName } from '~/common/vodDownload';
-import { downloadVod, loadVodVariants } from '~/lib/vodDownload';
-import type { VodPlayback } from '~/lib/vodPlayback';
+import { Tooltip } from '~/app/settings/components/Tooltip';
+import type { MediaDownloadFormat, MediaVariant } from '~/lib/mediaDownload';
+import {
+  estimateMediaDownloadBytes,
+  formatMediaDownloadBytes,
+  sanitizeMediaFileName,
+  downloadMedia,
+  loadMediaVariants,
+} from '~/lib/mediaDownload';
+
+import type { VodPlayback } from '~/store/vodPlayback';
 import VodDurationSlider from '~/modules/vod-downloader/VodDurationSlider';
 
 interface VodDownloaderPanelProps {
@@ -18,50 +25,58 @@ interface DownloadProgress {
   downloadedBytes: number;
 }
 
-type DownloadState = 'idle' | 'downloading' | 'complete' | 'error';
+interface DownloadState {
+  status: 'idle' | 'downloading' | 'error';
+  error: string;
+  progress: DownloadProgress;
+}
 
-function getVariantDetail(variant: VodVariant): string {
+function getVariantDetail(variant: MediaVariant): string {
   const frameRate = variant.frameRate ? `${Math.round(variant.frameRate)} FPS` : '';
   const resolution = variant.width && variant.height ? `${variant.width}×${variant.height}` : variant.label;
   return [resolution, frameRate].filter(Boolean).join(' · ');
 }
 
-function getExtension(format: VodDownloadFormat): string {
+function getExtension(format: MediaDownloadFormat): string {
   return format === 'mp4' ? '.mp4' : '.mp3';
 }
 
-function getDownloadFileName(value: string, format: VodDownloadFormat): string {
+function getDownloadFileName(value: string, format: MediaDownloadFormat): string {
   const baseName = value.replace(/\.(?:mp3|mp4|ts)$/iu, '');
-  return `${sanitizeVodFileName(baseName)}${getExtension(format)}`;
+  return `${sanitizeMediaFileName(baseName)}${getExtension(format)}`;
 }
 
 export default function VodDownloaderPanel({ playback, onClose }: VodDownloaderPanelProps): React.JSX.Element {
-  const [variants, setVariants] = useState<VodVariant[]>([]);
-  const [selectedVariantId, setSelectedVariantId] = useState('');
-  const [format, setFormat] = useState<VodDownloadFormat>('mp4');
-  const [fileName, setFileName] = useState(() => sanitizeVodFileName(`${playback.channelName} - ${playback.title}`));
-  const [start, setStart] = useState(0);
-  const [end, setEnd] = useState(playback.duration);
-  const [state, setState] = useState<DownloadState>('idle');
-  const [error, setError] = useState('');
-  const [progress, setProgress] = useState<DownloadProgress>({
-    completedSegments: 0,
-    totalSegments: 0,
-    downloadedBytes: 0,
+  const [qualities, setQualities] = useState<{ variants: MediaVariant[]; selectedId: string }>({
+    variants: [],
+    selectedId: '',
   });
+  const { variants, selectedId: selectedVariantId } = qualities;
+  const [format, setFormat] = useState<MediaDownloadFormat>('mp4');
+  const [fileName, setFileName] = useState(() => sanitizeMediaFileName(`${playback.channelName} - ${playback.title}`));
+  const [range, setRange] = useState({ start: 0, end: playback.duration });
+  const { start, end } = range;
+  const [download, setDownload] = useState<DownloadState>({
+    status: 'idle',
+    error: '',
+    progress: { completedSegments: 0, totalSegments: 0, downloadedBytes: 0 },
+  });
+  const { status: state, error, progress } = download;
   const downloadController = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    void loadVodVariants(playback.manifestUrl, controller.signal)
+    void loadMediaVariants(playback.manifestUrl, controller.signal)
       .then((items) => {
-        setVariants(items);
-        setSelectedVariantId(items[0]?.id ?? '');
+        if (!controller.signal.aborted) setQualities({ variants: items, selectedId: items[0]?.id ?? '' });
       })
       .catch((reason: unknown) => {
-        if (reason instanceof DOMException && reason.name === 'AbortError') return;
-        setError(reason instanceof Error ? reason.message : 'The VOD qualities could not be loaded.');
-        setState('error');
+        if (controller.signal.aborted) return;
+        setDownload((current) => ({
+          ...current,
+          status: 'error',
+          error: reason instanceof Error ? reason.message : 'The VOD qualities could not be loaded.',
+        }));
       });
     return (): void => controller.abort();
   }, [playback.manifestUrl]);
@@ -69,6 +84,7 @@ export default function VodDownloaderPanel({ playback, onClose }: VodDownloaderP
   useEffect(
     () => (): void => {
       downloadController.current?.abort();
+      downloadController.current = null;
     },
     [],
   );
@@ -77,39 +93,46 @@ export default function VodDownloaderPanel({ playback, onClose }: VodDownloaderP
   const validRange = start >= 0 && end > start && end <= playback.duration + 1;
   const selectedDuration = validRange ? end - start : 0;
   const estimatedSize = selectedVariant
-    ? formatVodDownloadBytes(estimateVodDownloadBytes(selectedVariant, selectedDuration, format))
+    ? formatMediaDownloadBytes(estimateMediaDownloadBytes(selectedVariant, selectedDuration, format))
     : '';
   const progressPercent = progress.totalSegments
     ? Math.round((progress.completedSegments / progress.totalSegments) * 100)
     : 0;
-  const downloadLabel = useMemo(() => {
-    if (state === 'downloading') return `Saving ${progressPercent}%`;
-    if (state === 'complete') return 'Saved';
-    if (!selectedVariant) return 'Loading qualities';
-    return format === 'mp3' ? 'Download MP3' : `Download ${selectedVariant.label}`;
-  }, [format, progressPercent, selectedVariant, state]);
+  const disabledReason = !selectedVariant
+    ? error || 'Waiting for the VOD download source to load.'
+    : !validRange
+      ? 'Choose a valid time range within this VOD.'
+      : !fileName.trim()
+        ? 'Enter a file name before downloading.'
+        : '';
+  const downloadLabel = !selectedVariant
+    ? 'Loading qualities'
+    : format === 'mp3'
+      ? 'Download MP3'
+      : `Download ${selectedVariant.label}`;
 
-  const useCurrentTime = (): void => {
+  const selectCurrentTime = (): void => {
     const video = document.querySelector<HTMLVideoElement>('#video-player');
-    setStart(Math.min(Math.floor(video?.currentTime ?? 0), Math.max(0, end - 1)));
+    setRange({ start: Math.min(Math.floor(video?.currentTime ?? 0), Math.max(0, end - 1)), end });
   };
 
-  const useFullVod = (): void => {
-    setStart(0);
-    setEnd(playback.duration);
+  const selectFullVod = (): void => {
+    setRange({ start: 0, end: playback.duration });
   };
 
   const startDownload = async (): Promise<void> => {
-    if (!selectedVariant || !validRange || state === 'downloading') return;
+    if (!selectedVariant || disabledReason || downloadController.current) return;
 
     const controller = new AbortController();
     downloadController.current = controller;
-    setState('downloading');
-    setError('');
-    setProgress({ completedSegments: 0, totalSegments: 0, downloadedBytes: 0 });
+    setDownload({
+      status: 'downloading',
+      error: '',
+      progress: { completedSegments: 0, totalSegments: 0, downloadedBytes: 0 },
+    });
 
     try {
-      await downloadVod({
+      await downloadMedia({
         variant: selectedVariant,
         format,
         fileName: getDownloadFileName(fileName, format),
@@ -117,18 +140,25 @@ export default function VodDownloaderPanel({ playback, onClose }: VodDownloaderP
         end,
         pageDocument: document,
         signal: controller.signal,
-        onProgress: setProgress,
+        onProgress: (nextProgress): void => {
+          if (downloadController.current === controller)
+            setDownload((current) => ({ ...current, progress: nextProgress }));
+        },
       });
-      setState('complete');
+      if (downloadController.current === controller) setDownload((current) => ({ ...current, status: 'idle' }));
     } catch (reason: unknown) {
+      if (downloadController.current !== controller) return;
       if (reason instanceof DOMException && reason.name === 'AbortError') {
-        setState('idle');
+        setDownload((current) => ({ ...current, status: 'idle' }));
         return;
       }
-      setError(reason instanceof Error ? reason.message : 'The VOD could not be downloaded.');
-      setState('error');
+      setDownload((current) => ({
+        ...current,
+        status: 'error',
+        error: reason instanceof Error ? reason.message : 'The VOD could not be downloaded.',
+      }));
     } finally {
-      downloadController.current = null;
+      if (downloadController.current === controller) downloadController.current = null;
     }
   };
 
@@ -165,7 +195,7 @@ export default function VodDownloaderPanel({ playback, onClose }: VodDownloaderP
                 className={variant.id === selectedVariantId ? 'selected' : ''}
                 aria-pressed={variant.id === selectedVariantId}
                 disabled={state === 'downloading'}
-                onClick={() => setSelectedVariantId(variant.id)}
+                onClick={() => setQualities({ variants, selectedId: variant.id })}
               >
                 <span>{variant.label}</span>
                 <small>{getVariantDetail(variant)}</small>
@@ -181,7 +211,7 @@ export default function VodDownloaderPanel({ playback, onClose }: VodDownloaderP
         <div className="zenx-vod-downloader-group">
           <span>Format</span>
           <div className="zenx-vod-downloader-formats">
-            {(['mp4', 'mp3'] as VodDownloadFormat[]).map((item) => (
+            {(['mp4', 'mp3'] as MediaDownloadFormat[]).map((item) => (
               <button
                 key={item}
                 className={item === format ? 'selected' : ''}
@@ -198,10 +228,10 @@ export default function VodDownloaderPanel({ playback, onClose }: VodDownloaderP
         <div className="zenx-vod-downloader-group">
           <span>Duration preset</span>
           <div className="zenx-vod-downloader-presets">
-            <button disabled={state === 'downloading'} onClick={useFullVod}>
+            <button disabled={state === 'downloading'} onClick={selectFullVod}>
               Full VOD
             </button>
-            <button disabled={state === 'downloading'} onClick={useCurrentTime}>
+            <button disabled={state === 'downloading'} onClick={selectCurrentTime}>
               From current time
             </button>
           </div>
@@ -216,8 +246,7 @@ export default function VodDownloaderPanel({ playback, onClose }: VodDownloaderP
           end={end}
           disabled={state === 'downloading'}
           onChange={(nextStart, nextEnd) => {
-            setStart(nextStart);
-            setEnd(nextEnd);
+            setRange({ start: nextStart, end: nextEnd });
           }}
         />
       </div>
@@ -231,9 +260,12 @@ export default function VodDownloaderPanel({ playback, onClose }: VodDownloaderP
       </div>
 
       {state === 'downloading' && (
-        <div className="zenx-vod-downloader-progress" aria-live="polite">
-          <span style={{ width: `${progressPercent}%` }} />
-        </div>
+        <>
+          <div aria-live="polite">Downloading… {progressPercent}%</div>
+          <div className="zenx-vod-downloader-progress">
+            <span style={{ width: `${progressPercent}%` }} />
+          </div>
+        </>
       )}
 
       <div className="zenx-vod-downloader-actions">
@@ -242,14 +274,14 @@ export default function VodDownloaderPanel({ playback, onClose }: VodDownloaderP
             Cancel download
           </button>
         ) : (
-          <button
-            className="download"
-            disabled={!selectedVariant || !validRange || !fileName.trim()}
-            onClick={() => void startDownload()}
-          >
-            <DownloadIcon />
-            {downloadLabel}
-          </button>
+          <Tooltip content={disabledReason || downloadLabel}>
+            <span tabIndex={disabledReason ? 0 : undefined} aria-label={disabledReason || undefined}>
+              <button className="download" disabled={Boolean(disabledReason)} onClick={() => void startDownload()}>
+                <DownloadIcon />
+                {downloadLabel}
+              </button>
+            </span>
+          </Tooltip>
         )}
       </div>
     </div>

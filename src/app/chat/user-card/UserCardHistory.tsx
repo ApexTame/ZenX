@@ -5,10 +5,10 @@ import {
   getAnchoredScrollTop,
   getUserCardDateKey,
   shouldPrefetchOlderMessages,
-} from '~/common/userCard';
+} from '~/common/chat/userCardModel';
 import type { KickChatSender, MentionClickHandler } from '~/types/chat';
 import type { EmoteMap } from '~/types/emotes';
-import type { UserCardMessage } from '~/types/userCard';
+import type { UserCardMessage } from '~/types/user';
 import { Badges } from '~/app/chat/badges/Badges';
 import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
 import { useSevenTvUsernameStyle } from '~/composables/useSeventvCosmetics';

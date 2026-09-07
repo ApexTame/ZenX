@@ -1,10 +1,12 @@
-import { getChatInput, readEditorText, setEditorText } from '~/common/editor';
+import { getChatInput, readEditorText, setEditorText } from '~/common/chat/chatEditor';
 import type { EditorState, KickEditor } from '~/types/editor';
 
 const sendButtonSelector = '#chat-input-wrapper #send-message-button, #send-message-button';
 
 interface QuickSendDraft {
   text: string;
+  input: HTMLElement;
+  route: string;
   editor?: KickEditor;
   state?: EditorState;
 }
@@ -22,6 +24,8 @@ function captureDraft(): QuickSendDraft | null {
   const editor = input.__lexicalEditor;
   return {
     text: readEditorText(input),
+    input,
+    route: window.location.href,
     editor,
     state: editor?.getEditorState?.() ?? editor?._editorState,
   };
@@ -29,9 +33,9 @@ function captureDraft(): QuickSendDraft | null {
 
 function restoreDraft(draft: QuickSendDraft): void {
   const input = getChatInput();
-  if (!input || readEditorText(input)) return;
+  if (!input || input !== draft.input || window.location.href !== draft.route || readEditorText(input)) return;
 
-  if (draft.editor && draft.state && draft.editor.setEditorState) {
+  if (draft.editor && draft.editor === input.__lexicalEditor && draft.state && draft.editor.setEditorState) {
     try {
       draft.editor.setEditorState(draft.state);
       draft.editor.focus();
@@ -45,16 +49,8 @@ function restoreDraft(draft: QuickSendDraft): void {
   input.focus();
 }
 
-function sendAndKeepText(draft: QuickSendDraft): void {
-  const button = document.querySelector<HTMLButtonElement>(sendButtonSelector);
-  if (!button || button.disabled || button.getAttribute('aria-disabled') === 'true') return;
-
-  button.click();
-  window.setTimeout(() => restoreDraft(draft), 0);
-  window.setTimeout(() => restoreDraft(draft), 50);
-}
-
 export function mountQuickSendMessage(): () => void {
+  const restoreTimers = new Set<number>();
   const handleKeydown = (event: KeyboardEvent): void => {
     if (!isQuickSendShortcut(event) || !(event.target instanceof Node)) return;
 
@@ -70,12 +66,23 @@ export function mountQuickSendMessage(): () => void {
     event.preventDefault();
     event.stopPropagation();
     event.stopImmediatePropagation();
-    sendAndKeepText(draft);
+    restoreTimers.forEach((timer) => window.clearTimeout(timer));
+    restoreTimers.clear();
+    button.click();
+    for (const delay of [0, 50]) {
+      const timer = window.setTimeout(() => {
+        restoreTimers.delete(timer);
+        restoreDraft(draft);
+      }, delay);
+      restoreTimers.add(timer);
+    }
   };
 
   window.addEventListener('keydown', handleKeydown, true);
 
   return (): void => {
     window.removeEventListener('keydown', handleKeydown, true);
+    restoreTimers.forEach((timer) => window.clearTimeout(timer));
+    restoreTimers.clear();
   };
 }

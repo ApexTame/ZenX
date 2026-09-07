@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client';
-import { getKickRoute } from '~/common/playback';
+import { getKickRoute } from '~/common/kickRoute';
 import { readModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import { VodChatResizeHandle } from '~/modules/vod-chat-resize/VodChatResizeHandle';
 import {

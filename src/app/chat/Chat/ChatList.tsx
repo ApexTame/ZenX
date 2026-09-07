@@ -2,7 +2,7 @@ import type { ModerationController } from '~/composables/useModeration';
 import type { KickChatSender, MentionClickHandler } from '~/types/chat';
 import type { ChatEvent, ChatFeedItem } from '~/types/events';
 import type { EmoteMap } from '~/types/emotes';
-import type { UserCardRequest } from '~/types/userCard';
+import type { UserCardRequest } from '~/types/user';
 import type { HighlightUsersSettings } from '~/types/highlight';
 import { CelebrationEvent } from '~/app/chat/events/Celebration';
 import { GiftedSubscriptions } from '~/app/chat/events/GiftedSubscriptions';
@@ -14,7 +14,7 @@ import { Subscription } from '~/app/chat/events/Subscription';
 import { SeventvEmoteUpdate } from '~/app/chat/events/SeventvEmoteUpdate';
 import { ChatMessage } from '~/app/chat/Chat/ChatMessage';
 import { useChatFeature } from '~/composables/useChatFeature';
-import { getVisibleChatFeed } from '~/common/chatFeed';
+import { getVisibleChatFeed } from '~/common/chat/chatFeed';
 
 interface ChatListProps {
   items: ChatFeedItem[];

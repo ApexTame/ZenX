@@ -1,15 +1,27 @@
+import type { ChatEmote, SeventvEmoteUpdate, EmoteMap } from '~/types/emotes';
 import { createEmoteMap } from '~/common/emotes';
-import { applySeventvEmoteUpdate } from '~/common/SeventvEmoteUpdates';
-import type { ChatEmote, EmoteMap, SeventvEmoteUpdate } from '~/types/emotes';
+
+export function applySeventvEmoteUpdate(emotes: ChatEmote[], update: SeventvEmoteUpdate): ChatEmote[] {
+  const withoutCurrent = emotes.filter(
+    (emote) => !(emote.provider === 'seventv' && emote.scope === 'channel' && emote.id === update.emote.id),
+  );
+  return update.action === 'added' ? [...withoutCurrent, update.emote] : withoutCurrent;
+}
 
 type EmoteListener = (emotes: EmoteMap) => void;
+
 type EmoteListListener = (emotes: ChatEmote[]) => void;
+
 type EmoteUpdateListener = (update: SeventvEmoteUpdate) => void;
 
 let currentEmotes: EmoteMap = new Map();
+
 let currentEmoteList: ChatEmote[] = [];
+
 const listeners = new Set<EmoteListener>();
+
 const listListeners = new Set<EmoteListListener>();
+
 const updateListeners = new Set<EmoteUpdateListener>();
 
 export function getLoadedEmotes(): EmoteMap {

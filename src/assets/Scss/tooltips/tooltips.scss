@@ -1,11 +1,11 @@
-@use "chat-tooltip";
-@use "kick-tooltip";
-@use "settings-tooltip";
+@use 'chat-tooltip';
+@use 'kick-tooltip';
+@use 'settings-tooltip';
 
 .zenx-tooltip {
   position: fixed;
   z-index: 2147483647;
-  max-width: calc(100vw - 1rem);
+  max-width: calc(100vw - 16px);
   pointer-events: none;
 
   .zenx-tooltip-content {
@@ -17,7 +17,7 @@
     white-space: nowrap;
 
     &::after {
-      content: "";
+      content: '';
       position: absolute;
       width: 0;
       height: 0;

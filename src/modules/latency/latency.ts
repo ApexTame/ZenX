@@ -1,4 +1,4 @@
-import { getKickRoute } from '~/common/playback';
+import { getKickRoute } from '~/common/kickRoute';
 
 export type LatencyPlacement = 'player' | 'chat';
 export type LatencyTone = 'good' | 'bad';

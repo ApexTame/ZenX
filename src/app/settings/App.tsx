@@ -10,7 +10,7 @@ import { SettingsSearchResults } from '~/app/settings/components/UI/SearchResult
 import { SettingsEditor } from '~/app/settings/components/UI/Editor';
 import { useCurrentUser } from '~/composables/useCurrentUser';
 import { useUpdateNotices } from '~/composables/useUpdateNotices';
-import type { ModuleDefinition } from '~/common/DefineModule';
+import type { ModuleDefinition } from '~/modules/moduleDefinition';
 import type { SettingsModule, SettingsSearchResult, SettingsSelection } from '~/app/settings/settings';
 import {
   Categorys,
@@ -26,6 +26,8 @@ interface SettingsAppProps {
   modules: Record<string, ModuleDefinition>;
 }
 
+type SettingsPanel = { kind: 'category' } | { kind: 'profile' } | { kind: 'editor'; module: SettingsModule };
+
 function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
   const categories = useMemo(() => createSettingsCategories(modules), [modules]);
   const { open, closeSettings } = useSettings();
@@ -33,8 +35,9 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
   const user = useCurrentUser();
   const { fixes: fixNotice, moduleIds: moduleNoticeIds, markSeen } = useUpdateNotices();
   const [selection, setSelection] = useState<SettingsSelection>(() => getDefaultSelection(categories));
-  const [profileOpen, setProfileOpen] = useState(false);
-  const [editorModule, setEditorModule] = useState<SettingsModule | null>(null);
+  const [panel, setPanel] = useState<SettingsPanel>({ kind: 'category' });
+  const profileOpen = panel.kind === 'profile';
+  const editorModule = panel.kind === 'editor' ? panel.module : null;
   const [searchQuery, setSearchQuery] = useState('');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const scrollingTo = useRef<SettingsSelection | null>(null);
@@ -129,32 +132,28 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
 
     const firstSubcategory = category.subcategories[0];
 
-    setProfileOpen(false);
-    setEditorModule(null);
+    setPanel({ kind: 'category' });
     setSearchQuery('');
     setSelection({ categoryId: category.id, subcategoryId: firstSubcategory?.id ?? null });
     scrollToSubcategory(category.id, firstSubcategory?.id ?? null);
   };
 
   const selectSubcategory = (categoryId: number, subcategoryId: string): void => {
-    setProfileOpen(false);
-    setEditorModule(null);
+    setPanel({ kind: 'category' });
     setSearchQuery('');
     setSelection({ categoryId, subcategoryId });
     scrollToSubcategory(categoryId, subcategoryId);
   };
 
   const selectProfile = (): void => {
-    setEditorModule(null);
+    setPanel({ kind: 'profile' });
     setSearchQuery('');
-    setProfileOpen(true);
   };
 
   const selectSearchResult = (result: SettingsSearchResult): void => {
     if (scrollReleaseTimer.current !== null) window.clearTimeout(scrollReleaseTimer.current);
     scrollingTo.current = { categoryId: result.categoryId, subcategoryId: result.subcategoryId };
-    setProfileOpen(false);
-    setEditorModule(null);
+    setPanel({ kind: 'category' });
     setSearchQuery('');
     setSelection({ categoryId: result.categoryId, subcategoryId: result.subcategoryId });
 
@@ -242,7 +241,7 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
                 {isSearching ? (
                   <SettingsSearchResults query={searchQuery} results={searchResults} onSelect={selectSearchResult} />
                 ) : editorModule ? (
-                  <SettingsEditor module={editorModule} onClose={() => setEditorModule(null)} />
+                  <SettingsEditor module={editorModule} onClose={() => setPanel({ kind: 'category' })} />
                 ) : (
                   <div className="zenx-settings-group">
                     <h2>{profileOpen ? 'Profile' : isHome ? 'Changelog' : contentCategoryName}</h2>
@@ -258,7 +257,7 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
                         definitions={modules}
                         moduleNoticeIds={moduleNoticeIds}
                         onVisibleSubcategoryChange={setVisibleSubcategory}
-                        onEditorOpen={setEditorModule}
+                        onEditorOpen={(module) => setPanel({ kind: 'editor', module })}
                       />
                     ) : (
                       <div className="zenx-settings-empty">No modules in this category yet.</div>

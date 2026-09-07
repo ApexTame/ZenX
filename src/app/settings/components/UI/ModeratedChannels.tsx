@@ -1,14 +1,14 @@
 import AddIcon from '~/assets/Icons/ControlIcons/AddIcon';
 import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import { useEffect, useState } from 'react';
-import { normalizeChannelSlug } from '~/common/channels';
+import { normalizeChannelSlug } from '~/lib/Kick/getChannel';
 import {
   deleteModeratedChannel,
   getModeratedChannels,
   saveModeratedChannel,
   subscribeModeratedChannels,
 } from '~/db/moderation';
-import { getModerationAccess } from '~/lib/moderation';
+import { getModerationAccess } from '~/lib/Kick/moderation';
 
 export function ModeratedChannels(): React.JSX.Element {
   const [channels, setChannels] = useState<string[]>([]);

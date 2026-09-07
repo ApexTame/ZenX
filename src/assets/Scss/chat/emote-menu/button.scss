@@ -4,8 +4,8 @@
 
   .zenx-emote-menu-button {
     display: grid;
-    width: 2.25rem;
-    height: 2.25rem;
+    width: 36px;
+    height: 36px;
     place-items: center;
     padding: 0;
     border: 0;
@@ -16,13 +16,13 @@
     transition: background-color 120ms ease;
 
     &:hover,
-    &[aria-expanded="true"] {
+    &[aria-expanded='true'] {
       background: var(--ZenX-background-highlight);
     }
 
     svg {
-      width: 1.15rem;
-      height: 1.15rem;
+      width: 18.4px;
+      height: 18.4px;
 
       path {
         fill: currentColor;
@@ -31,6 +31,6 @@
   }
 }
 
-#channel-chatroom .bg-surface-base:has(#chat-input-wrapper) {
+#channel-chatroom .bg-surface-bg-default:has(#chat-input-wrapper) {
   background-color: var(--ZenX-chat-input-background) !important;
 }

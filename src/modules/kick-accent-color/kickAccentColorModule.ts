@@ -1,5 +1,5 @@
 import { Categorys } from '~/app/settings/settings';
-import { DefineModule } from '~/common/DefineModule';
+import { DefineModule } from '~/modules/moduleDefinition';
 import { applyKickAccentColor } from '~/modules/kick-accent-color/kickAccentColor';
 import { mountKickAccentLogo } from '~/modules/kick-accent-color/mountKickAccentLogo';
 

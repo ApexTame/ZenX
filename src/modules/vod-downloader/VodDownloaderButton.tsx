@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import DownloadIcon from '~/assets/Icons/ModuleIcons/DownloadIcon';
-import { getKickRoute } from '~/common/playback';
-import { vodPlayback } from '~/lib/vodPlayback';
+import { Tooltip } from '~/app/settings/components/Tooltip';
+import { getKickRoute } from '~/common/kickRoute';
+import { vodPlayback } from '~/store/vodPlayback';
 import VodDownloaderPanel from '~/modules/vod-downloader/VodDownloaderPanel';
 
 export default function VodDownloaderButton(): React.JSX.Element {
@@ -11,6 +12,9 @@ export default function VodDownloaderButton(): React.JSX.Element {
   const close = useCallback((): void => setOpen(false), []);
   const route = getKickRoute(location.pathname, location.search);
   const currentPlayback = route.kind === 'vod' && playback?.videoId === route.videoId ? playback : null;
+  const downloadHint = currentPlayback
+    ? 'Download VOD'
+    : 'Waiting for Vod to be Available... try again when the Stream is over';
 
   useEffect(() => {
     if (!open) return;
@@ -23,16 +27,20 @@ export default function VodDownloaderButton(): React.JSX.Element {
 
   return (
     <>
-      <button
-        className="zenx-vod-downloader-button"
-        aria-label={currentPlayback ? 'Download VOD' : 'Preparing VOD download'}
-        aria-expanded={open}
-        disabled={!currentPlayback}
-        onClick={() => setOpen((current) => !current)}
-      >
-        <DownloadIcon />
-        Download
-      </button>
+      <Tooltip content={downloadHint}>
+        <span tabIndex={!currentPlayback ? 0 : undefined} aria-label={!currentPlayback ? downloadHint : undefined}>
+          <button
+            className="zenx-vod-downloader-button"
+            aria-label={downloadHint}
+            aria-expanded={open}
+            disabled={!currentPlayback}
+            onClick={() => setOpen((current) => !current)}
+          >
+            <DownloadIcon />
+            Download
+          </button>
+        </span>
+      </Tooltip>
 
       {open &&
         currentPlayback &&

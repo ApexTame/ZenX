@@ -1,16 +1,16 @@
 import type { PointerEventHandler } from 'react';
 import { useMemo } from 'react';
-import type { KickChatSender } from '~/types/chat';
-import type { KickChatBadge, KickChatBadgeImage } from '~/types/chat';
-import type { UserCardProfile } from '~/types/userCard';
+import type { KickChatSender, KickChatBadge, KickChatBadgeImage } from '~/types/chat';
+
+import type { UserCardProfile } from '~/types/user';
 import { Badges } from '~/app/chat/badges/Badges';
 import { UserCardActions } from '~/app/chat/user-card/UserCardActions';
 import { UserCardDetails } from '~/app/chat/user-card/UserCardDetails';
 import { useUserCardRoles } from '~/composables/useUserCardRoles';
-import { getBadgeLookupKeys } from '~/common/badges';
+import { getBadgeLookupKeys } from '~/common/chat/badgePresentation';
 import { Avatar } from '~/app/settings/components/Avatar';
 import { useSevenTvUsernameStyle } from '~/composables/useSeventvCosmetics';
-import { openGiftSubscriptionDialog } from '~/lib/userCard';
+import { openGiftSubscriptionDialog } from '~/common/chat/userCardModel';
 
 interface UserCardHeaderProps {
   sender: KickChatSender;

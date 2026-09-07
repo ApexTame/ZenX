@@ -1,5 +1,5 @@
-import { getChannel } from '~/lib/channel';
-import { kickApiRequest } from '~/lib/kickApi';
+import { getChannel } from '~/lib/Kick/getChannel';
+import { kickApiRequest } from '~/lib/Kick/request';
 import type { ChatEmote } from '~/types/emotes';
 
 interface QuickEmoteMessage {

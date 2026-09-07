@@ -4,7 +4,7 @@ import defaultAvatarTwo from '~/assets/images/default-avatar-2.png';
 import defaultAvatarFour from '~/assets/images/default-avatar-4.jpg';
 import defaultAvatar from '~/assets/images/default.jpeg';
 import defaultAvatarSix from '~/assets/images/default6-medium.png';
-import { getAvatarKey, getDefaultAvatarIndex } from '~/common/avatars';
+import { getAvatarKey, getDefaultAvatarIndex } from '~/app/settings/components/avatarImages';
 
 const defaultAvatars = [defaultAvatarTwo, defaultAvatarFour, defaultAvatar, defaultAvatarSix];
 const bundledAvatars = new Map([

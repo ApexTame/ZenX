@@ -13,6 +13,7 @@ function SettingsButton(): React.JSX.Element {
     <Tooltip content="ZenX" placement="bottom">
       <button
         className="zenx-settings-button"
+        onClick={openSettings}
         aria-label={updates.hasUnread ? 'Open ZenX settings, new updates available' : 'Open ZenX settings'}
       >
         <ZenXIcon />
@@ -39,11 +40,16 @@ export function mountSettingsButton(): () => void {
 
   const mount = (): void => {
     const actions = findHeaderActions(document);
-    if (!actions) return;
+    if (!actions) {
+      mountedRoot?.unmount();
+      mountedRoot = null;
+      mountedElement?.remove();
+      mountedElement = null;
+      return;
+    }
 
     const existingRoot = document.getElementById('zenx-settings-button-root');
     if (existingRoot && actions.contains(existingRoot)) {
-      existingRoot.addEventListener('click', openSettings, true);
       return;
     }
 
@@ -54,7 +60,6 @@ export function mountSettingsButton(): () => void {
 
     const buttonRoot = document.createElement('div');
     buttonRoot.id = 'zenx-settings-button-root';
-    buttonRoot.addEventListener('click', openSettings, true);
     actions.prepend(buttonRoot);
     mountedElement = buttonRoot;
     mountedRoot = createRoot(buttonRoot);

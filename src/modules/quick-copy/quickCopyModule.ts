@@ -1,5 +1,5 @@
 import { Categorys } from '~/app/settings/settings';
-import { DefineModule } from '~/common/DefineModule';
+import { DefineModule } from '~/modules/moduleDefinition';
 import { mountQuickCopy } from '~/modules/quick-copy/quickCopy';
 
 export const ModuleId = 'quick-copy';

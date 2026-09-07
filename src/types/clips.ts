@@ -4,3 +4,10 @@ export interface KickClipPreview {
   creator: string;
   thumbnailUrl: string;
 }
+
+export interface KickClipSource {
+  channelName: string;
+  title: string;
+  url: string;
+  duration: number;
+}

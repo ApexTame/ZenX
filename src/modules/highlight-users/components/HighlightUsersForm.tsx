@@ -5,37 +5,6 @@ import ColorPicker from '~/app/settings/components/Inputs/ColorPicker/ColorPicke
 import { DefaultHighlightColor, normalizeHighlightUsername } from '~/modules/highlight-users/highlightUsers';
 import type { HighlightUsersSettings } from '~/types/highlight';
 
-interface HighlightColorControlProps {
-  value: string;
-  changed: boolean;
-  compact?: boolean;
-  label: string;
-  resetLabel: string;
-  onChange: (value: string) => void;
-  onReset: () => void;
-}
-
-function HighlightColorControl({
-  value,
-  changed,
-  compact = false,
-  label,
-  resetLabel,
-  onChange,
-  onReset,
-}: HighlightColorControlProps): React.JSX.Element {
-  return (
-    <div className="zenx-highlight-color-control">
-      <ColorPicker value={value} label={label} compact={compact} onChange={onChange} />
-      {changed && !compact && (
-        <button className="zenx-highlight-color-reset" aria-label={resetLabel} title="Reset color" onClick={onReset}>
-          <CloseIcon aria-hidden="true" />
-        </button>
-      )}
-    </div>
-  );
-}
-
 interface HighlightUsersFormProps {
   settings: HighlightUsersSettings;
   onDone: () => void;
@@ -49,11 +18,10 @@ export function HighlightUsersForm({ settings, onDone, onUpdate }: HighlightUser
     normalizedUsername.length > 0 && !settings.users.some((user) => user.username === normalizedUsername);
 
   const addUsername = (): void => {
-    const normalized = normalizeHighlightUsername(username);
-    if (!normalized || settings.users.some((user) => user.username === normalized)) return;
+    if (!canAddUsername) return;
     onUpdate({
       ...settings,
-      users: [...settings.users, { username: normalized, color: DefaultHighlightColor }],
+      users: [...settings.users, { username: normalizedUsername, color: DefaultHighlightColor }],
     });
     setUsername('');
   };
@@ -94,14 +62,11 @@ export function HighlightUsersForm({ settings, onDone, onUpdate }: HighlightUser
               <div className="zenx-highlight-user" key={user.username}>
                 <span>{user.username}</span>
                 <div className="zenx-highlight-user-actions">
-                  <HighlightColorControl
+                  <ColorPicker
                     value={user.color}
-                    changed={user.color.toLocaleLowerCase() !== DefaultHighlightColor.toLocaleLowerCase()}
                     compact
                     label={`${user.username} highlight color`}
-                    resetLabel={`Reset ${user.username} highlight color`}
                     onChange={(color) => updateUserColor(user.username, color)}
-                    onReset={() => updateUserColor(user.username, DefaultHighlightColor)}
                   />
                   <button
                     className="zenx-highlight-user-delete"

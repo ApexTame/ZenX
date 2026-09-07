@@ -1,5 +1,5 @@
 import { Categorys } from '~/app/settings/settings';
-import { DefineModule } from '~/common/DefineModule';
+import { DefineModule } from '~/modules/moduleDefinition';
 import { startCustomSeekTimes } from '~/modules/custom-seek-times/customSeekTimes';
 
 export const ModuleId = 'custom-seek-times';

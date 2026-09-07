@@ -1,5 +1,5 @@
 import { Categorys } from '~/app/settings/settings';
-import { DefineModule } from '~/common/DefineModule';
+import { DefineModule } from '~/modules/moduleDefinition';
 import { mountQuickSendMessage } from '~/modules/quick-send-message/quickSendMessage';
 
 export const ModuleId = 'quick-send-message';

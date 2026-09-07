@@ -1,4 +1,4 @@
-import type { ModuleDefinition } from '~/common/DefineModule';
+import type { ModuleDefinition } from '~/modules/moduleDefinition';
 
 export type SettingsModule = ModuleDefinition & {
   id: string;
@@ -59,7 +59,7 @@ const SubcategoryOrder: Partial<Record<number, string[]>> = {
     'Moderation',
     'Performance',
   ],
-  [Categorys.Video]: ['Player', 'Stream Quality', 'Audio', 'VODs', 'Raids'],
+  [Categorys.Video]: ['Player', 'Stream Quality', 'Audio', 'VODs', 'Clips', 'Raids'],
   [Categorys.Layout]: ['Chat', 'Nav', 'Sidebar', 'Browse', 'Video Player'],
 };
 

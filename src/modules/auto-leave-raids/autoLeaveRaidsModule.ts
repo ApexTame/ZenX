@@ -1,5 +1,5 @@
 import { Categorys } from '~/app/settings/settings';
-import { DefineModule } from '~/common/DefineModule';
+import { DefineModule } from '~/modules/moduleDefinition';
 import { startAutoLeaveRaids } from '~/modules/auto-leave-raids/autoLeaveRaids';
 
 export const ModuleId = 'auto-leave-raids';

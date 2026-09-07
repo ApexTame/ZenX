@@ -1,21 +1,25 @@
+import type { ChatModule } from '~/modules/moduleDefinition';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '~/assets/Scss/chat/chat.scss';
 import { ChatApp } from '~/app/chat/ChatApp';
-import { hookKickChat } from '~/app/chat/kickChatHook';
-import { log } from '~/common/logger';
-import { getKickRoute, getKickRouteKey } from '~/common/playback';
-import { publishNativeChatMessages } from '~/lib/realtime';
+import { hookKickChat } from '~/common/chat/kickChatHook';
+import { log } from '~/lib/logger';
+import { getKickRoute, getKickRouteKey } from '~/common/kickRoute';
+import { publishNativeChatMessages } from '~/lib/Kick/realtime';
 import { applyRootAppearance } from '~/store/rootAppearance';
 
-export function mountChat(): () => void {
+export function mountChat(chatModules: ChatModule[]): () => void {
   let mountedContainer: HTMLElement | null = null;
   let mountedRoute = '';
+  let chatHost: HTMLElement | null = null;
   let chatRoot: ReturnType<typeof createRoot> | null = null;
 
   const clearMount = (): void => {
     chatRoot?.unmount();
     chatRoot = null;
+    chatHost?.remove();
+    chatHost = null;
     mountedContainer = null;
     mountedRoute = '';
   };
@@ -28,10 +32,14 @@ export function mountChat(): () => void {
     }
 
     const routeKey = getKickRouteKey(route);
-    if (container !== mountedContainer) {
-      clearMount();
+    if (!chatRoot) {
+      chatHost = document.createElement('div');
+      chatHost.className = 'zenx-chat-root';
+      chatRoot = createRoot(chatHost);
+    }
+    if (container !== mountedContainer && chatHost) {
+      container.append(chatHost);
       mountedContainer = container;
-      chatRoot = createRoot(container);
     }
     if (!chatRoot || routeKey === mountedRoute) return;
 
@@ -39,7 +47,7 @@ export function mountChat(): () => void {
     mountedRoute = routeKey;
     chatRoot.render(
       <StrictMode>
-        <ChatApp route={route} />
+        <ChatApp route={route} chatModules={chatModules} />
       </StrictMode>,
     );
     log.info(`Custom chat mounted (${route.kind}) (site/kick)`);
@@ -55,7 +63,10 @@ export function mountChat(): () => void {
 
     const previousContainer = mountedContainer;
     queueMicrotask((): void => {
-      if (mountedContainer === previousContainer && previousContainer?.isConnected === false) clearMount();
+      if (mountedContainer !== previousContainer || previousContainer?.isConnected !== false) return;
+      const route = getKickRoute(location.pathname, location.search, location.hostname);
+      // Kick replaces the native VOD surface on seek; keep our root and replay cache alive.
+      if (route.kind !== 'vod' || getKickRouteKey(route) !== mountedRoute) clearMount();
     });
   };
 
@@ -67,6 +78,8 @@ export function mountChat(): () => void {
   const originalReplaceState = history.replaceState;
   const handleNavigation = (): void => {
     if (mountedContainer?.isConnected) renderChat(mountedContainer);
+    else if (getKickRouteKey(getKickRoute(location.pathname, location.search, location.hostname)) !== mountedRoute)
+      clearMount();
   };
   const pushState: History['pushState'] = function (...args): void {
     originalPushState.apply(history, args);

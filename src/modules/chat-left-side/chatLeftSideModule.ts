@@ -1,5 +1,5 @@
 import { Categorys } from '~/app/settings/settings';
-import { DefineModule } from '~/common/DefineModule';
+import { DefineModule } from '~/modules/moduleDefinition';
 import { moveChatToLeft } from '~/modules/chat-left-side/chatLeftSide';
 
 export const ModuleId = 'chat-left-side';

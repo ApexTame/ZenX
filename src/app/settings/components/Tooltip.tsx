@@ -1,8 +1,13 @@
 import type { CSSProperties, FocusEventHandler, PointerEventHandler, ReactElement, ReactNode } from 'react';
 import { cloneElement, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { getTooltipPosition } from '~/common/tooltips';
-import type { TooltipAlignment, TooltipPlacement, TooltipPosition, TooltipVariant } from '~/common/tooltips';
+import { getTooltipPosition } from '~/app/settings/components/tooltipPosition';
+import type {
+  TooltipAlignment,
+  TooltipPlacement,
+  TooltipPosition,
+  TooltipVariant,
+} from '~/app/settings/components/tooltipPosition';
 
 interface TooltipTriggerProps {
   onPointerEnter?: PointerEventHandler<HTMLElement>;

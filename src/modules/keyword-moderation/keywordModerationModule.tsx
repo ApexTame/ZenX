@@ -1,4 +1,4 @@
-import { DefineModule } from '~/common/DefineModule';
+import { DefineModule } from '~/modules/moduleDefinition';
 import { Categorys } from '~/app/settings/settings';
 import { hasKeywordRules, subscribeKeywordRules } from '~/db/chatData';
 import { KeywordRulesEditor } from '~/modules/keyword-moderation/KeywordRulesEditor';

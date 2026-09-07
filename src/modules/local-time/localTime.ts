@@ -1,6 +1,33 @@
-import { formatVodLocalTime, getKickRoute, parsePlaybackTime } from '~/common/playback';
-import { getChannel } from '~/lib/channel';
-import { getVodReplaySource } from '~/lib/playback';
+import { getKickRoute } from '~/common/kickRoute';
+import { getChannel } from '~/lib/Kick/getChannel';
+import { getVodReplaySource } from '~/lib/Kick/getVideo';
+
+export function parsePlaybackTime(value: string): number | null {
+  const parts = value.trim().split(':').map(Number);
+  if (parts.length < 2 || parts.length > 3 || parts.some((part) => !Number.isFinite(part) || part < 0)) return null;
+
+  const [first = 0, second = 0, third] = parts;
+  if (second >= 60 || (third !== undefined && third >= 60)) return null;
+  return third === undefined ? first * 60 + second : first * 3_600 + second * 60 + third;
+}
+
+export function formatVodLocalTime(
+  startedAt: number,
+  offsetSeconds: number,
+  locale?: Intl.LocalesArgument,
+  timeZone?: string,
+): string {
+  const timestamp = startedAt + offsetSeconds * 1_000;
+  const time = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', timeZone }).format(timestamp);
+  const date = new Intl.DateTimeFormat(locale, {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone,
+  }).format(timestamp);
+  return `${time} ${date}`;
+}
 
 const separator = ' - ';
 
@@ -42,6 +69,9 @@ export function startLocalTime(): () => void {
   };
 
   const updateHoverTimes = (): void => {
+    for (const element of hoverTimes.keys()) {
+      if (!element.isConnected) hoverTimes.delete(element);
+    }
     if (startedAt === null) return;
     const replayStartedAt = startedAt;
 
@@ -68,9 +98,10 @@ export function startLocalTime(): () => void {
   const bindVideo = (): void => {
     const nextVideo = document.querySelector<HTMLVideoElement>('video');
     const nextTime = document.querySelector<HTMLElement>('span.tabular-nums.px-0');
-    if (!nextVideo || !nextTime || (nextVideo === video && nextTime === currentTime)) return;
+    if (nextVideo === video && nextTime === currentTime) return;
 
     unbindVideo();
+    if (!nextVideo || !nextTime) return;
     video = nextVideo;
     currentTime = nextTime;
     currentBaseText = getBaseText(nextTime.textContent?.trim() ?? '');

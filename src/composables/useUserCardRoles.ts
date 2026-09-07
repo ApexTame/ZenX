@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { getBadgeLookupKeys } from '~/common/badges';
-import { getUserCardRoles, setUserCardRole } from '~/lib/userCardRoles';
+import { getBadgeLookupKeys } from '~/common/chat/badgePresentation';
+import { getUserCardRoles, setUserCardRole } from '~/lib/Kick/getUser';
 import type { KickChatSender } from '~/types/chat';
-import type { UserCardRole, UserCardRoles } from '~/types/userCard';
+import type { UserCardRole, UserCardRoles } from '~/types/user';
 
 interface UserCardRoleState {
   roles: UserCardRoles;

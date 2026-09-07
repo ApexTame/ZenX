@@ -47,10 +47,10 @@ function migrateHighlightUsers(record: Record<string, unknown>): HighlightUser[]
   if (users.length || !Array.isArray(record.usernames)) return users;
 
   const color = readColor(record.color, DefaultHighlightColor);
-  return [...new Set(record.usernames.filter((item): item is string => typeof item === 'string'))]
-    .map(normalizeHighlightUsername)
-    .filter(Boolean)
-    .map((username) => ({ username, color }));
+  return normalizeHighlightUsers(
+    record.usernames.map((username: unknown) => ({ username, color })),
+    color,
+  );
 }
 
 export function parseHighlightUsersSettings(value: unknown): HighlightUsersSettings | null {

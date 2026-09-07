@@ -1,5 +1,5 @@
 import { Categorys } from '~/app/settings/settings';
-import { DefineModule } from '~/common/DefineModule';
+import { DefineModule } from '~/modules/moduleDefinition';
 import { startAutoTheatreMode } from '~/modules/auto-theatre-mode/autoTheatreMode';
 
 export const ModuleId = 'auto-theatre-mode';

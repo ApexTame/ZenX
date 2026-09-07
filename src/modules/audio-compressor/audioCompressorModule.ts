@@ -1,5 +1,5 @@
 import { Categorys } from '~/app/settings/settings';
-import { DefineModule } from '~/common/DefineModule';
+import { DefineModule } from '~/modules/moduleDefinition';
 import { audioCompressor } from '~/modules/audio-compressor/audioCompressor';
 import { mountAudioCompressorButton } from '~/modules/audio-compressor/mountAudioCompressorButton';
 

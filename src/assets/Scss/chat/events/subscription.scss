@@ -2,31 +2,30 @@ zenx-container {
   .zenx-sub-message-container {
     width: 100%;
     max-width: 100%;
-    box-sizing: border-box;
-    padding: 0.5rem 0.75rem;
-    margin-bottom: 0.3125rem;
-    border-left: 0.3125rem solid var(--ZenX-kick);
+    padding: 8px 12px;
+    margin-bottom: 5px;
+    border-left: 5px solid var(--ZenX-kick);
     background: var(--ZenX-background-shade-1);
 
     &.zenx-gift-recipient {
-      margin-top: 0.1875rem;
+      margin-top: 3px;
     }
 
     .sub-part {
       display: grid;
-      grid-template-columns: 1.25rem 1fr;
-      column-gap: 0.5rem;
+      grid-template-columns: 20px 1fr;
+      column-gap: 8px;
 
       .sub-message-icon {
         grid-row: 1 / span 2;
-        margin-top: 0.125rem;
+        margin-top: 2px;
         color: var(--ZenX-text-color-normal);
         fill: var(--ZenX-kick);
       }
 
       .sub-username {
         color: var(--ZenX-kick);
-        font-size: 0.75rem;
+        font-size: 12px;
         font-weight: 700;
         line-height: 1.2;
       }
@@ -34,13 +33,11 @@ zenx-container {
       .sub-message-text {
         display: flex;
         flex-direction: column;
-        gap: 0.125rem;
-        font-family: var(--ZenX-font-family);
+        gap: 2px;
 
         .sub-message {
           color: var(--ZenX-text-color-normal);
-          font-family: var(--ZenX-font-family);
-          font-size: 0.75rem;
+          font-size: 12px;
           line-height: 1.35;
 
           .bold {

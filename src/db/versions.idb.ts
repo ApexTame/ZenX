@@ -1,3 +1,4 @@
+import { FavoriteEmotesSettingId, parseFavoriteEmotes } from '~/common/settings';
 import type Dexie from 'dexie';
 
 const baseSchema = {
@@ -43,4 +44,17 @@ export function definePageDatabaseVersions(database: Dexie): void {
   database.version(11).stores(currentSchema);
   database.version(12).stores(currentSchema);
   database.version(13).stores(currentSchema);
+  database
+    .version(14)
+    .stores(currentSchema)
+    .upgrade(async (transaction): Promise<void> => {
+      const settings = transaction.table('moduleSettings');
+      if (await settings.get(FavoriteEmotesSettingId)) return;
+      const favorites: Array<{ key: string }> = await transaction.table('favoriteEmotes').toArray();
+      await settings.put({
+        id: FavoriteEmotesSettingId,
+        value: JSON.stringify(parseFavoriteEmotes(favorites.map(({ key }) => key))),
+      });
+    });
+  database.version(15).stores({ ...currentSchema, favoriteEmotes: null });
 }

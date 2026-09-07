@@ -9,11 +9,11 @@ import {
   getCustomCommandCompletion,
   getCustomCommandUsageParts,
 } from '~/modules/custom-commands/commandRegistry';
-import { setEditorText } from '~/common/editor';
+import { setEditorText } from '~/common/chat/chatEditor';
 import { useChatFeature } from '~/composables/useChatFeature';
 
 interface CustomCommandMenuProps {
-  items: ChatFeedItem[];
+  rollingItems: ChatFeedItem[];
   moderation: ModerationController;
 }
 
@@ -73,8 +73,10 @@ function restoreNativeEmptyMessage(): void {
     .forEach((element) => element.classList.remove('zenx-command-empty'));
 }
 
-export function CustomCommandMenu({ items, moderation }: CustomCommandMenuProps): React.JSX.Element | null {
-  const enabled = useChatFeature('actionCommand');
+function ActiveCustomCommandMenu({
+  rollingItems: items,
+  moderation,
+}: CustomCommandMenuProps): React.JSX.Element | null {
   const [input, setInput] = useState<HTMLElement | null>(null);
   const [mountPoint, setMountPoint] = useState<HTMLElement | null>(null);
   const [value, setValue] = useState('');
@@ -91,7 +93,6 @@ export function CustomCommandMenu({ items, moderation }: CustomCommandMenuProps)
   }, [items, moderation]);
 
   useEffect(() => {
-    if (!enabled) return;
     const findInput = (): void => {
       setInput(document.querySelector<HTMLElement>('#chat-input-wrapper [contenteditable]'));
     };
@@ -99,12 +100,12 @@ export function CustomCommandMenu({ items, moderation }: CustomCommandMenuProps)
     const observer = new MutationObserver(findInput);
     observer.observe(document.body, { childList: true, subtree: true });
     return (): void => observer.disconnect();
-  }, [enabled]);
+  }, []);
 
   useEffect(() => {
     if (!input) return;
 
-    let lastValue = input.textContent ?? '';
+    let lastValue: string | null = null;
     const updateValue = (): void => {
       const nextValue = input.textContent ?? '';
       if (nextValue === lastValue) return;
@@ -124,7 +125,7 @@ export function CustomCommandMenu({ items, moderation }: CustomCommandMenuProps)
     };
   }, [input]);
 
-  const commandMenuOpen = enabled && value.trimStart().startsWith('/');
+  const commandMenuOpen = value.trimStart().startsWith('/');
   const commands = commandMenuOpen ? filterCustomCommands(value, moderation.access.canModerate) : CustomCommands;
 
   useEffect(() => {
@@ -134,7 +135,9 @@ export function CustomCommandMenu({ items, moderation }: CustomCommandMenuProps)
   useEffect(() => {
     if (!input || !commandMenuOpen || !commands.length) return;
 
+    let active = true;
     const mount = (): void => {
+      if (!active) return;
       const list = findCommandList();
       if (!list) return;
       hideNativeEmptyMessage(list);
@@ -152,6 +155,7 @@ export function CustomCommandMenu({ items, moderation }: CustomCommandMenuProps)
     queueMicrotask(mount);
 
     return (): void => {
+      active = false;
       observer.disconnect();
       mountPointRef.current?.remove();
       mountPointRef.current = null;
@@ -160,7 +164,7 @@ export function CustomCommandMenu({ items, moderation }: CustomCommandMenuProps)
   }, [commandMenuOpen, commands.length, input]);
 
   useEffect(() => {
-    if (!enabled || !input) return;
+    if (!input) return;
     const execute = (event: KeyboardEvent): void => {
       if (!(event.target instanceof Node) || !input.contains(event.target)) return;
 
@@ -250,7 +254,7 @@ export function CustomCommandMenu({ items, moderation }: CustomCommandMenuProps)
     };
     window.addEventListener('keydown', execute, true);
     return (): void => window.removeEventListener('keydown', execute, true);
-  }, [enabled, input]);
+  }, [input]);
 
   if (!commandMenuOpen || !mountPoint?.isConnected || !commands.length) return null;
   return createPortal(
@@ -281,4 +285,9 @@ export function CustomCommandMenu({ items, moderation }: CustomCommandMenuProps)
     </>,
     mountPoint,
   );
+}
+
+export function CustomCommandMenu(props: CustomCommandMenuProps): React.JSX.Element | null {
+  const enabled = useChatFeature('actionCommand');
+  return enabled ? <ActiveCustomCommandMenu {...props} /> : null;
 }

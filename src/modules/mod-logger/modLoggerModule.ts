@@ -1,5 +1,6 @@
+import { ModLogger } from '~/modules/mod-logger/ModLogger';
 import { Categorys } from '~/app/settings/settings';
-import { DefineModule } from '~/common/DefineModule';
+import { DefineModule } from '~/modules/moduleDefinition';
 import { setChatFeature } from '~/store/chatFeatures';
 
 export const ModuleId = 'mod-logger';
@@ -11,3 +12,5 @@ export const Module = DefineModule('TOGGLE', {
   defaultValue: false,
   effect: (enabled): void => setChatFeature('moderationLogs', enabled),
 });
+
+export const Chat = ModLogger;

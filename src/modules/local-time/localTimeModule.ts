@@ -1,5 +1,5 @@
 import { Categorys } from '~/app/settings/settings';
-import { DefineModule } from '~/common/DefineModule';
+import { DefineModule } from '~/modules/moduleDefinition';
 import { startLocalTime } from '~/modules/local-time/localTime';
 
 export const ModuleId = 'local-time';
