@@ -28,7 +28,6 @@ function getReply(message: KickChatMessageResponse): ChatReply | null {
   const content = getString(originalMessage, 'content');
 
   if (!content || originalId === message.id) return null;
-  if (originalId && message.thread_parent_id && originalId !== message.thread_parent_id) return null;
 
   return {
     username: getString(originalSender, 'username') ?? 'Unknown',
@@ -123,6 +122,7 @@ export function normalizeChatHistory(messages: KickChatMessageResponse[]): ChatM
   const messagesById = new Map(normalized.map(({ message }) => [message.id, message]));
 
   return normalized.map(({ source, message }) => {
+    if (message.reply) return message;
     const parent = source.thread_parent_id ? messagesById.get(source.thread_parent_id) : null;
     if (!parent || parent.id === message.id) return message;
 

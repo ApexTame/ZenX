@@ -18,7 +18,19 @@
   min-height: 22px;
   align-items: center;
   gap: 4px;
+  color: var(--ZenX-text-color-muted);
   font-size: 14px;
   font-weight: 700;
   line-height: 20px;
+
+  svg {
+    width: 16px;
+    height: 16px;
+    color: var(--ZenX-text-color-normal);
+  }
+
+  .zenx-viewer-count-number {
+    color: var(--ZenX-kick);
+    font-variant-numeric: tabular-nums;
+  }
 }

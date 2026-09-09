@@ -1,5 +1,7 @@
 # September 10, 2026
 
+- Fixed: Reply previews no longer disappear when replying within an existing thread.
+- Fixed: Show Viewer count now has the green viewer count and muted watching label.
 - Fixed: moderation controls use the updated chat colors.
 - Fixed: User cards recognize channel bans consistently and refresh the Unban action after moderation changes.
 - Added: Set the default timeout button duration in Chat > Moderation settings.
