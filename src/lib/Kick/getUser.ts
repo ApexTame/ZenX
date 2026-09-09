@@ -227,7 +227,7 @@ export async function getUserCardProfile(
     monthsSubscribed,
     isSubscribed: subscribed ?? (monthsSubscribed === null ? null : monthsSubscribed > 0),
     isLive,
-    banned: firstBoolean(sources, ['is_banned', 'banned', 'ban.active']) === true,
+    banned: readUserModerationActive(requests[0]),
     badges: badges.badges,
     badgesV2: badges.badgesV2,
   };

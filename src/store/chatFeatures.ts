@@ -7,6 +7,7 @@ export type ChatFeature =
   | 'moderationEvents'
   | 'ignoreClearChat'
   | 'inlineAutoMod'
+  | 'inlineModeration'
   | 'dragToModerate'
   | 'moderationLogs'
   | 'actionCommand'
@@ -23,6 +24,7 @@ const features: Record<ChatFeature, boolean> = {
   moderationEvents: false,
   ignoreClearChat: false,
   inlineAutoMod: false,
+  inlineModeration: false,
   dragToModerate: false,
   moderationLogs: false,
   actionCommand: false,
@@ -38,6 +40,7 @@ const listeners: Record<ChatFeature, Set<FeatureListener>> = {
   moderationEvents: new Set(),
   ignoreClearChat: new Set(),
   inlineAutoMod: new Set(),
+  inlineModeration: new Set(),
   dragToModerate: new Set(),
   moderationLogs: new Set(),
   actionCommand: new Set(),

@@ -1,5 +1,7 @@
 # September 10, 2026
 
+- Fixed: User cards recognize channel bans consistently and refresh the Unban action after moderation changes.
+- Added: Inline Moderation places compact delete, timeout, and ban controls beside chat messages.
 - Added: Hide pinned KICKs above the chat header in Layout > Chat settings.
 
 # September 9, 2026

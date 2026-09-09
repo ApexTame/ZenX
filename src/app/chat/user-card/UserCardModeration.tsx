@@ -34,10 +34,16 @@ export function UserCardModeration({
   initiallyBanned,
 }: UserCardModerationProps): React.JSX.Element {
   const [banOverride, setBanOverride] = useState<boolean | null>(null);
+  const [previouslyBanned, setPreviouslyBanned] = useState(initiallyBanned);
   const [busyAction, setBusyAction] = useState<ModerationAction | null>(null);
   const [error, setError] = useState('');
   const banned = banOverride ?? initiallyBanned;
   const busy = busyAction !== null;
+
+  if (previouslyBanned !== initiallyBanned) {
+    setPreviouslyBanned(initiallyBanned);
+    setBanOverride(null);
+  }
 
   const moderate = async (action: ModerationAction): Promise<void> => {
     setBusyAction(action);

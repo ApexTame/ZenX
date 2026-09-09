@@ -16,6 +16,7 @@ import { useSevenTvUsernameStyle } from '~/composables/useSeventvCosmetics';
 import { DragToModerate } from '~/modules/drag-to-moderate/DragToModerate';
 import { getMessageHighlight } from '~/modules/highlight-users/highlightUsers';
 import { InlineAutoMod } from '~/modules/inline-auto-mod/InlineAutoMod';
+import { InlineModeration } from '~/modules/inline-moderation/InlineModeration';
 
 interface ChatMessageProps {
   message: ChatMessageValue;
@@ -103,6 +104,7 @@ export function ChatMessage({
             />
           </span>
         )}
+        <InlineModeration message={message} moderation={moderation} />
         {timestamps.enabled && (
           <span className="zenx-chat-message-timestamp">
             {formatChatTimestamp(message.createdAt, timestamps.format, replayStartedAt)}
