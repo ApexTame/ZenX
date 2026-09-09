@@ -19,14 +19,6 @@
 @use '../modules/clip-previews';
 @use '../modules/favorite-quick-emotes';
 
-#channel-chatroom {
-  &:has(#chatroom-messages > zenx-container) {
-    .relative.z-absolute[class~='z-[102]!'].overflow-visible.rounded-none.bg-surface-lowest.p-2 {
-      display: none !important;
-    }
-  }
-}
-
 #chatroom-messages {
   & + .bottom-2 {
     display: none !important;

@@ -93,4 +93,12 @@ export const Modules = {
     defaultValue: false,
     effect: (enabled): ModuleCleanup | undefined => hideWhenEnabled(enabled, '[data-testid="gift-shop-button"]'),
   }),
+  'hide-pinned-kicks': DefineModule('TOGGLE', {
+    category: [Categorys.Layout, 'Chat'],
+    label: 'Hide Pinned Kicks',
+    description: 'Hides pinned KICKs above the chat header.',
+    defaultValue: true,
+    effect: (enabled): ModuleCleanup | undefined =>
+      hideWhenEnabled(enabled, '.bg-surface-bg-lowest[class~="z-[102]!"]'),
+  }),
 };

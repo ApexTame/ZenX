@@ -1,3 +1,7 @@
+# September 10, 2026
+
+- Added: Hide pinned KICKs above the chat header in Layout > Chat settings.
+
 # September 9, 2026
 
 - Fixed: Chat no longer removes Kick's emote controls while typing or navigating, preventing a chat crash during page updates.
