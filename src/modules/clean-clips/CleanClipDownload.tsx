@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { getKickClipSource } from '~/lib/Kick/getClips';
 import { downloadMedia, loadMediaVariants, sanitizeMediaFileName } from '~/lib/mediaDownload';
-import type { MediaVariant, PreparedDownload } from '~/lib/mediaDownload';
+import type { MediaVariant } from '~/lib/mediaDownload';
 import '~/assets/Scss/modules/clean-clips.scss';
 
 interface CleanClipDownloadProps {
@@ -16,13 +16,11 @@ export default function CleanClipDownload({
   buttonClassName,
 }: CleanClipDownloadProps): React.JSX.Element {
   const transfer = useRef<AbortController | null>(null);
-  const prepared = useRef<PreparedDownload | null>(null);
   const [source, setSource] = useState<{ fileName: string; variant: MediaVariant; duration: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState('');
-  const [saved, setSaved] = useState(false);
-  const [readyUrl, setReadyUrl] = useState('');
+  const [downloaded, setDownloaded] = useState(false);
 
   useEffect(() => {
     const loading = new AbortController();
@@ -54,8 +52,6 @@ export default function CleanClipDownload({
     return (): void => {
       loading.abort();
       transfer.current?.abort();
-      const file = prepared.current;
-      if (file) window.setTimeout(file.dispose, 60_000);
     };
   }, [clipId]);
 
@@ -80,16 +76,8 @@ export default function CleanClipDownload({
         onProgress: ({ completedSegments, totalSegments }): void => {
           if (!controller.signal.aborted) setProgress(Math.round((completedSegments / totalSegments) * 100));
         },
-        onReady: (file): void => {
-          if (controller.signal.aborted) {
-            file.dispose();
-            return;
-          }
-          prepared.current = file;
-          setReadyUrl(file.url);
-        },
       });
-      if (!controller.signal.aborted && !prepared.current) setSaved(true);
+      if (!controller.signal.aborted) setDownloaded(true);
     } catch (error: unknown) {
       if (!controller.signal.aborted && !(error instanceof DOMException && error.name === 'AbortError')) {
         setError(error instanceof Error ? error.message : 'Could not download the clip. Try again.');
@@ -103,34 +91,25 @@ export default function CleanClipDownload({
   return (
     <div className="zenx-clip-download">
       <p>ZenX downloads the original clip without the added KICK watermark or outro.</p>
-      {(error || saved || readyUrl || busy) && (
-        <p aria-live="polite">
-          {error ||
-            (saved ? 'Downloaded' : readyUrl ? 'Your clip is ready to download.' : 'Close this dialog to cancel.')}
-        </p>
+      {(error || downloaded || busy) && (
+        <p aria-live="polite">{error || (downloaded ? 'Downloaded' : 'Close this dialog to cancel.')}</p>
       )}
-      {readyUrl ? (
-        <a className={buttonClassName} href={readyUrl} download={source?.fileName}>
-          Download clip
-        </a>
-      ) : (
-        <button
-          className={buttonClassName}
-          disabled={!source || busy || saved}
-          onClick={(event) => {
-            event.preventDefault();
-            void download();
-          }}
-        >
-          {saved
-            ? 'Downloaded'
-            : busy
-              ? `Downloading… ${progress}%`
-              : !source && !error
-                ? 'Loading clip…'
-                : 'Download clip'}
-        </button>
-      )}
+      <button
+        className={buttonClassName}
+        disabled={!source || busy || downloaded}
+        onClick={(event) => {
+          event.preventDefault();
+          void download();
+        }}
+      >
+        {downloaded
+          ? 'Downloaded'
+          : busy
+            ? `Downloading… ${progress}%`
+            : !source && !error
+              ? 'Loading clip…'
+              : 'Download clip'}
+      </button>
       {busy && (
         <button
           className="cancel"

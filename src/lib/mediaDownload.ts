@@ -26,11 +26,6 @@ interface MediaDownloadProgress {
   downloadedBytes: number;
 }
 
-export interface PreparedDownload {
-  url: string;
-  dispose: () => void;
-}
-
 interface MediaDownloadOptions {
   variant: MediaVariant;
   format: MediaDownloadFormat;
@@ -42,7 +37,6 @@ interface MediaDownloadOptions {
   onProgress: (progress: MediaDownloadProgress) => void;
   useFilePicker?: boolean;
   duration?: number;
-  onReady?: (download: PreparedDownload) => void;
 }
 
 interface DownloadWriter {
@@ -244,12 +238,7 @@ async function createPickerWriter(handle: FileSystemFileHandle): Promise<Downloa
   };
 }
 
-async function createTemporaryWriter(
-  fileName: string,
-  mime: string,
-  pageDocument: Document,
-  onReady?: (download: PreparedDownload) => void,
-): Promise<DownloadWriter> {
+async function createTemporaryWriter(fileName: string, mime: string, pageDocument: Document): Promise<DownloadWriter> {
   const directory = await navigator.storage.getDirectory();
   const temporaryName = `zenx-${crypto.randomUUID()}.download`;
   const handle = await directory.getFileHandle(temporaryName, { create: true });
@@ -269,10 +258,6 @@ async function createTemporaryWriter(
         URL.revokeObjectURL(url);
         removeTemporaryFile();
       };
-      if (onReady) {
-        onReady({ url, dispose });
-        return;
-      }
       const link = pageDocument.createElement('a');
       link.download = fileName;
       link.href = url;
@@ -293,7 +278,6 @@ async function createDownloadWriter({
   format,
   pageDocument,
   useFilePicker = true,
-  onReady,
 }: MediaDownloadOptions): Promise<DownloadWriter> {
   const fileType = getFileType(format);
   const pageWindow = pageDocument.defaultView as SavePickerWindow | null;
@@ -307,12 +291,11 @@ async function createDownloadWriter({
       });
       return createPickerWriter(handle);
     } catch (error: unknown) {
-      if (!onReady || !(error instanceof DOMException) || !['SecurityError', 'NotAllowedError'].includes(error.name))
-        throw error;
+      if (!(error instanceof DOMException) || !['SecurityError', 'NotAllowedError'].includes(error.name)) throw error;
     }
   }
 
-  return createTemporaryWriter(fileName, fileType.mime, pageDocument, onReady);
+  return createTemporaryWriter(fileName, fileType.mime, pageDocument);
 }
 
 async function fetchSegment(segment: MediaSegment, signal: AbortSignal): Promise<Uint8Array> {
