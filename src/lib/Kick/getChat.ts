@@ -1,6 +1,7 @@
 import type { ChatMessage, KickChatHistoryResponse } from '~/types/chat';
 import type { ReplayHistoryPage } from '~/types/playback';
 import { normalizeChatHistory } from '~/common/chat/messages';
+import { log } from '~/lib/logger';
 
 export async function getChatHistory(channelId: number, signal?: AbortSignal): Promise<ChatMessage[]> {
   const response = await fetch(`https://web.kick.com/api/v1/chat/${channelId}/history`, {
@@ -40,8 +41,17 @@ export async function getReplayChatHistory(
   if (!response.ok) throw new Error(`Could not load VOD chat (${response.status}).`);
 
   const history = (await response.json()) as KickChatHistoryResponse;
+  const messages = Array.isArray(history.data?.messages) ? history.data.messages : [];
+  log.debug('VOD chat history response', {
+    startTime,
+    paginated: Boolean(cursor),
+    messages: messages.length,
+    firstTimestamp: messages[0]?.created_at ?? null,
+    lastTimestamp: messages.at(-1)?.created_at ?? null,
+    hasNextPage: Boolean(history.data?.cursor),
+  });
   return {
-    messages: normalizeChatHistory(Array.isArray(history.data?.messages) ? history.data.messages : []),
+    messages: normalizeChatHistory(messages),
     cursor: history.data?.cursor || null,
   };
 }

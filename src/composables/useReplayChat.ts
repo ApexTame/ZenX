@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { ReplayChat } from '~/common/chat/replayChat';
+import { log } from '~/lib/logger';
 import type { ChatMessage } from '~/types/chat';
 import type { ReplaySource } from '~/types/playback';
 
@@ -51,11 +52,22 @@ export function useReplayChat({ source, channelId, onMessages, onError }: Replay
       if (backfill) backfillInProgress = true;
 
       try {
+        if (backfill) log.debug('VOD chat seek requested', { playbackSeconds, channelId });
         const messages = await replay.getMessages(playbackSeconds, backfill, (page) => publish(page, token));
+        if (backfill && token === requestToken && !abortController.signal.aborted) {
+          log.debug('VOD chat seek history loaded', {
+            playbackSeconds,
+            messages: messages.length,
+            latestMessageSeconds: messages.length
+              ? (Date.parse(messages[messages.length - 1].createdAt) - source.startedAt) / 1_000 - source.offsetSeconds
+              : null,
+          });
+        }
         publish(replay.getCachedMessages(video.currentTime) ?? messages, token);
       } catch (error) {
         if (error instanceof Error && error.name === 'AbortError') return;
         if (!abortController.signal.aborted && token === requestToken) {
+          log.warn('VOD chat history update failed', error);
           onError(error instanceof Error ? error.message : 'Could not synchronize replay chat.');
         }
       } finally {
@@ -67,7 +79,12 @@ export function useReplayChat({ source, channelId, onMessages, onError }: Replay
     };
 
     const scheduleUpdate = (): void => {
-      if (!video || video.seeking || backfillInProgress || queuedBackfillSeconds !== null) return;
+      if (!video || video.seeking || backfillInProgress) return;
+      if (queuedBackfillSeconds !== null) {
+        queuedBackfillSeconds = video.currentTime;
+        if (!seekTimer) scheduleBackfill();
+        return;
+      }
       const cached = replay.getCachedMessages(video.currentTime);
       if (cached) publish(cached, requestToken);
       const interval = Math.floor(video.currentTime / 3);
@@ -98,6 +115,7 @@ export function useReplayChat({ source, channelId, onMessages, onError }: Replay
       lastInterval = -1;
       window.clearTimeout(updateTimer);
       window.clearTimeout(seekTimer);
+      seekTimer = 0;
       if (video) queuedBackfillSeconds = video.currentTime;
     };
 
@@ -128,21 +146,30 @@ export function useReplayChat({ source, channelId, onMessages, onError }: Replay
 
     const bindVideo = (): void => {
       const nextVideo =
-        document.querySelector<HTMLVideoElement>('#video-player') ?? document.querySelector<HTMLVideoElement>('video');
+        document.querySelector<HTMLVideoElement>('video#video-player, #video-player video') ??
+        document.querySelector<HTMLVideoElement>('video');
       if (!nextVideo || nextVideo === video) return;
 
-      video?.removeEventListener('timeupdate', scheduleUpdate);
+      requestToken += 1;
+      replay.cancelPendingRequests();
+      lastInterval = -1;
+      window.clearTimeout(updateTimer);
       video?.removeEventListener('seeking', handleSeeking);
       video?.removeEventListener('seeked', handleSeeked);
       video = nextVideo;
-      video.addEventListener('timeupdate', scheduleUpdate, { passive: true });
       video.addEventListener('seeking', handleSeeking, { passive: true });
       video.addEventListener('seeked', handleSeeked, { passive: true });
       queuedBackfillSeconds = video.currentTime;
       scheduleBackfill(0);
     };
 
+    const handleTimeUpdate = (event: Event): void => {
+      bindVideo();
+      if (event.target === video) scheduleUpdate();
+    };
+
     bindVideo();
+    document.addEventListener('timeupdate', handleTimeUpdate, true);
     document.addEventListener('loadedmetadata', bindVideo, true);
     document.addEventListener('playing', bindVideo, true);
 
@@ -150,13 +177,13 @@ export function useReplayChat({ source, channelId, onMessages, onError }: Replay
       if (loadPreviousRef.current === loadOlderMessages) loadPreviousRef.current = null;
       abortController.abort();
       replay.cancelPendingRequests();
+      document.removeEventListener('timeupdate', handleTimeUpdate, true);
       document.removeEventListener('loadedmetadata', bindVideo, true);
       document.removeEventListener('playing', bindVideo, true);
       window.clearTimeout(updateTimer);
       window.clearTimeout(seekTimer);
       queuedBackfillSeconds = null;
       backfillInProgress = false;
-      video?.removeEventListener('timeupdate', scheduleUpdate);
       video?.removeEventListener('seeking', handleSeeking);
       video?.removeEventListener('seeked', handleSeeked);
     };

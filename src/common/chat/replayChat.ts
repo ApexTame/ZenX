@@ -237,6 +237,7 @@ export class ReplayChat {
     const oldestWanted = Math.max(this.source.startedAt, playhead - backfillWindowSeconds * 1_000);
     let cursor: string | null = null;
     const seenCursors = new Set<string>();
+    const destinationMessages = new Map<string, ChatMessage>();
 
     for (let pageIndex = 0; pageIndex < maximumBackfillPages; pageIndex += 1) {
       const page = await getReplayChatHistory(
@@ -247,9 +248,10 @@ export class ReplayChat {
       );
       if (signal.aborted) throw createAbortError();
       this.store(page.messages);
+      for (const message of page.messages) destinationMessages.set(message.id, message);
       onPage();
 
-      const available = selectSortedReplayMessages(this.getSortedMessages(), playhead, this.visibleLimit);
+      const available = selectReplayMessages(destinationMessages.values(), playhead, this.visibleLimit);
       const oldestLoaded = available[0] ? Date.parse(available[0].createdAt) : Number.POSITIVE_INFINITY;
       cursor = page.cursor;
       if (available.length >= this.visibleLimit || oldestLoaded <= oldestWanted) break;
