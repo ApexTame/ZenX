@@ -57,13 +57,18 @@ function getPosition(editor: HTMLElement): React.CSSProperties {
   return { left, width: right - left, bottom: window.innerHeight - inputBounds.top + 7 };
 }
 
-function removeNativeSuggestions(): void {
-  document.querySelector<HTMLElement>('#chat-emote-suggestion-panel')?.remove();
+function hideNativeSuggestions(hidden: Set<HTMLElement>): void {
+  const hide = (element: HTMLElement): void => {
+    element.classList.add('zenx-native-suggestions-hidden');
+    hidden.add(element);
+  };
+  const panel = document.querySelector<HTMLElement>('#chat-emote-suggestion-panel');
+  if (panel) hide(panel);
   document.querySelectorAll<HTMLElement>('.bg-surface-base.rounded-t').forEach((surface) => {
     if (surface.closest('#chat-command-suggestion-panel')) return;
     const list = surface.querySelector<HTMLElement>(':scope > div > ul');
     const empty = list?.textContent?.trim() === 'No emote results';
-    if (empty || list?.querySelector('img')) surface.remove();
+    if (empty || list?.querySelector('img')) hide(surface);
   });
 }
 
@@ -123,11 +128,16 @@ export function EmoteSuggestions({ emotes, enabled }: EmoteSuggestionsProps): Re
   const queryActive = enabled && query !== null;
   useEffect(() => {
     if (!queryActive) return;
-    const observer = new MutationObserver(removeNativeSuggestions);
+    const hidden = new Set<HTMLElement>();
+    const hide = (): void => hideNativeSuggestions(hidden);
+    const observer = new MutationObserver(hide);
     observer.observe(document.body, { childList: true, subtree: true });
-    queueMicrotask(removeNativeSuggestions);
+    hide();
 
-    return (): void => observer.disconnect();
+    return (): void => {
+      observer.disconnect();
+      hidden.forEach((element) => element.classList.remove('zenx-native-suggestions-hidden'));
+    };
   }, [queryActive]);
 
   const select = useCallback(

@@ -60,7 +60,7 @@ export function hookKickChat({ onMessages, onSurface }: KickChatHookOptions): ()
   let stopped = false;
 
   const schedule = (): void => {
-    if (!scheduledFrame) scheduledFrame = requestAnimationFrame(synchronize);
+    if (!stopped && !scheduledFrame) scheduledFrame = requestAnimationFrame(synchronize);
   };
 
   const watchForChat = (): void => {
@@ -70,6 +70,7 @@ export function hookKickChat({ onMessages, onSurface }: KickChatHookOptions): ()
   };
 
   const surfaceRef: ChatSurfaceRef = (element): void => {
+    if (stopped) return;
     const surface = element instanceof HTMLElement ? element : null;
     if (surface) observer?.disconnect();
     else watchForChat();
@@ -79,7 +80,7 @@ export function hookKickChat({ onMessages, onSurface }: KickChatHookOptions): ()
   const wrapRenderer = (original: KickRenderFunction): KickRenderFunction => {
     return function zenxChatRenderer(this: unknown, props: KickMessageListProps, ref?: unknown): unknown {
       const nativeElement = original.call(this, props, ref);
-      if (!isKickMessageListProps(props)) return nativeElement;
+      if (stopped || !isKickMessageListProps(props)) return nativeElement;
 
       onMessages(props.messages ?? []);
       const surface = createChatSurfaceElement(findReactElementSymbol(nativeElement), surfaceRef);
@@ -98,16 +99,20 @@ export function hookKickChat({ onMessages, onSurface }: KickChatHookOptions): ()
     }
 
     if (typeof fiber.type !== 'function' || patchedFibers.has(fiber)) return patchedFibers.has(fiber);
-    const original = fiber.type as KickRenderFunction;
+    const original = (fiber.alternate && patchedFibers.get(fiber.alternate)) ?? (fiber.type as KickRenderFunction);
     const wrapped = wrapRenderer(original);
     fiber.type = wrapped;
-    if (fiber.alternate) fiber.alternate.type = wrapped;
+    if (fiber.alternate) {
+      fiber.alternate.type = wrapped;
+      patchedFibers.set(fiber.alternate, original);
+    }
     patchedFibers.set(fiber, original);
     return true;
   };
 
   const synchronize = (): void => {
     scheduledFrame = 0;
+    if (stopped) return;
     const chatroom = document.querySelector('#chatroom-messages');
     if (!chatroom) return;
     const anchor = chatroom.querySelector('.no-scrollbar.relative') ?? chatroom;

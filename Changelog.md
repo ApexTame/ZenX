@@ -1,5 +1,6 @@
 # September 9, 2026
 
+- Fixed: Chat no longer removes Kick's emote controls while typing or navigating, preventing a chat crash during page updates.
 - Improved: improved some Chat performace.
 - Improved: VOD chat loads faster and stays smoother when seeking.
 - Improved: Chat Ui Colors such as Hover messages, Rewards, Subscriptions, Raids etc. match the new Kick colors.

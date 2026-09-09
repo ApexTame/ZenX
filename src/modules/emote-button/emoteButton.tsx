@@ -96,7 +96,8 @@ export function mountEmoteButton(): () => void {
   const clearMount = (): void => {
     buttonRoot?.unmount();
     buttonRoot = null;
-    if (mountPoint?.isConnected && nativeButton) mountPoint.replaceWith(nativeButton);
+    mountPoint?.remove();
+    nativeButton?.classList.remove('zenx-native-emote-button');
     mountPoint = null;
     nativeButton = null;
     mountedWrapper = null;
@@ -110,17 +111,21 @@ export function mountEmoteButton(): () => void {
       return;
     }
 
-    if (wrapper === mountedWrapper && mountPoint?.isConnected) {
+    if (wrapper === mountedWrapper && mountPoint?.isConnected && nativeButton?.parentElement === wrapper) {
       return;
     }
 
     const button = wrapper.querySelector<HTMLButtonElement>(':scope > button');
-    if (!button) return;
+    if (!button) {
+      clearMount();
+      return;
+    }
     clearMount();
 
     const container = document.createElement('span');
     container.className = 'zenx-emote-menu-button-root';
-    button.replaceWith(container);
+    button.classList.add('zenx-native-emote-button');
+    button.before(container);
     nativeButton = button;
     mountPoint = container;
     mountedWrapper = wrapper;
