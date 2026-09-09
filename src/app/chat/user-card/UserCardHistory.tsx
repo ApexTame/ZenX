@@ -175,7 +175,7 @@ export function UserCardHistory({
                   <time className="zenx-user-card-message-time">{formatTime(message.createdAt)}</time>
                   <span className="zenx-user-card-message-line">
                     <span className="zenx-chat-user">
-                      <Badges sender={sender} includeSprites={false} />
+                      <Badges sender={sender} />
                       <span className="zenx-chat-user-username" style={usernameStyle}>
                         {sender.username}
                       </span>

@@ -37,7 +37,6 @@ for (const [path, file] of Object.entries(badgeFiles)) {
 
 interface BadgesProps {
   sender: KickChatSender;
-  includeSprites?: boolean;
 }
 
 interface SubscriberBadgeProviderProps {
@@ -46,10 +45,17 @@ interface SubscriberBadgeProviderProps {
 }
 
 export function SubscriberBadgeProvider({ badges, children }: SubscriberBadgeProviderProps): React.JSX.Element {
-  return <SubscriberBadges value={badges}>{children}</SubscriberBadges>;
+  return (
+    <SubscriberBadges value={badges}>
+      {badgeSprites.map(({ key, Sprite }) => (
+        <Sprite key={key} />
+      ))}
+      {children}
+    </SubscriberBadges>
+  );
 }
 
-export function Badges({ sender, includeSprites = true }: BadgesProps): React.JSX.Element | null {
+export function Badges({ sender }: BadgesProps): React.JSX.Element | null {
   const subscriberBadges = useContext(SubscriberBadges);
   const showAllBadges = useChatFeature('allBadges');
   const showSevenTvBadges = useChatFeature('sevenTvBadges');
@@ -67,7 +73,6 @@ export function Badges({ sender, includeSprites = true }: BadgesProps): React.JS
 
   return (
     <span className="zenx-chat-user-badge-list">
-      {includeSprites && badgeSprites.map(({ key, Sprite }) => <Sprite key={key} />)}
       {imageBadges.map((badge) => {
         const imageUrl = getBadgeImageUrl(badge.image_url);
         const badgeKey = getBadgeLookupKeys({ type: badge.badge_type, text: badge.name }).find(

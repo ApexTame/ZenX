@@ -29,7 +29,7 @@ export function CelebrationEvent({ event, emotes }: CelebrationEventProps): Reac
       </div>
       {event.message && (
         <div className="message-part">
-          <Badges sender={event.sender} includeSprites={false} />
+          <Badges sender={event.sender} />
           <span className="sub-username" style={usernameStyle}>
             {event.username}:
           </span>

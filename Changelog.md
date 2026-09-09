@@ -1,5 +1,6 @@
 # September 9, 2026
 
+- Improved: improved some Chat performace.
 - Improved: VOD chat loads faster and stays smoother when seeking.
 - Improved: Chat Ui Colors such as Hover messages, Rewards, Subscriptions, Raids etc. match the new Kick colors.
 - Improved: 7TV emote updates fill the chat width with square corners, like subscription notices.
