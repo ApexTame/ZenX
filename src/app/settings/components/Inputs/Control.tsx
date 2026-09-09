@@ -133,6 +133,7 @@ function ModuleControl({ module, definitions, notice }: ModuleControlProps): Rea
           value={String(value)}
           label={module.label}
           placeholder={module.placeholder}
+          unit={module.unit}
           disabled={disabled}
           onChange={updateValue}
         />

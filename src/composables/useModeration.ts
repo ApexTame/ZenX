@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { banUser, deleteMessage, getModerationAccess, pinMessage, timeoutUser, unbanUser } from '~/lib/Kick/moderation';
 import { clearModeratedUser, hideModeratedMessage, hideModeratedUser } from '~/db/moderation';
 import type { ChatMessage, ChatModerationState } from '~/types/chat';
+import { getDefaultTimeoutMinutes } from '~/modules/default-timeout/defaultTimeoutModule';
 
 export interface ModerationController {
   access: {
@@ -106,7 +107,7 @@ export function useModeration(
   );
 
   const timeout = useCallback(
-    (message: ChatMessage, minutes = 10): void => {
+    (message: ChatMessage, minutes = getDefaultTimeoutMinutes()): void => {
       run(
         message.id,
         () => timeoutUser(channelSlug, message.sender.id, message.sender.username, minutes),

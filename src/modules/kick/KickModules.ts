@@ -55,6 +55,7 @@ export const Modules: Record<string, ModuleDefinition> = {
     description: "Overrides Kick's chat font size. Leave blank to use Kick's font-size slider.",
     defaultValue: '',
     placeholder: '16',
+    unit: 'px',
     effect: (value): void => {
       const fontSize = normalizeChatFontSize(value);
       if (fontSize) setRootAppearanceVariable('--ZenX-chat-font-size', fontSize);

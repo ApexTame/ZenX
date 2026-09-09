@@ -1,6 +1,8 @@
 # September 10, 2026
 
+- Fixed: moderation controls use the updated chat colors.
 - Fixed: User cards recognize channel bans consistently and refresh the Unban action after moderation changes.
+- Added: Set the default timeout button duration in Chat > Moderation settings.
 - Added: Inline Moderation places compact delete, timeout, and ban controls beside chat messages.
 - Added: Hide pinned KICKs above the chat header in Layout > Chat settings.
 

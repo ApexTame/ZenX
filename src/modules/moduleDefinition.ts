@@ -59,6 +59,7 @@ interface SelectModule extends ModuleConfig<string> {
 
 interface TextModule extends ModuleConfig<string> {
   control: 'TEXT';
+  unit?: string;
   placeholder?: string;
   effect?: (value: string) => ModuleCleanup | void;
 }

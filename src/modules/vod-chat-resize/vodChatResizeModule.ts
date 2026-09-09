@@ -16,6 +16,7 @@ const customWidthModule = DefineModule('TEXT', {
   defaultValue: String(VodChatWidthDefault),
   defaultSetting: VodChatDefaultWidthSettingId,
   placeholder: String(VodChatWidthDefault),
+  unit: 'px',
   disabledIf: { setting: ModuleId, equals: false },
 });
 

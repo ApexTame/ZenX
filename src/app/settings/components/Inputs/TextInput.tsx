@@ -4,6 +4,7 @@ interface TextInputProps {
   value: string;
   label: string;
   placeholder?: string;
+  unit?: string;
   disabled: boolean;
   onChange: (value: string) => void;
 }
@@ -12,6 +13,7 @@ export default function TextInput({
   value,
   label,
   placeholder,
+  unit,
   disabled,
   onChange,
 }: TextInputProps): React.JSX.Element {
@@ -46,7 +48,7 @@ export default function TextInput({
         onBlur={persistDraft}
         onKeyDown={handleKeyDown}
       />
-      <span className="zenx-text-input-unit">px</span>
+      {unit && <span className="zenx-text-input-unit">{unit}</span>}
     </span>
   );
 }
