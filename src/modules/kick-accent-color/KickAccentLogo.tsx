@@ -1,6 +1,14 @@
-import KickIcon from '~/assets/Icons/BrandIcons/KickIcon';
 import '~/assets/Scss/modules/kick-accent-color.scss';
 
 export default function KickAccentLogo(): React.JSX.Element {
-  return <KickIcon aria-label="Kick Logo" />;
+  return (
+    <svg width="78" height="26" viewBox="0 0 72 24" aria-label="Kick Logo">
+      <path
+        fill="currentColor"
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M0 .028h7.7v5.32h2.561v-2.66h2.562V.028h7.7v7.996H17.96v2.66h-2.562v2.66h2.562v2.66h2.562V24h-7.699v-2.66h-2.562v-2.66H7.7V24H0V.028Zm51.364 0h7.7v5.32h2.561v-2.66h2.562V.028h7.7v7.996h-2.563v2.66h-2.562v2.66h2.563v2.66h2.561V24h-7.699v-2.66h-2.562v-2.66h-2.562V24h-7.699V.028Zm-28.251 0h7.699V24h-7.7V.028Zm12.837 0v2.66h-2.562v18.638h2.562v2.66h12.838V15.99h-7.7V7.994h7.7V0H35.95v.028Z"
+      />
+    </svg>
+  );
 }

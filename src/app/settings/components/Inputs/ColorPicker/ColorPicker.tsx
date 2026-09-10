@@ -86,6 +86,7 @@ export default function ColorPicker({
   const popoverRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const frameRef = useRef(0);
+  const previewTimeoutRef = useRef(0);
   const normalizedValue = normalizeHexColor(value) ?? FALLBACK_COLOR;
   const [color, setColor] = useState<HsvColor>(() => hexToHsv(normalizedValue));
   const [hexDraft, setHexDraft] = useState(normalizedValue);
@@ -102,7 +103,10 @@ export default function ColorPicker({
       colorRef.current = normalized;
       setColor(normalized);
       setHexDraft(hex);
-      if (shouldPreview) onPreview?.(hex);
+      if (shouldPreview && onPreview) {
+        window.clearTimeout(previewTimeoutRef.current);
+        previewTimeoutRef.current = window.setTimeout(() => onPreview(hex), 150);
+      }
     },
     [onPreview],
   );
@@ -129,10 +133,12 @@ export default function ColorPicker({
 
   const commitColor = useCallback((): void => {
     flushColor(false);
+    window.clearTimeout(previewTimeoutRef.current);
     const hex = hsvToHex(colorRef.current);
     setHexDraft(hex);
+    onPreview?.(hex);
     if (hex !== normalizedValue) onChange(hex);
-  }, [flushColor, normalizedValue, onChange]);
+  }, [flushColor, normalizedValue, onChange, onPreview]);
 
   const close = useCallback((): void => {
     commitColor();
@@ -160,6 +166,7 @@ export default function ColorPicker({
   useEffect(
     () => (): void => {
       window.cancelAnimationFrame(frameRef.current);
+      window.clearTimeout(previewTimeoutRef.current);
     },
     [],
   );

@@ -7,38 +7,41 @@ export function mountKickAccentLogo(pageDocument: Document): () => void {
   const activeMount = activeMounts.get(pageDocument);
   if (activeMount) return activeMount;
 
-  let nativeLogo: HTMLImageElement | null = null;
-  let logoRoot: ReturnType<typeof createRoot> | null = null;
-  let host: HTMLSpanElement | null = null;
+  const logos = new Map<HTMLImageElement, { host: HTMLSpanElement; cleanup: () => void }>();
   let animationFrame = 0;
   let stopped = false;
 
-  const unmount = (): void => {
-    logoRoot?.unmount();
-    host?.remove();
-    nativeLogo?.style.removeProperty('display');
-    logoRoot = null;
-    host = null;
-    nativeLogo = null;
-  };
   const mount = (): void => {
     animationFrame = 0;
-    const nextLogo = pageDocument.querySelector<HTMLImageElement>('nav a[title="Home"] img');
-
-    if (!nextLogo) {
-      if (host && !host.isConnected) unmount();
-      return;
+    for (const [image, logo] of logos) {
+      if (image.isConnected && logo.host.isConnected) continue;
+      logo.cleanup();
+      logos.delete(image);
     }
-    if (nextLogo === nativeLogo && host?.isConnected) return;
 
-    unmount();
-    nativeLogo = nextLogo;
-    nativeLogo.style.setProperty('display', 'none', 'important');
-    host = pageDocument.createElement('span');
-    host.className = 'zenx-kick-accent-logo';
-    nativeLogo.before(host);
-    logoRoot = createRoot(host);
-    logoRoot.render(<KickAccentLogo />);
+    const images = pageDocument.querySelectorAll<HTMLImageElement>(
+      'nav img[src="https://static.kick.com/kick-logo.svg"]',
+    );
+    for (const image of images) {
+      if (logos.has(image)) continue;
+      const display = image.style.getPropertyValue('display');
+      const priority = image.style.getPropertyPriority('display');
+      const host = pageDocument.createElement('span');
+      host.className = 'zenx-kick-accent-logo';
+      image.style.setProperty('display', 'none', 'important');
+      image.before(host);
+      const root = createRoot(host);
+      root.render(<KickAccentLogo />);
+      logos.set(image, {
+        host,
+        cleanup: (): void => {
+          root.unmount();
+          host.remove();
+          if (display) image.style.setProperty('display', display, priority);
+          else image.style.removeProperty('display');
+        },
+      });
+    }
   };
   const schedule = (): void => {
     if (!animationFrame) animationFrame = requestAnimationFrame(mount);
@@ -54,7 +57,8 @@ export function mountKickAccentLogo(pageDocument: Document): () => void {
     if (activeMounts.get(pageDocument) === stop) activeMounts.delete(pageDocument);
     observer.disconnect();
     if (animationFrame) cancelAnimationFrame(animationFrame);
-    unmount();
+    logos.forEach((logo) => logo.cleanup());
+    logos.clear();
   };
   activeMounts.set(pageDocument, stop);
   return stop;
