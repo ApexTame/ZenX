@@ -8,7 +8,7 @@ import { mountChat } from '~/app/chat/main';
 import { mountSettingsButton } from '~/modules/settingsButton/SettingsButton';
 import { mountEmoteButton } from '~/modules/emote-button/emoteButton';
 import { interceptChatReplies } from '~/common/chat/replySession';
-import { loadModuleSettings } from '~/db/moduleSettings';
+import { waitForModuleSettingsHydration } from '~/db/moduleSettings';
 import { configureUpdateNotices } from '~/store/updateNotices';
 import { log } from '~/lib/logger';
 import { interceptVodPlayback } from '~/store/vodPlayback';
@@ -80,7 +80,7 @@ function waitForDocumentBody(): Promise<void> {
 
 mountSettings();
 
-void Promise.all([loadModuleSettings(), waitForDocumentBody()]).then((): void => {
+void Promise.all([waitForModuleSettingsHydration(), waitForDocumentBody()]).then((): void => {
   startModules(Modules);
   log.info(`ZenX initialized in ${Math.round(performance.now() - bootstrapStartedAt)}ms (site/kick)`);
 });
