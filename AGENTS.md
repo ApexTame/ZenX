@@ -10,6 +10,27 @@ That is the standard ZenX should aim for, inspired by the quality of mature exte
 
 The code should feel like it was written with maintainability in mind from the start, not patched over time.
 
+## Talking to me
+
+- Use simple, non-technical language. Be concise and easy to understand.
+- No em dashes in generated content, such as emails or app copy. Chat replies and code are exempt.
+
+## Reading my prompts
+
+- I often dictate my prompts. Focus on what I mean, even when the wording is rough.
+
+## Doing the work
+
+- Infer the outcome I want from the request, conversation, and project context. Include the ordinary steps needed to make that outcome usable, even when I have not listed each step. Keep this within the requested scope.
+- Resolve routine uncertainty by inspecting the relevant context and making reasonable, reversible choices. Ask only when a missing answer would materially change the result and cannot be inferred. Continue independent work while waiting.
+- Carry the work through the necessary implementation, integration, and relevant verification. An intermediate artifact, a passing build, or a list of findings is complete only when it satisfies the requested outcome. Keep explanations concise without shortening the work.
+- In performance work, measure the actual bottleneck before changing it. Compare the same workload before and after, report the numbers and tradeoffs, and keep behavior intact.
+
+## Verification
+
+- Verify the result I’ll actually use, and be clear about anything you haven’t tested.
+- Before ending, compare the result with my original request and later corrections. If my likely next message would ask for an obvious missing step within the authorized scope, complete that step now. If something remains blocked, state exactly what is unfinished and what prevents completion.
+
 ## Core Rules
 
 - Keep the code clean, simple, and typed.
