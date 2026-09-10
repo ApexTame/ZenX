@@ -12,8 +12,14 @@ const linkPattern = /^(?:https?:\/\/|www\.)[^\s]+$/i;
 
 const mentionPattern = /^@([\p{L}\p{N}_-]+)([.,!?;:]*)$/u;
 
+// Preserve flag emoji sequences; remove stray invisible tags that can create blank lines.
+const strayTagPattern = /(\u{1F3F4}[\u{E0020}-\u{E007E}]+\u{E007F})|[\u{E0000}-\u{E007F}]/gu;
+
 export function tokenizeChatMessage(content: string, emotes: EmoteMap = new Map()): ChatToken[] {
-  const normalizedContent = content.replace(/[\u200B\u2060\uFEFF]/gu, '').trim();
+  const normalizedContent = content
+    .replace(strayTagPattern, '$1')
+    .replace(/[\u200B\u2060\uFEFF]/gu, '')
+    .trim();
   const tokens: ChatToken[] = [];
   let cursor = 0;
 

@@ -1,5 +1,6 @@
 # September 10, 2026
 
+- Fixed: Invisible characters after emotes no longer create blank chat lines in Chrome.
 - Fixed: Color picker dragging is way more responsive and better perforamce.
 - Fixed: Kick accent colors use the updated logo without the beta label.
 - Fixed: Reply previews no longer disappear when replying within an existing thread.
