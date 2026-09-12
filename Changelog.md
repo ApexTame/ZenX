@@ -1,5 +1,10 @@
 # September 12, 2026
 
+- Added: Flash the browser tab title when chat mentions or replies to you.
+- Added: Bookmark live-stream moments and revisit them on the matching VOD timeline.
+- Added: Set the default timeout button duration in Chat > Moderation settings.
+- Added: Inline Moderation places compact delete, timeout, and ban controls beside chat messages.
+- Added: Hide pinned KICKs above the chat header in Layout > Chat settings.
 - Fixed: Chat action buttons now match Kick's updated background color.
 - Fixed: Switching between ZenX and Kick Native message styles updates your other open tabs.
 - Fixed: Invisible characters after emotes no longer create blank chat lines in Chrome.
@@ -9,10 +14,6 @@
 - Fixed: Show Viewer count now has the green viewer count and muted watching label.
 - Fixed: moderation controls use the updated chat colors.
 - Fixed: User cards recognize channel bans consistently and refresh the Unban action after moderation changes.
-- Added: Set the default timeout button duration in Chat > Moderation settings.
-- Added: Inline Moderation places compact delete, timeout, and ban controls beside chat messages.
-- Added: Hide pinned KICKs above the chat header in Layout > Chat settings.
-
 
 # September 9, 2026
 

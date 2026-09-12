@@ -10,6 +10,7 @@ export type ChatFeature =
   | 'inlineModeration'
   | 'dragToModerate'
   | 'moderationLogs'
+  | 'mentionAlerts'
   | 'actionCommand'
   | 'clipPreviews';
 
@@ -27,6 +28,7 @@ const features: Record<ChatFeature, boolean> = {
   inlineModeration: false,
   dragToModerate: false,
   moderationLogs: false,
+  mentionAlerts: false,
   actionCommand: false,
   clipPreviews: false,
 };
@@ -43,6 +45,7 @@ const listeners: Record<ChatFeature, Set<FeatureListener>> = {
   inlineModeration: new Set(),
   dragToModerate: new Set(),
   moderationLogs: new Set(),
+  mentionAlerts: new Set(),
   actionCommand: new Set(),
   clipPreviews: new Set(),
 };

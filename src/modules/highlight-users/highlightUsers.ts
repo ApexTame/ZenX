@@ -1,4 +1,5 @@
 import { asRecord } from '~/common/objects';
+import { messageMentionsUsername } from '~/common/chat/mentions';
 import { getModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import { DefaultZenXAccentColor, normalizeZenXAccentColor } from '~/modules/zenx-accent-color/zenxAccentColor';
 import type { ChatMessage } from '~/types/chat';
@@ -132,13 +133,6 @@ export function subscribeHighlightUsersSettings(listener: () => void): () => voi
   return (): void => unsubscribers.forEach((unsubscribe) => unsubscribe());
 }
 
-function mentionsUsername(content: string, username: string): boolean {
-  const normalizedUsername = normalizeHighlightUsername(username);
-  if (!normalizedUsername) return false;
-  const escapedUsername = normalizedUsername.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-  return new RegExp(`(^|[^a-z0-9_])@?${escapedUsername}(?=$|[^a-z0-9_])`, 'iu').test(content);
-}
-
 export function getMessageHighlight(
   message: ChatMessage,
   settings: HighlightUsersSettings | null,
@@ -155,7 +149,7 @@ export function getMessageHighlight(
     if (normalizeHighlightUsername(message.reply?.username ?? '') === currentUser) {
       return { color: settings.replyColor ?? normalizeZenXAccentColor(zenxAccentColor), label: 'Replying To You' };
     }
-    if (mentionsUsername(message.content, currentUser)) {
+    if (messageMentionsUsername(message.content, currentUser)) {
       return { color: settings.mentionColor, label: 'Mentioned You' };
     }
   }

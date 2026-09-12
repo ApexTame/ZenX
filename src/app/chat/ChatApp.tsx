@@ -80,7 +80,14 @@ export function ChatApp({ route, chatModules }: ChatAppProps): React.JSX.Element
       </div>
       <ReplyBar replayStartedAt={state.replaySource?.startedAt} emotes={settings.emotes} />
       {chatModules.map(({ id, Component }) => (
-        <Component key={id} items={state.items} rollingItems={rollingItems} moderation={moderation} />
+        <Component
+          key={id}
+          items={state.items}
+          rollingItems={rollingItems}
+          moderation={moderation}
+          currentUsername={settings.currentUser?.username ?? null}
+          firstLiveMessageId={state.firstLiveMessageId}
+        />
       ))}
       {userCard && (
         <UserCard

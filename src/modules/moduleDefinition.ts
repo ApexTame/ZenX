@@ -100,6 +100,8 @@ export interface ChatModuleProps {
   items: ChatFeedItem[];
   rollingItems: ChatFeedItem[];
   moderation: ModerationController;
+  currentUsername: string | null;
+  firstLiveMessageId: string | null;
 }
 
 export interface ChatModule {
