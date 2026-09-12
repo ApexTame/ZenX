@@ -1,5 +1,6 @@
-# September 10, 2026
+# September 12, 2026
 
+- Fixed: Chat action buttons now match Kick's updated background color.
 - Fixed: Switching between ZenX and Kick Native message styles updates your other open tabs.
 - Fixed: Invisible characters after emotes no longer create blank chat lines in Chrome.
 - Fixed: Color picker dragging is way more responsive and better perforamce.
@@ -11,6 +12,7 @@
 - Added: Set the default timeout button duration in Chat > Moderation settings.
 - Added: Inline Moderation places compact delete, timeout, and ban controls beside chat messages.
 - Added: Hide pinned KICKs above the chat header in Layout > Chat settings.
+
 
 # September 9, 2026
 

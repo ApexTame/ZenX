@@ -7,7 +7,7 @@ zenx-container {
     overflow: hidden;
     border: 1px solid var(--ZenX-border);
     border-radius: var(--ZenX-border-radius-medium);
-    background: var(--ZenX-background-elevated);
+    background: var(--ZenX-chat-input-background);
     box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
     opacity: 0;
     pointer-events: none;
