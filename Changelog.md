@@ -1,4 +1,4 @@
-# September 13, 2026
+# September 14, 2026
 
 - Added: Flash the browser tab title when chat mentions or replies to you.
 - Added: Bookmark live-stream moments and revisit them on the matching VOD timeline.

@@ -1,4 +1,3 @@
-import { liveQuery } from 'dexie';
 import { asRecord } from '~/common/objects';
 import { log } from '~/lib/logger';
 import { FavoriteEmotesSettingId, isSettingValue, parseFavoriteEmotes } from '~/common/settings';
@@ -83,19 +82,14 @@ function broadcastSetting(id: string, value: StoredSettingValue): void {
   window.postMessage(message, window.location.origin);
 }
 
-function readSettings(): Promise<void> {
-  return new Promise((resolve): void => {
-    liveQuery(() => database.moduleSettings.toArray()).subscribe({
-      next: (settings): void => {
-        settings.forEach(({ id, value }) => applySetting(id, value));
-        resolve();
-      },
-      error: (error: unknown): void => {
-        log.warn('IndexedDB unavailable; using in-memory settings (site/kick)', error);
-        resolve();
-      },
-    });
-  });
+async function readSettings(): Promise<void> {
+  try {
+    const settings = await database.moduleSettings.toArray();
+    settings.forEach(({ id, value }) => applySetting(id, value));
+    log.info(`User settings loaded (${settings.length} entries) (site/kick)`);
+  } catch (error: unknown) {
+    log.warn('IndexedDB unavailable; using in-memory settings (site/kick)', error);
+  }
 }
 
 export function loadModuleSettings(): Promise<void> {

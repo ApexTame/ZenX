@@ -15,6 +15,7 @@ export function createMentionTitleFlasher(pageDocument: Document = document): Me
 
   let baseTitle = pageDocument.title;
   let alertTitle = '';
+  let windowFocused = pageDocument.hasFocus();
   let showingAlert = false;
   let interval: number | null = null;
   let timeout: number | null = null;
@@ -25,45 +26,50 @@ export function createMentionTitleFlasher(pageDocument: Document = document): Me
     interval = null;
     timeout = null;
   };
+  const writeTitle = (title: string): void => {
+    if (pageDocument.title !== title) pageDocument.title = title;
+  };
   const stop = (): void => {
     clearTimers();
-    if (showingAlert && pageDocument.title === alertTitle) pageDocument.title = baseTitle;
+    if (showingAlert && pageDocument.title === alertTitle) writeTitle(baseTitle);
     showingAlert = false;
   };
-  const handleAttention = (): void => {
-    if (!pageDocument.hidden || pageDocument.hasFocus()) stop();
+  const handleVisibility = (): void => {
+    if (!pageDocument.hidden && windowFocused) stop();
   };
-  const titleObserver = new pageWindow.MutationObserver((): void => {
-    if (interval === null || pageDocument.title === alertTitle || pageDocument.title === baseTitle) return;
-    baseTitle = pageDocument.title;
-  });
-  const titleElement = pageDocument.querySelector('title');
-  if (titleElement) titleObserver.observe(titleElement, { childList: true, characterData: true, subtree: true });
-  pageDocument.addEventListener('visibilitychange', handleAttention);
-  pageWindow.addEventListener('focus', handleAttention);
+  const handleFocus = (): void => {
+    windowFocused = true;
+    stop();
+  };
+  const handleBlur = (): void => {
+    windowFocused = false;
+  };
+  pageDocument.addEventListener('visibilitychange', handleVisibility);
+  pageWindow.addEventListener('focus', handleFocus);
+  pageWindow.addEventListener('blur', handleBlur);
   pageWindow.addEventListener('pagehide', stop);
 
   return {
     flash: (username): void => {
-      if (!pageDocument.hidden && pageDocument.hasFocus()) return;
+      if (!pageDocument.hidden && windowFocused) return;
       if (interval === null) baseTitle = pageDocument.title;
       else clearTimers();
 
       alertTitle = `@${username} mentioned you`;
       showingAlert = true;
-      pageDocument.title = alertTitle;
+      writeTitle(alertTitle);
       interval = pageWindow.setInterval((): void => {
         showingAlert = !showingAlert;
-        pageDocument.title = showingAlert ? alertTitle : baseTitle;
+        writeTitle(showingAlert ? alertTitle : baseTitle);
       }, FlashInterval);
       timeout = pageWindow.setTimeout(stop, FlashDuration);
     },
     stop,
     destroy: (): void => {
       stop();
-      titleObserver.disconnect();
-      pageDocument.removeEventListener('visibilitychange', handleAttention);
-      pageWindow.removeEventListener('focus', handleAttention);
+      pageDocument.removeEventListener('visibilitychange', handleVisibility);
+      pageWindow.removeEventListener('focus', handleFocus);
+      pageWindow.removeEventListener('blur', handleBlur);
       pageWindow.removeEventListener('pagehide', stop);
     },
   };
