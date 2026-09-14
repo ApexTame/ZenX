@@ -7,7 +7,7 @@ export const Modules = {
   'adaptive-speed': DefineModule('TOGGLE', {
     category: [Categorys.Video, 'Player'],
     label: 'Adaptive Speed',
-    description: 'Automatically speeds up live streams when they fall behind.',
+    description: 'Catches up to live while protecting the stream buffer.',
     defaultValue: false,
     effect: (enabled): (() => void) | undefined => {
       if (!enabled) return undefined;

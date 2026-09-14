@@ -1,5 +1,6 @@
 # September 15, 2026
 
+- Improved: Adaptive Speed now catches up sooner, feels smoother, and better protects unstable streams from buffering.
 - Fixed: Typed emote images now match lowercase emote names.
 - Fixed: Chat now stays at the bottom when a clip preview finishes loading.
 - Fixed: The settings sidebar now remembers whether it was collapsed after refreshing.
