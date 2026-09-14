@@ -27,6 +27,23 @@ interface SettingsAppProps {
 }
 
 type SettingsPanel = { kind: 'category' } | { kind: 'profile' } | { kind: 'editor'; module: SettingsModule };
+const SidebarCollapsedStorageKey = 'zenx-settings-sidebar-collapsed';
+
+function readSidebarCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(SidebarCollapsedStorageKey) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function writeSidebarCollapsed(collapsed: boolean): void {
+  try {
+    window.localStorage.setItem(SidebarCollapsedStorageKey, String(collapsed));
+  } catch {
+    // Keep the current page state when storage is unavailable.
+  }
+}
 
 function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
   const categories = useMemo(() => createSettingsCategories(modules), [modules]);
@@ -39,7 +56,7 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
   const profileOpen = panel.kind === 'profile';
   const editorModule = panel.kind === 'editor' ? panel.module : null;
   const [searchQuery, setSearchQuery] = useState('');
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
   const scrollingTo = useRef<SettingsSelection | null>(null);
   const scrollReleaseTimer = useRef<number | null>(null);
   const closeTimer = useRef<number | null>(null);
@@ -180,7 +197,11 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
 
   const toggleSidebar = useCallback((): void => {
     setSearchQuery('');
-    setSidebarCollapsed((current) => !current);
+    setSidebarCollapsed((current) => {
+      const collapsed = !current;
+      writeSidebarCollapsed(collapsed);
+      return collapsed;
+    });
   }, []);
 
   useEffect(() => {

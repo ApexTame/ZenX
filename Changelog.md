@@ -5,6 +5,9 @@
 - Added: Set the default timeout button duration in Chat > Moderation settings.
 - Added: Inline Moderation places compact delete, timeout, and ban controls beside chat messages.
 - Added: Hide pinned KICKs above the chat header in Layout > Chat settings.
+- Fixed: The settings sidebar now remembers whether it was collapsed after refreshing.
+- Fixed: Chat now stays at the bottom when a clip preview finishes loading.
+- Fixed: Typed emote images now match lowercase emote names.
 - Fixed: Chat action buttons now match Kick's updated background color.
 - Fixed: Switching between ZenX and Kick Native message styles updates your other open tabs.
 - Fixed: Invisible characters after emotes no longer create blank chat lines in Chrome.

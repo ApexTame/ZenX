@@ -175,13 +175,13 @@ export function useChatScroll(
 
   useLayoutEffect(() => {
     const element = scroller.current;
-    if (!onLoadPrevious || pausedItems || !element) return;
+    if (pausedItems || !element) return;
 
     const observer = new ResizeObserver(() => scrollToBottom(0));
     observer.observe(element);
     if (element.firstElementChild) observer.observe(element.firstElementChild);
     return (): void => observer.disconnect();
-  }, [onLoadPrevious, pausedItems, scrollToBottom]);
+  }, [pausedItems, scrollToBottom]);
 
   useLayoutEffect(() => {
     if (prependScrollHeight.current !== null && scroller.current) {

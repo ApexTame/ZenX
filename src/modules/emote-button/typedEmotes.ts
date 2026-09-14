@@ -8,7 +8,7 @@ export function getTypedEmote(text: string, caret: number, emotes: EmoteMap): Ch
   const name = text.slice(0, caret).match(/(?:^|\s)([^\s]{1,50})\s$/u)?.[1];
   if (!name) return null;
 
-  const emote = emotes.get(name);
+  const emote = emotes.get(name) ?? emotes.get(name.toLocaleUpperCase());
   return emote && !emote.locked ? emote : null;
 }
 
