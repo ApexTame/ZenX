@@ -129,11 +129,11 @@ When updating `Changelog.md`, follow this format:
 
 ### Format Rules
 
-| Prefix     | Use For                  | Example                                 |
-| ---------- | ------------------------ | --------------------------------------- |
-| `Added:`   | New features             | `Added: Dark mode toggle in settings`   |
-| `Fixed:`   | Bug fixes                | `Fixed: Login crash on iOS 15`          |
-| `Changed:` | Notable behavior changes | `Changed: Default export format to CSV` |
+| Prefix      | Use For                  | Example                                                                      |
+| ----------- | ------------------------ | ---------------------------------------------------------------------------- |
+| `Added:`    | New features             | `Added: Dark mode toggle in settings`                                        |
+| `Fixed:`    | Bug fixes                | `Fixed: Login crash on iOS 15`                                               |
+| `Imporved:` | Notable behavior changes | `Improved: Default export format to CSV, or Improved a module or performace` |
 
 ### Date Headers
 
