@@ -9,6 +9,7 @@ export interface ChatEmote {
   provider: EmoteProvider;
   scope: EmoteScope;
   setName: string;
+  zeroWidth?: boolean;
   avatarUrl?: string;
   subscriberOnly?: boolean;
   locked?: boolean;

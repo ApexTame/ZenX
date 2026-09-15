@@ -20,6 +20,7 @@ function parseEmote(value: unknown, context: SeventvUpdateContext): ChatEmote | 
   const id = getText(data, 'id') ?? getText(activeEmote, 'id');
   const name = getText(activeEmote, 'name');
   if (!id || !name) return null;
+  const flags = activeEmote?.flags;
 
   return {
     id,
@@ -28,6 +29,7 @@ function parseEmote(value: unknown, context: SeventvUpdateContext): ChatEmote | 
     provider: 'seventv',
     scope: 'channel',
     setName: context.setName,
+    zeroWidth: typeof flags === 'number' && (flags & 1) === 1,
     ...(context.avatarUrl ? { avatarUrl: context.avatarUrl } : {}),
   };
 }

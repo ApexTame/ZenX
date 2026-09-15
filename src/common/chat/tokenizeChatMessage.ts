@@ -2,7 +2,7 @@ import type { EmoteMap } from '~/types/emotes';
 
 type ChatToken =
   | { kind: 'text'; content: string }
-  | { kind: 'emote'; id: string; name: string; imageUrl?: string }
+  | { kind: 'emote'; id: string; name: string; imageUrl?: string; zeroWidth: boolean }
   | { kind: 'link'; url: string; content: string }
   | { kind: 'mention'; username: string; content: string };
 
@@ -23,6 +23,16 @@ export function tokenizeChatMessage(content: string, emotes: EmoteMap = new Map(
   const tokens: ChatToken[] = [];
   let cursor = 0;
 
+  const pushEmote = (id: string, name: string, imageUrl: string | undefined, zeroWidth: boolean): void => {
+    if (zeroWidth) {
+      const spacing = tokens.at(-1);
+      if (spacing?.kind === 'text' && !spacing.content.trim()) tokens.pop();
+    }
+
+    const overlaysPreviousEmote = zeroWidth && tokens.at(-1)?.kind === 'emote';
+    tokens.push({ kind: 'emote', id, name, imageUrl, zeroWidth: overlaysPreviousEmote });
+  };
+
   const tokenizeText = (text: string): void => {
     let textBuffer = '';
     const flushText = (): void => {
@@ -37,7 +47,7 @@ export function tokenizeChatMessage(content: string, emotes: EmoteMap = new Map(
       const emote = emotes.get(part);
       if (emote) {
         flushText();
-        tokens.push({ kind: 'emote', id: emote.id, name: emote.name, imageUrl: emote.imageUrl });
+        pushEmote(emote.id, emote.name, emote.imageUrl, emote.zeroWidth === true);
         continue;
       }
 
@@ -71,7 +81,8 @@ export function tokenizeChatMessage(content: string, emotes: EmoteMap = new Map(
       tokenizeText(normalizedContent.slice(cursor, index));
     }
 
-    tokens.push({ kind: 'emote', id, name });
+    const emote = emotes.get(name);
+    pushEmote(id, name, emote?.imageUrl, emote?.zeroWidth === true);
     cursor = index + match[0].length;
   }
 

@@ -5,11 +5,19 @@ interface EmoteTokenProps {
   id: string;
   name: string;
   imageUrl?: string;
+  zeroWidth?: boolean;
   provider?: string;
   setName?: string;
 }
 
-export function EmoteToken({ id, name, imageUrl, provider = 'Kick', setName }: EmoteTokenProps): React.JSX.Element {
+export function EmoteToken({
+  id,
+  name,
+  imageUrl,
+  zeroWidth = false,
+  provider = 'Kick',
+  setName,
+}: EmoteTokenProps): React.JSX.Element {
   const showImage = useChatFeature('emoteTooltipImages');
   const source = imageUrl ?? `https://files.kick.com/emotes/${id}/fullsize`;
 
@@ -29,7 +37,7 @@ export function EmoteToken({ id, name, imageUrl, provider = 'Kick', setName }: E
         )
       }
     >
-      <span className="zenx-chat-emote-wrap">
+      <span className={`zenx-chat-emote-wrap${zeroWidth ? ' zero-width' : ''}`}>
         <img className="zenx-chat-emote" src={source} alt={name} />
       </span>
     </Tooltip>

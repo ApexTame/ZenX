@@ -1,5 +1,6 @@
 # September 15, 2026
 
+- Fixed: 7TV overlay emotes now stack correctly on the previous emote.
 - Improved: Replies now use Kick's native reply and thread interface.
 - Improved: Adaptive Speed now catches up sooner, feels smoother, and better protects unstable streams from buffering.
 - Fixed: Typed emote images now match lowercase emote names.

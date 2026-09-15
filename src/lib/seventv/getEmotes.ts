@@ -42,6 +42,7 @@ function parseSevenTvSet(value: unknown, scope: EmoteScope, fallbackName: string
     const id = data?.id;
     const name = activeEmote?.name;
     if (typeof id !== 'string' || typeof name !== 'string' || !name) continue;
+    const flags = activeEmote.flags;
     emotes.push({
       id,
       name,
@@ -49,6 +50,7 @@ function parseSevenTvSet(value: unknown, scope: EmoteScope, fallbackName: string
       provider: 'seventv',
       scope,
       setName,
+      zeroWidth: typeof flags === 'number' && (flags & 1) === 1,
       ...(avatarUrl ? { avatarUrl } : {}),
     });
   }

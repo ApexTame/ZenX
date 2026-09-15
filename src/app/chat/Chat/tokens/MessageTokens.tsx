@@ -32,6 +32,7 @@ export function MessageTokens({
               id={token.id}
               name={token.name}
               imageUrl={token.imageUrl}
+              zeroWidth={token.zeroWidth}
               provider={emote?.provider === 'seventv' ? '7TV' : 'Kick'}
               setName={emote?.setName}
             />

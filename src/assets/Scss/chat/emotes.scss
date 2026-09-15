@@ -3,6 +3,21 @@
     position: relative;
     display: inline-block;
     vertical-align: middle;
+
+    &.zero-width {
+      z-index: 1;
+      width: 0;
+      height: var(--ZenX-chat-emote-height);
+
+      .zenx-chat-emote {
+        position: absolute;
+        top: 50%;
+        right: var(--ZenX-chat-emote-spacing);
+        max-width: none;
+        margin: 0;
+        transform: translateY(-50%);
+      }
+    }
   }
 
   .zenx-chat-emote {
