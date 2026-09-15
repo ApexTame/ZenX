@@ -49,15 +49,6 @@ export interface ChatReply {
 
 export type MentionClickHandler = (username: string, x: number, y: number) => void;
 
-export interface ReplyTarget {
-  messageId: string;
-  userId: number;
-  username: string;
-  content: string;
-  createdAt: string;
-  color: string;
-}
-
 export type ChatModerationState = 'deleted' | 'banned' | 'timedout';
 export type ChatConnectionStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting';
 

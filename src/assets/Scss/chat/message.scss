@@ -192,6 +192,7 @@ zenx-container {
     color: var(--ZenX-text-color-muted);
     font-size: calc(var(--ZenX-chat-font-size, var(--chatroom-font-size, 12px)) * 11 / 12);
     line-height: 1.25;
+    text-align: left;
     text-overflow: ellipsis;
     white-space: nowrap;
 

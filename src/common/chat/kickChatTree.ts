@@ -1,5 +1,6 @@
 export interface KickMessageListProps extends Record<string, unknown> {
   messages?: unknown[];
+  children?: (message: unknown) => unknown;
 }
 
 export type KickRenderFunction = (props: KickMessageListProps, ref?: unknown) => unknown;
@@ -7,9 +8,9 @@ export type ChatSurfaceRef = (element: Element | null) => void;
 
 interface RuntimeElement {
   $$typeof: symbol;
-  type: string;
-  key: null;
-  ref: ChatSurfaceRef;
+  type: unknown;
+  key: string;
+  ref: unknown;
   props: Record<string, unknown>;
 }
 
@@ -21,6 +22,36 @@ interface ReplacementResult {
   node: unknown;
   replaced: boolean;
 }
+
+interface ReactClassUpdater {
+  enqueueSetState: (
+    instance: NativeThreadBridge,
+    state: NativeThreadBridgeState,
+    callback?: (() => void) | null,
+    callerName?: string,
+  ) => void;
+}
+
+interface NativeThreadBridgeProps {
+  symbol: symbol;
+  renderMessage: (message: unknown) => unknown;
+}
+
+interface NativeThreadBridgeState {
+  request: ThreadActionRequest | null;
+}
+
+interface ThreadActionRequest {
+  message: unknown;
+  scheduled: boolean;
+  complete: () => void;
+}
+
+export interface NativeThreadBridgeHandle {
+  open: (message: unknown) => void;
+}
+
+export type NativeThreadBridgeRef = (bridge: NativeThreadBridgeHandle | null) => void;
 
 const defaultReactElementSymbol = Symbol.for('react.transitional.element');
 
@@ -54,9 +85,124 @@ export function createChatSurfaceElement(symbol: symbol, ref: ChatSurfaceRef): R
   return {
     $$typeof: symbol,
     type: 'zenx-container',
-    key: null,
+    key: 'zenx-chat',
     ref,
     props: { ref },
+  };
+}
+
+function getComponentRender(value: unknown): ((props: Record<string, unknown>, ref?: unknown) => unknown) | null {
+  if (typeof value === 'function') return value as (props: Record<string, unknown>, ref?: unknown) => unknown;
+  if (!isRecord(value)) return null;
+  if (typeof value.type === 'function') {
+    return value.type as (props: Record<string, unknown>, ref?: unknown) => unknown;
+  }
+  if (typeof value.render === 'function') {
+    return value.render as (props: Record<string, unknown>, ref?: unknown) => unknown;
+  }
+  return null;
+}
+
+function findThreadAction(value: unknown): (() => void) | null {
+  if (Array.isArray(value)) {
+    for (const child of value) {
+      const action = findThreadAction(child);
+      if (action) return action;
+    }
+    return null;
+  }
+  if (!isReactElement(value)) return null;
+
+  const { onClick, originalMessageId, originalSenderUsername } = value.props;
+  if (
+    typeof onClick === 'function' &&
+    typeof originalMessageId === 'string' &&
+    typeof originalSenderUsername === 'string'
+  ) {
+    return onClick as () => void;
+  }
+  return findThreadAction(value.props.children);
+}
+
+function NativeThreadAction({
+  request,
+  renderMessage,
+}: NativeThreadBridgeProps & {
+  request: ThreadActionRequest;
+}): null {
+  const messageElement = renderMessage(request.message);
+  if (!isReactElement(messageElement)) return null;
+
+  const renderEntry = getComponentRender(messageElement.type);
+  const entryElement = renderEntry?.(messageElement.props);
+  if (!isReactElement(entryElement)) return null;
+
+  const renderReply = getComponentRender(entryElement.type);
+  const replyElement = renderReply?.(entryElement.props);
+  const action = findThreadAction(replyElement);
+
+  if (!request.scheduled) {
+    request.scheduled = true;
+    queueMicrotask((): void => {
+      action?.();
+      request.complete();
+    });
+  }
+  return null;
+}
+
+class NativeThreadBridge {
+  props: NativeThreadBridgeProps;
+  state: NativeThreadBridgeState = { request: null };
+  context: unknown;
+  refs: Record<string, unknown> = {};
+  private updater: ReactClassUpdater;
+
+  constructor(props: NativeThreadBridgeProps, context: unknown, updater: ReactClassUpdater) {
+    this.props = props;
+    this.context = context;
+    this.updater = updater;
+  }
+
+  open(message: unknown): void {
+    const request: ThreadActionRequest = {
+      message,
+      scheduled: false,
+      complete: (): void => this.update({ request: null }),
+    };
+    this.update({ request });
+  }
+
+  render(): RuntimeElement | null {
+    const { request } = this.state;
+    if (!request) return null;
+    return {
+      $$typeof: this.props.symbol,
+      type: NativeThreadAction,
+      key: 'zenx-thread-action',
+      ref: null,
+      props: { request, renderMessage: this.props.renderMessage },
+    };
+  }
+
+  private update(state: NativeThreadBridgeState): void {
+    this.updater.enqueueSetState(this, state, null, 'NativeThreadBridge');
+  }
+}
+
+Reflect.set(NativeThreadBridge.prototype, 'isReactComponent', {});
+
+export function createNativeThreadBridgeElement(
+  symbol: symbol,
+  renderMessage: (message: unknown) => unknown,
+  ref: NativeThreadBridgeRef,
+): RuntimeElement {
+  return {
+    $$typeof: symbol,
+    type: NativeThreadBridge,
+    key: 'zenx-thread-bridge',
+    ref,
+    props: { symbol, renderMessage, ref },
   };
 }
 
@@ -71,25 +217,25 @@ function isNativeMessageList(element: ReactElementLike): boolean {
   return classes.has('no-scrollbar') && classes.has('relative');
 }
 
-function replaceNode(value: unknown, surface: RuntimeElement): ReplacementResult {
+function replaceNode(value: unknown, replacements: RuntimeElement[]): ReplacementResult {
   if (!isReactElement(value)) return { node: value, replaced: false };
-  if (isNativeMessageList(value)) return { node: surface, replaced: true };
+  if (isNativeMessageList(value)) return { node: replacements, replaced: true };
 
-  const children = replaceKickMessageList(value.props.children, surface);
+  const children = replaceKickMessageList(value.props.children, replacements);
   if (!children.replaced && value.props.id !== 'chatroom-messages') return { node: value, replaced: false };
 
   return {
-    node: { ...value, props: { ...value.props, children: children.replaced ? children.node : surface } },
+    node: { ...value, props: { ...value.props, children: children.replaced ? children.node : replacements } },
     replaced: true,
   };
 }
 
-export function replaceKickMessageList(children: unknown, surface: RuntimeElement): ReplacementResult {
-  if (!Array.isArray(children)) return replaceNode(children, surface);
+export function replaceKickMessageList(children: unknown, replacements: RuntimeElement[]): ReplacementResult {
+  if (!Array.isArray(children)) return replaceNode(children, replacements);
 
   let replaced = false;
   const nodes = children.map((child) => {
-    const result = replaceNode(child, surface);
+    const result = replaceNode(child, replacements);
     replaced ||= result.replaced;
     return result.node;
   });

@@ -47,7 +47,7 @@ export function mountChat(chatModules: ChatModule[]): () => void {
     mountedRoute = routeKey;
     chatRoot.render(
       <StrictMode>
-        <ChatApp route={route} chatModules={chatModules} />
+        <ChatApp route={route} chatModules={chatModules} chatActions={chatHook.actions} />
       </StrictMode>,
     );
     log.info(`Custom chat mounted (${route.kind}) (site/kick)`);
@@ -70,7 +70,7 @@ export function mountChat(chatModules: ChatModule[]): () => void {
     });
   };
 
-  const stopChatHook = hookKickChat({
+  const chatHook = hookKickChat({
     onMessages: publishNativeChatMessages,
     onSurface: handleSurface,
   });
@@ -97,7 +97,7 @@ export function mountChat(chatModules: ChatModule[]): () => void {
     window.removeEventListener('popstate', handleNavigation);
     if (history.pushState === pushState) history.pushState = originalPushState;
     if (history.replaceState === replaceState) history.replaceState = originalReplaceState;
-    stopChatHook();
+    chatHook.stop();
     clearMount();
   };
 }

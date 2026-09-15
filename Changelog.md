@@ -1,5 +1,6 @@
 # September 15, 2026
 
+- Improved: Replies now use Kick's native reply and thread interface.
 - Improved: Adaptive Speed now catches up sooner, feels smoother, and better protects unstable streams from buffering.
 - Fixed: Typed emote images now match lowercase emote names.
 - Fixed: Chat now stays at the bottom when a clip preview finishes loading.

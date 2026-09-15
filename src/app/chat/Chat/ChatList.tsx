@@ -15,6 +15,7 @@ import { SeventvEmoteUpdate } from '~/app/chat/events/SeventvEmoteUpdate';
 import { ChatMessage } from '~/app/chat/Chat/ChatMessage';
 import { useChatFeature } from '~/composables/useChatFeature';
 import { getVisibleChatFeed } from '~/common/chat/chatFeed';
+import type { KickChatActions } from '~/common/chat/kickChatHook';
 
 interface ChatListProps {
   items: ChatFeedItem[];
@@ -28,6 +29,7 @@ interface ChatListProps {
   onUserClick: (request: UserCardRequest) => void;
   chatters: Map<string, KickChatSender>;
   onMentionClick: MentionClickHandler;
+  chatActions: KickChatActions;
 }
 
 function renderEvent(event: ChatEvent, emotes: EmoteMap): React.JSX.Element {
@@ -53,6 +55,7 @@ export function ChatList({
   onUserClick,
   chatters,
   onMentionClick,
+  chatActions,
 }: ChatListProps): React.JSX.Element {
   const viewerModerationEvents = useChatFeature('moderationEvents');
   const showModerationState = moderation.access.canModerate || viewerModerationEvents;
@@ -80,6 +83,7 @@ export function ChatList({
               onUserClick={onUserClick}
               chatters={chatters}
               onMentionClick={onMentionClick}
+              chatActions={chatActions}
             />
           ) : (
             renderEvent(item.event, emotes)

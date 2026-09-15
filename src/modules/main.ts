@@ -7,7 +7,7 @@ import { startModules } from '~/modules/moduleRunner';
 import { mountChat } from '~/app/chat/main';
 import { mountSettingsButton } from '~/modules/settingsButton/SettingsButton';
 import { mountEmoteButton } from '~/modules/emote-button/emoteButton';
-import { interceptChatReplies } from '~/common/chat/replySession';
+import { interceptKickAuthorization } from '~/lib/Kick/request';
 import { loadModuleSettings } from '~/db/moduleSettings';
 import { configureUpdateNotices } from '~/store/updateNotices';
 import { log } from '~/lib/logger';
@@ -85,7 +85,7 @@ void Promise.all([loadModuleSettings(), waitForDocumentBody()]).then((): void =>
   log.info(`ZenX initialized in ${Math.round(performance.now() - bootstrapStartedAt)}ms (site/kick)`);
 });
 
-interceptChatReplies();
+interceptKickAuthorization();
 mountSettingsButton();
 mountChat(chatModules);
 mountEmoteButton();

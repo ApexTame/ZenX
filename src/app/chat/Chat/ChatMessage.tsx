@@ -6,7 +6,6 @@ import type { HighlightUsersSettings } from '~/types/highlight';
 import type { UserCardRequest } from '~/types/user';
 import { ActionBar } from '~/app/chat/ActionBar/ActionBar';
 import { Badges } from '~/app/chat/badges/Badges';
-import { startReply } from '~/common/chat/replySession';
 import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
 import { getVisibleModerationState } from '~/common/chat/moderation';
 import { formatChatTimestamp } from '~/store/timestamps';
@@ -17,6 +16,8 @@ import { DragToModerate } from '~/modules/drag-to-moderate/DragToModerate';
 import { getMessageHighlight } from '~/modules/highlight-users/highlightUsers';
 import { InlineAutoMod } from '~/modules/inline-auto-mod/InlineAutoMod';
 import { InlineModeration } from '~/modules/inline-moderation/InlineModeration';
+import type { KickChatActions } from '~/common/chat/kickChatHook';
+import { Tooltip } from '~/app/settings/components/Tooltip';
 
 interface ChatMessageProps {
   message: ChatMessageValue;
@@ -30,6 +31,7 @@ interface ChatMessageProps {
   onUserClick: (request: UserCardRequest) => void;
   chatters: Map<string, KickChatSender>;
   onMentionClick: MentionClickHandler;
+  chatActions: KickChatActions;
 }
 
 interface HighlightStyle extends CSSProperties {
@@ -55,6 +57,7 @@ export function ChatMessage({
   onUserClick,
   chatters,
   onMentionClick,
+  chatActions,
 }: ChatMessageProps): React.JSX.Element {
   const usernameStyle = useSevenTvUsernameStyle(message.sender);
   const inlineAutoModEnabled = useChatFeature('inlineAutoMod');
@@ -94,15 +97,17 @@ export function ChatMessage({
       {!message.keywordMatch && highlight && <span className="zenx-chat-highlight-label">{highlight.label}</span>}
       <span className={messageClassName}>
         {message.reply && (
-          <span className="zenx-chat-message-reply">
-            Replying to <span className="zenx-chat-reply-username">{message.reply.username}</span>:{' '}
-            <MessageTokens
-              content={message.reply.content}
-              emotes={emotes}
-              chatters={chatters}
-              onMentionClick={onMentionClick}
-            />
-          </span>
+          <Tooltip content="View thread" variant="chat">
+            <button className="zenx-chat-message-reply" onClick={() => chatActions.openThread(message.id)}>
+              Replying to <span className="zenx-chat-reply-username">{message.reply.username}</span>:{' '}
+              <MessageTokens
+                content={message.reply.content}
+                emotes={emotes}
+                chatters={chatters}
+                onMentionClick={onMentionClick}
+              />
+            </button>
+          </Tooltip>
         )}
         <InlineModeration message={message} moderation={moderation} />
         {timestamps.enabled && (
@@ -146,7 +151,7 @@ export function ChatMessage({
           </>
         )}
         {showAutoModeration && message.autoModeration && <InlineAutoMod moderation={message.autoModeration} />}
-        <ActionBar message={message} moderation={moderation} onReply={() => startReply(message)} />
+        <ActionBar message={message} moderation={moderation} onReply={() => chatActions.replyTo(message.id)} />
       </span>
     </div>
   );

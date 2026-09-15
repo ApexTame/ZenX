@@ -3,7 +3,6 @@ import { ChatList } from '~/app/chat/Chat/ChatList';
 import { ChatScrollButton } from '~/app/chat/Chat/ChatScrollButton';
 import { ChatStatus } from '~/app/chat/Chat/ChatStatus';
 import { SubscriberBadgeProvider } from '~/app/chat/badges/Badges';
-import { ReplyBar } from '~/app/chat/reply/ReplyBar';
 import { UserCard } from '~/app/chat/user-card/UserCard';
 import { useChatSession } from '~/composables/chat/useChatSession';
 import { useChatScroll } from '~/composables/useChatScroll';
@@ -13,13 +12,15 @@ import { useChatUserCard } from '~/composables/chat/useChatUserCard';
 import type { ChatModule } from '~/modules/moduleDefinition';
 import type { KickRoute } from '~/types/playback';
 import { createChatterMap, retainChatItems } from '~/common/chat/chatFeed';
+import type { KickChatActions } from '~/common/chat/kickChatHook';
 
 interface ChatAppProps {
   route: KickRoute;
   chatModules: ChatModule[];
+  chatActions: KickChatActions;
 }
 
-export function ChatApp({ route, chatModules }: ChatAppProps): React.JSX.Element {
+export function ChatApp({ route, chatModules, chatActions }: ChatAppProps): React.JSX.Element {
   const { state, moderation, settings, loadPreviousReplayMessages } = useChatSession(route);
   useChannelEmotes(state.channelSlug || route.channelSlug);
   const scrollbar = useRef<HTMLDivElement>(null);
@@ -68,6 +69,7 @@ export function ChatApp({ route, chatModules }: ChatAppProps): React.JSX.Element
                 onUserClick={setUserCard}
                 chatters={chatters}
                 onMentionClick={openUserCard}
+                chatActions={chatActions}
               />
             )}
           </div>
@@ -78,7 +80,6 @@ export function ChatApp({ route, chatModules }: ChatAppProps): React.JSX.Element
         <ChatStatus loading={state.loading} error={state.error} connection={state.connectionStatus} />
         <ChatScrollButton pendingCount={pendingCount} visible={paused} onResume={resume} />
       </div>
-      <ReplyBar replayStartedAt={state.replaySource?.startedAt} emotes={settings.emotes} />
       {chatModules.map(({ id, Component }) => (
         <Component
           key={id}

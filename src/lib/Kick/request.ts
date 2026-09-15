@@ -31,6 +31,21 @@ export function captureKickAuthorization(value: string | null): void {
   authorizationListeners.forEach((listener) => listener(nextAuthorization));
 }
 
+let authorizationInterceptorInstalled = false;
+
+export function interceptKickAuthorization(): void {
+  if (authorizationInterceptorInstalled) return;
+  authorizationInterceptorInstalled = true;
+
+  const nativeFetch = window.fetch;
+  window.fetch = async function kickAuthorizationFetch(input, init): Promise<Response> {
+    const requestAuthorization = readRequestAuthorization(input, init);
+    const response = await nativeFetch.call(this, input, init);
+    if (response.ok) captureKickAuthorization(requestAuthorization);
+    return response;
+  };
+}
+
 export function waitForKickAuthorization(timeoutMilliseconds = 3_000): Promise<string | null> {
   if (authorization) return Promise.resolve(authorization);
 

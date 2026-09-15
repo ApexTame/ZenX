@@ -7,7 +7,6 @@
 @use 'tokens';
 @use 'events';
 @use 'actions';
-@use 'reply';
 @use 'emote-menu';
 @use 'user-card';
 @use '../modules/emote-suggestions';
@@ -21,10 +20,6 @@
 
 #chatroom-messages {
   & + .bottom-2 {
-    display: none !important;
-  }
-
-  > .no-scrollbar.relative {
     display: none !important;
   }
 
