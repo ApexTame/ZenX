@@ -1,4 +1,4 @@
-# September 15, 2026
+# September 16, 2026
 
 - Fixed: 7TV overlay emotes now stack correctly on the previous emote.
 - Improved: Replies now use Kick's native reply and thread interface.
