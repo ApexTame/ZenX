@@ -34,8 +34,8 @@ type SnapshotListener = () => void;
 const modeSettingId = 'adaptive-speed-mode';
 const controllerOptions = {
   heartbeat: 500,
-  recoveryDelay: 8_000,
   rateRamp: 0.005,
+  refreshEvents: ['timeupdate', 'progress', 'canplay'],
   recoveryEvents: ['waiting', 'stalled', 'seeking', 'emptied'],
 };
 
@@ -57,7 +57,7 @@ class AdaptiveSpeedController {
   private media: AdaptiveSpeedMedia | null = null;
   private engine = new AdaptiveSpeedEngine();
   private snapshot: AdaptiveSpeedSnapshot = { mode: 'adaptive' };
-  private resumeCatchUpAt = 0;
+  private lastSampleAt = 0;
   private controlsPlaybackRate = false;
   private stopController: (() => void) | null = null;
   private listeners = new Set<SnapshotListener>();
@@ -120,28 +120,39 @@ class AdaptiveSpeedController {
     this.applyCurrentMode();
   }
 
+  setStrength(strength: number): void {
+    this.engine.setStrength(strength);
+    this.engine.reset();
+    this.applyCurrentMode();
+  }
+
   private attachVideo(video: HTMLVideoElement): void {
     this.restoreNormalSpeed();
     this.detachVideo();
     this.media = createAdaptiveSpeedMedia(video);
+    controllerOptions.refreshEvents.forEach((eventName) =>
+      video.addEventListener(eventName, this.applyCurrentMode, { passive: true }),
+    );
     controllerOptions.recoveryEvents.forEach((eventName) =>
       video.addEventListener(eventName, this.recoverPlayback, { passive: true }),
     );
   }
 
   private detachVideo(): void {
+    controllerOptions.refreshEvents.forEach((eventName) =>
+      this.media?.video.removeEventListener(eventName, this.applyCurrentMode),
+    );
     controllerOptions.recoveryEvents.forEach((eventName) =>
       this.media?.video.removeEventListener(eventName, this.recoverPlayback),
     );
     this.media?.release();
     this.media = null;
     this.engine.reset();
-    this.resumeCatchUpAt = 0;
+    this.lastSampleAt = 0;
   }
 
   private recoverPlayback = (): void => {
     if (this.snapshot.mode !== 'adaptive') return;
-    this.resumeCatchUpAt = Date.now() + controllerOptions.recoveryDelay;
     this.restoreNormalSpeed();
   };
 
@@ -162,17 +173,13 @@ class AdaptiveSpeedController {
     }
 
     const now = Date.now();
-    if (
-      video.ownerDocument.hidden ||
-      video.seeking ||
-      video.ended ||
-      video.error ||
-      video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA ||
-      now < this.resumeCatchUpAt
-    ) {
+    if (video.seeking || video.ended || video.error || video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) {
       this.restoreNormalSpeed();
       return;
     }
+
+    if (now - this.lastSampleAt < controllerOptions.heartbeat) return;
+    this.lastSampleAt = now;
 
     const sample = this.media?.readSample(now);
     if (!sample) return;
@@ -214,6 +221,7 @@ class AdaptiveSpeedController {
     }
     this.controlsPlaybackRate = false;
     this.engine.reset();
+    this.lastSampleAt = 0;
   }
 }
 

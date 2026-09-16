@@ -21,4 +21,13 @@ export const Modules = {
       };
     },
   }),
+  'adaptive-speed-strength': DefineModule('SLIDER', {
+    category: [Categorys.Video, 'Player'],
+    label: 'Catch-up Strength',
+    description: 'Controls how quickly Adaptive Speed closes live delay.',
+    defaultValue: 1,
+    disabledIf: { setting: 'adaptive-speed', equals: false },
+    options: { min: 1, max: 2, step: 0.25, unit: '×' },
+    effect: (strength): void => adaptiveSpeed.setStrength(strength),
+  }),
 };

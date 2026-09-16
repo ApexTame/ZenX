@@ -20,10 +20,11 @@ interface AdaptiveSpeedTransition {
 }
 
 const policy = {
-  targetLatency: 1,
-  minimumBuffer: 1.5,
+  triggerLatency: 1,
+  releaseLatency: 0.75,
+  minimumBuffer: 0.6,
   fallingBufferTrend: -0.5,
-  maximumRate: 1.05,
+  maximumRateIncrease: 0.06,
   catchUpSamples: 2,
   recoverySamples: 6,
   bufferWindow: 6,
@@ -48,14 +49,15 @@ function getBufferTrend(samples: number[]): number | null {
   return average(samples.slice(-3)) - average(samples.slice(0, 3));
 }
 
-function getCatchUpRate(sample: AdaptiveSpeedSample): number {
+function getCatchUpRate(sample: AdaptiveSpeedSample, strength: number): number {
   if (sample.liveLatencySeconds === null) return 1;
-  const latencyRate = 1 + Math.max(0.01, (sample.liveLatencySeconds - policy.targetLatency) * 0.01);
-  const bufferRate = 1 + sample.bufferSeconds * 0.01;
-  return Math.round(Math.min(latencyRate, bufferRate, policy.maximumRate) * 1000) / 1000;
+  const latencyIncrease = Math.max(0.015, (sample.liveLatencySeconds - policy.releaseLatency) * 0.03);
+  const bufferIncrease = Math.max(0, (sample.bufferSeconds - policy.minimumBuffer) * 0.04);
+  const safeIncrease = Math.min(latencyIncrease, bufferIncrease, policy.maximumRateIncrease) * strength;
+  return Math.round((1 + safeIncrease) * 1000) / 1000;
 }
 
-function transition(sample: AdaptiveSpeedSample, state: AdaptiveSpeedState): AdaptiveSpeedTransition {
+function transition(sample: AdaptiveSpeedSample, state: AdaptiveSpeedState, strength: number): AdaptiveSpeedTransition {
   if (!Number.isFinite(sample.bufferSeconds) || sample.bufferSeconds < 0) {
     return { state: createState(), playbackRate: 1 };
   }
@@ -63,9 +65,7 @@ function transition(sample: AdaptiveSpeedSample, state: AdaptiveSpeedState): Ada
   const bufferSamples = [...state.bufferSamples, sample.bufferSeconds].slice(-policy.bufferWindow);
   const bufferTrend = getBufferTrend(bufferSamples);
   const bufferIsHealthy =
-    !sample.droppedFrames &&
-    sample.bufferSeconds >= policy.minimumBuffer &&
-    (bufferTrend === null || bufferTrend > policy.fallingBufferTrend);
+    sample.bufferSeconds >= policy.minimumBuffer && (bufferTrend === null || bufferTrend > policy.fallingBufferTrend);
 
   if (!bufferIsHealthy) return createTransition('protecting', 0, bufferSamples);
 
@@ -76,21 +76,27 @@ function transition(sample: AdaptiveSpeedSample, state: AdaptiveSpeedState): Ada
       : createTransition('normal', 0, bufferSamples);
   }
 
-  const isDelayed = sample.liveLatencySeconds !== null && sample.liveLatencySeconds > policy.targetLatency;
+  const targetLatency = state.phase === 'catching-up' ? policy.releaseLatency : policy.triggerLatency;
+  const isDelayed = sample.liveLatencySeconds !== null && sample.liveLatencySeconds > targetLatency;
   if (!isDelayed) return createTransition('normal', 0, bufferSamples);
 
   if (state.phase === 'catching-up') {
-    return createTransition('catching-up', state.phaseSamples, bufferSamples, getCatchUpRate(sample));
+    return createTransition('catching-up', state.phaseSamples, bufferSamples, getCatchUpRate(sample, strength));
   }
 
   const delayedSamples = state.phaseSamples + 1;
   return delayedSamples < policy.catchUpSamples
     ? createTransition('normal', delayedSamples, bufferSamples)
-    : createTransition('catching-up', 0, bufferSamples, getCatchUpRate(sample));
+    : createTransition('catching-up', 0, bufferSamples, getCatchUpRate(sample, strength));
 }
 
 export class AdaptiveSpeedEngine {
   private state = createState();
+  private strength = 1;
+
+  setStrength(strength: number): void {
+    this.strength = Math.min(2, Math.max(1, strength));
+  }
 
   reset(): void {
     this.state = createState();
@@ -98,7 +104,7 @@ export class AdaptiveSpeedEngine {
 
   decide(sample: AdaptiveSpeedSample): AdaptiveSpeedDecision {
     const previousPhase = this.state.phase;
-    const next = transition(sample, this.state);
+    const next = transition(sample, this.state, this.strength);
     this.state = next.state;
     return {
       phase: next.state.phase,

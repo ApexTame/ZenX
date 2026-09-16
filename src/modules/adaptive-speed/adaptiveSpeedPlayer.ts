@@ -13,7 +13,6 @@ interface AdaptiveSpeedPlayer {
 
 export interface AdaptiveSpeedSample {
   bufferSeconds: number;
-  droppedFrames: boolean;
   liveLatencySeconds: number | null;
 }
 
@@ -102,18 +101,9 @@ function readLiveLatencySeconds(video: HTMLVideoElement, player: AdaptiveSpeedPl
   return readPlayerNumber(player?.getLiveLatency.bind(player)) ?? readSeekableLatency(video);
 }
 
-function readDroppedFrames(video: HTMLVideoElement): number | null {
-  try {
-    return video.getVideoPlaybackQuality?.().droppedVideoFrames ?? null;
-  } catch {
-    return null;
-  }
-}
-
 export function createAdaptiveSpeedMedia(video: HTMLVideoElement): AdaptiveSpeedMedia {
   let player = findAdaptiveSpeedPlayer(video);
   let nextPlayerLookupAt = Date.now() + playerLookupInterval;
-  let lastDroppedFrames = readDroppedFrames(video);
   const preservesPitch = video.preservesPitch;
   video.preservesPitch = true;
 
@@ -125,14 +115,8 @@ export function createAdaptiveSpeedMedia(video: HTMLVideoElement): AdaptiveSpeed
         nextPlayerLookupAt = now + playerLookupInterval;
       }
 
-      const droppedFrames = readDroppedFrames(video);
-      const droppedFramesIncreased =
-        droppedFrames !== null && lastDroppedFrames !== null && droppedFrames - lastDroppedFrames >= 2;
-      lastDroppedFrames = droppedFrames;
-
       return {
         bufferSeconds: readBufferSeconds(video, player),
-        droppedFrames: droppedFramesIncreased,
         liveLatencySeconds: readLiveLatencySeconds(video, player),
       };
     },
