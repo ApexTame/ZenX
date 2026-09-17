@@ -8,6 +8,7 @@
 @use 'changelog';
 @use 'profile';
 @use 'editor';
+@use 'warning';
 @use '../modules/keyword-moderation';
 @use '../modules/highlight-users';
 @use '../modules/vod-resume';

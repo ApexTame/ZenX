@@ -2,12 +2,29 @@ import { asRecord } from '~/common/objects';
 import { isSettingValue } from '~/common/settings';
 import { log } from '~/lib/logger';
 import { openExtensionDatabase, readExtensionSettings, writeExtensionSetting } from '~/db/extensionData';
+import { AdBlockerSettingId, updateAdBlockerRules } from '~/modules/ad-blocker/adBlockerRules';
 
 let updates = Promise.resolve();
 
-chrome.runtime.onInstalled.addListener((): void => {
-  void openExtensionDatabase().catch((error: unknown) => log.warn('Could not initialize extension storage.', error));
-});
+async function synchronizeAdBlockerRules(): Promise<void> {
+  const settings = await readExtensionSettings();
+  await updateAdBlockerRules(settings[AdBlockerSettingId] === true);
+}
+
+async function reloadKickTabs(): Promise<void> {
+  const tabs = await chrome.tabs.query({ url: ['https://kick.com/*', 'https://dashboard.kick.com/*'] });
+  await Promise.allSettled(tabs.flatMap((tab) => (typeof tab.id === 'number' ? [chrome.tabs.reload(tab.id)] : [])));
+}
+
+function initializeBackground(): void {
+  void openExtensionDatabase()
+    .then(synchronizeAdBlockerRules)
+    .catch((error: unknown) => log.warn('Could not initialize extension storage.', error));
+}
+
+chrome.runtime.onInstalled.addListener(initializeBackground);
+chrome.runtime.onStartup.addListener(initializeBackground);
+initializeBackground();
 
 chrome.runtime.onMessage.addListener((value: unknown, sender, reply): boolean => {
   if (sender.id !== chrome.runtime.id) return false;
@@ -26,7 +43,9 @@ chrome.runtime.onMessage.addListener((value: unknown, sender, reply): boolean =>
       updates = updates
         .then(async (): Promise<void> => {
           await writeExtensionSetting(id, value);
+          if (id === AdBlockerSettingId && typeof value === 'boolean') await updateAdBlockerRules(value);
           await broadcastMessage({ type: 'settings-sync', id, value }, sender.tab?.id);
+          if (id === AdBlockerSettingId && value === true) await reloadKickTabs();
         })
         .catch((error: unknown) => log.warn('Could not synchronize settings.', error));
       void updates.then(() => reply(undefined));

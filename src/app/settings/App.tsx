@@ -234,7 +234,7 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
       <Draggable
         className="zenx-settings-menu"
         initialPosition={initialPosition}
-        outsideSelector="#zenx-settings-button-root, .zenx-settings-popover"
+        outsideSelector="#zenx-settings-button-root, .zenx-settings-popover, .zenx-settings-warning"
         onClose={closeAnimated}
       >
         {(startDragging) => (

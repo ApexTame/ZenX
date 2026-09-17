@@ -56,6 +56,16 @@ const icons = {
 
 export function createManifest(target: BrowserTarget): ExtensionManifest {
   const kickMatches = ['https://kick.com/*', 'https://dashboard.kick.com/*'];
+  const firefoxAdMatches = [
+    '*://*.2mdn.net/*',
+    '*://adservice.google.com/*',
+    '*://*.doubleclick.net/*',
+    '*://*.googleadservices.com/*',
+    '*://*.googlesyndication.com/*',
+    '*://*.googletagservices.com/*',
+    '*://imasdk.googleapis.com/*',
+    '*://*.useinsider.com/*',
+  ];
   const manifest: ExtensionManifest = {
     manifest_version: 3,
     name: 'ZenX',
@@ -66,8 +76,8 @@ export function createManifest(target: BrowserTarget): ExtensionManifest {
       default_title: 'ZenX',
       default_icon: icons,
     },
-    permissions: [],
-    host_permissions: kickMatches,
+    permissions: [target === 'firefox' ? 'declarativeNetRequestWithHostAccess' : 'declarativeNetRequest'],
+    host_permissions: target === 'firefox' ? [...kickMatches, ...firefoxAdMatches] : kickMatches,
     background:
       target === 'firefox'
         ? { scripts: ['entry/background.js'], type: 'module' }

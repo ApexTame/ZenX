@@ -1,8 +1,12 @@
+# September 18 2026
+
+- Added: AdBlocker module.
+
 # September 16, 2026
 
-- Fixed: 7TV overlay emotes now stack correctly on the previous emote.
 - Improved: Replies now use Kick's native reply and thread interface.
 - Improved: Adaptive Speed now catches up sooner, feels smoother, and better protects unstable streams from buffering.
+- Fixed: 7TV overlay emotes now stack correctly on the previous emote.
 - Fixed: Typed emote images now match lowercase emote names.
 - Fixed: Chat now stays at the bottom when a clip preview finishes loading.
 - Fixed: The settings sidebar now remembers whether it was collapsed after refreshing.
