@@ -101,7 +101,7 @@
       &:hover,
       &:focus-visible {
         color: var(--ZenX-text-color-normal);
-        background: var(--ZenX-background-highlight);
+        background: var(--ZenX-settings-hover);
         border-color: var(--ZenX-border);
       }
     }
@@ -175,7 +175,7 @@
       &:hover,
       &:focus-visible {
         color: var(--ZenX-text-color-normal);
-        background: var(--ZenX-background-highlight);
+        background: var(--ZenX-settings-hover);
         border-color: var(--ZenX-border);
       }
 
@@ -208,7 +208,7 @@
         transition: background-color 140ms ease;
 
         &:hover {
-          background: var(--ZenX-background-highlight);
+          background: var(--ZenX-settings-hover);
         }
 
         > span {
@@ -231,7 +231,7 @@
           &:hover,
           &:focus-visible {
             color: var(--ZenX-primary);
-            background: var(--ZenX-background-highlight);
+            background: var(--ZenX-settings-hover);
             border-color: transparent;
           }
 

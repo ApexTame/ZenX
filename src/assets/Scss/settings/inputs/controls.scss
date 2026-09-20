@@ -32,7 +32,7 @@
 
     &:hover,
     &:focus-within {
-      background: var(--ZenX-background-highlight);
+      background: var(--ZenX-settings-hover);
     }
 
     + .zenx-settings-option {
@@ -75,7 +75,7 @@
 
         &:hover,
         &:focus-visible {
-          background: var(--ZenX-background-highlight);
+          background: var(--ZenX-settings-hover);
         }
 
         &:disabled {

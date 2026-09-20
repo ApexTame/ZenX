@@ -30,7 +30,7 @@
     &:hover,
     &:focus-visible {
       color: var(--ZenX-text-color-normal);
-      background: var(--ZenX-background-highlight);
+      background: var(--ZenX-settings-hover);
       border-color: var(--ZenX-primary);
     }
 
@@ -67,7 +67,7 @@
 
     &:focus-within {
       color: var(--ZenX-text-color-secondary);
-      background: var(--ZenX-background-highlight);
+      background: var(--ZenX-settings-hover);
       border-color: var(--ZenX-primary);
     }
 
@@ -138,7 +138,7 @@
     &:hover,
     &:focus-visible {
       color: var(--ZenX-text-color-normal);
-      background: var(--ZenX-background-highlight);
+      background: var(--ZenX-settings-hover);
     }
 
     &:focus-visible {
@@ -227,7 +227,7 @@
 
       &:hover,
       &:focus-visible {
-        background: color-mix(in srgb, var(--ZenX-primary) 18%, var(--ZenX-background-highlight));
+        background: var(--ZenX-settings-hover);
       }
 
       &.active {
@@ -264,7 +264,7 @@
     cursor: pointer;
 
     &:hover {
-      background: var(--ZenX-background-highlight);
+      background: var(--ZenX-settings-hover);
     }
 
     &.active {
@@ -369,7 +369,7 @@
         background: transparent;
 
         &:hover {
-          background: var(--ZenX-background-highlight);
+          background: var(--ZenX-settings-hover);
         }
       }
     }

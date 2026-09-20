@@ -22,7 +22,7 @@
 
       &:hover:not(:disabled),
       &:focus-visible {
-        background: var(--ZenX-background-highlight);
+        background: var(--ZenX-settings-hover);
         outline: 1px solid var(--ZenX-border);
       }
     }
@@ -53,12 +53,12 @@
     border-color 120ms ease;
 
   &:hover:not(:disabled) {
-    background: var(--ZenX-background-highlight);
+    background: var(--ZenX-settings-hover);
     border-color: var(--ZenX-text-color-muted);
   }
 
   .zenx-color-picker.open & {
-    background: var(--ZenX-background-highlight);
+    background: var(--ZenX-settings-hover);
     border-color: var(--ZenX-primary);
 
     .zenx-color-picker-indicator {

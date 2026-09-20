@@ -97,12 +97,12 @@
         border-color 120ms ease;
 
       &:hover {
-        background: var(--ZenX-background-highlight);
+        background: var(--ZenX-settings-hover);
         border-color: var(--ZenX-border);
       }
 
       &:focus-visible {
-        background: var(--ZenX-background-highlight);
+        background: var(--ZenX-settings-hover);
         border-color: var(--ZenX-primary);
         outline: 1px solid var(--ZenX-primary);
         outline-offset: 1px;
