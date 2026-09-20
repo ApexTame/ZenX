@@ -143,7 +143,10 @@ export function getMessageHighlight(
 
   const currentUser = normalizeHighlightUsername(currentUsername ?? '');
   const sender = normalizeHighlightUsername(message.sender.username);
-  if (currentUser && sender === currentUser && !settings.highlightSelf) return null;
+  if (currentUser && sender === currentUser) {
+    if (!settings.highlightSelf) return null;
+    return { color: normalizeZenXAccentColor(zenxAccentColor), label: 'You Sent a Message' };
+  }
 
   if (settings.highlightReplies && currentUser) {
     if (normalizeHighlightUsername(message.reply?.username ?? '') === currentUser) {

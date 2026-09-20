@@ -3,7 +3,8 @@
 - Added: Choose whether Show Emote Images is disabled, automatically capitalizes names, or only accepts caps.
 - Added: AdBlocker module.
 - Fixed: VOD chat dose not Flicker anymore.
-- Improved: VOD chat performance,
+- Fixed: Highlight Yourself now highlights your messages, and mention highlights work reliably across browsers.
+- Improved: VOD chat performance.
 
 # September 16, 2026
 

@@ -8,11 +8,11 @@ export function normalizeCurrentUser(value: unknown, profile?: unknown): Current
   const response = asRecord(value);
   const user = asRecord(response?.data) ?? response;
   const profiles = Array.isArray(profile) ? profile : [profile];
-  const id = Number(user?.id);
   const sources = [user, ...profiles];
+  const id = firstNumber(sources, ['id', 'data.id', 'user.id', 'data.user.id']);
   const username = firstString(sources, ['username', 'data.username', 'user.username']);
 
-  if (!Number.isFinite(id) || !username) return null;
+  if (id === null || !username) return null;
 
   return {
     id,

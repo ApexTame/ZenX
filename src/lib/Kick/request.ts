@@ -31,6 +31,13 @@ export function captureKickAuthorization(value: string | null): void {
   authorizationListeners.forEach((listener) => listener(nextAuthorization));
 }
 
+export function subscribeKickAuthorization(listener: (value: string) => void): () => void {
+  authorizationListeners.add(listener);
+  return (): void => {
+    authorizationListeners.delete(listener);
+  };
+}
+
 let authorizationInterceptorInstalled = false;
 
 export function interceptKickAuthorization(): void {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getCurrentUser } from '~/lib/Kick/getUser';
+import { subscribeKickAuthorization } from '~/lib/Kick/request';
 import type { CurrentUser } from '~/types/user';
 
 export function useCurrentUser(): CurrentUser | null {
@@ -7,14 +8,25 @@ export function useCurrentUser(): CurrentUser | null {
 
   useEffect(() => {
     const controller = new AbortController();
+    let requestId = 0;
 
-    void getCurrentUser(controller.signal)
-      .then((currentUser) => {
-        if (!controller.signal.aborted) setUser(currentUser);
-      })
-      .catch(() => undefined);
+    const load = (): void => {
+      const currentRequestId = ++requestId;
+      void getCurrentUser(controller.signal)
+        .then((currentUser) => {
+          if (controller.signal.aborted || currentRequestId !== requestId) return;
+          setUser(currentUser);
+        })
+        .catch(() => undefined);
+    };
 
-    return (): void => controller.abort();
+    const unsubscribe = subscribeKickAuthorization(load);
+    load();
+
+    return (): void => {
+      controller.abort();
+      unsubscribe();
+    };
   }, []);
 
   return user;
