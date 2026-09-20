@@ -1,4 +1,4 @@
-import type { KickChatBadge, KickChatBadgeImage } from '~/types/chat';
+import type { KickChatBadge, KickChatBadgeImage, KickChatSender } from '~/types/chat';
 import type { SubscriberBadge } from '~/types/channel';
 
 const badgeAliases: Record<string, string> = {
@@ -49,6 +49,15 @@ export function getBadgeLookupKeys(badge: KickChatBadge): string[] {
 
 export function getImageBadgeKeys(badges: KickChatBadgeImage[]): Set<string> {
   return new Set(badges.flatMap((badge) => [normalizeBadgeKey(badge.badge_type), normalizeBadgeKey(badge.name)]));
+}
+
+export function getSenderBadgeKeys(sender: KickChatSender): Set<string> {
+  const textBadgeKeys = sender.identity.badges.flatMap(getBadgeLookupKeys);
+  const imageBadgeKeys = (sender.identity.badges_v2 ?? []).flatMap((badge) => [
+    normalizeBadgeKey(badge.badge_type),
+    normalizeBadgeKey(badge.name),
+  ]);
+  return new Set([...textBadgeKeys, ...imageBadgeKeys].filter(Boolean));
 }
 
 export function getDisplayedImageBadges(badges: KickChatBadgeImage[], showAll: boolean): KickChatBadgeImage[] {

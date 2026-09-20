@@ -11,6 +11,7 @@
 @use 'warning';
 @use '../modules/keyword-moderation';
 @use '../modules/highlight-users';
+@use '../modules/highlight-messages';
 @use '../modules/vod-resume';
 @use '../modules/vod-bookmarks';
 @use '../modules/latency';

@@ -4,18 +4,20 @@ import { getHighlightUsersSettings, subscribeHighlightUsersSettings } from '~/mo
 import { getChatPerformanceSettings, subscribeChatPerformance } from '~/store/chatPerformance';
 import type { ChatPerformanceSettings } from '~/store/chatPerformance';
 import type { EmoteMap } from '~/types/emotes';
-import type { HighlightUsersSettings } from '~/types/highlight';
+import type { HighlightMessageSettings, HighlightUsersSettings } from '~/types/highlight';
 import type { KeywordModerationRule } from '~/types/moderation';
 import type { CurrentUser } from '~/types/user';
 import { useCurrentUser } from '~/composables/useCurrentUser';
 import { useLoadedEmotes } from '~/composables/useEmotes';
 import { useZenXAccentColor } from '~/composables/useZenXAccentColor';
+import { useHighlightMessageSettings } from '~/composables/useHighlightMessageSettings';
 
 export interface ChatSettings {
   accentColor: string;
   currentUser: CurrentUser | null;
   emotes: EmoteMap;
   highlights: HighlightUsersSettings | null;
+  messageHighlights: HighlightMessageSettings;
   keywordRules: KeywordModerationRule[];
   performance: ChatPerformanceSettings;
 }
@@ -31,6 +33,7 @@ export function useChatSettings(): ChatSettings {
   const currentUser = useCurrentUser();
   const emotes = useLoadedEmotes();
   const accentColor = useZenXAccentColor();
+  const messageHighlights = useHighlightMessageSettings();
 
   useEffect(() => {
     let active = true;
@@ -64,5 +67,5 @@ export function useChatSettings(): ChatSettings {
     };
   }, []);
 
-  return { accentColor, currentUser, emotes, highlights, keywordRules, performance };
+  return { accentColor, currentUser, emotes, highlights, keywordRules, messageHighlights, performance };
 }

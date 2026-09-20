@@ -63,6 +63,7 @@ export function ChatApp({ route, chatModules, chatActions }: ChatAppProps): Reac
                 emotes={settings.emotes}
                 replayStartedAt={state.replaySource?.startedAt}
                 highlightSettings={settings.highlights}
+                highlightMessageSettings={settings.messageHighlights}
                 currentUsername={settings.currentUser?.username ?? null}
                 zenxAccentColor={settings.accentColor}
                 firstLiveMessageId={state.firstLiveMessageId}

@@ -3,7 +3,7 @@ import type { KickChatSender, MentionClickHandler } from '~/types/chat';
 import type { ChatEvent, ChatFeedItem } from '~/types/events';
 import type { EmoteMap } from '~/types/emotes';
 import type { UserCardRequest } from '~/types/user';
-import type { HighlightUsersSettings } from '~/types/highlight';
+import type { HighlightMessageSettings, HighlightUsersSettings } from '~/types/highlight';
 import { CelebrationEvent } from '~/app/chat/events/Celebration';
 import { GiftedSubscriptions } from '~/app/chat/events/GiftedSubscriptions';
 import { RaidEvent } from '~/app/chat/events/RaidEvent';
@@ -23,6 +23,7 @@ interface ChatListProps {
   emotes: EmoteMap;
   replayStartedAt?: number;
   highlightSettings: HighlightUsersSettings | null;
+  highlightMessageSettings: HighlightMessageSettings;
   currentUsername: string | null;
   zenxAccentColor: string;
   firstLiveMessageId: string | null;
@@ -50,6 +51,7 @@ export function ChatList({
   emotes,
   replayStartedAt,
   highlightSettings,
+  highlightMessageSettings,
   currentUsername,
   zenxAccentColor,
   firstLiveMessageId,
@@ -79,6 +81,7 @@ export function ChatList({
               emotes={emotes}
               replayStartedAt={replayStartedAt}
               highlightSettings={highlightSettings}
+              highlightMessageSettings={highlightMessageSettings}
               currentUsername={currentUsername}
               zenxAccentColor={zenxAccentColor}
               showModerationState={showModerationState}

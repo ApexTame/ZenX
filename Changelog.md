@@ -4,6 +4,7 @@
 - Added: AdBlocker module.
 - Added: Choose a delay of up to five seconds before sidebar stream previews appear.
 - Added: Sidebar stream previews now show the stream title.
+- Added: Highlight messages from selected Kick roles, including staff, broadcasters, bots, moderators, VIPs, and subscribers.
 - Fixed: VOD chat dose not Flicker anymore.
 - Fixed: Highlight Yourself now highlights your messages, and mention highlights work reliably across browsers.
 - Improved: VOD chat performance.

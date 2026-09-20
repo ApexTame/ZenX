@@ -2,7 +2,7 @@ import type { ModerationController } from '~/composables/useModeration';
 import type { CSSProperties } from 'react';
 import type { ChatMessage as ChatMessageValue, KickChatSender, MentionClickHandler } from '~/types/chat';
 import type { EmoteMap } from '~/types/emotes';
-import type { HighlightUsersSettings } from '~/types/highlight';
+import type { HighlightMessageSettings, HighlightUsersSettings } from '~/types/highlight';
 import type { UserCardRequest } from '~/types/user';
 import { ActionBar } from '~/app/chat/ActionBar/ActionBar';
 import { Badges } from '~/app/chat/badges/Badges';
@@ -14,6 +14,7 @@ import { useTimestampSettings } from '~/composables/useTimestampSettings';
 import { useSevenTvUsernameStyle } from '~/composables/useSeventvCosmetics';
 import { DragToModerate } from '~/modules/drag-to-moderate/DragToModerate';
 import { getMessageHighlight } from '~/modules/highlight-users/highlightUsers';
+import { getRoleMessageHighlight } from '~/modules/highlight-messages/highlightMessages';
 import { InlineAutoMod } from '~/modules/inline-auto-mod/InlineAutoMod';
 import { InlineModeration } from '~/modules/inline-moderation/InlineModeration';
 import type { KickChatActions } from '~/common/chat/kickChatHook';
@@ -25,6 +26,7 @@ interface ChatMessageProps {
   emotes: EmoteMap;
   replayStartedAt?: number;
   highlightSettings: HighlightUsersSettings | null;
+  highlightMessageSettings: HighlightMessageSettings;
   currentUsername: string | null;
   zenxAccentColor: string;
   showModerationState: boolean;
@@ -52,6 +54,7 @@ export function ChatMessage({
   emotes,
   replayStartedAt,
   highlightSettings,
+  highlightMessageSettings,
   currentUsername,
   zenxAccentColor,
   showModerationState,
@@ -71,7 +74,9 @@ export function ChatMessage({
     showModerationState,
   );
   const moderationLabel = getModerationLabel(moderationState);
-  const highlight = getMessageHighlight(message, highlightSettings, currentUsername, zenxAccentColor);
+  const highlight =
+    getMessageHighlight(message, highlightSettings, currentUsername, zenxAccentColor) ??
+    getRoleMessageHighlight(message, highlightMessageSettings, currentUsername);
   const messageClassName = [
     'zenx-user-message',
     highlight ? 'user-highlight' : '',

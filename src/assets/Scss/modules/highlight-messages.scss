@@ -1,0 +1,100 @@
+.zenx-highlight-message-editor {
+  color: var(--ZenX-text-color-normal);
+
+  .zenx-highlight-message-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    animation: zenx-highlight-message-in 160ms ease-out;
+  }
+
+  .zenx-highlight-message-roles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .zenx-highlight-message-role {
+    min-width: 0;
+    min-height: 58px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 10px;
+    background: var(--ZenX-background-elevated);
+    border: 1px solid var(--ZenX-border-subtle);
+    border-radius: var(--ZenX-border-radius);
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease;
+
+    &.active {
+      background: color-mix(in srgb, var(--ZenX-primary) 8%, var(--ZenX-background-elevated));
+      border-color: color-mix(in srgb, var(--ZenX-primary) 42%, var(--ZenX-border-subtle));
+    }
+
+    > div {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+
+      > span {
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      > small {
+        overflow: hidden;
+        color: var(--ZenX-text-color-muted);
+        font-size: 10px;
+        line-height: 1.3;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+  }
+
+  .zenx-highlight-message-actions {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .zenx-highlight-message-done {
+    color: var(--ZenX-text-color-contrast);
+    background: var(--ZenX-primary);
+    border-color: var(--ZenX-primary);
+
+    &:hover,
+    &:focus-visible {
+      color: var(--ZenX-text-color-contrast);
+      background: color-mix(in srgb, var(--ZenX-primary) 88%, var(--ZenX-text-color-contrast));
+      border-color: color-mix(in srgb, var(--ZenX-primary) 88%, var(--ZenX-text-color-contrast));
+    }
+  }
+}
+
+@keyframes zenx-highlight-message-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 680px) {
+  .zenx-highlight-message-editor .zenx-highlight-message-roles {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zenx-highlight-message-editor .zenx-highlight-message-panel {
+    animation: none;
+  }
+}
