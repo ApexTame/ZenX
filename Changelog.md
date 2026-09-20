@@ -7,6 +7,7 @@
 - Added: Highlight messages from selected Kick roles, including staff, broadcasters, bots, moderators, VIPs, and subscribers.
 - Fixed: VOD chat dose not Flicker anymore.
 - Fixed: Highlight Yourself now highlights your messages, and mention highlights work reliably across browsers.
+- Fixed: ZenX Buttons now match Kick's updated hover color.
 - Improved: VOD chat performance.
 
 # September 16, 2026

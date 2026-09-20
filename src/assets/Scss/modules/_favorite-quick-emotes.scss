@@ -51,7 +51,7 @@
 
       &:hover,
       &:focus-visible {
-        background: rgb(255 255 255 / 10%);
+        background: var(--ZenX-background-highlight);
       }
 
       &:focus-visible {

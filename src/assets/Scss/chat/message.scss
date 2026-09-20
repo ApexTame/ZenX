@@ -31,7 +31,7 @@ zenx-container {
 
     &:hover,
     &:focus-within {
-      background: var(--ZenX-background-shade-2);
+      background: var(--ZenX-background-highlight);
 
       .zenx-chat-message-buttons {
         opacity: 1;
@@ -70,7 +70,7 @@ zenx-container {
 
     &:hover,
     &:focus-within {
-      background: var(--ZenX-background-shade-2);
+      background: var(--ZenX-background-highlight);
     }
   }
 

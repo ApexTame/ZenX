@@ -40,7 +40,7 @@
           &:hover,
           &:focus-visible {
             border-color: var(--ZenX-border);
-            background: var(--ZenX-background-shade-3);
+            background: var(--ZenX-background-highlight);
             color: var(--ZenX-text-color-normal);
             outline: 0;
           }
@@ -127,7 +127,7 @@
           &:hover,
           &:focus-visible,
           &.active {
-            background: var(--ZenX-background-shade-3);
+            background: var(--ZenX-background-highlight);
             color: var(--ZenX-favorite);
             outline: 0;
             opacity: 1;

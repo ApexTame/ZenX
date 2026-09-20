@@ -46,7 +46,7 @@
   &:hover,
   &:focus-visible,
   &:active {
-    background: #2a2d32;
+    background: var(--ZenX-background-highlight);
     outline: none;
   }
 
