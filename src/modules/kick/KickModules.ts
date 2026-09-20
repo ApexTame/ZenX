@@ -26,8 +26,8 @@ export const Modules: Record<string, ModuleDefinition> = {
     description: 'Choose how chat message spacing and backgrounds look.',
     defaultValue: 'zenx',
     options: [
-      { label: 'ZenX', value: 'zenx' },
-      { label: 'Kick Native', value: 'kick-native' },
+      { label: 'ZenX', value: 'zenx', description: 'Use ZenX chat spacing and backgrounds.' },
+      { label: 'Kick Native', value: 'kick-native', description: "Use Kick's original chat message style." },
     ],
     effect: (style): (() => void) => {
       toggleRootAppearance('zenx-native-messages', style === 'kick-native');
@@ -83,9 +83,9 @@ export const Modules: Record<string, ModuleDefinition> = {
     label: 'Timestamp Format',
     description: 'Changes the chat timestamp format.',
     options: [
-      { label: 'System', value: 'system' },
-      { label: '12-hour', value: '12-hour' },
-      { label: '24-hour', value: '24-hour' },
+      { label: 'System', value: 'system', description: "Follow your device's time format." },
+      { label: '12-hour', value: '12-hour', description: 'Show timestamps with AM and PM.' },
+      { label: '24-hour', value: '24-hour', description: 'Show timestamps from 00:00 to 23:59.' },
     ],
     defaultValue: 'system',
   }),
@@ -96,12 +96,26 @@ export const Modules: Record<string, ModuleDefinition> = {
     defaultValue: true,
     effect: (enabled): void => setChatFeature('emoteSuggestions', enabled),
   }),
-  'typed-emote-images': DefineModule('TOGGLE', {
+  'typed-emote-images': DefineModule('SELECT', {
     category: [Categorys.Chat, 'Emotes'],
     label: 'Show Emote Images',
-    description: 'Turns a completed emote name into its image after pressing Space.',
-    defaultValue: false,
-    effect: (enabled): (() => void) | undefined => (enabled ? mountTypedEmotes() : undefined),
+    description: 'Turns a completed emote name into its image in the input after pressing Space.',
+    options: [
+      { label: 'Disabled', value: 'disabled', description: 'Disable emote images.' },
+      {
+        label: 'Auto Capitalize',
+        value: 'auto-capitalize',
+        description: 'Automatically capitalize the emote names typed lowercase to show the emote image.',
+      },
+      {
+        label: 'Only Caps',
+        value: 'only-caps',
+        description: 'Automatically replace the emote names typed in all caps with images.',
+      },
+    ],
+    defaultValue: 'only-caps',
+    effect: (mode): (() => void) | undefined =>
+      mode === 'auto-capitalize' || mode === 'only-caps' ? mountTypedEmotes(mode) : undefined,
   }),
   'badge-display': DefineModule('TOGGLE', {
     category: [Categorys.Chat, 'Appearance'],

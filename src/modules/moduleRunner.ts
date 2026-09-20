@@ -22,6 +22,13 @@ export function startModules(modules: Record<string, ModuleDefinition>): ModuleC
   let startedCount = 0;
   let stopped = false;
 
+  const getInitialValue = (module: ModuleDefinition, value: StoredSettingValue | undefined): StoredSettingValue => {
+    if (module.control === 'EDITOR' || value === undefined) return module.defaultValue;
+    if (module.control === 'TOGGLE') return typeof value === 'boolean' ? value : module.defaultValue;
+    if (module.control === 'SLIDER') return typeof value === 'number' ? value : module.defaultValue;
+    return typeof value === 'string' ? value : module.defaultValue;
+  };
+
   const stopModule = (id: string): void => {
     const cleanup = cleanups.get(id);
     cleanups.delete(id);
@@ -62,7 +69,7 @@ export function startModules(modules: Record<string, ModuleDefinition>): ModuleC
       }
     };
 
-    apply(readModuleSetting(id) ?? module.defaultValue);
+    apply(getInitialValue(module, readModuleSetting(id)));
     unsubscribers.push(subscribeModuleSetting(id, apply), subscribeModuleSettingPreview(id, preview));
   }
 

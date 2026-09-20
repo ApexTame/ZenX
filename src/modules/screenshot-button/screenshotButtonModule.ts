@@ -9,10 +9,10 @@ export const Module = DefineModule('SELECT', {
   label: 'Screenshot Button',
   description: 'Adds a player button to copy or save the current frame.',
   options: [
-    { label: 'Disabled', value: 'disabled' },
-    { label: 'Save', value: 'save' },
-    { label: 'Copy', value: 'copy' },
-    { label: 'Copy and Save', value: 'copy-save' },
+    { label: 'Disabled', value: 'disabled', description: 'Hide the screenshot button.' },
+    { label: 'Save', value: 'save', description: 'Save screenshots to your downloads.' },
+    { label: 'Copy', value: 'copy', description: 'Copy screenshots to your clipboard.' },
+    { label: 'Copy and Save', value: 'copy-save', description: 'Copy and download each screenshot.' },
   ],
   defaultValue: 'disabled',
   effect: (mode): (() => void) | undefined =>

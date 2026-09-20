@@ -1,5 +1,6 @@
 # September 19 2026
 
+- Added: Choose whether Show Emote Images is disabled, automatically capitalizes names, or only accepts caps.
 - Added: AdBlocker module.
 - Fixed: VOD chat dose not Flicker anymore.
 - Improved: VOD chat performance,

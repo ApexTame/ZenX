@@ -4,15 +4,19 @@ import { getLoadedEmotes } from '~/store/emotes';
 import type { ChatEmote, EmoteMap } from '~/types/emotes';
 import type { KickEditor } from '~/types/editor';
 
-export function getTypedEmote(text: string, caret: number, emotes: EmoteMap): ChatEmote | null {
+export type TypedEmoteMode = 'auto-capitalize' | 'only-caps';
+
+export function getTypedEmote(text: string, caret: number, emotes: EmoteMap, mode: TypedEmoteMode): ChatEmote | null {
   const name = text.slice(0, caret).match(/(?:^|\s)([^\s]{1,50})\s$/u)?.[1];
   if (!name) return null;
 
-  const emote = emotes.get(name) ?? emotes.get(name.toLocaleUpperCase());
+  if (mode === 'only-caps' && name !== name.toLocaleUpperCase()) return null;
+
+  const emote = emotes.get(name) ?? (mode === 'auto-capitalize' ? emotes.get(name.toLocaleUpperCase()) : undefined);
   return emote && !emote.locked ? emote : null;
 }
 
-function readTypedEmote(editor: KickEditor): ChatEmote | null {
+function readTypedEmote(editor: KickEditor, mode: TypedEmoteMode): ChatEmote | null {
   const state = editor.getEditorState?.() ?? editor._editorState;
   if (!state.read) return null;
 
@@ -29,12 +33,12 @@ function readTypedEmote(editor: KickEditor): ChatEmote | null {
     }
 
     const text = selection.anchor.getNode?.().getTextContent() ?? '';
-    emote = getTypedEmote(text, selection.anchor.offset, getLoadedEmotes());
+    emote = getTypedEmote(text, selection.anchor.offset, getLoadedEmotes(), mode);
   });
   return emote;
 }
 
-export function mountTypedEmotes(): () => void {
+export function mountTypedEmotes(mode: TypedEmoteMode): () => void {
   const handleSpace = (event: KeyboardEvent): void => {
     if (event.key !== ' ' || event.isComposing) return;
     if (!(event.target instanceof Node)) return;
@@ -43,7 +47,7 @@ export function mountTypedEmotes(): () => void {
     const editor = input?.__lexicalEditor;
     if (!input?.contains(event.target) || !editor) return;
 
-    const emote = readTypedEmote(editor);
+    const emote = readTypedEmote(editor, mode);
     if (!emote) return;
 
     insertEditorEmote(emote, { replaceBefore: emote.name.length + 1 });

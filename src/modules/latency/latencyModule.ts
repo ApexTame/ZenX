@@ -9,9 +9,9 @@ export const Module = DefineModule('SELECT', {
   label: 'Latency',
   description: 'Shows how far the live stream is behind.',
   options: [
-    { label: 'Disabled', value: 'disabled' },
-    { label: 'Video player', value: 'player' },
-    { label: 'Chat header', value: 'chat' },
+    { label: 'Disabled', value: 'disabled', description: 'Hide the latency display.' },
+    { label: 'Video player', value: 'player', description: 'Show latency over the video player.' },
+    { label: 'Chat header', value: 'chat', description: 'Show latency in the chat header.' },
   ],
   defaultValue: 'disabled',
   effect: (value): (() => void) | undefined =>
