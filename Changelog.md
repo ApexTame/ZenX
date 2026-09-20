@@ -1,4 +1,4 @@
-# September 19 2026
+# September 20 2026
 
 - Added: Choose whether Show Emote Images is disabled, automatically capitalizes names, or only accepts caps.
 - Added: AdBlocker module.

@@ -64,7 +64,7 @@ export function ChatList({
   const visibleItems = getVisibleChatFeed(items, showModerationState);
 
   return (
-    <main className="zenx-chat-list">
+    <main className={`zenx-chat-list${isVod ? ' vod' : ''}`}>
       {visibleItems.map((item) => (
         <div key={`${item.kind}-${item.id}`} className="zenx-message">
           {item.kind === 'message' && item.id === firstLiveMessageId && (

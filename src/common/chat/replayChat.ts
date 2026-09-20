@@ -33,7 +33,10 @@ function findReplayMessageStart(messages: ChatMessage[], startTime: number): num
 }
 
 export function sortReplayMessages(messages: Iterable<ChatMessage>): ChatMessage[] {
-  return [...messages].sort((first, second) => getReplayMessageTime(first) - getReplayMessageTime(second));
+  return [...messages].sort((first, second) => {
+    const timeDifference = getReplayMessageTime(first) - getReplayMessageTime(second);
+    return timeDifference || first.id.localeCompare(second.id);
+  });
 }
 
 export function selectSortedReplayMessages(

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { ReplayChat } from '~/common/chat/replayChat';
+import { ReplayChat, sortReplayMessages } from '~/common/chat/replayChat';
 import { log } from '~/lib/logger';
 import type { ChatMessage } from '~/types/chat';
 import type { ReplaySource } from '~/types/playback';
@@ -21,7 +21,7 @@ const seekBackfillDelay = 300;
 function mergeReplayMessages(current: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
   const messages = new Map(current.map((message) => [message.id, message]));
   incoming.forEach((message) => messages.set(message.id, message));
-  return [...messages.values()].sort((first, second) => Date.parse(first.createdAt) - Date.parse(second.createdAt));
+  return sortReplayMessages(messages.values());
 }
 
 export function useReplayChat({ source, channelId, onMessages, onError }: ReplayChatOptions): ReplayChatState {
@@ -45,8 +45,6 @@ export function useReplayChat({ source, channelId, onMessages, onError }: Replay
     let queuedBackfillSeconds: number | null = null;
     let previewInProgress = false;
     let queuedPreviewSeconds: number | null = null;
-    let renderedMessages: ChatMessage[] = [];
-    let seekCache: ChatMessage[] | null = null;
     let seekMessages: ChatMessage[] = [];
 
     const publish = (messages: ChatMessage[], token: number): void => {
@@ -54,21 +52,13 @@ export function useReplayChat({ source, channelId, onMessages, onError }: Replay
       const signature = messages.map((message) => message.id).join(':');
       if (signature === lastMessageSignature) return;
       lastMessageSignature = signature;
-      renderedMessages = messages;
       onMessages(messages);
     };
 
     const publishSeekMessages = (messages: ChatMessage[], token: number): void => {
       if (abortController.signal.aborted || token !== requestToken) return;
       seekMessages = mergeReplayMessages(seekMessages, messages);
-      if (!seekCache) {
-        publish(seekMessages, token);
-        return;
-      }
-
-      const destinationIds = new Set(seekMessages.map((message) => message.id));
-      const retainedMessages = seekCache.filter((message) => !destinationIds.has(message.id));
-      publish([...retainedMessages, ...seekMessages], token);
+      publish(seekMessages, token);
     };
 
     const synchronize = async (playbackSeconds: number, backfill: boolean): Promise<void> => {
@@ -94,7 +84,6 @@ export function useReplayChat({ source, channelId, onMessages, onError }: Replay
         publish(replay.getVisibleMessages(currentPlaybackSeconds), token);
         if (token === requestToken) {
           if (backfill) {
-            seekCache = null;
             seekMessages = [];
             requestToken += 1;
           }
@@ -116,11 +105,6 @@ export function useReplayChat({ source, channelId, onMessages, onError }: Replay
     const scheduleUpdate = (): void => {
       if (!video || video.seeking || backfillInProgress) return;
       if (queuedBackfillSeconds !== null) {
-        queuedBackfillSeconds = video.currentTime;
-        if (!seekTimer) scheduleBackfill();
-        return;
-      }
-      if (seekCache) {
         queuedBackfillSeconds = video.currentTime;
         if (!seekTimer) scheduleBackfill();
         return;
@@ -173,7 +157,6 @@ export function useReplayChat({ source, channelId, onMessages, onError }: Replay
     function queueSeekPreview(): void {
       if (!video) return;
       const playbackSeconds = video.currentTime;
-      seekCache ??= renderedMessages;
       seekMessages = [];
       requestToken += 1;
       replay.cancelPendingRequests();
@@ -224,7 +207,6 @@ export function useReplayChat({ source, channelId, onMessages, onError }: Replay
       video?.removeEventListener('seeking', handleSeeking);
       video?.removeEventListener('seeked', handleSeeked);
       video = nextVideo;
-      seekCache = null;
       seekMessages = [];
       video.addEventListener('seeking', handleSeeking, { passive: true });
       video.addEventListener('seeked', handleSeeked, { passive: true });
