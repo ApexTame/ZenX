@@ -19,6 +19,7 @@ export function ModuleWarning({ warning, onCancel, onConfirm }: ModuleWarningPro
     if (!dialog) return;
 
     dialog.showModal();
+    dialog.focus({ preventScroll: true });
     return (): void => dialog.close();
   }, []);
 
@@ -28,6 +29,7 @@ export function ModuleWarning({ warning, onCancel, onConfirm }: ModuleWarningPro
     <dialog
       ref={dialogRef}
       className="zenx-settings-warning"
+      tabIndex={-1}
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
       onCancel={(event): void => {
@@ -48,9 +50,7 @@ export function ModuleWarning({ warning, onCancel, onConfirm }: ModuleWarningPro
 
       <div className="zenx-settings-warning-actions">
         <button onClick={onCancel}>Cancel</button>
-        <button autoFocus onClick={onConfirm}>
-          {warning.confirmLabel ?? 'Enable'}
-        </button>
+        <button onClick={onConfirm}>{warning.confirmLabel ?? 'Enable'}</button>
       </div>
     </dialog>,
     portalTarget,

@@ -1,4 +1,5 @@
 import { asRecord } from '~/common/objects';
+import { readAdBlockerState, writeAdBlockerState } from '~/common/adBlockerState';
 import { getKickPlayerWorkerController } from '~/lib/Kick/playerWorker';
 
 interface AdBlockerController {
@@ -114,7 +115,7 @@ export function createAdBlockerController(pageWindow: Window): AdBlockerControll
   const workerController = getKickPlayerWorkerController(pageWindow);
   const catalogCache = new Map<string, { entries: CatalogEntry[]; storedAt: number }>();
   const catalogRequests = new Map<string, Promise<CatalogEntry[]>>();
-  let enabled = false;
+  let enabled = readAdBlockerState(pageWindow.localStorage);
 
   const getCatalog = async (channel: string): Promise<CatalogEntry[]> => {
     const cached = catalogCache.get(channel);
@@ -201,6 +202,7 @@ export function createAdBlockerController(pageWindow: Window): AdBlockerControll
   return {
     setEnabled(nextEnabled): void {
       enabled = nextEnabled;
+      writeAdBlockerState(pageWindow.localStorage, nextEnabled);
       workerController.setAdBlockEnabled(nextEnabled);
     },
   };

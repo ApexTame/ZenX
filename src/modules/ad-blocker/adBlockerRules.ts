@@ -1,6 +1,6 @@
 export const AdBlockerSettingId = 'ad-blocker';
 
-const AdBlockerRuleId = 31_001;
+const FirstAdBlockerRuleId = 31_001;
 
 const AdRequestDomains = [
   '2mdn.net',
@@ -13,22 +13,20 @@ const AdRequestDomains = [
   'useinsider.com',
 ];
 
-const AdRequestRules: chrome.declarativeNetRequest.Rule[] = [
-  {
-    id: AdBlockerRuleId,
-    priority: 1,
-    action: { type: 'block' },
-    condition: {
-      requestDomains: AdRequestDomains,
-      initiatorDomains: ['kick.com'],
-      resourceTypes: ['sub_frame', 'script', 'image', 'xmlhttprequest', 'media', 'ping', 'other'],
-    },
+const AdRequestRules = AdRequestDomains.map((domain, index): chrome.declarativeNetRequest.Rule => ({
+  id: FirstAdBlockerRuleId + index,
+  priority: 1,
+  action: { type: 'block' },
+  condition: {
+    urlFilter: `||${domain}^`,
+    initiatorDomains: ['kick.com'],
+    resourceTypes: ['sub_frame', 'script', 'image', 'xmlhttprequest', 'media', 'ping', 'other'],
   },
-];
+}));
 
 export async function updateAdBlockerRules(enabled: boolean): Promise<void> {
   await chrome.declarativeNetRequest.updateDynamicRules({
-    removeRuleIds: [AdBlockerRuleId],
+    removeRuleIds: AdRequestRules.map((rule) => rule.id),
     addRules: enabled ? AdRequestRules : [],
   });
 }

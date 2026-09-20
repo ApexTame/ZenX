@@ -24,7 +24,10 @@ export interface ModuleEnableWarning {
   description: string;
   note?: string;
   confirmLabel?: string;
+  permissionRequest?: ModulePermissionRequest;
 }
+
+export type ModulePermissionRequest = 'ad-blocker';
 
 interface SliderOptions {
   min: number;

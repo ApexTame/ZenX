@@ -1,22 +1,48 @@
-// Runs in the isolated content script, not the background worker.
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
+import { handleModulePermissionMessage, openModulePermission } from '~/content/modulePermissionFrame';
+
+const AdBlockerSettingId = 'ad-blocker';
+const AdBlockerStateKey = 'zenx-ad-blocker-enabled';
+
+function asMessage(value: unknown): Record<string, unknown> | null {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+function synchronizeSetting(message: Record<string, unknown>): void {
+  if (message.id === AdBlockerSettingId && typeof message.value === 'boolean') {
+    try {
+      window.localStorage.setItem(AdBlockerStateKey, String(message.value));
+    } catch {
+      // Ad blocking continues with the current session state when site storage is unavailable.
+    }
+  }
+  window.postMessage(message, location.origin);
 }
 
 window.addEventListener('message', (event: MessageEvent<unknown>): void => {
-  if (event.source !== window || event.origin !== location.origin || !isRecord(event.data)) return;
-  switch (event.data.type) {
+  if (handleModulePermissionMessage(event)) return;
+  if (event.source !== window || event.origin !== location.origin) return;
+
+  const message = asMessage(event.data);
+  if (!message) return;
+
+  switch (message.type) {
+    case 'permission-request':
+      if (message.permission === 'ad-blocker') openModulePermission(message.permission);
+      break;
+
     case 'settings-update':
-      void chrome.runtime.sendMessage(event.data).catch(() => undefined);
+      void chrome.runtime.sendMessage(message).catch(() => undefined);
       break;
   }
 });
 
 chrome.runtime.onMessage.addListener((message: unknown): false => {
-  if (!isRecord(message)) return false;
-  switch (message.type) {
+  const record = asMessage(message);
+  if (!record) return false;
+  switch (record.type) {
     case 'settings-sync':
-      window.postMessage(message, location.origin);
+      synchronizeSetting(record);
       break;
   }
   return false;
@@ -25,9 +51,10 @@ chrome.runtime.onMessage.addListener((message: unknown): false => {
 async function hydrateSettings(): Promise<void> {
   try {
     const settings: unknown = await chrome.runtime.sendMessage({ type: 'settings-read' });
-    if (!isRecord(settings)) return;
-    for (const [id, value] of Object.entries(settings)) {
-      window.postMessage({ type: 'settings-sync', id, value }, location.origin);
+    const records = asMessage(settings);
+    if (!records) return;
+    for (const [id, value] of Object.entries(records)) {
+      synchronizeSetting({ type: 'settings-sync', id, value });
     }
   } finally {
     window.postMessage({ type: 'settings-hydrated' }, location.origin);

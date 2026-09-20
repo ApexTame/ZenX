@@ -21,6 +21,7 @@ import { useModuleSetting } from '~/composables/useModuleSetting';
 import type { StoredSettingValue } from '~/db/moduleSettings';
 import { UpdateDot } from '~/app/settings/components/UpdateDot';
 import { ModuleWarning } from '~/app/settings/components/UI/ModuleWarning';
+import { requestModulePermission } from '~/modules/modulePermissions';
 
 interface ControlProps {
   categoryId: number;
@@ -70,6 +71,10 @@ function ModuleControl({ module, definitions, notice }: ModuleControlProps): Rea
 
   const requestValueUpdate = (nextValue: StoredSettingValue): void => {
     if (module.control === 'TOGGLE' && nextValue === true && module.enableWarning) {
+      if (module.enableWarning.permissionRequest) {
+        requestModulePermission(module.enableWarning.permissionRequest);
+        return;
+      }
       setWarningOpen(true);
       return;
     }

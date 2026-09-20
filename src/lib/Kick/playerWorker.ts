@@ -1,4 +1,5 @@
 import { keepHighestQualityVariant } from '~/common/hls';
+import { readAdBlockerState } from '~/common/adBlockerState';
 
 const ivsWorkerPattern = /(?:amazon[-.]ivs|ivs[^/]*worker|worker[^/]*ivs)/iu;
 const controlMessage = '__zenx_player_worker__';
@@ -252,7 +253,11 @@ export function getKickPlayerWorkerController(windowTarget: Window): KickPlayerW
   const pageWindow = windowTarget as WorkerWindow;
   const NativeWorker = pageWindow.Worker;
   const workers = new Set<Worker>();
-  const settings: PlayerWorkerSettings = { autoMaxQuality: false, blockAds: false, channel: '' };
+  const settings: PlayerWorkerSettings = {
+    autoMaxQuality: false,
+    blockAds: readAdBlockerState(windowTarget.localStorage),
+    channel: '',
+  };
 
   const updateChannel = (): void => {
     settings.channel = windowTarget.location.pathname.split('/').filter(Boolean)[0] ?? '';

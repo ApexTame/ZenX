@@ -2,6 +2,7 @@ import { Categorys } from '~/app/settings/settings';
 import { DefineModule } from '~/modules/moduleDefinition';
 import { createAdBlockerController } from '~/modules/ad-blocker/adBlocker';
 import { AdBlockerSettingId } from '~/modules/ad-blocker/adBlockerRules';
+import { AdBlockerWarning } from '~/modules/ad-blocker/adBlockerWarning';
 
 export const ModuleId = AdBlockerSettingId;
 
@@ -12,11 +13,6 @@ export const Module = DefineModule('TOGGLE', {
   label: 'AdBlocker',
   description: 'Blocks display and in-stream ads across Kick.',
   defaultValue: false,
-  enableWarning: {
-    title: 'Warning',
-    description: "Adblocker violates Kick's Terms of Service, whether it comes from ZenX or another Adblocker.",
-    note: 'ZenX uses browser network rules and alternate video sources. if enabled tabs will be Refresh once.',
-    confirmLabel: 'Enable',
-  },
+  enableWarning: AdBlockerWarning,
   effect: (enabled): void => controller?.setEnabled(enabled),
 });
