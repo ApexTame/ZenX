@@ -1,13 +1,15 @@
 import { createRoot } from 'react-dom/client';
 import { readModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
+import { getChannelStreamTitle } from '~/lib/Kick/getChannel';
 import { SidebarStreamPreviewCard } from '~/modules/sidebar-stream-preview/SidebarStreamPreviewCard';
 import {
   getSidebarChannelSlug,
   getSidebarPreviewPosition,
+  normalizeSidebarPreviewDelay,
   SidebarPreviewAudioSettingId,
+  SidebarPreviewDelaySettingId,
 } from '~/modules/sidebar-stream-preview/sidebarStreamPreview';
 
-const hoverDelay = 250;
 const sidebarChannelSelector = 'a[data-testid^="sidebar-"][data-testid*="-channel-"]';
 
 interface SidebarChannelDetails {
@@ -62,19 +64,20 @@ export function mountSidebarStreamPreview(): () => void {
   let activeRow: HTMLAnchorElement | null = null;
   let hoverTimer = 0;
   let audioEnabled = readModuleSetting(SidebarPreviewAudioSettingId) === true;
+  let hoverDelay = normalizeSidebarPreviewDelay(readModuleSetting(SidebarPreviewDelaySettingId));
+  let titleRequest: AbortController | null = null;
+  const streamTitles = new Map<string, string>();
 
   const hide = (): void => {
     window.clearTimeout(hoverTimer);
     hoverTimer = 0;
+    titleRequest?.abort();
+    titleRequest = null;
     activeRow = null;
     root.render(null);
   };
 
-  const show = (row: HTMLAnchorElement): void => {
-    const details = getSidebarChannelDetails(row);
-    if (!details || !row.isConnected) return;
-
-    activeRow = row;
+  const render = (row: HTMLAnchorElement, details: SidebarChannelDetails, streamTitle: string): void => {
     const position = getSidebarPreviewPosition(row.getBoundingClientRect(), window.innerWidth, window.innerHeight);
     root.render(
       <SidebarStreamPreviewCard
@@ -85,16 +88,39 @@ export function mountSidebarStreamPreview(): () => void {
         detail={details.detail}
         position={position}
         slug={details.slug}
+        streamTitle={streamTitle}
         viewerCount={details.viewerCount}
       />,
     );
+  };
+
+  const show = (row: HTMLAnchorElement): void => {
+    hoverTimer = 0;
+    const details = getSidebarChannelDetails(row);
+    if (!details || !row.isConnected) return;
+
+    activeRow = row;
+    const cachedTitle = streamTitles.get(details.slug);
+    render(row, details, cachedTitle ?? '');
+    if (cachedTitle !== undefined) return;
+
+    titleRequest?.abort();
+    const request = new AbortController();
+    titleRequest = request;
+    void getChannelStreamTitle(details.slug, request.signal)
+      .then((streamTitle) => {
+        if (request.signal.aborted || activeRow !== row) return;
+        streamTitles.set(details.slug, streamTitle);
+        render(row, details, streamTitle);
+      })
+      .catch(() => undefined);
   };
 
   const schedule = (row: HTMLAnchorElement): void => {
     window.clearTimeout(hoverTimer);
     root.render(null);
     activeRow = row;
-    hoverTimer = window.setTimeout(() => show(row), hoverDelay);
+    hoverTimer = window.setTimeout(() => show(row), hoverDelay * 1_000);
   };
 
   const handlePointerOver = (event: PointerEvent): void => {
@@ -140,10 +166,15 @@ export function mountSidebarStreamPreview(): () => void {
     audioEnabled = value === true;
     if (activeRow) show(activeRow);
   });
+  const unsubscribeDelay = subscribeModuleSetting(SidebarPreviewDelaySettingId, (value) => {
+    hoverDelay = normalizeSidebarPreviewDelay(value);
+    if (hoverTimer && activeRow) schedule(activeRow);
+  });
 
   return (): void => {
     hide();
     unsubscribeAudio();
+    unsubscribeDelay();
     document.removeEventListener('pointerover', handlePointerOver);
     document.removeEventListener('pointerout', handlePointerOut);
     document.removeEventListener('focusin', handleFocusIn);

@@ -4,6 +4,8 @@ const previewGap = 8;
 const viewportPadding = 8;
 
 export const SidebarPreviewAudioSettingId = 'sidebar-stream-preview-audio';
+export const SidebarPreviewDelaySettingId = 'sidebar-stream-preview-delay';
+export const DefaultSidebarPreviewDelay = 0.25;
 
 interface PreviewAnchorRect {
   top: number;
@@ -29,6 +31,12 @@ export function getSidebarChannelSlug(href: string): string {
 
 export function getSidebarPlayerUrl(slug: string, audioEnabled: boolean): string {
   return `https://player.kick.com/${encodeURIComponent(slug)}?muted=${String(!audioEnabled)}&autoplay=true`;
+}
+
+export function normalizeSidebarPreviewDelay(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(5, Math.max(0, value))
+    : DefaultSidebarPreviewDelay;
 }
 
 export function getSidebarPreviewPosition(

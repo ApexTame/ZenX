@@ -1,7 +1,11 @@
 import { Categorys } from '~/app/settings/settings';
 import { DefineModule } from '~/modules/moduleDefinition';
 import { mountSidebarStreamPreview } from '~/modules/sidebar-stream-preview/mountSidebarStreamPreview';
-import { SidebarPreviewAudioSettingId } from '~/modules/sidebar-stream-preview/sidebarStreamPreview';
+import {
+  DefaultSidebarPreviewDelay,
+  SidebarPreviewAudioSettingId,
+  SidebarPreviewDelaySettingId,
+} from '~/modules/sidebar-stream-preview/sidebarStreamPreview';
 
 export const ModuleId = 'sidebar-stream-preview';
 
@@ -21,5 +25,13 @@ export const Modules = {
     description: 'Plays audio in sidebar stream previews.',
     defaultValue: false,
     disabledIf: { setting: ModuleId, equals: false },
+  }),
+  [SidebarPreviewDelaySettingId]: DefineModule('SLIDER', {
+    category,
+    label: 'Sidebar Stream Preview Delay',
+    description: 'Sets how long you hover before a sidebar stream preview appears.',
+    defaultValue: DefaultSidebarPreviewDelay,
+    disabledIf: { setting: ModuleId, equals: false },
+    options: { min: 0, max: 5, step: 0.25, unit: 's' },
   }),
 };

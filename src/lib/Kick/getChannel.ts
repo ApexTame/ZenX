@@ -53,6 +53,11 @@ export async function getChannel(slug: string, signal?: AbortSignal): Promise<Ki
   return channel;
 }
 
+export async function getChannelStreamTitle(slug: string, signal: AbortSignal): Promise<string> {
+  const channel = await getChannel(slug, signal);
+  return channel.livestream?.session_title?.trim() ?? '';
+}
+
 export async function getSubscriberBadges(slug: string, signal: AbortSignal): Promise<SubscriberBadge[]> {
   try {
     const response = await fetch(`https://kick.com/api/v1/channels/${encodeURIComponent(slug)}`, {

@@ -2,6 +2,8 @@
 
 - Added: Choose whether Show Emote Images is disabled, automatically capitalizes names, or only accepts caps.
 - Added: AdBlocker module.
+- Added: Choose a delay of up to five seconds before sidebar stream previews appear.
+- Added: Sidebar stream previews now show the stream title.
 - Fixed: VOD chat dose not Flicker anymore.
 - Fixed: Highlight Yourself now highlights your messages, and mention highlights work reliably across browsers.
 - Improved: VOD chat performance.

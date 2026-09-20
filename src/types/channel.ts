@@ -15,6 +15,9 @@ export interface KickChannel {
   slug: string;
   subscription_enabled?: boolean;
   chatroom: KickChatroom;
+  livestream?: {
+    session_title?: string;
+  } | null;
 }
 
 export interface FollowedChannel {

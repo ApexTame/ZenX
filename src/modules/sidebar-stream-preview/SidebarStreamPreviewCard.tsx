@@ -8,6 +8,7 @@ interface SidebarStreamPreviewCardProps {
   detail: string;
   position: SidebarPreviewPosition;
   slug: string;
+  streamTitle: string;
   viewerCount: string;
 }
 
@@ -18,6 +19,7 @@ export function SidebarStreamPreviewCard({
   detail,
   position,
   slug,
+  streamTitle,
   viewerCount,
 }: SidebarStreamPreviewCardProps): React.JSX.Element {
   return (
@@ -36,7 +38,7 @@ export function SidebarStreamPreviewCard({
         {avatarUrl ? <img src={avatarUrl} alt="" draggable={false} /> : null}
         <div className="zenx-sidebar-stream-preview-info">
           <span>{channelName}</span>
-          <small>{detail || 'Live now'}</small>
+          <small>{streamTitle || detail || 'Live now'}</small>
         </div>
         {viewerCount ? (
           <div className="zenx-sidebar-stream-preview-viewers">
