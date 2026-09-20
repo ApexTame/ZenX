@@ -70,6 +70,7 @@ export function ChatApp({ route, chatModules, chatActions }: ChatAppProps): Reac
                 chatters={chatters}
                 onMentionClick={openUserCard}
                 chatActions={chatActions}
+                isVod={route.kind === 'vod'}
               />
             )}
           </div>

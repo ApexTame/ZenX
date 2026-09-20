@@ -64,9 +64,7 @@ export function mountChat(chatModules: ChatModule[]): () => void {
     const previousContainer = mountedContainer;
     queueMicrotask((): void => {
       if (mountedContainer !== previousContainer || previousContainer?.isConnected !== false) return;
-      const route = getKickRoute(location.pathname, location.search, location.hostname);
-      // Kick replaces the native VOD surface on seek; keep our root and replay cache alive.
-      if (route.kind !== 'vod' || getKickRouteKey(route) !== mountedRoute) clearMount();
+      clearMount();
     });
   };
 

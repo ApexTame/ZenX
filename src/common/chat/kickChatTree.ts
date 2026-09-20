@@ -3,7 +3,13 @@ export interface KickMessageListProps extends Record<string, unknown> {
   children?: (message: unknown) => unknown;
 }
 
+export interface KickVodChatProps extends Record<string, unknown> {
+  channelSlug: string;
+  startedAt: string;
+}
+
 export type KickRenderFunction = (props: KickMessageListProps, ref?: unknown) => unknown;
+export type KickVodRenderFunction = (props: KickVodChatProps) => unknown;
 export type ChatSurfaceRef = (element: Element | null) => void;
 
 interface RuntimeElement {
@@ -70,6 +76,10 @@ export function isKickMessageListProps(value: unknown): value is KickMessageList
   return value.messages.some(isKickMessage) || 'dynamicWidth' in value || 'overscanCount' in value;
 }
 
+export function isKickVodChatProps(value: unknown): value is KickVodChatProps {
+  return isRecord(value) && typeof value.channelSlug === 'string' && typeof value.startedAt === 'string';
+}
+
 export function findReactElementSymbol(value: unknown): symbol {
   if (isRecord(value) && typeof value.$$typeof === 'symbol') return value.$$typeof;
   if (!Array.isArray(value)) return defaultReactElementSymbol;
@@ -87,8 +97,32 @@ export function createChatSurfaceElement(symbol: symbol, ref: ChatSurfaceRef): R
     type: 'zenx-container',
     key: 'zenx-chat',
     ref,
-    props: { ref },
+    props: {
+      ref,
+      style: {
+        display: 'flex',
+        flexDirection: 'column',
+        inset: 0,
+        minHeight: 0,
+        overflow: 'hidden',
+        position: 'absolute',
+        width: '100%',
+      },
+    },
   };
+}
+
+export function createVodChatElements(nativeElement: unknown, symbol: symbol, ref: ChatSurfaceRef): unknown[] {
+  const surface = createChatSurfaceElement(symbol, ref);
+  if (!isReactElement(nativeElement)) return [surface];
+
+  const style = isRecord(nativeElement.props.style) ? nativeElement.props.style : {};
+  const nativeBridge = {
+    ...nativeElement,
+    key: 'zenx-native-chat-bridge',
+    props: { ...nativeElement.props, style: { ...style, display: 'none' } },
+  };
+  return [nativeBridge, surface];
 }
 
 function getComponentRender(value: unknown): ((props: Record<string, unknown>, ref?: unknown) => unknown) | null {
@@ -134,7 +168,7 @@ function NativeThreadAction({
   if (!isReactElement(messageElement)) return null;
 
   const renderEntry = getComponentRender(messageElement.type);
-  const entryElement = renderEntry?.(messageElement.props);
+  const entryElement = renderEntry?.({ ...messageElement.props, withoutOpenThread: false });
   if (!isReactElement(entryElement)) return null;
 
   const renderReply = getComponentRender(entryElement.type);
@@ -210,16 +244,8 @@ function isReactElement(value: unknown): value is ReactElementLike {
   return isRecord(value) && '$$typeof' in value && isRecord(value.props);
 }
 
-function isNativeMessageList(element: ReactElementLike): boolean {
-  const className = element.props.className;
-  if (typeof className !== 'string') return false;
-  const classes = new Set(className.split(/\s+/u));
-  return classes.has('no-scrollbar') && classes.has('relative');
-}
-
 function replaceNode(value: unknown, replacements: RuntimeElement[]): ReplacementResult {
   if (!isReactElement(value)) return { node: value, replaced: false };
-  if (isNativeMessageList(value)) return { node: replacements, replaced: true };
 
   const children = replaceKickMessageList(value.props.children, replacements);
   if (!children.replaced && value.props.id !== 'chatroom-messages') return { node: value, replaced: false };

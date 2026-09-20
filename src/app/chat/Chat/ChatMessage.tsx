@@ -32,6 +32,7 @@ interface ChatMessageProps {
   chatters: Map<string, KickChatSender>;
   onMentionClick: MentionClickHandler;
   chatActions: KickChatActions;
+  isVod: boolean;
 }
 
 interface HighlightStyle extends CSSProperties {
@@ -58,6 +59,7 @@ export function ChatMessage({
   chatters,
   onMentionClick,
   chatActions,
+  isVod,
 }: ChatMessageProps): React.JSX.Element {
   const usernameStyle = useSevenTvUsernameStyle(message.sender);
   const inlineAutoModEnabled = useChatFeature('inlineAutoMod');
@@ -90,6 +92,31 @@ export function ChatMessage({
   const dragToModerateEnabled = useChatFeature('dragToModerate');
   const timestamps = useTimestampSettings();
   const canDragToModerate = dragToModerateEnabled && moderation.canModerate(message);
+  const replyPreview = message.reply && (
+    <>
+      Replying to <span className="zenx-chat-reply-username">{message.reply.username}</span>:{' '}
+      <MessageTokens
+        content={message.reply.content}
+        emotes={emotes}
+        chatters={chatters}
+        onMentionClick={onMentionClick}
+      />
+    </>
+  );
+  const replyTooltip =
+    message.reply && isVod ? (
+      <span className="zenx-chat-reply-tooltip">
+        <span className="zenx-chat-reply-tooltip-username">{message.reply.username}</span>:{' '}
+        <MessageTokens
+          content={message.reply.content}
+          emotes={emotes}
+          chatters={chatters}
+          onMentionClick={onMentionClick}
+        />
+      </span>
+    ) : (
+      'View thread'
+    );
 
   const messageContent = (
     <div className="zenx-chat-message-background" tabIndex={0}>
@@ -97,16 +124,16 @@ export function ChatMessage({
       {!message.keywordMatch && highlight && <span className="zenx-chat-highlight-label">{highlight.label}</span>}
       <span className={messageClassName}>
         {message.reply && (
-          <Tooltip content="View thread" variant="chat">
-            <button className="zenx-chat-message-reply" onClick={() => chatActions.openThread(message.id)}>
-              Replying to <span className="zenx-chat-reply-username">{message.reply.username}</span>:{' '}
-              <MessageTokens
-                content={message.reply.content}
-                emotes={emotes}
-                chatters={chatters}
-                onMentionClick={onMentionClick}
-              />
-            </button>
+          <Tooltip content={replyTooltip} variant="chat">
+            {isVod ? (
+              <span className="zenx-chat-message-reply" tabIndex={0}>
+                {replyPreview}
+              </span>
+            ) : (
+              <button className="zenx-chat-message-reply" onClick={() => chatActions.openThread(message.id)}>
+                {replyPreview}
+              </button>
+            )}
           </Tooltip>
         )}
         <InlineModeration message={message} moderation={moderation} />

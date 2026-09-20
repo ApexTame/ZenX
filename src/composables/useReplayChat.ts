@@ -16,7 +16,13 @@ interface ReplayChatState {
 }
 
 const updateDelay = 200;
-const seekSyncDelay = 0;
+const seekBackfillDelay = 300;
+
+function mergeReplayMessages(current: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
+  const messages = new Map(current.map((message) => [message.id, message]));
+  incoming.forEach((message) => messages.set(message.id, message));
+  return [...messages.values()].sort((first, second) => Date.parse(first.createdAt) - Date.parse(second.createdAt));
+}
 
 export function useReplayChat({ source, channelId, onMessages, onError }: ReplayChatOptions): ReplayChatState {
   const loadPreviousRef = useRef<(() => Promise<void>) | null>(null);
@@ -37,23 +43,44 @@ export function useReplayChat({ source, channelId, onMessages, onError }: Replay
     let lastMessageSignature: string | null = null;
     let backfillInProgress = false;
     let queuedBackfillSeconds: number | null = null;
+    let previewInProgress = false;
+    let queuedPreviewSeconds: number | null = null;
+    let renderedMessages: ChatMessage[] = [];
+    let seekCache: ChatMessage[] | null = null;
+    let seekMessages: ChatMessage[] = [];
 
     const publish = (messages: ChatMessage[], token: number): void => {
       if (abortController.signal.aborted || token !== requestToken) return;
       const signature = messages.map((message) => message.id).join(':');
       if (signature === lastMessageSignature) return;
       lastMessageSignature = signature;
+      renderedMessages = messages;
       onMessages(messages);
+    };
+
+    const publishSeekMessages = (messages: ChatMessage[], token: number): void => {
+      if (abortController.signal.aborted || token !== requestToken) return;
+      seekMessages = mergeReplayMessages(seekMessages, messages);
+      if (!seekCache) {
+        publish(seekMessages, token);
+        return;
+      }
+
+      const destinationIds = new Set(seekMessages.map((message) => message.id));
+      const retainedMessages = seekCache.filter((message) => !destinationIds.has(message.id));
+      publish([...retainedMessages, ...seekMessages], token);
     };
 
     const synchronize = async (playbackSeconds: number, backfill: boolean): Promise<void> => {
       if (!video) return;
-      const token = ++requestToken;
+      const token = requestToken;
       if (backfill) backfillInProgress = true;
 
       try {
         if (backfill) log.debug('VOD chat seek requested', { playbackSeconds, channelId });
-        const messages = await replay.getMessages(playbackSeconds, backfill, (page) => publish(page, token));
+        const messages = await replay.getMessages(playbackSeconds, backfill, (page) => {
+          publishSeekMessages(page, token);
+        });
         if (backfill && token === requestToken && !abortController.signal.aborted) {
           log.debug('VOD chat seek history loaded', {
             playbackSeconds,
@@ -63,7 +90,15 @@ export function useReplayChat({ source, channelId, onMessages, onError }: Replay
               : null,
           });
         }
-        publish(replay.getCachedMessages(video.currentTime) ?? messages, token);
+        const currentPlaybackSeconds = video.currentTime;
+        publish(replay.getVisibleMessages(currentPlaybackSeconds), token);
+        if (token === requestToken) {
+          if (backfill) {
+            seekCache = null;
+            seekMessages = [];
+            requestToken += 1;
+          }
+        }
       } catch (error) {
         if (error instanceof Error && error.name === 'AbortError') return;
         if (!abortController.signal.aborted && token === requestToken) {
@@ -73,7 +108,7 @@ export function useReplayChat({ source, channelId, onMessages, onError }: Replay
       } finally {
         if (backfill) {
           backfillInProgress = false;
-          if (queuedBackfillSeconds !== null) scheduleBackfill(0);
+          if (queuedBackfillSeconds !== null) scheduleBackfill();
         }
       }
     };
@@ -85,8 +120,12 @@ export function useReplayChat({ source, channelId, onMessages, onError }: Replay
         if (!seekTimer) scheduleBackfill();
         return;
       }
-      const cached = replay.getCachedMessages(video.currentTime);
-      if (cached) publish(cached, requestToken);
+      if (seekCache) {
+        queuedBackfillSeconds = video.currentTime;
+        if (!seekTimer) scheduleBackfill();
+        return;
+      }
+      publish(replay.getVisibleMessages(video.currentTime), requestToken);
       const interval = Math.floor(video.currentTime / 3);
       if (interval === lastInterval) return;
       lastInterval = interval;
@@ -98,41 +137,68 @@ export function useReplayChat({ source, channelId, onMessages, onError }: Replay
 
     function runBackfill(): void {
       seekTimer = 0;
-      if (backfillInProgress || queuedBackfillSeconds === null) return;
+      if (queuedBackfillSeconds === null) return;
+      if (backfillInProgress) return;
       const playbackSeconds = queuedBackfillSeconds;
       queuedBackfillSeconds = null;
       void synchronize(playbackSeconds, true);
     }
 
-    function scheduleBackfill(delay = seekSyncDelay): void {
+    function scheduleBackfill(delay = seekBackfillDelay): void {
       window.clearTimeout(seekTimer);
       seekTimer = window.setTimeout(runBackfill, delay);
     }
 
-    const handleSeeking = (): void => {
+    async function runSeekPreview(): Promise<void> {
+      if (previewInProgress || queuedPreviewSeconds === null) return;
+      const playbackSeconds = queuedPreviewSeconds;
+      queuedPreviewSeconds = null;
+      const token = requestToken;
+      previewInProgress = true;
+
+      try {
+        const messages = await replay.getSeekPreview(playbackSeconds);
+        if (token !== requestToken) return;
+        publishSeekMessages(messages, token);
+      } catch (error) {
+        if (!(error instanceof Error) || error.name !== 'AbortError') {
+          log.warn('VOD chat seek preview failed', error);
+        }
+      } finally {
+        previewInProgress = false;
+        if (queuedPreviewSeconds !== null) void runSeekPreview();
+      }
+    }
+
+    function queueSeekPreview(): void {
+      if (!video) return;
+      const playbackSeconds = video.currentTime;
+      seekCache ??= renderedMessages;
+      seekMessages = [];
       requestToken += 1;
       replay.cancelPendingRequests();
+      queuedPreviewSeconds = playbackSeconds;
+      queuedBackfillSeconds = playbackSeconds;
+      void runSeekPreview();
+    }
+
+    const handleSeeking = (): void => {
       lastInterval = -1;
       window.clearTimeout(updateTimer);
       window.clearTimeout(seekTimer);
       seekTimer = 0;
-      if (video) queuedBackfillSeconds = video.currentTime;
+      queueSeekPreview();
     };
 
     const handleSeeked = (): void => {
       window.clearTimeout(updateTimer);
-      window.clearTimeout(seekTimer);
-      if (video) {
-        queuedBackfillSeconds = video.currentTime;
-        const cached = replay.getCachedMessages(video.currentTime);
-        if (cached) publish(cached, requestToken);
-      }
+      if (video) queuedBackfillSeconds = video.currentTime;
       scheduleBackfill();
     };
 
     const loadOlderMessages = async (): Promise<void> => {
       if (!video) return;
-      const token = ++requestToken;
+      const token = requestToken;
 
       try {
         publish(await replay.getPreviousMessages(video.currentTime), token);
@@ -153,10 +219,13 @@ export function useReplayChat({ source, channelId, onMessages, onError }: Replay
       requestToken += 1;
       replay.cancelPendingRequests();
       lastInterval = -1;
+      queuedPreviewSeconds = null;
       window.clearTimeout(updateTimer);
       video?.removeEventListener('seeking', handleSeeking);
       video?.removeEventListener('seeked', handleSeeked);
       video = nextVideo;
+      seekCache = null;
+      seekMessages = [];
       video.addEventListener('seeking', handleSeeking, { passive: true });
       video.addEventListener('seeked', handleSeeked, { passive: true });
       queuedBackfillSeconds = video.currentTime;
@@ -183,7 +252,9 @@ export function useReplayChat({ source, channelId, onMessages, onError }: Replay
       window.clearTimeout(updateTimer);
       window.clearTimeout(seekTimer);
       queuedBackfillSeconds = null;
+      queuedPreviewSeconds = null;
       backfillInProgress = false;
+      previewInProgress = false;
       video?.removeEventListener('seeking', handleSeeking);
       video?.removeEventListener('seeked', handleSeeked);
     };

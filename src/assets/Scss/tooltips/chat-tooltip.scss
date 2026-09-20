@@ -10,5 +10,21 @@
     border-radius: 5px;
     box-shadow: 0 4px 12px rgb(0 0 0 / 50%);
     font: 600 10px/1.4 var(--ZenX-font-family);
+
+    .zenx-chat-reply-tooltip {
+      display: block;
+      max-width: min(320px, calc(100vw - 32px));
+      overflow-wrap: anywhere;
+      white-space: normal;
+
+      .zenx-chat-reply-tooltip-username {
+        color: var(--ZenX-text-color-normal);
+        font-weight: 700;
+      }
+
+      .zenx-chat-emote {
+        height: 16px;
+      }
+    }
   }
 }

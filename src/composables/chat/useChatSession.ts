@@ -4,6 +4,7 @@ import {
   appendChatEvent,
   appendChatMessage,
   applyModerationEvent,
+  createChatFeed,
   filterModeratedMessages,
   getFirstLiveMessageId,
   mergeChatHistory,
@@ -123,7 +124,7 @@ export function useChatSession(route: KickRoute): ChatSession {
   }, [moderation]);
 
   const handleReplayMessages = useCallback((messages: ChatMessage[]): void => {
-    setState((current) => ({ ...current, loading: false, error: null, items: mergeChatHistory(messages, []) }));
+    setState((current) => ({ ...current, loading: false, error: null, items: createChatFeed(messages) }));
   }, []);
   const handleReplayError = useCallback((message: string): void => {
     setState((current) => ({ ...current, loading: false, error: message }));

@@ -1,6 +1,8 @@
-# September 18 2026
+# September 19 2026
 
 - Added: AdBlocker module.
+- Fixed: VOD chat dose not Flicker anymore.
+- Improved: VOD chat performance,
 
 # September 16, 2026
 

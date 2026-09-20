@@ -30,6 +30,7 @@ interface ChatListProps {
   chatters: Map<string, KickChatSender>;
   onMentionClick: MentionClickHandler;
   chatActions: KickChatActions;
+  isVod: boolean;
 }
 
 function renderEvent(event: ChatEvent, emotes: EmoteMap): React.JSX.Element {
@@ -56,6 +57,7 @@ export function ChatList({
   chatters,
   onMentionClick,
   chatActions,
+  isVod,
 }: ChatListProps): React.JSX.Element {
   const viewerModerationEvents = useChatFeature('moderationEvents');
   const showModerationState = moderation.access.canModerate || viewerModerationEvents;
@@ -84,6 +86,7 @@ export function ChatList({
               chatters={chatters}
               onMentionClick={onMentionClick}
               chatActions={chatActions}
+              isVod={isVod}
             />
           ) : (
             renderEvent(item.event, emotes)
