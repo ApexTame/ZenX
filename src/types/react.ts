@@ -5,6 +5,7 @@ export interface ReactFiber<Props extends object = object> {
   pendingProps: Props | null;
   elementType: unknown;
   type: unknown;
+  stateNode?: unknown;
   return: ReactFiber | null;
   sibling: ReactFiber | null;
   alternate: ReactFiber<Props> | null;

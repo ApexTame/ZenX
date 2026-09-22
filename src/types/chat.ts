@@ -45,6 +45,8 @@ export interface KickChatHistoryResponse {
 export interface ChatReply {
   username: string;
   content: string;
+  messageId?: string;
+  threadId?: string;
 }
 
 export type MentionClickHandler = (username: string, x: number, y: number) => void;

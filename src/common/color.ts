@@ -3,7 +3,7 @@ export function normalizeHexColor(value: string): string | null {
   if (/^[\da-f]{3}$/i.test(compact)) {
     return `#${[...compact].map((character) => `${character}${character}`).join('')}`.toUpperCase();
   }
-  return /^[\da-f]{6}$/i.test(compact) ? `#${compact.toUpperCase()}` : null;
+  return /^(?:[\da-f]{6}|[\da-f]{8})$/i.test(compact) ? `#${compact.toUpperCase()}` : null;
 }
 
 export interface HsvColor {

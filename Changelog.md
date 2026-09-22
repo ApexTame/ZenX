@@ -1,14 +1,17 @@
-# September 20 2026
+# September 22 2026
 
+- Added: Color Picker accepts 8-digit hex colors and keeps transparency while adjusting the color.
 - Added: Choose whether Show Emote Images is disabled, automatically capitalizes names, or only accepts caps.
 - Added: AdBlocker module.
 - Added: Choose a delay of up to five seconds before sidebar stream previews appear.
 - Added: Sidebar stream previews now show the stream title.
 - Added: Highlight messages from selected Kick roles, including staff, broadcasters, bots, moderators, VIPs, and subscribers.
-- Fixed: VOD chat dose not Flicker anymore.
+- Fixed: User cards recognize active timeouts and show Unban after reopening the card.
+- Fixed: Mention highlights work on a fresh install without first enabling Highlight Yourself.
+- Fixed: Deleted messages in Moderation Logger now display Kick and 7TV emotes.
+- Fixed: Vod Chat now behaves Cleanly no more flashing when skipping time, caused by kick native chat rendering.
 - Fixed: Highlight Yourself now highlights your messages, and mention highlights work reliably across browsers.
 - Fixed: ZenX Buttons now match Kick's updated hover color.
-- Improved: VOD chat performance.
 
 # September 16, 2026
 

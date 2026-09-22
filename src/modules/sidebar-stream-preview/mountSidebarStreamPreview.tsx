@@ -15,7 +15,6 @@ const sidebarChannelSelector = 'a[data-testid^="sidebar-"][data-testid*="-channe
 interface SidebarChannelDetails {
   avatarUrl: string;
   channelName: string;
-  detail: string;
   slug: string;
   viewerCount: string;
 }
@@ -40,9 +39,6 @@ function getSidebarChannelDetails(row: HTMLAnchorElement): SidebarChannelDetails
 
   const image = row.querySelector<HTMLImageElement>('img');
   const channelName = image?.alt.trim() || slug;
-  const detail = [...row.querySelectorAll('span')]
-    .map((element) => element.textContent?.trim() ?? '')
-    .find((text) => text && text !== channelName && !/^\d+(?:\.\d+)?[KMB]?$/iu.test(text));
   const viewerCount = [...row.querySelectorAll<HTMLElement>('[title]')]
     .find((element) => /^\d+$/u.test(element.title))
     ?.textContent?.trim();
@@ -50,7 +46,6 @@ function getSidebarChannelDetails(row: HTMLAnchorElement): SidebarChannelDetails
   return {
     avatarUrl: image?.currentSrc || image?.src || '',
     channelName,
-    detail: detail ?? '',
     slug,
     viewerCount: viewerCount ?? '',
   };
@@ -77,7 +72,7 @@ export function mountSidebarStreamPreview(): () => void {
     root.render(null);
   };
 
-  const render = (row: HTMLAnchorElement, details: SidebarChannelDetails, streamTitle: string): void => {
+  const render = (row: HTMLAnchorElement, details: SidebarChannelDetails, streamTitle: string | null): void => {
     const position = getSidebarPreviewPosition(row.getBoundingClientRect(), window.innerWidth, window.innerHeight);
     root.render(
       <SidebarStreamPreviewCard
@@ -85,7 +80,6 @@ export function mountSidebarStreamPreview(): () => void {
         audioEnabled={audioEnabled}
         avatarUrl={details.avatarUrl}
         channelName={details.channelName}
-        detail={details.detail}
         position={position}
         slug={details.slug}
         streamTitle={streamTitle}
@@ -101,7 +95,7 @@ export function mountSidebarStreamPreview(): () => void {
 
     activeRow = row;
     const cachedTitle = streamTitles.get(details.slug);
-    render(row, details, cachedTitle ?? '');
+    render(row, details, cachedTitle ?? null);
     if (cachedTitle !== undefined) return;
 
     titleRequest?.abort();
@@ -113,7 +107,9 @@ export function mountSidebarStreamPreview(): () => void {
         streamTitles.set(details.slug, streamTitle);
         render(row, details, streamTitle);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!request.signal.aborted && activeRow === row) render(row, details, '');
+      });
   };
 
   const schedule = (row: HTMLAnchorElement): void => {

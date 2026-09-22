@@ -129,6 +129,11 @@ export function useChatScroll(
       )
         return;
 
+      if (isChatAtBottom(event.currentTarget)) {
+        if (pausedItems) setPausedItems(null);
+        return;
+      }
+
       if (event.currentTarget.scrollTop <= 48 && onLoadPrevious && !loadingPrevious.current) {
         loadingPrevious.current = true;
         prependScrollHeight.current = event.currentTarget.scrollHeight;
@@ -140,11 +145,6 @@ export function useChatScroll(
         });
       }
 
-      if (isChatAtBottom(event.currentTarget)) {
-        if (pausedItems) setPausedItems(null);
-        return;
-      }
-
       if (!pausedItems) setPausedItems(items);
     },
     [items, onLoadPrevious, pausedItems],
@@ -154,7 +154,8 @@ export function useChatScroll(
     if (!onLoadPrevious) return;
 
     const resetReplayScroll = (event: Event): void => {
-      const video = document.querySelector('#video-player') ?? document.querySelector('video');
+      const video =
+        document.querySelector('video#video-player, #video-player video') ?? document.querySelector('video');
       if (event.target !== video) return;
 
       seeking.current = event.type === 'seeking';

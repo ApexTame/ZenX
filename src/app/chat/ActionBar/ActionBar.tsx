@@ -11,7 +11,7 @@ import { useChatFeature } from '~/composables/useChatFeature';
 interface ActionBarProps {
   message: ChatMessage;
   moderation: ModerationController;
-  onReply: () => void;
+  onReply?: () => void;
 }
 
 export function ActionBar({ message, moderation, onReply }: ActionBarProps): React.JSX.Element {
@@ -30,7 +30,7 @@ export function ActionBar({ message, moderation, onReply }: ActionBarProps): Rea
       )}
       {canModerate && <PinButton disabled={busy} onClick={() => moderation.pin(message)} />}
       <CopyButton content={message.content} />
-      <ReplyButton onClick={onReply} />
+      {onReply && <ReplyButton onClick={onReply} />}
     </span>
   );
 }

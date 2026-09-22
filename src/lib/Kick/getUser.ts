@@ -186,7 +186,7 @@ export async function isUserModerationActive(
 
 export function readUserModerationActive(response: unknown): boolean {
   const source = asRecord(asRecord(response)?.data) ?? asRecord(response);
-  return firstBoolean([source], ['is_banned', 'banned', 'ban.is_banned', 'ban.active']) === true;
+  return ['is_banned', 'banned', 'ban.is_banned', 'ban.active'].some((path) => readPath(source, path) === true);
 }
 
 export async function getUserCardProfile(
@@ -196,8 +196,15 @@ export async function getUserCardProfile(
 ): Promise<UserCardProfile> {
   const username = encodeURIComponent(sender.username);
   const slug = encodeURIComponent(sender.slug || sender.username);
+  const channelUser = waitForKickAuthorization(500).then((authorization) =>
+    fetchJson(
+      `https://kick.com/api/v2/channels/${encodeURIComponent(channelSlug)}/users/${username}`,
+      signal,
+      authorization ?? undefined,
+    ),
+  );
   const requests = await Promise.all([
-    fetchJson(`https://kick.com/api/v2/channels/${encodeURIComponent(channelSlug)}/users/${username}`, signal),
+    channelUser,
     fetchJson(`https://kick.com/api/v2/channels/${slug}`, signal),
     fetchJson(`https://kick.com/api/v1/users/${username}`, signal),
   ]);

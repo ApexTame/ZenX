@@ -89,20 +89,22 @@ export default function ColorPicker({
   const previewTimeoutRef = useRef(0);
   const normalizedValue = normalizeHexColor(value) ?? FALLBACK_COLOR;
   const [color, setColor] = useState<HsvColor>(() => hexToHsv(normalizedValue));
+  const [alpha, setAlpha] = useState(normalizedValue.slice(7));
   const [hexDraft, setHexDraft] = useState(normalizedValue);
   const [open, setOpen] = useState(false);
   const colorRef = useRef(color);
+  const alphaRef = useRef(normalizedValue.slice(7));
   const pendingColorRef = useRef<HsvColor | null>(null);
   const isOpen = open && !disabled;
   const position = usePickerPosition(isOpen, triggerRef);
 
   const renderColor = useCallback(
-    (nextColor: HsvColor, shouldPreview: boolean): void => {
+    (nextColor: HsvColor, shouldPreview: boolean, preserveDraft = false): void => {
       const normalized = normalizeHsvColor(nextColor);
-      const hex = hsvToHex(normalized);
+      const hex = hsvToHex(normalized) + alphaRef.current;
       colorRef.current = normalized;
       setColor(normalized);
-      setHexDraft(hex);
+      if (!preserveDraft) setHexDraft(hex);
       if (shouldPreview && onPreview) {
         window.clearTimeout(previewTimeoutRef.current);
         previewTimeoutRef.current = window.setTimeout(() => onPreview(hex), 150);
@@ -134,7 +136,7 @@ export default function ColorPicker({
   const commitColor = useCallback((): void => {
     flushColor(false);
     window.clearTimeout(previewTimeoutRef.current);
-    const hex = hsvToHex(colorRef.current);
+    const hex = hsvToHex(colorRef.current) + alphaRef.current;
     setHexDraft(hex);
     onPreview?.(hex);
     if (hex !== normalizedValue) onChange(hex);
@@ -148,6 +150,8 @@ export default function ColorPicker({
   const openPicker = (): void => {
     const nextColor = hexToHsv(normalizedValue);
     colorRef.current = nextColor;
+    alphaRef.current = normalizedValue.slice(7);
+    setAlpha(alphaRef.current);
     pendingColorRef.current = null;
     setColor(nextColor);
     setHexDraft(normalizedValue);
@@ -160,7 +164,12 @@ export default function ColorPicker({
     if (!hex) return;
     const nextColor = hexToHsv(hex);
     if (nextColor.saturation === 0) nextColor.hue = colorRef.current.hue;
-    queueColor(nextColor);
+    window.cancelAnimationFrame(frameRef.current);
+    frameRef.current = 0;
+    pendingColorRef.current = null;
+    alphaRef.current = hex.slice(7);
+    setAlpha(alphaRef.current);
+    renderColor(nextColor, true, true);
   };
 
   useEffect(
@@ -239,6 +248,7 @@ export default function ColorPicker({
               pickerId={pickerId}
               label={label}
               color={color}
+              currentHex={hsvToHex(color) + alpha}
               hexDraft={hexDraft}
               inputRef={inputRef}
               onColorChange={queueColor}

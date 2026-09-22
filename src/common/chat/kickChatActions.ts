@@ -1,8 +1,9 @@
 import type { NativeThreadBridgeHandle } from '~/common/chat/kickChatTree';
 import type { ReactFiber } from '~/types/react';
+import type { ChatMessage } from '~/types/chat';
 
 export interface KickChatActions {
-  openThread: (messageId: string) => boolean;
+  openThread: (message: ChatMessage) => boolean;
   replyTo: (messageId: string) => boolean;
 }
 
@@ -33,17 +34,50 @@ function getFunctionSource(value: unknown): string {
   return typeof value === 'function' ? Function.prototype.toString.call(value) : '';
 }
 
+function getCurrentRoot(fiber: ReactFiber): ReactFiber {
+  while (fiber.return) fiber = fiber.return;
+  const current = isRecord(fiber.stateNode) ? fiber.stateNode.current : null;
+  return isRecord(current) ? (current as unknown as ReactFiber) : fiber;
+}
+
 function getNativeMessage(entry: unknown): NativeMessage | null {
   const record = isRecord(entry) ? entry : null;
   const message = record && isRecord(record.data) ? record.data : record;
   return message && typeof message.id === 'string' ? { id: message.id, entry, message } : null;
 }
 
-function findNativeReplyController(firstFiber: ReactFiber): NativeReplyController | null {
-  let root = firstFiber;
-  while (root.return) root = root.return;
+interface NativeThreadRequest {
+  thread_parent_id: string;
+  scroll_target_id: string;
+}
 
-  const fibers = [root];
+function findNativeThreadAction(firstFiber: ReactFiber): ((request: NativeThreadRequest) => void) | null {
+  const fibers = [getCurrentRoot(firstFiber)];
+  while (fibers.length) {
+    const fiber = fibers.pop();
+    if (!fiber) continue;
+    if (fiber.sibling) fibers.push(fiber.sibling);
+    if (fiber.child) fibers.push(fiber.child);
+    if (!getFunctionSource(fiber.type).includes('ChatThreadOpen')) continue;
+    let hook = fiber.memoizedState;
+    while (hook) {
+      const callback = Array.isArray(hook.memoizedState) ? hook.memoizedState[0] : hook.memoizedState;
+      const source = getFunctionSource(callback);
+      if (
+        source.includes('.openThread(') &&
+        source.includes('thread_parent_id') &&
+        source.includes('scroll_target_id')
+      ) {
+        return callback as (request: NativeThreadRequest) => void;
+      }
+      hook = hook.next;
+    }
+  }
+  return null;
+}
+
+function findNativeReplyController(firstFiber: ReactFiber): NativeReplyController | null {
+  const fibers = [getCurrentRoot(firstFiber)];
   const visited = new Set<ReactFiber>();
   while (fibers.length) {
     const fiber = fibers.pop();
@@ -78,19 +112,25 @@ function findNativeReplyController(firstFiber: ReactFiber): NativeReplyControlle
 
 export function createKickChatMessageBridge(onMessages: (messages: unknown[]) => void): KickChatMessageBridge {
   const messages = new Map<string, NativeMessage>();
-  let chatFiber: ReactFiber | null = null;
+  let chatRoot: ReactFiber | null = null;
   let threadBridge: NativeThreadBridgeHandle | null = null;
 
   const actions: KickChatActions = {
-    openThread: (messageId): boolean => {
-      const entry = messages.get(messageId)?.entry;
+    openThread: (message): boolean => {
+      const { threadId, messageId } = message.reply ?? {};
+      const open = threadId && messageId && chatRoot ? findNativeThreadAction(chatRoot) : null;
+      if (open && threadId && messageId) {
+        open({ thread_parent_id: threadId, scroll_target_id: messageId });
+        return true;
+      }
+      const entry = messages.get(message.id)?.entry;
       if (!entry || !threadBridge) return false;
       threadBridge.open(entry);
       return true;
     },
     replyTo: (messageId): boolean => {
       const message = messages.get(messageId)?.message;
-      const controller = chatFiber ? findNativeReplyController(chatFiber) : null;
+      const controller = chatRoot ? findNativeReplyController(chatRoot) : null;
       if (!message || !controller) return false;
       controller.setReplyingMessage(message);
       controller.editor?.current?.focus?.();
@@ -102,7 +142,7 @@ export function createKickChatMessageBridge(onMessages: (messages: unknown[]) =>
     actions,
     clear: (): void => {
       messages.clear();
-      chatFiber = null;
+      chatRoot = null;
       threadBridge = null;
     },
     publish: (entries): void => {
@@ -114,7 +154,7 @@ export function createKickChatMessageBridge(onMessages: (messages: unknown[]) =>
       onMessages(entries);
     },
     setChatFiber: (fiber): void => {
-      chatFiber = fiber;
+      chatRoot = getCurrentRoot(fiber);
     },
     setThreadBridge: (bridge): void => {
       threadBridge = bridge;

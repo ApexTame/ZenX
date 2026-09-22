@@ -39,7 +39,7 @@ export const HighlightMessageRoles: HighlightMessageRoleDefinition[] = [
   {
     id: 'moderator',
     label: 'Moderator',
-    description: 'Channel and global moderators.',
+    description: 'Channel and global moderators, excluding bots.',
     badgeKeys: ['moderator'],
     color: '#f472b6',
   },
@@ -142,7 +142,8 @@ export function getRoleMessageHighlight(
 
   const badgeKeys = getSenderBadgeKeys(message.sender);
   const role = HighlightMessageRoles.find(
-    ({ id, badgeKeys: roleBadgeKeys }) => settings[id] && roleBadgeKeys.some((key) => badgeKeys.has(key)),
+    ({ id, badgeKeys: roleBadgeKeys }) =>
+      settings[id] && !(id === 'moderator' && badgeKeys.has('bot')) && roleBadgeKeys.some((key) => badgeKeys.has(key)),
   );
   return role ? { color: role.color, label: `${role.label} Sent a Message` } : null;
 }

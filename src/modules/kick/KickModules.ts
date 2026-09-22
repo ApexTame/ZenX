@@ -105,12 +105,12 @@ export const Modules: Record<string, ModuleDefinition> = {
       {
         label: 'Auto Capitalize',
         value: 'auto-capitalize',
-        description: 'Automatically capitalize the emote names typed lowercase to show the emote image.',
+        description: 'Match typed emote names regardless of capitalization and show their images.',
       },
       {
         label: 'Only Caps',
         value: 'only-caps',
-        description: 'Automatically replace the emote names typed in all caps with images.',
+        description: 'Show an emote image only when its name is typed in all caps, even if the emote uses mixed case.',
       },
     ],
     defaultValue: 'only-caps',

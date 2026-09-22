@@ -6,14 +6,27 @@ import type { KickEditor } from '~/types/editor';
 
 export type TypedEmoteMode = 'auto-capitalize' | 'only-caps';
 
+const caseInsensitiveEmotes = new WeakMap<EmoteMap, EmoteMap>();
+
 export function getTypedEmote(text: string, caret: number, emotes: EmoteMap, mode: TypedEmoteMode): ChatEmote | null {
   const name = text.slice(0, caret).match(/(?:^|\s)([^\s]{1,50})\s$/u)?.[1];
   if (!name) return null;
 
   if (mode === 'only-caps' && name !== name.toLocaleUpperCase()) return null;
 
-  const emote = emotes.get(name) ?? (mode === 'auto-capitalize' ? emotes.get(name.toLocaleUpperCase()) : undefined);
-  return emote && !emote.locked ? emote : null;
+  const exact = emotes.get(name);
+  if (exact) return exact.locked ? null : exact;
+
+  let matches = caseInsensitiveEmotes.get(emotes);
+  if (!matches) {
+    matches = new Map();
+    for (const emote of emotes.values()) {
+      if (!emote.locked) matches.set(emote.name.toLocaleUpperCase(), emote);
+    }
+    caseInsensitiveEmotes.set(emotes, matches);
+  }
+
+  return matches.get(name.toLocaleUpperCase()) ?? null;
 }
 
 function readTypedEmote(editor: KickEditor, mode: TypedEmoteMode): ChatEmote | null {

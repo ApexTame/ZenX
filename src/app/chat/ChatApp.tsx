@@ -26,8 +26,8 @@ export function ChatApp({ route, chatModules, chatActions }: ChatAppProps): Reac
   const scrollbar = useRef<HTMLDivElement>(null);
   const scrollbarThumb = useRef<HTMLDivElement>(null);
   const rollingItems = useMemo(
-    () => retainChatItems(state.items, settings.performance.historyLimit),
-    [settings.performance.historyLimit, state.items],
+    () => (state.replaySource ? state.items : retainChatItems(state.items, settings.performance.historyLimit)),
+    [settings.performance.historyLimit, state.items, state.replaySource],
   );
   const chatters = useMemo(() => createChatterMap(state.items), [state.items]);
   const {

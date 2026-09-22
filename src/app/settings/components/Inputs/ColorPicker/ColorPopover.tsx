@@ -8,6 +8,7 @@ interface ColorPopoverProps {
   pickerId: string;
   label: string;
   color: HsvColor;
+  currentHex: string;
   hexDraft: string;
   inputRef: RefObject<HTMLInputElement | null>;
   onColorChange: (color: HsvColor) => void;
@@ -19,7 +20,7 @@ function sanitizeHexDraft(value: string): string {
   return `#${value
     .replace(/^#/, '')
     .replace(/[^\da-f]/gi, '')
-    .slice(0, 6)
+    .slice(0, 8)
     .toUpperCase()}`;
 }
 
@@ -27,20 +28,24 @@ export function ColorPopover({
   pickerId,
   label,
   color,
+  currentHex,
   hexDraft,
   inputRef,
   onColorChange,
   onHexChange,
   onCommit,
 }: ColorPopoverProps): React.JSX.Element {
-  const hex = hsvToHex(color);
   const hueColor = hsvToHex({ hue: color.hue, saturation: 100, value: 100 });
   const validDraft = normalizeHexColor(hexDraft);
 
   return (
     <>
       <div className="zenx-color-picker-header">
-        <span className="zenx-color-picker-current" style={{ backgroundColor: validDraft ?? hex }} aria-hidden="true" />
+        <span
+          className="zenx-color-picker-current"
+          style={{ backgroundColor: validDraft ?? currentHex }}
+          aria-hidden="true"
+        />
         <label className="zenx-color-picker-value" htmlFor={`${pickerId}-hex`}>
           <span>Hex color</span>
           <span className={`zenx-color-picker-value-input${validDraft ? '' : ' invalid'}`}>
@@ -50,11 +55,11 @@ export function ColorPopover({
               id={`${pickerId}-hex`}
               value={hexDraft.replace(/^#/, '')}
               aria-label={`${label} hex color`}
-              maxLength={6}
+              maxLength={9}
               spellCheck={false}
               onChange={(event) => onHexChange(sanitizeHexDraft(event.target.value))}
               onBlur={() => {
-                if (!validDraft) onHexChange(hex);
+                if (!validDraft) onHexChange(currentHex);
               }}
               onKeyDown={(event) => {
                 if (event.key !== 'Enter') return;

@@ -1,5 +1,6 @@
-import { asRecord } from '~/common/objects';
 import { messageMentionsUsername } from '~/common/chat/mentions';
+import { normalizeHexColor } from '~/common/color';
+import { asRecord } from '~/common/objects';
 import { getModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import { DefaultZenXAccentColor, normalizeZenXAccentColor } from '~/modules/zenx-accent-color/zenxAccentColor';
 import type { ChatMessage } from '~/types/chat';
@@ -26,7 +27,7 @@ export function normalizeHighlightUsername(value: string): string {
 }
 
 function readColor(value: unknown, fallback: string): string {
-  return typeof value === 'string' && /^#[\da-f]{6}$/iu.test(value) ? value : fallback;
+  return typeof value === 'string' ? (normalizeHexColor(value) ?? fallback) : fallback;
 }
 
 function normalizeHighlightUsers(value: unknown, fallbackColor: string): HighlightUser[] {
@@ -77,7 +78,7 @@ export function parseHighlightUsersSettings(value: unknown): HighlightUsersSetti
   }
 }
 
-export async function getHighlightUsersSettings(): Promise<HighlightUsersSettings | null> {
+export async function getHighlightUsersSettings(): Promise<HighlightUsersSettings> {
   const [storedSettings, storedReplies, storedSelf, storedMentionColor, storedReplyColor] = await Promise.all([
     getModuleSetting(HighlightUsersSettingId),
     getModuleSetting(HighlightRepliesSettingId),
@@ -86,16 +87,6 @@ export async function getHighlightUsersSettings(): Promise<HighlightUsersSetting
     getModuleSetting(ReplyColorSettingId),
   ]);
   const parsed = parseHighlightUsersSettings(storedSettings);
-
-  if (
-    !parsed &&
-    typeof storedReplies !== 'boolean' &&
-    typeof storedSelf !== 'boolean' &&
-    typeof storedMentionColor !== 'string' &&
-    typeof storedReplyColor !== 'string'
-  ) {
-    return null;
-  }
 
   const settings = parsed ?? DefaultHighlightUsersSettings;
   const highlightReplies = typeof storedReplies === 'boolean' ? storedReplies : settings.highlightReplies;

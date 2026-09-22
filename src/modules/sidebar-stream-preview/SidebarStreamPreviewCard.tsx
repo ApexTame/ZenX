@@ -5,10 +5,9 @@ interface SidebarStreamPreviewCardProps {
   audioEnabled: boolean;
   avatarUrl: string;
   channelName: string;
-  detail: string;
   position: SidebarPreviewPosition;
   slug: string;
-  streamTitle: string;
+  streamTitle: string | null;
   viewerCount: string;
 }
 
@@ -16,7 +15,6 @@ export function SidebarStreamPreviewCard({
   audioEnabled,
   avatarUrl,
   channelName,
-  detail,
   position,
   slug,
   streamTitle,
@@ -38,7 +36,7 @@ export function SidebarStreamPreviewCard({
         {avatarUrl ? <img src={avatarUrl} alt="" draggable={false} /> : null}
         <div className="zenx-sidebar-stream-preview-info">
           <span>{channelName}</span>
-          <small>{streamTitle || detail || 'Live now'}</small>
+          <small>{streamTitle === null ? '\u00a0' : streamTitle || 'Live now'}</small>
         </div>
         {viewerCount ? (
           <div className="zenx-sidebar-stream-preview-viewers">

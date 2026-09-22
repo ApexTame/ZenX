@@ -132,6 +132,7 @@ export function useChatSession(route: KickRoute): ChatSession {
   const replay = useReplayChat({
     source: state.replaySource,
     channelId: state.historyChannelId,
+    historyLimit: settings.performance.historyLimit,
     onMessages: handleReplayMessages,
     onError: handleReplayError,
   });

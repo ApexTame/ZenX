@@ -41,7 +41,7 @@ zenx-container {
 
     &:hover,
     &:focus-visible {
-      background: transparent;
+      background: var(--ZenX-background-shade-2);
       color: var(--ZenX-text-color-normal);
     }
 

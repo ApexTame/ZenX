@@ -32,6 +32,8 @@ function getReply(message: KickChatMessageResponse): ChatReply | null {
   return {
     username: getString(originalSender, 'username') ?? 'Unknown',
     content,
+    ...(originalId ? { messageId: originalId } : {}),
+    ...(message.thread_parent_id ? { threadId: message.thread_parent_id } : {}),
   };
 }
 
@@ -128,7 +130,12 @@ export function normalizeChatHistory(messages: KickChatMessageResponse[]): ChatM
 
     return {
       ...message,
-      reply: { username: parent.sender.username, content: parent.content },
+      reply: {
+        username: parent.sender.username,
+        content: parent.content,
+        messageId: parent.id,
+        threadId: source.thread_parent_id ?? parent.id,
+      },
     };
   });
 }

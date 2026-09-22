@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import ModerationLogsIcon from '~/assets/Icons/ChatIcons/ModerationLogsIcon';
 import type { ChatFeedItem } from '~/types/events';
 import { useChatFeature } from '~/composables/useChatFeature';
+import { useLoadedEmotes } from '~/composables/useEmotes';
 import { getModerationLogCollections, type ModerationLogTab } from '~/modules/mod-logger/modLogEntries';
 import { Tooltip } from '~/app/settings/components/Tooltip';
 import { ModLogPanel } from '~/modules/mod-logger/ModLogPanel';
@@ -32,6 +33,7 @@ function getPanelPosition(): PanelPosition | null {
 }
 
 function ActiveModLogger({ items }: ModLoggerProps): React.JSX.Element {
+  const emotes = useLoadedEmotes();
   const [buttonMount, setButtonMount] = useState<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<ModerationLogTab>('deleted');
@@ -111,6 +113,7 @@ function ActiveModLogger({ items }: ModLoggerProps): React.JSX.Element {
         createPortal(
           <ModLogPanel
             activeTab={activeTab}
+            emotes={emotes}
             logs={logs}
             open={open}
             position={position}

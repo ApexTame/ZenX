@@ -1,19 +1,14 @@
-# ZenX
+# ZenX Agent Guide
+
+Hello i go By Apex Online but my Extension Called ZenX. I am a software engineer and the creator of ZenX. I have been working on this project for a while and I am excited to share it with you. This guide will help you understand how to work with the ZenX codebase and how to contribute to the project.
+
+## Project Overview
 
 ZenX is a chrome extension for kick. where rebuilds the chat experience with a custom Rebuilt Chat, emote support, moderation tools, cosmetics, and a wide set of configurable modules for quality-of-life improvements
-
-## Description
-
-This should feel like a module-oriented extension architecture with the same kind of deliberate structure and file naming discipline that makes mature extension codebases easy to navigate, without copying them directly.
-
-That is the standard ZenX should aim for, inspired by the quality of mature extensions without copying their implementation directly.
-
-The code should feel like it was written with maintainability in mind from the start, not patched over time.
 
 ## Talking to me
 
 - Use simple, non-technical language. Be concise and easy to understand.
-- No em dashes in generated content, such as emails or app copy. Chat replies and code are exempt.
 
 ## Reading my prompts
 
@@ -31,32 +26,50 @@ The code should feel like it was written with maintainability in mind from the s
 - Verify the result I’ll actually use, and be clear about anything you haven’t tested.
 - Before ending, compare the result with my original request and later corrections. If my likely next message would ask for an obvious missing step within the authorized scope, complete that step now. If something remains blocked, state exactly what is unfinished and what prevents completion.
 
-## Core Rules
-
-- Keep the code clean, simple, and typed.
-- Use TypeScript strict typing.
-- Prefer React with functional components and TSX.
-- Keep pure utilities in `src/common/`.
-- Do not use `any` or `readonly` unless absolutely necessary.
-- Do not use a constant file for selectors.
-- Use explicit return types for functions.
-- Use existing types from `src/types/` when possible.
-- Keep CSS class names simple and lowercase.
-- Use descriptive variable names.
-- Keep solutions minimal: prefer the smallest clean implementation that solves the problem clearly and is easy to read and maintain.
-- Use composables in `src/composables/` with the `use*` prefix.
-- if a Bug takes alot of trys to fix. and we ended up fixing it. remove the old dead code.
-- any fixes or feat update the Changelog.md with Fix: [bug fixes] or Added: [Feat], if like dependacys updates and changing package system no need to add that and if its a new day use the new date also dont do Dev a like change logs non dev users wont know.
-- Run only the checks relevant to the change; use `npm run check` for changes across the project.
-
 ## Development Workflow
 
-- Do not run `npm run dev` or `npm run build` inside agent sessions.
+- Do not run `npm run build` inside agent sessions.
+- Run `npm run dev` only when a change requires a it. or if the user does not already have the dev server running. Do not start it again if the user already has it running. This starts a local dev server and watches for changes.
 - Run `npm run check` for TypeScript, ESLint, and Sass validation.
-- Run if theres eslint errors after running it run `npx eslint [direactor] --fix` to fix them.
+- Run `npx eslint [directory] --fix` if there are ESLint errors after running the check.
 - Fix check failures until the project is green.
 - Do not add test files or a test runner. Use static checks and verify changed behavior in the browser when available; report any unverified behavior.
-- When a request includes many features or fixes, implement and verify them one at a time; run checks and get approval before moving to the next item.
+- When a request includes many features or fixes, implement and verify them one at a time, run checks and get approval before moving to the next item.
+
+## Dead Code Removal
+
+Proactively remove unused code during every change. Remove code your change makes unused, clean up adjacent dead code, delete rather than comment out, check for orphaned files. Ask: "After my change, is there any code that nothing calls, imports, or references?" If yes, delete it.
+
+#### Memory Management
+
+- Always dispose of timers, listeners, and observers in cleanup methods
+- Use `dispose()` or cleanup functions in React `useEffect` hooks
+
+# Codebase Organization
+
+```
+ZenX/
+├── public/               # Extension icons and static assets
+├── release/              # Release packaging output
+├── scripts/              # Build and style-check scripts
+├── src/
+│   ├── app/              # Chat and settings interfaces
+│   ├── assets/           # Icons, images, and shared styles
+│   ├── background/       # Service worker and background messaging
+│   ├── common/           # Shared domain utilities and chat helpers
+│   ├── composables/      # Reusable React hooks and feature logic
+│   ├── content/          # Kick page integration and permission frame
+│   ├── db/               # IndexedDB persistence and stored settings
+│   ├── lib/              # External integrations and general utilities
+│   ├── modules/          # Independent extension features
+│   ├── store/            # Application state
+│   └── types/            # Shared TypeScript types
+├── manifest.ts           # Chrome extension manifest
+├── index.html            # Vite entry document
+├── package.json          # Scripts and dependencies
+├── vite.config.ts        # Vite configuration
+└── tsconfig*.json        # TypeScript configuration
+```
 
 ## Skill Selection Workflow
 
@@ -83,92 +96,6 @@ Before starting task work, tell the user in a concise commentary message which s
 - `browser-skill`: use only when the user explicitly names this skill or clearly asks for automation of their real Chromium browser. Do not activate it merely because a prompt mentions a browser, page, or web work. Do not use it for installation, instructions, local static work, or ordinary browser testing that does not require the user's logged-in browser.
 
 The UIZZE package also installs `ui-design` and `ui-radar`; use them only when the prompt specifically needs their UI design or UI research workflows. Do not claim a skill, measurement, render inspection, or verification was completed unless its workflow was actually followed. Do not add dependencies, abstractions, markup, or styling solely to satisfy a skill example.
-
-## HTML Elements and Attributes
-
-### Restricted Elements
-
-- `<header>`
-- `<section>`
-- `<article>`
-- `<nav>`
-- `<aside>`
-- `<footer>`
-- `<strong>`
-- `<figure>` / `<figcaption>`
-
-### Restricted Attributes
-
-Do not use the following attributes:
-
-- `role=`
-- `type=` (on buttons, inputs, etc.)
-- `data-*` — avoid excessive or unnecessary data attributes; do not create 10,000+ `data-[name]` variants
-
-## Component Style
-
-- Keep React components simple and readable.
-- composable, focused components;
-- custom hooks for reusable behavior;
-- explicit state ownership;
-- predictable effects with clear cleanup;
-- readable prop interfaces and minimal prop drilling.
-- Prefer functional components and hooks; place imports first, component logic next, then exports.
-- effects should be obvious and well-scoped;
-- UI code should be organized in a way that makes extending features straightforward.
-- Use Scss Folder, for any Scss when styling components.
-- Always nest SCSS styles instead of writing flat, hard-to-read styles.
-- Keep SCSS minimal and avoid unnecessary properties or overly complex declarations.
-- Prioritize accessibility and keyboard support.
-- Use existing design tokens.
-- avoid using custom event naming patterns or hierarchies like `ZenX:closeEvent`
-
-## Changelog
-
-When updating `Changelog.md`, follow this format:
-
-### Format Rules
-
-| Prefix      | Use For                  | Example                                                                      |
-| ----------- | ------------------------ | ---------------------------------------------------------------------------- |
-| `Added:`    | New features             | `Added: Dark mode toggle in settings`                                        |
-| `Fixed:`    | Bug fixes                | `Fixed: Login crash on iOS 15`                                               |
-| `Imporved:` | Notable behavior changes | `Improved: Default export format to CSV, or Improved a module or performace` |
-
-### Date Headers
-
-Add a new date header only when releasing on a **new calendar day**:
-
-# August 15, 2026
-
-Added: Export to PDF button in settings
-Fixed: Images not loading on slow connections
-
-# August 14, 2026
-
-Added: Notification reminders for upcoming events
-Fixed: Calendar sync failing when offline
-
-Skip These
-Do not add entries for:
-
-Dependency updates
-Package manager changes
-Internal refactors
-Build system changes
-
-Write for end-users, not developers
-Don't write:
-Fixed: null pointer exception in auth,
-Fixed: race condition in async/await,
-Added: implemented JWT token refresh logic
-
-Write instead
-Fixed: App crashing when signing in with Google
-Fixed: Settings sometimes not saving
-Added: Stay logged in for 30 days
-
-theses are examples.
 
 ## Project Goal
 

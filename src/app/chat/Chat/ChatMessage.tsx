@@ -108,8 +108,9 @@ export function ChatMessage({
       />
     </>
   );
+  const canOpenThread = !isVod || Boolean(message.reply?.threadId && message.reply.messageId);
   const replyTooltip =
-    message.reply && isVod ? (
+    message.reply && !canOpenThread ? (
       <span className="zenx-chat-reply-tooltip">
         <span className="zenx-chat-reply-tooltip-username">{message.reply.username}</span>:{' '}
         <MessageTokens
@@ -130,12 +131,12 @@ export function ChatMessage({
       <span className={messageClassName}>
         {message.reply && (
           <Tooltip content={replyTooltip} variant="chat">
-            {isVod ? (
+            {!canOpenThread ? (
               <span className="zenx-chat-message-reply" tabIndex={0}>
                 {replyPreview}
               </span>
             ) : (
-              <button className="zenx-chat-message-reply" onClick={() => chatActions.openThread(message.id)}>
+              <button className="zenx-chat-message-reply" onClick={() => chatActions.openThread(message)}>
                 {replyPreview}
               </button>
             )}
@@ -183,7 +184,11 @@ export function ChatMessage({
           </>
         )}
         {showAutoModeration && message.autoModeration && <InlineAutoMod moderation={message.autoModeration} />}
-        <ActionBar message={message} moderation={moderation} onReply={() => chatActions.replyTo(message.id)} />
+        <ActionBar
+          message={message}
+          moderation={moderation}
+          onReply={isVod ? undefined : () => chatActions.replyTo(message.id)}
+        />
       </span>
     </div>
   );

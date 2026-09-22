@@ -1,5 +1,6 @@
+import { normalizeHexColor } from '~/common/color';
+
 const defaultKickAccent = '#53FC18';
-const defaultKickAccentRgb = '83, 252, 24';
 const subscriptionButtonSelector = 'button[data-testid="sub-button"]';
 const kickGreenPattern = /rgba?\(\s*83(?:\s*,\s*|\s+)252(?:\s*,\s*|\s+)24(?:\s*(?:,|\/)\s*([\d.]+%?))?\s*\)/giu;
 const kickBrandVariables = [
@@ -56,18 +57,14 @@ function isDefaultKickGreen(value: string): boolean {
   return compact === '#53fc18' || compact === 'rgb(83,252,24)' || compact === 'rgba(83,252,24,1)';
 }
 
-function getRgbChannels(color: string): string {
-  const hex = color.slice(1);
-  return [0, 2, 4].map((offset) => Number.parseInt(hex.slice(offset, offset + 2), 16)).join(', ');
-}
-
 function replaceKickGreen(value: string): string {
   kickGreenPattern.lastIndex = 0;
-  return value.replace(kickGreenPattern, (_match, alpha: string | undefined) =>
-    alpha === undefined || Number.parseFloat(alpha) === 1
-      ? `var(--zenx-kick-accent-color, ${defaultKickAccent})`
-      : `rgba(var(--zenx-kick-accent-rgb, ${defaultKickAccentRgb}), ${alpha})`,
-  );
+  return value.replace(kickGreenPattern, (_match, alpha: string | undefined) => {
+    const accent = `var(--zenx-kick-accent-color, ${defaultKickAccent})`;
+    if (alpha === undefined || Number.parseFloat(alpha) === 1) return accent;
+    const opacity = alpha.endsWith('%') ? alpha : `${Number.parseFloat(alpha) * 100}%`;
+    return `color-mix(in srgb, ${accent} ${opacity}, transparent)`;
+  });
 }
 
 function isStyleElement(element: Element): element is StyleElement {
@@ -82,9 +79,7 @@ function shouldSkipElement(element: Element): boolean {
 }
 
 export function normalizeKickAccentColor(value: unknown): string {
-  return typeof value === 'string' && /^#[\da-f]{6}$/iu.test(value.trim())
-    ? value.trim().toUpperCase()
-    : defaultKickAccent;
+  return typeof value === 'string' ? (normalizeHexColor(value) ?? defaultKickAccent) : defaultKickAccent;
 }
 
 export function applyKickAccentColor(pageDocument: Document, value: string): () => void {
@@ -105,7 +100,7 @@ export function applyKickAccentColor(pageDocument: Document, value: string): () 
 
   const renderVariables = (): void => {
     const declarations = [...variables].map((name) => `${name}:${color}!important`).join(';');
-    const css = `:root{${declarations};--zenx-kick-accent-color:${color}!important;--zenx-kick-accent-rgb:${getRgbChannels(color)}!important}${subscriptionButtonSelector},${subscriptionButtonSelector}:focus-visible{background-color:var(--zenx-kick-accent-color)!important}`;
+    const css = `:root{${declarations};--zenx-kick-accent-color:${color}!important}${subscriptionButtonSelector},${subscriptionButtonSelector}:focus-visible{background-color:var(--zenx-kick-accent-color)!important}`;
     if (style.textContent !== css) style.textContent = css;
     if (!style.isConnected) (pageDocument.head ?? pageDocument.documentElement).append(style);
   };

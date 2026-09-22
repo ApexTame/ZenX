@@ -1,5 +1,7 @@
 import ModerationLogsIcon from '~/assets/Icons/ChatIcons/ModerationLogsIcon';
 import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
+import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
+import type { EmoteMap } from '~/types/emotes';
 import type {
   ModerationLogCollections,
   ModerationLogEntry,
@@ -14,6 +16,7 @@ interface PanelPosition {
 
 interface ModLogPanelProps {
   activeTab: ModerationLogTab;
+  emotes: EmoteMap;
   logs: ModerationLogCollections;
   open: boolean;
   position: PanelPosition;
@@ -34,7 +37,15 @@ function formatLogTime(value?: string): string {
   return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(timestamp);
 }
 
-function ModLogRow({ entry }: { entry: ModerationLogEntry }): React.JSX.Element {
+function ModLogRow({
+  entry,
+  emotes,
+  isMessage,
+}: {
+  entry: ModerationLogEntry;
+  emotes: EmoteMap;
+  isMessage: boolean;
+}): React.JSX.Element {
   const timestamp = formatLogTime(entry.createdAt);
 
   return (
@@ -44,7 +55,7 @@ function ModLogRow({ entry }: { entry: ModerationLogEntry }): React.JSX.Element 
           <span className="zenx-mod-log-username">{entry.username}</span>
           {timestamp && <span className="zenx-mod-log-time">{timestamp}</span>}
         </div>
-        <p>{entry.detail}</p>
+        <p>{isMessage ? <MessageTokens content={entry.detail} emotes={emotes} /> : entry.detail}</p>
       </div>
     </div>
   );
@@ -52,6 +63,7 @@ function ModLogRow({ entry }: { entry: ModerationLogEntry }): React.JSX.Element 
 
 export function ModLogPanel({
   activeTab,
+  emotes,
   logs,
   open,
   position,
@@ -86,7 +98,9 @@ export function ModLogPanel({
         </div>
         <div className="zenx-mod-logs-list">
           {entries.length ? (
-            entries.map((entry) => <ModLogRow key={entry.id} entry={entry} />)
+            entries.map((entry) => (
+              <ModLogRow key={entry.id} entry={entry} emotes={emotes} isMessage={activeTab === 'deleted'} />
+            ))
           ) : (
             <div className="zenx-mod-logs-empty">No {activeTab} recorded in this chat session.</div>
           )}
