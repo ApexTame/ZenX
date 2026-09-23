@@ -75,7 +75,7 @@ export default defineConfig(({ mode }): UserConfig => {
       sourcemap: development,
       rolldownOptions: {
         input: {
-          permission: fileURLToPath(new URL('./index.html', import.meta.url)),
+          settings: fileURLToPath(new URL('./index.html', import.meta.url)),
           background: fileURLToPath(new URL('./src/background/background.ts', import.meta.url)),
           content: fileURLToPath(new URL('./src/content/content.ts', import.meta.url)),
           main: fileURLToPath(new URL('./src/modules/main.ts', import.meta.url)),

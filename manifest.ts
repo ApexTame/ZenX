@@ -22,9 +22,7 @@ interface ExtensionManifest {
     default_icon: Record<string, string>;
   };
   permissions: string[];
-  optional_permissions: string[];
   host_permissions: string[];
-  optional_host_permissions?: string[];
   background: ManifestBackground;
   content_scripts: Array<{
     matches: string[];
@@ -58,16 +56,6 @@ const icons = {
 
 export function createManifest(target: BrowserTarget): ExtensionManifest {
   const kickMatches = ['https://kick.com/*', 'https://dashboard.kick.com/*'];
-  const adMatches = [
-    '*://*.2mdn.net/*',
-    '*://adservice.google.com/*',
-    '*://*.doubleclick.net/*',
-    '*://*.googleadservices.com/*',
-    '*://*.googlesyndication.com/*',
-    '*://*.googletagservices.com/*',
-    '*://imasdk.googleapis.com/*',
-    '*://*.useinsider.com/*',
-  ];
   const manifest: ExtensionManifest = {
     manifest_version: 3,
     name: 'ZenX',
@@ -78,10 +66,8 @@ export function createManifest(target: BrowserTarget): ExtensionManifest {
       default_title: 'ZenX',
       default_icon: icons,
     },
-    permissions: target === 'firefox' ? ['declarativeNetRequest'] : [],
-    optional_permissions: target === 'firefox' ? [] : ['declarativeNetRequestWithHostAccess'],
+    permissions: [],
     host_permissions: kickMatches,
-    optional_host_permissions: adMatches,
     background:
       target === 'firefox'
         ? { scripts: ['entry/background.js'], type: 'module' }
@@ -96,7 +82,7 @@ export function createManifest(target: BrowserTarget): ExtensionManifest {
     ],
     web_accessible_resources: [
       {
-        resources: ['modules/main.js', 'index.html', 'chunks/*.js', 'assets/*'],
+        resources: ['modules/main.js', 'chunks/*.js', 'assets/*'],
         matches: kickMatches,
       },
     ],

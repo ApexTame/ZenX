@@ -19,16 +19,6 @@ export interface SelectOption {
   description: string;
 }
 
-export interface ModuleEnableWarning {
-  title: string;
-  description: string;
-  note?: string;
-  confirmLabel?: string;
-  permissionRequest?: ModulePermissionRequest;
-}
-
-export type ModulePermissionRequest = 'ad-blocker';
-
 interface SliderOptions {
   min: number;
   max: number;
@@ -47,7 +37,6 @@ interface ModuleConfig<Value extends ModuleValue> {
 
 interface ToggleModule extends ModuleConfig<boolean> {
   control: 'TOGGLE';
-  enableWarning?: ModuleEnableWarning;
   effect?: (value: boolean) => ModuleCleanup | void;
 }
 

@@ -8,13 +8,7 @@ if (!rootElement) {
   throw new Error('Settings root element was not found.');
 }
 
-const permission = new URLSearchParams(window.location.search).get('permission');
 const root = createRoot(rootElement);
-
-async function renderPermission(): Promise<void> {
-  const { AdBlockerPermission } = await import('~/modules/ad-blocker/AdBlockerPermission');
-  root.render(<AdBlockerPermission />);
-}
 
 async function renderSettings(): Promise<void> {
   const [{ default: App }, { openSettings }] = await Promise.all([
@@ -30,10 +24,4 @@ async function renderSettings(): Promise<void> {
   );
 }
 
-if (permission === 'ad-blocker') {
-  document.title = 'ZenX AdBlocker Permission';
-  document.documentElement.classList.add('zenx-permission-page-root');
-  void renderPermission();
-} else {
-  void renderSettings();
-}
+void renderSettings();

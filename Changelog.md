@@ -2,7 +2,6 @@
 
 - Added: Color Picker accepts 8-digit hex colors and keeps transparency while adjusting the color.
 - Added: Choose whether Show Emote Images is disabled, automatically capitalizes names, or only accepts caps.
-- Added: AdBlocker module.
 - Added: Choose a delay of up to five seconds before sidebar stream previews appear.
 - Added: Sidebar stream previews now show the stream title.
 - Added: Highlight messages from selected Kick roles, including staff, broadcasters, bots, moderators, VIPs, and subscribers.

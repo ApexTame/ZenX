@@ -20,8 +20,6 @@ import { previewModuleSetting, setModuleSetting } from '~/db/moduleSettings';
 import { useModuleSetting } from '~/composables/useModuleSetting';
 import type { StoredSettingValue } from '~/db/moduleSettings';
 import { UpdateDot } from '~/app/settings/components/UpdateDot';
-import { ModuleWarning } from '~/app/settings/components/UI/ModuleWarning';
-import { requestModulePermission } from '~/modules/modulePermissions';
 
 interface ControlProps {
   categoryId: number;
@@ -55,7 +53,6 @@ function isValidValue(
 }
 
 function ModuleControl({ module, definitions, notice }: ModuleControlProps): React.JSX.Element {
-  const [warningOpen, setWarningOpen] = useState(false);
   const storedValue = useModuleSetting(module.id);
   const storedDefault = useModuleSetting(module.defaultSetting);
   const disabledSetting = useModuleSetting(module.disabledIf?.setting);
@@ -67,19 +64,6 @@ function ModuleControl({ module, definitions, notice }: ModuleControlProps): Rea
 
   const updateValue = (nextValue: StoredSettingValue): void => {
     void setModuleSetting(module.id, nextValue);
-  };
-
-  const requestValueUpdate = (nextValue: StoredSettingValue): void => {
-    if (module.control === 'TOGGLE' && nextValue === true && module.enableWarning) {
-      if (module.enableWarning.permissionRequest) {
-        requestModulePermission(module.enableWarning.permissionRequest);
-        return;
-      }
-      setWarningOpen(true);
-      return;
-    }
-
-    updateValue(nextValue);
   };
 
   const resetValue = (): void => updateValue(defaultValue);
@@ -107,7 +91,7 @@ function ModuleControl({ module, definitions, notice }: ModuleControlProps): Rea
       </div>
 
       {module.control === 'TOGGLE' && (
-        <Toggle value={Boolean(value)} label={module.label} disabled={disabled} onChange={requestValueUpdate} />
+        <Toggle value={Boolean(value)} label={module.label} disabled={disabled} onChange={updateValue} />
       )}
 
       {module.control === 'SLIDER' && (
@@ -154,17 +138,6 @@ function ModuleControl({ module, definitions, notice }: ModuleControlProps): Rea
           onChange={updateValue}
         />
       )}
-
-      {module.control === 'TOGGLE' && warningOpen && module.enableWarning ? (
-        <ModuleWarning
-          warning={module.enableWarning}
-          onCancel={() => setWarningOpen(false)}
-          onConfirm={() => {
-            setWarningOpen(false);
-            updateValue(true);
-          }}
-        />
-      ) : null}
     </div>
   );
 }
