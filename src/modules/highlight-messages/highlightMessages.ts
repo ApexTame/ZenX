@@ -6,6 +6,7 @@ import type { ChatMessage } from '~/types/chat';
 import type { HighlightMessageRoleDefinition, HighlightMessageSettings, MessageHighlight } from '~/types/highlight';
 
 export const HighlightMessagesSettingId = 'highlight-messages-settings';
+const BotRixUserId = 1_160_406;
 
 export const HighlightMessageRoles: HighlightMessageRoleDefinition[] = [
   {
@@ -39,7 +40,7 @@ export const HighlightMessageRoles: HighlightMessageRoleDefinition[] = [
   {
     id: 'moderator',
     label: 'Moderator',
-    description: 'Channel and global moderators, excluding bots.',
+    description: 'Channel and global moderators.',
     badgeKeys: ['moderator'],
     color: '#f472b6',
   },
@@ -141,9 +142,10 @@ export function getRoleMessageHighlight(
   }
 
   const badgeKeys = getSenderBadgeKeys(message.sender);
+  const isBot = badgeKeys.has('bot') || message.sender.id === BotRixUserId;
   const role = HighlightMessageRoles.find(
     ({ id, badgeKeys: roleBadgeKeys }) =>
-      settings[id] && !(id === 'moderator' && badgeKeys.has('bot')) && roleBadgeKeys.some((key) => badgeKeys.has(key)),
+      settings[id] && (isBot ? id === 'bot' : id !== 'bot' && roleBadgeKeys.some((key) => badgeKeys.has(key))),
   );
   return role ? { color: role.color, label: `${role.label} Sent a Message` } : null;
 }

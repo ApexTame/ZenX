@@ -5,6 +5,7 @@
 - Added: Choose a delay of up to five seconds before sidebar stream previews appear.
 - Added: Sidebar stream previews now show the stream title.
 - Added: Highlight messages from selected Kick roles, including staff, broadcasters, bots, moderators, VIPs, and subscribers.
+- Fixed: Highlight Messages now recognizes BotRix as a bot and excludes bot messages from other role highlights.
 - Fixed: User cards recognize active timeouts and show Unban after reopening the card.
 - Fixed: Mention highlights work on a fresh install without first enabling Highlight Yourself.
 - Fixed: Deleted messages in Moderation Logger now display Kick and 7TV emotes.
