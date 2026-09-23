@@ -1,4 +1,4 @@
-# September 22 2026
+# September 23 2026
 
 - Added: Color Picker accepts 8-digit hex colors and keeps transparency while adjusting the color.
 - Added: Choose whether Show Emote Images is disabled, automatically capitalizes names, or only accepts caps.
