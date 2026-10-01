@@ -168,12 +168,26 @@ function createWatcher(pageDocument: Document) {
     }, 300);
   };
   const observer = new MutationObserver((records) => {
-    if (
-      records.some(
-        (record) => !(record.target instanceof Element && record.target.closest('zenx-root, zenx-container')),
-      )
-    )
-      schedule();
+    let changed = false;
+    for (const record of records) {
+      const target = record.target instanceof Element ? record.target : record.target.parentElement;
+      if (!target || target.closest('zenx-root, zenx-container')) continue;
+      let fiber = getReactFiber(target);
+      while (fiber?.return) fiber = fiber.return;
+      const root = fiber?.stateNode as { containerInfo?: Element } | undefined;
+      if (root?.containerInfo?.tagName === 'ZENX-ROOT') continue;
+      changed = true;
+      if (
+        (record.type === 'attributes' && (record.attributeName === 'id' || record.attributeName === 'data-testid')) ||
+        (record.type === 'childList' &&
+          [...record.addedNodes, ...record.removedNodes].some((node) => node instanceof Element))
+      ) {
+        schedule();
+        return;
+      }
+    }
+    // Text and image updates change props, not hosts. Keep them off the interaction's next frame.
+    if (changed) scheduleCommit();
   });
   // Dragging and hover effects change style/class without changing React hosts.
   observer.observe(pageDocument, {

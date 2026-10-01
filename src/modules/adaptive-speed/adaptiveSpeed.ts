@@ -132,7 +132,9 @@ class AdaptiveSpeedController {
 
   private recoverPlayback = (): void => {
     if (this.snapshot.mode !== 'adaptive') return;
-    this.restoreNormalSpeed();
+    this.applyRate(1);
+    this.engine.recover();
+    this.lastSampleAt = 0;
   };
 
   private applyCurrentMode = (): void => {
@@ -140,8 +142,14 @@ class AdaptiveSpeedController {
     if (!video) return;
 
     const route = getKickRoute(video.ownerDocument.location.pathname, video.ownerDocument.location.search);
-    if (route.kind !== 'channel' || video.paused) {
+    if (route.kind !== 'channel') {
       this.restoreNormalSpeed();
+      return;
+    }
+
+    if (video.paused) {
+      if (this.snapshot.mode === 'adaptive') this.recoverPlayback();
+      else this.restoreNormalSpeed();
       return;
     }
 
@@ -153,7 +161,7 @@ class AdaptiveSpeedController {
 
     const now = performance.now();
     if (video.seeking || video.ended || video.error || video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) {
-      this.restoreNormalSpeed();
+      this.recoverPlayback();
       return;
     }
 
@@ -183,9 +191,8 @@ class AdaptiveSpeedController {
     const currentRate = this.media?.video.playbackRate;
     if (currentRate === undefined) return;
     const ramp = controllerOptions.rateRampPerSecond * Math.min(elapsedSeconds, 1);
-    const nextRate =
-      currentRate < targetRate ? Math.min(targetRate, currentRate + ramp) : Math.max(targetRate, currentRate - ramp);
-    this.applyRate(nextRate);
+    // A lower target is the buffer's current safe speed; only acceleration can wait.
+    this.applyRate(Math.min(targetRate, currentRate + ramp));
   }
 
   private applyRate(rate: number): void {

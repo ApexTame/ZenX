@@ -23,7 +23,18 @@ zenx-container {
     padding: 5px 10px;
     overflow: visible;
     background: transparent;
-    transition: background-color 140ms ease;
+    isolation: isolate;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: inherit;
+      background: var(--zenx-message-background, transparent);
+      pointer-events: none;
+      transition: background-color 140ms ease;
+    }
 
     &:focus-visible {
       outline: 0;
@@ -36,7 +47,7 @@ zenx-container {
 
     &:hover,
     &:focus-within {
-      background: var(--ZenX-background-highlight);
+      --zenx-message-background: var(--ZenX-background-highlight);
 
       .zenx-chat-message-buttons {
         opacity: 1;
@@ -70,23 +81,23 @@ zenx-container {
 
   .zenx-message:nth-child(even) .zenx-chat-message-background {
     .zenx-alternate-backgrounds & {
-      background-color: var(--ZenX-chat-alternate-background-color);
+      --zenx-message-background: var(--ZenX-chat-alternate-background-color);
     }
 
     &:hover,
     &:focus-within {
-      background: var(--ZenX-background-highlight);
+      --zenx-message-background: var(--ZenX-background-highlight);
     }
   }
 
   .zenx-chat-message-container.user-highlight {
     .zenx-chat-message-background {
       padding-top: 18px;
-      background: color-mix(in srgb, var(--zenx-highlight-color) 20%, transparent);
+      --zenx-message-background: color-mix(in srgb, var(--zenx-highlight-color) 20%, transparent);
 
       &:hover,
       &:focus-within {
-        background: color-mix(in srgb, var(--zenx-highlight-color) 24%, transparent);
+        --zenx-message-background: color-mix(in srgb, var(--zenx-highlight-color) 24%, transparent);
       }
     }
   }
@@ -98,11 +109,11 @@ zenx-container {
   .zenx-chat-message-container.keyword-match {
     .zenx-chat-message-background {
       padding-top: 18px;
-      background: rgb(222 170 30 / 12%);
+      --zenx-message-background: rgb(222 170 30 / 12%);
 
       &:hover,
       &:focus-within {
-        background: rgb(222 170 30 / 16%);
+        --zenx-message-background: rgb(222 170 30 / 16%);
       }
     }
   }
@@ -159,7 +170,6 @@ zenx-container {
 
     &:hover,
     &:focus-visible {
-      opacity: 0.8;
       text-decoration: none;
       outline: 0;
     }

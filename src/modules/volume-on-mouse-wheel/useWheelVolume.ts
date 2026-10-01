@@ -1,9 +1,18 @@
 import { useEffect, useState } from 'react';
-import { findReactComponent } from '~/composables/UseReactHook';
-import { getPlayerFiber } from '~/composables/usePlayerHost';
+import { asRecord } from '~/common/objects';
+import { findReactComponent, getReactFiber } from '~/composables/UseReactHook';
+import { getNativePlayer } from '~/composables/usePlayerHost';
+
 interface NativeVolumeControl {
   volume: number;
   setVolume: (value: number[]) => void;
+}
+
+interface NativeVolumePlayer {
+  getVolume: () => number;
+  isMuted: () => boolean;
+  setVolume: (value: number) => void;
+  setMuted: (muted: boolean) => void;
 }
 
 const defaultVolumeStep = 0.02;
@@ -22,22 +31,26 @@ export function setVolumeStep(percent: number): void {
   volumeStep = Number.isFinite(percent) ? clampVolume(percent / 100) : defaultVolumeStep;
 }
 
-function applyWheelVolume(video: HTMLVideoElement, deltaY: number): number {
-  const root = getPlayerFiber(video);
-  const control = root
-    ? findReactComponent<NativeVolumeControl>(
-        (fiber) =>
-          typeof fiber.memoizedProps?.volume === 'number' && typeof fiber.memoizedProps.setVolume === 'function',
-        root,
-      )?.memoizedProps
-    : null;
-  const currentVolume = control?.volume ?? video.volume;
-  const nextVolume = getNextVolume(currentVolume, deltaY, volumeStep);
-  if (nextVolume === currentVolume) return nextVolume;
-  control?.setVolume([nextVolume * 100]);
-  video.volume = nextVolume;
-  video.muted = nextVolume === 0;
-  return nextVolume;
+function isVolumePlayer(value: unknown): value is NativeVolumePlayer {
+  const player = asRecord(value);
+  return (
+    typeof player?.getVolume === 'function' &&
+    typeof player.isMuted === 'function' &&
+    typeof player.setVolume === 'function' &&
+    typeof player.setMuted === 'function'
+  );
+}
+
+function getVolumeControl(player: HTMLElement): NativeVolumeControl | null {
+  const root = getReactFiber(player);
+  if (!root) return null;
+  const matches = (fiber: { memoizedProps: NativeVolumeControl | null }): boolean =>
+    typeof fiber.memoizedProps?.volume === 'number' && typeof fiber.memoizedProps.setVolume === 'function';
+  return (
+    findReactComponent<NativeVolumeControl>(matches, root)?.memoizedProps ??
+    (root.alternate ? findReactComponent<NativeVolumeControl>(matches, root.alternate)?.memoizedProps : null) ??
+    null
+  );
 }
 
 export function useWheelVolume(player: HTMLElement, video: HTMLVideoElement) {
@@ -48,21 +61,46 @@ export function useWheelVolume(player: HTMLElement, video: HTMLVideoElement) {
     let accumulatedDelta = 0;
     let lastWheelAt = 0;
     let hideTimer = 0;
+    let nativePlayer = getNativePlayer(video, isVolumePlayer);
+    let setNativeVolume = getVolumeControl(player)?.setVolume;
     const onWheel = (event: WheelEvent): void => {
       if (event.cancelable) event.preventDefault();
       event.stopImmediatePropagation();
       if (!video.isConnected || event.deltaY === 0) return;
-      const now = performance.now();
+      const now = pageWindow.performance.now();
       const deltaY = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? event.deltaY * 16 : event.deltaY;
       if (now - lastWheelAt > 180 || Math.sign(accumulatedDelta) !== Math.sign(deltaY)) accumulatedDelta = 0;
       lastWheelAt = now;
       accumulatedDelta += deltaY;
       if (Math.abs(accumulatedDelta) < 20) return;
-      const volume = applyWheelVolume(video, accumulatedDelta);
+      nativePlayer ??= getNativePlayer(video, isVolumePlayer);
+      setNativeVolume ??= getVolumeControl(player)?.setVolume;
+      const currentVolume = nativePlayer?.getVolume() ?? video.volume;
+      const volume = getNextVolume(currentVolume, accumulatedDelta, volumeStep);
+      const muted = nativePlayer?.isMuted() ?? video.muted;
+      const preserveMute = muted && !pageWindow.navigator.userActivation?.hasBeenActive;
+      const nextMuted = volume === 0 || preserveMute;
       accumulatedDelta = 0;
-      setPopup({ percentage: Math.round(volume * 100), visible: true });
+      if (volume !== currentVolume || muted !== nextMuted) {
+        if (setNativeVolume && !preserveMute) {
+          setNativeVolume([volume * 100]);
+          if (volume === 0) nativePlayer?.setVolume(0);
+        } else if (nativePlayer) {
+          nativePlayer.setVolume(volume);
+          nativePlayer.setMuted(nextMuted);
+        } else {
+          video.volume = volume;
+          video.muted = nextMuted;
+        }
+      }
+      const percentage = Math.round(volume * 100);
+      setPopup((current) =>
+        current.visible && current.percentage === percentage ? current : { percentage, visible: true },
+      );
       pageWindow.clearTimeout(hideTimer);
-      hideTimer = pageWindow.setTimeout(() => setPopup((current) => ({ ...current, visible: false })), 900);
+      hideTimer = pageWindow.setTimeout(() => {
+        setPopup((current) => (current.visible ? { ...current, visible: false } : current));
+      }, 900);
     };
     player.addEventListener('wheel', onWheel, { capture: true, passive: false });
     return (): void => {

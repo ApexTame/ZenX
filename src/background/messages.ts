@@ -20,6 +20,9 @@ window.addEventListener('message', (event: MessageEvent<unknown>): void => {
   if (!message) return;
 
   switch (message.type) {
+    case 'settings-read':
+      void hydrateSettings(message);
+      break;
     case 'permission-request':
       if (message.permission === 'ad-blocker') openAdBlockerPermissionFrame();
       break;
@@ -53,17 +56,19 @@ chrome.runtime.onMessage.addListener((message: unknown): false => {
   return false;
 });
 
-async function hydrateSettings(): Promise<void> {
+async function hydrateSettings(message: Record<string, unknown>): Promise<void> {
   try {
-    const settings: unknown = await chrome.runtime.sendMessage({ type: 'settings-read' });
-    const records = asMessage(settings);
+    const result: unknown = await chrome.runtime.sendMessage(message);
+    const records = asMessage(result);
     if (!records) return;
-    synchronizeSetting({ type: 'settings-replaced', settings: records });
+    synchronizeSetting({ type: 'settings-loaded', ...records });
+  } catch {
+    // Keep the site's saved preferences if the background process is unavailable.
   } finally {
     window.postMessage({ type: 'settings-hydrated' }, location.origin);
   }
 }
 
 export function hydratePage(): void {
-  void hydrateSettings().catch(() => undefined);
+  synchronizeSetting({ type: 'settings-read-request' });
 }

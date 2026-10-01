@@ -12,6 +12,7 @@ const extensionDatabaseVersion = 7;
 const moduleSettingsStore = 'moduleSettings';
 const favoriteEmotesStore = 'favoriteEmotes';
 const legacyUpdatesStore = 'updates';
+const settingsReplacedId = '__settings-replaced';
 let extensionDatabasePromise: Promise<IDBDatabase> | null = null;
 
 function upgradeExtensionDatabase(request: IDBOpenDBRequest): void {
@@ -120,6 +121,39 @@ export async function consumeExtensionSetting(id: string): Promise<SettingValue 
   });
 }
 
+export async function hydrateExtensionSettings(legacy: Record<string, SettingValue>): Promise<{
+  settings: Record<string, SettingValue>;
+  replace: boolean;
+}> {
+  const database = await openExtensionDatabase();
+  return new Promise((resolve, reject): void => {
+    const transaction = database.transaction(moduleSettingsStore, 'readwrite');
+    const store = transaction.objectStore(moduleSettingsStore);
+    const request = store.getAll();
+    let settings: Record<string, SettingValue> = {};
+    let replace = false;
+    request.onsuccess = (): void => {
+      const records = request.result as ExtensionSettingRecord[];
+      replace = records.some(({ id, value }) => id === settingsReplacedId && value === true);
+      settings = Object.fromEntries(
+        records
+          .filter(({ id, value }) => !id.startsWith('__') && isSettingValue(value))
+          .map(({ id, value }) => [id, value]),
+      );
+      // Keep older site preferences until the user explicitly replaces them with an import.
+      if (replace) return;
+      for (const [id, value] of Object.entries(legacy)) {
+        if (Object.hasOwn(settings, id)) continue;
+        settings[id] = value;
+        store.put({ id, value } satisfies ExtensionSettingRecord);
+      }
+    };
+    transaction.oncomplete = (): void => resolve({ settings, replace });
+    transaction.onerror = (): void => reject(transaction.error ?? new Error('Unable to load extension settings.'));
+    transaction.onabort = (): void => reject(transaction.error ?? new Error('Loading extension settings was aborted.'));
+  });
+}
+
 export async function writeExtensionSetting(id: string, value: SettingValue): Promise<void> {
   const database = await openExtensionDatabase();
   await new Promise<void>((resolve, reject): void => {
@@ -142,6 +176,7 @@ export async function replaceExtensionSettings(settings: Record<string, SettingV
       const internal = (request.result as ExtensionSettingRecord[]).filter(({ id }) => id.startsWith('__'));
       store.clear();
       for (const record of internal) store.put(record);
+      store.put({ id: settingsReplacedId, value: true } satisfies ExtensionSettingRecord);
       for (const [id, value] of Object.entries(settings)) store.put({ id, value } satisfies ExtensionSettingRecord);
     };
     transaction.oncomplete = (): void => resolve();

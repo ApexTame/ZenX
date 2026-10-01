@@ -53,7 +53,8 @@ zenx-container {
 
 @media (prefers-reduced-motion: reduce) {
   :where(zenx-container, .zenx-user-card, .zenx-emote-menu-container, .zenx-favorite-quick-emotes)
-    :where(button, a, .zenx-chat-message-background, .zenx-chat-message-buttons) {
+    :where(button, a, .zenx-chat-message-background, .zenx-chat-message-buttons),
+  :where(zenx-container) .zenx-chat-message-background::before {
     transition-duration: 0s !important;
   }
 }

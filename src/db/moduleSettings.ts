@@ -37,7 +37,7 @@ function applySetting(id: string, value: StoredSettingValue): void {
 async function synchronizeSetting(event: MessageEvent<unknown>): Promise<void> {
   const message = asRecord(event.data);
   if (event.source !== window || event.origin !== window.location.origin) return;
-  if (message?.type === 'settings-replaced') {
+  if (message?.type === 'settings-replaced' || message?.type === 'settings-loaded') {
     const pending = typeof message.requestId === 'string' ? imports.get(message.requestId) : undefined;
     const settings = parseSettingValues(message.settings);
     if (!settings) {
@@ -47,7 +47,17 @@ async function synchronizeSetting(event: MessageEvent<unknown>): Promise<void> {
       return;
     }
     try {
-      await replaceSettings(settings);
+      if (message.type === 'settings-replaced' || message.replace === true) {
+        await replaceSettings(settings);
+      } else {
+        await loadModuleSettings();
+        try {
+          await database.moduleSettings.bulkPut(Object.entries(settings).map(([id, value]) => ({ id, value })));
+        } catch {
+          // The synchronized preferences remain available in memory.
+        }
+        for (const [id, value] of Object.entries(settings)) applySetting(id, value);
+      }
       pending?.resolve();
     } catch (error: unknown) {
       pending?.reject(error instanceof Error ? error : new Error('Settings could not be imported.'));
@@ -94,6 +104,15 @@ if (typeof window !== 'undefined') {
   window.addEventListener('message', (event: MessageEvent<unknown>): void => {
     if (event.source !== window || event.origin !== window.location.origin) return;
     const message = asRecord(event.data);
+    if (message?.type === 'settings-read-request') {
+      void synchronization.then(loadModuleSettings).then(() => {
+        window.postMessage(
+          { type: 'settings-read', settings: Object.fromEntries(settingValues) },
+          window.location.origin,
+        );
+      });
+      return;
+    }
     if (message?.type === 'settings-hydrated') {
       void synchronization.then(loadModuleSettings).then((): void => {
         resolveHydration?.();
@@ -101,7 +120,12 @@ if (typeof window !== 'undefined') {
       });
       return;
     }
-    if (message?.type !== 'settings-sync' && message?.type !== 'settings-replaced') return;
+    if (
+      message?.type !== 'settings-sync' &&
+      message?.type !== 'settings-replaced' &&
+      message?.type !== 'settings-loaded'
+    )
+      return;
     synchronization = synchronization
       .then(() => synchronizeSetting(event))
       .catch((error: unknown) => {

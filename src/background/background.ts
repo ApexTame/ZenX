@@ -1,7 +1,12 @@
 import { asRecord } from '~/common/objects';
 import { isSettingValue, parseSettingValues } from '~/common/settings';
 import { log } from '~/lib/logger';
-import { readExtensionSettings, replaceExtensionSettings, writeExtensionSetting } from '~/db/extensionData';
+import {
+  hydrateExtensionSettings,
+  readExtensionSettings,
+  replaceExtensionSettings,
+  writeExtensionSetting,
+} from '~/db/extensionData';
 import { AdBlockerSettingId } from '~/modules/ad-blocker/adBlockerConfig';
 import {
   setAdBlockerEnabled,
@@ -72,7 +77,9 @@ chrome.runtime.onMessage.addListener((value: unknown, sender, reply): boolean =>
       break;
 
     case 'settings-read': {
-      void updates.then(readExtensionSettings).then(reply, () => reply(undefined));
+      const legacy = parseSettingValues(message.settings);
+      if (!legacy) return false;
+      void queueUpdate(() => hydrateExtensionSettings(legacy)).then(reply, () => reply(undefined));
       break;
     }
 

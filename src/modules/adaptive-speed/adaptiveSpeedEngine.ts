@@ -10,9 +10,8 @@ interface AdaptiveSpeedDecision {
 
 const policy = {
   targetLatency: 0.6,
-  bufferReserve: 0.25,
-  minimumBuffer: 0.15,
-  recoveryBuffer: 0.5,
+  bufferReserve: 0.75,
+  recoveryBuffer: 1,
   triggerDelay: 0.05,
   releaseDelay: 0.02,
   catchUpSeconds: 1,
@@ -40,6 +39,11 @@ export class AdaptiveSpeedEngine {
     this.bufferTrend = 0;
   }
 
+  recover(): void {
+    this.reset();
+    this.phase = 'protecting';
+  }
+
   decide(sample: AdaptiveSpeedSample, elapsedSeconds = 0.5): AdaptiveSpeedDecision {
     const previousPhase = this.phase;
     const elapsed = Number.isFinite(elapsedSeconds) ? Math.min(1, Math.max(0.05, elapsedSeconds)) : 0.5;
@@ -49,8 +53,7 @@ export class AdaptiveSpeedEngine {
 
   private update({ bufferSeconds, liveLatencySeconds }: AdaptiveSpeedSample, elapsed: number): number {
     if (!Number.isFinite(bufferSeconds) || bufferSeconds < 0) {
-      this.reset();
-      this.phase = 'protecting';
+      this.recover();
       return 1;
     }
 
@@ -61,7 +64,7 @@ export class AdaptiveSpeedEngine {
     this.previousBuffer = bufferSeconds;
 
     const projectedBuffer = bufferSeconds + Math.min(0, this.bufferTrend) * 0.5;
-    if (bufferSeconds < policy.minimumBuffer || projectedBuffer < policy.minimumBuffer) {
+    if (projectedBuffer < policy.bufferReserve) {
       this.phase = 'protecting';
       this.healthySeconds = 0;
       this.delayedSeconds = 0;
