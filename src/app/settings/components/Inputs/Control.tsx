@@ -63,6 +63,13 @@ function ModuleControl({ module, definitions, notice }: ModuleControlProps): Rea
     : false;
 
   const updateValue = (nextValue: StoredSettingValue): void => {
+    if (module.control === 'TOGGLE' && nextValue === true && module.enableWarning) {
+      window.postMessage(
+        { type: 'permission-request', permission: module.enableWarning.permissionRequest },
+        window.location.origin,
+      );
+      return;
+    }
     void setModuleSetting(module.id, nextValue);
   };
 

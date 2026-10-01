@@ -4,7 +4,7 @@ import { messageMentionsUsername, normalizeChatUsername } from '~/common/chat/me
 import { useChatFeature } from '~/composables/useChatFeature';
 import { createMentionTitleFlasher } from '~/modules/mention-alerts/mentionTitleFlasher';
 import type { MentionTitleFlasher } from '~/modules/mention-alerts/mentionTitleFlasher';
-import type { ChatModuleProps } from '~/modules/moduleDefinition';
+import { useChatContext, useChatItems, useFirstLiveMessageId } from '~/app/chat/ChatContext';
 import type { ChatMessage } from '~/types/chat';
 
 function messageAlertsUser(message: ChatMessage, currentUsername: string): boolean {
@@ -16,7 +16,11 @@ function messageAlertsUser(message: ChatMessage, currentUsername: string): boole
   );
 }
 
-export default function MentionAlerts({ items, currentUsername, firstLiveMessageId }: ChatModuleProps): null {
+export default function MentionAlerts(): null {
+  const { timeline, settings } = useChatContext();
+  const items = useChatItems(timeline);
+  const currentUsername = settings.currentUser?.username ?? null;
+  const firstLiveMessageId = useFirstLiveMessageId(timeline);
   const enabled = useChatFeature('mentionAlerts');
   const flasher = useRef<MentionTitleFlasher | null>(null);
   const contextKey = useRef('');

@@ -21,14 +21,6 @@ export interface SidebarPreviewPosition {
   top: number;
 }
 
-export function getSidebarChannelSlug(href: string): string {
-  try {
-    return new URL(href, 'https://kick.com').pathname.split('/').filter(Boolean)[0] ?? '';
-  } catch {
-    return '';
-  }
-}
-
 export function getSidebarPlayerUrl(slug: string, audioEnabled: boolean): string {
   return `https://player.kick.com/${encodeURIComponent(slug)}?muted=${String(!audioEnabled)}&autoplay=true`;
 }

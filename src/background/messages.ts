@@ -1,3 +1,8 @@
+import {
+  handleAdBlockerPermissionMessage,
+  openAdBlockerPermissionFrame,
+} from '~/modules/ad-blocker/adBlockerPermissionFrame';
+
 function asMessage(value: unknown): Record<string, unknown> | null {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
   return value as Record<string, unknown>;
@@ -8,14 +13,30 @@ function synchronizeSetting(message: Record<string, unknown>): void {
 }
 
 window.addEventListener('message', (event: MessageEvent<unknown>): void => {
+  if (handleAdBlockerPermissionMessage(event)) return;
   if (event.source !== window || event.origin !== location.origin) return;
 
   const message = asMessage(event.data);
   if (!message) return;
 
   switch (message.type) {
+    case 'permission-request':
+      if (message.permission === 'ad-blocker') openAdBlockerPermissionFrame();
+      break;
     case 'settings-update':
       void chrome.runtime.sendMessage(message).catch(() => undefined);
+      break;
+    case 'settings-replace':
+      void chrome.runtime.sendMessage(message).then(
+        (result: unknown) =>
+          synchronizeSetting({ type: 'settings-replaced', requestId: message.requestId, ...asMessage(result) }),
+        () =>
+          synchronizeSetting({
+            type: 'settings-replaced',
+            requestId: message.requestId,
+            error: 'ZenX could not reach its background process. Reload the extension and try again.',
+          }),
+      );
       break;
   }
 });
@@ -25,6 +46,7 @@ chrome.runtime.onMessage.addListener((message: unknown): false => {
   if (!record) return false;
   switch (record.type) {
     case 'settings-sync':
+    case 'settings-replaced':
       synchronizeSetting(record);
       break;
   }
@@ -36,9 +58,7 @@ async function hydrateSettings(): Promise<void> {
     const settings: unknown = await chrome.runtime.sendMessage({ type: 'settings-read' });
     const records = asMessage(settings);
     if (!records) return;
-    for (const [id, value] of Object.entries(records)) {
-      synchronizeSetting({ type: 'settings-sync', id, value });
-    }
+    synchronizeSetting({ type: 'settings-replaced', settings: records });
   } finally {
     window.postMessage({ type: 'settings-hydrated' }, location.origin);
   }

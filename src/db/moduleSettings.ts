@@ -1,12 +1,13 @@
 import { asRecord } from '~/common/objects';
 import { log } from '~/lib/logger';
-import { FavoriteEmotesSettingId, isSettingValue, parseFavoriteEmotes } from '~/common/settings';
+import { FavoriteEmotesSettingId, isSettingValue, parseFavoriteEmotes, parseSettingValues } from '~/common/settings';
 import type { SettingValue } from '~/common/settings';
 import { database } from '~/db/idb';
 import { runSettingPreview } from '~/store/settingPreview';
 
 export type StoredSettingValue = SettingValue;
-type ModuleSettingListener = (value: StoredSettingValue) => void;
+type ModuleSettingListener = (value: StoredSettingValue | undefined) => void;
+type ModuleSettingPreviewListener = (value: StoredSettingValue) => void;
 
 export interface SettingsBackup {
   version: 2;
@@ -14,9 +15,11 @@ export interface SettingsBackup {
 }
 
 const settingListeners = new Map<string, Set<ModuleSettingListener>>();
-const previewListeners = new Map<string, Set<ModuleSettingListener>>();
+const previewListeners = new Map<string, Set<ModuleSettingPreviewListener>>();
 const settingValues = new Map<string, StoredSettingValue>();
+const imports = new Map<string, { resolve: () => void; reject: (error: Error) => void }>();
 let settingsPromise: Promise<void> | null = null;
+let synchronization = Promise.resolve();
 let resolveHydration: (() => void) | null = null;
 const hydration =
   typeof window === 'undefined'
@@ -33,9 +36,26 @@ function applySetting(id: string, value: StoredSettingValue): void {
 
 async function synchronizeSetting(event: MessageEvent<unknown>): Promise<void> {
   const message = asRecord(event.data);
+  if (event.source !== window || event.origin !== window.location.origin) return;
+  if (message?.type === 'settings-replaced') {
+    const pending = typeof message.requestId === 'string' ? imports.get(message.requestId) : undefined;
+    const settings = parseSettingValues(message.settings);
+    if (!settings) {
+      pending?.reject(
+        new Error(typeof message.error === 'string' ? message.error : 'Invalid settings import response.'),
+      );
+      return;
+    }
+    try {
+      await replaceSettings(settings);
+      pending?.resolve();
+    } catch (error: unknown) {
+      pending?.reject(error instanceof Error ? error : new Error('Settings could not be imported.'));
+      log.warn('Could not synchronize imported settings.', error);
+    }
+    return;
+  }
   if (
-    event.source !== window ||
-    event.origin !== window.location.origin ||
     message?.type !== 'settings-sync' ||
     typeof message.id !== 'string' ||
     !message.id ||
@@ -55,24 +75,38 @@ async function synchronizeSetting(event: MessageEvent<unknown>): Promise<void> {
   }
 }
 
+async function replaceSettings(settings: Record<string, StoredSettingValue>): Promise<void> {
+  await loadModuleSettings();
+  await database.transaction('rw', database.moduleSettings, async () => {
+    await database.moduleSettings.clear();
+    await database.moduleSettings.bulkPut(Object.entries(settings).map(([id, value]) => ({ id, value })));
+  });
+  const previous = new Map(settingValues);
+  settingValues.clear();
+  for (const [id, value] of Object.entries(settings)) settingValues.set(id, value);
+  for (const id of new Set([...previous.keys(), ...settingValues.keys()])) {
+    const value = settingValues.get(id);
+    if (previous.get(id) !== value) settingListeners.get(id)?.forEach((listener) => listener(value));
+  }
+}
+
 if (typeof window !== 'undefined') {
   window.addEventListener('message', (event: MessageEvent<unknown>): void => {
-    if (
-      event.source === window &&
-      event.origin === window.location.origin &&
-      event.data &&
-      typeof event.data === 'object' &&
-      'type' in event.data &&
-      event.data.type === 'settings-hydrated'
-    ) {
-      void loadModuleSettings().then((): void => {
+    if (event.source !== window || event.origin !== window.location.origin) return;
+    const message = asRecord(event.data);
+    if (message?.type === 'settings-hydrated') {
+      void synchronization.then(loadModuleSettings).then((): void => {
         resolveHydration?.();
         resolveHydration = null;
       });
       return;
     }
-
-    void synchronizeSetting(event);
+    if (message?.type !== 'settings-sync' && message?.type !== 'settings-replaced') return;
+    synchronization = synchronization
+      .then(() => synchronizeSetting(event))
+      .catch((error: unknown) => {
+        log.warn('Could not synchronize settings.', error);
+      });
   });
 }
 
@@ -139,8 +173,8 @@ export function previewModuleSetting(id: string, value: StoredSettingValue): voi
   });
 }
 
-export function subscribeModuleSettingPreview(id: string, listener: ModuleSettingListener): () => void {
-  const listeners = previewListeners.get(id) ?? new Set<ModuleSettingListener>();
+export function subscribeModuleSettingPreview(id: string, listener: ModuleSettingPreviewListener): () => void {
+  const listeners = previewListeners.get(id) ?? new Set<ModuleSettingPreviewListener>();
   listeners.add(listener);
   previewListeners.set(id, listeners);
   return (): void => {
@@ -157,7 +191,9 @@ export function parseSettingsBackup(value: unknown): SettingsBackup | null {
   if (backup.version === 1 && !Array.isArray(rawFavorites)) return null;
 
   const moduleSettings = Object.fromEntries(
-    Object.entries(rawSettings).filter(([id, setting]) => id.length > 0 && isSettingValue(setting)),
+    Object.entries(rawSettings).filter(
+      ([id, setting]) => id.length > 0 && !id.startsWith('__') && isSettingValue(setting),
+    ),
   ) as Record<string, StoredSettingValue>;
   moduleSettings[FavoriteEmotesSettingId] = JSON.stringify(
     parseFavoriteEmotes(backup.version === 1 ? rawFavorites : moduleSettings[FavoriteEmotesSettingId]),
@@ -174,14 +210,22 @@ export async function exportSettingsBackup(): Promise<SettingsBackup> {
 }
 
 export async function importSettingsBackup(backup: SettingsBackup): Promise<void> {
-  await loadModuleSettings();
-  await database.transaction('rw', database.moduleSettings, async () => {
-    await database.moduleSettings.clear();
-    await database.moduleSettings.bulkPut(Object.entries(backup.moduleSettings).map(([id, value]) => ({ id, value })));
-  });
-
-  Object.entries(backup.moduleSettings).forEach(([id, value]) => {
-    applySetting(id, value);
-    broadcastSetting(id, value);
-  });
+  const requestId = crypto.randomUUID();
+  let timeout: number | undefined;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      imports.set(requestId, { resolve, reject });
+      timeout = window.setTimeout(
+        () => reject(new Error('Settings import timed out. Reload ZenX and try again.')),
+        15_000,
+      );
+      window.postMessage(
+        { type: 'settings-replace', requestId, settings: backup.moduleSettings },
+        window.location.origin,
+      );
+    });
+  } finally {
+    window.clearTimeout(timeout);
+    imports.delete(requestId);
+  }
 }

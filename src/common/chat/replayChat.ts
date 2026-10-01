@@ -3,6 +3,7 @@ import type { ChatMessage } from '~/types/chat';
 import type { ReplaySource } from '~/types/playback';
 
 const historyWindowMs = 180_000;
+const minimumHistoryMessages = 40;
 
 interface ReplayWindow {
   start: number;
@@ -95,13 +96,18 @@ export class ReplayChat {
           controller.signal,
         );
         controller.signal.throwIfAborted();
-        const messages = mergeMessages(window.messages, page.messages).slice(-(this.limit + 100));
-        const exhausted = !page.cursor || page.cursor === window.cursor;
+        const messages = mergeMessages(window.messages, page.messages)
+          .filter((message) => messageTime(message) >= this.options.source.startedAt)
+          .slice(-(this.limit + 100));
+        const exhausted =
+          !page.cursor ||
+          page.cursor === window.cursor ||
+          page.messages.some((message) => messageTime(message) <= this.options.source.startedAt);
         window = {
           ...window,
           messages,
           start: exhausted ? this.options.source.startedAt : messages[0] ? messageTime(messages[0]) : window.start,
-          cursor: page.cursor === window.cursor ? null : page.cursor,
+          cursor: exhausted ? null : page.cursor,
         };
         if (exhausted) break;
       }
@@ -185,11 +191,13 @@ export class ReplayChat {
       cursor = page.cursor;
       const past = messages.filter((message) => messageTime(message) <= target);
       const oldest = past[0] ? messageTime(past[0]) : target;
-      const covered = (past.length > 0 && oldest <= start) || !cursor;
+      const enoughHistory = base !== null || past.length >= Math.min(minimumHistoryMessages, this.limit);
+      const covered =
+        (past.length > 0 && (oldest <= this.options.source.startedAt || (oldest <= start && enoughHistory))) || !cursor;
       const complete = covered || (!base && past.length >= this.limit) || cursors.has(cursor ?? '');
       const window = this.createWindow(target, start, messages, cursor, base, covered);
       // Fill the viewport once; further history is prepended above it without changing its rows.
-      if (complete || (!base && !presented && past.length >= 40)) {
+      if (complete || (!base && !presented && past.length >= minimumHistoryMessages)) {
         this.remember(window, base);
         if (Math.abs(target - this.playhead) <= historyWindowMs) {
           this.current = window;
@@ -212,14 +220,18 @@ export class ReplayChat {
     complete: boolean,
   ): ReplayWindow {
     const messages = mergeMessages(base?.messages ?? [], incoming).filter(
-      (message) => messageTime(message) >= (base?.start ?? start),
+      (message) => messageTime(message) >= (base?.start ?? this.options.source.startedAt),
     );
     const visibleEnd = Math.min(target, this.playhead);
     const past = messages.filter((message) => messageTime(message) <= visibleEnd);
-    const retained = past.slice(-this.limit);
+    // Quiet chats need the last available messages, even beyond the usual three-minute window.
+    const oldestHistory = past.at(-Math.min(minimumHistoryMessages, this.limit)) ?? past[0];
+    const historyStart = base?.start ?? Math.min(start, oldestHistory ? messageTime(oldestHistory) : start);
+    const history = past.filter((message) => messageTime(message) >= historyStart);
+    const retained = history.slice(-this.limit);
     const truncated = retained.length < past.length;
     return {
-      start: (truncated || !complete) && retained[0] ? messageTime(retained[0]) : (base?.start ?? start),
+      start: (truncated || !complete) && retained[0] ? messageTime(retained[0]) : historyStart,
       end: target,
       messages: [...retained, ...messages.filter((message) => messageTime(message) > visibleEnd)],
       cursor: truncated ? null : base ? base.cursor : cursor,

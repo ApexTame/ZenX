@@ -6,38 +6,35 @@ function getChatItemKey(item: ChatFeedItem): string {
   return `${item.kind}-${item.id}`;
 }
 
-export function isChatAtBottom(scroller: HTMLElement, threshold = 32): boolean {
+function isChatAtBottom(scroller: HTMLElement, threshold = 32): boolean {
   const remaining = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
   return remaining <= threshold;
 }
 
-export function getVisibleChatItems(items: ChatFeedItem[], pausedItems: ChatFeedItem[] | null): ChatFeedItem[] {
-  if (!pausedItems) return items;
-
-  const lastPausedItem = pausedItems.at(-1);
-  if (!lastPausedItem) return [];
-
-  const lastPausedKey = getChatItemKey(lastPausedItem);
-  const lastPausedIndex = items.findIndex((item) => getChatItemKey(item) === lastPausedKey);
-  if (lastPausedIndex >= 0) return items.slice(0, lastPausedIndex + 1);
-
-  return pausedItems;
+function getPausedChat(
+  items: ChatFeedItem[],
+  paused: ChatFeedItem[] | null,
+): { visible: ChatFeedItem[]; pending: number } {
+  if (!paused) return { visible: items, pending: 0 };
+  const current = new Map(items.map((item) => [getChatItemKey(item), item]));
+  const lastPaused = paused.at(-1);
+  const lastIndex = lastPaused ? items.findIndex((item) => getChatItemKey(item) === getChatItemKey(lastPaused)) : -1;
+  let visible: ChatFeedItem[];
+  let pending: number;
+  if (lastIndex >= 0) {
+    const retained = paused.filter((item) => !current.has(getChatItemKey(item)));
+    visible = [...retained, ...items.slice(0, lastIndex + 1)];
+    pending = items.length - lastIndex - 1;
+  } else {
+    visible = paused.map((item) => current.get(getChatItemKey(item)) ?? item);
+    const pausedKeys = new Set(paused.map(getChatItemKey));
+    pending = items.filter((item) => !pausedKeys.has(getChatItemKey(item))).length;
+  }
+  const unchanged = visible.length === paused.length && visible.every((item, index) => item === paused[index]);
+  return { visible: unchanged ? paused : visible, pending };
 }
 
-export function preservePausedChatItems(items: ChatFeedItem[], pausedItems: ChatFeedItem[] | null): ChatFeedItem[] {
-  if (!pausedItems) return items;
-
-  const currentKeys = new Set(items.map(getChatItemKey));
-  const preservedItems = pausedItems.filter((item) => !currentKeys.has(getChatItemKey(item)));
-  return [...preservedItems, ...items];
-}
-
-export function getPendingChatCount(items: ChatFeedItem[], visibleItems: ChatFeedItem[]): number {
-  const visibleIds = new Set(visibleItems.map(getChatItemKey));
-  return items.filter((item) => !visibleIds.has(getChatItemKey(item))).length;
-}
-
-export function getCatchUpScrollTop(start: number, target: number, elapsed: number, duration: number): number {
+function getCatchUpScrollTop(start: number, target: number, elapsed: number, duration: number): number {
   if (duration <= 0) return target;
 
   const progress = Math.min(1, Math.max(0, elapsed / duration));
@@ -61,6 +58,7 @@ export function useChatScroll(
   items: ChatFeedItem[],
   onLoadPrevious?: () => Promise<void>,
   catchUpDuration = 0,
+  replayVideo: HTMLVideoElement | null = null,
 ): ChatScrollState {
   const scroller = useRef<HTMLDivElement>(null);
   const scrollAnimation = useRef(0);
@@ -70,11 +68,12 @@ export function useChatScroll(
   const initialized = useRef(false);
   const loadingPrevious = useRef(false);
   const seeking = useRef(false);
-  const prependScrollHeight = useRef<number | null>(null);
+  const prependAnchor = useRef<{ firstKey: string; height: number; top: number } | null>(null);
   const [pausedItems, setPausedItems] = useState<ChatFeedItem[] | null>(null);
-  const scrollItems = useMemo(() => preservePausedChatItems(items, pausedItems), [items, pausedItems]);
-  const visibleItems = useMemo(() => getVisibleChatItems(scrollItems, pausedItems), [pausedItems, scrollItems]);
-  const pendingCount = useMemo(() => getPendingChatCount(scrollItems, visibleItems), [scrollItems, visibleItems]);
+  const { visible: visibleItems, pending: pendingCount } = useMemo(
+    () => getPausedChat(items, pausedItems),
+    [items, pausedItems],
+  );
 
   const scrollToBottom = useCallback((duration: number): void => {
     const element = scroller.current;
@@ -115,9 +114,9 @@ export function useChatScroll(
   }, []);
 
   const resume = useCallback((): void => {
+    prependAnchor.current = null;
     setPausedItems(null);
-    requestAnimationFrame(() => scrollToBottom(catchUpDuration));
-  }, [catchUpDuration, scrollToBottom]);
+  }, []);
 
   const onScroll = useCallback(
     (event: UIEvent<HTMLDivElement>): void => {
@@ -136,12 +135,16 @@ export function useChatScroll(
 
       if (event.currentTarget.scrollTop <= 48 && onLoadPrevious && !loadingPrevious.current) {
         loadingPrevious.current = true;
-        prependScrollHeight.current = event.currentTarget.scrollHeight;
+        const first = items[0];
+        prependAnchor.current = first
+          ? {
+              firstKey: getChatItemKey(first),
+              height: event.currentTarget.scrollHeight,
+              top: event.currentTarget.scrollTop,
+            }
+          : null;
         void onLoadPrevious().finally(() => {
           loadingPrevious.current = false;
-          requestAnimationFrame(() => {
-            prependScrollHeight.current = null;
-          });
         });
       }
 
@@ -151,28 +154,24 @@ export function useChatScroll(
   );
 
   useEffect(() => {
-    if (!onLoadPrevious) return;
+    if (!replayVideo) return;
 
     const resetReplayScroll = (event: Event): void => {
-      const video =
-        document.querySelector('video#video-player, #video-player video') ?? document.querySelector('video');
-      if (event.target !== video) return;
-
       seeking.current = event.type === 'seeking';
-      prependScrollHeight.current = null;
+      prependAnchor.current = null;
       initialized.current = false;
       setPausedItems(null);
       scrollToBottom(0);
     };
 
-    document.addEventListener('seeking', resetReplayScroll, true);
-    document.addEventListener('seeked', resetReplayScroll, true);
+    replayVideo.addEventListener('seeking', resetReplayScroll);
+    replayVideo.addEventListener('seeked', resetReplayScroll);
     return (): void => {
       seeking.current = false;
-      document.removeEventListener('seeking', resetReplayScroll, true);
-      document.removeEventListener('seeked', resetReplayScroll, true);
+      replayVideo.removeEventListener('seeking', resetReplayScroll);
+      replayVideo.removeEventListener('seeked', resetReplayScroll);
     };
-  }, [onLoadPrevious, scrollToBottom]);
+  }, [replayVideo, scrollToBottom]);
 
   useLayoutEffect(() => {
     const element = scroller.current;
@@ -185,10 +184,13 @@ export function useChatScroll(
   }, [pausedItems, scrollToBottom]);
 
   useLayoutEffect(() => {
-    if (prependScrollHeight.current !== null && scroller.current) {
-      const addedHeight = scroller.current.scrollHeight - prependScrollHeight.current;
-      scroller.current.scrollTop += Math.max(0, addedHeight);
-      prependScrollHeight.current = null;
+    const anchor = prependAnchor.current;
+    const first = visibleItems[0];
+    if (anchor && first && getChatItemKey(first) !== anchor.firstKey && scroller.current) {
+      const containsAnchor = visibleItems.some((item) => getChatItemKey(item) === anchor.firstKey);
+      if (containsAnchor)
+        scroller.current.scrollTop = anchor.top + Math.max(0, scroller.current.scrollHeight - anchor.height);
+      prependAnchor.current = null;
       return;
     }
 

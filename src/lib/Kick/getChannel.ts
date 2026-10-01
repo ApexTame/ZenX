@@ -35,10 +35,11 @@ function isKickChannel(value: unknown): value is KickChannel {
   );
 }
 
-export async function getChannel(slug: string, signal?: AbortSignal): Promise<KickChannel> {
+export async function getChannel(slug: string, signal?: AbortSignal, cache?: RequestCache): Promise<KickChannel> {
   const response = await fetch(`https://kick.com/api/v2/channels/${encodeURIComponent(slug)}`, {
     credentials: 'include',
     signal,
+    cache,
   });
 
   if (!response.ok) {
@@ -53,20 +54,23 @@ export async function getChannel(slug: string, signal?: AbortSignal): Promise<Ki
   return channel;
 }
 
-export async function getChannelStreamTitle(slug: string, signal: AbortSignal): Promise<string> {
-  const channel = await getChannel(slug, signal);
-  return channel.livestream?.session_title?.trim() ?? '';
+async function getChannelV1(slug: string, signal: AbortSignal): Promise<Record<string, unknown> | null> {
+  const response = await fetch(`https://kick.com/api/v1/channels/${encodeURIComponent(slug)}`, {
+    credentials: 'include',
+    signal,
+  });
+  return response.ok ? asRecord(await response.json()) : null;
+}
+
+export async function getChannelViewerCount(slug: string, signal: AbortSignal): Promise<number | null> {
+  const channel = await getChannelV1(slug, signal);
+  const count = asRecord(channel?.livestream)?.viewer_count;
+  return typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : null;
 }
 
 export async function getSubscriberBadges(slug: string, signal: AbortSignal): Promise<SubscriberBadge[]> {
   try {
-    const response = await fetch(`https://kick.com/api/v1/channels/${encodeURIComponent(slug)}`, {
-      credentials: 'include',
-      signal,
-    });
-    if (!response.ok) return [];
-
-    const channel = asRecord(await response.json());
+    const channel = await getChannelV1(slug, signal);
     const badges = channel?.subscriber_badges;
     if (!Array.isArray(badges)) return [];
 

@@ -1,5 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createRoot } from 'react-dom/client';
+import { mountComponent } from '~/modules/mountComponent';
+import { watchReactHost, findFiberParent, getReactHost } from '~/composables/UseReactHook';
 import ZenXIcon from '~/assets/Icons/BrandIcons/ZenXIcon';
 import { Tooltip } from '~/app/settings/components/Tooltip';
 import { UpdateDot } from '~/app/settings/components/UpdateDot';
@@ -23,56 +24,22 @@ function SettingsButton(): React.JSX.Element {
   );
 }
 
-function findHeaderActions(pageDocument: Document): HTMLElement | null {
-  const siteActions =
-    pageDocument.querySelector<HTMLElement>('nav > .gap-2') ?? pageDocument.querySelector<HTMLElement>('nav > .gap-5');
-  if (siteActions) return siteActions;
-
-  const chat = pageDocument.querySelector<HTMLElement>('#chatroom-messages');
-  const chatContent = chat?.parentElement?.parentElement;
-  const chatHeader = chatContent?.previousElementSibling;
-  return chatHeader instanceof HTMLElement ? chatHeader : null;
-}
-
 export function mountSettingsButton(): () => void {
-  let mountedRoot: ReturnType<typeof createRoot> | null = null;
-  let mountedElement: HTMLElement | null = null;
-
-  const mount = (): void => {
-    const actions = findHeaderActions(document);
-    if (!actions) {
-      mountedRoot?.unmount();
-      mountedRoot = null;
-      mountedElement?.remove();
-      mountedElement = null;
-      return;
-    }
-
-    const existingRoot = document.getElementById('zenx-settings-button-root');
-    if (existingRoot && actions.contains(existingRoot)) {
-      return;
-    }
-
-    mountedRoot?.unmount();
-    mountedRoot = null;
-    existingRoot?.remove();
-    mountedElement?.remove();
-
-    const buttonRoot = document.createElement('div');
-    buttonRoot.id = 'zenx-settings-button-root';
-    actions.prepend(buttonRoot);
-    mountedElement = buttonRoot;
-    mountedRoot = createRoot(buttonRoot);
-    mountedRoot.render(<SettingsButton />);
-  };
-
-  mount();
-  const observer = new MutationObserver(mount);
-  observer.observe(document.documentElement, { childList: true, subtree: true });
-
-  return (): void => {
-    observer.disconnect();
-    mountedRoot?.unmount();
-    mountedElement?.remove();
-  };
+  return watchReactHost(
+    (props) =>
+      props['data-testid'] === 'kicks-top-nav' ||
+      (window.location.hostname === 'dashboard.kick.com' && props.href === 'https://live.kick.com') ||
+      (window.location.pathname.includes('/popout/') && props.id === 'chatroom-messages'),
+    (anchor, fiber) => {
+      const navigation = findFiberParent(fiber, (parent) => parent.type === 'nav', 100);
+      let actions: HTMLElement | null;
+      if (navigation) {
+        let child = fiber;
+        while (child.return && child.return !== navigation) child = child.return;
+        actions = getReactHost(child);
+      } else actions = anchor.parentElement?.parentElement?.previousElementSibling as HTMLElement | null;
+      if (!actions) return (): void => undefined;
+      return mountComponent(actions, <SettingsButton />, actions.firstChild).unmount;
+    },
+  );
 }

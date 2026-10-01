@@ -1,4 +1,6 @@
 import { asRecord } from '~/common/objects';
+import { watchReactHost } from '~/composables/UseReactHook';
+import { getNativePlayer } from '~/composables/usePlayerHost';
 import { readModuleSetting, setModuleSetting } from '~/db/moduleSettings';
 
 const qualityPreferenceSettingId = 'remember-stream-quality-value';
@@ -14,17 +16,6 @@ interface KickVideoPlayer {
   isAutoQualityMode: () => boolean;
   setAutoQualityMode: (enabled: boolean) => void;
   setQuality: (quality: KickQuality) => void;
-}
-
-interface ReactFiber {
-  child: ReactFiber | null;
-  sibling: ReactFiber | null;
-  memoizedProps: unknown;
-}
-
-interface VideoQualityBinding {
-  restart: () => void;
-  cleanup: () => void;
 }
 
 export function normalizeQualityPreference(value: unknown): number | null {
@@ -49,33 +40,6 @@ function isKickVideoPlayer(value: unknown): value is KickVideoPlayer {
     typeof player.setAutoQualityMode === 'function' &&
     typeof player.setQuality === 'function'
   );
-}
-
-function getReactFiber(element: Element): ReactFiber | null {
-  const fiberKey = Object.keys(element).find((key) => key.startsWith('__reactFiber$'));
-  return fiberKey ? (Reflect.get(element, fiberKey) as ReactFiber) : null;
-}
-
-function findKickVideoPlayer(video: HTMLVideoElement): KickVideoPlayer | null {
-  const playerRoot = video.closest('#injected-channel-player') ?? video;
-  const firstFiber = getReactFiber(playerRoot);
-  if (!firstFiber) return null;
-
-  const fibers: ReactFiber[] = [firstFiber];
-  const visited = new Set<ReactFiber>();
-
-  while (fibers.length) {
-    const fiber = fibers.shift();
-    if (!fiber || visited.has(fiber)) continue;
-    visited.add(fiber);
-
-    const player = asRecord(fiber.memoizedProps)?.videoPlayer;
-    if (isKickVideoPlayer(player)) return player;
-    if (fiber.child) fibers.push(fiber.child);
-    if (fiber.sibling) fibers.push(fiber.sibling);
-  }
-
-  return null;
 }
 
 export function getAvailableQualityHeight(availableHeights: number[], preferredHeight: number): number | null {
@@ -138,16 +102,15 @@ export function startRememberStreamQuality(pageWindow: Window & typeof globalThi
   };
   storagePrototype.setItem = synchronizedSetItem;
 
-  let currentVideo: HTMLVideoElement | null = null;
-  let currentBinding: VideoQualityBinding | null = null;
-  let frame = 0;
-  const bindVideo = (video: HTMLVideoElement): VideoQualityBinding => {
+  const bindVideo = (video: HTMLVideoElement): (() => void) => {
     let restoreTimer = 0;
     let restoreRun = 0;
+    let player: KickVideoPlayer | null = null;
 
     const restart = (): void => {
       restoreRun += 1;
       if (restoreTimer) pageWindow.clearTimeout(restoreTimer);
+      player = null;
       const currentRun = restoreRun;
       let attempts = 0;
       let stableChecks = 0;
@@ -157,7 +120,7 @@ export function startRememberStreamQuality(pageWindow: Window & typeof globalThi
         if (currentRun !== restoreRun || preferredHeight === null) return;
         attempts += 1;
 
-        const player = findKickVideoPlayer(video);
+        player ??= getNativePlayer(video, isKickVideoPlayer);
         if (player && isQualityPreferenceApplied(player, preferredHeight)) stableChecks += 1;
         else {
           stableChecks = 0;
@@ -175,42 +138,24 @@ export function startRememberStreamQuality(pageWindow: Window & typeof globalThi
     video.addEventListener('playing', restart);
     video.addEventListener('seeked', restart);
 
-    return {
-      restart,
-      cleanup: (): void => {
-        restoreRun += 1;
-        if (restoreTimer) pageWindow.clearTimeout(restoreTimer);
-        video.removeEventListener('loadedmetadata', restart);
-        video.removeEventListener('playing', restart);
-        video.removeEventListener('seeked', restart);
-      },
+    restart();
+    return (): void => {
+      restoreRun += 1;
+      if (restoreTimer) pageWindow.clearTimeout(restoreTimer);
+      video.removeEventListener('loadedmetadata', restart);
+      video.removeEventListener('playing', restart);
+      video.removeEventListener('seeked', restart);
     };
   };
 
-  const synchronizePlayer = (): void => {
-    frame = 0;
-    const video = pageWindow.document.querySelector<HTMLVideoElement>('#video-player');
-    if (video === currentVideo) return;
-    currentBinding?.cleanup();
-    currentVideo = video;
-    currentBinding = video ? bindVideo(video) : null;
-    currentBinding?.restart();
-  };
-  const schedule = (): void => {
-    if (frame) return;
-    frame = pageWindow.requestAnimationFrame(synchronizePlayer);
-  };
-
-  schedule();
-  const observer = new pageWindow.MutationObserver(schedule);
-  observer.observe(pageWindow.document.documentElement, { childList: true, subtree: true });
+  const stopHosts = watchReactHost(
+    (props, fiber) => fiber.type === 'video' && props.id === 'video-player',
+    (host) => (host instanceof HTMLVideoElement ? bindVideo(host) : (): void => undefined),
+    pageWindow.document,
+  );
 
   return (): void => {
-    observer.disconnect();
-    if (frame) pageWindow.cancelAnimationFrame(frame);
-    currentBinding?.cleanup();
-    currentBinding = null;
-    currentVideo = null;
+    stopHosts();
     if (storagePrototype.setItem === synchronizedSetItem) storagePrototype.setItem = nativeSetItem;
   };
 }

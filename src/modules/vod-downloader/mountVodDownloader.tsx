@@ -1,19 +1,16 @@
 import { getKickRoute } from '~/common/kickRoute';
-import { mountModuleControl } from '~/modules/mountModuleControl';
+import { mountControl } from '~/modules/mountComponent';
 import VodDownloaderButton from '~/modules/vod-downloader/VodDownloaderButton';
 
 export function mountVodDownloader(pageDocument: Document = document): () => void {
-  return mountModuleControl(pageDocument, {
-    id: 'zenx-vod-downloader-root',
-    getAnchor: (): HTMLElement | null => {
+  return mountControl(pageDocument, {
+    id: 'vod-downloader',
+    target: 'channel',
+    order: 0,
+    visible: (): boolean => {
       const route = getKickRoute(pageDocument.location.pathname, pageDocument.location.search);
-      if (route.kind !== 'vod') return null;
-      const giftButton = pageDocument.querySelector<HTMLElement>('[data-testid="gift-sub-button"]');
-      const subscribeButton = pageDocument.querySelector<HTMLElement>('[data-testid="sub-button"]');
-      return giftButton?.parentElement && giftButton.parentElement === subscribeButton?.parentElement
-        ? subscribeButton
-        : null;
+      return route.kind === 'vod';
     },
-    render: () => <VodDownloaderButton />,
+    content: (host) => <VodDownloaderButton host={host} />,
   });
 }

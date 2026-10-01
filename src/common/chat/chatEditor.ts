@@ -37,8 +37,7 @@ export function replaceEditorText(editor: KickEditor, value: string): void {
   });
 }
 
-export function setEditorText(value: string): void {
-  const input = getChatInput();
+export function setEditorText(value: string, input: KickEditorElement | null = getChatInput()): void {
   const editor = input?.__lexicalEditor;
   if (!input) return;
 

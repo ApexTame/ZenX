@@ -1,0 +1,25 @@
+.zenx-vod-hold-speed {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  color: var(--ZenX-player-control-icon);
+  background: rgb(9 11 15 / 90%);
+  border-radius: 999px;
+  font-family: var(--ZenX-font-family);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  pointer-events: none;
+  transform: translateX(-50%);
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+}

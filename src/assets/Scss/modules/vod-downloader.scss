@@ -1,56 +1,52 @@
-#zenx-vod-downloader-root {
-  display: contents;
+.zenx-vod-downloader-button {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  gap: 6px;
+  padding: 8px 12px;
+  color: #0b0b0c;
+  background: #53fc18;
+  border: 0;
+  border-radius: 4px;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  font-family: Inter, 'Inter Fallback', sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    filter 120ms ease,
+    transform 80ms ease;
 
-  .zenx-vod-downloader-button {
-    min-height: 40px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    gap: 6px;
-    padding: 8px 12px;
-    color: #0b0b0c;
-    background: #53fc18;
-    border: 0;
-    border-radius: 4px;
-    outline: 2px solid transparent;
-    outline-offset: 2px;
-    font-family: Inter, 'Inter Fallback', sans-serif;
-    font-size: 16px;
-    font-weight: 600;
-    line-height: 24px;
-    white-space: nowrap;
-    cursor: pointer;
-    transition:
-      filter 120ms ease,
-      transform 80ms ease;
+  &:hover {
+    filter: brightness(0.92);
+  }
 
-    &:hover {
-      filter: brightness(0.92);
-    }
+  &:focus-visible {
+    outline: 2px solid #fff;
+  }
 
-    &:focus-visible {
-      outline: 2px solid #fff;
-    }
+  &:active {
+    transform: scale(0.98);
+  }
 
-    &:active {
-      transform: scale(0.98);
-    }
+  &:disabled {
+    color: #929ea6;
+    background: #42474d;
+    cursor: default;
+    filter: none;
+    transform: none;
+  }
 
-    &:disabled {
-      color: #929ea6;
-      background: #42474d;
-      cursor: default;
-      filter: none;
-      transform: none;
-    }
-
-    svg {
-      width: 16px;
-      height: 16px;
-      display: block;
-      flex: none;
-    }
+  svg {
+    width: 16px;
+    height: 16px;
+    display: block;
+    flex: none;
   }
 }
 

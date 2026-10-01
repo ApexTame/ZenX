@@ -1,47 +1,36 @@
-import type { RefObject } from 'react';
-import { useState } from 'react';
-import { createPortal } from 'react-dom';
+import { ComponentPortal } from '~/modules/mountComponent';
+import { useSidebarFollowingSearch } from '~/modules/sidebar-following-tools/useSidebarFollowingSearch';
 import { useFollowedChannels } from '~/composables/useFollowedChannels';
 import { SidebarFollowingResults } from '~/modules/sidebar-following-tools/SidebarFollowingResults';
 import { SidebarFollowingSearch } from '~/modules/sidebar-following-tools/SidebarFollowingSearch';
 
-interface SidebarFollowingFeatureProps {
-  inputRef: RefObject<HTMLInputElement | null>;
-  isVisible: boolean;
-  onQueryChange: (query: string) => void;
-  resultsHost: HTMLElement | null;
-}
-
-export function SidebarFollowingFeature({
-  inputRef,
-  isVisible,
-  onQueryChange,
-  resultsHost,
-}: SidebarFollowingFeatureProps): React.JSX.Element {
-  const [query, setQuery] = useState('');
+export function SidebarFollowingFeature(): React.JSX.Element {
+  const { inputRef, query, hosts, updateQuery } = useSidebarFollowingSearch();
   const { channels, hasError, isLoading, loadChannels } = useFollowedChannels();
-  const activeQuery = isVisible ? query.trim() : '';
+  const activeQuery = hosts.visible ? query.trim() : '';
 
-  const updateQuery = (nextQuery: string): void => {
-    setQuery(nextQuery);
-    onQueryChange(nextQuery);
+  const changeQuery = (nextQuery: string): void => {
+    updateQuery(nextQuery);
     if (nextQuery.trim()) loadChannels();
   };
 
   return (
     <>
-      <SidebarFollowingSearch inputRef={inputRef} isVisible={isVisible} query={query} onQueryChange={updateQuery} />
-      {resultsHost
-        ? createPortal(
-            <SidebarFollowingResults
-              channels={channels}
-              hasError={hasError}
-              isLoading={isLoading}
-              query={activeQuery}
-            />,
-            resultsHost,
-          )
-        : null}
+      {hosts.search && (
+        <ComponentPortal target={hosts.search} before={hosts.before}>
+          <SidebarFollowingSearch
+            inputRef={inputRef}
+            isVisible={hosts.visible}
+            query={query}
+            onQueryChange={changeQuery}
+          />
+        </ComponentPortal>
+      )}
+      {hosts.results ? (
+        <ComponentPortal target={hosts.results}>
+          <SidebarFollowingResults channels={channels} hasError={hasError} isLoading={isLoading} query={activeQuery} />
+        </ComponentPortal>
+      ) : null}
     </>
   );
 }

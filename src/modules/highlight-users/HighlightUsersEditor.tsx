@@ -8,7 +8,7 @@ import {
 } from '~/modules/highlight-users/highlightUsers';
 
 export function HighlightUsersEditor({ onClose }: ModuleEditorProps): React.JSX.Element {
-  const { value, updateValue, finishEditing } = useAutosaveEditor({
+  const { value, ready, error, updateValue, finishEditing } = useAutosaveEditor({
     defaultValue: DefaultHighlightUsersSettings,
     load: getHighlightUsersSettings,
     save: saveHighlightUsersSettings,
@@ -17,7 +17,12 @@ export function HighlightUsersEditor({ onClose }: ModuleEditorProps): React.JSX.
 
   return (
     <div className="zenx-highlight-editor">
-      <HighlightUsersForm settings={value} onDone={finishEditing} onUpdate={updateValue} />
+      <div inert={!ready}>
+        <HighlightUsersForm settings={value} onDone={finishEditing} onUpdate={updateValue} />
+      </div>
+      {!ready && !error && <span>Loading your settings…</span>}
+      {error && <span>{error}</span>}
+      {!ready && error && <button onClick={finishEditing}>Done</button>}
     </div>
   );
 }

@@ -4,7 +4,7 @@ import type {
   KickVodChatProps,
   KickVodRenderFunction,
 } from '~/common/chat/kickChatTree';
-import type { ReactFiber } from '~/types/react';
+import type { ReactFiber } from '~/composables/UseReactHook';
 
 interface ForwardRefType {
   render: KickRenderFunction;

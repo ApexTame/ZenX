@@ -29,7 +29,9 @@ export async function getReplayChatHistory(
 ): Promise<ReplayHistoryPage> {
   if (!startTime && !cursor) throw new Error('Replay chat requires a start time or cursor.');
 
-  const query = new URLSearchParams(cursor ? { cursor } : { start_time: startTime ?? '' });
+  // Kick's cursor is a Unix timestamp in microseconds. Starting here returns preceding
+  // messages even when start_time would return an empty page without a cursor.
+  const query = new URLSearchParams({ cursor: cursor ?? String(Date.parse(startTime ?? '') * 1_000) });
   const response = await fetch(`https://web.kick.com/api/v1/chat/${channelId}/history?${query}`, {
     credentials: 'include',
     headers: {

@@ -11,7 +11,7 @@ function hasAppearancePreview(element: HTMLElement): boolean {
 
 function previewAppearanceVariable(property: string, value: string): void {
   const targets = previewTargets.get(property) ?? new Map<HTMLElement, string>();
-  const elements = document.querySelectorAll<HTMLElement>('#zenx-settings-root, zenx-container');
+  const elements = document.querySelectorAll<HTMLElement>('zenx-root, zenx-container');
 
   elements.forEach((element) => {
     if (!targets.has(element)) targets.set(element, element.style.getPropertyValue(property));

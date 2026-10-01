@@ -99,8 +99,24 @@ export async function readExtensionSettings(): Promise<Record<string, SettingVal
           isSettingValue(record.value),
         ),
       );
-      resolve(Object.fromEntries(records.map(({ id, value }) => [id, value])));
+      resolve(Object.fromEntries(records.filter(({ id }) => !id.startsWith('__')).map(({ id, value }) => [id, value])));
     };
+  });
+}
+
+export async function consumeExtensionSetting(id: string): Promise<SettingValue | undefined> {
+  const database = await openExtensionDatabase();
+  return new Promise((resolve, reject): void => {
+    const transaction = database.transaction(moduleSettingsStore, 'readwrite');
+    const store = transaction.objectStore(moduleSettingsStore);
+    const request = store.get(id);
+    store.delete(id);
+    transaction.oncomplete = (): void => {
+      const record = asRecord(request.result);
+      resolve(isSettingValue(record?.value) ? record.value : undefined);
+    };
+    transaction.onerror = (): void => reject(transaction.error);
+    transaction.onabort = (): void => reject(transaction.error);
   });
 }
 
@@ -113,5 +129,24 @@ export async function writeExtensionSetting(id: string, value: SettingValue): Pr
     transaction.onerror = (): void => reject(transaction.error ?? new Error('Unable to save an extension setting.'));
     transaction.onabort = (): void =>
       reject(transaction.error ?? new Error('Saving an extension setting was aborted.'));
+  });
+}
+
+export async function replaceExtensionSettings(settings: Record<string, SettingValue>): Promise<void> {
+  const database = await openExtensionDatabase();
+  await new Promise<void>((resolve, reject): void => {
+    const transaction = database.transaction(moduleSettingsStore, 'readwrite');
+    const store = transaction.objectStore(moduleSettingsStore);
+    const request = store.getAll();
+    request.onsuccess = (): void => {
+      const internal = (request.result as ExtensionSettingRecord[]).filter(({ id }) => id.startsWith('__'));
+      store.clear();
+      for (const record of internal) store.put(record);
+      for (const [id, value] of Object.entries(settings)) store.put({ id, value } satisfies ExtensionSettingRecord);
+    };
+    transaction.oncomplete = (): void => resolve();
+    transaction.onerror = (): void => reject(transaction.error ?? new Error('Unable to import extension settings.'));
+    transaction.onabort = (): void =>
+      reject(transaction.error ?? new Error('Importing extension settings was aborted.'));
   });
 }

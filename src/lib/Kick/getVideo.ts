@@ -1,6 +1,44 @@
 import { asRecord } from '~/common/objects';
 import type { ReplaySource } from '~/types/playback';
 
+export interface ChannelVideoSource {
+  duration: number;
+  source: string;
+  title: string;
+}
+
+export function isKickMediaUrl(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  try {
+    const hostname = new URL(value).hostname;
+    return hostname === 'kick.com' || hostname.endsWith('.kick.com');
+  } catch {
+    return false;
+  }
+}
+
+export async function getChannelVideoSources(
+  channelSlug: string,
+  request: typeof fetch = fetch,
+): Promise<ChannelVideoSource[]> {
+  const response = await request(`https://kick.com/api/v2/channels/${encodeURIComponent(channelSlug)}/videos`, {
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new Error(`Could not load the channel videos (${response.status}).`);
+
+  const payload: unknown = await response.json();
+  const data = asRecord(payload);
+  const videos = Array.isArray(payload) ? payload : Array.isArray(data?.data) ? data.data : [];
+  return videos.flatMap((value): ChannelVideoSource[] => {
+    const video = asRecord(value);
+    const duration = Number(video?.duration) / 1000;
+    const source = video?.source;
+    const title = video?.session_title ?? video?.title;
+    if (!Number.isFinite(duration) || !isKickMediaUrl(source)) return [];
+    return [{ duration, source, title: typeof title === 'string' ? title : '' }];
+  });
+}
+
 export function parseKickTimestamp(value: string): number {
   const isoValue = value.includes('T') ? value : value.replace(' ', 'T');
   const timestamp = Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(isoValue) ? isoValue : `${isoValue}Z`);

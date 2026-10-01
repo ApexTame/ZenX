@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { log } from '~/lib/logger';
 
 interface AutosaveEditorOptions<Value> {
   defaultValue: Value;
@@ -9,6 +10,8 @@ interface AutosaveEditorOptions<Value> {
 
 interface AutosaveEditorState<Value> {
   value: Value;
+  ready: boolean;
+  error: string | null;
   updateValue: (value: Value) => void;
   finishEditing: () => void;
 }
@@ -20,42 +23,103 @@ export function useAutosaveEditor<Value>({
   onClose,
 }: AutosaveEditorOptions<Value>): AutosaveEditorState<Value> {
   const [value, setValue] = useState(defaultValue);
-  const latestValue = useRef(defaultValue);
-  const saveTimer = useRef<number | null>(null);
-  const dirty = useRef(false);
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const actions = useRef<Pick<AutosaveEditorState<Value>, 'updateValue' | 'finishEditing'> | null>(null);
+  const close = useRef(onClose);
+
+  useEffect(() => {
+    close.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     let active = true;
-    void load().then((storedValue) => {
-      if (!active || storedValue === null) return;
-      latestValue.current = storedValue;
-      setValue(storedValue);
-    });
+    let loaded = false;
+    let latestValue = defaultValue;
+    let revision = 0;
+    let savedRevision = 0;
+    let saveTimer: number | null = null;
+    let saves = Promise.resolve(true);
+    let finishing = false;
+
+    const hydrate = async (): Promise<boolean> => {
+      try {
+        const storedValue = await load();
+        if (!active) return false;
+        if (revision === 0 && storedValue !== null) {
+          latestValue = storedValue;
+          setValue(storedValue);
+        }
+        loaded = true;
+        setReady(true);
+        setError(null);
+        return true;
+      } catch (cause: unknown) {
+        log.warn('Could not load editor settings.', cause);
+        if (active) setError('Could not load your settings. Click Done to retry.');
+        return false;
+      }
+    };
+    let loading = hydrate();
+
+    const clearSaveTimer = (): void => {
+      if (saveTimer !== null) window.clearTimeout(saveTimer);
+      saveTimer = null;
+    };
+    const flush = (): Promise<boolean> => {
+      clearSaveTimer();
+      saves = saves.then(async (): Promise<boolean> => {
+        if (!(await loading)) return false;
+        try {
+          while (savedRevision < revision) {
+            const savingRevision = revision;
+            await save(latestValue);
+            savedRevision = savingRevision;
+          }
+          if (active) setError(null);
+          return true;
+        } catch (cause: unknown) {
+          log.warn('Could not save editor settings.', cause);
+          if (active) setError('Your changes could not be saved. Click Done to retry.');
+          return false;
+        }
+      });
+      return saves;
+    };
+
+    actions.current = {
+      updateValue: (nextValue): void => {
+        if (!loaded) return;
+        latestValue = nextValue;
+        revision += 1;
+        setValue(nextValue);
+        clearSaveTimer();
+        saveTimer = window.setTimeout(() => void flush(), 250);
+      },
+      finishEditing: (): void => {
+        if (finishing) return;
+        finishing = true;
+        void (async (): Promise<void> => {
+          if (!loaded && !(await loading)) loading = hydrate();
+          if ((await flush()) && active) close.current();
+          finishing = false;
+        })();
+      },
+    };
+
     return (): void => {
       active = false;
-      if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
-      if (dirty.current) void save(latestValue.current);
+      actions.current = null;
+      clearSaveTimer();
+      if (loaded && savedRevision < revision) void flush();
     };
-  }, [load, save]);
+  }, [defaultValue, load, save]);
 
-  const updateValue = (nextValue: Value): void => {
-    latestValue.current = nextValue;
-    dirty.current = true;
-    setValue(nextValue);
-    if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
-    saveTimer.current = window.setTimeout(() => {
-      saveTimer.current = null;
-      dirty.current = false;
-      void save(latestValue.current);
-    }, 250);
+  return {
+    value,
+    ready,
+    error,
+    updateValue: (nextValue) => actions.current?.updateValue(nextValue),
+    finishEditing: () => actions.current?.finishEditing(),
   };
-
-  const finishEditing = (): void => {
-    if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
-    saveTimer.current = null;
-    dirty.current = false;
-    void save(latestValue.current).then(onClose);
-  };
-
-  return { value, updateValue, finishEditing };
 }

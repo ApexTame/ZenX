@@ -6,25 +6,14 @@ import {
   getUserCardDateKey,
   shouldPrefetchOlderMessages,
 } from '~/common/chat/userCardModel';
-import type { KickChatSender, MentionClickHandler } from '~/types/chat';
-import type { EmoteMap } from '~/types/emotes';
+import { useChatContext } from '~/app/chat/ChatContext';
+import { useUserCardContext } from '~/app/chat/user-card/UserCardContext';
+import { useUserCardHistory } from '~/composables/useUserCardHistory';
+
 import type { UserCardMessage } from '~/types/user';
 import { Badges } from '~/app/chat/badges/Badges';
 import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
 import { useSevenTvUsernameStyle } from '~/composables/useSeventvCosmetics';
-
-interface UserCardHistoryProps {
-  sender: KickChatSender;
-  messages: UserCardMessage[];
-  emotes: EmoteMap;
-  loading: boolean;
-  loadingMore: boolean;
-  historyVersion: number;
-  hasMore: boolean;
-  onLoadMore: () => void;
-  chatters: Map<string, KickChatSender>;
-  onMentionClick: MentionClickHandler;
-}
 
 function formatTime(value: string): string {
   const date = new Date(value);
@@ -67,18 +56,19 @@ function captureScrollSnapshot(element: HTMLDivElement): ScrollSnapshot | null {
   };
 }
 
-export function UserCardHistory({
-  sender,
-  messages,
-  emotes,
-  loading,
-  loadingMore,
-  historyVersion,
-  hasMore,
-  onLoadMore,
-  chatters,
-  onMentionClick,
-}: UserCardHistoryProps): React.JSX.Element {
+export function UserCardHistory(): React.JSX.Element {
+  const { request, channelId, canViewHistory } = useUserCardContext();
+  const { timeline, settings } = useChatContext();
+  const sender = request.sender;
+  const emotes = settings.emotes;
+  const {
+    messages,
+    loading,
+    loadingMore,
+    historyVersion,
+    hasMore,
+    loadMore: onLoadMore,
+  } = useUserCardHistory(sender.id, channelId, canViewHistory, timeline);
   const usernameStyle = useSevenTvUsernameStyle(sender);
   const messagesElement = useRef<HTMLDivElement>(null);
   const initialized = useRef(false);
@@ -182,12 +172,7 @@ export function UserCardHistory({
                     </span>
                     <span className="zenx-user-card-message-separator">: </span>
                     <span className="zenx-user-card-message-body">
-                      <MessageTokens
-                        content={message.content}
-                        emotes={emotes}
-                        chatters={chatters}
-                        onMentionClick={onMentionClick}
-                      />
+                      <MessageTokens interactiveMentions content={message.content} emotes={emotes} />
                     </span>
                     {moderationLabel && (
                       <span className={`zenx-user-card-message-moderated ${message.moderationState}`}>

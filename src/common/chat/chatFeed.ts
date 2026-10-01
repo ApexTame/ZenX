@@ -1,20 +1,10 @@
 import type { ChatEvent, ChatFeedItem } from '~/types/events';
-import type { KickChatSender, ChatAutoModeration, ChatMessage, ChatModerationState } from '~/types/chat';
+import type { ChatAutoModeration, ChatMessage, ChatModerationState } from '~/types/chat';
 import type { ModerationHideRecord } from '~/db/moderation';
 
 export function retainChatItems(items: ChatFeedItem[], limit: number): ChatFeedItem[] {
   const safeLimit = Math.max(1, Math.floor(limit));
   return items.length <= safeLimit ? items : items.slice(-safeLimit);
-}
-
-export function createChatterMap(items: ChatFeedItem[]): Map<string, KickChatSender> {
-  const chatters = new Map<string, KickChatSender>();
-  items.forEach((item) => {
-    if (item.kind === 'message') {
-      chatters.set(item.message.sender.username.toLocaleLowerCase(), item.message.sender);
-    }
-  });
-  return chatters;
 }
 
 const maximumFeedItems = 1_000;
@@ -56,10 +46,6 @@ export function appendChatMessage(items: ChatFeedItem[], message: ChatMessage): 
   if (items.some((item) => item.kind === 'message' && item.id === message.id)) return items;
   const item: ChatFeedItem = { kind: 'message', id: message.id, message };
   return [...items, item].slice(-maximumFeedItems);
-}
-
-export function getFirstLiveMessageId(currentId: string | null, messageId: string): string {
-  return currentId ?? messageId;
 }
 
 export function appendChatEvent(items: ChatFeedItem[], event: ChatEvent): ChatFeedItem[] {

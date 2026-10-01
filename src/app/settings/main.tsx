@@ -1,16 +1,18 @@
 import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
+import { mountComponent } from '~/modules/mountComponent';
+import { AdBlockerSettingId } from '~/modules/ad-blocker/adBlockerConfig';
 import '~/assets/Scss/settings/settings.scss';
 
-const rootElement = document.getElementById('root');
-
-if (!rootElement) {
-  throw new Error('Settings root element was not found.');
-}
-
-const root = createRoot(rootElement);
+const root = mountComponent(null);
 
 async function renderSettings(): Promise<void> {
+  if (new URLSearchParams(window.location.search).get('permission') === AdBlockerSettingId) {
+    document.documentElement.classList.add('zenx-permission-page-root');
+    document.title = 'ZenX AdBlocker Permission';
+    const { AdBlockerPermission } = await import('~/modules/ad-blocker/AdBlockerPermission');
+    root.render(<AdBlockerPermission />);
+    return;
+  }
   const [{ default: App }, { openSettings }] = await Promise.all([
     import('~/app/settings/App'),
     import('~/store/settings'),

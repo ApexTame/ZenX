@@ -5,70 +5,63 @@
   }
 }
 
-.zenx-favorite-quick-emotes-root {
+.zenx-favorite-quick-emotes {
   box-sizing: border-box;
+  margin-bottom: 4px;
+
+  &.empty {
+    display: none;
+  }
+
+  display: flex;
   width: 100%;
   height: 28px;
   min-height: 28px;
   max-height: 28px;
   flex: 0 0 28px;
-  margin-bottom: 4px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
   overflow: hidden;
 
-  &:has(.zenx-favorite-quick-emotes.empty) {
-    display: none;
-  }
-
-  .zenx-favorite-quick-emotes {
-    display: flex;
-    width: 100%;
-    height: 100%;
+  button {
+    position: relative;
+    box-sizing: border-box;
+    width: 28px;
+    min-width: 28px;
+    max-width: 28px;
+    height: 28px;
     min-height: 28px;
     max-height: 28px;
     flex: 0 0 28px;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 2px;
+    padding: 2px;
     overflow: hidden;
+    border: 0;
+    border-radius: 2px;
+    color: inherit;
+    background: transparent;
+    cursor: pointer;
+    transition: background-color 140ms ease;
 
-    button {
-      position: relative;
-      box-sizing: border-box;
-      width: 28px;
-      min-width: 28px;
-      max-width: 28px;
-      height: 28px;
-      min-height: 28px;
-      max-height: 28px;
-      flex: 0 0 28px;
-      padding: 2px;
-      overflow: hidden;
-      border: 0;
-      border-radius: 2px;
-      color: inherit;
-      background: transparent;
-      cursor: pointer;
-
-      &:hover,
-      &:focus-visible {
-        background: var(--ZenX-background-highlight);
-      }
-
-      &:focus-visible {
-        outline: 1px solid var(--zenx-kick-accent-color, #53fc18);
-        outline-offset: -1px;
-      }
+    &:hover,
+    &:focus-visible {
+      background: var(--ZenX-background-highlight);
     }
 
-    img {
-      display: block;
-      width: 24px;
-      min-width: 24px;
-      max-width: 24px;
-      height: 24px;
-      min-height: 24px;
-      max-height: 24px;
-      object-fit: contain;
+    &:focus-visible {
+      outline: 1px solid var(--zenx-kick-accent-color, #53fc18);
+      outline-offset: -1px;
     }
+  }
+
+  img {
+    display: block;
+    width: 24px;
+    min-width: 24px;
+    max-width: 24px;
+    height: 24px;
+    min-height: 24px;
+    max-height: 24px;
+    object-fit: contain;
   }
 }

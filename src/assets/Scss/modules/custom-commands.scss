@@ -1,4 +1,4 @@
-.zenx-command-root {
+.zenx-command-group {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -10,6 +10,68 @@
 
 .zenx-command-empty {
   display: none !important;
+}
+
+.zenx-command-help-title,
+.zenx-action-pattern-label {
+  font-weight: 600;
+}
+
+.zenx-command-help {
+  display: flex;
+  max-height: min(320px, 40vh);
+  flex-direction: column;
+  gap: 8px;
+  overflow: auto;
+  padding: 10px;
+  border-top: 1px solid var(--ZenX-border-subtle);
+  color: var(--ZenX-text-color-normal);
+  font: 12px/1.4 var(--ZenX-font-family);
+  overflow-wrap: anywhere;
+
+  > * {
+    flex-shrink: 0;
+  }
+
+}
+
+.zenx-action-pattern-value {
+  user-select: text;
+}
+
+.zenx-action-patterns,
+.zenx-action-pattern {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.zenx-action-pattern {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--ZenX-border-subtle);
+
+}
+
+.zenx-action-pattern-matches {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.zenx-command-helper-button {
+  align-self: flex-start;
+  padding: 5px 8px;
+  border: 1px solid var(--ZenX-border-subtle);
+  border-radius: 4px;
+  background: var(--ZenX-background-highlight);
+  color: var(--ZenX-text-color-normal);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 120ms ease-out;
+
+  &:hover {
+    background: var(--ZenX-settings-hover);
+  }
 }
 
 .zenx-command-heading {

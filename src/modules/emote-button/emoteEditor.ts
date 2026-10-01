@@ -1,4 +1,5 @@
 import type { ChatEmote } from '~/types/emotes';
+import { findReactComponent, findReactHost, getReactFiber } from '~/composables/UseReactHook';
 
 import { asRecord } from '~/common/objects';
 import type { EditorNode, EditorNodeConstructor, EditorSelection, KickEditor, KickEditorElement } from '~/types/editor';
@@ -10,13 +11,22 @@ const sevenTvNodeIds = new Map<string, number>();
 let nextSevenTvNodeId = -1;
 
 interface InsertEditorEmoteOptions {
+  input?: KickEditorElement | null;
   replaceBefore?: number;
   restoreCapturedSelection?: boolean;
 }
 
-function getEditor(): KickEditor | null {
-  const input = document.querySelector<KickEditorElement>('#chat-input-wrapper [contenteditable]');
-  return input?.__lexicalEditor ?? null;
+export function getEmoteInput(wrapper: HTMLElement): KickEditorElement | null {
+  const input = findReactComponent<Record<string, unknown>>(
+    (fiber) => fiber.memoizedProps?.contentEditable === true,
+    getReactFiber(wrapper),
+  )?.stateNode;
+  return input instanceof HTMLElement ? (input as KickEditorElement) : null;
+}
+
+function getEditor(input?: KickEditorElement | null): KickEditor | null {
+  const element = input === undefined ? findReactHost((props) => props.contentEditable === true) : input;
+  return (element as KickEditorElement | null)?.__lexicalEditor ?? null;
 }
 
 function getSelectionContext(selection: EditorSelection): { before: string; after: string } {
@@ -111,8 +121,8 @@ function createEmoteNode(editor: KickEditor, emote: ChatEmote): EditorNode | nul
   return new EmoteNode(nodeId, emote.name);
 }
 
-export function captureEditorSelection(): void {
-  const editor = getEditor();
+export function captureEditorSelection(input?: KickEditorElement | null): void {
+  const editor = getEditor(input);
   if (!editor) return;
 
   const capture = (): void => {
@@ -124,8 +134,8 @@ export function captureEditorSelection(): void {
   else editor.focus(capture, { defaultSelection: 'rootEnd' });
 }
 
-export function prefixEditorQuery(query: string, prefix: ':' | '/'): boolean {
-  const editor = getEditor();
+export function prefixEditorQuery(query: string, prefix: ':' | '/', input?: KickEditorElement | null): boolean {
+  const editor = getEditor(input);
   if (!editor) return false;
 
   let inserted = false;
@@ -153,7 +163,7 @@ export function prefixEditorQuery(query: string, prefix: ':' | '/'): boolean {
 }
 
 export function insertEditorEmote(emote: ChatEmote, options: InsertEditorEmoteOptions = {}): void {
-  const editor = getEditor();
+  const editor = getEditor(options.input);
   if (!editor) return;
   const replaceBefore = options.replaceBefore ?? 0;
 

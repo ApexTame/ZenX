@@ -79,6 +79,43 @@ export const Modules = {
     defaultValue: false,
     effect: (enabled): ModuleCleanup | undefined => hideWhenEnabled(enabled, '[data-testid="channel-points-button"]'),
   }),
+  'hide-channel-notifications': DefineModule('TOGGLE', {
+    category: [Categorys.Layout, 'Channel'],
+    label: 'Hide Notification Button',
+    description: 'Hides the channel notification bell.',
+    defaultValue: false,
+    effect: (enabled): ModuleCleanup | undefined =>
+      hideWhenEnabled(
+        enabled,
+        'button[aria-label="Turn on notifications"], button[aria-label="Turn off notifications"]',
+      ),
+  }),
+  'hide-follow-button': DefineModule('TOGGLE', {
+    category: [Categorys.Layout, 'Channel'],
+    label: 'Hide Follow Button',
+    description: 'Hides the follow button on channel pages.',
+    defaultValue: false,
+    effect: (enabled): ModuleCleanup | undefined => hideWhenEnabled(enabled, '[data-testid="follow-button"]'),
+  }),
+  'hide-gift-subs-button': DefineModule('TOGGLE', {
+    category: [Categorys.Layout, 'Channel'],
+    label: 'Hide Gift Subs Button',
+    description: 'Hides the gift subscriptions button on channel pages.',
+    defaultValue: false,
+    effect: (enabled): ModuleCleanup | undefined =>
+      hideWhenEnabled(enabled, '[data-testid="gift-sub-button"], button[aria-label="Gift Subs"]'),
+  }),
+  'hide-subscribe-button': DefineModule('TOGGLE', {
+    category: [Categorys.Layout, 'Channel'],
+    label: 'Hide Subscribe Button',
+    description: 'Hides the subscribe button, including when already subscribed.',
+    defaultValue: false,
+    effect: (enabled): ModuleCleanup | undefined =>
+      hideWhenEnabled(
+        enabled,
+        '[data-testid="sub-button"], button[aria-label="Subscribe"], button[aria-label^="Subscribed until"]',
+      ),
+  }),
   'hide-kicks-button': DefineModule('TOGGLE', {
     category: [Categorys.Layout, 'Nav'],
     label: 'Hide Kicks Button',

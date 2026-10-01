@@ -1,11 +1,5 @@
 import type { KickRoute } from '~/types/playback';
 
-export function getChannelSlug(pathname: string): string | null {
-  const parts = pathname.split('/').filter(Boolean);
-  if (parts[0] === 'popout') return parts[1] ?? null;
-  return parts[0] ?? null;
-}
-
 const ignoredRoutes = new Set([
   '',
   'browse',
@@ -27,6 +21,13 @@ export function getKickRoute(pathname: string, search = '', hostname = 'kick.com
 
   if (first === 'popout' && second && third === 'chat') {
     return { kind: 'popout', channelSlug: second };
+  }
+
+  if (first === 'events') {
+    const channelSlug = new URLSearchParams(search).get('c')?.trim() ?? '';
+    return second && channelSlug
+      ? { kind: 'event', channelSlug, eventId: second }
+      : { kind: 'unknown', channelSlug: '' };
   }
 
   if (first === 'clip' && second) {
@@ -56,5 +57,6 @@ export function getKickRoute(pathname: string, search = '', hostname = 'kick.com
 export function getKickRouteKey(route: KickRoute): string {
   if (route.kind === 'vod') return `vod:${route.videoId}`;
   if (route.kind === 'clip') return `clip:${route.clipId}`;
+  if (route.kind === 'event') return `event:${route.eventId}:${route.channelSlug}`;
   return `${route.kind}:${route.channelSlug}`;
 }

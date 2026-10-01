@@ -4,7 +4,7 @@
 
   .zenx-tooltip-content {
     padding: 4px 9px;
-    color: var(--ZenX-text-color-secondary);
+    color: var(--ZenX-text-color-normal);
     background: var(--zenx-tooltip-surface);
     border: 1px solid var(--zenx-tooltip-border);
     border-radius: 5px;
@@ -18,7 +18,6 @@
       white-space: normal;
 
       .zenx-chat-reply-tooltip-username {
-        color: var(--ZenX-text-color-normal);
         font-weight: 700;
       }
 

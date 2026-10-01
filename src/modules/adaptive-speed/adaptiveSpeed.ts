@@ -1,4 +1,5 @@
 import { getKickRoute } from '~/common/kickRoute';
+import { watchReactHost } from '~/composables/UseReactHook';
 import { readModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import { log } from '~/lib/logger';
 import { AdaptiveSpeedEngine } from '~/modules/adaptive-speed/adaptiveSpeedEngine';
@@ -21,10 +22,6 @@ export function formatAdaptiveSpeed(mode: AdaptiveSpeedMode): string {
   return mode === 'adaptive' ? 'Adaptive' : `${Number(mode).toFixed(2)}×`;
 }
 
-function getReleasedPlaybackRate(controlledByZenX: boolean): number | null {
-  return controlledByZenX ? 1 : null;
-}
-
 interface AdaptiveSpeedSnapshot {
   mode: AdaptiveSpeedMode;
 }
@@ -34,24 +31,10 @@ type SnapshotListener = () => void;
 const modeSettingId = 'adaptive-speed-mode';
 const controllerOptions = {
   heartbeat: 500,
-  rateRamp: 0.005,
+  rateRampPerSecond: 0.02,
   refreshEvents: ['timeupdate', 'progress', 'canplay'],
   recoveryEvents: ['waiting', 'stalled', 'seeking', 'emptied'],
 };
-
-function findPlayerVideo(pageDocument: Document): HTMLVideoElement | null {
-  const kickPlayer = pageDocument.querySelector<HTMLVideoElement>('#video-player');
-  if (kickPlayer?.isConnected) return kickPlayer;
-
-  return [...pageDocument.querySelectorAll<HTMLVideoElement>('video')].reduce<HTMLVideoElement | null>(
-    (largest, video) => {
-      if (!video.isConnected) return largest;
-      if (!largest) return video;
-      return video.clientWidth * video.clientHeight > largest.clientWidth * largest.clientHeight ? video : largest;
-    },
-    null,
-  );
-}
 
 class AdaptiveSpeedController {
   private media: AdaptiveSpeedMedia | null = null;
@@ -75,33 +58,29 @@ class AdaptiveSpeedController {
     this.stopController?.();
     this.snapshot = { mode: normalizeAdaptiveSpeedMode(readModuleSetting(modeSettingId)) };
 
-    const synchronizeVideo = (event?: Event): void => {
-      const eventVideo = [...pageDocument.querySelectorAll<HTMLVideoElement>('video')].find(
-        (video) => video === event?.target,
-      );
-      const video =
-        pageDocument.querySelector<HTMLVideoElement>('#video-player') ?? eventVideo ?? findPlayerVideo(pageDocument);
-      if (video && video !== this.media?.video) this.attachVideo(video);
-      else if (!video && this.media && !this.media.video.isConnected) this.detachVideo();
-      this.applyCurrentMode();
-    };
     const unsubscribeMode = subscribeModuleSetting(modeSettingId, (value) =>
       this.setMode(normalizeAdaptiveSpeedMode(value)),
     );
 
-    synchronizeVideo();
-    pageDocument.addEventListener('loadedmetadata', synchronizeVideo, true);
-    pageDocument.addEventListener('playing', synchronizeVideo, true);
-    pageDocument.addEventListener('visibilitychange', synchronizeVideo);
-    pageWindow.addEventListener('popstate', synchronizeVideo);
-    const heartbeat = pageWindow.setInterval(synchronizeVideo, controllerOptions.heartbeat);
+    const stopHosts = watchReactHost(
+      (props, fiber) => fiber.type === 'video' && props.id === 'video-player',
+      (host) => {
+        if (!(host instanceof HTMLVideoElement)) return (): void => undefined;
+        this.attachVideo(host);
+        this.applyCurrentMode();
+        const heartbeat = pageWindow.setInterval(this.applyCurrentMode, controllerOptions.heartbeat);
+        return (): void => {
+          pageWindow.clearInterval(heartbeat);
+          if (this.media?.video !== host) return;
+          this.restoreNormalSpeed();
+          this.detachVideo();
+        };
+      },
+      pageDocument,
+    );
 
     const stop = (): void => {
-      pageDocument.removeEventListener('loadedmetadata', synchronizeVideo, true);
-      pageDocument.removeEventListener('playing', synchronizeVideo, true);
-      pageDocument.removeEventListener('visibilitychange', synchronizeVideo);
-      pageWindow.removeEventListener('popstate', synchronizeVideo);
-      pageWindow.clearInterval(heartbeat);
+      stopHosts();
       unsubscribeMode();
       this.restoreNormalSpeed();
       this.detachVideo();
@@ -172,18 +151,19 @@ class AdaptiveSpeedController {
       return;
     }
 
-    const now = Date.now();
+    const now = performance.now();
     if (video.seeking || video.ended || video.error || video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) {
       this.restoreNormalSpeed();
       return;
     }
 
     if (now - this.lastSampleAt < controllerOptions.heartbeat) return;
+    const elapsedSeconds = this.lastSampleAt ? (now - this.lastSampleAt) / 1000 : controllerOptions.heartbeat / 1000;
     this.lastSampleAt = now;
 
     const sample = this.media?.readSample(now);
     if (!sample) return;
-    const decision = this.engine.decide(sample);
+    const decision = this.engine.decide(sample, elapsedSeconds);
 
     if (decision.phaseChanged) {
       log.debug('Adaptive Speed state changed', {
@@ -195,14 +175,16 @@ class AdaptiveSpeedController {
       });
     }
 
-    this.applyAdaptiveRate(decision.playbackRate);
+    if (decision.phase === 'protecting') this.applyRate(1);
+    else this.applyAdaptiveRate(decision.playbackRate, elapsedSeconds);
   };
 
-  private applyAdaptiveRate(targetRate: number): void {
+  private applyAdaptiveRate(targetRate: number, elapsedSeconds: number): void {
     const currentRate = this.media?.video.playbackRate;
     if (currentRate === undefined) return;
+    const ramp = controllerOptions.rateRampPerSecond * Math.min(elapsedSeconds, 1);
     const nextRate =
-      targetRate > 1 ? Math.min(targetRate, Math.max(1, currentRate) + controllerOptions.rateRamp) : targetRate;
+      currentRate < targetRate ? Math.min(targetRate, currentRate + ramp) : Math.max(targetRate, currentRate - ramp);
     this.applyRate(nextRate);
   }
 
@@ -214,10 +196,9 @@ class AdaptiveSpeedController {
   }
 
   private restoreNormalSpeed(): void {
-    const releasedRate = getReleasedPlaybackRate(this.controlsPlaybackRate);
     const video = this.media?.video;
-    if (video && releasedRate !== null && Math.abs(video.playbackRate - releasedRate) > 0.002) {
-      video.playbackRate = releasedRate;
+    if (video && this.controlsPlaybackRate && Math.abs(video.playbackRate - 1) > 0.002) {
+      video.playbackRate = 1;
     }
     this.controlsPlaybackRate = false;
     this.engine.reset();

@@ -1,5 +1,5 @@
 import type { NativeThreadBridgeHandle } from '~/common/chat/kickChatTree';
-import type { ReactFiber } from '~/types/react';
+import type { ReactFiber } from '~/composables/UseReactHook';
 import type { ChatMessage } from '~/types/chat';
 
 export interface KickChatActions {

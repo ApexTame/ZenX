@@ -42,7 +42,9 @@ export function Profile({ user }: ProfileProps): React.JSX.Element {
           return importSettingsBackup(backup);
         })
         .then(() => window.location.reload())
-        .catch(() => setMessage('Choose a valid ZenX settings backup.'));
+        .catch((error: unknown) =>
+          setMessage(error instanceof Error ? error.message : 'Settings could not be imported.'),
+        );
     };
     input.click();
   };

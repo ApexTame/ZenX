@@ -18,7 +18,7 @@ export function SidebarFollowingSearch({
   if (!isVisible) return null;
 
   return (
-    <div className="zenx-sidebar-following-search">
+    <li className="zenx-sidebar-following-search">
       <SearchIcon />
       <input
         ref={inputRef}
@@ -39,6 +39,6 @@ export function SidebarFollowingSearch({
           <CloseIcon />
         </button>
       ) : null}
-    </div>
+    </li>
   );
 }

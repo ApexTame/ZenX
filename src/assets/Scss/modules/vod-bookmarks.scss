@@ -1,43 +1,39 @@
-#zenx-vod-bookmark-root {
-  display: contents;
+.zenx-vod-bookmark-button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  color: #fff;
+  background: transparent;
+  border: 0;
+  border-radius: var(--ZenX-border-radius);
+  cursor: pointer;
+  transition: color 120ms ease, transform 120ms ease;
 
-  .zenx-vod-bookmark-button {
-    width: 44px;
-    height: 44px;
-    display: grid;
-    flex: none;
-    place-items: center;
-    padding: 0;
-    color: #fff;
-    background: transparent;
-    border: 0;
-    border-radius: var(--ZenX-border-radius);
-    cursor: pointer;
-    transition: color 120ms ease, transform 120ms ease;
+  &:hover,
+  &:focus-visible {
+    color: var(--zenx-kick-accent-color);
+    outline: 0;
+  }
 
-    &:hover,
-    &:focus-visible {
-      color: var(--zenx-kick-accent-color);
-      outline: 0;
-    }
+  &:active {
+    transform: scale(0.9);
+  }
 
-    &:active {
-      transform: scale(0.9);
-    }
-
-    &.zenx-vod-bookmark-saved {
-      color: var(--zenx-kick-accent-color);
-
-      svg {
-        fill: currentcolor;
-      }
-    }
+  &.zenx-vod-bookmark-saved {
+    color: var(--zenx-kick-accent-color);
 
     svg {
-      width: 20px;
-      height: 20px;
-      transition: fill 120ms ease;
+      fill: currentcolor;
     }
+  }
+
+  svg {
+    width: 20px;
+    height: 20px;
+    transition: fill 120ms ease;
   }
 }
 
@@ -73,7 +69,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #zenx-vod-bookmark-root .zenx-vod-bookmark-button,
+  .zenx-vod-bookmark-button,
   .zenx-vod-bookmark-track .zenx-vod-bookmark-marker {
     transition: none;
   }

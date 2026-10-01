@@ -50,3 +50,10 @@ zenx-container {
     font-size: inherit;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  :where(zenx-container, .zenx-user-card, .zenx-emote-menu-container, .zenx-favorite-quick-emotes)
+    :where(button, a, .zenx-chat-message-background, .zenx-chat-message-buttons) {
+    transition-duration: 0s !important;
+  }
+}

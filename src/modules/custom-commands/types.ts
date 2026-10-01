@@ -10,6 +10,7 @@ export interface CustomCommand {
   name: string;
   usage: string;
   description: string;
+  helpText: string;
   moderatorOnly: boolean;
-  execute: (argumentsText: string, context: CustomCommandContext) => void;
+  execute: (argumentsText: string, context: CustomCommandContext) => string | { help: CustomCommand } | void;
 }

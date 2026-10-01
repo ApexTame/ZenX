@@ -10,18 +10,18 @@ export default function AudioCompressorButton(): React.JSX.Element {
     audioCompressor.getSnapshot,
     audioCompressor.getSnapshot,
   );
-  const label = `Audio boost: ${snapshot.active ? 'On' : 'Off'}`;
+  const label = `${snapshot.active ? 'Disable' : 'Enable'} Audio Compressor`;
 
   return (
     <Tooltip content={label} placement="top">
       <button
-        className={`zenx-audio-compressor-button${snapshot.active ? ' active' : ''}`}
+        className="zenx-audio-compressor-button"
         aria-label={label}
         aria-pressed={snapshot.active}
         disabled={snapshot.transitioning}
         onClick={() => void audioCompressor.toggle()}
       >
-        <AudioIcon aria-hidden="true" />
+        <AudioIcon aria-hidden="true" slashed={!snapshot.active} />
       </button>
     </Tooltip>
   );

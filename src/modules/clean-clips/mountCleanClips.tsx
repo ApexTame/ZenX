@@ -1,98 +1,86 @@
-import { createRoot } from 'react-dom/client';
+import { mountComponent } from '~/modules/mountComponent';
+import { asRecord } from '~/common/objects';
+import { findFiberParent, visitReactFibers, watchReactComponents } from '~/composables/UseReactHook';
 import CleanClipDownload from './CleanClipDownload';
 
+interface DownloadDialog {
+  dialog: HTMLElement;
+  controls: HTMLElement;
+  submit: HTMLButtonElement;
+  close: HTMLButtonElement | null;
+  promotion: HTMLElement | null;
+  clipId: string;
+}
+
 export function mountCleanClips(): () => void {
-  let activeDialog: HTMLElement | null = null;
-  let cleanup: (() => void) | null = null;
-  let frame = 0;
-
-  const close = (): void => {
-    cancelAnimationFrame(frame);
-    frame = 0;
-    cleanup?.();
-    cleanup = null;
-    activeDialog = null;
-  };
-
-  const mount = (): boolean => {
-    if (activeDialog?.isConnected) return true;
-    close();
-    for (const dialog of document.querySelectorAll<HTMLElement>('[role="dialog"]')) {
-      const watermark = Array.from(dialog.querySelectorAll('label')).find(
-        (label) => label.textContent === 'Show KICK watermark',
-      );
-      const controls = watermark?.parentElement?.parentElement;
-      const button = dialog.querySelector<HTMLButtonElement>('button[type="submit"]');
-      const actions = button?.parentElement;
-      const thumbnail = dialog.querySelector<HTMLImageElement>('img[src*="clip_"]');
-      const clipId = thumbnail?.src.match(/\/(clip_[a-z\d]+)\//iu)?.[1];
-      if (!controls || !button || !actions || !clipId) continue;
-      const promotion = Array.from(dialog.querySelectorAll('span')).find(
-        (span) => span.textContent === 'Go Watermark Free',
-      )?.parentElement?.parentElement;
+  return watchReactComponents<Record<string, unknown>, DownloadDialog>({
+    identify: (fiber) => {
+      if (
+        typeof fiber.type !== 'string' ||
+        fiber.memoizedProps?.role !== 'dialog' ||
+        !(fiber.stateNode instanceof HTMLElement)
+      )
+        return null;
+      let controls: HTMLElement | null = null;
+      let submit: HTMLButtonElement | null = null;
+      let close: HTMLButtonElement | null = null;
+      let promotion: HTMLElement | null = null;
+      let clipId = '';
+      visitReactFibers(fiber, (child) => {
+        const props = asRecord(child.memoizedProps);
+        if (
+          child.type === 'label' &&
+          (props?.children === 'Show KICK watermark' ||
+            (Array.isArray(props?.children) && props.children.includes('Show KICK watermark'))) &&
+          child.stateNode instanceof HTMLElement
+        ) {
+          controls = child.stateNode.parentElement?.parentElement ?? null;
+        }
+        if (child.type === 'button' && props?.type === 'submit' && child.stateNode instanceof HTMLButtonElement)
+          submit = child.stateNode;
+        if (child.type === 'img' && typeof props?.src === 'string')
+          clipId ||= props.src.match(/\/(clip_[a-z\d]+)\//iu)?.[1] ?? '';
+        if (
+          child.type === 'span' &&
+          props?.children === 'Go Watermark Free' &&
+          child.stateNode instanceof HTMLElement
+        ) {
+          promotion = child.stateNode.parentElement?.parentElement ?? null;
+        }
+        if (child.type === 'svg' && props?.['data-ds-icon'] === 'Cross') {
+          const button = findFiberParent(child, (parent) => parent.type === 'button')?.stateNode;
+          if (button instanceof HTMLButtonElement) close = button;
+        }
+      });
+      return controls && submit && clipId
+        ? { key: clipId, data: { dialog: fiber.stateNode, controls, submit, close, promotion, clipId } }
+        : null;
+    },
+    hook: (_fiber, { dialog, controls, submit, close, promotion, clipId }) => {
+      if (!controls.parentElement) return (): void => undefined;
       const hidden = new Map<HTMLElement, HTMLElement['hidden']>();
-      for (const element of [controls, actions, promotion]) {
+      for (const element of [controls, submit.parentElement, promotion]) {
         if (!element) continue;
         hidden.set(element, element.hidden);
         element.hidden = true;
       }
-      const host = document.createElement('div');
-      controls.before(host);
-      const root = createRoot(host);
-      activeDialog = dialog;
-      root.render(
-        <CleanClipDownload
-          clipId={clipId}
-          buttonClassName={button.className}
-          onClose={() => dialog.querySelector<SVGElement>('svg[data-ds-icon="Cross"]')?.closest('button')?.click()}
-        />,
+      const component = mountComponent(
+        controls.parentElement,
+        <CleanClipDownload clipId={clipId} buttonClassName={submit.className} onClose={() => close?.click()} />,
+        controls,
       );
-      cleanup = (): void => {
-        root.unmount();
-        host.remove();
+      const preventNativeDownload = (event: SubmitEvent): void => {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      };
+      dialog.addEventListener('submit', preventNativeDownload, true);
+      return (): void => {
+        component.unmount();
         hidden.forEach((value, element) => {
           element.hidden = value;
         });
+        dialog.removeEventListener('submit', preventNativeDownload, true);
       };
-      return true;
-    }
-    return false;
-  };
-
-  const click = (event: MouseEvent): void => {
-    const target = event.target instanceof Element ? event.target : null;
-    if (!target) return;
-    const button = target.closest('button');
-    if (activeDialog && (!activeDialog.contains(target) || button?.querySelector('svg[data-ds-icon="Cross"]'))) close();
-    if (!button?.querySelector('svg[data-ds-icon="Download"]')) return;
-    // Wait only for the dialog opened by this click; no page-wide observer or ongoing polling.
-    const deadline = performance.now() + 2_000;
-    const opened = (): void => {
-      frame = 0;
-      if (!mount() && performance.now() < deadline) frame = requestAnimationFrame(opened);
-    };
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(opened);
-  };
-  const keydown = (event: KeyboardEvent): void => {
-    if (event.key === 'Escape') close();
-  };
-  const submit = (event: SubmitEvent): void => {
-    if (event.target instanceof Node && activeDialog?.contains(event.target)) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    }
-  };
-  document.addEventListener('click', click, true);
-  document.addEventListener('keydown', keydown, true);
-  document.addEventListener('submit', submit, true);
-  window.addEventListener('popstate', close);
-  mount();
-  return (): void => {
-    document.removeEventListener('click', click, true);
-    document.removeEventListener('keydown', keydown, true);
-    document.removeEventListener('submit', submit, true);
-    window.removeEventListener('popstate', close);
-    close();
-  };
+    },
+  });
 }

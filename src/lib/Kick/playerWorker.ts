@@ -1,91 +1,21 @@
 import { keepHighestQualityVariant } from '~/common/hls';
+import { readAdBlockerState } from '~/common/adBlockerState';
+import { getChannel } from '~/lib/Kick/getChannel';
+import { log } from '~/lib/logger';
+import { controlMessage, runPlayerWorkerBridge } from '~/lib/Kick/playerWorkerBridge';
+import type { AdBlockReport, ChannelPlaybackMessage, PlayerWorkerSettings } from '~/lib/Kick/playerWorkerBridge';
 
 const ivsWorkerPattern = /(?:amazon[-.]ivs|ivs[^/]*worker|worker[^/]*ivs)/iu;
-const controlMessage = '__zenx_player_worker__';
 const startupTimeout = 1500;
-
-interface PlayerWorkerSettings {
-  autoMaxQuality: boolean;
-}
+const workersWithAdBlockLog = new WeakSet<EventTarget>();
 
 export interface KickPlayerWorkerController {
+  setAdBlockEnabled: (enabled: boolean) => void;
   setAutoMaxQuality: (enabled: boolean) => void;
 }
 
 interface WorkerWindow extends Window {
   Worker: typeof Worker;
-}
-
-function runPlayerWorkerBridge(
-  originalWorkerUrl: string,
-  rewriteQuality: (playlist: string) => string,
-  initialSettings: PlayerWorkerSettings,
-  messageName: string,
-  timeout: number,
-): void {
-  const workerOrigin = new URL(originalWorkerUrl).origin;
-  const nativeFetch = self.fetch.bind(self);
-  const queuedMessages: MessageEventInit[] = [];
-  let settings = initialSettings;
-  let started = false;
-
-  const getUrl = (input: RequestInfo | URL): string => {
-    if (typeof input === 'string') return new URL(input, workerOrigin).href;
-    if (input instanceof Request) return new URL(input.url, workerOrigin).href;
-    return input.href;
-  };
-  const getInput = (input: RequestInfo | URL): RequestInfo | URL => {
-    if (typeof input === 'string') return getUrl(input);
-    if (!(input instanceof Request)) return input;
-    const url = getUrl(input);
-    return url === input.url ? input : new Request(url, input);
-  };
-  const makePlaylistResponse = (response: Response, playlist: string): Response => {
-    const headers = new Headers(response.headers);
-    headers.delete('content-length');
-    headers.set('content-type', 'application/vnd.apple.mpegurl');
-    return new Response(playlist, { status: response.status, statusText: response.statusText, headers });
-  };
-  self.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-    const url = getUrl(input);
-    const response = await nativeFetch(getInput(input), init);
-    if (!/\.m3u8(?:[?#]|$)/iu.test(url)) return response;
-
-    try {
-      const original = await response.clone().text();
-      const playlist = settings.autoMaxQuality ? rewriteQuality(original) : original;
-      return playlist === original ? response : makePlaylistResponse(response, playlist);
-    } catch {
-      return response;
-    }
-  };
-
-  const startWorker = (): void => {
-    if (started) return;
-    started = true;
-    clearTimeout(startTimer);
-    (self as unknown as { importScripts: (url: string) => void }).importScripts(originalWorkerUrl);
-    queuedMessages.splice(0).forEach((message) => self.dispatchEvent(new MessageEvent('message', message)));
-  };
-  const startTimer = setTimeout(startWorker, timeout);
-
-  self.addEventListener('message', (event: MessageEvent): void => {
-    const message = event.data as { name?: unknown; settings?: PlayerWorkerSettings } | null;
-    if (message?.name === messageName && message.settings) {
-      event.stopImmediatePropagation();
-      settings = message.settings;
-      startWorker();
-      return;
-    }
-    if (started) return;
-    event.stopImmediatePropagation();
-    queuedMessages.push({
-      data: event.data,
-      origin: event.origin,
-      lastEventId: event.lastEventId,
-      ports: [...event.ports],
-    });
-  });
 }
 
 function createBridgeUrl(workerUrl: string, settings: PlayerWorkerSettings): string {
@@ -95,6 +25,17 @@ function createBridgeUrl(workerUrl: string, settings: PlayerWorkerSettings): str
 
 const controllers = new WeakMap<Window, KickPlayerWorkerController>();
 
+function logAdBlockReport(event: MessageEvent<AdBlockReport | null>): void {
+  const report = event.data;
+  if (report?.name !== controlMessage || !report.adBlock) return;
+  event.stopImmediatePropagation();
+  const worker = event.currentTarget;
+  if (worker && !workersWithAdBlockLog.has(worker)) {
+    workersWithAdBlockLog.add(worker);
+    log.info('AdBlocker started blocking video ads', { source: report.source, method: report.adBlock });
+  }
+}
+
 export function getKickPlayerWorkerController(windowTarget: Window): KickPlayerWorkerController {
   const existing = controllers.get(windowTarget);
   if (existing) return existing;
@@ -102,15 +43,57 @@ export function getKickPlayerWorkerController(windowTarget: Window): KickPlayerW
   const pageWindow = windowTarget as WorkerWindow;
   const NativeWorker = pageWindow.Worker;
   const workers = new Set<Worker>();
+  const channelRequests = new Map<string, Promise<string | null>>();
   const settings: PlayerWorkerSettings = {
     autoMaxQuality: false,
+    blockAds: readAdBlockerState(windowTarget.localStorage),
+    channel: '',
   };
 
+  const updateChannel = (): void => {
+    settings.channel = windowTarget.location.pathname.split('/').filter(Boolean)[0] ?? '';
+  };
   const synchronize = (): void => {
+    updateChannel();
     workers.forEach((worker) => worker.postMessage({ name: controlMessage, settings: { ...settings } }));
   };
 
+  const getPlaybackUrl = (channel: string): Promise<string | null> => {
+    const pending = channelRequests.get(channel);
+    if (pending) return pending;
+
+    const controller = new AbortController();
+    const timeout = windowTarget.setTimeout(() => controller.abort(), 4_000);
+    const request = getChannel(channel, controller.signal, 'no-store')
+      .then((data) => (typeof data.playback_url === 'string' ? data.playback_url : null))
+      .catch(() => null)
+      .finally(() => {
+        windowTarget.clearTimeout(timeout);
+        channelRequests.delete(channel);
+      });
+    channelRequests.set(channel, request);
+    return request;
+  };
+
   const ZenXWorker = class extends NativeWorker {
+    private readonly onChannelPlaybackRequest = (event: MessageEvent<ChannelPlaybackMessage>): void => {
+      const message = event.data;
+      if (message?.name !== controlMessage || message.type !== 'channel-playback-request') return;
+      event.stopImmediatePropagation();
+      void getPlaybackUrl(message.channel).then((playbackUrl) => {
+        try {
+          this.postMessage({
+            name: controlMessage,
+            type: 'channel-playback-response',
+            channel: message.channel,
+            playbackUrl,
+          });
+        } catch {
+          // The worker may have closed while the channel request was in flight.
+        }
+      });
+    };
+
     constructor(scriptUrl: string | URL, options?: WorkerOptions) {
       const absoluteUrl = new URL(String(scriptUrl), windowTarget.location.href).href;
       if (!ivsWorkerPattern.test(absoluteUrl)) {
@@ -118,15 +101,20 @@ export function getKickPlayerWorkerController(windowTarget: Window): KickPlayerW
         return;
       }
 
+      updateChannel();
       const bridgeUrl = createBridgeUrl(absoluteUrl, { ...settings });
       super(bridgeUrl, options);
       windowTarget.setTimeout((): void => URL.revokeObjectURL(bridgeUrl));
       workers.add(this);
+      this.addEventListener('message', logAdBlockReport);
+      this.addEventListener('message', this.onChannelPlaybackRequest);
       this.addEventListener('error', () => workers.delete(this), { once: true });
       this.postMessage({ name: controlMessage, settings: { ...settings } });
     }
 
     override terminate(): void {
+      this.removeEventListener('message', logAdBlockReport);
+      this.removeEventListener('message', this.onChannelPlaybackRequest);
       workers.delete(this);
       super.terminate();
     }
@@ -134,6 +122,10 @@ export function getKickPlayerWorkerController(windowTarget: Window): KickPlayerW
 
   pageWindow.Worker = ZenXWorker;
   const controller: KickPlayerWorkerController = {
+    setAdBlockEnabled(enabled): void {
+      settings.blockAds = enabled;
+      synchronize();
+    },
     setAutoMaxQuality(enabled): void {
       settings.autoMaxQuality = enabled;
       synchronize();

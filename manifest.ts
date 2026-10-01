@@ -1,4 +1,5 @@
 import packageJson from './package.json' with { type: 'json' };
+import { AdBlockerOrigins, AdBlockerPermission } from './src/modules/ad-blocker/adBlockerConfig.js';
 
 export type BrowserTarget = 'chromium' | 'firefox';
 
@@ -22,7 +23,9 @@ interface ExtensionManifest {
     default_icon: Record<string, string>;
   };
   permissions: string[];
+  optional_permissions: string[];
   host_permissions: string[];
+  optional_host_permissions: string[];
   background: ManifestBackground;
   content_scripts: Array<{
     matches: string[];
@@ -66,8 +69,10 @@ export function createManifest(target: BrowserTarget): ExtensionManifest {
       default_title: 'ZenX',
       default_icon: icons,
     },
-    permissions: [],
+    permissions: target === 'firefox' ? [AdBlockerPermission] : [],
+    optional_permissions: target === 'firefox' ? [] : [AdBlockerPermission],
     host_permissions: kickMatches,
+    optional_host_permissions: AdBlockerOrigins,
     background:
       target === 'firefox'
         ? { scripts: ['entry/background.js'], type: 'module' }
@@ -82,7 +87,7 @@ export function createManifest(target: BrowserTarget): ExtensionManifest {
     ],
     web_accessible_resources: [
       {
-        resources: ['modules/main.js', 'chunks/*.js', 'assets/*'],
+        resources: ['modules/main.js', 'index.html', 'entry/settings.js', 'chunks/*.js', 'assets/*'],
         matches: kickMatches,
       },
     ],

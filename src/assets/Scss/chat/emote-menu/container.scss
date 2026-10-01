@@ -29,3 +29,11 @@
     backdrop-filter: blur(16px);
   }
 }
+
+.zenx-emote-menu-container button {
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    opacity 140ms ease;
+}

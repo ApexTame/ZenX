@@ -1,144 +1,73 @@
-/* eslint-disable react-refresh/only-export-components */
-import { useCallback, useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { createRoot } from 'react-dom/client';
-import { EmoteMenu } from '~/app/chat/emote-menu/EmoteMenu';
-import { EmoteSuggestions } from '~/app/chat/emote-menu/EmoteSuggestions';
-import { Tooltip } from '~/app/settings/components/Tooltip';
-import ZenXIcon from '~/assets/Icons/BrandIcons/ZenXIcon';
-import { getChannelSlug } from '~/common/kickRoute';
-import { useLoadedEmoteList } from '~/composables/useEmotes';
-import type { ChatEmote } from '~/types/emotes';
-import { captureEditorSelection, insertEditorEmote } from '~/modules/emote-button/emoteEditor';
-import { useChatFeature } from '~/composables/useChatFeature';
+import { mountComponent } from '~/modules/mountComponent';
+import { findReactComponent, patchReactRenderer, watchReactComponents } from '~/composables/UseReactHook';
+import type { ReactFiber } from '~/composables/UseReactHook';
+import { getKickRoute } from '~/common/kickRoute';
+import { EmoteButton } from '~/modules/emote-button/EmoteMenuButton';
 
-function getMenuPosition(): React.CSSProperties {
-  const wrapper = document.querySelector<HTMLElement>('#chat-input-wrapper');
-  if (!wrapper) return {};
-  const bounds = wrapper.getBoundingClientRect();
-  const width = Math.min(316, window.innerWidth - 20);
+export type EmoteButtonPlacement = 'input' | 'below';
 
-  return {
-    width,
-    height: Math.min(460, Math.max(260, bounds.top - 18)),
-    left: Math.max(10, Math.min(bounds.right - width, window.innerWidth - width - 10)),
-    bottom: window.innerHeight - bounds.top + 9,
-  };
+function isNativeEmoteButton(fiber: ReactFiber<Record<string, unknown>>): boolean {
+  const icon = fiber.memoizedProps?.Icon as { displayName?: string } | undefined;
+  return typeof fiber.type === 'function' && icon?.displayName === 'SmileIcon';
 }
 
-function EmoteButton(): React.JSX.Element {
-  const [open, setOpen] = useState(false);
-  const [position, setPosition] = useState<React.CSSProperties>({});
-  const emotes = useLoadedEmoteList();
-  const loading = emotes.length === 0;
-  const suggestionsEnabled = useChatFeature('emoteSuggestions');
-  const close = useCallback((): void => setOpen(false), []);
+function replaceNativeEmoteButton(wrapperFiber: ReactFiber): () => void {
+  const nativeFiber = findReactComponent(isNativeEmoteButton, wrapperFiber);
+  const nativeButton =
+    nativeFiber &&
+    findReactComponent<Record<string, unknown>>(
+      (fiber) => fiber.type === 'button' && fiber.stateNode instanceof HTMLButtonElement,
+      nativeFiber,
+    )?.stateNode;
+  const state = nativeFiber?.memoizedState as ({ queue?: { dispatch?: (value: unknown) => void } } | null) | undefined;
+  const dispatch = state?.queue?.dispatch;
+  if (!nativeFiber || !(nativeButton instanceof HTMLButtonElement) || typeof dispatch !== 'function') {
+    return (): void => undefined;
+  }
 
-  useEffect(() => {
-    if (!open) return;
-    const updatePosition = (): void => setPosition(getMenuPosition());
-    const closeOnEscape = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') close();
-    };
-    const closeOutside = (event: PointerEvent): void => {
-      const target = event.target instanceof Element ? event.target : null;
-      if (!target?.closest('.zenx-emote-menu, .zenx-emote-menu-button')) close();
-    };
-
-    updatePosition();
-    window.addEventListener('resize', updatePosition);
-    window.addEventListener('scroll', updatePosition, true);
-    document.addEventListener('keydown', closeOnEscape);
-    document.addEventListener('pointerdown', closeOutside);
-    return (): void => {
-      window.removeEventListener('resize', updatePosition);
-      window.removeEventListener('scroll', updatePosition, true);
-      document.removeEventListener('keydown', closeOnEscape);
-      document.removeEventListener('pointerdown', closeOutside);
-    };
-  }, [close, open]);
-
-  const select = (emote: ChatEmote): void => {
-    insertEditorEmote(emote, { restoreCapturedSelection: true });
-  };
-
-  return (
-    <>
-      <Tooltip content="ZenX emotes">
-        <button
-          className="zenx-emote-menu-button"
-          aria-label="Open ZenX emote menu"
-          aria-expanded={open}
-          onPointerDown={captureEditorSelection}
-          onClick={() => setOpen((current) => !current)}
-        >
-          <ZenXIcon />
-        </button>
-      </Tooltip>
-      {open &&
-        createPortal(
-          <div className="zenx-emote-menu-container" style={position}>
-            <EmoteMenu emotes={emotes} loading={loading} onClose={close} onSelect={select} />
-          </div>,
-          document.body,
-        )}
-      <EmoteSuggestions emotes={emotes} enabled={suggestionsEnabled} />
-    </>
+  const restore = patchReactRenderer(
+    nativeFiber,
+    (original) =>
+      function (props) {
+        original.call(this, props);
+        return null;
+      },
   );
-}
-
-export function mountEmoteButton(): () => void {
-  let buttonRoot: ReturnType<typeof createRoot> | null = null;
-  let mountPoint: HTMLSpanElement | null = null;
-  let nativeButton: HTMLButtonElement | null = null;
-  let mountedWrapper: HTMLElement | null = null;
-
-  const clearMount = (): void => {
-    buttonRoot?.unmount();
-    buttonRoot = null;
-    mountPoint?.remove();
-    nativeButton?.classList.remove('zenx-native-emote-button');
-    mountPoint = null;
-    nativeButton = null;
-    mountedWrapper = null;
-  };
-
-  const mount = (): void => {
-    const wrapper = document.querySelector<HTMLElement>('#chat-input-wrapper');
-    const slug = getChannelSlug(window.location.pathname);
-    if (!wrapper || !slug) {
-      if (mountedWrapper) clearMount();
-      return;
-    }
-
-    if (wrapper === mountedWrapper && mountPoint?.isConnected && nativeButton?.parentElement === wrapper) {
-      return;
-    }
-
-    const button = wrapper.querySelector<HTMLButtonElement>(':scope > button');
-    if (!button) {
-      clearMount();
-      return;
-    }
-    clearMount();
-
-    const container = document.createElement('span');
-    container.className = 'zenx-emote-menu-button-root';
-    button.classList.add('zenx-native-emote-button');
-    button.before(container);
-    nativeButton = button;
-    mountPoint = container;
-    mountedWrapper = wrapper;
-    buttonRoot = createRoot(container);
-    buttonRoot.render(<EmoteButton />);
-  };
-
-  mount();
-  const observer = new MutationObserver(mount);
-  observer.observe(document.documentElement, { childList: true, subtree: true });
+  dispatch(null);
 
   return (): void => {
-    observer.disconnect();
-    clearMount();
+    restore();
+    dispatch(nativeButton);
   };
+}
+
+export function mountEmoteButton(placement: EmoteButtonPlacement): () => void {
+  return watchReactComponents<Record<string, unknown>, HTMLElement>({
+    identify: (fiber) => {
+      if (
+        fiber.type !== 'div' ||
+        fiber.memoizedProps?.id !== 'chat-input-wrapper' ||
+        getKickRoute(window.location.pathname, window.location.search, window.location.hostname).kind === 'unknown' ||
+        !(fiber.stateNode instanceof HTMLElement) ||
+        (placement === 'input' && !findReactComponent(isNativeEmoteButton, fiber))
+      )
+        return null;
+      return { key: window.location.pathname, data: fiber.stateNode };
+    },
+    hook: (fiber, wrapper) => {
+      const target =
+        placement === 'input' ? wrapper : wrapper.parentElement?.parentElement?.lastElementChild?.lastElementChild;
+      if (!(target instanceof HTMLElement)) return (): void => undefined;
+
+      const component = mountComponent(
+        target,
+        <EmoteButton wrapper={wrapper} controls={placement === 'below' ? target : undefined} />,
+      );
+      const restoreNative = placement === 'input' ? replaceNativeEmoteButton(fiber) : null;
+      return (): void => {
+        component.unmount();
+        restoreNative?.();
+      };
+    },
+  });
 }

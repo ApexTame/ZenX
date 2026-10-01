@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getBadgeLookupKeys } from '~/common/chat/badgePresentation';
 import { getUserCardRoles, setUserCardRole } from '~/lib/Kick/getUser';
 import type { KickChatSender } from '~/types/chat';
@@ -21,12 +21,16 @@ export function useUserCardRoles(channelSlug: string, sender: KickChatSender, en
   const [roles, setRoles] = useState<UserCardRoles>(() => getInitialRoles(sender));
   const [busyRole, setBusyRole] = useState<UserCardRole | null>(null);
   const [error, setError] = useState('');
+  const lifetime = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
+    lifetime.current = controller;
     void getUserCardRoles(channelSlug, sender, controller.signal)
-      .then(setRoles)
+      .then((nextRoles) => {
+        if (!controller.signal.aborted) setRoles(nextRoles);
+      })
       .catch(() => {
         if (!controller.signal.aborted) setError('Could not load channel roles.');
       });
@@ -34,14 +38,21 @@ export function useUserCardRoles(channelSlug: string, sender: KickChatSender, en
   }, [channelSlug, enabled, sender]);
 
   const toggleRole = (role: UserCardRole): void => {
-    if (busyRole) return;
+    const controller = lifetime.current;
+    if (busyRole || !controller || controller.signal.aborted) return;
     const enabledRole = !roles[role];
     setBusyRole(role);
     setError('');
     void setUserCardRole(channelSlug, sender, role, enabledRole)
-      .then(() => setRoles((current) => ({ ...current, [role]: enabledRole })))
-      .catch(() => setError(`Could not ${enabledRole ? 'add' : 'remove'} the ${role} role.`))
-      .finally(() => setBusyRole(null));
+      .then(() => {
+        if (!controller.signal.aborted) setRoles((current) => ({ ...current, [role]: enabledRole }));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setError(`Could not ${enabledRole ? 'add' : 'remove'} the ${role} role.`);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setBusyRole(null);
+      });
   };
 
   return { roles, busyRole, error, toggleRole };

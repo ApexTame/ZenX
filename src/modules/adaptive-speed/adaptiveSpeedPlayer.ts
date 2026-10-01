@@ -1,10 +1,5 @@
 import { asRecord } from '~/common/objects';
-
-interface ReactFiber {
-  child: ReactFiber | null;
-  sibling: ReactFiber | null;
-  memoizedProps: unknown;
-}
+import { getNativePlayer } from '~/composables/usePlayerHost';
 
 interface AdaptiveSpeedPlayer {
   getBufferDuration: () => number;
@@ -24,38 +19,9 @@ export interface AdaptiveSpeedMedia {
 
 const playerLookupInterval = 5_000;
 
-function getReactFiber(element: Element): ReactFiber | null {
-  const fiberKey = Object.keys(element).find(
-    (key) => key.startsWith('__reactFiber$') || key.startsWith('__reactInternalInstance$'),
-  );
-  return fiberKey ? (Reflect.get(element, fiberKey) as ReactFiber) : null;
-}
-
 function isAdaptiveSpeedPlayer(value: unknown): value is AdaptiveSpeedPlayer {
   const player = asRecord(value);
   return typeof player?.getBufferDuration === 'function' && typeof player.getLiveLatency === 'function';
-}
-
-function findAdaptiveSpeedPlayer(video: HTMLVideoElement): AdaptiveSpeedPlayer | null {
-  const playerRoot = video.closest('#injected-channel-player') ?? video;
-  const firstFiber = getReactFiber(playerRoot);
-  if (!firstFiber) return null;
-
-  const fibers: ReactFiber[] = [firstFiber];
-  const visited = new Set<ReactFiber>();
-
-  while (fibers.length) {
-    const fiber = fibers.shift();
-    if (!fiber || visited.has(fiber)) continue;
-    visited.add(fiber);
-
-    const player = asRecord(fiber.memoizedProps)?.videoPlayer;
-    if (isAdaptiveSpeedPlayer(player)) return player;
-    if (fiber.child) fibers.push(fiber.child);
-    if (fiber.sibling) fibers.push(fiber.sibling);
-  }
-
-  return null;
 }
 
 function readPlayerNumber(read: (() => number) | undefined): number | null {
@@ -82,42 +48,27 @@ function readBufferedSeconds(video: HTMLVideoElement): number {
   return 0;
 }
 
-function readSeekableLatency(video: HTMLVideoElement): number | null {
-  if (!Number.isFinite(video.currentTime) || !video.seekable.length) return null;
-  try {
-    const liveEdge = video.seekable.end(video.seekable.length - 1);
-    const latency = liveEdge - video.currentTime;
-    return Number.isFinite(latency) && latency >= 0 ? latency : null;
-  } catch {
-    return null;
-  }
-}
-
 function readBufferSeconds(video: HTMLVideoElement, player: AdaptiveSpeedPlayer | null): number {
   return readPlayerNumber(player?.getBufferDuration.bind(player)) ?? readBufferedSeconds(video);
 }
 
-function readLiveLatencySeconds(video: HTMLVideoElement, player: AdaptiveSpeedPlayer | null): number | null {
-  return readPlayerNumber(player?.getLiveLatency.bind(player)) ?? readSeekableLatency(video);
-}
-
 export function createAdaptiveSpeedMedia(video: HTMLVideoElement): AdaptiveSpeedMedia {
-  let player = findAdaptiveSpeedPlayer(video);
-  let nextPlayerLookupAt = Date.now() + playerLookupInterval;
+  let player = getNativePlayer(video, isAdaptiveSpeedPlayer);
+  let nextPlayerLookupAt = performance.now() + playerLookupInterval;
   const preservesPitch = video.preservesPitch;
   video.preservesPitch = true;
 
   return {
     video,
     readSample: (now): AdaptiveSpeedSample => {
-      if (!player && now >= nextPlayerLookupAt) {
-        player = findAdaptiveSpeedPlayer(video);
+      if (now >= nextPlayerLookupAt) {
+        player = getNativePlayer(video, isAdaptiveSpeedPlayer);
         nextPlayerLookupAt = now + playerLookupInterval;
       }
 
       return {
         bufferSeconds: readBufferSeconds(video, player),
-        liveLatencySeconds: readLiveLatencySeconds(video, player),
+        liveLatencySeconds: readPlayerNumber(player?.getLiveLatency.bind(player)),
       };
     },
     release: (): void => {

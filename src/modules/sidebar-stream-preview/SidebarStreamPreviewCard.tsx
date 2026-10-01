@@ -1,25 +1,13 @@
 import { getSidebarPlayerUrl } from '~/modules/sidebar-stream-preview/sidebarStreamPreview';
-import type { SidebarPreviewPosition } from '~/modules/sidebar-stream-preview/sidebarStreamPreview';
+import { useSidebarStreamPreview } from '~/modules/sidebar-stream-preview/useSidebarStreamPreview';
+import type { SidebarPreviewSnapshot } from '~/modules/sidebar-stream-preview/useSidebarStreamPreview';
 
-interface SidebarStreamPreviewCardProps {
-  audioEnabled: boolean;
-  avatarUrl: string;
-  channelName: string;
-  position: SidebarPreviewPosition;
-  slug: string;
-  streamTitle: string | null;
-  viewerCount: string;
-}
-
-export function SidebarStreamPreviewCard({
-  audioEnabled,
-  avatarUrl,
-  channelName,
-  position,
-  slug,
-  streamTitle,
-  viewerCount,
-}: SidebarStreamPreviewCardProps): React.JSX.Element {
+function SidebarStreamPreviewCard({ preview }: { preview: SidebarPreviewSnapshot }): React.JSX.Element {
+  const { channel, position, audioEnabled } = preview;
+  const { slug, profilePicture: avatarUrl, username: channelName, title: streamTitle } = channel;
+  const viewerCount = channel.showViewCount
+    ? Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(channel.viewerCount)
+    : '';
   return (
     <div className="zenx-sidebar-stream-preview" style={{ left: position.left, top: position.top }} aria-hidden="true">
       <div className="zenx-sidebar-stream-preview-media">
@@ -47,4 +35,9 @@ export function SidebarStreamPreviewCard({
       </div>
     </div>
   );
+}
+
+export function SidebarStreamPreview(): React.JSX.Element | null {
+  const preview = useSidebarStreamPreview();
+  return preview ? <SidebarStreamPreviewCard preview={preview} /> : null;
 }

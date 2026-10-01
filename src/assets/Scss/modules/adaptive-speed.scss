@@ -1,38 +1,34 @@
-#zenx-adaptive-speed-root {
-  display: contents;
+.zenx-adaptive-speed-button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  color: #fff;
+  background: transparent;
+  border: 0;
+  border-radius: var(--ZenX-border-radius);
+  cursor: pointer;
+  transition: color 120ms ease;
 
-  .zenx-adaptive-speed-button {
-    width: 44px;
-    height: 44px;
-    display: grid;
-    flex: none;
-    place-items: center;
-    padding: 0;
-    color: #fff;
-    background: transparent;
-    border: 0;
-    border-radius: var(--ZenX-border-radius);
-    cursor: pointer;
-    transition: color 120ms ease;
+  &:hover,
+  &:focus-visible {
+    color: var(--ZenX-player-control-icon);
+    outline: 0;
+  }
 
-    &:hover,
-    &:focus-visible {
-      color: var(--ZenX-player-control-icon);
-      outline: 0;
+  &[aria-expanded='true'] {
+    color: var(--zenx-kick-accent-color);
+
+    svg path:first-child {
+      fill: currentcolor;
     }
+  }
 
-    &[aria-expanded='true'] {
-      color: var(--zenx-kick-accent-color);
-
-      svg path:first-child {
-        fill: currentcolor;
-      }
-    }
-
-    svg {
-      width: 20px;
-      height: 20px;
-    }
+  svg {
+    width: 20px;
+    height: 20px;
   }
 }
 

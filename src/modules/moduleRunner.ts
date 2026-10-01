@@ -44,12 +44,12 @@ export function startModules(modules: Record<string, ModuleDefinition>): ModuleC
     if (!module.effect) continue;
     startedCount += 1;
 
-    const apply = (value: StoredSettingValue): void => {
+    const apply = (value: StoredSettingValue | undefined): void => {
       if (stopped) return;
       stopModule(id);
 
       try {
-        const cleanup = applyModuleEffect(module, value);
+        const cleanup = applyModuleEffect(module, getInitialValue(module, value));
         if (cleanup) cleanups.set(id, cleanup);
       } catch (error: unknown) {
         log.warn(`Module effect failed: ${id}`, error);

@@ -9,7 +9,7 @@ import {
 import type { ModuleEditorProps } from '~/modules/moduleDefinition';
 
 export function HighlightMessagesEditor({ onClose }: ModuleEditorProps): React.JSX.Element {
-  const { value, updateValue, finishEditing } = useAutosaveEditor({
+  const { value, ready, error, updateValue, finishEditing } = useAutosaveEditor({
     defaultValue: DefaultHighlightMessageSettings,
     load: getHighlightMessageSettings,
     save: saveHighlightMessageSettings,
@@ -32,7 +32,7 @@ export function HighlightMessagesEditor({ onClose }: ModuleEditorProps): React.J
           </div>
         </div>
 
-        <div className="zenx-highlight-message-roles">
+        <div className="zenx-highlight-message-roles" inert={!ready}>
           {HighlightMessageRoles.map((role) => (
             <div className={`zenx-highlight-message-role${settings[role.id] ? ' active' : ''}`} key={role.id}>
               <div>
@@ -48,6 +48,9 @@ export function HighlightMessagesEditor({ onClose }: ModuleEditorProps): React.J
             </div>
           ))}
         </div>
+
+        {!ready && !error && <span>Loading your settings…</span>}
+        {error && <span>{error}</span>}
 
         <div className="zenx-highlight-message-actions zenx-editor-actions">
           <button className="zenx-settings-editor-button zenx-highlight-message-done" onClick={finishEditing}>

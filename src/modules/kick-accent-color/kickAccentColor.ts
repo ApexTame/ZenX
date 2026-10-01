@@ -74,7 +74,7 @@ function isStyleElement(element: Element): element is StyleElement {
 function shouldSkipElement(element: Element): boolean {
   return (
     element.matches(subscriptionButtonSelector) ||
-    element.closest('zenx-container, #zenx-settings-root, [class*="zenx-"]') !== null
+    element.closest('zenx-container, zenx-root, [class*="zenx-"]') !== null
   );
 }
 

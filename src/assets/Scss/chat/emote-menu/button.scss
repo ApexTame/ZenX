@@ -1,36 +1,28 @@
-.zenx-native-emote-button {
-  display: none !important;
-}
-
-.zenx-emote-menu-button-root {
-  display: inline-flex;
+.zenx-emote-menu-button {
+  display: grid;
   flex: none;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ZenX-border-radius);
+  background: transparent;
+  color: var(--ZenX-text-color-normal);
+  cursor: pointer;
+  transition: background-color 120ms ease;
 
-  .zenx-emote-menu-button {
-    display: grid;
-    width: 36px;
-    height: 36px;
-    place-items: center;
-    padding: 0;
-    border: 0;
-    border-radius: var(--ZenX-border-radius);
-    background: transparent;
-    color: var(--ZenX-text-color-normal);
-    cursor: pointer;
-    transition: background-color 120ms ease;
+  &:hover,
+  &[aria-expanded='true'] {
+    background: var(--ZenX-background-highlight);
+  }
 
-    &:hover,
-    &[aria-expanded='true'] {
-      background: var(--ZenX-background-highlight);
-    }
+  svg {
+    width: 18.4px;
+    height: 18.4px;
 
-    svg {
-      width: 18.4px;
-      height: 18.4px;
-
-      path {
-        fill: currentColor;
-      }
+    path {
+      fill: currentColor;
     }
   }
 }

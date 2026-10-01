@@ -1,3 +1,5 @@
+import PeopleGroupIcon from '~/assets/Icons/Kick/PeopleGroupIcon';
+
 interface ViewerCountProps {
   count: number;
 }
@@ -5,11 +7,7 @@ interface ViewerCountProps {
 export function ViewerCount({ count }: ViewerCountProps): React.JSX.Element {
   return (
     <div className="zenx-viewer-count">
-      <svg width="32" height="32" viewBox="0 0 32 32" fill="currentColor" className="size-4">
-        <path d="M4 19V28H7V22H16V28H28V19H4Z" />
-        <path d="M10.75 17.5C14.4775 17.5 17.5 14.4775 17.5 10.75C17.5 7.0225 14.4775 4 10.75 4C7.0225 4 4 7.0225 4 10.75C4 14.4775 7.0225 17.5 10.75 17.5ZM10.75 7C12.82 7 14.5 8.68 14.5 10.75C14.5 12.82 12.82 14.5 10.75 14.5C8.68 14.5 7 12.82 7 10.75C7 8.68 8.68 7 10.75 7Z" />
-        <path d="M23.5 17.5C25.9853 17.5 28 15.4853 28 13C28 10.5147 25.9853 8.5 23.5 8.5C21.0147 8.5 19 10.5147 19 13C19 15.4853 21.0147 17.5 23.5 17.5Z" />
-      </svg>
+      <PeopleGroupIcon aria-hidden="true" />
       <span className="zenx-viewer-count-number">{Intl.NumberFormat().format(count)}</span>
       <span>watching</span>
     </div>

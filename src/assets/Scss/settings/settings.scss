@@ -8,9 +8,11 @@
 @use 'changelog';
 @use 'profile';
 @use 'editor';
+@use 'warning';
 @use '../modules/keyword-moderation';
 @use '../modules/highlight-users';
 @use '../modules/highlight-messages';
+@use '../modules/blocked-content';
 @use '../modules/vod-resume';
 @use '../modules/vod-bookmarks';
 @use '../modules/latency';
@@ -18,6 +20,7 @@
 @use '../modules/sidebar-stream-preview';
 @use '../modules/sidebar-following-search';
 @use '../modules/show-hidden-viewer-count';
+@use '../modules/stream-card-uptime';
 @use '../modules/vod-chat-resize';
 @use '../modules/vod-downloader';
 @use 'inputs/controls';

@@ -1,98 +1,62 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { KickChatSender, MentionClickHandler } from '~/types/chat';
-import type { ChatFeedItem } from '~/types/events';
-import type { UserCardMessage, UserCardRequest } from '~/types/user';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { MentionClickHandler } from '~/types/chat';
+import type { UserCardRequest } from '~/types/user';
+import type { ChatTimeline } from '~/common/chat/chatTimeline';
 import { getChannelUser } from '~/lib/Kick/getUser';
+import { getChatHostInput } from '~/common/chat/chatHost';
 import { useNativeUserCommand } from '~/composables/chat/useNativeUserCommand';
 
 interface ChatUserCardOptions {
   channelSlug: string;
-  items: ChatFeedItem[];
-  firstLiveMessageId: string | null;
-  chatters: Map<string, KickChatSender>;
+  timeline: ChatTimeline;
+  host: HTMLElement;
   canModerate: boolean;
 }
 
-interface ChatUserCard {
-  userCard: UserCardRequest | null;
-  setUserCard: (request: UserCardRequest | null) => void;
-  userMessages: UserCardMessage[];
-  openUserCard: MentionClickHandler;
-}
-
-export function useChatUserCard({
-  channelSlug,
-  items,
-  firstLiveMessageId,
-  chatters,
-  canModerate,
-}: ChatUserCardOptions): ChatUserCard {
+export function useChatUserCard({ channelSlug, timeline, host, canModerate }: ChatUserCardOptions) {
   const [userCard, updateUserCard] = useState<UserCardRequest | null>(null);
-  const pendingLookup = useRef<AbortController | null>(null);
+  const pending = useRef<AbortController | null>(null);
   const setUserCard = useCallback((request: UserCardRequest | null): void => {
-    pendingLookup.current?.abort();
-    pendingLookup.current = null;
+    pending.current?.abort();
+    pending.current = null;
     updateUserCard(request);
   }, []);
-
+  const closeUserCard = useCallback((): void => setUserCard(null), [setUserCard]);
   useEffect(
-    () => (): void => {
-      pendingLookup.current?.abort();
-      pendingLookup.current = null;
+    () => () => {
+      pending.current?.abort();
     },
     [channelSlug],
   );
-
-  const userMessages = useMemo<UserCardMessage[]>(() => {
-    if (!userCard) return [];
-    let sessionStarted = false;
-    return items.flatMap((item) => {
-      if (item.kind !== 'message') return [];
-      if (item.message.id === firstLiveMessageId) sessionStarted = true;
-      if (item.message.sender.id !== userCard.sender.id) return [];
-      return [
-        {
-          id: item.message.id,
-          content: item.message.content,
-          createdAt: item.message.createdAt,
-          moderationState: item.message.moderationState,
-          moderationActive: item.message.moderationActive,
-          session: sessionStarted,
-        },
-      ];
-    });
-  }, [firstLiveMessageId, items, userCard]);
   const openUserCard = useCallback<MentionClickHandler>(
     (username, x, y): void => {
-      pendingLookup.current?.abort();
-      pendingLookup.current = null;
-      const normalizedUsername = username.toLocaleLowerCase();
-      const input = document.querySelector<HTMLElement>('#chat-input-wrapper');
-      const bounds = input?.getBoundingClientRect();
+      pending.current?.abort();
+      pending.current = null;
+      const bounds =
+        Number.isFinite(x) && Number.isFinite(y) ? undefined : (getChatHostInput(host) ?? host).getBoundingClientRect();
       const position = {
         x: Number.isFinite(x) ? x : (bounds?.right ?? window.innerWidth - 12),
         y: Number.isFinite(y) ? y : (bounds?.top ?? window.innerHeight - 80),
       };
-      const loadedSender = chatters.get(normalizedUsername);
-      if (loadedSender) {
-        setUserCard({ sender: loadedSender, ...position });
+      const sender = timeline.getParticipant(username);
+      if (sender) {
+        setUserCard({ sender, ...position });
         return;
       }
-
       const controller = new AbortController();
-      pendingLookup.current = controller;
+      pending.current = controller;
       void getChannelUser(channelSlug, username, controller.signal)
         .then((sender) => {
           if (!controller.signal.aborted) setUserCard({ sender, ...position });
         })
         .catch(() => undefined);
     },
-    [channelSlug, chatters, setUserCard],
+    [channelSlug, host, setUserCard, timeline],
   );
   const openNativeUserCard = useCallback(
     (username: string): void => openUserCard(username, Number.NaN, Number.NaN),
     [openUserCard],
   );
-  useNativeUserCommand(canModerate, openNativeUserCard);
-  return { userCard, setUserCard, userMessages, openUserCard };
+  useNativeUserCommand(canModerate, host, openNativeUserCard);
+  return { userCard, setUserCard, openUserCard, closeUserCard };
 }

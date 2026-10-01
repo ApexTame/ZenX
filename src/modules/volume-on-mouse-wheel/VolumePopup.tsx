@@ -1,9 +1,7 @@
-interface VolumePopupProps {
-  percentage: number;
-  visible: boolean;
-}
+import { useWheelVolume } from '~/modules/volume-on-mouse-wheel/useWheelVolume';
 
-export function VolumePopup({ percentage, visible }: VolumePopupProps): React.JSX.Element {
+export function VolumePopup({ player, video }: { player: HTMLElement; video: HTMLVideoElement }): React.JSX.Element {
+  const { percentage, visible } = useWheelVolume(player, video);
   return (
     <div className={`zenx-volume-popup${visible ? ' visible' : ''}`}>
       <span className="zenx-volume-popup-value">{percentage}%</span>

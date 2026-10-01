@@ -1,4 +1,4 @@
-import { mountModuleControl } from '~/modules/mountModuleControl';
+import { mountControl } from '~/modules/mountComponent';
 import { log } from '~/lib/logger';
 import { captureFrame, copyScreenshot, saveScreenshot } from '~/modules/screenshot-button/screenshotCapture';
 import ScreenshotControl from '~/modules/screenshot-button/ScreenshotControl';
@@ -23,19 +23,10 @@ async function takeScreenshot(mode: ScreenshotMode, pageDocument: Document): Pro
 }
 
 export function mountScreenshotButton(mode: ScreenshotMode, pageDocument: Document = document): () => void {
-  return mountModuleControl(pageDocument, {
-    id: 'zenx-screenshot-button-root',
-    getAnchor: (): HTMLElement | null => {
-      if (!findVideo(pageDocument)) return null;
-      const pictureButton = pageDocument.querySelector<HTMLElement>('[data-testid="video-player-pip"]');
-      if (!pictureButton?.parentElement) return null;
-      return (
-        [
-          pageDocument.getElementById('zenx-adaptive-speed-root'),
-          pageDocument.getElementById('zenx-audio-compressor-root'),
-        ].find((button) => button?.parentElement === pictureButton.parentElement) ?? pictureButton
-      );
-    },
-    render: () => <ScreenshotControl mode={mode} onScreenshot={() => void takeScreenshot(mode, pageDocument)} />,
+  return mountControl(pageDocument, {
+    id: 'screenshot',
+    target: 'player',
+    order: 20,
+    content: <ScreenshotControl mode={mode} onScreenshot={() => void takeScreenshot(mode, pageDocument)} />,
   });
 }

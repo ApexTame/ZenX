@@ -2,19 +2,15 @@ import BanIcon from '~/assets/Icons/ActionIcons/BanIcon';
 import GlobeIcon from '~/assets/Icons/ChatIcons/GlobeIcon';
 import ResetIcon from '~/assets/Icons/ActionIcons/ResetIcon';
 import LoadingIcon from '~/assets/Icons/ControlIcons/LoadingIcon';
-import { useState } from 'react';
-import { banUser, banUserInAllModeratedChannels, timeoutUser, unbanUser } from '~/lib/Kick/moderation';
-import { clearModeratedUser, getModeratedChannels, hideModeratedUser } from '~/db/moderation';
 import type { KickChatSender } from '~/types/chat';
 import { Tooltip } from '~/app/settings/components/Tooltip';
 
+import { useUserCardModeration } from '~/composables/useUserCardModeration';
 interface UserCardModerationProps {
   channelSlug: string;
   sender: KickChatSender;
   initiallyBanned: boolean;
 }
-
-type ModerationAction = 'ban' | 'cross-ban' | 'unban' | number;
 
 const timeoutOptions: Array<{ label: string; minutes: number }> = [
   { label: '1m', minutes: 1 },
@@ -33,51 +29,7 @@ export function UserCardModeration({
   sender,
   initiallyBanned,
 }: UserCardModerationProps): React.JSX.Element {
-  const [banOverride, setBanOverride] = useState<boolean | null>(null);
-  const [previouslyBanned, setPreviouslyBanned] = useState(initiallyBanned);
-  const [busyAction, setBusyAction] = useState<ModerationAction | null>(null);
-  const [error, setError] = useState('');
-  const banned = banOverride ?? initiallyBanned;
-  const busy = busyAction !== null;
-
-  if (previouslyBanned !== initiallyBanned) {
-    setPreviouslyBanned(initiallyBanned);
-    setBanOverride(null);
-  }
-
-  const moderate = async (action: ModerationAction): Promise<void> => {
-    setBusyAction(action);
-    setError('');
-    try {
-      if (action === 'ban') {
-        await banUser(channelSlug, sender.id, sender.username);
-        await hideModeratedUser(channelSlug, sender.username);
-        setBanOverride(true);
-      } else if (action === 'cross-ban') {
-        const channels = await getModeratedChannels();
-        const results = await banUserInAllModeratedChannels(channels, channelSlug, sender.id, sender.username);
-        const failures = results.filter((result) => !result.success).length;
-        if (failures > 0) setError(`Could not ban ${sender.username} in ${failures} moderated channels.`);
-        if (results.some((result) => result.channelSlug === channelSlug && result.success)) {
-          await hideModeratedUser(channelSlug, sender.username);
-          setBanOverride(true);
-        }
-      } else if (action === 'unban') {
-        await unbanUser(channelSlug, sender.id, sender.username);
-        await clearModeratedUser(channelSlug, sender.username);
-        setBanOverride(false);
-      } else {
-        await timeoutUser(channelSlug, sender.id, sender.username, action);
-        await hideModeratedUser(channelSlug, sender.username);
-        setBanOverride(true);
-      }
-    } catch {
-      setError(`Could not ${typeof action === 'number' ? 'timeout' : action.replace('-', ' ')} ${sender.username}.`);
-    } finally {
-      setBusyAction(null);
-    }
-  };
-
+  const { banned, busy, busyAction, error, moderate } = useUserCardModeration(channelSlug, sender, initiallyBanned);
   return (
     <div className="zenx-user-card-moderation">
       <div>

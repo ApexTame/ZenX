@@ -1,238 +1,101 @@
 import { createElement } from 'react';
-import { createRoot } from 'react-dom/client';
 import { getKickRoute } from '~/common/kickRoute';
 import { asRecord } from '~/common/objects';
+import { watchReactComponents, findFiberParent, getReactHost } from '~/composables/UseReactHook';
+import { getChannelViewerCount } from '~/lib/Kick/getChannel';
+import { mountComponent } from '~/modules/mountComponent';
 import { ViewerCount } from '~/modules/show-hidden-viewer-count/ViewerCount';
 
-const refreshInterval = 30_000;
-
-interface SidebarCountPatch {
-  children: Node[];
-  title: string | null;
-}
-
-export function readViewerCount(value: unknown): number | null {
-  const livestream = asRecord(asRecord(value)?.livestream);
-  const count = livestream?.viewer_count;
-  return typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : null;
-}
-
-export function formatSidebarViewerCount(count: number): string {
-  return Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(count);
-}
-
-export function formatThumbnailViewerCount(count: number): string {
-  return `${formatSidebarViewerCount(count)} watching`;
-}
-
-async function getViewerCount(channelSlug: string, signal: AbortSignal): Promise<number | null> {
-  const response = await fetch(`https://kick.com/api/v1/channels/${encodeURIComponent(channelSlug)}`, {
-    credentials: 'include',
-    signal,
-  });
-  if (!response.ok) return null;
-  return readViewerCount(await response.json());
-}
-
 export function showHiddenViewerCount(): () => void {
-  const container = document.createElement('div');
-  const root = createRoot(container);
-  let activeChannel = '';
-  let currentCount: number | null = null;
-  let renderedCount: number | null = null;
-  let controller: AbortController | null = null;
-  let animationFrame = 0;
-  const viewerCountRequests = new Map<string, AbortController>();
-  const viewerCounts = new Map<string, number>();
-  const sidebarPatches = new Map<HTMLElement, SidebarCountPatch>();
-  const thumbnailCounts = new Set<HTMLElement>();
-
-  const removeCount = (): void => {
-    container.remove();
-  };
-
-  const mountCount = (): void => {
-    const shareButton = document.querySelector<HTMLButtonElement>('button[aria-label="Share via"]');
-    const host = shareButton?.parentElement;
-    const nativeCount = host?.querySelector<HTMLElement>('[data-testid="viewer-count"]');
-    if (!host || !shareButton || nativeCount || currentCount === null) {
-      removeCount();
-      return;
-    }
-
-    if (container.parentElement !== host) host.insertBefore(container, shareButton);
-    if (renderedCount !== currentCount) {
-      renderedCount = currentCount;
-      root.render(createElement(ViewerCount, { count: currentCount }));
-    }
-  };
-
-  const refreshCount = (channelSlug: string): void => {
-    controller?.abort();
-    controller = new AbortController();
-    const signal = controller.signal;
-
-    void getViewerCount(channelSlug, signal)
-      .then((count) => {
-        if (signal.aborted || activeChannel !== channelSlug) return;
-        currentCount = count;
-        mountCount();
-      })
-      .catch(() => {
-        if (signal.aborted || activeChannel !== channelSlug) return;
-        currentCount = null;
-        removeCount();
-      });
-  };
-
-  const restoreSidebarCount = (element: HTMLElement): void => {
-    const patch = sidebarPatches.get(element);
-    if (!patch) return;
-    element.replaceChildren(...patch.children);
-    if (patch.title === null) element.removeAttribute('title');
-    else element.title = patch.title;
-    sidebarPatches.delete(element);
-  };
-
-  const patchSidebarCount = (element: HTMLElement, count: number): void => {
-    if (!sidebarPatches.has(element)) {
-      sidebarPatches.set(element, {
-        children: [...element.childNodes].map((node) => node.cloneNode(true)),
-        title: element.getAttribute('title'),
-      });
-    }
-    const text = formatSidebarViewerCount(count);
-    if (element.textContent !== text) element.textContent = text;
-    element.title = String(count);
-  };
-
-  const refreshViewerCount = (channelSlug: string): void => {
-    if (viewerCountRequests.has(channelSlug)) return;
-    const request = new AbortController();
-    viewerCountRequests.set(channelSlug, request);
-
-    void getViewerCount(channelSlug, request.signal)
-      .then((count) => {
-        if (request.signal.aborted || count === null) return;
-        viewerCounts.set(channelSlug, count);
-        schedule();
-      })
-      .catch(() => undefined)
-      .finally(() => viewerCountRequests.delete(channelSlug));
-  };
-
-  const synchronizeSidebar = (): void => {
-    for (const element of [...sidebarPatches.keys()]) {
-      if (!element.isConnected) sidebarPatches.delete(element);
-    }
-
-    const rows = document.querySelectorAll<HTMLAnchorElement>('#sidebar-wrapper a[href]');
-    for (const row of rows) {
-      const statusDot = row.querySelector<HTMLElement>('.bg-kick-voltGreen-150, .bg-green-500');
-      const countElement = statusDot?.nextElementSibling;
-      if (!(countElement instanceof HTMLElement)) continue;
-      if (!sidebarPatches.has(countElement) && countElement.textContent.trim().toLocaleUpperCase() !== 'LIVE') continue;
-
-      const channelSlug = row.pathname.split('/').filter(Boolean)[0] ?? '';
-      if (!channelSlug) continue;
-      const count = viewerCounts.get(channelSlug);
-      if (count === undefined) refreshViewerCount(channelSlug);
-      else patchSidebarCount(countElement, count);
-    }
-  };
-
-  const synchronizeThumbnails = (): void => {
-    for (const element of thumbnailCounts) {
-      if (!element.isConnected) thumbnailCounts.delete(element);
-    }
-
-    const thumbnails = document.querySelectorAll<HTMLAnchorElement>('a[data-testid="media-card-thumbnail"][href]');
-    for (const thumbnail of thumbnails) {
-      const injectedCount = thumbnail.querySelector<HTMLElement>(':scope > .zenx-thumbnail-viewer-count');
-      const children = [...thumbnail.children];
-      const isLive = children.some((element) => element.textContent?.trim().toLocaleUpperCase() === 'LIVE');
-      const hasNativeCount = children.some(
-        (element) => element !== injectedCount && element.textContent?.trim().toLocaleLowerCase().endsWith('watching'),
-      );
-
-      if (!isLive || hasNativeCount) {
-        injectedCount?.remove();
-        if (injectedCount) thumbnailCounts.delete(injectedCount);
-        continue;
+  const stopLabels = watchReactComponents<
+    Record<string, unknown>,
+    { label: HTMLElement; count: number; thumbnail: boolean }
+  >({
+    identify: (fiber) => {
+      if (
+        fiber.type !== 'span' ||
+        fiber.memoizedProps?.children !== 'LIVE' ||
+        !(fiber.stateNode instanceof HTMLElement)
+      )
+        return null;
+      for (let parent = fiber.return; parent; parent = parent.return) {
+        const props = asRecord(parent.memoizedProps);
+        if (props?.showViewCount === false && typeof props.count === 'number') {
+          return { key: String(props.count), data: { label: fiber.stateNode, count: props.count, thumbnail: false } };
+        }
+        const stream = asRecord(props?.livestream);
+        if (stream && typeof stream.viewerCount === 'number') {
+          return {
+            key: `${stream.id}:${stream.viewerCount}`,
+            data: { label: fiber.stateNode, count: stream.viewerCount, thumbnail: true },
+          };
+        }
       }
-
-      const channelSlug = thumbnail.pathname.split('/').filter(Boolean)[0] ?? '';
-      if (!channelSlug) continue;
-      const count = viewerCounts.get(channelSlug);
-      if (count === undefined) {
-        refreshViewerCount(channelSlug);
-        continue;
+      return null;
+    },
+    hook: (_fiber, { label, count, thumbnail }) => {
+      const text = label.firstChild;
+      if (!(text instanceof Text)) return (): void => undefined;
+      const original = text.data;
+      const formatted = Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(count);
+      // Keep Kick's text node and badge intact so its next React update still owns them.
+      text.data = formatted;
+      if (thumbnail) label.classList.add('zenx-thumbnail-viewer-count');
+      return (): void => {
+        if (text.data === formatted) text.data = original;
+        if (thumbnail) label.classList.remove('zenx-thumbnail-viewer-count');
+      };
+    },
+  });
+  const stopChannel = watchReactComponents<Record<string, unknown>, { slug: string; count: number | null }>({
+    identify: (fiber) => {
+      const route = getKickRoute(window.location.pathname);
+      const props = fiber.memoizedProps;
+      if (
+        route.kind !== 'channel' ||
+        typeof fiber.type !== 'function' ||
+        props?.slug !== route.channelSlug ||
+        typeof props.livestreamId !== 'number'
+      )
+        return null;
+      for (let hook = fiber.memoizedState; hook; hook = hook.next) {
+        const data = asRecord(asRecord(hook.memoizedState)?.data);
+        if (typeof data?.showViewCount !== 'boolean') continue;
+        if (data.showViewCount) return null;
+        const count = typeof data.viewerCount === 'number' ? data.viewerCount : null;
+        return { key: `${props.livestreamId}:${count}`, data: { slug: route.channelSlug, count } };
       }
-
-      const element = injectedCount ?? document.createElement('div');
-      if (!injectedCount) {
-        element.className = 'zenx-thumbnail-viewer-count';
-        thumbnail.append(element);
-        thumbnailCounts.add(element);
-      }
-      const text = formatThumbnailViewerCount(count);
-      if (element.textContent !== text) element.textContent = text;
-      element.title = Intl.NumberFormat().format(count);
-    }
-  };
-
-  const synchronize = (): void => {
-    animationFrame = 0;
-    synchronizeSidebar();
-    synchronizeThumbnails();
-    const route = getKickRoute(window.location.pathname, window.location.search);
-    const channelSlug = route.kind === 'channel' ? route.channelSlug : '';
-
-    if (!channelSlug) {
-      activeChannel = '';
-      currentCount = null;
-      controller?.abort();
-      removeCount();
-      return;
-    }
-
-    if (channelSlug !== activeChannel) {
-      activeChannel = channelSlug;
-      currentCount = null;
-      removeCount();
-      refreshCount(channelSlug);
-      return;
-    }
-
-    mountCount();
-  };
-
-  const schedule = (): void => {
-    if (!animationFrame) animationFrame = window.requestAnimationFrame(synchronize);
-  };
-
-  synchronize();
-  const observer = new MutationObserver(schedule);
-  observer.observe(document.documentElement, { childList: true, subtree: true });
-  const interval = window.setInterval(() => {
-    viewerCounts.clear();
-    synchronizeSidebar();
-    synchronizeThumbnails();
-    if (activeChannel) refreshCount(activeChannel);
-  }, refreshInterval);
-
+      return null;
+    },
+    hook: (fiber, { slug, count }) => {
+      const host = findFiberParent(fiber.return, (parent) => typeof parent.type === 'string', 100)?.stateNode;
+      if (!(host instanceof HTMLElement)) return (): void => undefined;
+      const anchor = fiber.sibling ? getReactHost(fiber.sibling) : null;
+      const component = mountComponent(host, count === null ? null : createElement(ViewerCount, { count }), anchor);
+      if (count !== null) return component.unmount;
+      let request: AbortController | null = null;
+      const refresh = (): void => {
+        request?.abort();
+        const controller = new AbortController();
+        request = controller;
+        void getChannelViewerCount(slug, controller.signal)
+          .then((value) => {
+            if (!controller.signal.aborted)
+              component.render(value === null ? null : createElement(ViewerCount, { count: value }));
+          })
+          .catch(() => undefined);
+      };
+      refresh();
+      const timer = window.setInterval(refresh, 30_000);
+      return (): void => {
+        request?.abort();
+        window.clearInterval(timer);
+        component.unmount();
+      };
+    },
+  });
   return (): void => {
-    observer.disconnect();
-    window.clearInterval(interval);
-    if (animationFrame) window.cancelAnimationFrame(animationFrame);
-    controller?.abort();
-    viewerCountRequests.forEach((request) => request.abort());
-    viewerCountRequests.clear();
-    viewerCounts.clear();
-    [...sidebarPatches.keys()].forEach(restoreSidebarCount);
-    thumbnailCounts.forEach((element) => element.remove());
-    thumbnailCounts.clear();
-    root.unmount();
-    removeCount();
+    stopLabels();
+    stopChannel();
   };
 }

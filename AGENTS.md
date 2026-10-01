@@ -36,6 +36,11 @@ ZenX is a chrome extension for kick. where rebuilds the chat experience with a c
 - Do not add test files or a test runner. Use static checks and verify changed behavior in the browser when available; report any unverified behavior.
 - When a request includes many features or fixes, implement and verify them one at a time, run checks and get approval before moving to the next item.
 
+# Codebase Organization
+
+- Follow the existing codebase structure, naming conventions, and coding style.
+- For Kick page integration, use the existing Kick React hook helpers to find and mount against React-owned hosts. Do not add DOM polling or selector-based mounts when a React host is available. Use the matched host for its own geometry and interactions, especially when a page has multiple chats.
+
 ## Dead Code Removal
 
 Proactively remove unused code during every change. Remove code your change makes unused, clean up adjacent dead code, delete rather than comment out, check for orphaned files. Ask: "After my change, is there any code that nothing calls, imports, or references?" If yes, delete it.
@@ -44,6 +49,17 @@ Proactively remove unused code during every change. Remove code your change make
 
 - Always dispose of timers, listeners, and observers in cleanup methods
 - Use `dispose()` or cleanup functions in React `useEffect` hooks
+
+### Restricted Elements
+
+- `<header>`
+- `<section>`
+- `<article>`
+- `<nav>`
+- `<aside>`
+- `<footer>`
+- `<strong>`
+- `<figure>` / `<figcaption>` etc.
 
 # Codebase Organization
 
@@ -71,6 +87,36 @@ ZenX/
 └── tsconfig*.json        # TypeScript configuration
 ```
 
+## Commit Message Guidelines
+
+Use the following format:
+
+<type>: <brief description>
+
+Why:
+<detailed explanation of the problem and motivation>
+
+What changed:
+<detailed explanation of the implementation>
+
+Why this is better:
+<in-depth explanation of the benefits, improvements, trade-offs, and why this approach was chosen over the previous one or reasonable alternatives>.
+
+Use short, conventional types:
+
+- feat: new feature
+- fix: bug fix
+- ref: refactor
+- docs: documentation
+- test: tests
+- chore: maintenance/tooling
+- perf: performance
+- style: formatting/style-only changes
+- build: build system/dependencies
+- ci: CI/CD changes
+
+Always choose the type that best describes the primary purpose of the commit.
+
 ## Skill Selection Workflow
 
 The installed skills are targeted guidance, not a bundle to run for every task. For each user prompt, first identify the requested outcome and affected code or design slice, then run only the skills whose trigger directly matches. If the user names a skill, use that skill. If the task spans several areas, use every matching skill. Do not run unrelated UI, SCSS, React, architecture, or performance skills just because they are installed. Read each selected skill's `SKILL.md` and any required reference before editing. Existing ZenX rules, local architecture, and explicit user requirements take precedence over generic examples in a skill.
@@ -87,6 +133,7 @@ Before starting task work, tell the user in a concise commentary message which s
 
 - `scss-best-practices`: use when the prompt or changed slice includes SCSS, CSS, design tokens, or styling. Keep ownership aligned with ZenX's existing SCSS structure, use `@use`/`@forward`, keep nesting shallow, avoid unnecessary specificity and declarations, and validate the changed styles.
 - `vercel-react-best-practices`: use when the prompt or changed slice includes React, TSX, hooks, rendering, data loading, bundles, or React performance. Apply only the relevant rule files; avoid waterfalls, unnecessary re-renders, accidental bundle growth, and premature memoization. Ignore Next.js-only guidance when it does not apply to this extension.
+- `vercel-composition-patterns`: use when the prompt involves React component composition, compound components, context providers, render props, flexible component APIs, or refactoring components with too many boolean props. Read only the relevant rule files, and skip React 19 guidance unless the project uses React 19 or newer.
 - `frontend-design`: use when the prompt asks for a new or reshaped interface. Establish a product-specific visual direction before coding, make typography and layout intentional, keep motion purposeful, and review responsive behavior, focus states, and reduced-motion behavior.
 - `anti-ui-slop`: use when the prompt asks for UI design, redesign, polish, critique, or a pre-ship review. Start from ZenX's existing UI, components, tokens, and interaction language; load at most one relevant playbook; render and inspect the result when the environment supports it; and fix observable visual or interaction breakage.
 - `performance`: use when the prompt or changed slice concerns loading, rendering, runtime responsiveness, network, storage, or bundle size. Establish evidence before optimizing, label static findings as hypotheses, and report comparable before/after conditions. Preserve existing project budgets and do not treat generic budgets as automatic pass/fail criteria.

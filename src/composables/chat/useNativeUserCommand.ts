@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { getChatHostInput } from '~/common/chat/chatHost';
 import { setEditorText } from '~/common/chat/chatEditor';
 
 export function parseNativeUserCommand(value: string): string | null {
@@ -6,13 +7,13 @@ export function parseNativeUserCommand(value: string): string | null {
   return text.match(/^\/user\s+@?([^\s]+)\s*$/iu)?.[1] ?? null;
 }
 
-export function useNativeUserCommand(enabled: boolean, onOpen: (username: string) => void): void {
+export function useNativeUserCommand(enabled: boolean, host: HTMLElement, onOpen: (username: string) => void): void {
   useEffect(() => {
     if (!enabled) return;
 
     const intercept = (event: KeyboardEvent): void => {
       if (event.key !== 'Enter' || event.shiftKey || event.isComposing || !(event.target instanceof Node)) return;
-      const input = document.querySelector<HTMLElement>('#chat-input-wrapper [contenteditable]');
+      const input = getChatHostInput(host);
       if (!input?.contains(event.target)) return;
       const username = parseNativeUserCommand(input.textContent ?? '');
       if (!username) return;
@@ -20,11 +21,11 @@ export function useNativeUserCommand(enabled: boolean, onOpen: (username: string
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();
-      setEditorText('');
+      setEditorText('', input);
       onOpen(username);
     };
 
     window.addEventListener('keydown', intercept, true);
     return (): void => window.removeEventListener('keydown', intercept, true);
-  }, [enabled, onOpen]);
+  }, [enabled, host, onOpen]);
 }

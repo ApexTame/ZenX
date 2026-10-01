@@ -1,0 +1,243 @@
+/* eslint-disable react-refresh/only-export-components */
+import { Component, Fragment } from 'react';
+import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+import { log } from '~/lib/logger';
+import type { ReactFiber } from '~/composables/UseReactHook';
+import { watchReactComponents } from '~/composables/UseReactHook';
+
+export interface MountedComponent {
+  render: (node: ReactNode) => void;
+  unmount: () => void;
+}
+
+interface MountProps {
+  children: ReactNode;
+  target: Element | DocumentFragment | null;
+  before: Node | null;
+}
+
+class MountBoundary extends Component<MountProps, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: unknown): void {
+    log.warn('Could not render a ZenX component', error);
+  }
+
+  componentDidMount(): void {
+    const pageDocument = this.props.target?.ownerDocument;
+    if (pageDocument && this.props.before) documents.get(pageDocument)?.placements.add(this);
+    this.place();
+  }
+
+  componentWillUnmount(): void {
+    const pageDocument = this.props.target?.ownerDocument;
+    if (pageDocument) documents.get(pageDocument)?.placements.delete(this);
+  }
+
+  componentDidUpdate(previous: MountProps): void {
+    const previousDocument = previous.target?.ownerDocument;
+    if (previousDocument) documents.get(previousDocument)?.placements.delete(this);
+    const pageDocument = this.props.target?.ownerDocument;
+    if (pageDocument && this.props.before) documents.get(pageDocument)?.placements.add(this);
+    this.place();
+  }
+
+  place(): void {
+    const { target, before } = this.props;
+    if (!target || !before || before.parentNode !== target) return;
+    const fiber = Reflect.get(this, '_reactInternals') as ReactFiber | undefined;
+    if (!fiber) return;
+    const nodes = new Set<Node>();
+    const collect = (first: ReactFiber | null): void => {
+      for (let child = first; child; child = child.sibling) {
+        if (child.tag === 4) continue;
+        if (child.stateNode instanceof Node) {
+          if (child.stateNode.parentNode === target) nodes.add(child.stateNode);
+        } else collect(child.child);
+      }
+    };
+    collect(fiber.child);
+    if (fiber.alternate) collect(fiber.alternate.child);
+    if (nodes.has(before)) return;
+    let next = before;
+    for (const node of [...nodes].reverse()) {
+      if (node.nextSibling !== next) target.insertBefore(node, next);
+      next = node;
+    }
+  }
+
+  render(): ReactNode {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+const documents = new WeakMap<Document, ReturnType<typeof createMountOwner>>();
+
+function createMountOwner(pageDocument: Document) {
+  const host = pageDocument.createElement('zenx-root');
+  host.id = 'zenx-root';
+  const root = createRoot(host);
+  const entries = new Map<number, ReactNode>();
+  const placements = new Set<MountBoundary>();
+  const observer = new MutationObserver((records) => {
+    const targets = new Set(records.map((record) => record.target));
+    placements.forEach((mount) => {
+      if (mount.props.target && targets.has(mount.props.target)) mount.place();
+    });
+  });
+  observer.observe(pageDocument, { childList: true, subtree: true });
+  let nextId = 0;
+  let pending = false;
+
+  const schedule = (): void => {
+    if (pending) return;
+    pending = true;
+    queueMicrotask(() => {
+      pending = false;
+      if (!entries.size) {
+        observer.disconnect();
+        root.unmount();
+        host.remove();
+        documents.delete(pageDocument);
+        return;
+      }
+      if (!host.isConnected) (pageDocument.body ?? pageDocument.documentElement).append(host);
+      root.render([...entries.values()]);
+    });
+  };
+
+  return {
+    placements,
+    mount(target: Element | DocumentFragment | null, node: ReactNode, before: Node | null): MountedComponent {
+      const id = nextId++;
+      let mounted = true;
+      const render = (content: ReactNode): void => {
+        if (!mounted) return;
+        const element = (
+          <MountBoundary key={id} target={target} before={before}>
+            {content}
+          </MountBoundary>
+        );
+        entries.set(id, target ? createPortal(element, target, String(id)) : element);
+        schedule();
+      };
+      render(node);
+      return {
+        render,
+        unmount: (): void => {
+          if (!mounted) return;
+          mounted = false;
+          entries.delete(id);
+          schedule();
+        },
+      };
+    },
+  };
+}
+
+export function ComponentPortal({
+  target,
+  before = null,
+  children,
+}: {
+  target: Element;
+  before?: Node | null;
+  children: ReactNode;
+}): ReactNode {
+  return createPortal(
+    <MountBoundary target={target} before={before}>
+      {children}
+    </MountBoundary>,
+    target,
+  );
+}
+
+export function mountComponent(
+  target: Element | DocumentFragment | null,
+  node: ReactNode = null,
+  before: Node | null = null,
+): MountedComponent {
+  const pageDocument = target?.ownerDocument ?? document;
+  let owner = documents.get(pageDocument);
+  if (!owner) {
+    owner = createMountOwner(pageDocument);
+    documents.set(pageDocument, owner);
+  }
+  return owner.mount(target, node, before);
+}
+
+interface ControlOptions {
+  id: string;
+  target: 'player' | 'channel';
+  order: number;
+  visible?: () => boolean;
+  content: ReactNode | ((host: HTMLElement) => ReactNode);
+}
+
+const controls = new WeakMap<Document, Map<ControlOptions['target'], ReturnType<typeof createControlGroup>>>();
+
+function createControlGroup(pageDocument: Document, target: ControlOptions['target']) {
+  const entries = new Map<string, ControlOptions>();
+  const mounts = new Map<MountedComponent, HTMLElement>();
+  const render = (host: HTMLElement): ReactNode =>
+    [...entries.values()]
+      .filter((entry) => entry.visible?.() !== false)
+      .sort((left, right) => left.order - right.order)
+      .map((entry) => (
+        <Fragment key={entry.id}>{typeof entry.content === 'function' ? entry.content(host) : entry.content}</Fragment>
+      ));
+  const refresh = (): void => mounts.forEach((host, mount) => mount.render(render(host)));
+  const stop = watchReactComponents<Record<string, unknown>, HTMLElement>({
+    document: pageDocument,
+    identify: (fiber) => {
+      const testId = target === 'player' ? 'video-player-pip' : 'sub-button';
+      if (typeof fiber.type !== 'string' || fiber.memoizedProps?.['data-testid'] !== testId) return null;
+      return fiber.stateNode instanceof HTMLElement
+        ? { key: pageDocument.location.pathname, data: fiber.stateNode }
+        : null;
+    },
+    hook: (_fiber, anchor) => {
+      if (!anchor.parentElement) return (): void => undefined;
+      const mount = mountComponent(anchor.parentElement, render(anchor), anchor);
+      mounts.set(mount, anchor);
+      return (): void => {
+        mounts.delete(mount);
+        mount.unmount();
+      };
+    },
+  });
+
+  return {
+    add(options: ControlOptions): () => void {
+      entries.set(options.id, options);
+      refresh();
+      return (): void => {
+        entries.delete(options.id);
+        refresh();
+        if (entries.size) return;
+        stop();
+        controls.get(pageDocument)?.delete(target);
+      };
+    },
+  };
+}
+
+export function mountControl(pageDocument: Document, options: ControlOptions): () => void {
+  let groups = controls.get(pageDocument);
+  if (!groups) {
+    groups = new Map();
+    controls.set(pageDocument, groups);
+  }
+  let group = groups.get(options.target);
+  if (!group) {
+    group = createControlGroup(pageDocument, options.target);
+    groups.set(options.target, group);
+  }
+  return group.add(options);
+}

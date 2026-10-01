@@ -2,7 +2,7 @@ zenx-container {
   display: flex;
   min-height: 0;
 
-  .zenx-chat-root {
+  .zenx-chat-surface {
     display: contents;
   }
 
@@ -194,4 +194,12 @@ zenx-container {
       transform: rotate(360deg);
     }
   }
+}
+
+:where(zenx-container) :where(button, a) {
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    opacity 140ms ease;
 }

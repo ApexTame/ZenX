@@ -23,6 +23,11 @@ zenx-container {
     padding: 5px 10px;
     overflow: visible;
     background: transparent;
+    transition: background-color 140ms ease;
+
+    &:focus-visible {
+      outline: 0;
+    }
 
     .zenx-native-messages & {
       padding: var(--chatroom-message-spacing, 4px) 8px;
@@ -84,6 +89,10 @@ zenx-container {
         background: color-mix(in srgb, var(--zenx-highlight-color) 24%, transparent);
       }
     }
+  }
+
+  .zenx-chat-message-container:is(.user-highlight, .keyword-match) {
+    margin-bottom: 2px;
   }
 
   .zenx-chat-message-container.keyword-match {

@@ -1,6 +1,6 @@
 import type { ChatModule } from '~/modules/moduleDefinition';
 import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
+import { mountComponent } from '~/modules/mountComponent';
 import '~/assets/Scss/chat/chat.scss';
 import { ChatApp } from '~/app/chat/ChatApp';
 import { hookKickChat } from '~/common/chat/kickChatHook';
@@ -12,8 +12,9 @@ import { applyRootAppearance } from '~/store/rootAppearance';
 export function mountChat(chatModules: ChatModule[]): () => void {
   let mountedContainer: HTMLElement | null = null;
   let mountedRoute = '';
+  let renderedContainer: HTMLElement | null = null;
   let chatHost: HTMLElement | null = null;
-  let chatRoot: ReturnType<typeof createRoot> | null = null;
+  let chatRoot: ReturnType<typeof mountComponent> | null = null;
 
   const clearMount = (): void => {
     chatRoot?.unmount();
@@ -22,6 +23,7 @@ export function mountChat(chatModules: ChatModule[]): () => void {
     chatHost = null;
     mountedContainer = null;
     mountedRoute = '';
+    renderedContainer = null;
   };
 
   const renderChat = (container: HTMLElement): void => {
@@ -34,20 +36,27 @@ export function mountChat(chatModules: ChatModule[]): () => void {
     const routeKey = getKickRouteKey(route);
     if (!chatRoot) {
       chatHost = document.createElement('div');
-      chatHost.className = 'zenx-chat-root';
-      chatRoot = createRoot(chatHost);
+      chatHost.className = 'zenx-chat-surface';
+      chatRoot = mountComponent(chatHost);
     }
     if (container !== mountedContainer && chatHost) {
       container.append(chatHost);
       mountedContainer = container;
     }
-    if (!chatRoot || routeKey === mountedRoute) return;
+    if (!chatRoot || (routeKey === mountedRoute && container === renderedContainer)) return;
 
     applyRootAppearance();
     mountedRoute = routeKey;
+    renderedContainer = container;
     chatRoot.render(
       <StrictMode>
-        <ChatApp route={route} chatModules={chatModules} chatActions={chatHook.actions} />
+        <ChatApp
+          key={routeKey}
+          route={route}
+          chatModules={chatModules}
+          chatActions={chatHook.actions}
+          host={container}
+        />
       </StrictMode>,
     );
     log.info(`Custom chat mounted (${route.kind}) (site/kick)`);

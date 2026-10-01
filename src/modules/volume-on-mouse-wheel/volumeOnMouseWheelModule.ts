@@ -1,6 +1,8 @@
 import { Categorys } from '~/app/settings/settings';
 import { DefineModule } from '~/modules/moduleDefinition';
-import { setVolumeStep, startVolumeOnMouseWheel } from '~/modules/volume-on-mouse-wheel/volumeOnMouseWheel';
+import { startVolumeOnMouseWheel } from '~/modules/volume-on-mouse-wheel/volumeOnMouseWheel';
+
+import { setVolumeStep } from '~/modules/volume-on-mouse-wheel/useWheelVolume';
 
 export const Modules = {
   'volume-on-mouse-wheel': DefineModule('TOGGLE', {

@@ -1,6 +1,7 @@
 import type { PointerEventHandler } from 'react';
 import { useMemo } from 'react';
-import type { KickChatSender, KickChatBadge, KickChatBadgeImage } from '~/types/chat';
+import { useUserCardContext } from '~/app/chat/user-card/UserCardContext';
+import type { KickChatSender } from '~/types/chat';
 
 import type { UserCardProfile } from '~/types/user';
 import { Badges } from '~/app/chat/badges/Badges';
@@ -13,40 +14,19 @@ import { useSevenTvUsernameStyle } from '~/composables/useSeventvCosmetics';
 import { openGiftSubscriptionDialog } from '~/common/chat/userCardModel';
 
 interface UserCardHeaderProps {
-  sender: KickChatSender;
-  profileImageUrl: string | null;
-  profileLoading: boolean;
-  profileBadges: KickChatBadge[];
-  profileBadgesV2: KickChatBadgeImage[];
-  isLive: boolean;
   profile: UserCardProfile;
-  channelSlug: string;
-  channelId: number | null;
-  chatroomId: number | null;
-  currentUserId: number | null;
-  subscriptionEnabled: boolean;
-  canManageRoles: boolean;
-  onClose: () => void;
+  profileLoading: boolean;
   onDragStart: PointerEventHandler<HTMLElement>;
 }
 
-export function UserCardHeader({
-  sender,
-  profileImageUrl,
-  profileLoading,
-  profileBadges,
-  profileBadgesV2,
-  isLive,
-  profile,
-  channelSlug,
-  channelId,
-  chatroomId,
-  currentUserId,
-  subscriptionEnabled,
-  canManageRoles,
-  onClose,
-  onDragStart,
-}: UserCardHeaderProps): React.JSX.Element {
+export function UserCardHeader({ profile, profileLoading, onDragStart }: UserCardHeaderProps): React.JSX.Element {
+  const { request, channelSlug, channelId, chatroomId, currentUserId, subscriptionEnabled, canManageRoles, onClose } =
+    useUserCardContext();
+  const sender = request.sender;
+  const profileImageUrl = profile.profileImageUrl?.startsWith('//')
+    ? `https:${profile.profileImageUrl}`
+    : profile.profileImageUrl;
+  const isLive = profile.isLive;
   const usernameStyle = useSevenTvUsernameStyle(sender);
   const roleState = useUserCardRoles(channelSlug, sender, true);
   const canGift =
@@ -61,6 +41,8 @@ export function UserCardHeader({
     openGiftSubscriptionDialog(channelSlug, channelId, chatroomId, sender, onClose);
   };
   const senderWithRoles = useMemo<KickChatSender>(() => {
+    const profileBadges = profile.badges ?? [];
+    const profileBadgesV2 = profile.badgesV2 ?? [];
     const roleNames = new Set(['moderator', 'vip', 'og']);
     const sourceBadges = profileBadges.length ? profileBadges : sender.identity.badges;
     const sourceBadgesV2 = profileBadgesV2.length ? profileBadgesV2 : (sender.identity.badges_v2 ?? []);
@@ -72,7 +54,7 @@ export function UserCardHeader({
     if (roleState.roles.vip) badges.push({ type: 'vip', text: 'VIP' });
     if (roleState.roles.og) badges.push({ type: 'og', text: 'OG' });
     return { ...sender, identity: { ...sender.identity, badges, badges_v2: badgesV2 } };
-  }, [profileBadges, profileBadgesV2, roleState.roles, sender]);
+  }, [profile.badges, profile.badgesV2, roleState.roles, sender]);
 
   return (
     <div className="zenx-user-card-identity" onPointerDown={onDragStart}>

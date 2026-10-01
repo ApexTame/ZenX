@@ -11,6 +11,7 @@ zenx-container {
     box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
     opacity: 0;
     pointer-events: none;
+    transition: opacity 140ms ease;
     z-index: 2;
   }
 
@@ -30,9 +31,13 @@ zenx-container {
     background: transparent;
     color: var(--ZenX-text-color-muted);
     cursor: pointer;
+    transform: none;
+    translate: none;
+    scale: none;
     transition:
-      color 180ms ease,
-      background-color 180ms ease;
+      color 140ms ease,
+      background-color 140ms ease,
+      opacity 140ms ease;
 
     svg {
       width: 14px;
@@ -43,6 +48,9 @@ zenx-container {
     &:focus-visible {
       background: var(--ZenX-background-shade-2);
       color: var(--ZenX-text-color-normal);
+      transform: none;
+      translate: none;
+      scale: none;
     }
 
     &:disabled {

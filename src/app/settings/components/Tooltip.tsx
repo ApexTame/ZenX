@@ -69,15 +69,19 @@ export function Tooltip({
       if (tooltipRef.current) updatePosition(tooltipRef.current);
     };
     const hide = (): void => setAnchor(null);
+    const hideOnClick = (event: MouseEvent): void => {
+      if (event.target instanceof Node && anchor.contains(event.target)) return;
+      hide();
+    };
     const frame = requestAnimationFrame(update);
     window.addEventListener('resize', update);
     document.addEventListener('scroll', hide, true);
-    document.addEventListener('click', hide, true);
+    document.addEventListener('click', hideOnClick, true);
     return (): void => {
       cancelAnimationFrame(frame);
       window.removeEventListener('resize', update);
       document.removeEventListener('scroll', hide, true);
-      document.removeEventListener('click', hide, true);
+      document.removeEventListener('click', hideOnClick, true);
     };
   }, [anchor, updatePosition]);
 

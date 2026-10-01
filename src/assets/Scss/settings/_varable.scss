@@ -60,7 +60,7 @@
   }
 }
 
-#zenx-settings-root {
+#zenx-root {
   position: fixed;
   inset: 0;
   z-index: 99999;
@@ -94,6 +94,20 @@
       translate: none;
       scale: none;
     }
+  }
+}
+
+:where(#zenx-root) :where(button, input, select, textarea) {
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    opacity 140ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #zenx-root :where(button, input, select, textarea, .zenx-settings-option) {
+    transition-duration: 0s !important;
   }
 }
 

@@ -2,7 +2,7 @@ import '~/assets/Scss/modules/kick-accent-color.scss';
 
 export default function KickAccentLogo(): React.JSX.Element {
   return (
-    <svg width="78" height="26" viewBox="0 0 72 24" aria-label="Kick Logo">
+    <svg className="zenx-kick-accent-logo" width="78" height="26" viewBox="0 0 72 24" aria-label="Kick Logo">
       <path
         fill="currentColor"
         fillRule="evenodd"

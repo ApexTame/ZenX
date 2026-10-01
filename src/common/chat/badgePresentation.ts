@@ -6,6 +6,7 @@ const badgeAliases: Record<string, string> = {
   globalmoderator: 'moderator',
   giftedsubscriber: 'subgifter',
   giftedsubscriptions: 'subgifter',
+  kickstaff: 'staff',
   partner: 'verified',
   subscriptiongifter: 'subgifter',
 };

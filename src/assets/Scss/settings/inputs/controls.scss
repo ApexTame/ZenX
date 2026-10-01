@@ -29,6 +29,7 @@
     align-items: center;
     gap: 20px;
     padding: 10px 12px;
+    transition: background-color 140ms ease;
 
     &:hover,
     &:focus-within {

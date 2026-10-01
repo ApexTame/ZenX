@@ -1,7 +1,6 @@
+import { findReactHost } from '~/composables/UseReactHook';
 import { getChatInput, readEditorText, setEditorText } from '~/common/chat/chatEditor';
 import type { EditorState, KickEditor } from '~/types/editor';
-
-const sendButtonSelector = '#chat-input-wrapper #send-message-button, #send-message-button';
 
 interface QuickSendDraft {
   text: string;
@@ -60,8 +59,9 @@ export function mountQuickSendMessage(): () => void {
     const draft = captureDraft();
     if (!draft?.text) return;
 
-    const button = document.querySelector<HTMLButtonElement>(sendButtonSelector);
-    if (!button || button.disabled || button.getAttribute('aria-disabled') === 'true') return;
+    const button = findReactHost((props) => props.id === 'send-message-button');
+    if (!(button instanceof HTMLButtonElement) || button.disabled || button.getAttribute('aria-disabled') === 'true')
+      return;
 
     event.preventDefault();
     event.stopPropagation();

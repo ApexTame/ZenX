@@ -1,12 +1,11 @@
 import { createElement, StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
+import { mountComponent } from '~/modules/mountComponent';
 import SettingsApp from '~/app/settings/App';
 import '~/assets/Scss/settings/settings.scss';
 import type { ChatModule, ModuleDefinition, ModuleFile } from '~/modules/moduleDefinition';
 import { startModules } from '~/modules/moduleRunner';
 import { mountChat } from '~/app/chat/main';
 import { mountSettingsButton } from '~/modules/settingsButton/SettingsButton';
-import { mountEmoteButton } from '~/modules/emote-button/emoteButton';
 import { interceptKickAuthorization } from '~/lib/Kick/request';
 import { loadModuleSettings } from '~/db/moduleSettings';
 import { configureUpdateNotices } from '~/store/updateNotices';
@@ -38,39 +37,6 @@ for (const [path, moduleFile] of Object.entries(moduleFiles)) {
 configureUpdateNotices(import.meta.env.VITE_ZENX_VERSION, Object.keys(Modules));
 log.info(`Loaded ${Object.keys(Modules).length} modules (site/kick)`);
 
-function mountSettings(): () => void {
-  let mountedRoot: ReturnType<typeof createRoot> | null = null;
-  let mountedElement: HTMLElement | null = null;
-
-  const mount = (): void => {
-    if (!document.body) return;
-
-    const existingRoot = document.getElementById('zenx-settings-root');
-    if (existingRoot && document.body.contains(existingRoot)) return;
-
-    mountedRoot?.unmount();
-    existingRoot?.remove();
-    mountedElement?.remove();
-
-    const settingsRoot = document.createElement('div');
-    settingsRoot.id = 'zenx-settings-root';
-    document.body.append(settingsRoot);
-    mountedElement = settingsRoot;
-    mountedRoot = createRoot(settingsRoot);
-    mountedRoot.render(createElement(StrictMode, null, createElement(SettingsApp, { modules: Modules })));
-  };
-
-  mount();
-  const observer = new MutationObserver(mount);
-  observer.observe(document.documentElement, { childList: true, subtree: true });
-
-  return (): void => {
-    observer.disconnect();
-    mountedRoot?.unmount();
-    mountedElement?.remove();
-  };
-}
-
 function waitForDocumentBody(): Promise<void> {
   if (document.body) return Promise.resolve();
   return new Promise((resolve): void => {
@@ -78,9 +44,8 @@ function waitForDocumentBody(): Promise<void> {
   });
 }
 
-mountSettings();
-
 void Promise.all([loadModuleSettings(), waitForDocumentBody()]).then((): void => {
+  mountComponent(null, createElement(StrictMode, null, createElement(SettingsApp, { modules: Modules })));
   startModules(Modules);
   log.info(`ZenX initialized in ${Math.round(performance.now() - bootstrapStartedAt)}ms (site/kick)`);
 });
@@ -88,4 +53,3 @@ void Promise.all([loadModuleSettings(), waitForDocumentBody()]).then((): void =>
 interceptKickAuthorization();
 mountSettingsButton();
 mountChat(chatModules);
-mountEmoteButton();

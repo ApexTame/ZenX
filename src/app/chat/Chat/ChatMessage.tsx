@@ -1,40 +1,22 @@
-import type { ModerationController } from '~/composables/useModeration';
+import { memo } from 'react';
 import type { CSSProperties } from 'react';
-import type { ChatMessage as ChatMessageValue, KickChatSender, MentionClickHandler } from '~/types/chat';
-import type { EmoteMap } from '~/types/emotes';
-import type { HighlightMessageSettings, HighlightUsersSettings } from '~/types/highlight';
-import type { UserCardRequest } from '~/types/user';
+import type { ChatMessage as ChatMessageValue } from '~/types/chat';
 import { ActionBar } from '~/app/chat/ActionBar/ActionBar';
-import { Badges } from '~/app/chat/badges/Badges';
+import { ChatMessageHeader } from '~/app/chat/Chat/ChatMessageHeader';
+import { ChatReply } from '~/app/chat/Chat/ChatReply';
 import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
+import { useChatContext } from '~/app/chat/ChatContext';
 import { getVisibleModerationState } from '~/common/chat/moderation';
-import { formatChatTimestamp } from '~/store/timestamps';
 import { useChatFeature } from '~/composables/useChatFeature';
-import { useTimestampSettings } from '~/composables/useTimestampSettings';
-import { useSevenTvUsernameStyle } from '~/composables/useSeventvCosmetics';
 import { DragToModerate } from '~/modules/drag-to-moderate/DragToModerate';
 import { getMessageHighlight } from '~/modules/highlight-users/highlightUsers';
 import { getRoleMessageHighlight } from '~/modules/highlight-messages/highlightMessages';
 import { InlineAutoMod } from '~/modules/inline-auto-mod/InlineAutoMod';
 import { InlineModeration } from '~/modules/inline-moderation/InlineModeration';
-import type { KickChatActions } from '~/common/chat/kickChatHook';
-import { Tooltip } from '~/app/settings/components/Tooltip';
 
 interface ChatMessageProps {
   message: ChatMessageValue;
-  moderation: ModerationController;
-  emotes: EmoteMap;
-  replayStartedAt?: number;
-  highlightSettings: HighlightUsersSettings | null;
-  highlightMessageSettings: HighlightMessageSettings;
-  currentUsername: string | null;
-  zenxAccentColor: string;
   showModerationState: boolean;
-  onUserClick: (request: UserCardRequest) => void;
-  chatters: Map<string, KickChatSender>;
-  onMentionClick: MentionClickHandler;
-  chatActions: KickChatActions;
-  isVod: boolean;
 }
 
 interface HighlightStyle extends CSSProperties {
@@ -48,25 +30,14 @@ function getModerationLabel(state: ChatMessageValue['moderationState']): string 
   return null;
 }
 
-export function ChatMessage({
+export const ChatMessage = memo(function ChatMessage({
   message,
-  moderation,
-  emotes,
-  replayStartedAt,
-  highlightSettings,
-  highlightMessageSettings,
-  currentUsername,
-  zenxAccentColor,
   showModerationState,
-  onUserClick,
-  chatters,
-  onMentionClick,
-  chatActions,
-  isVod,
 }: ChatMessageProps): React.JSX.Element {
-  const usernameStyle = useSevenTvUsernameStyle(message.sender);
+  const { moderation, settings, chatActions, isVod } = useChatContext();
   const inlineAutoModEnabled = useChatFeature('inlineAutoMod');
   const clipPreviewsEnabled = useChatFeature('clipPreviews');
+  const dragToModerateEnabled = useChatFeature('dragToModerate');
   const showAutoModeration = Boolean(message.autoModeration) && (moderation.access.canModerate || inlineAutoModEnabled);
   const moderationState = getVisibleModerationState(
     message.moderationState,
@@ -74,9 +45,10 @@ export function ChatMessage({
     showModerationState,
   );
   const moderationLabel = getModerationLabel(moderationState);
+  const currentUsername = settings.currentUser?.username ?? null;
   const highlight =
-    getMessageHighlight(message, highlightSettings, currentUsername, zenxAccentColor) ??
-    getRoleMessageHighlight(message, highlightMessageSettings, currentUsername);
+    getMessageHighlight(message, settings.highlights, currentUsername, settings.accentColor) ??
+    getRoleMessageHighlight(message, settings.messageHighlights, currentUsername);
   const messageClassName = [
     'zenx-user-message',
     highlight ? 'user-highlight' : '',
@@ -94,86 +66,20 @@ export function ChatMessage({
   const containerStyle: HighlightStyle | undefined = highlight
     ? { '--zenx-highlight-color': highlight.color }
     : undefined;
-  const dragToModerateEnabled = useChatFeature('dragToModerate');
-  const timestamps = useTimestampSettings();
   const canDragToModerate = dragToModerateEnabled && moderation.canModerate(message);
-  const replyPreview = message.reply && (
-    <>
-      Replying to <span className="zenx-chat-reply-username">{message.reply.username}</span>:{' '}
-      <MessageTokens
-        content={message.reply.content}
-        emotes={emotes}
-        chatters={chatters}
-        onMentionClick={onMentionClick}
-      />
-    </>
-  );
-  const canOpenThread = !isVod || Boolean(message.reply?.threadId && message.reply.messageId);
-  const replyTooltip =
-    message.reply && !canOpenThread ? (
-      <span className="zenx-chat-reply-tooltip">
-        <span className="zenx-chat-reply-tooltip-username">{message.reply.username}</span>:{' '}
-        <MessageTokens
-          content={message.reply.content}
-          emotes={emotes}
-          chatters={chatters}
-          onMentionClick={onMentionClick}
-        />
-      </span>
-    ) : (
-      'View thread'
-    );
-
   const messageContent = (
     <div className="zenx-chat-message-background" tabIndex={0}>
       {message.keywordMatch && <span className="zenx-chat-keyword-label">Phrase Matched</span>}
       {!message.keywordMatch && highlight && <span className="zenx-chat-highlight-label">{highlight.label}</span>}
       <span className={messageClassName}>
-        {message.reply && (
-          <Tooltip content={replyTooltip} variant="chat">
-            {!canOpenThread ? (
-              <span className="zenx-chat-message-reply" tabIndex={0}>
-                {replyPreview}
-              </span>
-            ) : (
-              <button className="zenx-chat-message-reply" onClick={() => chatActions.openThread(message)}>
-                {replyPreview}
-              </button>
-            )}
-          </Tooltip>
-        )}
+        <ChatReply message={message} />
         <InlineModeration message={message} moderation={moderation} />
-        {timestamps.enabled && (
-          <span className="zenx-chat-message-timestamp">
-            {formatChatTimestamp(message.createdAt, timestamps.format, replayStartedAt)}
-          </span>
-        )}
-        <span className="zenx-chat-user">
-          <Badges sender={message.sender} />
-          <button
-            className="zenx-chat-user-username"
-            style={usernameStyle}
-            onPointerDown={(event) => {
-              if (event.button !== 0) return;
-              event.stopPropagation();
-              onUserClick({ sender: message.sender, x: event.clientX, y: event.clientY });
-            }}
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter' && event.key !== ' ') return;
-              const bounds = event.currentTarget.getBoundingClientRect();
-              onUserClick({ sender: message.sender, x: bounds.left, y: bounds.bottom });
-            }}
-          >
-            {message.sender.username}
-          </button>
-          <span className="zenx-chat-message-separator">:</span>
-        </span>
+        <ChatMessageHeader message={message} />
         <span className="zenx-chat-message-body">
           <MessageTokens
+            interactiveMentions
             content={message.content}
-            emotes={emotes}
-            chatters={chatters}
-            onMentionClick={onMentionClick}
+            emotes={settings.emotes}
             showClipPreviews={clipPreviewsEnabled}
           />
         </span>
@@ -211,4 +117,4 @@ export function ChatMessage({
       )}
     </div>
   );
-}
+});

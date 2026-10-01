@@ -1,5 +1,5 @@
 import { tokenizeChatMessage } from '~/common/chat/tokenizeChatMessage';
-import type { KickChatSender, MentionClickHandler } from '~/types/chat';
+import { MentionToken } from '~/app/chat/Chat/tokens/MentionToken';
 import type { EmoteMap } from '~/types/emotes';
 import { EmoteToken } from '~/app/chat/Chat/tokens/EmoteToken';
 import { LinkToken } from '~/app/chat/Chat/tokens/LinkToken';
@@ -7,17 +7,15 @@ import { LinkToken } from '~/app/chat/Chat/tokens/LinkToken';
 interface MessageTokensProps {
   content: string;
   emotes: EmoteMap;
-  chatters?: Map<string, KickChatSender>;
-  onMentionClick?: MentionClickHandler;
   showClipPreviews?: boolean;
+  interactiveMentions?: boolean;
 }
 
 export function MessageTokens({
   content,
   emotes,
-  chatters,
-  onMentionClick,
   showClipPreviews = false,
+  interactiveMentions = false,
 }: MessageTokensProps): React.JSX.Element {
   const tokens = tokenizeChatMessage(content, emotes);
 
@@ -51,36 +49,10 @@ export function MessageTokens({
         }
 
         if (token.kind === 'mention') {
-          const mentionedUser = chatters?.get(token.username.toLocaleLowerCase());
-          const username = mentionedUser?.username ?? token.username;
-          const style = mentionedUser?.identity.color ? { color: mentionedUser.identity.color } : undefined;
-
-          if (onMentionClick) {
-            return (
-              <button
-                key={`mention-${index}`}
-                className="zenx-chat-message-mention clickable"
-                style={style}
-                aria-label={`Open ${username} user card`}
-                title={`@${username}`}
-                onPointerDown={(event) => {
-                  if (event.button !== 0) return;
-                  event.stopPropagation();
-                  onMentionClick(username, event.clientX, event.clientY);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key !== 'Enter' && event.key !== ' ') return;
-                  const bounds = event.currentTarget.getBoundingClientRect();
-                  onMentionClick(username, bounds.left, bounds.bottom);
-                }}
-              >
-                {token.content}
-              </button>
-            );
-          }
-
-          return (
-            <span key={`mention-${index}`} className="zenx-chat-message-mention" style={style} title={`@${username}`}>
+          return interactiveMentions ? (
+            <MentionToken key={`mention-${index}`} username={token.username} content={token.content} />
+          ) : (
+            <span key={`mention-${index}`} className="zenx-chat-message-mention" title={`@${token.username}`}>
               {token.content}
             </span>
           );

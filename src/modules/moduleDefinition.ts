@@ -1,6 +1,4 @@
 import type { ComponentType } from 'react';
-import type { ChatFeedItem } from '~/types/events';
-import type { ModerationController } from '~/composables/useModeration';
 
 export type ModuleCleanup = () => void;
 
@@ -26,6 +24,16 @@ interface SliderOptions {
   unit?: string;
 }
 
+export type ModulePermissionRequest = 'ad-blocker';
+
+export interface ModuleEnableWarning {
+  title: string;
+  description: string;
+  note?: string;
+  confirmLabel?: string;
+  permissionRequest: ModulePermissionRequest;
+}
+
 interface ModuleConfig<Value extends ModuleValue> {
   category: ModuleCategory;
   label: string;
@@ -37,6 +45,7 @@ interface ModuleConfig<Value extends ModuleValue> {
 
 interface ToggleModule extends ModuleConfig<boolean> {
   control: 'TOGGLE';
+  enableWarning?: ModuleEnableWarning;
   effect?: (value: boolean) => ModuleCleanup | void;
 }
 
@@ -96,21 +105,13 @@ export type ValueModuleDefinition = ToggleModule | SliderModule | ColorModule | 
 
 export type ModuleDefinition = ValueModuleDefinition | EditorModule;
 
-export interface ChatModuleProps {
-  items: ChatFeedItem[];
-  rollingItems: ChatFeedItem[];
-  moderation: ModerationController;
-  currentUsername: string | null;
-  firstLiveMessageId: string | null;
-}
-
 export interface ChatModule {
   id: string;
-  Component: ComponentType<ChatModuleProps>;
+  Component: ComponentType;
 }
 
 export interface ModuleFile {
-  Chat?: ComponentType<ChatModuleProps>;
+  Chat?: ComponentType;
   ModuleId?: string;
   Module?: ModuleDefinition;
   Modules?: Record<string, ModuleDefinition>;

@@ -14,6 +14,7 @@ zenx-container {
     border: 1px solid var(--ZenX-border-subtle);
     border-radius: var(--ZenX-border-radius-medium);
     box-shadow: 0 2px 8px rgb(0 0 0 / 24%);
+    transition: background-color 140ms ease;
 
     &:hover,
     &:focus-visible {

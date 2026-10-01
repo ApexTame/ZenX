@@ -127,6 +127,8 @@ export function mountQuickCopy(value: string): () => void {
 
   const handleMessageClick = (event: MouseEvent): void => {
     if (event.button !== 0 || !(event.target instanceof Element)) return;
+    const body = event.target.closest(messageBodySelector);
+    if (!body?.closest('.zenx-chat-message-container') || !getChatInput()?.isContentEditable) return;
 
     const clickedEmote = event.target.closest<HTMLImageElement>('img.zenx-chat-emote');
     if (clickedEmote) {

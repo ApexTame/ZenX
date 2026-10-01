@@ -6,6 +6,13 @@ export function isSettingValue(value: unknown): value is SettingValue {
   );
 }
 
+export function parseSettingValues(value: unknown): Record<string, SettingValue> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const entries = Object.entries(value);
+  if (entries.some(([id, setting]) => !id || id.startsWith('__') || !isSettingValue(setting))) return null;
+  return Object.fromEntries(entries) as Record<string, SettingValue>;
+}
+
 export const FavoriteEmotesSettingId = 'emote-menu-favorites';
 
 export function parseFavoriteEmotes(value: unknown): string[] {

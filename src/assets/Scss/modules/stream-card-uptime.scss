@@ -1,0 +1,15 @@
+.zenx-stream-card-uptime {
+  position: absolute;
+  z-index: 202;
+  top: 6px;
+  right: 6px;
+  pointer-events: none;
+  display: block;
+  padding: 4px 6px;
+  color: #fff;
+  background: color-mix(in oklab, var(--color-surface-bg-default) 80%, transparent);
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}

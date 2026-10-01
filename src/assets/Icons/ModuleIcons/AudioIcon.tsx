@@ -4,7 +4,11 @@
  */
 import type { IconProps } from '~/types/icons';
 
-export default function AudioIcon(props: IconProps): React.JSX.Element {
+interface AudioIconProps extends IconProps {
+  slashed?: boolean;
+}
+
+export default function AudioIcon({ slashed = false, ...props }: AudioIconProps): React.JSX.Element {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -22,6 +26,7 @@ export default function AudioIcon(props: IconProps): React.JSX.Element {
       <path d="M14 8v7" />
       <path d="M18 5v13" />
       <path d="M22 10v3" />
+      {slashed && <path d="M3 3 21 21" strokeWidth="2.5" />}
     </svg>
   );
 }

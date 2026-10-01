@@ -1,3 +1,28 @@
+# October 1, 2026
+
+- Added: A AdBlocker to block display ads and in-stream ads.
+- Added: Action Command accepts regex patterns as well as phrases to match varied spam.
+- Added: /help action explains bulk moderation commands with examples.
+- Added: Find and copy suggested Action patterns from repeated messages in recent chat, with matches to review.
+- Added: Blocked Users, Emotes & Phrases hides matching messages across channels.
+- Added: Action on Click can pause/play or mute/unmute when clicking the video.
+- Added: options to hide channel notification, follow, gift subscriptions, and subscribe buttons.
+- Added: ZenX chat now works on Kick event pages.
+- Added: Choose whether the ZenX emote button replaces Kick's button in the chat input or appears below it.
+- Added: Show uptime for Stream Preview Cards.
+- Added: Sent Message History lets you cycle through recent chat messages with arrow keys.
+- Added: Hold Left Click to temporarily Speed Up VOD.
+- Added: Space for Highlighted chat messages.
+- Added: Kick Staff badge in chat.
+- Added: Audio Compressor shows a slash on the icon when off.
+- Fixed: Quick Copy no longer works from user cards or when Kick's chat input is locked.
+- Fixed: ZenX settings are accessible from the creator dashboard navigation.
+- Fixed: Vod Chat History being empty for smaller streamers vods with low activity chat.
+- Fixed: Hidden viewer counts now appear in the native badge on stream preview cards.
+- Fixed: Settings imports now replace old preferences across open tabs, and editors finish saving before closing.
+- Improved: ZenX controls now respond smoothly to hover without shifting chat moderation buttons.
+- Improved: Adaptive Speed now targets 0.60 seconds of live delay with smooth speed changes and buffer protection.
+
 # September 23, 2026
 
 - Added: Color Picker accepts 8-digit hex colors and keeps transparency while adjusting the color.
