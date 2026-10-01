@@ -1,0 +1,52 @@
+.zenx-kicks-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--ZenX-text-color-normal);
+
+  .zenx-kicks-editor-choices {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .zenx-kicks-editor-choice-title {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .zenx-kicks-editor-choice {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 12px;
+    padding: 10px;
+    border: 1px solid var(--ZenX-border-subtle);
+    border-radius: var(--ZenX-border-radius);
+    background: var(--ZenX-background-elevated);
+
+    > div:first-child {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    span {
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    small {
+      color: var(--ZenX-text-color-muted);
+      font-size: 10px;
+      line-height: 1.3;
+    }
+  }
+}
+
+@media (max-width: 680px) {
+  .zenx-kicks-editor .zenx-kicks-editor-choices {
+    grid-template-columns: 1fr;
+  }
+}

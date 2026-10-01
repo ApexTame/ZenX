@@ -49,15 +49,11 @@ export function showHiddenViewerCount(): () => void {
   });
   const stopChannel = watchReactComponents<Record<string, unknown>, { slug: string; count: number | null }>({
     identify: (fiber) => {
-      const route = getKickRoute(window.location.pathname);
       const props = fiber.memoizedProps;
-      if (
-        route.kind !== 'channel' ||
-        typeof fiber.type !== 'function' ||
-        props?.slug !== route.channelSlug ||
-        typeof props.livestreamId !== 'number'
-      )
+      if (typeof fiber.type !== 'function' || typeof props?.slug !== 'string' || typeof props.livestreamId !== 'number')
         return null;
+      const route = getKickRoute(window.location.pathname);
+      if (route.kind !== 'channel' || props.slug !== route.channelSlug) return null;
       for (let hook = fiber.memoizedState; hook; hook = hook.next) {
         const data = asRecord(asRecord(hook.memoizedState)?.data);
         if (typeof data?.showViewCount !== 'boolean') continue;

@@ -22,6 +22,7 @@ interface TooltipProps {
   variant?: TooltipVariant;
   placement?: TooltipPlacement;
   alignment?: TooltipAlignment;
+  followPointerX?: boolean;
 }
 
 type TooltipStyle = CSSProperties & { '--zenx-tooltip-arrow': string };
@@ -32,17 +33,21 @@ export function Tooltip({
   variant = 'kick',
   placement = 'top',
   alignment = 'center',
+  followPointerX = false,
 }: TooltipProps): React.JSX.Element {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [pointerX, setPointerX] = useState<number | null>(null);
   const [position, setPosition] = useState<TooltipPosition>({ top: 0, left: 0, arrowOffset: 0 });
   const tooltipRef = useRef<HTMLDivElement | null>(null);
 
   const updatePosition = useCallback(
-    (tooltip: HTMLDivElement): void => {
+    (tooltip: HTMLDivElement, x: number | null = pointerX): void => {
       if (!anchor?.isConnected) return;
+      const bounds = anchor.getBoundingClientRect();
+      const reference = followPointerX && x !== null ? new DOMRect(x, bounds.top, 0, bounds.height) : bounds;
       setPosition(
         getTooltipPosition(
-          anchor.getBoundingClientRect(),
+          reference,
           tooltip.getBoundingClientRect(),
           placement,
           window.innerWidth,
@@ -51,7 +56,7 @@ export function Tooltip({
         ),
       );
     },
-    [alignment, anchor, placement],
+    [alignment, anchor, followPointerX, placement, pointerX],
   );
 
   const setTooltip = useCallback(
@@ -65,8 +70,13 @@ export function Tooltip({
   useEffect(() => {
     if (!anchor) return;
 
+    let x = pointerX;
     const update = (): void => {
-      if (tooltipRef.current) updatePosition(tooltipRef.current);
+      if (tooltipRef.current) updatePosition(tooltipRef.current, x);
+    };
+    const move = (event: PointerEvent): void => {
+      x = event.clientX;
+      update();
     };
     const hide = (): void => setAnchor(null);
     const hideOnClick = (event: MouseEvent): void => {
@@ -74,20 +84,23 @@ export function Tooltip({
       hide();
     };
     const frame = requestAnimationFrame(update);
+    if (followPointerX) anchor.addEventListener('pointermove', move);
     window.addEventListener('resize', update);
     document.addEventListener('scroll', hide, true);
     document.addEventListener('click', hideOnClick, true);
     return (): void => {
       cancelAnimationFrame(frame);
+      anchor.removeEventListener('pointermove', move);
       window.removeEventListener('resize', update);
       document.removeEventListener('scroll', hide, true);
       document.removeEventListener('click', hideOnClick, true);
     };
-  }, [anchor, updatePosition]);
+  }, [anchor, followPointerX, pointerX, updatePosition]);
 
   const trigger = cloneElement(children, {
     onPointerEnter: (event) => {
       children.props.onPointerEnter?.(event);
+      setPointerX(event.clientX);
       setAnchor(event.currentTarget);
     },
     onPointerLeave: (event) => {
@@ -96,6 +109,7 @@ export function Tooltip({
     },
     onFocus: (event) => {
       children.props.onFocus?.(event);
+      setPointerX(null);
       setAnchor(event.currentTarget);
     },
     onBlur: (event) => {

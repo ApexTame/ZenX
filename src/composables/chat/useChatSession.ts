@@ -29,7 +29,7 @@ export function useChatSession(route: KickRoute) {
       timeline.update((items) =>
         state === 'deleted'
           ? setMessageModeration(items, message.id, state)
-          : setUserModeration(items, message.sender.id, state),
+          : setUserModeration(items, message.sender, state),
       );
     },
     [timeline],
@@ -98,6 +98,7 @@ export function useChatSession(route: KickRoute) {
     channelSlug,
     chatroomId: channel?.chatroom.id ?? null,
     channelId: channel?.id ?? null,
+    historyChannelId: channel?.chatroom.channel_id ?? null,
     broadcasterId: channel?.user_id ?? null,
     subscriptionEnabled: channel?.subscription_enabled === true,
     subscriberBadges: loaded?.subscriberBadges ?? [],

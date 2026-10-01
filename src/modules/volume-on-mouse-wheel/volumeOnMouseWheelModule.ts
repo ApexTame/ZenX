@@ -2,8 +2,6 @@ import { Categorys } from '~/app/settings/settings';
 import { DefineModule } from '~/modules/moduleDefinition';
 import { startVolumeOnMouseWheel } from '~/modules/volume-on-mouse-wheel/volumeOnMouseWheel';
 
-import { setVolumeStep } from '~/modules/volume-on-mouse-wheel/useWheelVolume';
-
 export const Modules = {
   'volume-on-mouse-wheel': DefineModule('TOGGLE', {
     category: [Categorys.Video, 'Player'],
@@ -19,6 +17,5 @@ export const Modules = {
     defaultValue: 5,
     disabledIf: { setting: 'volume-on-mouse-wheel', equals: false },
     options: { min: 1, max: 10, step: 1, unit: '%' },
-    effect: (step): void => setVolumeStep(step),
   }),
 };

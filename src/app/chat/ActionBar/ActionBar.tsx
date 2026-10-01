@@ -11,10 +11,12 @@ import { useChatFeature } from '~/composables/useChatFeature';
 interface ActionBarProps {
   message: ChatMessage;
   moderation: ModerationController;
+  onDelete?: () => void;
+  onPin?: () => void;
   onReply?: () => void;
 }
 
-export function ActionBar({ message, moderation, onReply }: ActionBarProps): React.JSX.Element {
+export function ActionBar({ message, moderation, onDelete, onPin, onReply }: ActionBarProps): React.JSX.Element {
   const canModerate = moderation.canModerate(message);
   const inlineModeration = useChatFeature('inlineModeration');
   const busy = moderation.isBusy(message.id);
@@ -23,12 +25,12 @@ export function ActionBar({ message, moderation, onReply }: ActionBarProps): Rea
     <span className="zenx-chat-message-buttons">
       {canModerate && !inlineModeration && (
         <>
-          <DeleteButton disabled={busy} onClick={() => moderation.delete(message)} />
+          {onDelete && <DeleteButton disabled={busy} onClick={onDelete} />}
           <TimeoutButton disabled={busy} onClick={() => moderation.timeout(message)} />
           <BanButton disabled={busy} onClick={() => moderation.ban(message)} />
         </>
       )}
-      {canModerate && <PinButton disabled={busy} onClick={() => moderation.pin(message)} />}
+      {canModerate && onPin && <PinButton disabled={busy} onClick={onPin} />}
       <CopyButton content={message.content} />
       {onReply && <ReplyButton onClick={onReply} />}
     </span>

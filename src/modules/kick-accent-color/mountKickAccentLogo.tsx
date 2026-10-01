@@ -2,8 +2,13 @@ import { mountComponent } from '~/modules/mountComponent';
 import { watchReactHost, findFiberParent } from '~/composables/UseReactHook';
 import KickAccentLogo from '~/modules/kick-accent-color/KickAccentLogo';
 
+const activeMounts = new WeakMap<Document, () => void>();
+
 export function mountKickAccentLogo(pageDocument: Document): () => void {
-  return watchReactHost(
+  const activeMount = activeMounts.get(pageDocument);
+  if (activeMount) return activeMount;
+
+  const unwatch = watchReactHost(
     (props, fiber) =>
       props.src === 'https://static.kick.com/kick-logo.svg' &&
       Boolean(findFiberParent(fiber, (parent) => parent.type === 'nav')),
@@ -21,4 +26,12 @@ export function mountKickAccentLogo(pageDocument: Document): () => void {
     },
     pageDocument,
   );
+
+  const stop = (): void => {
+    if (activeMounts.get(pageDocument) !== stop) return;
+    activeMounts.delete(pageDocument);
+    unwatch();
+  };
+  activeMounts.set(pageDocument, stop);
+  return stop;
 }

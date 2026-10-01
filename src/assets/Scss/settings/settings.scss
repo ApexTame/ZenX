@@ -12,13 +12,17 @@
 @use '../modules/keyword-moderation';
 @use '../modules/highlight-users';
 @use '../modules/highlight-messages';
+@use '../modules/kicks-appearance';
 @use '../modules/blocked-content';
 @use '../modules/vod-resume';
 @use '../modules/vod-bookmarks';
+@use '../modules/vod-chat-heatmap';
+@use '../modules/chat-search';
 @use '../modules/latency';
 @use '../modules/volume-on-mouse-wheel';
 @use '../modules/sidebar-stream-preview';
 @use '../modules/sidebar-following-search';
+@use '../modules/sidebar-last-live';
 @use '../modules/show-hidden-viewer-count';
 @use '../modules/stream-card-uptime';
 @use '../modules/vod-chat-resize';

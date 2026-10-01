@@ -13,6 +13,7 @@ import SelectBox from '~/app/settings/components/Inputs/SelectBox';
 import Slider from '~/app/settings/components/Inputs/Slider';
 import TextInput from '~/app/settings/components/Inputs/TextInput';
 import Toggle from '~/app/settings/components/Inputs/Toggle';
+import { ModuleWarning } from '~/app/settings/components/UI/ModuleWarning';
 import { formatSliderValue } from '~/modules/moduleDefinition';
 import type { ModuleDefinition, ValueModuleDefinition } from '~/modules/moduleDefinition';
 
@@ -53,6 +54,7 @@ function isValidValue(
 }
 
 function ModuleControl({ module, definitions, notice }: ModuleControlProps): React.JSX.Element {
+  const [warningOpen, setWarningOpen] = useState(false);
   const storedValue = useModuleSetting(module.id);
   const storedDefault = useModuleSetting(module.defaultSetting);
   const disabledSetting = useModuleSetting(module.disabledIf?.setting);
@@ -64,10 +66,12 @@ function ModuleControl({ module, definitions, notice }: ModuleControlProps): Rea
 
   const updateValue = (nextValue: StoredSettingValue): void => {
     if (module.control === 'TOGGLE' && nextValue === true && module.enableWarning) {
-      window.postMessage(
-        { type: 'permission-request', permission: module.enableWarning.permissionRequest },
-        window.location.origin,
-      );
+      if (module.enableWarning.permissionRequest) {
+        window.postMessage(
+          { type: 'permission-request', permission: module.enableWarning.permissionRequest },
+          window.location.origin,
+        );
+      } else setWarningOpen(true);
       return;
     }
     void setModuleSetting(module.id, nextValue);
@@ -143,6 +147,16 @@ function ModuleControl({ module, definitions, notice }: ModuleControlProps): Rea
           unit={module.unit}
           disabled={disabled}
           onChange={updateValue}
+        />
+      )}
+      {warningOpen && module.control === 'TOGGLE' && module.enableWarning && (
+        <ModuleWarning
+          warning={module.enableWarning}
+          onCancel={() => setWarningOpen(false)}
+          onConfirm={() => {
+            void setModuleSetting(module.id, true);
+            setWarningOpen(false);
+          }}
         />
       )}
     </div>

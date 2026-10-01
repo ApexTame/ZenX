@@ -86,6 +86,7 @@ export function useModeration(
     (message: ChatMessage): boolean =>
       state.allowed &&
       state.channelSlug === channelSlug &&
+      message.sender.id > 0 &&
       message.sender.id !== state.currentUserId &&
       message.sender.id !== broadcasterId,
     [broadcasterId, channelSlug, state.allowed, state.channelSlug, state.currentUserId],

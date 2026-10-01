@@ -11,6 +11,7 @@ const workersWithAdBlockLog = new WeakSet<EventTarget>();
 
 export interface KickPlayerWorkerController {
   setAdBlockEnabled: (enabled: boolean) => void;
+  setAdBreakEnabled: (enabled: boolean) => void;
   setAutoMaxQuality: (enabled: boolean) => void;
 }
 
@@ -47,6 +48,7 @@ export function getKickPlayerWorkerController(windowTarget: Window): KickPlayerW
   const settings: PlayerWorkerSettings = {
     autoMaxQuality: false,
     blockAds: readAdBlockerState(windowTarget.localStorage),
+    blockAdBreaks: false,
     channel: '',
   };
 
@@ -128,6 +130,10 @@ export function getKickPlayerWorkerController(windowTarget: Window): KickPlayerW
     },
     setAutoMaxQuality(enabled): void {
       settings.autoMaxQuality = enabled;
+      synchronize();
+    },
+    setAdBreakEnabled(enabled): void {
+      settings.blockAdBreaks = enabled;
       synchronize();
     },
   };

@@ -1,22 +1,19 @@
-import { log } from '~/lib/logger';
+import { asRecord } from '~/common/objects';
 import { createChatMessageArbiter, getConfirmedReactChatMessage } from '~/common/chat/messages';
-
-import type { ConfirmedReactChatMessage } from '~/common/chat/messages';
+import { createPusherConnection } from '~/lib/Kick/pusher';
+import { log } from '~/lib/logger';
+import type { ChatMessageArbiter, ConfirmedReactChatMessage } from '~/common/chat/messages';
+import type { PusherConnection } from '~/lib/Kick/pusher';
 import type { ChatConnectionStatus } from '~/types/chat';
 import type { RealtimeEvent } from '~/types/events';
 
-const pusherUrl = 'wss://ws-us2.pusher.com/app/32cbd69e4b950bf97679?protocol=7&client=js&version=8.4.0-rc2&flash=false';
-const connectionTimeout = 5_000;
+const recoveryDelay = 5_000;
 const recoveryInterval = 10_000;
-const maximumReconnectDelay = 30_000;
 const maximumNativeSnapshotMessages = 2_000;
-const eventListeners = new Set<(event: RealtimeEvent, channel?: string) => void>();
-const connectionListeners = new Set<(status: ChatConnectionStatus) => void>();
-const connectedSockets = new Set<WebSocket>();
-const nativeMessageSnapshots = new Map<string, ConfirmedReactChatMessage[]>();
-let nativeFallbackActive = false;
-let wasConnected = false;
-let hasConnectionFailure = false;
+const rooms = new Map<string, ChatRoom>();
+const channelRooms = new Map<string, Set<ChatRoom>>();
+const nativeSnapshots = new Map<string, ConfirmedReactChatMessage[]>();
+let connection: PusherConnection | null = null;
 
 interface ChatConnectionOptions {
   chatroomId: number;
@@ -27,363 +24,172 @@ interface ChatConnectionOptions {
   onRecovery: () => void;
 }
 
-interface RealtimePublication {
-  event: RealtimeEvent;
-  channel?: string;
+interface ChatSession extends Pick<ChatConnectionOptions, 'onEvent' | 'onConnectionChange' | 'onRecovery'> {
+  messages: ChatMessageArbiter;
 }
 
-function getRecord(value: unknown): Record<string, unknown> | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  return value as Record<string, unknown>;
+interface ChatRoom {
+  channel: string;
+  channels: string[];
+  sessions: Set<ChatSession>;
+  status: ChatConnectionStatus;
+  recoveryTimer: number;
+  needsRecovery: boolean;
 }
 
-function parseJson(value: string): unknown {
-  try {
-    return JSON.parse(value) as unknown;
-  } catch {
-    return null;
-  }
-}
-
-function parseEventData(value: unknown): unknown {
-  return typeof value === 'string' ? parseJson(value) : value;
-}
-
-function parseCentrifugoPublication(value: unknown): RealtimePublication | null {
-  const frame = getRecord(value);
-  const push = getRecord(frame?.push);
-  const publication = getRecord(push?.pub);
-  const wrappedData = getRecord(publication?.data);
-  const tags = getRecord(publication?.tags);
-  const eventName =
-    typeof wrappedData?.event === 'string' ? wrappedData.event : typeof tags?.event === 'string' ? tags.event : null;
-  if (!eventName) return null;
-
-  const eventData = wrappedData && 'data' in wrappedData ? wrappedData.data : publication?.data;
-  return {
-    event: { name: eventName, data: parseEventData(eventData) },
-    ...(typeof push?.channel === 'string' ? { channel: push.channel } : {}),
-  };
-}
-
-function parsePusherPublication(value: unknown): RealtimePublication | null {
-  const envelope = getRecord(value);
-  const eventName = typeof envelope?.event === 'string' ? envelope.event : null;
-  if (!eventName || eventName.startsWith('pusher:') || eventName.startsWith('pusher_internal:')) return null;
-
-  return {
-    event: { name: eventName, data: parseEventData(envelope?.data) },
-    ...(typeof envelope?.channel === 'string' ? { channel: envelope.channel } : {}),
-  };
-}
-
-export function parseRealtimeEvents(raw: string): RealtimePublication[] {
-  const publications: RealtimePublication[] = [];
-  for (const frame of raw.split('\n')) {
-    if (!frame.trim()) continue;
-    const value = parseJson(frame);
-    const publication = parseCentrifugoPublication(value) ?? parsePusherPublication(value);
-    if (publication) publications.push(publication);
-  }
-  return publications;
-}
-
-function publishEvent(event: RealtimeEvent, channel?: string): void {
-  eventListeners.forEach((listener) => listener(event, channel));
-}
-
-function publishNativeSnapshots(): void {
-  nativeMessageSnapshots.forEach((entries, channel) => {
-    entries.forEach(({ message }) => {
-      publishEvent({ name: 'App\\Events\\ChatMessageEvent', data: message }, channel);
-    });
+function notify(room: ChatRoom, callback: (session: ChatSession) => void): void {
+  room.sessions.forEach((session) => {
+    try {
+      callback(session);
+    } catch (error) {
+      log.error('Could not apply a chat connection update (site/kick)', error);
+    }
   });
 }
 
-function isChatMessageEvent(event: RealtimeEvent): boolean {
-  return event.name.replace(/^\./u, '').split('\\').at(-1) === 'ChatMessageEvent';
+function deliver(room: ChatRoom, channel: string, event: RealtimeEvent): void {
+  const isMessage = event.name.replace(/^\./u, '').split('\\').at(-1) === 'ChatMessageEvent';
+  if (isMessage && channel !== room.channel) return;
+  const payload = asRecord(event.data);
+  const id = (asRecord(payload?.data) ?? payload)?.id;
+  notify(room, (session) => {
+    if (isMessage && !session.messages.accept(typeof id === 'string' || typeof id === 'number' ? String(id) : ''))
+      return;
+    session.onEvent(event);
+  });
 }
 
-function getChatMessageRecord(value: unknown): Record<string, unknown> | null {
-  const record = getRecord(value);
-  return getRecord(record?.data) ?? record;
+function deliverSnapshot(room: ChatRoom): void {
+  nativeSnapshots.get(room.channel)?.forEach(({ message }) => {
+    deliver(room, room.channel, { name: 'App\\Events\\ChatMessageEvent', data: message });
+  });
 }
 
-function getChatMessageId(value: unknown): string {
-  const id = getChatMessageRecord(value)?.id;
-  return typeof id === 'string' || typeof id === 'number' ? String(id) : '';
+function scheduleRecovery(room: ChatRoom, delay = recoveryDelay): void {
+  if (room.recoveryTimer || room.status === 'connected' || !room.sessions.size) return;
+  room.recoveryTimer = window.setTimeout(() => {
+    room.recoveryTimer = 0;
+    room.needsRecovery = true;
+    if (window.navigator.onLine) notify(room, (session) => session.onRecovery());
+    scheduleRecovery(room, recoveryInterval);
+  }, delay);
 }
 
+function setStatus(room: ChatRoom, status: ChatConnectionStatus): void {
+  if (room.status === status) return;
+  room.status = status;
+  notify(room, (session) => session.onConnectionChange(status));
+  if (status === 'connected') {
+    window.clearTimeout(room.recoveryTimer);
+    room.recoveryTimer = 0;
+    const recover = room.needsRecovery;
+    room.needsRecovery = false;
+    if (recover) notify(room, (session) => session.onRecovery());
+  } else {
+    room.needsRecovery = true;
+    deliverSnapshot(room);
+    scheduleRecovery(room);
+  }
+}
+
+function getConnection(): PusherConnection {
+  connection ??= createPusherConnection({
+    onEvent: (channel, event) => channelRooms.get(channel)?.forEach((room) => deliver(room, channel, event)),
+    onSubscribed: (channel) => {
+      const room = rooms.get(channel);
+      if (room) setStatus(room, 'connected');
+    },
+    onDisconnect: () => rooms.forEach((room) => setStatus(room, 'reconnecting')),
+  });
+  return connection;
+}
+
+/** Confirmed native messages keep each affected chat moving while its subscription recovers. */
 export function publishNativeChatMessages(messages: unknown[]): void {
-  const entriesByChannel = new Map<string, ConfirmedReactChatMessage[]>();
+  const snapshots = new Map<string, ConfirmedReactChatMessage[]>();
   messages.forEach((message) => {
     const entry = getConfirmedReactChatMessage(message);
     if (!entry) return;
-    const entries = entriesByChannel.get(entry.channel) ?? [];
+    const entries = snapshots.get(entry.channel) ?? [];
     entries.push(entry);
-    entriesByChannel.set(entry.channel, entries);
+    snapshots.set(entry.channel, entries);
   });
-
-  entriesByChannel.forEach((entries, channel) => {
-    const previousEntries = nativeMessageSnapshots.get(channel);
-    const previousIds = previousEntries ? new Set(previousEntries.map(({ id }) => id)) : null;
-    const continuesSnapshot = previousIds ? entries.some(({ id }) => previousIds.has(id)) : false;
-    const currentEntries = entries.slice(-maximumNativeSnapshotMessages);
-    nativeMessageSnapshots.set(channel, currentEntries);
-    if (!previousIds || !continuesSnapshot) return;
-
-    currentEntries.forEach(({ id, message }) => {
-      if (!previousIds.has(id) && nativeFallbackActive) {
-        publishEvent({ name: 'App\\Events\\ChatMessageEvent', data: message }, channel);
-      }
+  snapshots.forEach((entries, channel) => {
+    const previous = nativeSnapshots.get(channel);
+    const previousIds = previous ? new Set(previous.map(({ id }) => id)) : null;
+    const continuesSnapshot = previousIds && entries.some(({ id }) => previousIds.has(id));
+    const current = entries.slice(-maximumNativeSnapshotMessages);
+    nativeSnapshots.set(channel, current);
+    if (nativeSnapshots.size > 20) {
+      const oldest = nativeSnapshots.keys().next().value;
+      if (oldest) nativeSnapshots.delete(oldest);
+    }
+    const room = rooms.get(channel);
+    if (!room || room.status === 'connected' || !continuesSnapshot) return;
+    current.forEach(({ id, message }) => {
+      if (!previousIds.has(id)) deliver(room, channel, { name: 'App\\Events\\ChatMessageEvent', data: message });
     });
   });
 }
 
-function getConnectionStatus(): ChatConnectionStatus {
-  if (connectedSockets.size) return 'connected';
-  return wasConnected || hasConnectionFailure ? 'reconnecting' : 'connecting';
-}
-
-function publishConnectionStatus(): void {
-  const status = getConnectionStatus();
-  connectionListeners.forEach((listener) => listener(status));
-}
-
-function markSocketUnavailable(socket: WebSocket): void {
-  const wasActive = connectedSockets.delete(socket);
-  const fallbackChanged = !nativeFallbackActive && connectedSockets.size === 0;
-  nativeFallbackActive = connectedSockets.size === 0;
-  hasConnectionFailure = true;
-  if (wasActive || fallbackChanged) {
-    publishConnectionStatus();
-    if (fallbackChanged) publishNativeSnapshots();
-  }
-}
-
-function markBrowserOffline(): void {
-  const fallbackChanged = !nativeFallbackActive && connectedSockets.size === 0;
-  nativeFallbackActive = connectedSockets.size === 0;
-  hasConnectionFailure = true;
-  if (fallbackChanged) {
-    publishConnectionStatus();
-    publishNativeSnapshots();
-  }
-}
-
-function markSocketActive(socket: WebSocket): void {
-  const alreadyActive = connectedSockets.has(socket);
-  connectedSockets.add(socket);
-  nativeFallbackActive = false;
-  wasConnected = true;
-  hasConnectionFailure = false;
-  if (!alreadyActive) publishConnectionStatus();
-}
-
-function send(socket: WebSocket, payload: unknown): void {
-  if (socket.readyState === 1) socket.send(JSON.stringify(payload));
-}
-
-function subscribeToChannels(socket: WebSocket, channels: Set<string>): void {
-  channels.forEach((channel) => send(socket, { event: 'pusher:subscribe', data: { auth: '', channel } }));
-}
-
-function connectPusher(channels: Set<string>, chatChannel: string): () => void {
-  let socket: WebSocket | null = null;
-  let reconnectTimer: number | null = null;
-  let reconnectAttempts = 0;
-  let stopped = false;
-
-  nativeFallbackActive = false;
-  hasConnectionFailure = false;
-
-  const clearReconnectTimer = (): void => {
-    if (reconnectTimer === null) return;
-    window.clearTimeout(reconnectTimer);
-    reconnectTimer = null;
-  };
-
-  const scheduleReconnect = (): void => {
-    if (stopped || reconnectTimer !== null || !window.navigator.onLine) return;
-    reconnectAttempts += 1;
-    const delay = Math.min(1_000 * 2 ** (reconnectAttempts - 1), maximumReconnectDelay);
-    reconnectTimer = window.setTimeout((): void => {
-      reconnectTimer = null;
-      connect();
-    }, delay);
-  };
-
-  function connect(): void {
-    if (stopped || !window.navigator.onLine) return;
-    const nextSocket = new window.WebSocket(pusherUrl);
-    socket = nextSocket;
-
-    const failConnection = (): void => {
-      if (stopped || socket !== nextSocket) return;
-      markSocketUnavailable(nextSocket);
-      if (nextSocket.readyState === 0 || nextSocket.readyState === 1) nextSocket.close();
+/** Sessions share transport, but own their connection status, recovery and message deduplication. */
+export function connectChatEvents(options: ChatConnectionOptions): () => void {
+  const { chatroomId, channelId, initialMessageIds } = options;
+  const channel = `chatrooms.${chatroomId}.v2`;
+  let room = rooms.get(channel);
+  const newRoom = !room;
+  if (!room) {
+    room = {
+      channel,
+      channels: [
+        `chatrooms.${chatroomId}`,
+        channel,
+        `chatroom_${chatroomId}`,
+        `channel_${channelId}`,
+        `channel.${channelId}`,
+      ],
+      sessions: new Set(),
+      status: 'connecting',
+      recoveryTimer: 0,
+      needsRecovery: false,
     };
-
-    nextSocket.addEventListener('open', (): void => {
-      if (stopped || socket !== nextSocket) return;
-      log.debug('Chat event socket opened (site/kick)');
-    });
-    nextSocket.addEventListener('message', (message): void => {
-      if (stopped || socket !== nextSocket || typeof message.data !== 'string') return;
-      const envelope = getRecord(parseJson(message.data));
-      const eventName = envelope?.event;
-      if (eventName === 'pusher:connection_established') {
-        subscribeToChannels(nextSocket, channels);
-        return;
-      }
-      if (eventName === 'pusher_internal:subscription_succeeded') {
-        if (envelope?.channel === chatChannel) {
-          reconnectAttempts = 0;
-          markSocketActive(nextSocket);
-          log.debug('Chat event socket subscribed (site/kick)');
-        }
-        return;
-      }
-      if (eventName === 'pusher:ping') {
-        send(nextSocket, { event: 'pusher:pong', data: '{}' });
-        return;
-      }
-      if (
-        eventName === 'pusher:error' ||
-        (eventName === 'pusher:subscription_error' && envelope?.channel === chatChannel)
-      ) {
-        failConnection();
-        return;
-      }
-      if (typeof eventName === 'string' && eventName.startsWith('pusher_internal:')) return;
-      parseRealtimeEvents(message.data).forEach(({ event, channel }) => publishEvent(event, channel));
-    });
-    nextSocket.addEventListener('close', (): void => {
-      if (stopped || socket !== nextSocket) {
-        connectedSockets.delete(nextSocket);
-        return;
-      }
-      markSocketUnavailable(nextSocket);
-      if (socket === nextSocket) scheduleReconnect();
-    });
-    nextSocket.addEventListener('error', failConnection);
+    rooms.set(channel, room);
   }
-
-  const handleOffline = (): void => {
-    clearReconnectTimer();
-    const currentSocket = socket;
-    if (!currentSocket) {
-      markBrowserOffline();
-      return;
-    }
-    markSocketUnavailable(currentSocket);
-    if (currentSocket.readyState === 0 || currentSocket.readyState === 1) currentSocket.close();
+  const session: ChatSession = {
+    onEvent: options.onEvent,
+    onConnectionChange: options.onConnectionChange,
+    onRecovery: options.onRecovery,
+    messages: createChatMessageArbiter(2_000, initialMessageIds),
   };
-
-  const handleOnline = (): void => {
-    const currentSocket = socket;
-    if (currentSocket && (currentSocket.readyState === 0 || currentSocket.readyState === 1)) return;
-    clearReconnectTimer();
-    reconnectAttempts = 0;
-    connect();
-  };
-
-  window.addEventListener('offline', handleOffline);
-  window.addEventListener('online', handleOnline);
-  if (window.navigator.onLine) connect();
-  else markBrowserOffline();
-
+  room.sessions.add(session);
+  options.onConnectionChange(room.status);
+  if (newRoom) {
+    const socket = getConnection();
+    room.channels.forEach((name) => {
+      const subscribers = channelRooms.get(name) ?? new Set<ChatRoom>();
+      subscribers.add(room);
+      channelRooms.set(name, subscribers);
+      socket.subscribe(name);
+    });
+    scheduleRecovery(room);
+  }
   return (): void => {
-    stopped = true;
-    clearReconnectTimer();
-    window.removeEventListener('offline', handleOffline);
-    window.removeEventListener('online', handleOnline);
-    if (!socket) return;
-    connectedSockets.delete(socket);
-    if (socket.readyState === 0 || socket.readyState === 1) socket.close();
-    socket = null;
-  };
-}
-
-function getChatChannels(chatroomId: number, channelId: number): Set<string> {
-  return new Set([
-    `chatrooms.${chatroomId}`,
-    `chatrooms.${chatroomId}.v2`,
-    `chatroom_${chatroomId}`,
-    `channel_${channelId}`,
-    `channel.${channelId}`,
-  ]);
-}
-
-export function connectChatEvents({
-  chatroomId,
-  channelId,
-  initialMessageIds,
-  onEvent,
-  onConnectionChange,
-  onRecovery,
-}: ChatConnectionOptions): () => void {
-  const channels = getChatChannels(chatroomId, channelId);
-  const chatChannel = `chatrooms.${chatroomId}.v2`;
-  const messageArbiter = createChatMessageArbiter(2_000, initialMessageIds);
-  let recoveryTimer: number | null = null;
-  let recoveryActive = false;
-  let stopped = false;
-
-  const clearRecoveryTimer = (): void => {
-    if (recoveryTimer === null) return;
-    window.clearTimeout(recoveryTimer);
-    recoveryTimer = null;
-  };
-
-  const scheduleRecovery = (delay: number): void => {
-    if (stopped || connectedSockets.size || recoveryTimer !== null) return;
-    recoveryTimer = window.setTimeout((): void => {
-      recoveryTimer = null;
-      recoveryActive = true;
-      onConnectionChange('reconnecting');
-      onRecovery();
-      scheduleRecovery(recoveryInterval);
-    }, delay);
-  };
-
-  const handleConnectionChange = (status: ChatConnectionStatus): void => {
-    onConnectionChange(status);
-    if (status === 'connected') {
-      clearRecoveryTimer();
-      if (recoveryActive) onRecovery();
-      recoveryActive = false;
-      return;
-    }
-    scheduleRecovery(connectionTimeout);
-  };
-
-  const handleEvent = (event: RealtimeEvent, channel?: string): void => {
-    if (isChatMessageEvent(event)) {
-      if (channel !== chatChannel) return;
-      const messageId = getChatMessageId(event.data);
-      if (!messageArbiter.accept(messageId)) return;
-    }
-    if (!channel || channels.has(channel)) onEvent(event);
-  };
-
-  eventListeners.add(handleEvent);
-  connectionListeners.add(handleConnectionChange);
-  handleConnectionChange(getConnectionStatus());
-  const disconnectSocket = connectPusher(channels, chatChannel);
-
-  return (): void => {
-    stopped = true;
-    clearRecoveryTimer();
-    eventListeners.delete(handleEvent);
-    connectionListeners.delete(handleConnectionChange);
-    disconnectSocket();
-    nativeMessageSnapshots.delete(chatChannel);
-    if (!connectionListeners.size) {
-      connectedSockets.clear();
-      nativeFallbackActive = false;
-      wasConnected = false;
-      hasConnectionFailure = false;
+    if (!room.sessions.delete(session) || room.sessions.size) return;
+    window.clearTimeout(room.recoveryTimer);
+    room.recoveryTimer = 0;
+    rooms.delete(channel);
+    nativeSnapshots.delete(channel);
+    room.channels.forEach((name) => {
+      const subscribers = channelRooms.get(name);
+      subscribers?.delete(room);
+      if (subscribers?.size) return;
+      channelRooms.delete(name);
+      connection?.unsubscribe(name);
+    });
+    if (!rooms.size) {
+      connection?.stop();
+      connection = null;
+      nativeSnapshots.clear();
     }
   };
 }

@@ -6,8 +6,8 @@ import { hasBlockedContentSettings, subscribeBlockedContentSettings } from '~/mo
 export const ModuleId = 'blocked-content';
 export const Module = DefineModule('EDITOR', {
   category: [Categorys.Chat, 'Experience'],
-  label: 'Blocked Users, Emotes & Phrases',
-  description: 'Hide messages from selected users or containing Kick or 7TV emotes or phrases, only in your chat.',
+  label: 'Blocked Content',
+  description: 'Block messages from selected users, emotes, or phrases',
   editor: BlockedContentEditor,
   hasData: hasBlockedContentSettings,
   subscribe: subscribeBlockedContentSettings,

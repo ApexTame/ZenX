@@ -7,7 +7,7 @@ interface DragToModerateProps {
   busy: boolean;
   banned: boolean;
   onBan: () => void;
-  onDelete: () => void;
+  onDelete?: () => void;
   onTimeout: (minutes: number) => void;
   onUnban: () => void;
 }

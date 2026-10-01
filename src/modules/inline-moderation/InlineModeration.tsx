@@ -9,16 +9,17 @@ import '~/assets/Scss/modules/inline-moderation.scss';
 interface InlineModerationProps {
   message: ChatMessage;
   moderation: ModerationController;
+  onDelete?: () => void;
 }
 
-export function InlineModeration({ message, moderation }: InlineModerationProps): React.JSX.Element | null {
+export function InlineModeration({ message, moderation, onDelete }: InlineModerationProps): React.JSX.Element | null {
   const enabled = useChatFeature('inlineModeration');
   if (!enabled || !moderation.canModerate(message)) return null;
   const busy = moderation.isBusy(message.id);
 
   return (
     <span className="zenx-inline-moderation">
-      <DeleteButton disabled={busy} onClick={() => moderation.delete(message)} />
+      {onDelete && <DeleteButton disabled={busy} onClick={onDelete} />}
       <TimeoutButton disabled={busy} onClick={() => moderation.timeout(message)} />
       <BanButton disabled={busy} onClick={() => moderation.ban(message)} />
     </span>

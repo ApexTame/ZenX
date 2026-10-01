@@ -1,12 +1,14 @@
 import { useWheelVolume } from '~/modules/volume-on-mouse-wheel/useWheelVolume';
+import type { VolumePlayer } from '~/modules/volume-on-mouse-wheel/useWheelVolume';
 
-export function VolumePopup({ player, video }: { player: HTMLElement; video: HTMLVideoElement }): React.JSX.Element {
-  const { percentage, visible } = useWheelVolume(player, video);
+export function VolumePopup({ host, player }: { host: HTMLElement; player: VolumePlayer }): React.JSX.Element {
+  const { popupRef, valueRef, fillRef } = useWheelVolume(host, player);
+
   return (
-    <div className={`zenx-volume-popup${visible ? ' visible' : ''}`}>
-      <span className="zenx-volume-popup-value">{percentage}%</span>
+    <div ref={popupRef} className="zenx-volume-popup">
+      <span ref={valueRef} className="zenx-volume-popup-value" />
       <div className="zenx-volume-popup-track">
-        <span className="zenx-volume-popup-fill" style={{ transform: `translateX(${percentage - 100}%)` }} />
+        <span ref={fillRef} className="zenx-volume-popup-fill" style={{ transform: 'translateX(-100%)' }} />
       </div>
     </div>
   );

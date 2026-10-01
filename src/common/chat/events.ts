@@ -194,12 +194,18 @@ function parseKicksGift(record: Record<string, unknown>): ChatEvent | null {
   const giftType = gift ? getString(gift, 'type') : '';
   const tier = gift ? getString(gift, 'tier') : '';
   if (!sender || !gift || !username || !giftId || !giftName || !giftType || !tier) return null;
+  const chatSender = getSender(sender);
+  const createdAt = getString(record, 'created_at');
+  const messageId = getString(record, 'message_id');
 
   return {
     kind: 'kicks',
     id: getEventId('kicks', record, username),
+    createdAt: Number.isFinite(Date.parse(createdAt)) ? createdAt : new Date().toISOString(),
+    ...(messageId ? { messageId } : {}),
     username,
-    usernameColor: getString(sender, 'username_color') || '#ffffff',
+    usernameColor: getString(sender, 'username_color') || chatSender?.identity.color || '',
+    ...(chatSender ? { sender: chatSender } : {}),
     giftName,
     amount: getNumber(gift, 'amount'),
     message: getString(record, 'message'),

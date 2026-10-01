@@ -172,7 +172,15 @@ function createWatcher(pageDocument: Document) {
     for (const record of records) {
       const target = record.target instanceof Element ? record.target : record.target.parentElement;
       if (!target || target.closest('zenx-root, zenx-container')) continue;
-      let fiber = getReactFiber(target);
+      const targetFiber = getReactFiber(target);
+      const controlContent =
+        targetFiber?.type === 'button' &&
+        findFiberParent<{ showControls?: boolean }>(
+          targetFiber,
+          (parent) => typeof parent.memoizedProps?.showControls === 'boolean',
+          60,
+        );
+      let fiber = targetFiber;
       while (fiber?.return) fiber = fiber.return;
       const root = fiber?.stateNode as { containerInfo?: Element } | undefined;
       if (root?.containerInfo?.tagName === 'ZENX-ROOT') continue;
@@ -180,13 +188,14 @@ function createWatcher(pageDocument: Document) {
       if (
         (record.type === 'attributes' && (record.attributeName === 'id' || record.attributeName === 'data-testid')) ||
         (record.type === 'childList' &&
+          !controlContent &&
           [...record.addedNodes, ...record.removedNodes].some((node) => node instanceof Element))
       ) {
         schedule();
         return;
       }
     }
-    // Text and image updates change props, not hosts. Keep them off the interaction's next frame.
+    // Player button contents, text, and images update props without replacing their hosts.
     if (changed) scheduleCommit();
   });
   // Dragging and hover effects change style/class without changing React hosts.

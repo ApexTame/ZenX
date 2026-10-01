@@ -31,7 +31,7 @@ export interface ModuleEnableWarning {
   description: string;
   note?: string;
   confirmLabel?: string;
-  permissionRequest: ModulePermissionRequest;
+  permissionRequest?: ModulePermissionRequest;
 }
 
 interface ModuleConfig<Value extends ModuleValue> {

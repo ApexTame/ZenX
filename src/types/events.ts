@@ -1,4 +1,4 @@
-import type { ChatMessage, KickChatSender } from '~/types/chat';
+import type { ChatMessage, ChatModerationState, KickChatSender } from '~/types/chat';
 import type { SeventvEmoteUpdate } from '~/types/emotes';
 
 export interface RealtimeEvent {
@@ -19,8 +19,13 @@ export type ChatEvent =
   | {
       kind: 'kicks';
       id: string;
+      createdAt: string;
+      messageId?: string;
+      moderationState?: ChatModerationState;
+      moderationActive?: boolean;
       username: string;
       usernameColor: string;
+      sender?: KickChatSender;
       giftName: string;
       amount: number;
       message: string;

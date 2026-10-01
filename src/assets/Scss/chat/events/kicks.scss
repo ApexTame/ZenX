@@ -1,4 +1,25 @@
 zenx-container {
+  .zenx-kicks-inline {
+    .kicks-inline-gift {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--zenx-kicks-accent);
+      font-weight: 600;
+      vertical-align: middle;
+      white-space: nowrap;
+
+      img,
+      svg {
+        display: block;
+        width: 18px;
+        height: 18px;
+        flex: none;
+        object-fit: contain;
+      }
+    }
+  }
+
   .zenx-kicks-container {
     --zenx-kicks-accent: var(--ZenX-kick);
     --zenx-kicks-background: color-mix(in srgb, var(--zenx-kicks-accent) 35%, #0b0b0c);
@@ -8,10 +29,11 @@ zenx-container {
     display: flex;
     width: 100%;
     max-width: 100%;
-    min-height: 104px;
+    min-height: 64px;
     align-items: stretch;
     overflow: hidden;
-    padding: 14px 16px;
+    margin-bottom: 2px;
+    padding: 8px;
     border: 1px solid color-mix(in srgb, var(--zenx-kicks-accent) 85%, transparent);
     border-radius: 6px;
     background:
@@ -62,31 +84,29 @@ zenx-container {
       z-index: 1;
       display: flex;
       min-width: 0;
-      max-width: 72%;
+      max-width: 100%;
       flex-direction: column;
-      gap: 7px;
+    }
+
+    .kicks-art + .kicks-part {
+      max-width: 72%;
     }
 
     .kicks-message-text {
       display: flex;
       flex-direction: column;
-      gap: 7px;
+      gap: 4px;
     }
 
     .kicks-message-title {
       display: flex;
       min-width: 0;
       align-items: baseline;
+      flex-wrap: wrap;
       gap: 4px;
-      font-size: 14px;
       font-weight: 500;
       line-height: 1.25;
-      white-space: nowrap;
-
-      > span {
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
+      overflow-wrap: anywhere;
     }
 
     .kicks-username {
@@ -101,15 +121,13 @@ zenx-container {
 
     .kicks-message {
       color: var(--ZenX-text-color-normal);
-      font-size: 13px;
+      font-size: 12px;
       line-height: 1.35;
     }
 
     .kicks-message-body {
       max-width: 100%;
-      overflow: hidden;
       overflow-wrap: anywhere;
-      text-overflow: ellipsis;
     }
 
     .kicks-amount {
@@ -117,7 +135,7 @@ zenx-container {
       align-items: center;
       gap: 5px;
       color: #ffffff;
-      font-size: 15px;
+      font-size: 12px;
       font-weight: 700;
       line-height: 1;
       animation: zenx-kicks-amount-pop 420ms 180ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
@@ -136,10 +154,7 @@ zenx-container {
     }
 
     @media (max-width: 280px) {
-      min-height: 88px;
-      padding: 10px 12px;
-
-      .kicks-part {
+      .kicks-art + .kicks-part {
         max-width: 100%;
       }
 

@@ -1,3 +1,18 @@
+# October [date] 2026
+
+- Added: Search live and VOD chat For messages and users.
+- Added: Remember your volume across streams and VODs.
+- Added: heat maps to visualize chat activity on VODs.
+- Added: Skip mature-content warnings after confirming you are 18 or older.
+- Added: ad-break blocking for live Slots & Casino streams.
+- Added: Allow sending the same chat message again.
+- Added: Kicks Options to customize the display and behavior of Kicks gifts.
+- Added: Auto Claim Daily Rewards.
+- Added: See when offline sidebar channels were last live, as a date or time ago.
+- Fixed: Closing the color picker could freeze the page.
+- Improved: Chat Connectivity it should be more reliable and stable.
+- Improved: Performance for On Mouse Wheel Volume.
+
 # October 1, 2026
 
 - Added: AdBlocker to block display ads and in-stream ads.

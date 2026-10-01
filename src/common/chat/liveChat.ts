@@ -43,6 +43,7 @@ export function connectLiveChat({
   let timer = 0;
   let frame = 0;
   let recovering = false;
+  let recoverAgain = false;
   let updates: Array<(items: ChatFeedItem[]) => ChatFeedItem[]> = [];
 
   const flush = (): void => {
@@ -111,7 +112,11 @@ export function connectLiveChat({
     queue((items) => appendChatEvent(applyModerationEvent(items, chatEvent), chatEvent));
   };
   const recover = (): void => {
-    if (recovering || controller.signal.aborted) return;
+    if (controller.signal.aborted) return;
+    if (recovering) {
+      recoverAgain = true;
+      return;
+    }
     recovering = true;
     void Promise.all([
       getChatHistory(channel.chatroom.channel_id, controller.signal),
@@ -127,6 +132,10 @@ export function connectLiveChat({
       })
       .finally(() => {
         recovering = false;
+        if (recoverAgain) {
+          recoverAgain = false;
+          recover();
+        }
       });
   };
   const stopEmotes = subscribeToEmoteUpdates((update) => {

@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import OfflineIcon from '~/assets/Icons/Kick/OfflineIcon';
 import type { FollowedChannel } from '~/types/channel';
+import { SidebarLastLive } from '~/modules/sidebar-last-live/SidebarLastLive';
 
 interface SidebarFollowingChannelProps {
   channel: FollowedChannel;
@@ -35,6 +36,7 @@ function SidebarFollowingChannelComponent({ channel }: SidebarFollowingChannelPr
           {channel.isLive && (channel.categoryName || channel.sessionTitle) ? (
             <small>{channel.categoryName || channel.sessionTitle}</small>
           ) : null}
+          {!channel.isLive ? <SidebarLastLive channelSlug={channel.channelSlug} /> : null}
         </span>
         {channel.isLive ? (
           <span className="zenx-sidebar-following-viewers">

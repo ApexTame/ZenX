@@ -12,6 +12,8 @@ export function createChatTimeline() {
   let participants = new Map<string, KickChatSender>();
   let participantNames = new Map<string, { username: string; color: string }>();
   const listeners = new Set<Listener>();
+  const messageListeners = new Set<(messages: ChatMessage[]) => void>();
+  let messageReferences = new Map<string, ChatMessage>();
   const participantListeners = new Map<string, Set<Listener>>();
   const histories = new Map<number, { messages: UserCardMessage[]; items: ChatMessage[]; listeners: Set<Listener> }>();
 
@@ -53,10 +55,18 @@ export function createChatTimeline() {
     if (nextItems === items) return;
     items = nextItems;
     const nextParticipants = new Map<string, KickChatSender>();
+    const nextReferences = messageListeners.size ? new Map<string, ChatMessage>() : messageReferences;
+    const changedMessages: ChatMessage[] = [];
     for (const item of items) {
-      if (item.kind === 'message')
-        nextParticipants.set(item.message.sender.username.toLocaleLowerCase(), item.message.sender);
+      if (item.kind !== 'message') continue;
+      nextParticipants.set(item.message.sender.username.toLocaleLowerCase(), item.message.sender);
+      if (messageListeners.size) {
+        nextReferences.set(item.id, item.message);
+        if (messageReferences.get(item.id) !== item.message) changedMessages.push(item.message);
+      }
     }
+    messageReferences = nextReferences;
+    if (changedMessages.length) messageListeners.forEach((listener) => listener(changedMessages));
     participants = nextParticipants;
     const previousNames = participantNames;
     participantNames = new Map();
@@ -78,6 +88,18 @@ export function createChatTimeline() {
 
   return {
     getItems: (): ChatFeedItem[] => items,
+    subscribeMessages: (listener: (messages: ChatMessage[]) => void): (() => void) => {
+      if (!messageListeners.size)
+        messageReferences = new Map(
+          items.flatMap((item) => (item.kind === 'message' ? [[item.id, item.message] as const] : [])),
+        );
+      messageListeners.add(listener);
+      listener([...messageReferences.values()]);
+      return (): void => {
+        messageListeners.delete(listener);
+        if (!messageListeners.size) messageReferences.clear();
+      };
+    },
     getFirstLiveMessageId: (): string | null => firstLiveMessageId,
     getParticipant: (username: string): KickChatSender | undefined => participants.get(username.toLocaleLowerCase()),
     getParticipantName: (username: string) => participantNames.get(username.toLocaleLowerCase()),

@@ -155,6 +155,7 @@ export default function SelectBox<T extends string>({
 
     if (event.key === 'Escape' && open) {
       event.preventDefault();
+      event.stopPropagation();
       closeMenu();
     } else if (event.key === 'Tab') {
       closeMenu();

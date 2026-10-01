@@ -55,12 +55,13 @@ const SubcategoryOrder: Partial<Record<number, string[]>> = {
     'Cosmetics',
     'Input',
     'Emotes',
+    'KICKs',
     'Highlights',
     'Moderation',
     'Performance',
   ],
   [Categorys.Video]: ['Player', 'Stream Quality', 'Audio', 'VODs', 'Clips', 'Raids'],
-  [Categorys.Layout]: ['Chat', 'Channel', 'Nav', 'Sidebar', 'Browse', 'Video Player'],
+  [Categorys.Layout]: ['Chat', 'Channel', 'Nav', 'Autoclaim', 'Sidebar', 'Browse', 'Video Player'],
 };
 
 function getModulePlacement(module: SettingsModule): number {

@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { ChatMessage as ChatMessageValue } from '~/types/chat';
 import { ActionBar } from '~/app/chat/ActionBar/ActionBar';
 import { ChatMessageHeader } from '~/app/chat/Chat/ChatMessageHeader';
@@ -17,6 +17,8 @@ import { InlineModeration } from '~/modules/inline-moderation/InlineModeration';
 interface ChatMessageProps {
   message: ChatMessageValue;
   showModerationState: boolean;
+  messageId?: string | null;
+  children?: ReactNode;
 }
 
 interface HighlightStyle extends CSSProperties {
@@ -33,6 +35,8 @@ function getModerationLabel(state: ChatMessageValue['moderationState']): string 
 export const ChatMessage = memo(function ChatMessage({
   message,
   showModerationState,
+  messageId = message.id,
+  children,
 }: ChatMessageProps): React.JSX.Element {
   const { moderation, settings, chatActions, isVod } = useChatContext();
   const inlineAutoModEnabled = useChatFeature('inlineAutoMod');
@@ -67,21 +71,24 @@ export const ChatMessage = memo(function ChatMessage({
     ? { '--zenx-highlight-color': highlight.color }
     : undefined;
   const canDragToModerate = dragToModerateEnabled && moderation.canModerate(message);
+  const onDelete = messageId ? () => moderation.delete(message) : undefined;
   const messageContent = (
     <div className="zenx-chat-message-background" tabIndex={0}>
       {message.keywordMatch && <span className="zenx-chat-keyword-label">Phrase Matched</span>}
       {!message.keywordMatch && highlight && <span className="zenx-chat-highlight-label">{highlight.label}</span>}
       <span className={messageClassName}>
         <ChatReply message={message} />
-        <InlineModeration message={message} moderation={moderation} />
+        <InlineModeration message={message} moderation={moderation} onDelete={onDelete} />
         <ChatMessageHeader message={message} />
         <span className="zenx-chat-message-body">
-          <MessageTokens
-            interactiveMentions
-            content={message.content}
-            emotes={settings.emotes}
-            showClipPreviews={clipPreviewsEnabled}
-          />
+          {children ?? (
+            <MessageTokens
+              interactiveMentions
+              content={message.content}
+              emotes={settings.emotes}
+              showClipPreviews={clipPreviewsEnabled}
+            />
+          )}
         </span>
         {moderationLabel && (
           <>
@@ -93,7 +100,9 @@ export const ChatMessage = memo(function ChatMessage({
         <ActionBar
           message={message}
           moderation={moderation}
-          onReply={isVod ? undefined : () => chatActions.replyTo(message.id)}
+          onDelete={onDelete}
+          onPin={messageId ? () => moderation.pin(message) : undefined}
+          onReply={!isVod && messageId ? () => chatActions.replyTo(messageId) : undefined}
         />
       </span>
     </div>
@@ -106,7 +115,7 @@ export const ChatMessage = memo(function ChatMessage({
           busy={moderation.isBusy(message.id)}
           banned={message.moderationState === 'banned' && message.moderationActive !== false}
           onBan={() => moderation.ban(message)}
-          onDelete={() => moderation.delete(message)}
+          onDelete={onDelete}
           onTimeout={(minutes) => moderation.timeout(message, minutes)}
           onUnban={() => moderation.unban(message)}
         >

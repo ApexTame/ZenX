@@ -34,11 +34,10 @@ export function getDragToModerateOptions(banned: boolean): DragToModerateAction[
   return dragToModerateOptions.map((option) => (option.kind === 'ban' ? { kind: 'unban', label: 'Unban' } : option));
 }
 
-export function getDragToModerateAction(position: number, banned = false): DragToModerateAction {
+export function getDragToModerateAction(position: number, options: DragToModerateAction[]): DragToModerateAction {
   const distance = clamp(position, 0, dragToModerateMaximum);
   if (distance < dragDeadzone) return { kind: 'none', label: '' };
 
-  const options = getDragToModerateOptions(banned);
   const optionWidth = dragToModerateMaximum / options.length;
   const optionIndex = Math.min(options.length - 1, Math.floor(distance / optionWidth));
   return options[optionIndex] ?? { kind: 'none', label: '' };

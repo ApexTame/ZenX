@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 import {
   dragToModerateMaximum,
@@ -11,7 +11,7 @@ interface DragModerationOptions {
   busy: boolean;
   banned: boolean;
   onBan: () => void;
-  onDelete: () => void;
+  onDelete?: () => void;
   onTimeout: (minutes: number) => void;
   onUnban: () => void;
 }
@@ -25,6 +25,11 @@ interface TrackpadWheelEvent {
 }
 
 export function useDragToModerate({ busy, banned, onBan, onDelete, onTimeout, onUnban }: DragModerationOptions) {
+  const canDelete = Boolean(onDelete);
+  const options = useMemo(
+    () => getDragToModerateOptions(banned).filter((option) => canDelete || option.kind !== 'delete'),
+    [banned, canDelete],
+  );
   const containerRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState(0);
   const positionRef = useRef(0);
@@ -32,16 +37,16 @@ export function useDragToModerate({ busy, banned, onBan, onDelete, onTimeout, on
   const dragging = useRef(false);
   const trackpadTimeout = useRef<number | null>(null);
   const trackpadHandler = useRef<(event: TrackpadWheelEvent) => void>(() => undefined);
-  const currentAction = useRef<DragToModerateAction>(getDragToModerateAction(0, banned));
+  const currentAction = useRef<DragToModerateAction>(getDragToModerateAction(0, options));
 
   const updatePosition = useCallback(
     (value: number): void => {
       const nextPosition = Math.min(dragToModerateMaximum, Math.max(0, value));
-      currentAction.current = getDragToModerateAction(nextPosition, banned);
+      currentAction.current = getDragToModerateAction(nextPosition, options);
       positionRef.current = nextPosition;
       setPosition(nextPosition);
     },
-    [banned],
+    [options],
   );
 
   const clearTrackpadTimeout = useCallback((): void => {
@@ -52,7 +57,7 @@ export function useDragToModerate({ busy, banned, onBan, onDelete, onTimeout, on
 
   const executeAction = useCallback((): void => {
     const action = currentAction.current;
-    if (action.kind === 'delete') onDelete();
+    if (action.kind === 'delete') onDelete?.();
     if (action.kind === 'timeout') onTimeout(action.minutes);
     if (action.kind === 'ban') onBan();
     if (action.kind === 'unban') onUnban();
@@ -116,8 +121,7 @@ export function useDragToModerate({ busy, banned, onBan, onDelete, onTimeout, on
     else updatePosition(0);
   };
 
-  const action = getDragToModerateAction(position, banned);
-  const options = getDragToModerateOptions(banned);
+  const action = getDragToModerateAction(position, options);
 
   return { containerRef, position, action, options, handlePointerDown, handlePointerMove, handlePointerEnd };
 }

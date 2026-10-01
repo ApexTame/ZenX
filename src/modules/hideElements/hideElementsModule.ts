@@ -131,8 +131,8 @@ export const Modules = {
     effect: (enabled): ModuleCleanup | undefined => hideWhenEnabled(enabled, '[data-testid="gift-shop-button"]'),
   }),
   'hide-pinned-kicks': DefineModule('TOGGLE', {
-    category: [Categorys.Layout, 'Chat'],
-    label: 'Hide Pinned Kicks',
+    category: [Categorys.Chat, 'KICKs'],
+    label: 'Hide Pinned KICKs',
     description: 'Hides pinned KICKs above the chat header.',
     defaultValue: true,
     effect: (enabled): ModuleCleanup | undefined =>

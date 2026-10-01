@@ -117,6 +117,12 @@ Use short, conventional types:
 
 Always choose the type that best describes the primary purpose of the commit.
 
+## Changelog Wording
+
+- Write short, simple text for users, matching the existing changelog style.
+- Describe what users can do or what was fixed. Leave code details and technical explanations in the commit description.
+- Use the existing `Added:`, `Improved:`, and `Fixed:` prefixes. Keep each entry focused on one change.
+
 ## Skill Selection Workflow
 
 The installed skills are targeted guidance, not a bundle to run for every task. For each user prompt, first identify the requested outcome and affected code or design slice, then run only the skills whose trigger directly matches. If the user names a skill, use that skill. If the task spans several areas, use every matching skill. Do not run unrelated UI, SCSS, React, architecture, or performance skills just because they are installed. Read each selected skill's `SKILL.md` and any required reference before editing. Existing ZenX rules, local architecture, and explicit user requirements take precedence over generic examples in a skill.

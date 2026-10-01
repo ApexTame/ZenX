@@ -17,18 +17,28 @@ export function isKickMediaUrl(value: unknown): value is string {
   }
 }
 
-export async function getChannelVideoSources(
+async function getChannelVideoRecords(
   channelSlug: string,
   request: typeof fetch = fetch,
-): Promise<ChannelVideoSource[]> {
+  signal?: AbortSignal,
+): Promise<Record<string, unknown>[]> {
   const response = await request(`https://kick.com/api/v2/channels/${encodeURIComponent(channelSlug)}/videos`, {
     cache: 'no-store',
+    signal,
   });
   if (!response.ok) throw new Error(`Could not load the channel videos (${response.status}).`);
 
   const payload: unknown = await response.json();
   const data = asRecord(payload);
   const videos = Array.isArray(payload) ? payload : Array.isArray(data?.data) ? data.data : [];
+  return videos.map(asRecord).filter((video) => video !== null);
+}
+
+export async function getChannelVideoSources(
+  channelSlug: string,
+  request: typeof fetch = fetch,
+): Promise<ChannelVideoSource[]> {
+  const videos = await getChannelVideoRecords(channelSlug, request);
   return videos.flatMap((value): ChannelVideoSource[] => {
     const video = asRecord(value);
     const duration = Number(video?.duration) / 1000;
@@ -37,6 +47,25 @@ export async function getChannelVideoSources(
     if (!Number.isFinite(duration) || !isKickMediaUrl(source)) return [];
     return [{ duration, source, title: typeof title === 'string' ? title : '' }];
   });
+}
+
+export async function getChannelLastLiveTime(channelSlug: string, signal?: AbortSignal): Promise<number | null> {
+  const videos = await getChannelVideoRecords(channelSlug, fetch, signal);
+  let lastLive: number | null = null;
+  for (const video of videos) {
+    if (video.is_live !== false || typeof video.start_time !== 'string') continue;
+    const duration = Number(video.duration);
+    if (!Number.isFinite(duration) || duration <= 0) continue;
+    let startedAt: number;
+    try {
+      startedAt = parseKickTimestamp(video.start_time);
+    } catch {
+      continue;
+    }
+    const endedAt = startedAt + duration;
+    if (endedAt <= Date.now() && (lastLive === null || endedAt > lastLive)) lastLive = endedAt;
+  }
+  return lastLive;
 }
 
 export function parseKickTimestamp(value: string): number {

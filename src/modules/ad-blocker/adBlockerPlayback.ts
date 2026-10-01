@@ -7,7 +7,10 @@ import { log } from '~/lib/logger';
 
 interface AdBlockerController {
   setEnabled: (enabled: boolean) => void;
+  setAdBreakEnabled: (enabled: boolean) => void;
 }
+
+const controllers = new WeakMap<Window, AdBlockerController>();
 
 const playbackEndpoint = /\/api\/v\d+\/stream\/[^/]+\/playback(?:[?#]|$)/u;
 
@@ -84,12 +87,15 @@ function makeJsonResponse(response: Response, payload: Record<string, unknown>):
   });
 }
 
-export function createAdBlockerController(pageWindow: Window): AdBlockerController {
+export function getAdBlockerController(pageWindow: Window): AdBlockerController {
+  const existing = controllers.get(pageWindow);
+  if (existing) return existing;
   const nativeFetch = pageWindow.fetch.bind(pageWindow);
   const workerController = getKickPlayerWorkerController(pageWindow);
   const catalogCache = new Map<string, { entries: ChannelVideoSource[]; storedAt: number }>();
   const catalogRequests = new Map<string, Promise<ChannelVideoSource[]>>();
   let enabled = readAdBlockerState(pageWindow.localStorage);
+  let blockAdBreaks = false;
 
   const getCatalog = async (channel: string): Promise<ChannelVideoSource[]> => {
     const cached = catalogCache.get(channel);
@@ -148,8 +154,15 @@ export function createAdBlockerController(pageWindow: Window): AdBlockerControll
       return response;
     }
 
-    const signalsChanged = suppressAdSignals(payload);
     const session = asRecord(payload.video_session);
+    if (!enabled) {
+      if (blockAdBreaks && session?.video_stream_status === 'live' && session.auto_ads_enabled === true) {
+        session.auto_ads_enabled = false;
+        return makeJsonResponse(response, payload);
+      }
+      return response;
+    }
+    const signalsChanged = suppressAdSignals(payload);
     const playback = asRecord(payload.playback_url);
     const isVod = String(session?.video_stream_status ?? '').toLowerCase() === 'vod';
 
@@ -165,15 +178,21 @@ export function createAdBlockerController(pageWindow: Window): AdBlockerControll
 
   pageWindow.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const response = await nativeFetch(input, init);
-    if (!enabled || !playbackEndpoint.test(getRequestUrl(input))) return response;
+    if ((!enabled && !blockAdBreaks) || !playbackEndpoint.test(getRequestUrl(input))) return response;
     return rewritePlayback(response, getRequestChannel(init));
   };
 
-  return {
+  const controller: AdBlockerController = {
     setEnabled(nextEnabled): void {
       enabled = nextEnabled;
       writeAdBlockerState(pageWindow.localStorage, nextEnabled);
       workerController.setAdBlockEnabled(nextEnabled);
     },
+    setAdBreakEnabled(nextEnabled): void {
+      blockAdBreaks = nextEnabled;
+      workerController.setAdBreakEnabled(nextEnabled);
+    },
   };
+  controllers.set(pageWindow, controller);
+  return controller;
 }

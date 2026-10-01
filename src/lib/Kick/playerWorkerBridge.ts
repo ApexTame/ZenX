@@ -3,6 +3,7 @@ export const controlMessage = '__zenx_player_worker__';
 export interface PlayerWorkerSettings {
   autoMaxQuality: boolean;
   blockAds: boolean;
+  blockAdBreaks: boolean;
   channel: string;
 }
 
@@ -211,13 +212,15 @@ export function runPlayerWorkerBridge(
     try {
       const original = await response.clone().text();
       let playlist = original;
-      if (settings.blockAds) {
-        if (/production-kick-vod|web\.kick\.com\/api\/v1\/stream\/manifest\.m3u8/iu.test(url)) {
-          playlist = removeStitchedSegments(playlist, response.url || url);
-        } else if (/live-video\.net/iu.test(url) && playlist.includes('#EXT-X-STREAM-INF')) {
-          playlist = (await getDirectMaster(getChannelFromToken(url) || settings.channel)) ?? playlist;
-          if (playlist !== original) reportBlock('live-playlist', url);
-        }
+      if (settings.blockAds && /production-kick-vod|web\.kick\.com\/api\/v1\/stream\/manifest\.m3u8/iu.test(url)) {
+        playlist = removeStitchedSegments(playlist, response.url || url);
+      } else if (
+        (settings.blockAds || settings.blockAdBreaks) &&
+        /live-video\.net/iu.test(url) &&
+        playlist.includes('#EXT-X-STREAM-INF')
+      ) {
+        playlist = (await getDirectMaster(getChannelFromToken(url) || settings.channel)) ?? playlist;
+        if (playlist !== original) reportBlock('live-playlist', url);
       }
 
       if (settings.autoMaxQuality) playlist = rewriteQuality(playlist);
@@ -246,11 +249,15 @@ export function runPlayerWorkerBridge(
     }
     if (message?.name === messageName && message.settings) {
       event.stopImmediatePropagation();
-      if (settings.blockAds !== message.settings.blockAds || settings.channel !== message.settings.channel) {
+      if (
+        settings.blockAds !== message.settings.blockAds ||
+        settings.blockAdBreaks !== message.settings.blockAdBreaks ||
+        settings.channel !== message.settings.channel
+      ) {
         reportedBlocks.clear();
       }
       settings = message.settings;
-      if (settings.blockAds && settings.channel) void getDirectMaster(settings.channel);
+      if ((settings.blockAds || settings.blockAdBreaks) && settings.channel) void getDirectMaster(settings.channel);
       startWorker();
       return;
     }
