@@ -1,6 +1,6 @@
 # October 1, 2026
 
-- Added: A AdBlocker to block display ads and in-stream ads.
+- Added: AdBlocker to block display ads and in-stream ads.
 - Added: Action Command accepts regex patterns as well as phrases to match varied spam.
 - Added: /help action explains bulk moderation commands with examples.
 - Added: Find and copy suggested Action patterns from repeated messages in recent chat, with matches to review.
