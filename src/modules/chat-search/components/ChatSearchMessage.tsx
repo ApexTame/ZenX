@@ -27,6 +27,7 @@ export function ChatSearchMessage({
   onCopy,
 }: ChatSearchMessageProps): React.JSX.Element {
   const { message, time, seconds } = entry;
+  const timestampTooltip = seconds === null ? new Date(message.createdAt).toLocaleString() : 'Jump to this moment';
   const className = `zenx-chat-search-message${onContext ? '' : ' context'}${selected ? ' selected' : ''}`;
   const toggleContext = (): void => onContext?.(selected ? null : message.id);
 
@@ -55,7 +56,7 @@ export function ChatSearchMessage({
       aria-expanded={onContext ? selected : undefined}
       onKeyDown={onContext ? handleKeyDown : undefined}
     >
-      <Tooltip variant="chat" content={seconds === null ? message.createdAt : 'Jump to this moment'}>
+      <Tooltip variant="chat" content={timestampTooltip}>
         {seconds === null ? (
           <span className="zenx-chat-search-time">{time}</span>
         ) : (
