@@ -23,6 +23,7 @@ interface TooltipProps {
   placement?: TooltipPlacement;
   alignment?: TooltipAlignment;
   followPointerX?: boolean;
+  offset?: number;
 }
 
 type TooltipStyle = CSSProperties & { '--zenx-tooltip-arrow': string };
@@ -34,6 +35,7 @@ export function Tooltip({
   placement = 'top',
   alignment = 'center',
   followPointerX = false,
+  offset = 8,
 }: TooltipProps): React.JSX.Element {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [pointerX, setPointerX] = useState<number | null>(null);
@@ -53,10 +55,11 @@ export function Tooltip({
           window.innerWidth,
           window.innerHeight,
           alignment,
+          offset,
         ),
       );
     },
-    [alignment, anchor, followPointerX, placement, pointerX],
+    [alignment, anchor, followPointerX, offset, placement, pointerX],
   );
 
   const setTooltip = useCallback(

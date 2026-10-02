@@ -5,23 +5,36 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   transform: translateY(-50%);
-  border-radius: 4px;
-  color: inherit;
+  border-radius: var(--edge-radius-sm, 4px);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  color: #fff;
   cursor: pointer;
+  user-select: none;
+  transition:
+    background-color 150ms cubic-bezier(0.4, 0, 0.2, 1),
+    scale 150ms cubic-bezier(0.4, 0, 0.2, 1);
 
   &.replay {
     right: 12px;
   }
 
   svg {
-    width: 15px;
-    height: 15px;
+    width: 16px;
+    height: 16px;
   }
   &:hover {
-    background: var(--ZenX-background-highlight);
+    background: var(--edge-color-state-hovered, rgb(255 255 255 / 5%));
+  }
+  &:active {
+    scale: 0.95;
+    background: var(--edge-color-state-pressed, rgb(255 255 255 / 10%));
+  }
+  &:focus-visible {
+    outline-color: var(--edge-focusRing-outline-color-default, #fff);
   }
 }
 
@@ -360,6 +373,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .zenx-chat-search-button {
+    transition: none;
+  }
   .zenx-chat-search-context-reveal {
     animation: none;
   }

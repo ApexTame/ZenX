@@ -12,7 +12,7 @@ function ActiveChatSearch(): React.JSX.Element {
     <>
       {anchor?.parentElement && (
         <ComponentPortal target={anchor.parentElement} before={anchor}>
-          <Tooltip content="Search chat">
+          <Tooltip content="Search chat" offset={16}>
             <button
               className={`zenx-chat-search-button${isVod ? ' replay' : ''}`}
               aria-label="Search chat"

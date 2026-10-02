@@ -21,8 +21,6 @@ export interface TooltipPosition {
 
 const viewportPadding = 8;
 
-const tooltipGap = 8;
-
 export function getTooltipPosition(
   anchor: TooltipBounds,
   tooltip: TooltipBounds,
@@ -30,17 +28,18 @@ export function getTooltipPosition(
   viewportWidth: number,
   viewportHeight: number,
   alignment: TooltipAlignment = 'center',
+  offset = 8,
 ): TooltipPosition {
   const horizontal = placement === 'top' || placement === 'bottom';
   const requestedLeft = horizontal
     ? anchor.left + (anchor.width - tooltip.width) / 2
     : placement === 'left'
-      ? anchor.left - tooltip.width - tooltipGap
-      : anchor.right + tooltipGap;
+      ? anchor.left - tooltip.width - offset
+      : anchor.right + offset;
   const requestedTop = horizontal
     ? placement === 'top'
-      ? anchor.top - tooltip.height - tooltipGap
-      : anchor.bottom + tooltipGap
+      ? anchor.top - tooltip.height - offset
+      : anchor.bottom + offset
     : alignment === 'start'
       ? anchor.top
       : anchor.top + (anchor.height - tooltip.height) / 2;
