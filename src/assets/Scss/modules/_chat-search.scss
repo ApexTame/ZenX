@@ -26,7 +26,7 @@
 }
 
 .zenx-chat-search-window {
-  --zenx-chat-search-input-background: var(--ZenX-background-elevated);
+  --zenx-chat-search-surface-background: var(--ZenX-background-elevated);
 
   position: fixed;
   z-index: 99998;
@@ -48,7 +48,7 @@
   font: 13px/1.5 var(--ZenX-font-family);
 
   &.transparent {
-    --zenx-chat-search-input-background: transparent;
+    --zenx-chat-search-surface-background: transparent;
 
     background: rgb(10 10 10 / 88%);
   }
@@ -72,7 +72,7 @@
     padding: 6px 8px;
     border: 1px solid var(--ZenX-border-subtle);
     border-radius: 4px;
-    background: var(--zenx-chat-search-input-background);
+    background: var(--zenx-chat-search-surface-background);
     color: var(--ZenX-text-color-normal);
     font: inherit;
   }
@@ -175,7 +175,7 @@
   padding: 0 10px;
   border: 1px solid var(--ZenX-border);
   border-radius: 4px;
-  background: var(--zenx-chat-search-input-background);
+  background: var(--zenx-chat-search-surface-background);
 
   &:focus-within {
     border-color: var(--ZenX-primary);
@@ -225,7 +225,7 @@
   padding: 6px 8px;
   border-color: var(--ZenX-border-subtle);
   border-radius: 4px;
-  background: var(--zenx-chat-search-input-background);
+  background: var(--zenx-chat-search-surface-background);
   font: inherit;
 
   &:focus,
@@ -337,7 +337,7 @@
   padding-bottom: 6px;
   border: 1px solid var(--ZenX-border);
   border-radius: 4px;
-  background: var(--ZenX-background-elevated);
+  background: var(--zenx-chat-search-surface-background);
 }
 .zenx-chat-search-context-reveal {
   display: grid;

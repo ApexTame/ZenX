@@ -15,8 +15,6 @@ interface DragState {
   x: number;
   y: number;
   rect: DOMRect;
-  transform: string;
-  willChange: string;
 }
 
 interface DraggableOptions {
@@ -54,7 +52,7 @@ export function useDraggable({
       frame = 0;
       const current = drag.current;
       if (!current || !element.current) return;
-      element.current.style.transform = `translate3d(${current.x - current.originX}px, ${current.y - current.originY}px, 0)`;
+      element.current.style.transform = `translate3d(${current.x}px, ${current.y}px, 0)`;
     };
     const move = (event: PointerEvent): void => {
       const current = drag.current;
@@ -62,7 +60,6 @@ export function useDraggable({
       if (!current.moved) {
         if (Math.hypot(event.clientX - current.pointerX, event.clientY - current.pointerY) < 3) return;
         current.moved = true;
-        if (positioning === 'transform' && element.current) element.current.style.willChange = 'transform';
       }
       const requestedX = current.originX + event.clientX - current.pointerX;
       const requestedY = current.originY + event.clientY - current.pointerY;
@@ -82,15 +79,11 @@ export function useDraggable({
       if (!current) return;
       cancelAnimationFrame(frame);
       frame = 0;
-      drag.current = null;
-      if (!current.moved) return;
-      if (positioning === 'transform' && element.current) {
-        element.current.style.left = `${current.x}px`;
-        element.current.style.top = `${current.y}px`;
-        element.current.style.transform = current.transform;
-        element.current.style.willChange = current.willChange;
+      if (current.moved) {
+        if (positioning === 'transform') paint();
+        setPosition({ x: current.x, y: current.y });
       }
-      setPosition({ x: current.x, y: current.y });
+      drag.current = null;
     };
     const escape = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') onClose();
@@ -132,15 +125,20 @@ export function useDraggable({
       x: rect.left,
       y: rect.top,
       rect,
-      transform: card.style.transform,
-      willChange: card.style.willChange,
     };
     event.preventDefault();
   };
 
   return {
     element,
-    style: { left: position.x, top: position.y },
+    style:
+      positioning === 'transform'
+        ? {
+            left: 0,
+            top: 0,
+            transform: `translate3d(${position.x}px, ${position.y}px, 0)`,
+          }
+        : { left: position.x, top: position.y },
     startDragging,
   };
 }
