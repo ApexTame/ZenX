@@ -27,8 +27,8 @@ export function ChatSearchHeader({
           {transparent ? <EyeSlashIcon aria-hidden="true" /> : <EyeIcon aria-hidden="true" />}
         </button>
       </Tooltip>
-      <Tooltip content="Close search">
-        <button aria-label="Close chat search" onClick={onClose}>
+      <Tooltip content="Close">
+        <button aria-label="Close" onClick={onClose}>
           <CloseIcon />
         </button>
       </Tooltip>

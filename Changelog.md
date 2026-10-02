@@ -1,4 +1,4 @@
-# October [date] 2026
+# October 3, 2026
 
 - Added: Search live and VOD chat For messages and users.
 - Added: Remember your volume across streams and VODs.
