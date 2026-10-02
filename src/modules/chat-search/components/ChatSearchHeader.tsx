@@ -22,7 +22,7 @@ export function ChatSearchHeader({
     <div className="zenx-chat-search-header" onPointerDown={onDrag}>
       <ZenXIcon />
       <span className="zenx-chat-search-title">Search</span>
-      <Tooltip content={transparent ? 'Opaque window' : 'Transparent window'}>
+      <Tooltip content={transparent ? 'Opaque window' : 'Transparent'}>
         <button aria-label="Toggle window transparency" aria-pressed={transparent} onClick={onToggleTransparency}>
           {transparent ? <EyeSlashIcon aria-hidden="true" /> : <EyeIcon aria-hidden="true" />}
         </button>
