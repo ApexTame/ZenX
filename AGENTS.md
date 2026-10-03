@@ -21,6 +21,18 @@ ZenX is a chrome extension for kick. where rebuilds the chat experience with a c
 - Follow the existing codebase structure, naming conventions, and coding style.
 - For Kick page integration, use the existing Kick React hook helpers to find and mount against React-owned hosts. Do not add DOM polling or selector-based mounts when a React host is available. Use the matched host for its own geometry and interactions, especially when a page has multiple chats.
 
+## React UI Style
+
+- Shared UI belongs in `src/UI`; input controls and their local hooks belong in `src/app/settings/components/inputs`. Feature views belong in their module's `components` folder. Keep Settings-specific views in `src/app/settings/components` and chat-specific views with their chat feature.
+- Use small, explicit props and compose views with children. Reuse existing controls and editor framing instead of repeating their markup or adding a generic UI schema.
+- Render repeated UI in named components with focused props rather than large inline render helpers. Keep interaction and data logic in local hooks when a view needs them; avoid hooks or wrapper components that only pass through to another function.
+- Import shared UI and controls directly from their files. Keep feature views in `components`, and reuse `src/UI` and `src/app/settings/components/inputs` instead of adding another shared component container.
+- Features that only control native Kick UI should use the existing React host helpers and a cleanup function. Do not add an empty React view, polling loop, or selector mount for those features.
+- Keep navigation, persistence, subscriptions, and interaction cleanup in hooks with their owner. Keep state updaters pure; perform writes in event handlers or the existing persistence hooks.
+- Preserve slider preview/commit behavior and the existing refs and animation frames used for dragging and player volume. Do not move every pointer update into React state.
+- Keep shared styles in `src/assets/Scss/ui`, theme tokens in `src/assets/Scss/_tokens.scss`, and feature styles with their existing owner. Preserve existing classes and appearance during code-only refactors.
+- Kick renders native sidebar views and shared icons with its own React instance. Preserve their compiler exclusions; do not introduce ZenX hooks into those native views.
+
 ## Dead Code and Useless Code Removal
 
 Proactively remove unused or unnecessary code with every change.
@@ -46,6 +58,7 @@ Proactively remove unused or unnecessary code with every change.
 - `<aside>`
 - `<footer>`
 - `<strong>`
+- `<small>`
 - `<figure>` / `<figcaption>` etc.
 
 # Codebase Organization
@@ -66,6 +79,7 @@ ZenX/
 │   ├── lib/              # External integrations and general utilities
 │   ├── modules/          # Independent extension features
 │   ├── store/            # Application state
+│   ├── UI/               # Shared UI and editor framing
 │   └── types/            # Shared TypeScript types
 ├── manifest.ts           # Chrome extension manifest
 ├── index.html            # Vite entry document
