@@ -30,7 +30,7 @@ export function ChatSearchControls({ query, vod, onChange }: ChatSearchControlsP
           onChange={(event) => onChange({ text: event.target.value })}
         />
         {query.text ? (
-          <button aria-label="Clear search phrase" onClick={() => onChange({ text: '' })}>
+          <button aria-label="Clear" onClick={() => onChange({ text: '' })}>
             <CloseIcon />
           </button>
         ) : null}
