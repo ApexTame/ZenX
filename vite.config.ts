@@ -63,7 +63,15 @@ export default defineConfig(({ mode }): UserConfig => {
     },
     plugins: [
       react(),
-      babel({ presets: [reactCompilerPreset()] }),
+      babel({
+        presets: [reactCompilerPreset()],
+        // Kick renders these with its own React instance; compiler-inserted hooks would use ZenX's instance.
+        exclude: [
+          /[\\/]node_modules[\\/]|\0rolldown[\\/]runtime\.js/u,
+          /[\\/]src[\\/]assets[\\/]Icons[\\/]/u,
+          /[\\/]sidebar-favorites[\\/]components[\\/]Native[^\\/]*\.tsx$/u,
+        ],
+      }),
       createModuleWatchPlugin(),
       createManifestPlugin(target),
     ],

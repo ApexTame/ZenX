@@ -20,6 +20,8 @@ export function useSidebarFollowingSearch() {
     let link: HTMLElement | null = null;
     let section: HTMLElement | null = null;
     let controls: Element | null = null;
+    let sectionOwner: symbol | null = null;
+    let navigationOwner: symbol | null = null;
     const rows = new Set<HTMLElement>();
     const queryRef = { current: '' };
 
@@ -48,11 +50,16 @@ export function useSidebarFollowingSearch() {
         return following;
       },
       (element) => {
+        const owner = Symbol();
+        sectionOwner = owner;
         section = element;
-        controls = element.nextElementSibling;
+        const sectionControls = element.nextElementSibling;
+        controls = sectionControls;
         render();
         return (): void => {
-          controls?.classList.remove('zenx-sidebar-following-controls-hidden');
+          sectionControls?.classList.remove('zenx-sidebar-following-controls-hidden');
+          if (sectionOwner !== owner) return;
+          sectionOwner = null;
           controls = null;
           section = null;
           render();
@@ -79,6 +86,8 @@ export function useSidebarFollowingSearch() {
         const item = findFiberParent(fiber, (parent) => parent.type === 'li');
         const anchor = item && getReactHost(item);
         if (!anchor?.parentElement) return (): void => undefined;
+        const owner = Symbol();
+        navigationOwner = owner;
         link = element;
         searchHost = anchor.parentElement;
         searchBefore = anchor.nextSibling;
@@ -87,6 +96,8 @@ export function useSidebarFollowingSearch() {
         render();
         return (): void => {
           resize.disconnect();
+          if (navigationOwner !== owner) return;
+          navigationOwner = null;
           searchHost = null;
           searchBefore = null;
           link = null;

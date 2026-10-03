@@ -6,8 +6,8 @@ import {
   normalizeSidebarPreviewDelay,
   SidebarPreviewAudioSettingId,
   SidebarPreviewDelaySettingId,
-} from '~/modules/sidebar-stream-preview/sidebarStreamPreview';
-import type { SidebarPreviewPosition } from '~/modules/sidebar-stream-preview/sidebarStreamPreview';
+} from '~/modules/sidebars/sidebar-stream-preview/sidebarStreamPreview';
+import type { SidebarPreviewPosition } from '~/modules/sidebars/sidebar-stream-preview/sidebarStreamPreview';
 export interface SidebarChannel {
   slug: string;
   username: string;

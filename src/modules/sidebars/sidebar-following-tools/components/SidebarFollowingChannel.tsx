@@ -1,10 +1,11 @@
-import { memo } from 'react';
+import type { ReactNode } from 'react';
 import OfflineIcon from '~/assets/Icons/Kick/OfflineIcon';
 import type { FollowedChannel } from '~/types/channel';
-import { SidebarLastLive } from '~/modules/sidebar-last-live/SidebarLastLive';
+import { SidebarLastLive } from '~/modules/sidebars/sidebar-last-live/components/SidebarLastLive';
 
 interface SidebarFollowingChannelProps {
   channel: FollowedChannel;
+  pin: ReactNode;
 }
 
 const compactViewerCountFormatter = new Intl.NumberFormat(undefined, {
@@ -13,11 +14,7 @@ const compactViewerCountFormatter = new Intl.NumberFormat(undefined, {
 });
 const viewerCountFormatter = new Intl.NumberFormat();
 
-function formatCompactViewerCount(viewerCount: number): string {
-  return compactViewerCountFormatter.format(viewerCount);
-}
-
-function SidebarFollowingChannelComponent({ channel }: SidebarFollowingChannelProps): React.JSX.Element {
+export function SidebarFollowingChannel({ channel, pin }: SidebarFollowingChannelProps): React.JSX.Element {
   return (
     <a
       className={channel.isLive ? 'zenx-sidebar-following-channel' : 'zenx-sidebar-following-channel offline'}
@@ -32,7 +29,10 @@ function SidebarFollowingChannelComponent({ channel }: SidebarFollowingChannelPr
       </span>
       <span className="zenx-sidebar-following-content">
         <span className="zenx-sidebar-following-info">
-          <span>{channel.username}</span>
+          <span className={pin ? 'zenx-sidebar-pinnable-name' : undefined}>
+            {channel.username}
+            {pin}
+          </span>
           {channel.isLive && (channel.categoryName || channel.sessionTitle) ? (
             <small>{channel.categoryName || channel.sessionTitle}</small>
           ) : null}
@@ -43,7 +43,7 @@ function SidebarFollowingChannelComponent({ channel }: SidebarFollowingChannelPr
             <span />
             {channel.showViewerCount ? (
               <span title={viewerCountFormatter.format(channel.viewerCount)}>
-                {formatCompactViewerCount(channel.viewerCount)}
+                {compactViewerCountFormatter.format(channel.viewerCount)}
               </span>
             ) : null}
           </span>
@@ -56,5 +56,3 @@ function SidebarFollowingChannelComponent({ channel }: SidebarFollowingChannelPr
     </a>
   );
 }
-
-export const SidebarFollowingChannel = memo(SidebarFollowingChannelComponent);

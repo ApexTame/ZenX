@@ -1,6 +1,6 @@
-import { getSidebarPlayerUrl } from '~/modules/sidebar-stream-preview/sidebarStreamPreview';
-import { useSidebarStreamPreview } from '~/modules/sidebar-stream-preview/useSidebarStreamPreview';
-import type { SidebarPreviewSnapshot } from '~/modules/sidebar-stream-preview/useSidebarStreamPreview';
+import { getSidebarPlayerUrl } from '~/modules/sidebars/sidebar-stream-preview/sidebarStreamPreview';
+import { useSidebarStreamPreview } from '~/modules/sidebars/sidebar-stream-preview/useSidebarStreamPreview';
+import type { SidebarPreviewSnapshot } from '~/modules/sidebars/sidebar-stream-preview/useSidebarStreamPreview';
 
 function SidebarStreamPreviewCard({ preview }: { preview: SidebarPreviewSnapshot }): React.JSX.Element {
   const { channel, position, audioEnabled } = preview;

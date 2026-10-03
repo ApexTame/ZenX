@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
-import { readLastLiveTime, subscribeLastLiveTime } from '~/modules/sidebar-last-live/lastLiveCache';
+import { readLastLiveTime, subscribeLastLiveTime } from '~/modules/sidebars/sidebar-last-live/lastLiveCache';
 const clockListeners = new Set<() => void>();
 let now = Date.now();
 let clockTimer: ReturnType<typeof setInterval> | undefined;

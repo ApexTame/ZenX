@@ -3,8 +3,8 @@ import {
   formatLastLive,
   SidebarLastLiveFormatSettingId,
   SidebarLastLiveSettingId,
-} from '~/modules/sidebar-last-live/lastLiveTime';
-import { useLastLiveClock, useLastLiveTime } from '~/modules/sidebar-last-live/useLastLiveTime';
+} from '~/modules/sidebars/sidebar-last-live/lastLiveTime';
+import { useLastLiveClock, useLastLiveTime } from '~/modules/sidebars/sidebar-last-live/useLastLiveTime';
 
 function LastLiveLabel({ channelSlug }: { channelSlug: string }): React.JSX.Element | null {
   const timestamp = useLastLiveTime(channelSlug);

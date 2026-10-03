@@ -1,7 +1,10 @@
 import { Categorys } from '~/app/settings/settings';
 import { DefineModule } from '~/modules/moduleDefinition';
-import { mountSidebarLastLive } from '~/modules/sidebar-last-live/mountSidebarLastLive';
-import { SidebarLastLiveFormatSettingId, SidebarLastLiveSettingId } from '~/modules/sidebar-last-live/lastLiveTime';
+import { mountSidebarLastLive } from '~/modules/sidebars/sidebar-last-live/mountSidebarLastLive';
+import {
+  SidebarLastLiveFormatSettingId,
+  SidebarLastLiveSettingId,
+} from '~/modules/sidebars/sidebar-last-live/lastLiveTime';
 
 const category: [number, string] = [Categorys.Layout, 'Sidebar'];
 

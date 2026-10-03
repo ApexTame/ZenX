@@ -1,8 +1,8 @@
 import { ComponentPortal } from '~/modules/mountComponent';
-import { useSidebarFollowingSearch } from '~/modules/sidebar-following-tools/useSidebarFollowingSearch';
+import { useSidebarFollowingSearch } from '~/modules/sidebars/sidebar-following-tools/useSidebarFollowingSearch';
 import { useFollowedChannels } from '~/composables/useFollowedChannels';
-import { SidebarFollowingResults } from '~/modules/sidebar-following-tools/SidebarFollowingResults';
-import { SidebarFollowingSearch } from '~/modules/sidebar-following-tools/SidebarFollowingSearch';
+import { SidebarFollowingResults } from '~/modules/sidebars/sidebar-following-tools/components/SidebarFollowingResults';
+import { SidebarFollowingSearch } from '~/modules/sidebars/sidebar-following-tools/components/SidebarFollowingSearch';
 
 export function SidebarFollowingFeature(): React.JSX.Element {
   const { inputRef, query, hosts, updateQuery } = useSidebarFollowingSearch();

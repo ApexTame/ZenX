@@ -1,6 +1,6 @@
 import { Categorys } from '~/app/settings/settings';
 import { DefineModule } from '~/modules/moduleDefinition';
-import { mountSidebarFollowingSearch } from '~/modules/sidebar-following-tools/mountSidebarFollowingSearch';
+import { mountSidebarFollowingSearch } from '~/modules/sidebars/sidebar-following-tools/mountSidebarFollowingSearch';
 
 export const ModuleId = 'sidebar-following-tools';
 

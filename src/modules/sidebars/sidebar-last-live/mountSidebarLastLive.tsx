@@ -1,7 +1,7 @@
 import { findReactComponent, getReactHost, watchReactComponents } from '~/composables/UseReactHook';
 import { mountComponent } from '~/modules/mountComponent';
-import { SidebarLastLive } from '~/modules/sidebar-last-live/SidebarLastLive';
-import { invalidateLastLiveTime, subscribeLastLiveTime } from '~/modules/sidebar-last-live/lastLiveCache';
+import { SidebarLastLive } from '~/modules/sidebars/sidebar-last-live/components/SidebarLastLive';
+import { invalidateLastLiveTime, subscribeLastLiveTime } from '~/modules/sidebars/sidebar-last-live/lastLiveCache';
 
 interface SidebarChannelProps {
   slug: string;
@@ -22,7 +22,9 @@ export function mountSidebarLastLive(): () => void {
       ) {
         return null;
       }
-      const live = channel.sectionName === 'following' && typeof channel.viewerCount === 'number';
+      const live =
+        (channel.sectionName === 'following' || channel.sectionName === 'zenx-favorites') &&
+        typeof channel.viewerCount === 'number';
       if (live) return { key: `${channel.slug}:live`, data: { slug: channel.slug, host: null, live } };
       if (channel.gaEvent !== 'click_sidebar_offline_channel') return null;
       const name = findReactComponent<{ children?: string }>(

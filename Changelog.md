@@ -1,3 +1,7 @@
+# October [date], 2026
+
+- Added: Pin sidebar channels and organize them into groups in your chosen order.
+
 # October 3, 2026
 
 - Added: Search live and VOD chat For messages and users.

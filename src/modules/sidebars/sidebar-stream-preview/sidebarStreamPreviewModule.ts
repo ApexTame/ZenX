@@ -1,11 +1,11 @@
 import { Categorys } from '~/app/settings/settings';
 import { DefineModule } from '~/modules/moduleDefinition';
-import { mountSidebarStreamPreview } from '~/modules/sidebar-stream-preview/mountSidebarStreamPreview';
+import { mountSidebarStreamPreview } from '~/modules/sidebars/sidebar-stream-preview/mountSidebarStreamPreview';
 import {
   DefaultSidebarPreviewDelay,
   SidebarPreviewAudioSettingId,
   SidebarPreviewDelaySettingId,
-} from '~/modules/sidebar-stream-preview/sidebarStreamPreview';
+} from '~/modules/sidebars/sidebar-stream-preview/sidebarStreamPreview';
 
 export const ModuleId = 'sidebar-stream-preview';
 
