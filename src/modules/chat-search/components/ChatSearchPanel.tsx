@@ -22,7 +22,7 @@ function getEmptyText(results: SearchResults, isVod: boolean): string | null {
   return isVod ? 'No messages loaded in this range.' : 'Waiting for chat messages…';
 }
 
-export function ChatSearchPanel({ store, onClose }: ChatSearchPanelProps): React.JSX.Element {
+export default function ChatSearchPanel({ store, onClose }: ChatSearchPanelProps): React.JSX.Element {
   const search = useChatSearchPanel(store);
   const [transparent, setTransparent] = useState(false);
   const { element, style, startDragging } = useDraggable({

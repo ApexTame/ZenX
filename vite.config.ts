@@ -87,6 +87,16 @@ export default defineConfig(({ mode }): UserConfig => {
           codeSplitting: {
             groups: [
               {
+                name: 'mux',
+                test: /node_modules[\\/]mux\.js[\\/]/u,
+                priority: 20,
+              },
+              {
+                name: 'audio-encoder',
+                test: /node_modules[\\/]wasm-media-encoders[\\/]/u,
+                priority: 20,
+              },
+              {
                 name: 'react',
                 test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/u,
                 priority: 20,

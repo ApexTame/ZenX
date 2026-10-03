@@ -1,4 +1,4 @@
-import muxjs from 'mux.js';
+import type muxjs from 'mux.js';
 
 export type MediaDownloadFormat = 'mp4' | 'mp3';
 
@@ -466,6 +466,8 @@ async function writeMp4Segments(
   writer: DownloadWriter,
   segments: MediaSegment[],
 ): Promise<void> {
+  const { default: muxjs } = await import('mux.js');
+  options.signal.throwIfAborted();
   const transmuxer = new muxjs.mp4.Transmuxer({ keepOriginalTimestamps: false, remux: true });
   let initializationWritten = false;
   const duration = options.duration ?? segments.reduce((total, segment) => total + segment.duration, 0);
@@ -492,7 +494,11 @@ async function writeMp3Segments(
   const pageWindow = options.pageDocument.defaultView;
   if (!pageWindow) throw new Error('MP3 conversion is unavailable in this window.');
 
-  const { createMp3Encoder } = await import('wasm-media-encoders');
+  const [muxjs, createMp3Encoder] = await Promise.all([
+    import('mux.js').then((module) => module.default),
+    import('wasm-media-encoders').then((module) => module.createMp3Encoder),
+  ]);
+  options.signal.throwIfAborted();
   const encoder = await createMp3Encoder();
   const audioContext = new pageWindow.AudioContext();
   const transmuxer = new muxjs.mp4.Transmuxer({ keepOriginalTimestamps: false, remux: false });
