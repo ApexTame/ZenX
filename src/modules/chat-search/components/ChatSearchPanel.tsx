@@ -13,6 +13,7 @@ import { useChatSearchPanel } from '~/modules/chat-search/useChatSearchPanel';
 
 interface ChatSearchPanelProps {
   store: ChatSearchStore;
+  closing: boolean;
   onClose: () => void;
 }
 
@@ -22,7 +23,7 @@ function getEmptyText(results: SearchResults, isVod: boolean): string | null {
   return isVod ? 'No messages loaded in this range.' : 'Waiting for chat messages…';
 }
 
-export default function ChatSearchPanel({ store, onClose }: ChatSearchPanelProps): React.JSX.Element {
+export default function ChatSearchPanel({ store, closing, onClose }: ChatSearchPanelProps): React.JSX.Element {
   const search = useChatSearchPanel(store);
   const [transparent, setTransparent] = useState(false);
   const { element, style, startDragging } = useDraggable({
@@ -40,7 +41,11 @@ export default function ChatSearchPanel({ store, onClose }: ChatSearchPanelProps
   const toggleTransparency = (): void => setTransparent((current) => !current);
 
   return (
-    <div ref={element} style={style} className={`zenx-chat-search-window${transparent ? ' transparent' : ''}`}>
+    <div
+      ref={element}
+      style={style}
+      className={`zenx-chat-search-window${transparent ? ' transparent' : ''}${closing ? ' closing' : ''}`}
+    >
       <ChatSearchHeader
         transparent={transparent}
         onDrag={startDragging}

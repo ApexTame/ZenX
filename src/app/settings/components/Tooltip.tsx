@@ -39,7 +39,7 @@ export function Tooltip({
 }: TooltipProps): React.JSX.Element {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [pointerX, setPointerX] = useState<number | null>(null);
-  const [position, setPosition] = useState<TooltipPosition>({ top: 0, left: 0, arrowOffset: 0 });
+  const [position, setPosition] = useState<TooltipPosition>({ top: 0, left: 0, arrowOffset: 0, placement });
   const tooltipRef = useRef<HTMLDivElement | null>(null);
 
   const updatePosition = useCallback(
@@ -132,7 +132,7 @@ export function Tooltip({
       {trigger}
       {anchor &&
         createPortal(
-          <div ref={setTooltip} className={`zenx-tooltip ${variant} ${placement}`} style={style}>
+          <div ref={setTooltip} className={`zenx-tooltip ${variant} ${position.placement}`} style={style}>
             <div className="zenx-tooltip-content">{content}</div>
           </div>,
           document.body,

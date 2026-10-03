@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useChatContext } from '~/app/chat/ChatContext';
 import { getChatHostFiber } from '~/common/chat/chatHost';
 import { watchReactHost } from '~/composables/UseReactHook';
@@ -9,6 +9,19 @@ export function useChatSearch() {
   const [store] = useState(createChatSearchStore);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
+
+  useEffect(() => {
+    if (!closing) return;
+    const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 160;
+    const timer = window.setTimeout(() => setClosing(false), delay);
+    return (): void => window.clearTimeout(timer);
+  }, [closing]);
+
+  const close = useCallback((): void => {
+    setOpen(false);
+    setClosing(true);
+  }, []);
 
   useEffect(() => store.start(timeline), [store, timeline]);
   useEffect(() => store.setEmotes([...settings.emotes.keys()]), [settings.emotes, store]);
@@ -31,9 +44,16 @@ export function useChatSearch() {
     store,
     anchor,
     open,
+    closing,
     isVod,
     pageDocument: host.ownerDocument,
-    close: (): void => setOpen(false),
-    toggle: (): void => setOpen((current) => !current),
+    close,
+    toggle: (): void => {
+      if (open) close();
+      else {
+        setClosing(false);
+        setOpen(true);
+      }
+    },
   };
 }

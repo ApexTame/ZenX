@@ -9,7 +9,7 @@ import { useChatSearch } from '~/modules/chat-search/useChatSearch';
 const ChatSearchPanel = lazy(() => import('~/modules/chat-search/components/ChatSearchPanel'));
 
 function ActiveChatSearch(): React.JSX.Element {
-  const { store, anchor, open, isVod, pageDocument, close, toggle } = useChatSearch();
+  const { store, anchor, open, closing, isVod, pageDocument, close, toggle } = useChatSearch();
   return (
     <>
       {anchor?.parentElement && (
@@ -26,10 +26,10 @@ function ActiveChatSearch(): React.JSX.Element {
           </Tooltip>
         </ComponentPortal>
       )}
-      {open &&
+      {(open || closing) &&
         createPortal(
           <Suspense fallback={null}>
-            <ChatSearchPanel store={store} onClose={close} />
+            <ChatSearchPanel store={store} closing={closing} onClose={close} />
           </Suspense>,
           pageDocument.body,
         )}

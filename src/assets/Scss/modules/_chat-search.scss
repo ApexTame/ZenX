@@ -59,6 +59,12 @@
   box-shadow: 0 16px 48px rgb(0 0 0 / 45%);
   color: var(--ZenX-text-color-normal);
   font: 13px/1.5 var(--ZenX-font-family);
+  animation: zenx-chat-search-window-in 160ms ease-out;
+
+  &.closing {
+    pointer-events: none;
+    animation: zenx-chat-search-window-out 160ms ease-in forwards;
+  }
 
   &.transparent {
     --zenx-chat-search-surface-background: transparent;
@@ -100,6 +106,24 @@
     width: 15px;
     height: 15px;
     flex-shrink: 0;
+  }
+}
+
+@keyframes zenx-chat-search-window-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes zenx-chat-search-window-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
   }
 }
 
@@ -373,6 +397,14 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .zenx-chat-search-window {
+    animation: none;
+
+    &.closing {
+      opacity: 0;
+      animation: none;
+    }
+  }
   .zenx-chat-search-button {
     transition: none;
   }

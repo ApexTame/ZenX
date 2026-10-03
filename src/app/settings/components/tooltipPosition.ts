@@ -17,9 +17,16 @@ export interface TooltipPosition {
   top: number;
   left: number;
   arrowOffset: number;
+  placement: TooltipPlacement;
 }
 
 const viewportPadding = 8;
+const oppositePlacements: Record<TooltipPlacement, TooltipPlacement> = {
+  top: 'bottom',
+  bottom: 'top',
+  left: 'right',
+  right: 'left',
+};
 
 export function getTooltipPosition(
   anchor: TooltipBounds,
@@ -31,13 +38,25 @@ export function getTooltipPosition(
   offset = 8,
 ): TooltipPosition {
   const horizontal = placement === 'top' || placement === 'bottom';
+  const availableSpace = {
+    top: anchor.top - viewportPadding,
+    bottom: viewportHeight - anchor.bottom - viewportPadding,
+    left: anchor.left - viewportPadding,
+    right: viewportWidth - anchor.right - viewportPadding,
+  };
+  const opposite = oppositePlacements[placement];
+  const requiredSpace = (horizontal ? tooltip.height : tooltip.width) + offset;
+  const resolvedPlacement =
+    availableSpace[placement] < requiredSpace && availableSpace[opposite] > availableSpace[placement]
+      ? opposite
+      : placement;
   const requestedLeft = horizontal
     ? anchor.left + (anchor.width - tooltip.width) / 2
-    : placement === 'left'
+    : resolvedPlacement === 'left'
       ? anchor.left - tooltip.width - offset
       : anchor.right + offset;
   const requestedTop = horizontal
-    ? placement === 'top'
+    ? resolvedPlacement === 'top'
       ? anchor.top - tooltip.height - offset
       : anchor.bottom + offset
     : alignment === 'start'
@@ -52,5 +71,6 @@ export function getTooltipPosition(
     left,
     top,
     arrowOffset: Math.min(Math.max(viewportPadding, center), Math.max(viewportPadding, size - viewportPadding)),
+    placement: resolvedPlacement,
   };
 }

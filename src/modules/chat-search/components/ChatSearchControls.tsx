@@ -29,9 +29,11 @@ export function ChatSearchControls({ query, vod, onChange }: ChatSearchControlsP
           value={query.text}
           onChange={(event) => onChange({ text: event.target.value })}
         />
-        <button aria-label="Clear search phrase" disabled={!query.text} onClick={() => onChange({ text: '' })}>
-          <CloseIcon />
-        </button>
+        {query.text ? (
+          <button aria-label="Clear search phrase" onClick={() => onChange({ text: '' })}>
+            <CloseIcon />
+          </button>
+        ) : null}
       </div>
       <div className="zenx-chat-search-filters">
         <input
