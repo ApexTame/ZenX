@@ -1,8 +1,6 @@
-import { memo } from 'react';
+import { ChatRow } from '~/app/chat/Chat/ChatRow';
 import type { ChatFeedItem } from '~/types/events';
 import { useChatContext, useChatItems, useFirstLiveMessageId } from '~/app/chat/ChatContext';
-import { ChatEvent } from '~/app/chat/Chat/ChatEvent';
-import { ChatMessage } from '~/app/chat/Chat/ChatMessage';
 import { useChatFeature } from '~/composables/useChatFeature';
 import { getVisibleChatFeed } from '~/common/chat/chatFeed';
 import { useBlockedContent } from '~/modules/blocked-content/useBlockedContent';
@@ -10,31 +8,6 @@ import { useBlockedContent } from '~/modules/blocked-content/useBlockedContent';
 interface ChatListProps {
   items: ChatFeedItem[];
 }
-
-const ChatRow = memo(function ChatRow({
-  item,
-  showModerationState,
-  firstLive,
-}: {
-  item: ChatFeedItem;
-  showModerationState: boolean;
-  firstLive: boolean;
-}): React.JSX.Element {
-  return (
-    <div className="zenx-message">
-      {firstLive && (
-        <div className="zenx-new-messages">
-          <span>New messages</span>
-        </div>
-      )}
-      {item.kind === 'message' ? (
-        <ChatMessage message={item.message} showModerationState={showModerationState} />
-      ) : (
-        <ChatEvent event={item.event} />
-      )}
-    </div>
-  );
-});
 
 export function ChatList({ items }: ChatListProps): React.JSX.Element {
   const { moderation, timeline, isVod, settings } = useChatContext();

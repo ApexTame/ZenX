@@ -1,6 +1,6 @@
 import { Categorys } from '~/app/settings/settings';
 import { DefineModule } from '~/modules/moduleDefinition';
-import { BlockedContentEditor } from '~/modules/blocked-content/BlockedContentEditor';
+import { BlockedContentEditor } from '~/modules/blocked-content/components/BlockedContentEditor';
 import { hasBlockedContentSettings, subscribeBlockedContentSettings } from '~/modules/blocked-content/blockedContent';
 
 export const ModuleId = 'blocked-content';

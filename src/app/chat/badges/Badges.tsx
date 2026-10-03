@@ -15,7 +15,7 @@ import {
 import type { BadgeComponentProps } from '~/types/badges';
 import type { SubscriberBadge } from '~/types/channel';
 import type { KickChatSender } from '~/types/chat';
-import { Tooltip } from '~/app/settings/components/Tooltip';
+import { ChatBadge } from '~/app/chat/badges/ChatBadge';
 import { useChatFeature } from '~/composables/useChatFeature';
 import { useSevenTvCosmetics } from '~/composables/useSeventvCosmetics';
 
@@ -81,21 +81,14 @@ export function Badges({ sender }: BadgesProps): React.JSX.Element | null {
         const Badge = badgeKey ? badgeComponents[badgeKey] : null;
 
         return (
-          <Tooltip
+          <ChatBadge
             key={`${badge.badge_type}-${badge.name}`}
-            content={getImageBadgeTooltip(badge, level)}
-            variant="chat"
+            label={badge.name}
+            tooltip={getImageBadgeTooltip(badge, level)}
+            imageUrl={imageUrl}
           >
-            <span className="zenx-chat-badge">
-              {imageUrl ? (
-                <img className="zenx-chat-badge-image" src={imageUrl} alt={badge.name} />
-              ) : Badge ? (
-                <Badge width={14} height={14} badge={{ type: badge.badge_type, text: badge.name }} />
-              ) : (
-                <span className="zenx-chat-badge-text">{badge.name.slice(0, 1).toUpperCase()}</span>
-              )}
-            </span>
-          </Tooltip>
+            {Badge ? <Badge width={14} height={14} badge={{ type: badge.badge_type, text: badge.name }} /> : null}
+          </ChatBadge>
         );
       })}
       {textBadges.map((badge) => {
@@ -104,30 +97,23 @@ export function Badges({ sender }: BadgesProps): React.JSX.Element | null {
         const subscriberImage = getSubscriberBadgeImage(subscriberBadges, badge);
 
         return (
-          <Tooltip key={`${badge.type}-${badge.text}`} content={getTextBadgeTooltip(badge)} variant="chat">
-            <span className="zenx-chat-badge">
-              {subscriberImage ? (
-                <img className="zenx-chat-badge-image" src={subscriberImage} alt={badge.text} />
-              ) : Badge ? (
-                <Badge width={14} height={14} badge={badge} />
-              ) : (
-                <span className="zenx-chat-badge-text">{badge.text.slice(0, 1).toUpperCase()}</span>
-              )}
-            </span>
-          </Tooltip>
+          <ChatBadge
+            key={`${badge.type}-${badge.text}`}
+            label={badge.text}
+            tooltip={getTextBadgeTooltip(badge)}
+            imageUrl={subscriberImage}
+          >
+            {Badge ? <Badge width={14} height={14} badge={badge} /> : null}
+          </ChatBadge>
         );
       })}
       {sevenTvBadge && (
-        <Tooltip content={sevenTvBadge.tooltip || sevenTvBadge.name} variant="chat">
-          <span className="zenx-chat-badge">
-            <img
-              className="zenx-chat-badge-image"
-              src={`https://cdn.7tv.app/badge/${sevenTvBadge.id}/1x.webp`}
-              srcSet={`https://cdn.7tv.app/badge/${sevenTvBadge.id}/2x.webp 2x, https://cdn.7tv.app/badge/${sevenTvBadge.id}/3x.webp 3x`}
-              alt={sevenTvBadge.name}
-            />
-          </span>
-        </Tooltip>
+        <ChatBadge
+          label={sevenTvBadge.name}
+          tooltip={sevenTvBadge.tooltip || sevenTvBadge.name}
+          imageUrl={`https://cdn.7tv.app/badge/${sevenTvBadge.id}/1x.webp`}
+          imageSet={`https://cdn.7tv.app/badge/${sevenTvBadge.id}/2x.webp 2x, https://cdn.7tv.app/badge/${sevenTvBadge.id}/3x.webp 3x`}
+        />
       )}
     </span>
   );

@@ -78,20 +78,19 @@
       flex: 1;
       flex-direction: column;
 
-      > span,
-      > small {
+      > span {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
       }
 
-      > span {
+      > span:not(.zenx-sidebar-stream-preview-title) {
         font-size: 12px;
         font-weight: 650;
         line-height: 1.15;
       }
 
-      > small {
+      > .zenx-sidebar-stream-preview-title {
         color: var(--ZenX-text-color-secondary);
         font-size: 11px;
         line-height: 1.2;

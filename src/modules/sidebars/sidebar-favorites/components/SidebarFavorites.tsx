@@ -64,6 +64,7 @@ export function SidebarFavorites(): React.JSX.Element {
             <ComponentPortal key={id} target={name}>
               <SidebarPin
                 pinned={pinned.has(channel.channelSlug)}
+                live={channel.isLive}
                 channel={{
                   slug: channel.channelSlug,
                   username: channel.username,

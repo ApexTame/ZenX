@@ -1,5 +1,5 @@
 import { mountControl } from '~/modules/mountComponent';
-import AudioCompressorButton from '~/modules/audio-compressor/AudioCompressorButton';
+import AudioCompressorButton from '~/modules/audio-compressor/components/AudioCompressorButton';
 
 export function mountAudioCompressorButton(pageDocument: Document): () => void {
   return mountControl(pageDocument, {

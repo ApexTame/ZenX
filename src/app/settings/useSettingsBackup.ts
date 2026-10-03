@@ -1,0 +1,46 @@
+import { useState } from 'react';
+import { exportSettingsBackup, importSettingsBackup, parseSettingsBackup } from '~/db/moduleSettings';
+
+function downloadBackup(content: string): void {
+  const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `zenx-settings-${new Date().toISOString().slice(0, 10)}.json`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+export function useSettingsBackup() {
+  const [message, setMessage] = useState('');
+
+  const exportSettings = (): void => {
+    void exportSettingsBackup()
+      .then((backup) => downloadBackup(JSON.stringify(backup, null, 2)))
+      .catch(() => setMessage('Settings could not be exported.'));
+  };
+
+  const importSettings = (): void => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'application/json,.json';
+    input.onchange = (): void => {
+      const file = input.files?.[0];
+      if (!file) return;
+
+      void file
+        .text()
+        .then((content) => parseSettingsBackup(JSON.parse(content) as unknown))
+        .then((backup) => {
+          if (!backup) throw new Error('Invalid ZenX settings backup.');
+          return importSettingsBackup(backup);
+        })
+        .then(() => window.location.reload())
+        .catch((error: unknown) =>
+          setMessage(error instanceof Error ? error.message : 'Settings could not be imported.'),
+        );
+    };
+    input.click();
+  };
+
+  return { message, exportSettings, importSettings };
+}

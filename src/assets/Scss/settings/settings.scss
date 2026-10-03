@@ -1,4 +1,4 @@
-@use 'varable';
+@use '../tokens';
 @use '../tooltips/tooltips';
 @use 'layout';
 @use 'settings-button';
@@ -8,6 +8,7 @@
 @use 'changelog';
 @use 'profile';
 @use 'editor';
+@use '../ui/editor' as ui-editor;
 @use 'warning';
 @use '../modules/keyword-moderation';
 @use '../modules/highlight-users';
@@ -28,10 +29,10 @@
 @use '../modules/stream-card-uptime';
 @use '../modules/vod-chat-resize';
 @use '../modules/vod-downloader';
-@use 'inputs/controls';
-@use 'inputs/toggle';
-@use 'inputs/slider';
-@use 'inputs/color-picker';
-@use 'inputs/select-box';
-@use 'inputs/text-input';
+@use 'controls';
+@use '../ui/toggle';
+@use '../ui/slider';
+@use '../ui/color-picker';
+@use '../ui/select-box';
+@use '../ui/text-input';
 @use 'responsive';

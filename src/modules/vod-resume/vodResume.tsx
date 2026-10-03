@@ -1,4 +1,4 @@
-import { VodResumeProgress } from '~/modules/vod-resume/VodResumeProgress';
+import { VodResumeProgress } from '~/modules/vod-resume/components/VodResumeProgress';
 import { getVodIdFromUrl, getVodResumeTime, VodProgressMaxAge } from '~/modules/vod-resume/vodProgress';
 import { createVodProgressStore } from '~/modules/vod-resume/vodProgressStore';
 import { mountComponent } from '~/modules/mountComponent';

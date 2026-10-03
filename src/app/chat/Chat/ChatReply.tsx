@@ -1,7 +1,7 @@
 import type { ChatMessage } from '~/types/chat';
 import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
 import { useChatContext } from '~/app/chat/ChatContext';
-import { Tooltip } from '~/app/settings/components/Tooltip';
+import { Tooltip } from '~/UI/Tooltip';
 
 export function ChatReply({ message }: { message: ChatMessage }): React.JSX.Element | null {
   const { chatActions, isVod, settings } = useChatContext();

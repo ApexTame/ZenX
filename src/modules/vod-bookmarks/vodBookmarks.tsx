@@ -1,9 +1,9 @@
 import { getKickRoute } from '~/common/kickRoute';
 import { getPlayerVideo } from '~/composables/usePlayerHost';
-import { VodBookmarkMarkers } from '~/modules/vod-bookmarks/VodBookmarkMarkers';
+import { VodBookmarkMarkers } from '~/modules/vod-bookmarks/components/VodBookmarkMarkers';
 import { mountControl, mountComponent } from '~/modules/mountComponent';
 import { watchReactHost } from '~/composables/UseReactHook';
-import VodBookmarkControl from '~/modules/vod-bookmarks/VodBookmarkControl';
+import VodBookmarkControl from '~/modules/vod-bookmarks/components/VodBookmarkControl';
 import { createVodBookmarkStore } from '~/modules/vod-bookmarks/vodBookmarkStore';
 import type { VodBookmarkStore } from '~/modules/vod-bookmarks/vodBookmarkStore';
 import { getBookmarkedMoment } from '~/modules/vod-bookmarks/vodBookmarkTime';

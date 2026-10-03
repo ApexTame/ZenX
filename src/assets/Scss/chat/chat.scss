@@ -1,5 +1,5 @@
-@use '../settings/varable';
-@use '../settings/inputs/select-box';
+@use '../tokens' as theme;
+@use '../ui/select-box';
 @use 'feed';
 @use 'message';
 @use 'badges';

@@ -9,13 +9,13 @@ import type { ChatFeedItem } from '~/types/events';
 const emptyItems: ChatFeedItem[] = [];
 const getEmptyItems = (): ChatFeedItem[] => emptyItems;
 const skipSubscription = (): (() => void) => () => undefined;
-interface PanelPosition {
+export interface ModLogPosition {
   bottom: number;
   left: number;
   width: number;
 }
 
-function getPanelPosition(button: HTMLElement | null): PanelPosition | null {
+function getModLogPosition(button: HTMLElement | null): ModLogPosition | null {
   if (!button?.isConnected) return null;
   const footer = findReactFiberParent<Record<string, unknown>>(
     button,
@@ -42,7 +42,7 @@ export function useModLogger() {
   const [buttonMount, setButtonMount] = useState<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<ModerationLogTab>('deleted');
-  const [position, setPosition] = useState<PanelPosition | null>(null);
+  const [position, setPosition] = useState<ModLogPosition | null>(null);
   const { timeline, host } = useChatContext();
   const items = useSyncExternalStore(
     open ? timeline.subscribe : skipSubscription,
@@ -61,7 +61,7 @@ export function useModLogger() {
           (getChatHostFiber(host)?.stateNode as HTMLElement | null)?.contains(fiber.stateNode) === true,
         (button) => {
           setButtonMount(button);
-          setPosition(getPanelPosition(button));
+          setPosition(getModLogPosition(button));
           return (): void => setButtonMount((current) => (current === button ? null : current));
         },
       ),
@@ -70,7 +70,7 @@ export function useModLogger() {
 
   useEffect(() => {
     if (!open) return;
-    const updatePosition = (): void => setPosition(getPanelPosition(buttonMount));
+    const updatePosition = (): void => setPosition(getModLogPosition(buttonMount));
     const closeOnEscape = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') close();
     };
@@ -96,7 +96,7 @@ export function useModLogger() {
       close();
       return;
     }
-    setPosition(getPanelPosition(buttonMount));
+    setPosition(getModLogPosition(buttonMount));
     setOpen(true);
   };
 

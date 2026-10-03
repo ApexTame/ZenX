@@ -113,12 +113,12 @@
         flex-direction: column;
         gap: 2px;
 
-        > span {
+        > span:not(.zenx-vod-downloader-channel) {
           font-size: 18px;
           font-weight: 750;
         }
 
-        small {
+        .zenx-vod-downloader-channel {
           color: var(--zenx-vod-text-secondary);
           font-size: 12px;
           font-weight: 600;
@@ -232,20 +232,19 @@
           border-color: var(--zenx-vod-primary);
         }
 
-        > span,
-        small {
+        > span {
           max-width: 100%;
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
         }
 
-        > span {
+        > span:not(.zenx-vod-downloader-quality-detail) {
           font-size: 13px;
           font-weight: 750;
         }
 
-        small {
+        .zenx-vod-downloader-quality-detail {
           color: var(--zenx-vod-text-subtle);
           font-size: 10px;
           font-weight: 600;

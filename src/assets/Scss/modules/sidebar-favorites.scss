@@ -162,8 +162,9 @@
   padding: 10px 0;
   border-top: 1px solid var(--ZenX-border-subtle);
 
-  > small {
+  > .zenx-favorite-editor-empty {
     color: var(--ZenX-text-color-muted);
+    font-size: smaller;
   }
 }
 

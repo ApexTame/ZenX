@@ -1,6 +1,6 @@
 import { getKickRoute } from '~/common/kickRoute';
 import { mountControl } from '~/modules/mountComponent';
-import VodDownloaderButton from '~/modules/vod-downloader/VodDownloaderButton';
+import VodDownloaderButton from '~/modules/vod-downloader/components/VodDownloaderButton';
 
 export function mountVodDownloader(pageDocument: Document = document): () => void {
   return mountControl(pageDocument, {

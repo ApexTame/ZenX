@@ -34,7 +34,7 @@ export function SidebarFollowingChannel({ channel, pin }: SidebarFollowingChanne
             {pin}
           </span>
           {channel.isLive && (channel.categoryName || channel.sessionTitle) ? (
-            <small>{channel.categoryName || channel.sessionTitle}</small>
+            <span className="zenx-sidebar-following-category">{channel.categoryName || channel.sessionTitle}</span>
           ) : null}
           {!channel.isLive ? <SidebarLastLive channelSlug={channel.channelSlug} /> : null}
         </span>

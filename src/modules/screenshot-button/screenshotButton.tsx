@@ -1,8 +1,8 @@
 import { mountControl } from '~/modules/mountComponent';
 import { log } from '~/lib/logger';
 import { captureFrame, copyScreenshot, saveScreenshot } from '~/modules/screenshot-button/screenshotCapture';
-import ScreenshotControl from '~/modules/screenshot-button/ScreenshotControl';
-import type { ScreenshotMode } from '~/modules/screenshot-button/ScreenshotControl';
+import ScreenshotControl from '~/modules/screenshot-button/components/ScreenshotControl';
+import type { ScreenshotMode } from '~/modules/screenshot-button/components/ScreenshotControl';
 import '~/assets/Scss/modules/screenshot-button.scss';
 
 function findVideo(pageDocument: Document): HTMLVideoElement | null {

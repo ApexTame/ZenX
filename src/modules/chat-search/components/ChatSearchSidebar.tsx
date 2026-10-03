@@ -1,7 +1,7 @@
 import SearchIcon from '~/assets/Icons/ControlIcons/SearchIcon';
 import DownloadIcon from '~/assets/Icons/ModuleIcons/DownloadIcon';
 import LeaderboardIcon from '~/assets/Icons/ModuleIcons/LeaderboardIcon';
-import { Tooltip } from '~/app/settings/components/Tooltip';
+import { Tooltip } from '~/UI/Tooltip';
 import type { SearchTab } from '~/modules/chat-search/useChatSearchPanel';
 
 interface ChatSearchSidebarProps {

@@ -1,5 +1,5 @@
 import PinIcon from '~/assets/Icons/ActionIcons/PinIcon';
-import { Tooltip } from '~/app/settings/components/Tooltip';
+import { Tooltip } from '~/UI/Tooltip';
 
 interface PinButtonProps {
   disabled: boolean;

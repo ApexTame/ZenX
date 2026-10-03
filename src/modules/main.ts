@@ -5,7 +5,7 @@ import '~/assets/Scss/settings/settings.scss';
 import type { ChatModule, ModuleDefinition, ModuleFile } from '~/modules/moduleDefinition';
 import { startModules } from '~/modules/moduleRunner';
 import { mountChat } from '~/app/chat/main';
-import { mountSettingsButton } from '~/modules/settingsButton/SettingsButton';
+import { mountSettingsButton } from '~/modules/settingsButton/components/SettingsButton';
 import { interceptKickAuthorization } from '~/lib/Kick/request';
 import { loadModuleSettings } from '~/db/moduleSettings';
 import { configureUpdateNotices } from '~/store/updateNotices';

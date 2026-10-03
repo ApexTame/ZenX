@@ -1,6 +1,6 @@
 import { mountComponent } from '~/modules/mountComponent';
 import { watchReactHost, findFiberParent, getReactHost } from '~/composables/UseReactHook';
-import { FavoriteQuickEmotes } from '~/modules/favorite-quick-emotes/FavoriteQuickEmotes';
+import { FavoriteQuickEmotes } from '~/modules/favorite-quick-emotes/components/FavoriteQuickEmotes';
 
 export function mountFavoriteQuickEmotes(): () => void {
   return watchReactHost(

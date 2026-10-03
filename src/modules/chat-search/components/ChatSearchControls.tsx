@@ -1,7 +1,7 @@
 import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import SearchIcon from '~/assets/Icons/ControlIcons/SearchIcon';
-import SelectBox from '~/app/settings/components/Inputs/SelectBox';
-import type { SelectOption } from '~/app/settings/components/Inputs/SelectBox';
+import SelectBox from '~/app/settings/components/inputs/SelectBox';
+import type { SelectOption } from '~/app/settings/components/inputs/SelectBox';
 import type { SearchQuery } from '~/modules/chat-search/chatSearchIndex';
 import type { ChatSearchPanelState } from '~/modules/chat-search/useChatSearchPanel';
 

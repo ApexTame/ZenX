@@ -4,7 +4,7 @@ import { getNativePlayer, getPlayerVideo } from '~/composables/usePlayerHost';
 import { asRecord } from '~/common/objects';
 import { mountComponent } from '~/modules/mountComponent';
 import { createVodChatHeatmapStore } from '~/modules/vod-chat-heatmap/vodChatHeatmapStore';
-import { VodChatHeatmap } from '~/modules/vod-chat-heatmap/VodChatHeatmap';
+import { VodChatHeatmap } from '~/modules/vod-chat-heatmap/components/VodChatHeatmap';
 
 interface SeekPlayer {
   getHTMLVideoElement: () => HTMLVideoElement;

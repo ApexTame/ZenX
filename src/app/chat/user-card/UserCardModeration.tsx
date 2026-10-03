@@ -3,7 +3,7 @@ import GlobeIcon from '~/assets/Icons/ChatIcons/GlobeIcon';
 import ResetIcon from '~/assets/Icons/ActionIcons/ResetIcon';
 import LoadingIcon from '~/assets/Icons/ControlIcons/LoadingIcon';
 import type { KickChatSender } from '~/types/chat';
-import { Tooltip } from '~/app/settings/components/Tooltip';
+import { Tooltip } from '~/UI/Tooltip';
 
 import { useUserCardModeration } from '~/composables/useUserCardModeration';
 interface UserCardModerationProps {

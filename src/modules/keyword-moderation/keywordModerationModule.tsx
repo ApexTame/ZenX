@@ -1,7 +1,7 @@
 import { DefineModule } from '~/modules/moduleDefinition';
 import { Categorys } from '~/app/settings/settings';
 import { hasKeywordRules, subscribeKeywordRules } from '~/db/chatData';
-import { KeywordRulesEditor } from '~/modules/keyword-moderation/KeywordRulesEditor';
+import { KeywordRulesEditor } from '~/modules/keyword-moderation/components/KeywordRulesEditor';
 
 export const ModuleId = 'keyword-moderation-rules';
 

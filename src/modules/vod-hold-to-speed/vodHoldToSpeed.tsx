@@ -2,7 +2,7 @@ import { getKickRoute } from '~/common/kickRoute';
 import { getPlayerHost } from '~/composables/usePlayerHost';
 import { watchReactHost } from '~/composables/UseReactHook';
 import { mountComponent } from '~/modules/mountComponent';
-import { VodHoldSpeedIndicator } from '~/modules/vod-hold-to-speed/VodHoldSpeedIndicator';
+import { VodHoldSpeedIndicator } from '~/modules/vod-hold-to-speed/components/VodHoldSpeedIndicator';
 import '~/assets/Scss/modules/vod-hold-to-speed.scss';
 
 export function startVodHoldToSpeed(pageDocument: Document = document): () => void {

@@ -1,5 +1,5 @@
 import { Categorys } from '~/app/settings/settings';
-import MentionAlerts from '~/modules/mention-alerts/MentionAlerts';
+import MentionAlerts from '~/modules/mention-alerts/components/MentionAlerts';
 import { DefineModule } from '~/modules/moduleDefinition';
 import { setChatFeature } from '~/store/chatFeatures';
 

@@ -2,7 +2,7 @@ import { asRecord } from '~/common/objects';
 import { watchReactComponents } from '~/composables/UseReactHook';
 import { getPlayerHost } from '~/composables/usePlayerHost';
 import { mountComponent } from '~/modules/mountComponent';
-import { VolumePopup } from '~/modules/volume-on-mouse-wheel/VolumePopup';
+import { VolumePopup } from '~/modules/volume-on-mouse-wheel/components/VolumePopup';
 import type { VolumePlayer } from '~/modules/volume-on-mouse-wheel/useWheelVolume';
 
 interface PlayerProps {

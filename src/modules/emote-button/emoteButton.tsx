@@ -2,7 +2,7 @@ import { mountComponent } from '~/modules/mountComponent';
 import { findReactComponent, patchReactRenderer, watchReactComponents } from '~/composables/UseReactHook';
 import type { ReactFiber } from '~/composables/UseReactHook';
 import { getKickRoute } from '~/common/kickRoute';
-import { EmoteButton } from '~/modules/emote-button/EmoteMenuButton';
+import { EmoteButton } from '~/modules/emote-button/components/EmoteMenuButton';
 
 export type EmoteButtonPlacement = 'input' | 'below';
 

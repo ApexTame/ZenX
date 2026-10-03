@@ -1,5 +1,5 @@
 import { Categorys } from '~/app/settings/settings';
-import { HighlightMessagesEditor } from '~/modules/highlight-messages/HighlightMessagesEditor';
+import { HighlightMessagesEditor } from '~/modules/highlight-messages/components/HighlightMessagesEditor';
 import {
   hasHighlightMessageSettings,
   subscribeHighlightMessageSettings,

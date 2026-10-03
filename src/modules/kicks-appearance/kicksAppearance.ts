@@ -1,5 +1,5 @@
 import { getModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
-import type { SelectOption } from '~/app/settings/components/Inputs/SelectBox';
+import type { SelectOption } from '~/app/settings/components/inputs/SelectBox';
 
 export type KicksDisplay = 'card' | 'inline' | 'hidden';
 

@@ -30,6 +30,7 @@ export function NativeFavoriteChannel(props: NativeFavoriteChannelProps): ReactN
   delete linkProps.ref;
   delete linkProps.onClick;
   delete linkProps.gaEventParams;
+  if (!live) delete linkProps.tooltipContent;
   return {
     ...template,
     key: slug,
@@ -38,15 +39,12 @@ export function NativeFavoriteChannel(props: NativeFavoriteChannelProps): ReactN
       href: `/${slug}`,
       isActive: location.pathname === `/${slug}` || location.pathname.startsWith(`/${slug}/`),
       'data-testid': `zenx-sidebar-favorite-${slug}`,
-      ...(template.props.tooltipContent
+      ...(live && template.props.tooltipContent && tooltip
         ? {
-            tooltipContent:
-              live && tooltip
-                ? {
-                    ...tooltip,
-                    props: { ...tooltip.props, username, category: categoryName, title, viewerCount, showViewCount },
-                  }
-                : `${username} · ${props.status ?? 'Offline'}`,
+            tooltipContent: {
+              ...tooltip,
+              props: { ...tooltip.props, username, category: categoryName, title, viewerCount, showViewCount },
+            },
           }
         : {}),
       children: [

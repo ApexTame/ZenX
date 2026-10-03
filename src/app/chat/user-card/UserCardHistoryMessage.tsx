@@ -1,0 +1,60 @@
+import type { CSSProperties } from 'react';
+import type { UserCardMessage } from '~/types/user';
+import type { KickChatSender } from '~/types/chat';
+import type { EmoteMap } from '~/types/emotes';
+import { Badges } from '~/app/chat/badges/Badges';
+import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
+
+const messageTimeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+
+interface UserCardHistoryMessageProps {
+  message: UserCardMessage;
+  sender: KickChatSender;
+  emotes: EmoteMap;
+  usernameStyle: CSSProperties;
+}
+
+function formatTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return messageTimeFormat.format(date);
+}
+
+function getModerationLabel(message: UserCardMessage): string | null {
+  if (message.moderationState === 'deleted') return '(Deleted)';
+  if (message.moderationState === 'banned') return '(Banned)';
+  if (message.moderationState === 'timedout') return '(Timed out)';
+  return null;
+}
+
+export function UserCardHistoryMessage({
+  message,
+  sender,
+  emotes,
+  usernameStyle,
+}: UserCardHistoryMessageProps): React.JSX.Element {
+  const moderationLabel = getModerationLabel(message);
+  const className = message.moderationState
+    ? `zenx-user-card-message deleted ${message.moderationState}`
+    : 'zenx-user-card-message';
+  return (
+    <div className={className}>
+      <time className="zenx-user-card-message-time">{formatTime(message.createdAt)}</time>
+      <span className="zenx-user-card-message-line">
+        <span className="zenx-chat-user">
+          <Badges sender={sender} />
+          <span className="zenx-chat-user-username" style={usernameStyle}>
+            {sender.username}
+          </span>
+        </span>
+        <span className="zenx-user-card-message-separator">: </span>
+        <span className="zenx-user-card-message-body">
+          <MessageTokens interactiveMentions content={message.content} emotes={emotes} />
+        </span>
+        {moderationLabel && (
+          <span className={`zenx-user-card-message-moderated ${message.moderationState}`}> {moderationLabel}</span>
+        )}
+      </span>
+    </div>
+  );
+}

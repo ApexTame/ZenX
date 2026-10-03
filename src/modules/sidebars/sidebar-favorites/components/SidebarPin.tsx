@@ -7,9 +7,10 @@ import type { SidebarFavorite } from '~/modules/sidebars/sidebar-favorites/sideb
 interface SidebarPinProps {
   channel: Omit<SidebarFavorite, 'groupId'>;
   pinned: boolean;
+  live: boolean;
 }
 
-export function SidebarPin({ channel, pinned }: SidebarPinProps): React.JSX.Element {
+export function SidebarPin({ channel, pinned, live }: SidebarPinProps): React.JSX.Element {
   const label = `${pinned ? 'Unpin' : 'Pin'} ${channel.username}`;
   const ref = useCallback(
     (element: HTMLSpanElement | null) => {
@@ -42,7 +43,7 @@ export function SidebarPin({ channel, pinned }: SidebarPinProps): React.JSX.Elem
       tabIndex={0}
       aria-label={label}
       aria-pressed={pinned}
-      title={label}
+      title={live ? label : undefined}
     >
       {pinned ? <PinOffIcon aria-hidden="true" /> : <PinIcon aria-hidden="true" />}
     </span>

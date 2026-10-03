@@ -1,6 +1,6 @@
 import { mountComponent } from '~/modules/mountComponent';
 import { watchReactHost, findFiberParent } from '~/composables/UseReactHook';
-import KickAccentLogo from '~/modules/kick-accent-color/KickAccentLogo';
+import KickAccentLogo from '~/modules/kick-accent-color/components/KickAccentLogo';
 
 const activeMounts = new WeakMap<Document, () => void>();
 

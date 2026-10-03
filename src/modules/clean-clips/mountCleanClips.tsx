@@ -1,7 +1,7 @@
 import { mountComponent } from '~/modules/mountComponent';
 import { asRecord } from '~/common/objects';
 import { findFiberParent, visitReactFibers, watchReactComponents } from '~/composables/UseReactHook';
-import CleanClipDownload from './CleanClipDownload';
+import CleanClipDownload from '~/modules/clean-clips/components/CleanClipDownload';
 
 interface DownloadDialog {
   dialog: HTMLElement;

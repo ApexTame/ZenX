@@ -4,7 +4,7 @@ import { asRecord } from '~/common/objects';
 import { watchReactComponents, findFiberParent, getReactHost } from '~/composables/UseReactHook';
 import { getChannelViewerCount } from '~/lib/Kick/getChannel';
 import { mountComponent } from '~/modules/mountComponent';
-import { ViewerCount } from '~/modules/show-hidden-viewer-count/ViewerCount';
+import { ViewerCount } from '~/modules/show-hidden-viewer-count/components/ViewerCount';
 
 export function showHiddenViewerCount(): () => void {
   const stopLabels = watchReactComponents<

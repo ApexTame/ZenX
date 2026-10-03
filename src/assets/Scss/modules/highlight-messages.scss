@@ -40,12 +40,12 @@
       flex-direction: column;
       gap: 2px;
 
-      > span {
+      > span:not(.zenx-highlight-message-description) {
         font-size: 12px;
         font-weight: 700;
       }
 
-      > small {
+      > .zenx-highlight-message-description {
         overflow: hidden;
         color: var(--ZenX-text-color-muted);
         font-size: 10px;

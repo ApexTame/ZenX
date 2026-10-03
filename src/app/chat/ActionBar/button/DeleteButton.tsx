@@ -1,5 +1,5 @@
 import DeleteIcon from '~/assets/Icons/ActionIcons/DeleteIcon';
-import { Tooltip } from '~/app/settings/components/Tooltip';
+import { Tooltip } from '~/UI/Tooltip';
 
 interface DeleteButtonProps {
   disabled: boolean;

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import PinOffIcon from '~/assets/Icons/ActionIcons/PinOffIcon';
-import SelectBox from '~/app/settings/components/Inputs/SelectBox';
+import SelectBox from '~/app/settings/components/inputs/SelectBox';
 import { FavoriteOrderButtons } from '~/modules/sidebars/sidebar-favorites/components/FavoriteOrderButtons';
 import { FavoriteChannelIdentity } from '~/modules/sidebars/sidebar-favorites/components/FavoriteChannelIdentity';
 import FolderIcon from '~/assets/Icons/ModuleIcons/FolderIcon';
@@ -83,7 +83,7 @@ export function FavoriteGroupEditor({ group, settings }: FavoriteGroupEditorProp
         )}
       </div>
       {!members.length ? (
-        <small>No pinned channels in this group.</small>
+        <span className="zenx-favorite-editor-empty">No pinned channels in this group.</span>
       ) : (
         members.map((favorite, position) => (
           <div className="zenx-favorite-editor-channel" key={favorite.slug}>

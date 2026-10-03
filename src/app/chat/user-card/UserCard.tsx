@@ -4,7 +4,7 @@ import { useChatContext } from '~/app/chat/ChatContext';
 import { UserCardContext } from '~/app/chat/user-card/UserCardContext';
 import { UserCardIdentity } from '~/app/chat/user-card/UserCardIdentity';
 import { UserCardHistory } from '~/app/chat/user-card/UserCardHistory';
-import { Draggable } from '~/app/settings/components/Draggable';
+import { Draggable } from '~/UI/Draggable';
 import type { UserCardRequest } from '~/types/user';
 
 function getCardPosition(x: number, y: number): { x: number; y: number } {

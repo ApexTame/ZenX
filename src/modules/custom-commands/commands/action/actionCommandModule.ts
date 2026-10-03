@@ -1,4 +1,4 @@
-import { CustomCommandMenu } from '~/modules/custom-commands/CustomCommandMenu';
+import { CustomCommandMenu } from '~/modules/custom-commands/components/CustomCommandMenu';
 import { Categorys } from '~/app/settings/settings';
 import { DefineModule } from '~/modules/moduleDefinition';
 import { setChatFeature } from '~/store/chatFeatures';

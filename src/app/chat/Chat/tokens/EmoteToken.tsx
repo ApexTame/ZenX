@@ -1,4 +1,4 @@
-import { Tooltip } from '~/app/settings/components/Tooltip';
+import { Tooltip } from '~/UI/Tooltip';
 import { useChatFeature } from '~/composables/useChatFeature';
 
 interface EmoteTokenProps {

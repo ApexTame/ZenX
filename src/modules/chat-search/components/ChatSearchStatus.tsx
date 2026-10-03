@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import { Tooltip } from '~/app/settings/components/Tooltip';
+import { Tooltip } from '~/UI/Tooltip';
 import type { ChatSearchSnapshot } from '~/modules/chat-search/chatSearchStore';
 
 interface ChatSearchFooterProps {

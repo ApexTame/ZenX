@@ -43,6 +43,7 @@ export function SidebarFollowingResults({
             favoritesEnabled ? (
               <SidebarPin
                 pinned={false}
+                live={channel.isLive}
                 channel={{
                   slug: channel.channelSlug,
                   username: channel.username,

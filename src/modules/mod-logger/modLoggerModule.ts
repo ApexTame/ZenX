@@ -1,4 +1,4 @@
-import { ModLogger } from '~/modules/mod-logger/ModLogger';
+import { ModLogger } from '~/modules/mod-logger/components/ModLogger';
 import { Categorys } from '~/app/settings/settings';
 import { DefineModule } from '~/modules/moduleDefinition';
 import { setChatFeature } from '~/store/chatFeatures';

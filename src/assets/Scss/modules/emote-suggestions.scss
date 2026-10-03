@@ -79,22 +79,21 @@
         object-fit: contain;
       }
 
-      span,
-      small {
+      span {
         min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
       }
 
-      span {
+      .zenx-emote-suggestion-name {
         align-self: end;
         font-size: 12px;
         font-weight: 700;
         line-height: 1.2;
       }
 
-      small {
+      .zenx-emote-suggestion-provider {
         align-self: start;
         color: var(--ZenX-text-color-muted);
         font-size: 10px;

@@ -88,13 +88,13 @@
           border-top: 1px solid var(--ZenX-border-subtle);
         }
 
-        > span {
+        > span:not(.zenx-settings-search-path) {
           font-size: 13px;
           font-weight: 700;
           line-height: 1.35;
         }
 
-        > small {
+        > .zenx-settings-search-path {
           color: var(--ZenX-text-color-muted);
           font-size: 12px;
           line-height: 1.4;

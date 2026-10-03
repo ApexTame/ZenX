@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import CopyIcon from '~/assets/Icons/ActionIcons/CopyIcon';
 import CheckIcon from '~/assets/Icons/ControlIcons/CheckIcon';
-import { Tooltip } from '~/app/settings/components/Tooltip';
+import { Tooltip } from '~/UI/Tooltip';
 
 interface CopyButtonProps {
   content: string;

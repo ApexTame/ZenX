@@ -9,7 +9,7 @@ async function renderSettings(): Promise<void> {
   if (new URLSearchParams(window.location.search).get('permission') === AdBlockerSettingId) {
     document.documentElement.classList.add('zenx-permission-page-root');
     document.title = 'ZenX AdBlocker Permission';
-    const { AdBlockerPermission } = await import('~/modules/ad-blocker/AdBlockerPermission');
+    const { AdBlockerPermission } = await import('~/modules/ad-blocker/components/AdBlockerPermission');
     root.render(<AdBlockerPermission />);
     return;
   }

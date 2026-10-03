@@ -1,6 +1,9 @@
 # October [date], 2026
 
 - Added: Pin sidebar channels and organize them into groups in your chosen order.
+- Added: Automatically show all followed channels in the sidebar.
+- Fixed: Color pickers keep your cursor in place when scrolling or resizing.
+- Fixed: Menus stay draggable when their content updates.
 
 # October 3, 2026
 

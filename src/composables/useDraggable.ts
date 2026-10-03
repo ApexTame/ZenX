@@ -1,5 +1,5 @@
 import type { CSSProperties, PointerEvent as ReactPointerEvent, RefObject } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 export interface DraggablePosition {
   x: number;
@@ -45,6 +45,7 @@ export function useDraggable({
   const [position, setPosition] = useState(initialPosition);
   const element = useRef<HTMLDivElement>(null);
   const drag = useRef<DragState | null>(null);
+  const close = useEffectEvent(onClose);
 
   useEffect(() => {
     let frame = 0;
@@ -86,13 +87,13 @@ export function useDraggable({
       drag.current = null;
     };
     const escape = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') close();
     };
     const outside = (event: PointerEvent): void => {
       const target = event.target;
       if (!(target instanceof Node) || element.current?.contains(target)) return;
       if (outsideSelector && target instanceof Element && target.closest(outsideSelector)) return;
-      if (closeOnOutside) onClose();
+      if (closeOnOutside) close();
     };
 
     window.addEventListener('pointermove', move);
@@ -109,7 +110,7 @@ export function useDraggable({
       cancelAnimationFrame(outsideFrame);
       stop();
     };
-  }, [closeOnOutside, onClose, outsideSelector, viewportPadding, positioning]);
+  }, [closeOnOutside, outsideSelector, viewportPadding, positioning]);
 
   const startDragging = (event: ReactPointerEvent<HTMLElement>): void => {
     const target = event.target as HTMLElement;

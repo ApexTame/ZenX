@@ -1,5 +1,5 @@
 import BanIcon from '~/assets/Icons/ActionIcons/BanIcon';
-import { Tooltip } from '~/app/settings/components/Tooltip';
+import { Tooltip } from '~/UI/Tooltip';
 
 interface BanButtonProps {
   disabled: boolean;

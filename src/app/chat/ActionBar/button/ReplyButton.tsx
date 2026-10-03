@@ -1,5 +1,5 @@
 import ReplyIcon from '~/assets/Icons/ActionIcons/ReplyIcon';
-import { Tooltip } from '~/app/settings/components/Tooltip';
+import { Tooltip } from '~/UI/Tooltip';
 
 interface ReplyButtonProps {
   onClick: () => void;

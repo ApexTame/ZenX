@@ -1,3 +1,5 @@
+import { EditorHeading } from '~/UI/EditorHeading';
+import { EditorActions } from '~/UI/EditorActions';
 import { useState } from 'react';
 import type { ModuleEditorProps } from '~/modules/moduleDefinition';
 import { useSidebarFavorites } from '~/modules/sidebars/sidebar-favorites/useSidebarFavorites';
@@ -26,15 +28,10 @@ export function SidebarFavoritesEditor({ onClose }: ModuleEditorProps): React.JS
   };
   return (
     <div className="zenx-sidebar-favorites-editor zenx-editor-panel">
-      <div className="zenx-editor-panel-heading">
-        <div>
-          <span className="zenx-editor-panel-title">Your sidebar</span>
-          <span className="zenx-editor-panel-description">
-            Pin your followed channels or add a channel by name. Choose groups and order below. Changes save
-            automatically.
-          </span>
-        </div>
-      </div>
+      <EditorHeading
+        title="Your sidebar"
+        description="Pin your followed channels or add a channel by name. Choose groups and order below. Changes save automatically."
+      />
       <FavoriteChannelInput />
       <div className="zenx-favorite-editor-add">
         <input
@@ -60,11 +57,11 @@ export function SidebarFavoritesEditor({ onClose }: ModuleEditorProps): React.JS
         <FavoriteGroupEditor key={`${group.id}:${group.name}`} group={group} settings={settings} />
       ))}
       <FavoriteFollowedChannels settings={settings} />
-      <div className="zenx-editor-actions">
+      <EditorActions>
         <button className="zenx-settings-editor-button" onClick={onClose}>
           Done
         </button>
-      </div>
+      </EditorActions>
     </div>
   );
 }

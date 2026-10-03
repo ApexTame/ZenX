@@ -1,5 +1,5 @@
 import TimeoutIcon from '~/assets/Icons/ActionIcons/TimeoutIcon';
-import { Tooltip } from '~/app/settings/components/Tooltip';
+import { Tooltip } from '~/UI/Tooltip';
 
 interface TimeoutButtonProps {
   disabled: boolean;

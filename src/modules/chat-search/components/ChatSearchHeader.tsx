@@ -3,7 +3,7 @@ import ZenXIcon from '~/assets/Icons/BrandIcons/ZenXIcon';
 import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import EyeIcon from '~/assets/Icons/ControlIcons/EyeIcon';
 import EyeSlashIcon from '~/assets/Icons/ControlIcons/EyeSlashIcon';
-import { Tooltip } from '~/app/settings/components/Tooltip';
+import { Tooltip } from '~/UI/Tooltip';
 
 interface ChatSearchHeaderProps {
   transparent: boolean;

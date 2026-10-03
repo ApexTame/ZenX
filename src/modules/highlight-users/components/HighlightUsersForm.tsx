@@ -1,7 +1,8 @@
+import { EditorActions } from '~/UI/EditorActions';
 import AddIcon from '~/assets/Icons/ControlIcons/AddIcon';
 import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import { useState } from 'react';
-import ColorPicker from '~/app/settings/components/Inputs/ColorPicker/ColorPicker';
+import ColorPicker from '~/app/settings/components/inputs/color-picker/ColorPicker';
 import { DefaultHighlightColor, normalizeHighlightUsername } from '~/modules/highlight-users/highlightUsers';
 import type { HighlightUsersSettings } from '~/types/highlight';
 
@@ -89,11 +90,11 @@ export function HighlightUsersForm({ settings, onDone, onUpdate }: HighlightUser
         </div>
       </div>
 
-      <div className="zenx-highlight-actions zenx-editor-actions">
+      <EditorActions className="zenx-highlight-actions">
         <button className="primary" onClick={onDone}>
           Done
         </button>
-      </div>
+      </EditorActions>
     </div>
   );
 }

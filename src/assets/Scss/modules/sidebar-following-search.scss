@@ -145,21 +145,20 @@
         flex-direction: column;
         gap: 2px;
 
-        > span,
-        > small {
+        > span {
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
         }
 
-        > span {
+        > span:not(.zenx-sidebar-following-category) {
           flex-shrink: 0;
           font-size: 14px;
           font-weight: 700;
           line-height: 1.2;
         }
 
-        > small {
+        > .zenx-sidebar-following-category {
           color: var(--ZenX-text-color-secondary);
           font-size: 12px;
           font-weight: 700;

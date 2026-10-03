@@ -9,7 +9,7 @@ import { UserCardActions } from '~/app/chat/user-card/UserCardActions';
 import { UserCardDetails } from '~/app/chat/user-card/UserCardDetails';
 import { useUserCardRoles } from '~/composables/useUserCardRoles';
 import { getBadgeLookupKeys } from '~/common/chat/badgePresentation';
-import { Avatar } from '~/app/settings/components/Avatar';
+import { Avatar } from '~/UI/Avatar';
 import { useSevenTvUsernameStyle } from '~/composables/useSeventvCosmetics';
 import { openGiftSubscriptionDialog } from '~/common/chat/userCardModel';
 

@@ -1,6 +1,6 @@
 import { Categorys } from '~/app/settings/settings';
 import { DefineModule } from '~/modules/moduleDefinition';
-import { KicksAppearanceEditor } from '~/modules/kicks-appearance/KicksAppearanceEditor';
+import { KicksAppearanceEditor } from '~/modules/kicks-appearance/components/KicksAppearanceEditor';
 import {
   hasKicksAppearanceSettings,
   subscribeKicksAppearanceSettings,

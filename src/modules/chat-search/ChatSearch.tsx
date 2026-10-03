@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { useChatFeature } from '~/composables/useChatFeature';
 import { ComponentPortal } from '~/modules/mountComponent';
-import { Tooltip } from '~/app/settings/components/Tooltip';
+import { Tooltip } from '~/UI/Tooltip';
 import SearchIcon from '~/assets/Icons/ControlIcons/SearchIcon';
 import { useChatSearch } from '~/modules/chat-search/useChatSearch';
 

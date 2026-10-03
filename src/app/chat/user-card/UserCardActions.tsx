@@ -5,7 +5,7 @@ import { Badge as ModeratorBadge } from '~/assets/Icons/Kick/Badges/ModeratorBad
 import { Badge as OgBadge } from '~/assets/Icons/Kick/Badges/OGBadge';
 import { Badge as VipBadge } from '~/assets/Icons/Kick/Badges/VipBadge';
 import type { UserCardRole, UserCardRoles } from '~/types/user';
-import { Tooltip } from '~/app/settings/components/Tooltip';
+import { Tooltip } from '~/UI/Tooltip';
 
 interface UserCardActionsProps {
   canGift: boolean;

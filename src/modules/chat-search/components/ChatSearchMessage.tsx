@@ -1,7 +1,7 @@
 import type { AnimationEvent, KeyboardEvent, MouseEvent } from 'react';
 import { ChatUser } from '~/app/chat/Chat/ChatUser';
 import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
-import { Tooltip } from '~/app/settings/components/Tooltip';
+import { Tooltip } from '~/UI/Tooltip';
 import type { SearchMessage } from '~/modules/chat-search/useChatSearchPanel';
 import type { ChatMessage } from '~/types/chat';
 import type { EmoteMap } from '~/types/emotes';

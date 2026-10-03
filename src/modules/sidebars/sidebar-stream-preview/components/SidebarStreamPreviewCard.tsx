@@ -24,7 +24,9 @@ function SidebarStreamPreviewCard({ preview }: { preview: SidebarPreviewSnapshot
         {avatarUrl ? <img src={avatarUrl} alt="" draggable={false} /> : null}
         <div className="zenx-sidebar-stream-preview-info">
           <span>{channelName}</span>
-          <small>{streamTitle === null ? '\u00a0' : streamTitle || 'Live now'}</small>
+          <span className="zenx-sidebar-stream-preview-title">
+            {streamTitle === null ? '\u00a0' : streamTitle || 'Live now'}
+          </span>
         </div>
         {viewerCount ? (
           <div className="zenx-sidebar-stream-preview-viewers">

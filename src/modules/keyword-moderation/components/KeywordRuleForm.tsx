@@ -1,7 +1,9 @@
+import { EditorHeading } from '~/UI/EditorHeading';
+import { EditorActions } from '~/UI/EditorActions';
 import DeleteIcon from '~/assets/Icons/ActionIcons/DeleteIcon';
-import SelectBox from '~/app/settings/components/Inputs/SelectBox';
-import type { SelectOption } from '~/app/settings/components/Inputs/SelectBox';
-import Toggle from '~/app/settings/components/Inputs/Toggle';
+import SelectBox from '~/app/settings/components/inputs/SelectBox';
+import type { SelectOption } from '~/app/settings/components/inputs/SelectBox';
+import Toggle from '~/app/settings/components/inputs/Toggle';
 import { supportsCrossChannelKeywordAction } from '~/modules/keyword-moderation/keywordModeration';
 import type {
   KeywordModerationRule,
@@ -60,17 +62,18 @@ export function KeywordRuleForm({
 }: KeywordRuleFormProps): React.JSX.Element {
   return (
     <div className="zenx-keyword-form zenx-editor-panel">
-      <div className="zenx-editor-panel-heading">
-        <div>
-          <span className="zenx-editor-panel-title">{draft.phrase.trim() || 'New moderation rule'}</span>
-          <span className="zenx-editor-panel-description">
+      <EditorHeading
+        title={draft.phrase.trim() || 'New moderation rule'}
+        description={
+          <>
             {draft.matchMode} · {draft.action}
-          </span>
-        </div>
+          </>
+        }
+      >
         <button className="zenx-keyword-delete" aria-label="Delete moderation rule" onClick={onDelete}>
           <DeleteIcon aria-hidden="true" />
         </button>
-      </div>
+      </EditorHeading>
 
       <div className="zenx-keyword-fields">
         <label>
@@ -144,11 +147,11 @@ export function KeywordRuleForm({
       </div>
 
       {status && <div className="zenx-keyword-status">{status}</div>}
-      <div className="zenx-keyword-actions zenx-editor-actions">
+      <EditorActions className="zenx-keyword-actions">
         <button className="primary" onClick={onSave}>
           Save rule
         </button>
-      </div>
+      </EditorActions>
     </div>
   );
 }
