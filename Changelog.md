@@ -10,7 +10,6 @@
 - Added: Auto Claim Daily Rewards.
 - Added: See when offline sidebar channels were last live, as a date or time ago.
 - Fixed: Closing the color picker could freeze the page.
-- Fixed: Remember Volume keeps your latest volume when changing streams.
 - Improved: Chat Connectivity it should be more reliable and stable.
 - Improved: Performance for On Mouse Wheel Volume.
 
