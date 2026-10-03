@@ -6,26 +6,6 @@ Hello i go By Apex Online but my Extension Called ZenX. I am a software engineer
 
 ZenX is a chrome extension for kick. where rebuilds the chat experience with a custom Rebuilt Chat, emote support, moderation tools, cosmetics, and a wide set of configurable modules for quality-of-life improvements
 
-## Talking to me
-
-- Use simple, non-technical language. Be concise and easy to understand.
-
-## Reading my prompts
-
-- I often dictate my prompts. Focus on what I mean, even when the wording is rough.
-
-## Doing the work
-
-- Infer the outcome I want from the request, conversation, and project context. Include the ordinary steps needed to make that outcome usable, even when I have not listed each step. Keep this within the requested scope.
-- Resolve routine uncertainty by inspecting the relevant context and making reasonable, reversible choices. Ask only when a missing answer would materially change the result and cannot be inferred. Continue independent work while waiting.
-- Carry the work through the necessary implementation, integration, and relevant verification. An intermediate artifact, a passing build, or a list of findings is complete only when it satisfies the requested outcome. Keep explanations concise without shortening the work.
-- In performance work, measure the actual bottleneck before changing it. Compare the same workload before and after, report the numbers and tradeoffs, and keep behavior intact.
-
-## Verification
-
-- Verify the result I’ll actually use, and be clear about anything you haven’t tested.
-- Before ending, compare the result with my original request and later corrections. If my likely next message would ask for an obvious missing step within the authorized scope, complete that step now. If something remains blocked, state exactly what is unfinished and what prevents completion.
-
 ## Development Workflow
 
 - Do not run `npm run build` inside agent sessions.
@@ -41,9 +21,16 @@ ZenX is a chrome extension for kick. where rebuilds the chat experience with a c
 - Follow the existing codebase structure, naming conventions, and coding style.
 - For Kick page integration, use the existing Kick React hook helpers to find and mount against React-owned hosts. Do not add DOM polling or selector-based mounts when a React host is available. Use the matched host for its own geometry and interactions, especially when a page has multiple chats.
 
-## Dead Code Removal
+## Dead Code and Useless Code Removal
 
-Proactively remove unused code during every change. Remove code your change makes unused, clean up adjacent dead code, delete rather than comment out, check for orphaned files. Ask: "After my change, is there any code that nothing calls, imports, or references?" If yes, delete it.
+Proactively remove unused or unnecessary code with every change.
+
+- Remove code that becomes unused as a result of your change.
+- Clean up adjacent dead, redundant, or obsolete code when it is clearly safe to do so.
+- Delete dead code rather than commenting it out.
+- Check for orphaned files, imports, functions, classes, variables, configuration, and other artifacts that are no longer referenced.
+- Before finishing, ask: "After my change, is there any code that nothing calls, imports, or references?"
+- If the answer is yes, delete it rather than leaving it behind.
 
 #### Memory Management
 
