@@ -47,7 +47,7 @@ export const initialSearchQuery: SearchQuery = {
 export function createChatSearchIndex() {
   type IndexedDocument = SearchDocument & { lower: string; words: string[]; nativeEmotes: string[] };
   const documents = new Map<string, IndexedDocument>();
-  const ordered: IndexedDocument[] = [];
+  let ordered: IndexedDocument[] = [];
   let matches: IndexedDocument[] = [];
   const users = new Map<string, number>();
   const words = new Map<string, number>();
@@ -75,12 +75,24 @@ export function createChatSearchIndex() {
     }
     return left;
   };
-  const insert = (list: IndexedDocument[], document: IndexedDocument): void => {
-    list.splice(position(list, document), 0, document);
-  };
-  const remove = (list: IndexedDocument[], document: IndexedDocument): void => {
-    const index = position(list, document);
-    if (list[index]?.id === document.id) list.splice(index, 1);
+  const merge = (list: IndexedDocument[], additions: IndexedDocument[], replaced: Set<string>): IndexedDocument[] => {
+    if (!replaced.size && (!list.length || !additions.length || compare(list.at(-1)!, additions[0]) < 0)) {
+      for (const document of additions) list.push(document);
+      return list;
+    }
+    const merged: IndexedDocument[] = [];
+    let existing = 0;
+    let added = 0;
+    while (existing < list.length || added < additions.length) {
+      if (existing < list.length && replaced.has(list[existing].id)) {
+        existing += 1;
+        continue;
+      }
+      if (added < additions.length && (existing >= list.length || compare(additions[added], list[existing]) < 0))
+        merged.push(additions[added++]);
+      else merged.push(list[existing++]);
+    }
+    return merged;
   };
   const count = (map: Map<string, number>, key: string, change: number): void => {
     const value = (map.get(key) ?? 0) + change;
@@ -104,14 +116,19 @@ export function createChatSearchIndex() {
   return {
     process(request: SearchRequest): SearchResults | null {
       if (request.type === 'ingest') {
-        statistics = null;
+        const batch = new Map<string, IndexedDocument>();
+        const replaced = new Set<string>();
         for (const source of request.documents) {
           const previous = documents.get(source.id);
+          if (
+            previous &&
+            previous.content === source.content &&
+            previous.username === source.username &&
+            previous.time === source.time
+          )
+            continue;
           if (previous) {
-            remove(ordered, previous);
-            if (matches[position(matches, previous)]?.id === previous.id) {
-              remove(matches, previous);
-            }
+            replaced.add(source.id);
             countDocument(previous, -1);
           }
           const names: string[] = [];
@@ -132,12 +149,14 @@ export function createChatSearchIndex() {
             nativeEmotes: names,
           };
           documents.set(source.id, document);
-          insert(ordered, document);
+          batch.set(source.id, document);
           countDocument(document, 1);
-          if (accepts(document)) {
-            insert(matches, document);
-          }
         }
+        if (!batch.size) return null;
+        statistics = null;
+        const additions = [...batch.values()].sort(compare);
+        ordered = merge(ordered, additions, replaced);
+        matches = merge(matches, additions.filter(accepts), replaced);
         return null;
       }
       if (request.type === 'emotes') {

@@ -76,20 +76,23 @@ export function createVodChatSearch({ onMessages, onProgress, isFull }: VodChatS
         const readPage = async (range: SearchRange): Promise<void> => {
           const page = await getBackgroundReplayChatHistory(channelId, range.cursor, request.signal);
           request.signal.throwIfAborted();
-          let oldest = Infinity;
+          if (page.cursor && !/^\d+$/.test(page.cursor)) throw new Error('Kick returned an invalid chat cursor.');
+          const cursor = page.cursor ? BigInt(page.cursor) : null;
+          const oldest = cursor === null ? range.from : Number(cursor) / 1_000;
           onMessages(
             page.messages.filter((message) => {
               const time = Date.parse(message.createdAt);
-              if (Number.isFinite(time)) oldest = Math.min(oldest, time);
               return time >= range.from && time <= range.to;
             }),
           );
-          // Kick truncates created_at to seconds. Drain the entire boundary second before stopping.
-          range.done = !page.cursor || oldest < range.from;
-          if (!range.done && (!/^\d+$/.test(page.cursor!) || BigInt(page.cursor!) >= BigInt(range.cursor))) {
-            throw new Error('Kick repeated a chat page.');
+          // Coverage follows Kick's precise cursor; created_at only has whole-second precision.
+          range.done = cursor === null || oldest < range.from;
+          if (!range.done) {
+            // Kick excludes the cursor timestamp. Include it again so tied messages cannot be skipped.
+            const next = cursor! + 1n;
+            if (next >= BigInt(range.cursor)) throw new Error('Kick repeated a chat page.');
+            range.cursor = String(next);
           }
-          if (page.cursor) range.cursor = page.cursor;
           range.loadedFrom = range.done ? range.from : Math.max(range.from, Math.min(range.loadedFrom, oldest));
           const now = performance.now();
           if (now - lastPublished >= 200) {
@@ -126,11 +129,39 @@ export function createVodChatSearch({ onMessages, onProgress, isFull }: VodChatS
         }
         let nextRange = 0;
         const concurrency = ranges.length > 3 ? 16 : 3;
+        const takeRange = (): SearchRange | undefined => {
+          if (nextRange < ranges.length) return ranges[nextRange++];
+          if (ranges.length <= 3 || ranges.length >= 96) return;
+          let remaining: SearchRange | undefined;
+          for (const range of ranges) {
+            if (
+              !range.done &&
+              range.loadedFrom - range.from > 2_000 &&
+              (!remaining || range.loadedFrom - range.from > remaining.loadedFrom - remaining.from)
+            )
+              remaining = range;
+          }
+          if (!remaining) return;
+          // An idle lane takes half the unfinished time span, including its full boundary second.
+          const boundary = Math.floor((remaining.from + remaining.loadedFrom) / 2_000) * 1_000;
+          const range = {
+            from: remaining.from,
+            to: boundary,
+            cursor: String(boundary * 1_000),
+            loadedFrom: boundary,
+            done: false,
+          };
+          remaining.from = boundary;
+          ranges.push(range);
+          nextRange += 1;
+          return range;
+        };
         await Promise.all(
           Array.from({ length: Math.min(concurrency, ranges.length) }, async () => {
-            while (nextRange < ranges.length && !isFull()) {
+            while (!isFull()) {
               request.signal.throwIfAborted();
-              const range = ranges[nextRange++];
+              const range = takeRange();
+              if (!range) break;
               while (!range.done && !isFull()) {
                 request.signal.throwIfAborted();
                 await readPage(range);
