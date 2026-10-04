@@ -58,6 +58,7 @@ async function getReplayHistoryResponse(
   channelId: number,
   query: URLSearchParams,
   signal?: AbortSignal,
+  priority: RequestPriority = 'auto',
 ): Promise<KickChatHistoryResponse> {
   const response = await fetch(`https://web.kick.com/api/v1/chat/${channelId}/history?${query}`, {
     credentials: 'include',
@@ -66,6 +67,7 @@ async function getReplayHistoryResponse(
       'X-App-Platform': 'web',
     },
     signal,
+    priority,
   });
   if (!response.ok) throw new Error(`Could not load VOD chat (${response.status}).`);
 
@@ -94,7 +96,7 @@ export async function getBackgroundReplayChatHistory(
   signal: AbortSignal,
 ): Promise<ReplayHistoryPage> {
   await waitForReplayIdle(signal);
-  const history = await getReplayHistoryResponse(channelId, new URLSearchParams({ cursor }), signal);
+  const history = await getReplayHistoryResponse(channelId, new URLSearchParams({ cursor }), signal, 'low');
   return {
     messages: normalizeChatHistory(history.data?.messages ?? []),
     cursor: history.data?.cursor || null,
