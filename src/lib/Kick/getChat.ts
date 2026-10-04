@@ -84,6 +84,7 @@ export async function getReplayChatTimestamps(
     channelId,
     new URLSearchParams({ cursor: String(timestamp * 1_000) }),
     signal,
+    'low',
   );
   const messages = Array.isArray(history.data?.messages) ? history.data.messages : [];
   return messages.map((message) => Date.parse(message.created_at)).filter(Number.isFinite);

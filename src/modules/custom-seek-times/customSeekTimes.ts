@@ -1,8 +1,8 @@
 import { getKickRoute } from '~/common/kickRoute';
 
-function isEditableTarget(target: EventTarget | null): boolean {
+function isInteractiveTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
-  return target.matches('input, textarea, select, [contenteditable="true"]');
+  return Boolean(target.closest('input, textarea, select, button, [contenteditable="true"], [role="slider"]'));
 }
 
 export function getSeekDestination(currentTime: number, duration: number, offset: number): number {
@@ -16,7 +16,7 @@ export function startCustomSeekTimes(seconds: number, pageDocument: Document = d
 
   const seek = (event: KeyboardEvent): void => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || isEditableTarget(event.target)) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || isInteractiveTarget(event.target)) return;
 
     const route = getKickRoute(pageWindow.location.pathname, pageWindow.location.search, pageWindow.location.hostname);
     if (route.kind !== 'vod') return;

@@ -4,7 +4,9 @@
 - Added: Automatically show all followed channels in the sidebar.
 - Fixed: Color pickers keep your cursor in place when scrolling or resizing.
 - Fixed: Menus stay draggable when their content updates.
+- Fixed: VOD heat map keyboard navigation works with player shortcuts enabled.
 - Improved: VOD chat search loads large histories faster.
+- Improved: VOD chat heat maps load faster.
 
 # October 3, 2026
 

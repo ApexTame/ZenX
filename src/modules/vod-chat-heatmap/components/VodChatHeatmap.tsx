@@ -55,6 +55,14 @@ export function VodChatHeatmap({ store, video, progress, videoId, channelSlug, o
     const bounds = element.getBoundingClientRect();
     return Math.max(0, Math.min(count - 1, Math.floor(((x - bounds.left) / bounds.width) * count)));
   };
+  const jump = (target: number): void => {
+    if (state.status === 'error') {
+      store.load(channelSlug, videoId, video.duration);
+      return;
+    }
+    if (count && (state.status === 'ready' || target < Math.round(state.progress * count)))
+      onSeek(((target + 0.5) / count) * video.duration);
+  };
 
   return (
     <Tooltip
@@ -80,6 +88,12 @@ export function VodChatHeatmap({ store, video, progress, videoId, channelSlug, o
           event.stopPropagation();
         }}
         onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            event.stopPropagation();
+            jump(index);
+            return;
+          }
           if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
           event.preventDefault();
           event.stopPropagation();
@@ -94,13 +108,8 @@ export function VodChatHeatmap({ store, video, progress, videoId, channelSlug, o
         onClick={(event) => {
           event.preventDefault();
           event.stopPropagation();
-          if (state.status === 'error') {
-            store.load(channelSlug, videoId, video.duration);
-            return;
-          }
           const target = event.detail ? pick(event.currentTarget, event.clientX) : index;
-          if (count && (state.status === 'ready' || target < Math.round(state.progress * count)))
-            onSeek(((target + 0.5) / count) * video.duration);
+          jump(target);
         }}
       >
         <svg viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden="true">

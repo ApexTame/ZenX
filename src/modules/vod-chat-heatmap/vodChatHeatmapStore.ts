@@ -40,29 +40,57 @@ export function createVodChatHeatmapStore() {
 
     void (async (): Promise<void> => {
       const channel = await getChannel(channelSlug, signal);
+      signal.throwIfAborted();
       const source = await getVodReplaySource(videoId, channel.id, channel.slug, signal);
-      for (let index = 0; index < bins; index += 1) {
-        const start = source.startedAt + (index / bins) * duration * 1_000;
-        const end = source.startedAt + ((index + 1) / bins) * duration * 1_000;
-        const timestamps = await getReplayChatTimestamps(channel.id, Math.floor(end), signal);
-        signal.throwIfAborted();
-        const sampled = timestamps.filter((time) => time >= start && time < end);
-        if (sampled.length) {
-          // A full page covers only the end of a busy interval. Use its observed rate.
-          const span =
-            sampled.length > 1 && sampled.length === timestamps.length ? end - Math.min(...sampled) : end - start;
-          activity[index] = (sampled.length / Math.max(1_000, span)) * 60_000;
+      signal.throwIfAborted();
+      const completed = Array<boolean>(bins).fill(false);
+      let next = 0;
+      let loaded = 0;
+      let published = 0;
+      let lastPublish = 0;
+      const sample = async (): Promise<void> => {
+        while (next < bins) {
+          signal.throwIfAborted();
+          const index = next++;
+          const start = source.startedAt + (index / bins) * duration * 1_000;
+          const end = source.startedAt + ((index + 1) / bins) * duration * 1_000;
+          const timestamps = await getReplayChatTimestamps(channel.id, Math.floor(end), signal);
+          signal.throwIfAborted();
+          const sampled = timestamps.filter((time) => time >= start && time < end);
+          if (sampled.length) {
+            // A full page covers only the end of a busy interval. Use its observed rate.
+            const span =
+              sampled.length > 1 && sampled.length === timestamps.length ? end - Math.min(...sampled) : end - start;
+            activity[index] = (sampled.length / Math.max(1_000, span)) * 60_000;
+          }
+          completed[index] = true;
+          // Only expose the completed prefix: the timeline uses it to enable seeking.
+          while (completed[loaded]) loaded += 1;
+          const now = performance.now();
+          if (loaded > published && now - lastPublish >= 200) {
+            published = loaded;
+            lastPublish = now;
+            publish({
+              videoId,
+              status: 'loading',
+              activity: activity.map((rate, index) => (index < loaded ? rate : 0)),
+              progress: loaded / bins,
+            });
+          }
         }
-        if (index % 4 === 3 || index === bins - 1)
-          publish({ videoId, status: 'loading', activity: [...activity], progress: (index + 1) / bins });
-        if (index < bins - 1) await schedulerDelay(signal);
-      }
-      const completed: HeatmapSnapshot = { videoId, status: 'ready', activity, progress: 1 };
-      cache.set(videoId, completed);
+      };
+      await Promise.all(Array.from({ length: 3 }, sample));
+      signal.throwIfAborted();
+      const ready: HeatmapSnapshot = { videoId, status: 'ready', activity, progress: 1 };
+      cache.set(videoId, ready);
       if (cache.size > 3) cache.delete(cache.keys().next().value!);
-      publish(completed);
+      controller = null;
+      publish(ready);
     })().catch((): void => {
-      if (!signal.aborted) publish({ ...snapshot, status: 'error' });
+      if (signal.aborted || controller !== request) return;
+      request.abort();
+      controller = null;
+      publish({ ...snapshot, status: 'error' });
     });
   };
 
@@ -85,22 +113,6 @@ export function createVodChatHeatmapStore() {
       cache.clear();
     },
   };
-}
-
-function schedulerDelay(signal: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const stop = (): void => {
-      clearTimeout(timer);
-      signal.removeEventListener('abort', stop);
-      reject(signal.reason);
-    };
-    const timer = setTimeout(() => {
-      signal.removeEventListener('abort', stop);
-      resolve();
-    }, 1_000);
-    signal.addEventListener('abort', stop, { once: true });
-    if (signal.aborted) stop();
-  });
 }
 
 export type VodChatHeatmapStore = ReturnType<typeof createVodChatHeatmapStore>;
