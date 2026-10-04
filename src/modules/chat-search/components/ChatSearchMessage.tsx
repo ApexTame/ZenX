@@ -85,6 +85,7 @@ export function ChatSearchMessage({
 interface ChatSearchContextProps extends MessageActions {
   messages: SearchMessage[];
   selectedId: string;
+  closing: boolean;
   emotes: EmoteMap;
   onClose: () => void;
 }
@@ -102,13 +103,19 @@ function revealAfterAnimation(event: AnimationEvent<HTMLDivElement>): void {
 export function ChatSearchContext({
   messages,
   selectedId,
+  closing,
   emotes,
   onClose,
   onSeek,
   onCopy,
 }: ChatSearchContextProps): React.JSX.Element {
   return (
-    <div className="zenx-chat-search-context-reveal" ref={revealWithoutAnimation} onAnimationEnd={revealAfterAnimation}>
+    <div
+      className="zenx-chat-search-context-reveal"
+      ref={revealWithoutAnimation}
+      onAnimationEnd={closing ? undefined : revealAfterAnimation}
+      inert={closing}
+    >
       <div>
         <div className="zenx-chat-search-context">
           <div className="zenx-chat-search-context-title">

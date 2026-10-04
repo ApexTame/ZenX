@@ -2,6 +2,7 @@ import SearchIcon from '~/assets/Icons/ControlIcons/SearchIcon';
 import { ChatSearchContext, ChatSearchMessage } from '~/modules/chat-search/components/ChatSearchMessage';
 import type { SearchMessage } from '~/modules/chat-search/useChatSearchPanel';
 import { useSearchScroll } from '~/modules/chat-search/useSearchScroll';
+import { useSearchContext } from '~/modules/chat-search/useSearchContext';
 import type { ChatMessage } from '~/types/chat';
 import type { EmoteMap } from '~/types/emotes';
 
@@ -17,6 +18,48 @@ interface ChatSearchResultsProps {
   onContext: (id: string | null) => void;
   onSeek: (seconds: number) => void;
   onCopy: (message: ChatMessage, x: number, y: number) => void;
+}
+
+interface ChatSearchResultProps extends Pick<ChatSearchResultsProps, 'emotes' | 'onContext' | 'onSeek' | 'onCopy'> {
+  entry: SearchMessage;
+  selected: boolean;
+  context: SearchMessage[] | null;
+}
+
+function ChatSearchResult({
+  entry,
+  selected,
+  context,
+  emotes,
+  onContext,
+  onSeek,
+  onCopy,
+}: ChatSearchResultProps): React.JSX.Element {
+  const { messages, closing } = useSearchContext(context);
+
+  return (
+    <div>
+      <ChatSearchMessage
+        entry={entry}
+        emotes={emotes}
+        selected={selected}
+        onSeek={onSeek}
+        onCopy={onCopy}
+        onContext={onContext}
+      />
+      {messages && (
+        <ChatSearchContext
+          messages={messages}
+          selectedId={entry.message.id}
+          closing={closing}
+          emotes={emotes}
+          onClose={() => onContext(null)}
+          onSeek={onSeek}
+          onCopy={onCopy}
+        />
+      )}
+    </div>
+  );
 }
 
 export function ChatSearchResults({
@@ -40,26 +83,16 @@ export function ChatSearchResults({
       <div style={{ height: top }} />
       <div ref={rows}>
         {messages.map((entry) => (
-          <div key={entry.message.id}>
-            <ChatSearchMessage
-              entry={entry}
-              emotes={emotes}
-              selected={entry.message.id === selectedId}
-              onSeek={onSeek}
-              onCopy={onCopy}
-              onContext={onContext}
-            />
-            {selectedId === entry.message.id && hasContext && (
-              <ChatSearchContext
-                messages={context}
-                selectedId={selectedId}
-                emotes={emotes}
-                onClose={() => onContext(null)}
-                onSeek={onSeek}
-                onCopy={onCopy}
-              />
-            )}
-          </div>
+          <ChatSearchResult
+            key={entry.message.id}
+            entry={entry}
+            selected={entry.message.id === selectedId}
+            context={selectedId === entry.message.id && hasContext ? context : null}
+            emotes={emotes}
+            onContext={onContext}
+            onSeek={onSeek}
+            onCopy={onCopy}
+          />
         ))}
       </div>
       <div style={{ height: bottom }} />

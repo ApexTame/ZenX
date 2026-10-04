@@ -381,6 +381,12 @@
   grid-template-rows: 1fr;
   animation: zenx-search-context-open 180ms ease-out;
 
+  &[inert] {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    animation: zenx-search-context-close 180ms ease-in;
+  }
+
   > div {
     min-height: 0;
     overflow: hidden;
@@ -396,6 +402,16 @@
     opacity: 1;
   }
 }
+@keyframes zenx-search-context-close {
+  from {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .zenx-chat-search-window {
     animation: none;
@@ -408,7 +424,8 @@
   .zenx-chat-search-button {
     transition: none;
   }
-  .zenx-chat-search-context-reveal {
+  .zenx-chat-search-context-reveal,
+  .zenx-chat-search-context-reveal[inert] {
     animation: none;
   }
 }
