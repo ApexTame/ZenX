@@ -8,6 +8,7 @@ import { log } from '~/lib/logger';
 import { getKickRoute, getKickRouteKey } from '~/common/kickRoute';
 import { publishNativeChatMessages } from '~/lib/Kick/realtime';
 import { applyRootAppearance } from '~/store/rootAppearance';
+import { mountFullscreenChat } from '~/modules/fullscreen-chat/fullscreenChat';
 
 export function mountChat(chatModules: ChatModule[]): () => void {
   let mountedContainer: HTMLElement | null = null;
@@ -15,8 +16,11 @@ export function mountChat(chatModules: ChatModule[]): () => void {
   let renderedContainer: HTMLElement | null = null;
   let chatHost: HTMLElement | null = null;
   let chatRoot: ReturnType<typeof mountComponent> | null = null;
+  let stopFullscreenChat: (() => void) | null = null;
 
   const clearMount = (): void => {
+    stopFullscreenChat?.();
+    stopFullscreenChat = null;
     chatRoot?.unmount();
     chatRoot = null;
     chatHost?.remove();
@@ -40,8 +44,10 @@ export function mountChat(chatModules: ChatModule[]): () => void {
       chatRoot = mountComponent(chatHost);
     }
     if (container !== mountedContainer && chatHost) {
+      stopFullscreenChat?.();
       container.append(chatHost);
       mountedContainer = container;
+      stopFullscreenChat = mountFullscreenChat(container, chatHost);
     }
     if (!chatRoot || (routeKey === mountedRoute && container === renderedContainer)) return;
 

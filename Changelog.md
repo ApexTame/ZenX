@@ -1,5 +1,6 @@
 # October [date], 2026
 
+- Added: Keep chat visible in fullscreen with adjustable width, transparency, and position.
 - Added: Pin sidebar channels and organize them into groups in your chosen order.
 - Added: Automatically show all followed channels in the sidebar.
 - Fixed: Color pickers keep your cursor in place when scrolling or resizing.

@@ -52,6 +52,6 @@ export function UserCard({ request, onClose }: { request: UserCardRequest; onClo
         )}
       </Draggable>
     </UserCardContext>,
-    document.body,
+    document.fullscreenElement ?? document.body,
   );
 }

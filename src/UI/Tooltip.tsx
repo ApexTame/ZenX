@@ -130,7 +130,7 @@ export function Tooltip({
           <div ref={setTooltip} className={`zenx-tooltip ${variant} ${position.placement}`} style={style}>
             <div className="zenx-tooltip-content">{content}</div>
           </div>,
-          document.body,
+          document.fullscreenElement ?? document.body,
         )}
     </>
   );
