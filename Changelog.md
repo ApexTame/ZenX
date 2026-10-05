@@ -7,6 +7,7 @@
 - Fixed: VOD heat map keyboard navigation works with player shortcuts enabled.
 - Improved: VOD chat search loads large histories faster.
 - Improved: VOD chat heat maps load faster.
+- Improved: Opening and closing reply threads is smoother on busy VODs.
 
 # October 3, 2026
 

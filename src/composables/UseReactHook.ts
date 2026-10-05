@@ -125,6 +125,7 @@ interface HookOptions<Props extends object, Data> {
 }
 
 const watchers = new WeakMap<Document, ReturnType<typeof createWatcher>>();
+const watcherFrameBudgetMs = 8;
 
 export function watchReactHost(
   matches: (props: Record<string, unknown>, fiber: ReactFiber) => boolean,
@@ -147,6 +148,32 @@ function createWatcher(pageDocument: Document) {
   const subscribers = new Set<(fibers: ReactFiber[]) => void>();
   let frame = 0;
   let commitTimer = 0;
+  let scanning = false;
+  let pending = false;
+
+  const synchronize = (fibers: ReactFiber[], remaining: ((fibers: ReactFiber[]) => void)[]): void => {
+    frame = 0;
+    const deadline = performance.now() + watcherFrameBudgetMs;
+    try {
+      // Reconcile complete integrations, yielding between them so native UI can paint.
+      while (remaining.length && subscribers.size) {
+        const sync = remaining.shift()!;
+        if (subscribers.has(sync)) sync(fibers);
+        if (performance.now() >= deadline) break;
+      }
+    } finally {
+      if (remaining.length && subscribers.size) {
+        frame = requestAnimationFrame(() => synchronize(fibers, remaining));
+      } else {
+        scanning = false;
+        if (pending) {
+          pending = false;
+          schedule();
+        }
+      }
+    }
+  };
+
   const scan = (): void => {
     frame = 0;
     if (commitTimer) window.clearTimeout(commitTimer);
@@ -154,14 +181,20 @@ function createWatcher(pageDocument: Document) {
     const root = getReactRoot(pageDocument);
     const fibers: ReactFiber[] = [];
     if (root) visitReactFibers(root, (fiber) => fibers.push(fiber));
-    subscribers.forEach((sync) => sync(fibers));
+    scanning = true;
+    synchronize(fibers, [...subscribers]);
   };
   const schedule = (): void => {
+    if (!subscribers.size) return;
+    if (scanning) {
+      pending = true;
+      return;
+    }
     if (!frame) frame = requestAnimationFrame(scan);
   };
   // DOM changes reveal new hosts immediately; commit-only updates can be checked less often.
   const scheduleCommit = (): void => {
-    if (frame || commitTimer) return;
+    if ((!scanning && frame) || commitTimer) return;
     commitTimer = window.setTimeout(() => {
       commitTimer = 0;
       schedule();
@@ -227,6 +260,10 @@ function createWatcher(pageDocument: Document) {
         if (devtools?.onCommitFiberRoot === onCommit) devtools.onCommitFiberRoot = originalCommit;
         if (frame) cancelAnimationFrame(frame);
         if (commitTimer) window.clearTimeout(commitTimer);
+        frame = 0;
+        commitTimer = 0;
+        scanning = false;
+        pending = false;
         watchers.delete(pageDocument);
       };
     },
