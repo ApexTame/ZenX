@@ -1,12 +1,10 @@
-import { lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { useChatFeature } from '~/composables/useChatFeature';
 import { ComponentPortal } from '~/modules/mountComponent';
 import { Tooltip } from '~/UI/Tooltip';
 import SearchIcon from '~/assets/Icons/ControlIcons/SearchIcon';
 import { useChatSearch } from '~/modules/chat-search/useChatSearch';
-
-const ChatSearchPanel = lazy(() => import('~/modules/chat-search/components/ChatSearchPanel'));
+import ChatSearchPanel from '~/modules/chat-search/components/ChatSearchPanel';
 
 function ActiveChatSearch(): React.JSX.Element {
   const { store, anchor, open, closing, isVod, pageDocument, close, toggle } = useChatSearch();
@@ -27,12 +25,7 @@ function ActiveChatSearch(): React.JSX.Element {
         </ComponentPortal>
       )}
       {(open || closing) &&
-        createPortal(
-          <Suspense fallback={null}>
-            <ChatSearchPanel store={store} closing={closing} onClose={close} />
-          </Suspense>,
-          pageDocument.body,
-        )}
+        createPortal(<ChatSearchPanel store={store} closing={closing} onClose={close} />, pageDocument.body)}
     </>
   );
 }
