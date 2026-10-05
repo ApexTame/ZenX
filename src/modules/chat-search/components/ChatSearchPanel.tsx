@@ -30,7 +30,6 @@ export default function ChatSearchPanel({ store, closing, onClose }: ChatSearchP
     initialPosition: { x: Math.max(8, (window.innerWidth - 780) / 2), y: Math.max(8, (window.innerHeight - 560) / 2) },
     viewportPadding: 8,
     closeOnOutside: false,
-    positioning: 'transform',
     onClose,
   });
   const { snapshot, query, range } = search;

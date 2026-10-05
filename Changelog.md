@@ -9,6 +9,7 @@
 - Improved: VOD chat search loads large histories faster.
 - Improved: VOD chat heat maps load faster.
 - Improved: Opening and closing reply threads is smoother on busy VODs.
+- Improved: Settings stay smoother when dragging and scrolling on busy streams and VODs.
 
 # October 3, 2026
 

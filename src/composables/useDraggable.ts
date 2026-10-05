@@ -23,7 +23,6 @@ interface DraggableOptions {
   closeOnOutside: boolean;
   onClose: () => void;
   outsideSelector?: string;
-  positioning?: 'layout' | 'transform';
 }
 
 interface DraggableController {
@@ -40,7 +39,6 @@ export function useDraggable({
   closeOnOutside,
   onClose,
   outsideSelector,
-  positioning = 'layout',
 }: DraggableOptions): DraggableController {
   const [position, setPosition] = useState(initialPosition);
   const element = useRef<HTMLDivElement>(null);
@@ -49,11 +47,21 @@ export function useDraggable({
 
   useEffect(() => {
     let frame = 0;
+    let motion: Animation | null = null;
     const paint = (): void => {
       frame = 0;
       const current = drag.current;
-      if (!current || !element.current) return;
-      element.current.style.transform = `translate3d(${current.x}px, ${current.y}px, 0)`;
+      const card = element.current;
+      if (!current || !card) return;
+      const transform = `translate3d(${current.x}px, ${current.y}px, 0)`;
+      const keyframes = { transform: [transform, transform] };
+      // Updating an animation avoids DOM style mutations on every drag frame.
+      if (motion?.effect instanceof KeyframeEffect) {
+        motion.effect.setKeyframes(keyframes);
+      } else {
+        motion = card.animate(keyframes, { duration: 1, fill: 'both' });
+        motion.pause();
+      }
     };
     const move = (event: PointerEvent): void => {
       const current = drag.current;
@@ -68,12 +76,7 @@ export function useDraggable({
       const maximumY = window.innerHeight - viewportPadding - current.rect.height;
       current.x = Math.min(Math.max(requestedX, viewportPadding), Math.max(viewportPadding, maximumX));
       current.y = Math.min(Math.max(requestedY, viewportPadding), Math.max(viewportPadding, maximumY));
-      if (positioning === 'transform') {
-        if (!frame) frame = requestAnimationFrame(paint);
-      } else {
-        element.current?.style.setProperty('left', `${current.x}px`);
-        element.current?.style.setProperty('top', `${current.y}px`);
-      }
+      if (!frame) frame = requestAnimationFrame(paint);
     };
     const stop = (): void => {
       const current = drag.current;
@@ -81,9 +84,13 @@ export function useDraggable({
       cancelAnimationFrame(frame);
       frame = 0;
       if (current.moved) {
-        if (positioning === 'transform') paint();
+        if (element.current) {
+          element.current.style.transform = `translate3d(${current.x}px, ${current.y}px, 0)`;
+        }
         setPosition({ x: current.x, y: current.y });
       }
+      motion?.cancel();
+      motion = null;
       drag.current = null;
     };
     const escape = (event: KeyboardEvent): void => {
@@ -110,7 +117,7 @@ export function useDraggable({
       cancelAnimationFrame(outsideFrame);
       stop();
     };
-  }, [closeOnOutside, outsideSelector, viewportPadding, positioning]);
+  }, [closeOnOutside, outsideSelector, viewportPadding]);
 
   const startDragging = (event: ReactPointerEvent<HTMLElement>): void => {
     const target = event.target as HTMLElement;
@@ -132,14 +139,11 @@ export function useDraggable({
 
   return {
     element,
-    style:
-      positioning === 'transform'
-        ? {
-            left: 0,
-            top: 0,
-            transform: `translate3d(${position.x}px, ${position.y}px, 0)`,
-          }
-        : { left: position.x, top: position.y },
+    style: {
+      left: 0,
+      top: 0,
+      transform: `translate3d(${position.x}px, ${position.y}px, 0)`,
+    },
     startDragging,
   };
 }

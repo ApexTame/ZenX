@@ -19,22 +19,35 @@ export function useSettingsSubcategoryScroll(
       );
       return element ? [{ id: subcategory.id, element }] : [];
     });
+    let positions: { id: string; top: number }[] = [];
+    let height = 0;
+    let maximumScroll = 0;
     const update = (): void => {
-      const atEnd =
-        scroller.scrollHeight > scroller.clientHeight &&
-        scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1;
-      const positions = targets.map(({ id, element }) => ({ id, top: element.getBoundingClientRect().top }));
-      const activationLine = getSubcategoryActivationLine(
-        scroller.getBoundingClientRect().top,
-        scroller.clientHeight,
-        scroller.scrollTop,
-      );
+      const scrollTop = scroller.scrollTop;
+      const atEnd = maximumScroll > 0 && scrollTop >= maximumScroll - 1;
+      const activationLine = scrollTop + getSubcategoryActivationLine(0, height, scrollTop);
       const visibleId = getVisibleSubcategoryId(positions, activationLine, atEnd);
       if (visibleId) onVisibleChange(categoryId, visibleId);
     };
-    update();
+    const measure = (): void => {
+      height = scroller.clientHeight;
+      maximumScroll = scroller.scrollHeight - height;
+      // The scroller and subcategories share the menu as their offset parent.
+      // Layout offsets stay stable while dragging or animating the menu.
+      const origin = scroller.offsetTop;
+      positions = targets.map(({ id, element }) => ({ id, top: element.offsetTop - origin }));
+      update();
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(scroller);
+    observer.observe(content);
+    targets.forEach(({ element }) => observer.observe(element));
     scroller.addEventListener('scroll', update, { passive: true });
-    return (): void => scroller.removeEventListener('scroll', update);
+    return (): void => {
+      observer.disconnect();
+      scroller.removeEventListener('scroll', update);
+    };
   }, [categoryId, onVisibleChange, subcategories]);
 
   return contentRef;
