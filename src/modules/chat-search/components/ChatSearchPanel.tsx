@@ -8,6 +8,7 @@ import { ChatSearchLoading } from '~/modules/chat-search/components/ChatSearchLo
 import { ChatSearchResults } from '~/modules/chat-search/components/ChatSearchResults';
 import { ChatSearchSidebar } from '~/modules/chat-search/components/ChatSearchSidebar';
 import { ChatSearchStats } from '~/modules/chat-search/components/ChatSearchStats';
+import { ChatSearchUsers } from '~/modules/chat-search/components/ChatSearchUsers';
 import { ChatSearchCopyNotice, ChatSearchFooter } from '~/modules/chat-search/components/ChatSearchStatus';
 import { useChatSearchPanel } from '~/modules/chat-search/useChatSearchPanel';
 
@@ -54,36 +55,42 @@ export default function ChatSearchPanel({ store, closing, onClose }: ChatSearchP
       <div className="zenx-chat-search-layout">
         <ChatSearchSidebar tab={search.tab} canExport={canExport} onTabChange={search.setTab} onExport={store.export} />
         <div className="zenx-chat-search-main">
-          <ChatSearchControls query={query} vod={search.vod} onChange={search.changeQuery} />
-          {!range.valid && (
-            <span className="zenx-chat-search-error">Choose a valid start and end time within this VOD.</span>
-          )}
-          {results.error && <div className="zenx-chat-search-error">{results.error}</div>}
-          {!search.ready ? (
-            <ChatSearchLoading
-              progress={snapshot.progress}
-              indexed={results.indexed}
-              error={snapshot.error ?? results.error}
-            />
-          ) : search.tab === 'search' ? (
-            <ChatSearchResults
-              key={resultsKey}
-              total={results.total}
-              start={results.start}
-              messages={search.messages}
-              context={search.context}
-              selectedId={query.contextId}
-              emotes={search.emotes}
-              emptyText={emptyText}
-              onWindow={store.setWindow}
-              onContext={search.selectContext}
-              onSeek={search.seek}
-              onCopy={search.copy}
-            />
+          {search.tab === 'users' ? (
+            <ChatSearchUsers channel={search.channel} onCopy={search.copy} onSeek={search.seek} />
           ) : (
-            <div className="zenx-chat-search-scroll">
-              <ChatSearchStats results={results} emotes={search.emotes} onSelect={search.filterStat} />
-            </div>
+            <>
+              <ChatSearchControls query={query} vod={search.vod} onChange={search.changeQuery} />
+              {!range.valid && (
+                <span className="zenx-chat-search-error">Choose a valid start and end time within this VOD.</span>
+              )}
+              {results.error && <div className="zenx-chat-search-error">{results.error}</div>}
+              {!search.ready ? (
+                <ChatSearchLoading
+                  progress={snapshot.progress}
+                  indexed={results.indexed}
+                  error={snapshot.error ?? results.error}
+                />
+              ) : search.tab === 'search' ? (
+                <ChatSearchResults
+                  key={resultsKey}
+                  total={results.total}
+                  start={results.start}
+                  messages={search.messages}
+                  context={search.context}
+                  selectedId={query.contextId}
+                  emotes={search.emotes}
+                  emptyText={emptyText}
+                  onWindow={store.setWindow}
+                  onContext={search.selectContext}
+                  onSeek={search.seek}
+                  onCopy={search.copy}
+                />
+              ) : (
+                <div className="zenx-chat-search-scroll">
+                  <ChatSearchStats results={results} emotes={search.emotes} onSelect={search.filterStat} />
+                </div>
+              )}
+            </>
           )}
           <ChatSearchFooter channel={search.channel} isVod={search.isVod} snapshot={snapshot} onRetry={search.retry} />
         </div>

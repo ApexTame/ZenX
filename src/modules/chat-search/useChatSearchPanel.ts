@@ -43,7 +43,7 @@ export interface SearchMessage {
   seconds: number | null;
 }
 
-export type SearchTab = 'search' | 'stats';
+export type SearchTab = 'search' | 'users' | 'stats';
 
 export function useChatSearchPanel(store: ChatSearchStore) {
   const { state, replayVideo, isVod, settings, host } = useChatContext();

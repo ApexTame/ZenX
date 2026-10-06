@@ -3,10 +3,8 @@ import { useMemo } from 'react';
 import { formatUserCardDate, getUserCardDateKey } from '~/common/chat/userCardModel';
 import { useChatContext } from '~/app/chat/ChatContext';
 import { useUserCardContext } from '~/app/chat/user-card/UserCardContext';
-import { useUserCardHistory } from '~/composables/useUserCardHistory';
 import { useUserCardHistoryScroll } from '~/app/chat/user-card/useUserCardHistoryScroll';
 import { UserCardHistoryMessage } from '~/app/chat/user-card/UserCardHistoryMessage';
-import { useSevenTvUsernameStyle } from '~/composables/useSeventvCosmetics';
 import type { UserCardMessage } from '~/types/user';
 
 interface MessageGroup {
@@ -17,14 +15,12 @@ interface MessageGroup {
 }
 
 export function UserCardHistory(): React.JSX.Element {
-  const { request, channelId, canViewHistory } = useUserCardContext();
-  const { timeline, settings } = useChatContext();
+  const { request, history } = useUserCardContext();
+  const { settings } = useChatContext();
   const sender = request.sender;
   const emotes = settings.emotes;
-  const history = useUserCardHistory(sender.id, channelId, canViewHistory, timeline);
   const { messages, loading, loadingMore } = history;
   const { messagesElement, loadOlderMessages } = useUserCardHistoryScroll(history);
-  const usernameStyle = useSevenTvUsernameStyle(sender);
   const groups = useMemo(() => {
     const grouped: MessageGroup[] = [];
     messages.forEach((message) => {
@@ -59,13 +55,7 @@ export function UserCardHistory(): React.JSX.Element {
               <span>{group.label}</span>
             </div>
             {group.messages.map((message) => (
-              <UserCardHistoryMessage
-                key={message.id}
-                message={message}
-                sender={sender}
-                emotes={emotes}
-                usernameStyle={usernameStyle}
-              />
+              <UserCardHistoryMessage key={message.id} message={message} sender={sender} emotes={emotes} />
             ))}
           </div>
         ))}

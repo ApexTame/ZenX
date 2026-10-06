@@ -1,5 +1,6 @@
 # October 6, 2026
 
+- Added: Look up channel users and their available messages in Chat Search.
 - Added: Keep chat visible in fullscreen with adjustable width, transparency, and position.
 - Added: Pin sidebar channels and organize them into groups in your chosen order.
 - Added: Automatically show all followed channels in the sidebar.

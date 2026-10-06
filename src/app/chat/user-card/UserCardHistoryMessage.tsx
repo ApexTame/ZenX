@@ -1,9 +1,9 @@
-import type { CSSProperties } from 'react';
 import type { UserCardMessage } from '~/types/user';
 import type { KickChatSender } from '~/types/chat';
 import type { EmoteMap } from '~/types/emotes';
 import { Badges } from '~/app/chat/badges/Badges';
 import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
+import { useSevenTvUsernameStyle } from '~/composables/useSeventvCosmetics';
 
 const messageTimeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 
@@ -11,7 +11,6 @@ interface UserCardHistoryMessageProps {
   message: UserCardMessage;
   sender: KickChatSender;
   emotes: EmoteMap;
-  usernameStyle: CSSProperties;
 }
 
 function formatTime(value: string): string {
@@ -27,12 +26,9 @@ function getModerationLabel(message: UserCardMessage): string | null {
   return null;
 }
 
-export function UserCardHistoryMessage({
-  message,
-  sender,
-  emotes,
-  usernameStyle,
-}: UserCardHistoryMessageProps): React.JSX.Element {
+export function UserCardHistoryMessage({ message, sender, emotes }: UserCardHistoryMessageProps): React.JSX.Element {
+  const identity = message.sender ?? sender;
+  const usernameStyle = useSevenTvUsernameStyle(identity);
   const moderationLabel = getModerationLabel(message);
   const className = message.moderationState
     ? `zenx-user-card-message deleted ${message.moderationState}`
@@ -42,9 +38,9 @@ export function UserCardHistoryMessage({
       <time className="zenx-user-card-message-time">{formatTime(message.createdAt)}</time>
       <span className="zenx-user-card-message-line">
         <span className="zenx-chat-user">
-          <Badges sender={sender} />
+          <Badges sender={identity} />
           <span className="zenx-chat-user-username" style={usernameStyle}>
-            {sender.username}
+            {identity.username}
           </span>
         </span>
         <span className="zenx-user-card-message-separator">: </span>

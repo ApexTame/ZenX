@@ -20,15 +20,24 @@ interface UserCardHeaderProps {
 }
 
 export function UserCardHeader({ profile, profileLoading, onDragStart }: UserCardHeaderProps): React.JSX.Element {
-  const { request, channelSlug, channelId, chatroomId, currentUserId, subscriptionEnabled, canManageRoles, onClose } =
-    useUserCardContext();
-  const sender = request.sender;
+  const {
+    request,
+    history,
+    channelSlug,
+    channelId,
+    chatroomId,
+    currentUserId,
+    subscriptionEnabled,
+    canManageRoles,
+    onClose,
+  } = useUserCardContext();
+  const sender = history.messages.at(-1)?.sender ?? request.sender;
   const profileImageUrl = profile.profileImageUrl?.startsWith('//')
     ? `https:${profile.profileImageUrl}`
     : profile.profileImageUrl;
   const isLive = profile.isLive;
   const usernameStyle = useSevenTvUsernameStyle(sender);
-  const roleState = useUserCardRoles(channelSlug, sender, true);
+  const roleState = useUserCardRoles(channelSlug, request.sender, true);
   const canGift =
     channelId !== null &&
     chatroomId !== null &&

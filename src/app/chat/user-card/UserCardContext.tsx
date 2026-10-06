@@ -1,14 +1,15 @@
 import { createContext, useContext } from 'react';
 import type { UserCardRequest } from '~/types/user';
+import type { useUserCardHistory } from '~/composables/useUserCardHistory';
 
 interface UserCardContextValue {
   request: UserCardRequest;
+  history: ReturnType<typeof useUserCardHistory>;
   channelSlug: string;
   channelId: number | null;
   chatroomId: number | null;
   currentUserId: number | null;
   subscriptionEnabled: boolean;
-  canViewHistory: boolean;
   canManage: boolean;
   canManageRoles: boolean;
   onClose: () => void;

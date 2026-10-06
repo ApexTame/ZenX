@@ -71,15 +71,15 @@ export function useUserCardHistory(
       });
   }, [canViewHistory, channelId, history.cursor, userId]);
   const messages = useMemo(
-    () => mergeUserCardMessages(history.messages, sessionMessages),
-    [history.messages, sessionMessages],
+    () => mergeUserCardMessages(canViewHistory ? history.messages : [], sessionMessages),
+    [canViewHistory, history.messages, sessionMessages],
   );
   return {
     messages,
-    loading: history.status === 'loading',
-    loadingMore: history.status === 'loading-more',
+    loading: canViewHistory && history.status === 'loading',
+    loadingMore: canViewHistory && history.status === 'loading-more',
     historyVersion: history.version,
-    hasMore: history.cursor !== null,
+    hasMore: canViewHistory && history.cursor !== null,
     loadMore,
   };
 }

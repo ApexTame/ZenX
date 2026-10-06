@@ -5,6 +5,7 @@ import { UserCardContext } from '~/app/chat/user-card/UserCardContext';
 import { UserCardIdentity } from '~/app/chat/user-card/UserCardIdentity';
 import { UserCardHistory } from '~/app/chat/user-card/UserCardHistory';
 import { Draggable } from '~/UI/Draggable';
+import { useUserCardHistory } from '~/composables/useUserCardHistory';
 import type { UserCardRequest } from '~/types/user';
 
 function getCardPosition(x: number, y: number): { x: number; y: number } {
@@ -18,20 +19,21 @@ function getCardPosition(x: number, y: number): { x: number; y: number } {
 }
 
 export function UserCard({ request, onClose }: { request: UserCardRequest; onClose: () => void }): React.ReactPortal {
-  const { state, settings, moderation } = useChatContext();
+  const { state, settings, moderation, timeline } = useChatContext();
+  const history = useUserCardHistory(request.sender.id, state.channelId, moderation.access.canModerate, timeline);
   const canManage =
     moderation.access.canModerate &&
     request.sender.id !== moderation.access.userId &&
     request.sender.id !== state.broadcasterId;
   const context = {
     request,
+    history,
     onClose,
     channelSlug: state.channelSlug,
     channelId: state.channelId,
     chatroomId: state.chatroomId,
     currentUserId: settings.currentUser?.id ?? moderation.access.userId,
     subscriptionEnabled: state.subscriptionEnabled,
-    canViewHistory: moderation.access.canModerate,
     canManage,
     canManageRoles: moderation.access.broadcaster && canManage,
   };

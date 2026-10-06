@@ -1,4 +1,4 @@
-import type { ChatModerationState, KickChatBadge, KickChatBadgeImage, KickChatSender } from '~/types/chat';
+import type { ChatModerationState, ChatReply, KickChatBadge, KickChatBadgeImage, KickChatSender } from '~/types/chat';
 
 export interface UserCardRequest {
   sender: KickChatSender;
@@ -24,6 +24,8 @@ export interface UserCardMessage {
   id: string;
   content: string;
   createdAt: string;
+  sender?: KickChatSender;
+  reply?: ChatReply | null;
   moderationState?: ChatModerationState;
   moderationActive?: boolean;
   session?: boolean;

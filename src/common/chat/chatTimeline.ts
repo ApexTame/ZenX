@@ -33,6 +33,8 @@ export function createChatTimeline() {
         id: message.id,
         content: message.content,
         createdAt: message.createdAt,
+        sender: message.sender,
+        reply: message.reply,
         moderationState: message.moderationState,
         moderationActive: message.moderationActive,
         session: live,

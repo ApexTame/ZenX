@@ -3,6 +3,7 @@ import type { KickChatBadge, KickChatBadgeImage, KickChatSender } from '~/types/
 import { waitForKickAuthorization, kickApiRequest } from '~/lib/Kick/request';
 
 import { asRecord, readPath } from '~/common/objects';
+import { parseLiveChatMessage } from '~/common/chat/messages';
 
 export function normalizeCurrentUser(value: unknown, profile?: unknown): CurrentUser | null {
   const response = asRecord(value);
@@ -260,9 +261,16 @@ export async function getUserMessageHistory(
         const id = message?.id;
         const content = message?.content;
         const createdAt = message?.created_at;
-        return typeof id === 'string' && typeof content === 'string' && typeof createdAt === 'string'
-          ? [{ id, content, createdAt }]
-          : [];
+        if (typeof id !== 'string' || typeof content !== 'string' || typeof createdAt !== 'string') return [];
+        const parsed = parseLiveChatMessage('ChatMessageEvent', message);
+        return [
+          {
+            id,
+            content,
+            createdAt,
+            ...(parsed ? { sender: parsed.sender, reply: parsed.reply, moderationState: parsed.moderationState } : {}),
+          },
+        ];
       })
     : [];
   const nextCursor = Number(payload?.cursor);

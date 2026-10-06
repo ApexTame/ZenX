@@ -32,6 +32,7 @@ ZenX is a chrome extension for kick. where rebuilds the chat experience with a c
 - Preserve slider preview/commit behavior and the existing refs and animation frames used for dragging and player volume. Do not move every pointer update into React state.
 - Keep shared styles in `src/assets/Scss/ui`, theme tokens in `src/assets/Scss/_tokens.scss`, and feature styles with their existing owner. Preserve existing classes and appearance during code-only refactors.
 - Kick renders native sidebar views and shared icons with its own React instance. Preserve their compiler exclusions; do not introduce ZenX hooks into those native views.
+- When adding new icons, use only the project's existing icon sources (such as Font Awesome or Lucide), include the source's copyright and license comment at the top of the icon file, and do not add any new icon libraries.
 
 ## Dead Code and Useless Code Removal
 
