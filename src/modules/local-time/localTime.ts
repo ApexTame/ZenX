@@ -1,4 +1,6 @@
 import { getKickRoute } from '~/common/kickRoute';
+import { findFiberParent, watchReactComponents, watchReactHost } from '~/composables/UseReactHook';
+import { getPlayerVideo } from '~/composables/usePlayerHost';
 import { getChannel } from '~/lib/Kick/getChannel';
 import { getVodReplaySource } from '~/lib/Kick/getVideo';
 
@@ -29,135 +31,124 @@ export function formatVodLocalTime(
   return `${time} ${date}`;
 }
 
-const separator = ' - ';
-
-function getBaseText(value: string): string {
-  const start = value.lastIndexOf(' (');
-  return start >= 0 && value.endsWith(')') ? value.slice(0, start) : value;
+interface TimeLabel {
+  element: HTMLElement;
+  base: string;
+  seconds: number;
+  kind: 'current' | 'hover';
+  rendered: string | null;
 }
 
 export function startLocalTime(): () => void {
-  const controller = new AbortController();
-  const hoverTimes = new Map<HTMLElement, string>();
-  let routeKey = '';
-  let request = 0;
-  let startedAt: number | null = null;
   let video: HTMLVideoElement | null = null;
-  let currentTime: HTMLElement | null = null;
-  let currentBaseText = '';
-  let frame = 0;
+  let startedAt: number | null = null;
+  const labels = new Map<HTMLElement, TimeLabel>();
 
-  const restoreCurrentTime = (): void => {
-    if (currentTime && currentBaseText && currentTime.textContent !== currentBaseText) {
-      currentTime.textContent = currentBaseText;
-    }
+  const write = (label: TimeLabel, text: string): void => {
+    const node = label.element.firstChild;
+    if (node instanceof Text && !node.nextSibling) node.data = text;
   };
-
-  const restoreHoverTimes = (): void => {
-    hoverTimes.forEach((text, element) => {
-      if (element.isConnected) element.textContent = text;
-    });
-    hoverTimes.clear();
+  const restore = (label: TimeLabel): void => {
+    if (label.rendered !== null && label.element.textContent === label.rendered) write(label, label.base);
+    label.rendered = null;
   };
-
-  const updateCurrentTime = (): void => {
-    if (!video?.paused || !currentTime || startedAt === null) return;
-    const text = currentTime.textContent?.trim() ?? '';
-    currentBaseText = getBaseText(text) || currentBaseText;
-    const nextText = `${currentBaseText} (${formatVodLocalTime(startedAt, video.currentTime)})`;
-    if (currentTime.textContent !== nextText) currentTime.textContent = nextText;
-  };
-
-  const updateHoverTimes = (): void => {
-    for (const element of hoverTimes.keys()) {
-      if (!element.isConnected) hoverTimes.delete(element);
-    }
-    if (startedAt === null) return;
-    const replayStartedAt = startedAt;
-
-    document.querySelectorAll<HTMLElement>('span.absolute.tabular-nums:not(.hidden)').forEach((element) => {
-      const text = element.textContent?.trim() ?? '';
-      if (!text || text.includes(separator)) return;
-      const seconds = parsePlaybackTime(text);
-      if (seconds === null) return;
-      hoverTimes.set(element, text);
-      element.textContent = `${text}${separator}${formatVodLocalTime(replayStartedAt, seconds)}`;
+  const update = (): void => {
+    labels.forEach((label) => {
+      if (!label.base || startedAt === null || !video || (label.kind === 'current' && !video.paused)) {
+        restore(label);
+        return;
+      }
+      const localTime = formatVodLocalTime(startedAt, label.kind === 'current' ? video.currentTime : label.seconds);
+      const text = label.kind === 'current' ? `${label.base} (${localTime})` : `${label.base} - ${localTime}`;
+      label.rendered = text;
+      if (label.element.textContent !== text) write(label, text);
     });
   };
-
-  const unbindVideo = (): void => {
-    restoreCurrentTime();
-    video?.removeEventListener('pause', updateCurrentTime);
-    video?.removeEventListener('play', restoreCurrentTime);
-    video?.removeEventListener('seeked', updateCurrentTime);
-    video = null;
-    currentTime = null;
-    currentBaseText = '';
-  };
-
-  const bindVideo = (): void => {
-    const nextVideo = document.querySelector<HTMLVideoElement>('video');
-    const nextTime = document.querySelector<HTMLElement>('span.tabular-nums.px-0');
-    if (nextVideo === video && nextTime === currentTime) return;
-
-    unbindVideo();
-    if (!nextVideo || !nextTime) return;
-    video = nextVideo;
-    currentTime = nextTime;
-    currentBaseText = getBaseText(nextTime.textContent?.trim() ?? '');
-    video.addEventListener('pause', updateCurrentTime);
-    video.addEventListener('play', restoreCurrentTime);
-    video.addEventListener('seeked', updateCurrentTime);
-    updateCurrentTime();
-  };
-
-  const loadRoute = async (videoId: string, channelSlug: string, token: number): Promise<void> => {
-    try {
-      const channel = await getChannel(channelSlug, controller.signal);
-      const source = await getVodReplaySource(videoId, channel.id, channel.slug, controller.signal);
-      if (controller.signal.aborted || token !== request) return;
-      startedAt = source.startedAt;
-      bindVideo();
-      updateCurrentTime();
-      updateHoverTimes();
-    } catch {
-      // Leave Kick's original playback times unchanged when metadata is unavailable.
-    }
-  };
-
-  const synchronize = (): void => {
-    frame = 0;
-    const route = getKickRoute(window.location.pathname, window.location.search);
-    const nextRouteKey = route.kind === 'vod' ? route.videoId : '';
-
-    if (nextRouteKey !== routeKey) {
-      request += 1;
-      routeKey = nextRouteKey;
+  const stopVideo = watchReactHost(
+    (props, fiber) =>
+      fiber.type === 'video' && props.id === 'video-player' && getKickRoute(window.location.pathname).kind === 'vod',
+    (host) => {
+      const route = getKickRoute(window.location.pathname);
+      if (!(host instanceof HTMLVideoElement) || route.kind !== 'vod') return (): void => undefined;
+      const controller = new AbortController();
+      labels.forEach(restore);
+      video = host;
       startedAt = null;
-      unbindVideo();
-      restoreHoverTimes();
-      if (route.kind === 'vod') void loadRoute(route.videoId, route.channelSlug, request);
-    }
-
-    if (!routeKey || startedAt === null) return;
-    bindVideo();
-    updateCurrentTime();
-    updateHoverTimes();
-  };
-
-  const schedule = (): void => {
-    if (!frame) frame = requestAnimationFrame(synchronize);
-  };
-
-  synchronize();
-  const observer = new MutationObserver(schedule);
-  observer.observe(document.body, { attributes: true, childList: true, characterData: true, subtree: true });
+      host.addEventListener('pause', update);
+      host.addEventListener('play', update);
+      host.addEventListener('seeked', update);
+      void getChannel(route.channelSlug, controller.signal)
+        .then((channel) => getVodReplaySource(route.videoId, channel.id, channel.slug, controller.signal))
+        .then((source) => {
+          if (controller.signal.aborted || video !== host) return;
+          startedAt = source.startedAt;
+          update();
+        })
+        .catch(() => {
+          // Keep native playback labels when replay metadata is unavailable.
+        });
+      return (): void => {
+        controller.abort();
+        host.removeEventListener('pause', update);
+        host.removeEventListener('play', update);
+        host.removeEventListener('seeked', update);
+        if (video !== host) return;
+        labels.forEach(restore);
+        video = null;
+        startedAt = null;
+      };
+    },
+  );
+  const stopLabels = watchReactComponents<Record<string, unknown>, TimeLabel>({
+    identify: (fiber) => {
+      if (fiber.type !== 'span' || !(fiber.stateNode instanceof HTMLElement) || !video) return null;
+      const durationMs = fiber.return?.memoizedProps && Reflect.get(fiber.return.memoizedProps, 'durationMs');
+      const current = typeof durationMs === 'number';
+      if (current && Math.abs(durationMs / 1_000 - video.duration) < 0.001) return null;
+      if (
+        !current &&
+        (!fiber.memoizedProps?.ref ||
+          !findFiberParent<Record<string, unknown>>(
+            fiber.return,
+            (parent) =>
+              typeof parent.memoizedProps?.durationInMs === 'number' &&
+              typeof parent.memoizedProps.handleSeekbarClick === 'function',
+            8,
+          ))
+      )
+        return null;
+      const route = getKickRoute(window.location.pathname);
+      if (route.kind !== 'vod' || getPlayerVideo(fiber.stateNode) !== video) return null;
+      return {
+        key: `${route.videoId}:${current ? 'current' : 'hover'}`,
+        data: { element: fiber.stateNode, base: '', seconds: 0, kind: current ? 'current' : 'hover', rendered: null },
+      };
+    },
+    hook: (_fiber, label) => {
+      labels.set(label.element, label);
+      const readLabel = (): void => {
+        const text = label.element.textContent ?? '';
+        if (text === label.rendered) return;
+        const seconds = parsePlaybackTime(text);
+        label.base = seconds === null ? '' : text;
+        label.seconds = seconds ?? 0;
+        label.rendered = null;
+        update();
+      };
+      // Kick writes the seek preview through a ref, outside React renders.
+      const observer = new MutationObserver(readLabel);
+      observer.observe(label.element, { childList: true, characterData: true, subtree: true });
+      readLabel();
+      return (): void => {
+        observer.disconnect();
+        restore(label);
+        if (labels.get(label.element) === label) labels.delete(label.element);
+      };
+    },
+  });
 
   return (): void => {
-    controller.abort();
-    observer.disconnect();
-    if (frame) cancelAnimationFrame(frame);
-    unbindVideo();
-    restoreHoverTimes();
+    stopLabels();
+    stopVideo();
   };
 }
