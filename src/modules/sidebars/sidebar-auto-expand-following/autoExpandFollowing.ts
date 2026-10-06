@@ -20,7 +20,8 @@ export function startAutoExpandFollowing(pageDocument: Document = document): () 
         fiber.type !== 'button' ||
         fiber.memoizedProps?.['data-testid'] !== 'sidebar-show-more-following' ||
         fiber.memoizedProps.disabled === true ||
-        !(fiber.stateNode instanceof HTMLElement)
+        !(fiber.stateNode instanceof HTMLElement) ||
+        fiber.stateNode.getClientRects().length === 0
       )
         return null;
       const owner = findFiberParent(fiber.return, (parent) => followingLimit(parent) !== null);
