@@ -33,7 +33,8 @@ function replaceNativeEmoteButton(wrapperFiber: ReactFiber): () => void {
         return null;
       },
   );
-  dispatch(null);
+  // Hydration can leave the ref state null. Change it so React applies the patched renderer.
+  dispatch((current: HTMLButtonElement | null) => (current === null ? nativeButton : null));
 
   return (): void => {
     restore();

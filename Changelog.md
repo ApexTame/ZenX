@@ -6,6 +6,7 @@
 - Fixed: Color pickers keep your cursor in place when scrolling or resizing.
 - Fixed: Menus stay draggable when their content updates.
 - Fixed: VOD heat map keyboard navigation works with player shortcuts enabled.
+- Fixed: Replace Native hides Kick's emote button on the first page load.
 - Improved: VOD chat search loads large histories faster.
 - Improved: VOD chat heat maps load faster.
 - Improved: Opening and closing reply threads is smoother on busy VODs.
