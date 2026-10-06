@@ -35,6 +35,18 @@ export function getPlayerVideo(element: HTMLElement): HTMLVideoElement | null {
   )?.memoizedProps?.videoPlayer;
   const nativeVideo = player?.getHTMLVideoElement?.();
   if (nativeVideo instanceof HTMLVideoElement) return nativeVideo;
+  const host = root.stateNode;
+  if (host instanceof HTMLElement) {
+    const portaledPlayer = findReactComponent<{ videoPlayer?: { getHTMLVideoElement?: () => HTMLVideoElement } }>(
+      (fiber) => {
+        const video = fiber.memoizedProps?.videoPlayer?.getHTMLVideoElement?.();
+        return video instanceof HTMLVideoElement && host.contains(video);
+      },
+      getReactRoot(element.ownerDocument),
+    )?.memoizedProps?.videoPlayer;
+    const video = portaledPlayer?.getHTMLVideoElement?.();
+    if (video instanceof HTMLVideoElement) return video;
+  }
   const video = findReactComponent<Record<string, unknown>>(
     (fiber) => fiber.type === 'video' && fiber.memoizedProps?.id === 'video-player',
     root,

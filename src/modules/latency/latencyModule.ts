@@ -1,6 +1,6 @@
 import { Categorys } from '~/app/settings/settings';
 import { DefineModule } from '~/modules/moduleDefinition';
-import { startLatency } from '~/modules/latency/latency';
+import { startLatency } from '~/modules/latency/mountLatency';
 
 export const ModuleId = 'latency';
 
