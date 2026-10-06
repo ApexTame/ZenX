@@ -1,4 +1,5 @@
 import { getKickRoute } from '~/common/kickRoute';
+import { watchReactHost } from '~/composables/UseReactHook';
 
 function isInteractiveTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
@@ -14,6 +15,19 @@ export function startCustomSeekTimes(seconds: number, pageDocument: Document = d
   const pageWindow = pageDocument.defaultView;
   if (!pageWindow) return (): void => undefined;
 
+  let video: HTMLVideoElement | null = null;
+  const stopVideo = watchReactHost(
+    (props, fiber) => fiber.type === 'video' && props.id === 'video-player',
+    (host) => {
+      if (!(host instanceof HTMLVideoElement)) return (): void => undefined;
+      video = host;
+      return (): void => {
+        if (video === host) video = null;
+      };
+    },
+    pageDocument,
+  );
+
   const seek = (event: KeyboardEvent): void => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || isInteractiveTarget(event.target)) return;
@@ -21,8 +35,7 @@ export function startCustomSeekTimes(seconds: number, pageDocument: Document = d
     const route = getKickRoute(pageWindow.location.pathname, pageWindow.location.search, pageWindow.location.hostname);
     if (route.kind !== 'vod') return;
 
-    const video = pageDocument.querySelector<HTMLVideoElement>('video#video-player, #video-player video, video');
-    if (!video) return;
+    if (!video?.isConnected) return;
 
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -31,5 +44,8 @@ export function startCustomSeekTimes(seconds: number, pageDocument: Document = d
   };
 
   pageWindow.addEventListener('keydown', seek, { capture: true });
-  return (): void => pageWindow.removeEventListener('keydown', seek, { capture: true });
+  return (): void => {
+    stopVideo();
+    pageWindow.removeEventListener('keydown', seek, { capture: true });
+  };
 }
