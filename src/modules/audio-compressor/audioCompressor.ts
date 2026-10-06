@@ -1,3 +1,5 @@
+import { watchReactHost } from '~/composables/UseReactHook';
+
 export interface CompressorConfiguration {
   gain: number;
   threshold: number;
@@ -36,17 +38,6 @@ export function applyCompressorConfiguration(
   gain.gain.value = configuration.gain;
 }
 
-function findPlayerVideo(pageDocument: Document): HTMLVideoElement | null {
-  const videos = [...pageDocument.querySelectorAll<HTMLVideoElement>('video')];
-  return (
-    videos.reduce<HTMLVideoElement | null>((largest, video) => {
-      if (!video.isConnected) return largest;
-      if (!largest) return video;
-      return video.clientWidth * video.clientHeight > largest.clientWidth * largest.clientHeight ? video : largest;
-    }, null) ?? null
-  );
-}
-
 class AudioCompressor {
   private activationVersion = 0;
   private context: AudioContext | null = null;
@@ -73,23 +64,33 @@ class AudioCompressor {
   start(pageDocument: Document): () => void {
     this.stopWatching?.();
 
-    const handleVideo = (event: Event): void => {
-      if (!(event.target instanceof HTMLVideoElement)) return;
-      const video = findPlayerVideo(pageDocument) ?? event.target;
-      this.targetVideo = video;
-      if (this.snapshot.active) this.routeTo(video);
-      this.resume();
-    };
     const handleVisibility = (): void => this.resume();
-
-    this.targetVideo = findPlayerVideo(pageDocument);
-    pageDocument.addEventListener('loadedmetadata', handleVideo, true);
-    pageDocument.addEventListener('playing', handleVideo, true);
+    const stopVideo = watchReactHost(
+      (props, fiber) => fiber.type === 'video' && props.id === 'video-player',
+      (video) => {
+        if (!(video instanceof HTMLVideoElement)) return (): void => undefined;
+        const attach = (): void => {
+          this.targetVideo = video;
+          if (this.snapshot.active) this.routeTo(video);
+          this.resume();
+        };
+        video.addEventListener('loadedmetadata', attach);
+        video.addEventListener('playing', attach);
+        attach();
+        return (): void => {
+          video.removeEventListener('loadedmetadata', attach);
+          video.removeEventListener('playing', attach);
+          if (this.targetVideo !== video) return;
+          this.targetVideo = null;
+          this.routeDirectly();
+        };
+      },
+      pageDocument,
+    );
     pageDocument.addEventListener('visibilitychange', handleVisibility);
 
     const stop = (): void => {
-      pageDocument.removeEventListener('loadedmetadata', handleVideo, true);
-      pageDocument.removeEventListener('playing', handleVideo, true);
+      stopVideo();
       pageDocument.removeEventListener('visibilitychange', handleVisibility);
       this.deactivate();
       if (this.stopWatching === stop) this.stopWatching = null;
@@ -124,8 +125,8 @@ class AudioCompressor {
 
   private async activate(): Promise<void> {
     const version = this.activationVersion;
-    const video = this.targetVideo ?? findPlayerVideo(document);
-    if (!video) throw new Error('Kick player video was not found.');
+    const video = this.targetVideo;
+    if (!video?.isConnected) throw new Error('Kick player video was not found.');
 
     if (!this.context) {
       this.context = new AudioContext();
@@ -135,7 +136,7 @@ class AudioCompressor {
     this.gain ??= this.context.createGain();
     applyCompressorConfiguration(this.compressor, this.gain, this.configuration);
     await this.context.resume();
-    if (version !== this.activationVersion || !video.isConnected) return;
+    if (version !== this.activationVersion || this.targetVideo !== video || !video.isConnected) return;
     this.routeTo(video);
     this.publish({ active: true });
   }
