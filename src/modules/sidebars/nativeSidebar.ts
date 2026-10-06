@@ -5,13 +5,17 @@ import type { ReactFiber } from '~/composables/UseReactHook';
 
 export type NativeSidebarElement = ReactElement<Record<string, unknown>>;
 
-export interface NativeSidebar {
+export interface NativeFollowing {
   fiber: ReactFiber;
+  owner: ReactFiber;
   host: HTMLElement;
   heading: NativeSidebarElement;
+  refresh: (onMounted: (restore: () => void) => void) => void;
+}
+
+export interface NativeSidebar extends NativeFollowing {
   channel: NativeSidebarElement;
   offlineChannel: NativeSidebarElement | null;
-  refresh: (onMounted: (restore: () => void) => void) => void;
 }
 
 export function nativeSidebarChildren(value: unknown): NativeSidebarElement[] {
@@ -19,7 +23,7 @@ export function nativeSidebarChildren(value: unknown): NativeSidebarElement[] {
   return isValidElement<Record<string, unknown>>(value) ? [value] : [];
 }
 
-export function findNativeSidebar(section: ReactFiber): NativeSidebar | null {
+export function findNativeFollowing(section: ReactFiber): NativeFollowing | null {
   const container = section.return;
   const host = getReactHost(section);
   if (!container || typeof container.type !== 'function' || !host) return null;
@@ -37,6 +41,32 @@ export function findNativeSidebar(section: ReactFiber): NativeSidebar | null {
     }
     return false;
   });
+  if (!owner) return null;
+  return {
+    fiber: container,
+    owner,
+    host,
+    heading,
+    refresh: (onMounted) => {
+      for (let hook = owner.memoizedState; hook; hook = hook.next) {
+        const count = hook.memoizedState;
+        const queue = Reflect.get(hook, 'queue') as
+          { dispatch?: (update: number | ((value: number) => number)) => void } | undefined;
+        if (typeof count !== 'number' || typeof queue?.dispatch !== 'function') continue;
+        const dispatch = queue.dispatch;
+        // Schedule a native render, then restore its row limit during the layout commit, before paint.
+        onMounted(() => dispatch((current) => (current === count + 1 ? count : current)));
+        dispatch(count + 1);
+        return;
+      }
+    },
+  };
+}
+
+export function findNativeSidebar(section: ReactFiber): NativeSidebar | null {
+  const following = findNativeFollowing(section);
+  if (!following) return null;
+  const { owner } = following;
   const channelFiber =
     findReactComponent<Record<string, unknown>>(
       (fiber) => typeof fiber.memoizedProps?.slug === 'string' && fiber.memoizedProps.sectionName === 'following',
@@ -57,28 +87,13 @@ export function findNativeSidebar(section: ReactFiber): NativeSidebar | null {
       fiber.memoizedProps.sectionName !== 'zenx-favorites',
     owner,
   )?.child;
-  if (!owner || !link?.memoizedProps || !('tooltipContent' in link.memoizedProps)) return null;
+  if (!link?.memoizedProps || !('tooltipContent' in link.memoizedProps)) return null;
   return {
-    fiber: container,
-    host,
-    heading,
+    ...following,
     channel: createElement(link.elementType as ElementType, link.memoizedProps) as NativeSidebarElement,
     offlineChannel: offline?.memoizedProps
       ? (createElement(offline.elementType as ElementType, offline.memoizedProps) as NativeSidebarElement)
       : null,
-    refresh: (onMounted) => {
-      for (let hook = owner.memoizedState; hook; hook = hook.next) {
-        const count = hook.memoizedState;
-        const queue = Reflect.get(hook, 'queue') as
-          { dispatch?: (update: number | ((value: number) => number)) => void } | undefined;
-        if (typeof count !== 'number' || typeof queue?.dispatch !== 'function') continue;
-        const dispatch = queue.dispatch;
-        // Schedule a native render, then restore its row limit during the layout commit, before paint.
-        onMounted(() => dispatch((current) => (current === count + 1 ? count : current)));
-        dispatch(count + 1);
-        return;
-      }
-    },
   };
 }
 

@@ -138,7 +138,7 @@ export default defineConfig(({ mode }): UserConfig => {
         exclude: [
           /[\\/]node_modules[\\/]|\0rolldown[\\/]runtime\.js/u,
           /[\\/]src[\\/]assets[\\/]Icons[\\/]/u,
-          /[\\/]sidebar-favorites[\\/]components[\\/]Native[^\\/]*\.tsx$/u,
+          /[\\/]sidebar-(?:favorites|following-tools)[\\/]components[\\/]Native[^\\/]*\.tsx$/u,
         ],
       }),
       createModuleWatchPlugin(),

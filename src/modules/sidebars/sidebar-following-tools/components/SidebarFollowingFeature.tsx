@@ -1,18 +1,11 @@
 import { ComponentPortal } from '~/modules/mountComponent';
 import { useSidebarFollowingSearch } from '~/modules/sidebars/sidebar-following-tools/useSidebarFollowingSearch';
-import { useFollowedChannels } from '~/composables/useFollowedChannels';
 import { SidebarFollowingResults } from '~/modules/sidebars/sidebar-following-tools/components/SidebarFollowingResults';
 import { SidebarFollowingSearch } from '~/modules/sidebars/sidebar-following-tools/components/SidebarFollowingSearch';
 
 export function SidebarFollowingFeature(): React.JSX.Element {
-  const { inputRef, query, hosts, updateQuery } = useSidebarFollowingSearch();
-  const { channels, hasError, isLoading, loadChannels } = useFollowedChannels();
+  const { inputRef, query, hosts, channels, hasError, isLoading, updateQuery } = useSidebarFollowingSearch();
   const activeQuery = hosts.visible ? query.trim() : '';
-
-  const changeQuery = (nextQuery: string): void => {
-    updateQuery(nextQuery);
-    if (nextQuery.trim()) loadChannels();
-  };
 
   return (
     <>
@@ -22,7 +15,7 @@ export function SidebarFollowingFeature(): React.JSX.Element {
             inputRef={inputRef}
             isVisible={hosts.visible}
             query={query}
-            onQueryChange={changeQuery}
+            onQueryChange={updateQuery}
           />
         </ComponentPortal>
       )}

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import OfflineIcon from '~/assets/Icons/Kick/OfflineIcon';
-import { nativeSidebarChildren } from '~/modules/sidebars/sidebar-favorites/nativeSidebar';
-import type { NativeSidebarElement } from '~/modules/sidebars/sidebar-favorites/nativeSidebar';
+import { nativeSidebarChildren } from '~/modules/sidebars/nativeSidebar';
+import type { NativeSidebarElement } from '~/modules/sidebars/nativeSidebar';
 
 interface NativeFavoriteChannelProps {
   slug: string;

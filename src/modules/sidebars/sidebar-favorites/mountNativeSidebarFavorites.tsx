@@ -1,7 +1,7 @@
 import { isValidElement } from 'react';
 import { patchReactRenderer } from '~/composables/UseReactHook';
-import type { NativeSidebar } from '~/modules/sidebars/sidebar-favorites/nativeSidebar';
-import { replaceNativeSidebarChildren } from '~/modules/sidebars/sidebar-favorites/nativeSidebar';
+import type { NativeSidebar } from '~/modules/sidebars/nativeSidebar';
+import { replaceNativeSidebarChildren } from '~/modules/sidebars/nativeSidebar';
 import { NativeSidebarFavorites } from '~/modules/sidebars/sidebar-favorites/components/NativeSidebarFavorites';
 import type { SidebarFavoritesView } from '~/modules/sidebars/sidebar-favorites/components/NativeSidebarFavorites';
 

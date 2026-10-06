@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { findFiberParent, findReactComponent, getReactHost, watchReactComponents } from '~/composables/UseReactHook';
-import { findNativeSidebar } from '~/modules/sidebars/sidebar-favorites/nativeSidebar';
-import type { NativeSidebar } from '~/modules/sidebars/sidebar-favorites/nativeSidebar';
+import { findNativeSidebar } from '~/modules/sidebars/nativeSidebar';
+import type { NativeSidebar } from '~/modules/sidebars/nativeSidebar';
 import type { FollowedChannel } from '~/types/channel';
 
 interface SidebarChannelProps {

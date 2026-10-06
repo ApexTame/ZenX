@@ -65,14 +65,6 @@
   }
 }
 
-.zenx-sidebar-following-search-hidden {
-  display: none !important;
-}
-
-.zenx-sidebar-following-controls-hidden {
-  display: none !important;
-}
-
 .zenx-sidebar-following-status {
   display: block;
   padding: 8px 16px;
@@ -96,15 +88,12 @@
     border-radius: var(--ZenX-border-radius-medium);
     box-sizing: border-box;
     text-decoration: none;
-    transition:
-      background-color 120ms ease,
-      transform 120ms ease;
+    transition: background-color 120ms ease;
 
     &:hover,
     &:focus-visible,
     &:active {
       background: var(--ZenX-background-highlight);
-      transform: scale(0.98);
     }
 
     &.offline {
