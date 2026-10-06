@@ -1,9 +1,22 @@
 import { findReactFiberParent, watchReactHost } from '~/composables/UseReactHook';
+import { asRecord } from '~/common/objects';
+import { getNativePlayer } from '~/composables/usePlayerHost';
 
 export type ClickAction = 'pause-play' | 'mute-unmute';
 
 interface PlaybackOwnerProps {
   toggleIsPlaying: () => void;
+}
+
+interface MutePlayer {
+  getHTMLVideoElement: () => HTMLVideoElement;
+  isMuted: () => boolean;
+  setMuted: (muted: boolean) => void;
+}
+
+function isMutePlayer(value: unknown): value is MutePlayer {
+  const player = asRecord(value);
+  return ['getHTMLVideoElement', 'isMuted', 'setMuted'].every((method) => typeof player?.[method] === 'function');
 }
 
 function togglePlayback(video: HTMLVideoElement): void {
@@ -22,10 +35,9 @@ function togglePlayback(video: HTMLVideoElement): void {
 }
 
 function toggleMute(video: HTMLVideoElement): void {
-  const player = video.closest<HTMLElement>('#injected-channel-player');
-  const control = player?.querySelector<HTMLButtonElement>('button[aria-label="Mute"], button[aria-label="Unmute"]');
-  if (control) {
-    control.click();
+  const player = getNativePlayer(video, isMutePlayer);
+  if (player) {
+    player.setMuted(!player.isMuted());
     return;
   }
 
