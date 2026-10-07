@@ -5,8 +5,10 @@ import { watchReactComponents, findFiberParent, getReactHost } from '~/composabl
 import { getChannelViewerCount } from '~/lib/Kick/getChannel';
 import { mountComponent } from '~/modules/mountComponent';
 import { ViewerCount } from '~/modules/show-hidden-viewer-count/components/ViewerCount';
+import { NativeViewerLabel } from '~/modules/show-hidden-viewer-count/components/NativeViewerLabel';
 
 export function showHiddenViewerCount(): () => void {
+  const fontSizes = new WeakMap<HTMLElement, string>();
   const stopLabels = watchReactComponents<
     Record<string, unknown>,
     { label: HTMLElement; count: number; thumbnail: boolean }
@@ -34,17 +36,9 @@ export function showHiddenViewerCount(): () => void {
       return null;
     },
     hook: (_fiber, { label, count, thumbnail }) => {
-      const text = label.firstChild;
-      if (!(text instanceof Text)) return (): void => undefined;
-      const original = text.data;
-      const formatted = Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(count);
-      // Keep Kick's text node and badge intact so its next React update still owns them.
-      text.data = formatted;
-      if (thumbnail) label.classList.add('zenx-thumbnail-viewer-count');
-      return (): void => {
-        if (text.data === formatted) text.data = original;
-        if (thumbnail) label.classList.remove('zenx-thumbnail-viewer-count');
-      };
+      const fontSize = fontSizes.get(label) ?? getComputedStyle(label).fontSize;
+      fontSizes.set(label, fontSize);
+      return mountComponent(label, createElement(NativeViewerLabel, { count, thumbnail, fontSize })).unmount;
     },
   });
   const stopChannel = watchReactComponents<Record<string, unknown>, { slug: string; count: number | null }>({
