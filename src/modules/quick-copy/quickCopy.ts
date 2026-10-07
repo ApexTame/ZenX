@@ -1,7 +1,9 @@
-import { getChatInput, setEditorText } from '~/common/chat/chatEditor';
+import { setEditorText } from '~/common/chat/chatEditor';
+import { watchChatInputs } from '~/common/chat/chatHost';
 import { insertEditorEmote } from '~/modules/emote-button/emoteEditor';
 import { toggleRootAppearance } from '~/store/rootAppearance';
 import type { ChatEmote } from '~/types/emotes';
+import type { KickEditorElement } from '~/types/editor';
 
 const messageBodySelector = '.zenx-chat-message-body';
 const zeroWidthCharacters = /[\u200B-\u200D\u2060\uFEFF]/gu;
@@ -13,7 +15,6 @@ function isQuickCopyMode(value: string): value is QuickCopyMode {
 }
 
 type MessagePart = { kind: 'text'; value: string } | { kind: 'emote'; value: ChatEmote };
-let activeCleanup: (() => void) | null = null;
 
 function appendTextPart(parts: MessagePart[], value: string): void {
   if (!value) return;
@@ -101,23 +102,20 @@ function getPartText(parts: MessagePart[]): string {
     .trim();
 }
 
-function insertText(parts: MessagePart[]): void {
+function insertText(parts: MessagePart[], input: KickEditorElement): void {
   const text = getPartText(parts);
   if (!text) return;
 
-  setEditorText(text);
-  getChatInput()?.focus();
+  setEditorText(text, input);
+  input.focus();
 }
 
-function insertEmote(emote: ChatEmote): void {
-  insertEditorEmote(emote);
-  getChatInput()?.focus();
+function insertEmote(emote: ChatEmote, input: KickEditorElement): void {
+  insertEditorEmote(emote, { input });
+  input.focus();
 }
 
 export function mountQuickCopy(value: string): () => void {
-  activeCleanup?.();
-  activeCleanup = null;
-
   if (!isQuickCopyMode(value) || value === 'disabled') return (): void => undefined;
   const mode = value;
   const modeClass = `zenx-quick-copy-${mode}`;
@@ -125,37 +123,37 @@ export function mountQuickCopy(value: string): () => void {
   toggleRootAppearance('zenx-quick-copy-enabled', true);
   toggleRootAppearance(modeClass, true);
 
-  const handleMessageClick = (event: MouseEvent): void => {
-    if (event.button !== 0 || !(event.target instanceof Element)) return;
-    const body = event.target.closest(messageBodySelector);
-    if (!body?.closest('.zenx-chat-message-container') || !getChatInput()?.isContentEditable) return;
+  const stopInputs = watchChatInputs(({ input, host }) => {
+    const handleMessageClick = (event: MouseEvent): void => {
+      if (event.button !== 0 || !(event.target instanceof Element)) return;
+      const body = event.target.closest(messageBodySelector);
+      if (!body?.closest('.zenx-chat-message-container') || !input.isContentEditable) return;
 
-    const clickedEmote = event.target.closest<HTMLImageElement>('img.zenx-chat-emote');
-    if (clickedEmote) {
-      if (mode === 'text-only') return;
-      const emote = readEmote(clickedEmote);
-      if (!emote) return;
-      insertEmote(emote);
-      return;
-    }
+      const clickedEmote = event.target.closest<HTMLImageElement>('img.zenx-chat-emote');
+      if (clickedEmote) {
+        if (mode === 'text-only') return;
+        const emote = readEmote(clickedEmote);
+        if (!emote) return;
+        insertEmote(emote, input);
+        return;
+      }
 
-    if (mode === 'emote-only') return;
-    if (mode === 'text-only') {
-      if (!event.target.closest('.zenx-chat-text')) return;
-      insertText([{ kind: 'text', value: readMessageText(event.target) }]);
-      return;
-    }
-    insertText(readMessageParts(event.target));
-  };
+      if (mode === 'emote-only') return;
+      if (mode === 'text-only') {
+        if (!event.target.closest('.zenx-chat-text')) return;
+        insertText([{ kind: 'text', value: readMessageText(event.target) }], input);
+        return;
+      }
+      insertText(readMessageParts(event.target), input);
+    };
 
-  document.addEventListener('click', handleMessageClick);
+    host.addEventListener('click', handleMessageClick);
+    return (): void => host.removeEventListener('click', handleMessageClick);
+  });
 
-  const cleanup = (): void => {
-    document.removeEventListener('click', handleMessageClick);
+  return (): void => {
+    stopInputs();
     toggleRootAppearance('zenx-quick-copy-enabled', false);
     toggleRootAppearance(modeClass, false);
-    if (activeCleanup === cleanup) activeCleanup = null;
   };
-  activeCleanup = cleanup;
-  return cleanup;
 }
