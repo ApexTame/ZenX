@@ -1,10 +1,3 @@
-.zenx-favorite-quick-emotes-host {
-  > :has(> #quick-emotes-holder),
-  #quick-emotes-holder {
-    display: none !important;
-  }
-}
-
 .zenx-favorite-quick-emotes {
   box-sizing: border-box;
   margin-bottom: 4px;

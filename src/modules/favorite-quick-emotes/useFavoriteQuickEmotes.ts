@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { getKickRoute } from '~/common/kickRoute';
 import { useLoadedEmoteList } from '~/composables/useEmotes';
 import { getFavoriteEmotes, subscribeFavoriteEmotes } from '~/db/chatData';
 import { log } from '~/lib/logger';
@@ -10,16 +9,10 @@ import {
 } from '~/modules/favorite-quick-emotes/sendFavoriteQuickEmote';
 import type { ChatEmote } from '~/types/emotes';
 
-function getCurrentChannelSlug(): string {
-  const route = getKickRoute(window.location.pathname, window.location.search, window.location.hostname);
-  return route.kind === 'channel' || route.kind === 'popout' || route.kind === 'event' ? route.channelSlug : '';
-}
-
-export function useFavoriteQuickEmotes() {
+export function useFavoriteQuickEmotes(channelSlug: string) {
   const emotes = useLoadedEmoteList();
   const [favorites, setFavorites] = useState<Set<string>>(() => new Set());
   const favoriteEmotes = useMemo(() => getFavoriteQuickEmotes(emotes, favorites), [emotes, favorites]);
-  const channelSlug = getCurrentChannelSlug();
 
   useEffect(() => {
     let active = true;

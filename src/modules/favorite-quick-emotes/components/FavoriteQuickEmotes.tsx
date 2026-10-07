@@ -1,20 +1,13 @@
 import { getEmoteKey } from '~/common/emotes';
 import { useFavoriteQuickEmotes } from '~/modules/favorite-quick-emotes/useFavoriteQuickEmotes';
+import { FavoriteQuickEmote } from '~/modules/favorite-quick-emotes/components/FavoriteQuickEmote';
 
-export function FavoriteQuickEmotes(): React.JSX.Element {
-  const { favoriteEmotes, sendEmote } = useFavoriteQuickEmotes();
+export function FavoriteQuickEmotes({ channelSlug }: { channelSlug: string }): React.JSX.Element {
+  const { favoriteEmotes, sendEmote } = useFavoriteQuickEmotes(channelSlug);
   return (
     <div className={`zenx-favorite-quick-emotes${favoriteEmotes.length ? '' : ' empty'}`}>
       {favoriteEmotes.map((emote) => (
-        <button
-          key={getEmoteKey(emote)}
-          title={emote.name}
-          aria-label={`Send ${emote.name}`}
-          onPointerDown={(event) => event.preventDefault()}
-          onClick={() => sendEmote(emote)}
-        >
-          <img src={emote.imageUrl} alt={emote.name} draggable={false} decoding="async" />
-        </button>
+        <FavoriteQuickEmote key={getEmoteKey(emote)} emote={emote} onSend={sendEmote} />
       ))}
     </div>
   );
