@@ -28,6 +28,7 @@ export function mountSettingsButton(): () => void {
   return watchReactHost(
     (props) =>
       props['data-testid'] === 'kicks-top-nav' ||
+      props['data-testid'] === 'login' ||
       (window.location.hostname === 'dashboard.kick.com' && props.href === 'https://live.kick.com') ||
       (window.location.pathname.includes('/popout/') && props.id === 'chatroom-messages'),
     (anchor, fiber) => {
@@ -37,7 +38,8 @@ export function mountSettingsButton(): () => void {
         let child = fiber;
         while (child.return && child.return !== navigation) child = child.return;
         actions = getReactHost(child);
-      } else actions = anchor.parentElement?.parentElement?.previousElementSibling as HTMLElement | null;
+      } else if (anchor.dataset.testid === 'login') return (): void => undefined;
+      else actions = anchor.parentElement?.parentElement?.previousElementSibling as HTMLElement | null;
       if (!actions) return (): void => undefined;
       return mountComponent(actions, <SettingsButton />, actions.firstChild).unmount;
     },
