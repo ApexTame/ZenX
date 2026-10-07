@@ -14,6 +14,8 @@ export function VodChatResizeHandle({ chat, width, onWidthCommit }: VodChatResiz
     <>
       <div
         className={`zenx-vod-chat-resize-handle${tooltip ? ' zenx-vod-chat-resize-active' : ''}`}
+        role="separator"
+        aria-orientation="vertical"
         aria-label="Resize chatroom"
         aria-valuemax={VodChatWidthMax}
         aria-valuemin={VodChatWidthMin}

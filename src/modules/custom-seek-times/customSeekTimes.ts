@@ -3,7 +3,9 @@ import { watchReactHost } from '~/composables/UseReactHook';
 
 function isInteractiveTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
-  return Boolean(target.closest('input, textarea, select, button, [contenteditable="true"], [role="slider"]'));
+  return Boolean(
+    target.closest('input, textarea, select, button, [contenteditable="true"], [role="slider"], [role="separator"]'),
+  );
 }
 
 export function getSeekDestination(currentTime: number, duration: number, offset: number): number {

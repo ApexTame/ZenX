@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { watchReactHost, findFiberParent } from '~/composables/UseReactHook';
+import { watchReactHost, findFiberParent, findReactComponent } from '~/composables/UseReactHook';
 import { getKickRoute } from '~/common/kickRoute';
 import { readModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import {
@@ -114,10 +114,27 @@ export function useChatWidth(resizeEnabled: boolean) {
       },
     );
     const stopHandle = watchReactHost(
-      (props) => props['aria-label'] === 'Resize chatroom',
+      (props, fiber) =>
+        props['aria-label'] === 'Resize chatroom' &&
+        Boolean(
+          findFiberParent<{ fullWidth?: boolean }>(
+            fiber.return,
+            (parent) =>
+              typeof parent.memoizedProps?.fullWidth === 'boolean' &&
+              Boolean(
+                findReactComponent<{ id?: string }>((child) => child.memoizedProps?.id === 'channel-chatroom', parent),
+              ),
+          ),
+        ),
       (handle) => {
-        handle.classList.add('zenx-vod-chat-native-resize-hidden');
-        return (): void => handle.classList.remove('zenx-vod-chat-native-resize-hidden');
+        const display = handle.style.getPropertyValue('display');
+        const priority = handle.style.getPropertyPriority('display');
+        handle.style.setProperty('display', 'none', 'important');
+        return (): void => {
+          if (handle.style.getPropertyValue('display') !== 'none') return;
+          if (display) handle.style.setProperty('display', display, priority);
+          else handle.style.removeProperty('display');
+        };
       },
     );
     const stopWidths = watchReactHost(
