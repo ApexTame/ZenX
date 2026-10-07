@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { ChatEmote } from '~/types/emotes';
 import { captureEditorSelection, getEmoteInput, insertEditorEmote } from '~/modules/emote-button/emoteEditor';
 
@@ -14,26 +14,10 @@ function getMenuPosition(wrapper: HTMLElement): React.CSSProperties {
   };
 }
 
-export function useEmoteMenuButton(wrapper: HTMLElement, controls?: HTMLElement) {
-  const buttonRef = useRef<HTMLButtonElement>(null);
+export function useEmoteMenuButton(wrapper: HTMLElement) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<React.CSSProperties>({});
   const close = useCallback((): void => setOpen(false), []);
-
-  useLayoutEffect(() => {
-    const button = buttonRef.current;
-    if (!controls || !button) return;
-
-    const place = (): void => {
-      const settingsControl = Array.from(controls.children).find((child) => child !== button);
-      if (!settingsControl || button.previousElementSibling === settingsControl) return;
-      controls.insertBefore(button, settingsControl.nextSibling);
-    };
-    const observer = new MutationObserver(place);
-    observer.observe(controls, { childList: true });
-    place();
-    return (): void => observer.disconnect();
-  }, [controls]);
 
   useEffect(() => {
     if (!open) return;
@@ -64,7 +48,6 @@ export function useEmoteMenuButton(wrapper: HTMLElement, controls?: HTMLElement)
   };
 
   return {
-    buttonRef,
     open,
     position,
     close,

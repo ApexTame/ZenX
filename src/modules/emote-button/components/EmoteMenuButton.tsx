@@ -7,14 +7,8 @@ import { useLoadedEmoteList } from '~/composables/useEmotes';
 import { useChatFeature } from '~/composables/useChatFeature';
 import { useEmoteMenuButton } from '~/modules/emote-button/useEmoteMenuButton';
 
-export function EmoteButton({
-  wrapper,
-  controls,
-}: {
-  wrapper: HTMLElement;
-  controls?: HTMLElement;
-}): React.JSX.Element {
-  const { buttonRef, open, position, close, select, toggle, captureSelection } = useEmoteMenuButton(wrapper, controls);
+export function EmoteButton({ wrapper, order }: { wrapper: HTMLElement; order?: number }): React.JSX.Element {
+  const { open, position, close, select, toggle, captureSelection } = useEmoteMenuButton(wrapper);
   const emotes = useLoadedEmoteList();
   const loading = emotes.length === 0;
   const suggestionsEnabled = useChatFeature('emoteSuggestions');
@@ -22,8 +16,8 @@ export function EmoteButton({
     <>
       <Tooltip content="ZenX emotes">
         <button
-          ref={buttonRef}
           className="zenx-emote-menu-button"
+          style={order === undefined ? undefined : { order }}
           aria-label="Open ZenX emote menu"
           aria-expanded={open}
           onPointerDown={captureSelection}

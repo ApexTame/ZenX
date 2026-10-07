@@ -1,5 +1,11 @@
 import { mountComponent } from '~/modules/mountComponent';
-import { findReactComponent, patchReactRenderer, watchReactComponents } from '~/composables/UseReactHook';
+import {
+  findFiberParent,
+  findReactComponent,
+  getReactHost,
+  patchReactRenderer,
+  watchReactComponents,
+} from '~/composables/UseReactHook';
 import type { ReactFiber } from '~/composables/UseReactHook';
 import { getKickRoute } from '~/common/kickRoute';
 import { EmoteButton } from '~/modules/emote-button/components/EmoteMenuButton';
@@ -43,7 +49,18 @@ function replaceNativeEmoteButton(wrapperFiber: ReactFiber): () => void {
 }
 
 export function mountEmoteButton(placement: EmoteButtonPlacement): () => void {
-  return watchReactComponents<Record<string, unknown>, HTMLElement>({
+  const ids = new WeakMap<Node, number>();
+  let nextId = 0;
+  const id = (node: Node | null): number => {
+    if (!node) return -1;
+    const value = ids.get(node) ?? nextId++;
+    ids.set(node, value);
+    return value;
+  };
+  return watchReactComponents<
+    Record<string, unknown>,
+    { wrapper: HTMLElement; target: HTMLElement; settings: HTMLElement | null }
+  >({
     identify: (fiber) => {
       if (
         fiber.type !== 'div' ||
@@ -53,21 +70,39 @@ export function mountEmoteButton(placement: EmoteButtonPlacement): () => void {
         (placement === 'input' && !findReactComponent(isNativeEmoteButton, fiber))
       )
         return null;
-      return { key: window.location.pathname, data: fiber.stateNode };
-    },
-    hook: (fiber, wrapper) => {
-      const target =
-        placement === 'input' ? wrapper : wrapper.parentElement?.parentElement?.lastElementChild?.lastElementChild;
-      if (!(target instanceof HTMLElement)) return (): void => undefined;
-
-      const component = mountComponent(
-        target,
-        <EmoteButton wrapper={wrapper} controls={placement === 'below' ? target : undefined} />,
+      const wrapper = fiber.stateNode;
+      if (placement === 'input')
+        return { key: window.location.pathname, data: { wrapper, target: wrapper, settings: null } };
+      const footer = findFiberParent<{ id?: string }>(
+        fiber,
+        (parent) => parent.memoizedProps?.id === 'chatroom-footer',
+        80,
       );
+      if (!footer) return null;
+      const icon = findReactComponent<Record<string, unknown>>(
+        (child) => child.type === 'svg' && child.memoizedProps?.['data-ds-icon'] === 'Settings',
+        footer,
+      );
+      const settings = icon && findFiberParent(icon, (parent) => parent.type === 'button', 40);
+      const button = settings && getReactHost(settings);
+      const target = button?.parentElement;
+      if (!button || !target) return null;
+      return { key: `${window.location.pathname}:${id(target)}`, data: { wrapper, target, settings: button } };
+    },
+    hook: (fiber, { wrapper, target, settings }) => {
+      const order = settings?.style.getPropertyValue('order') ?? '';
+      const priority = settings?.style.getPropertyPriority('order') ?? '';
+      // Keep these controls ahead of the native send button without competing portal anchors.
+      settings?.style.setProperty('order', '-2');
+      const component = mountComponent(target, <EmoteButton wrapper={wrapper} order={settings ? -1 : undefined} />);
       const restoreNative = placement === 'input' ? replaceNativeEmoteButton(fiber) : null;
       return (): void => {
         component.unmount();
         restoreNative?.();
+        if (settings?.style.getPropertyValue('order') === '-2') {
+          if (order) settings.style.setProperty('order', order, priority);
+          else settings.style.removeProperty('order');
+        }
       };
     },
   });
