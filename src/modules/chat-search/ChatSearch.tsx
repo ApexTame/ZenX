@@ -7,14 +7,14 @@ import { useChatSearch } from '~/modules/chat-search/useChatSearch';
 import ChatSearchPanel from '~/modules/chat-search/components/ChatSearchPanel';
 
 function ActiveChatSearch(): React.JSX.Element {
-  const { store, anchor, open, closing, isVod, pageDocument, close, toggle } = useChatSearch();
+  const { store, anchor, open, closing, isReplay, pageDocument, close, toggle } = useChatSearch();
   return (
     <>
       {anchor?.parentElement && (
         <ComponentPortal target={anchor.parentElement} before={anchor}>
           <Tooltip content="Search chat" offset={16}>
             <button
-              className={`zenx-chat-search-button${isVod ? ' replay' : ''}`}
+              className={`zenx-chat-search-button${isReplay ? ' replay' : ''}`}
               aria-label="Search chat"
               aria-expanded={open}
               onClick={toggle}

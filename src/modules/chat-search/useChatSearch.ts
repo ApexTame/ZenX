@@ -5,9 +5,9 @@ import { watchReactHost } from '~/composables/UseReactHook';
 import { createChatSearchStore } from '~/modules/chat-search/chatSearchStore';
 
 export function useChatSearch() {
-  const { timeline, host, settings, isVod } = useChatContext();
+  const { timeline, host, settings } = useChatContext();
   const [store] = useState(createChatSearchStore);
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [anchor, setAnchor] = useState<{ element: HTMLElement; replay: boolean } | null>(null);
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
 
@@ -33,8 +33,8 @@ export function useChatSearch() {
           fiber.stateNode instanceof Node &&
           (getChatHostFiber(host)?.stateNode as HTMLElement | null)?.contains(fiber.stateNode) === true,
         (element) => {
-          setAnchor(element);
-          return (): void => setAnchor((current) => (current === element ? null : current));
+          setAnchor({ element, replay: element.textContent === 'Chat Replay' });
+          return (): void => setAnchor((current) => (current?.element === element ? null : current));
         },
       ),
     [host],
@@ -42,10 +42,10 @@ export function useChatSearch() {
 
   return {
     store,
-    anchor,
+    anchor: anchor?.element ?? null,
     open,
     closing,
-    isVod,
+    isReplay: anchor?.replay ?? false,
     pageDocument: host.ownerDocument,
     close,
     toggle: (): void => {
