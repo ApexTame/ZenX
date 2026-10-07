@@ -1,5 +1,6 @@
-import { getChatInput, readEditorText, setEditorText } from '~/common/chat/chatEditor';
-import { getKickRoute } from '~/common/kickRoute';
+import { readEditorText, setEditorText } from '~/common/chat/chatEditor';
+import { getChatHostFiber, watchChatInputs } from '~/common/chat/chatHost';
+import { findReactComponent, watchReactHost } from '~/composables/UseReactHook';
 import type { EditorState, KickEditor, KickEditorElement } from '~/types/editor';
 
 interface MessageDraft {
@@ -29,88 +30,99 @@ function restoreDraft(input: KickEditorElement, draft: MessageDraft): void {
       // Fall back to text if Kick replaces the editor state.
     }
   }
-  setEditorText(draft.text);
+  setEditorText(draft.text, input);
 }
 
-function suggestionsOpen(input: HTMLElement): boolean {
+function suggestionsOpen(input: HTMLElement, host: HTMLElement): boolean {
   if (readEditorText(input).startsWith('/')) return true;
-  return [...document.querySelectorAll<HTMLElement>('.zenx-emote-suggestions, #chat-emote-suggestion-panel')].some(
-    (panel) => panel.getBoundingClientRect().height > 0,
-  );
+  const native = findReactComponent<Record<string, unknown>>(
+    (fiber) => fiber.memoizedProps?.id === 'chat-emote-suggestion-panel',
+    getChatHostFiber(host),
+  )?.stateNode;
+  const custom = host.querySelector<HTMLElement>('.zenx-emote-suggestions');
+  return [native, custom].some((panel) => panel instanceof HTMLElement && panel.getBoundingClientRect().height > 0);
 }
 
 export function startSentMessageHistory(): () => void {
   const histories = new Map<string, MessageDraft[]>();
-  let activeRoute = '';
-  let index = -1;
-  let draft: MessageDraft | null = null;
+  return watchChatInputs(({ input, host, channelSlug }) => {
+    const route =
+      channelSlug.toLocaleLowerCase() ||
+      `${host.ownerDocument.location.hostname}${host.ownerDocument.location.pathname}`;
+    let index = -1;
+    let draft: MessageDraft | null = null;
+    let sendButton: HTMLButtonElement | null = null;
+    const stopButton = watchReactHost(
+      (props, fiber) =>
+        props.id === 'send-message-button' && fiber.stateNode instanceof HTMLElement && host.contains(fiber.stateNode),
+      (button) => {
+        if (!(button instanceof HTMLButtonElement)) return (): void => undefined;
+        sendButton = button;
+        return (): void => {
+          if (sendButton === button) sendButton = null;
+        };
+      },
+      host.ownerDocument,
+    );
 
-  const syncRoute = (): string => {
-    const channel = getKickRoute(location.pathname, location.search, location.hostname).channelSlug;
-    const route = channel ? channel.toLocaleLowerCase() : `${location.hostname}${location.pathname}`;
-    if (route !== activeRoute) {
-      activeRoute = route;
+    const remember = (): void => {
+      const message = captureDraft(input);
+      if (!message.text) return;
+      const history = histories.get(route) ?? [];
+      if (history.at(-1)?.text !== message.text) {
+        history.push(message);
+        if (history.length > historyLimit) history.shift();
+        histories.set(route, history);
+      }
       index = -1;
       draft = null;
-    }
-    return route;
-  };
+    };
 
-  const remember = (input: KickEditorElement): void => {
-    const message = captureDraft(input);
-    if (!message.text) return;
-    const route = syncRoute();
-    const history = histories.get(route) ?? [];
-    if (history.at(-1)?.text !== message.text) {
-      history.push(message);
-      if (history.length > historyLimit) history.shift();
-      histories.set(route, history);
-    }
-    index = -1;
-    draft = null;
-  };
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (!(event.target instanceof Node)) return;
+      if (!input.contains(event.target) || event.isComposing) return;
 
-  const onKeyDown = (event: KeyboardEvent): void => {
-    if (!(event.target instanceof Node)) return;
-    const input = getChatInput();
-    if (!input?.contains(event.target) || event.isComposing) return;
-
-    if (event.key === 'Enter') {
-      if (!event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !suggestionsOpen(input)) {
-        remember(input);
+      if (event.key === 'Enter') {
+        if (!event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !suggestionsOpen(input, host)) {
+          remember();
+        }
+        return;
       }
-      return;
-    }
-    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || suggestionsOpen(input)) return;
+      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || suggestionsOpen(input, host)) return;
 
-    const history = histories.get(syncRoute());
-    if (!history?.length || (index === -1 && event.key === 'ArrowDown')) return;
+      const history = histories.get(route);
+      if (!history?.length || (index === -1 && event.key === 'ArrowDown')) return;
 
-    if (event.key === 'ArrowUp') {
-      if (index === -1) draft = captureDraft(input);
-      index = index === -1 ? history.length - 1 : Math.max(0, index - 1);
-      restoreDraft(input, history[index]);
-    } else {
-      index += 1;
-      restoreDraft(input, index < history.length ? history[index] : (draft ?? { text: '' }));
-      if (index === history.length) index = -1;
-    }
-    event.preventDefault();
-    event.stopImmediatePropagation();
-  };
+      if (event.key === 'ArrowUp') {
+        if (index === -1) draft = captureDraft(input);
+        index = index === -1 ? history.length - 1 : Math.max(0, index - 1);
+        restoreDraft(input, history[index]);
+      } else {
+        index += 1;
+        restoreDraft(input, index < history.length ? history[index] : (draft ?? { text: '' }));
+        if (index === history.length) index = -1;
+      }
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
 
-  const onClick = (event: MouseEvent): void => {
-    const button =
-      event.target instanceof Element ? event.target.closest<HTMLButtonElement>('#send-message-button') : null;
-    const input = getChatInput();
-    if (button && !button.disabled && button.getAttribute('aria-disabled') !== 'true' && input) remember(input);
-  };
+    const onClick = (event: MouseEvent): void => {
+      if (
+        event.target instanceof Node &&
+        sendButton?.contains(event.target) &&
+        !sendButton.disabled &&
+        sendButton.getAttribute('aria-disabled') !== 'true'
+      )
+        remember();
+    };
 
-  window.addEventListener('keydown', onKeyDown, true);
-  document.addEventListener('click', onClick, true);
-  return (): void => {
-    window.removeEventListener('keydown', onKeyDown, true);
-    document.removeEventListener('click', onClick, true);
-  };
+    host.addEventListener('keydown', onKeyDown, true);
+    host.addEventListener('click', onClick, true);
+    return (): void => {
+      stopButton();
+      host.removeEventListener('keydown', onKeyDown, true);
+      host.removeEventListener('click', onClick, true);
+    };
+  });
 }

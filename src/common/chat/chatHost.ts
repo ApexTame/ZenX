@@ -1,4 +1,5 @@
-import { findReactComponent, findFiberParent, getReactFiber } from '~/composables/UseReactHook';
+import { findReactComponent, findFiberParent, getReactFiber, watchReactComponents } from '~/composables/UseReactHook';
+import { getKickRoute } from '~/common/kickRoute';
 import type { KickEditorElement } from '~/types/editor';
 import type { ReactFiber } from '~/composables/UseReactHook';
 
@@ -34,4 +35,37 @@ export function getChatSuggestionPanel(
   return panel?.stateNode instanceof HTMLElement && chat instanceof HTMLElement && chat.contains(panel.stateNode)
     ? panel
     : null;
+}
+
+export interface NativeChatInput {
+  input: KickEditorElement;
+  host: HTMLElement;
+  channelSlug: string;
+}
+
+/** Keep input features attached to their native chat, including event chats. */
+export function watchChatInputs(mount: (chat: NativeChatInput) => () => void, pageDocument: Document = document) {
+  return watchReactComponents<Record<string, unknown>, NativeChatInput>({
+    document: pageDocument,
+    identify: (fiber) => {
+      if (fiber.memoizedProps?.['data-testid'] !== 'chat-input' || !(fiber.stateNode instanceof HTMLElement))
+        return null;
+      const input = fiber.stateNode as KickEditorElement;
+      const host = getChatHostFiber(input)?.stateNode;
+      if (!(host instanceof HTMLElement)) return null;
+      const route = getKickRoute(
+        pageDocument.location.pathname,
+        pageDocument.location.search,
+        pageDocument.location.hostname,
+      );
+      const channel = findFiberParent<{ channelSlug?: string }>(
+        fiber,
+        (parent) => typeof parent.memoizedProps?.channelSlug === 'string' && Boolean(parent.memoizedProps.channelSlug),
+        80,
+      );
+      const channelSlug = channel?.memoizedProps?.channelSlug ?? route.channelSlug;
+      return { key: `${pageDocument.location.pathname}:${channelSlug}`, data: { input, host, channelSlug } };
+    },
+    hook: (_fiber, chat) => mount(chat),
+  });
 }
