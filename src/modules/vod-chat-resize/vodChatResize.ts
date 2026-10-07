@@ -19,7 +19,3 @@ export function getInitialChatWidth(kickWidth: string, measuredWidth: number): n
   const parsedKickWidth = Number.parseFloat(kickWidth);
   return clampVodChatWidth(Number.isFinite(parsedKickWidth) ? parsedKickWidth : measuredWidth);
 }
-
-export function getDraggedVodChatWidth(startWidth: number, startX: number, pointerX: number): number {
-  return clampVodChatWidth(startWidth + startX - pointerX);
-}

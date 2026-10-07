@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
-import { clampVodChatWidth, getDraggedVodChatWidth } from '~/modules/vod-chat-resize/vodChatResize';
+import { clampVodChatWidth } from '~/modules/vod-chat-resize/vodChatResize';
 
 interface DragState {
+  direction: number;
   startWidth: number;
   startX: number;
 }
@@ -15,6 +16,10 @@ interface ResizeTooltip {
 
 function applyChatWidth(chat: HTMLElement, width: number): void {
   chat.parentElement?.style.setProperty('--chat-width', `${width}px`);
+}
+
+function getResizeDirection(chat: HTMLElement): number {
+  return chat.getBoundingClientRect().left < window.innerWidth / 2 ? 1 : -1;
 }
 
 export function useVodChatResize(chat: HTMLElement, width: number, onWidthCommit: (width: number) => void) {
@@ -47,7 +52,9 @@ export function useVodChatResize(chat: HTMLElement, width: number, onWidthCommit
     const handlePointerMove = (event: PointerEvent): void => {
       const currentDrag = drag.current;
       if (!currentDrag) return;
-      const nextWidth = getDraggedVodChatWidth(currentDrag.startWidth, currentDrag.startX, event.clientX);
+      const nextWidth = clampVodChatWidth(
+        currentDrag.startWidth + (event.clientX - currentDrag.startX) * currentDrag.direction,
+      );
       updateWidth(nextWidth);
       setTooltip({ width: nextWidth, x: event.clientX, y: event.clientY });
     };
@@ -71,7 +78,7 @@ export function useVodChatResize(chat: HTMLElement, width: number, onWidthCommit
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     currentWidth.current = clampVodChatWidth(chat.getBoundingClientRect().width);
-    drag.current = { startWidth: currentWidth.current, startX: event.clientX };
+    drag.current = { startWidth: currentWidth.current, startX: event.clientX, direction: getResizeDirection(chat) };
     chat.classList.add('zenx-vod-chat-resizing');
     document.body.classList.add('zenx-vod-chat-resizing');
     setTooltip({ width: currentWidth.current, x: event.clientX, y: event.clientY });
@@ -80,7 +87,8 @@ export function useVodChatResize(chat: HTMLElement, width: number, onWidthCommit
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
-    const direction = event.key === 'ArrowLeft' ? 10 : -10;
+    event.stopPropagation();
+    const direction = (event.key === 'ArrowRight' ? 10 : -10) * getResizeDirection(chat);
     updateWidth(currentWidth.current + direction);
     onWidthCommit(currentWidth.current);
   };

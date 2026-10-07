@@ -20,6 +20,13 @@
   }
 }
 
+@media (min-width: 1024px) {
+  [data-zenx-chat-left='chat'] .zenx-vod-chat-resize-handle {
+    right: 0;
+    left: auto;
+  }
+}
+
 .zenx-vod-chat-resize-tooltip {
   --zenx-tooltip-arrow: 50%;
 
