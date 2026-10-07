@@ -1,10 +1,10 @@
-import { findReactHost } from '~/composables/UseReactHook';
-import { getChatInput, readEditorText, setEditorText } from '~/common/chat/chatEditor';
-import type { EditorState, KickEditor } from '~/types/editor';
+import { findReactComponent } from '~/composables/UseReactHook';
+import { getChatHostFiber, watchChatInputs } from '~/common/chat/chatHost';
+import { readEditorText, setEditorText } from '~/common/chat/chatEditor';
+import type { EditorState, KickEditor, KickEditorElement } from '~/types/editor';
 
 interface QuickSendDraft {
   text: string;
-  input: HTMLElement;
   route: string;
   editor?: KickEditor;
   state?: EditorState;
@@ -16,23 +16,18 @@ export function isQuickSendShortcut(
   return event.key === 'Enter' && event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
 }
 
-function captureDraft(): QuickSendDraft | null {
-  const input = getChatInput();
-  if (!input) return null;
-
+function captureDraft(input: KickEditorElement): QuickSendDraft {
   const editor = input.__lexicalEditor;
   return {
     text: readEditorText(input),
-    input,
-    route: window.location.href,
+    route: input.ownerDocument.location.href,
     editor,
     state: editor?.getEditorState?.() ?? editor?._editorState,
   };
 }
 
-function restoreDraft(draft: QuickSendDraft): void {
-  const input = getChatInput();
-  if (!input || input !== draft.input || window.location.href !== draft.route || readEditorText(input)) return;
+function restoreDraft(input: KickEditorElement, draft: QuickSendDraft): void {
+  if (!input.isConnected || input.ownerDocument.location.href !== draft.route || readEditorText(input)) return;
 
   if (draft.editor && draft.editor === input.__lexicalEditor && draft.state && draft.editor.setEditorState) {
     try {
@@ -44,45 +39,56 @@ function restoreDraft(draft: QuickSendDraft): void {
     }
   }
 
-  setEditorText(draft.text);
+  setEditorText(draft.text, input);
   input.focus();
 }
 
 export function mountQuickSendMessage(): () => void {
-  const restoreTimers = new Set<number>();
-  const handleKeydown = (event: KeyboardEvent): void => {
-    if (!isQuickSendShortcut(event) || !(event.target instanceof Node)) return;
+  return watchChatInputs(({ input, host }) => {
+    const pageWindow = host.ownerDocument.defaultView;
+    if (!pageWindow) return (): void => undefined;
+    const restoreTimers = new Set<number>();
+    const handleKeydown = (event: KeyboardEvent): void => {
+      if (!isQuickSendShortcut(event) || !(event.target instanceof Node)) return;
 
-    const input = getChatInput();
-    if (!input?.contains(event.target)) return;
+      if (!input.contains(event.target)) return;
 
-    const draft = captureDraft();
-    if (!draft?.text) return;
+      const draft = captureDraft(input);
+      if (!draft.text) return;
 
-    const button = findReactHost((props) => props.id === 'send-message-button');
-    if (!(button instanceof HTMLButtonElement) || button.disabled || button.getAttribute('aria-disabled') === 'true')
-      return;
+      const button = findReactComponent<Record<string, unknown>>(
+        (fiber) => fiber.type === 'button' && fiber.memoizedProps?.id === 'send-message-button',
+        getChatHostFiber(host),
+      )?.stateNode;
+      if (
+        !(button instanceof HTMLButtonElement) ||
+        !button.isConnected ||
+        button.disabled ||
+        button.getAttribute('aria-disabled') === 'true'
+      )
+        return;
 
-    event.preventDefault();
-    event.stopPropagation();
-    event.stopImmediatePropagation();
-    restoreTimers.forEach((timer) => window.clearTimeout(timer));
-    restoreTimers.clear();
-    button.click();
-    for (const delay of [0, 50]) {
-      const timer = window.setTimeout(() => {
-        restoreTimers.delete(timer);
-        restoreDraft(draft);
-      }, delay);
-      restoreTimers.add(timer);
-    }
-  };
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      restoreTimers.forEach((timer) => pageWindow.clearTimeout(timer));
+      restoreTimers.clear();
+      button.click();
+      for (const delay of [0, 50]) {
+        const timer = pageWindow.setTimeout(() => {
+          restoreTimers.delete(timer);
+          restoreDraft(input, draft);
+        }, delay);
+        restoreTimers.add(timer);
+      }
+    };
 
-  window.addEventListener('keydown', handleKeydown, true);
+    host.addEventListener('keydown', handleKeydown, true);
 
-  return (): void => {
-    window.removeEventListener('keydown', handleKeydown, true);
-    restoreTimers.forEach((timer) => window.clearTimeout(timer));
-    restoreTimers.clear();
-  };
+    return (): void => {
+      host.removeEventListener('keydown', handleKeydown, true);
+      restoreTimers.forEach((timer) => pageWindow.clearTimeout(timer));
+      restoreTimers.clear();
+    };
+  });
 }
