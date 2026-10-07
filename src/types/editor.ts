@@ -47,6 +47,7 @@ export interface KickEditor {
   _pendingEditorState?: EditorState;
   getEditorState?: () => EditorState;
   setEditorState?: (state: EditorState) => void;
+  registerUpdateListener?: (listener: () => void) => () => void;
   focus: (callback?: () => void, options?: { defaultSelection?: 'rootEnd' }) => void;
   update: (callback: () => void) => void;
 }

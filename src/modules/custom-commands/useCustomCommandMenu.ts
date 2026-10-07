@@ -11,21 +11,11 @@ import { useChatContext } from '~/app/chat/ChatContext';
 import { getChatHostFiber, getChatHostInput, getChatSuggestionPanel } from '~/common/chat/chatHost';
 import { retainChatItems } from '~/common/chat/chatFeed';
 import type { CustomCommand } from '~/modules/custom-commands/types';
-
-const nativeActiveClass = 'bg-[#2A2D32AA]';
-
-function getNativeCommandRows(list: HTMLElement, root: HTMLElement | null): HTMLElement[] {
-  return Array.from(list.children).filter(
-    (element): element is HTMLElement =>
-      element instanceof HTMLElement && element !== root && !element.classList.contains('zenx-command-empty'),
-  );
-}
-
-function setNativeCommandHighlight(list: HTMLUListElement, root: HTMLElement | null, row: HTMLElement | null): void {
-  getNativeCommandRows(list, root).forEach((candidate) => {
-    candidate.classList.toggle(nativeActiveClass, candidate === row);
-  });
-}
+import {
+  getNativeCommandRows,
+  isNativeCommandHighlighted,
+  setNativeCommandIndex,
+} from '~/modules/custom-commands/nativeCommandMenu';
 
 function stopKeyboardEvent(event: KeyboardEvent): void {
   event.preventDefault();
@@ -50,8 +40,11 @@ function suppressNativeEmptyMessage(list: HTMLElement): () => void {
       list.contains(fiber.stateNode) &&
       Boolean(findFiberParent<{ empty?: boolean }>(fiber, (parent) => parent.memoizedProps?.empty === true)),
     (row) => {
-      row.classList.add('zenx-command-empty');
-      return (): void => row.classList.remove('zenx-command-empty');
+      const hidden = row.hidden;
+      row.hidden = true;
+      return (): void => {
+        row.hidden = hidden;
+      };
     },
     list.ownerDocument,
   );
@@ -108,14 +101,13 @@ export function useCustomCommandMenu() {
     };
     input.addEventListener('input', updateValue);
     updateValue();
-    const observer = new MutationObserver(updateValue);
-    observer.observe(input, { characterData: true, childList: true, subtree: true });
+    const unsubscribe = getChatHostInput(host)?.__lexicalEditor?.registerUpdateListener?.(updateValue);
 
     return (): void => {
       input.removeEventListener('input', updateValue);
-      observer.disconnect();
+      unsubscribe?.();
     };
-  }, [input]);
+  }, [host, input]);
 
   const commandMenuOpen = value.trimStart().startsWith('/');
   const commands = commandMenuOpen ? filterCustomCommands(value, moderation.access.canModerate) : CustomCommands;
@@ -162,7 +154,7 @@ export function useCustomCommandMenu() {
             completeCommand(command.name);
             customCommandIndexRef.current = null;
             setCustomCommandIndex(null);
-            setNativeCommandHighlight(list, root, firstNativeRow);
+            setNativeCommandIndex(list, firstNativeRow ? 0 : null);
             return;
           }
         }
@@ -176,13 +168,13 @@ export function useCustomCommandMenu() {
             return;
           }
 
-          const activeNativeRow = nativeRows.find((row) => row.classList.contains(nativeActiveClass)) ?? firstNativeRow;
+          const activeNativeRow = nativeRows.find(isNativeCommandHighlighted) ?? firstNativeRow;
           if (!activeNativeRow || activeNativeRow === firstNativeRow) {
             stopKeyboardEvent(event);
             const nextIndex = state.commands.length - 1;
             customCommandIndexRef.current = nextIndex;
             setCustomCommandIndex(nextIndex);
-            setNativeCommandHighlight(list, root, null);
+            setNativeCommandIndex(list, null);
             return;
           }
         }
@@ -196,7 +188,7 @@ export function useCustomCommandMenu() {
           } else {
             customCommandIndexRef.current = null;
             setCustomCommandIndex(null);
-            setNativeCommandHighlight(list, root, firstNativeRow);
+            setNativeCommandIndex(list, firstNativeRow ? 0 : null);
           }
           return;
         }
@@ -208,7 +200,7 @@ export function useCustomCommandMenu() {
             completeCommand(command.name);
             customCommandIndexRef.current = null;
             setCustomCommandIndex(null);
-            setNativeCommandHighlight(list, root, firstNativeRow);
+            setNativeCommandIndex(list, firstNativeRow ? 0 : null);
             return;
           }
         }
