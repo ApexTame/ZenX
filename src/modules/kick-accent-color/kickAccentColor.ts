@@ -1,4 +1,5 @@
 import { normalizeHexColor } from '~/common/color';
+import { watchReactComponents } from '~/composables/UseReactHook';
 
 const defaultKickAccent = '#53FC18';
 const subscriptionButtonSelector = 'button[data-testid="sub-button"]';
@@ -38,6 +39,7 @@ const colorProperties = [
 ];
 
 interface InlineStyleValue {
+  applied: string;
   priority: string;
   value: string;
 }
@@ -93,8 +95,9 @@ export function applyKickAccentColor(pageDocument: Document, value: string): () 
   let color = normalizeKickAccentColor(value);
   const variables = new Set(kickBrandVariables);
   const patches = new Map<StyleElement, PatchedProperties>();
-  const shallowPending = new Set<Element>();
-  const deepPending = new Set<Element>();
+  const hosts = new Set<StyleElement>();
+  const pending = new Set<StyleElement>();
+  const appliedStyles = new WeakMap<StyleElement, string | null>();
   const style = pageDocument.createElement('style');
   let animationFrame = 0;
 
@@ -118,50 +121,58 @@ export function applyKickAccentColor(pageDocument: Document, value: string): () 
     if (!properties) return;
 
     for (const [property, original] of properties) {
+      if (
+        element.style.getPropertyValue(property) !== original.applied ||
+        element.style.getPropertyPriority(property) !== 'important'
+      )
+        continue;
       if (original.value) element.style.setProperty(property, original.value, original.priority);
       else element.style.removeProperty(property);
     }
 
     patches.delete(element);
   };
-  const patchElement = (element: Element): void => {
-    if (!isStyleElement(element)) return;
-    restoreElement(element);
-    if (shouldSkipElement(element)) return;
-
-    const computed = pageWindow.getComputedStyle(element);
-    const properties: PatchedProperties = new Map();
-
-    for (const property of colorProperties) {
-      const current = computed.getPropertyValue(property);
-      kickGreenPattern.lastIndex = 0;
-      if (!kickGreenPattern.test(current)) continue;
-
-      properties.set(property, {
-        priority: element.style.getPropertyPriority(property),
-        value: element.style.getPropertyValue(property),
-      });
-      element.style.setProperty(property, replaceKickGreen(current), 'important');
-    }
-
-    if (properties.size) patches.set(element, properties);
-  };
-  const patchTree = (root: Element): void => {
-    patchElement(root);
-    for (const element of root.querySelectorAll('*')) patchElement(element);
-  };
   const flush = (): void => {
     animationFrame = 0;
-    const shallowRoots = [...shallowPending];
-    const deepRoots = [...deepPending];
-    shallowPending.clear();
-    deepPending.clear();
-
-    for (const root of shallowRoots) patchElement(root);
-    for (const root of deepRoots) patchTree(root);
+    const elements = [...pending].filter((element) => hosts.has(element) && element.isConnected);
+    pending.clear();
+    // Restore, read, then write in batches rather than alternating layout reads and writes per host.
+    elements.forEach(restoreElement);
+    const changes = elements.map((element) => {
+      const properties: PatchedProperties = new Map();
+      if (!shouldSkipElement(element)) {
+        const computed = pageWindow.getComputedStyle(element);
+        for (const property of colorProperties) {
+          const inline = element.style.getPropertyValue(property);
+          // An inline update can precede its transition's computed color by a frame.
+          const current =
+            inline && !inline.includes('var(')
+              ? isDefaultKickGreen(inline)
+                ? 'rgb(83, 252, 24)'
+                : inline
+              : computed.getPropertyValue(property);
+          kickGreenPattern.lastIndex = 0;
+          if (!kickGreenPattern.test(current)) continue;
+          properties.set(property, {
+            applied: replaceKickGreen(current),
+            priority: element.style.getPropertyPriority(property),
+            value: inline,
+          });
+        }
+      }
+      return { element, properties };
+    });
+    for (const { element, properties } of changes) {
+      for (const [property, value] of properties) {
+        element.style.setProperty(property, value.applied, 'important');
+        value.applied = element.style.getPropertyValue(property);
+      }
+      if (properties.size) patches.set(element, properties);
+      appliedStyles.set(element, element.getAttribute('style'));
+    }
   };
-  const schedule = (element: Element, deep: boolean): void => {
-    (deep ? deepPending : shallowPending).add(element);
+  const schedule = (element: StyleElement): void => {
+    pending.add(element);
     if (!animationFrame) animationFrame = pageWindow.requestAnimationFrame(flush);
   };
 
@@ -180,32 +191,25 @@ export function applyKickAccentColor(pageDocument: Document, value: string): () 
       if (activeControllers.get(pageDocument) === controller) activeControllers.delete(pageDocument);
       pageObserver.disconnect();
       themeObserver.disconnect();
-      shallowPending.clear();
-      deepPending.clear();
       if (animationFrame) pageWindow.cancelAnimationFrame(animationFrame);
-      for (const element of [...patches.keys()]) restoreElement(element);
+      stopHosts();
+      pending.clear();
       style.remove();
     },
   };
 
   synchronizeVariables();
-  if (pageDocument.body) patchTree(pageDocument.body);
-
   const pageObserver = new pageWindow.MutationObserver((mutations) => {
     for (const mutation of mutations) {
-      if (mutation.type === 'attributes' && mutation.target instanceof Element) {
-        schedule(mutation.target, false);
-      }
-
-      for (const node of mutation.addedNodes) {
-        if (node instanceof Element) schedule(node, true);
-      }
+      const element = mutation.target;
+      if (!(element instanceof Element) || !isStyleElement(element) || !hosts.has(element)) continue;
+      if (mutation.attributeName === 'style' && appliedStyles.get(element) === element.getAttribute('style')) continue;
+      schedule(element);
     }
   });
   pageObserver.observe(pageDocument.body ?? pageDocument.documentElement, {
-    attributeFilter: ['class'],
+    attributeFilter: ['class', 'style'],
     attributes: true,
-    childList: true,
     subtree: true,
   });
 
@@ -213,9 +217,28 @@ export function applyKickAccentColor(pageDocument: Document, value: string): () 
     const hasExternalChange = mutations.some(
       (mutation) => mutation.target !== style && !style.contains(mutation.target),
     );
-    if (hasExternalChange) synchronizeVariables();
+    if (hasExternalChange) {
+      synchronizeVariables();
+      hosts.forEach(schedule);
+    }
   });
   themeObserver.observe(pageDocument.head ?? pageDocument.documentElement, { childList: true, subtree: true });
+  const stopHosts = watchReactComponents<Record<string, unknown>, StyleElement>({
+    document: pageDocument,
+    identify: (fiber) =>
+      typeof fiber.type === 'string' && fiber.stateNode instanceof Element && isStyleElement(fiber.stateNode)
+        ? { key: pageDocument.location.pathname, data: fiber.stateNode }
+        : null,
+    hook: (_fiber, element) => {
+      hosts.add(element);
+      schedule(element);
+      return (): void => {
+        hosts.delete(element);
+        pending.delete(element);
+        restoreElement(element);
+      };
+    },
+  });
   activeControllers.set(pageDocument, controller);
 
   return controller.stop;
