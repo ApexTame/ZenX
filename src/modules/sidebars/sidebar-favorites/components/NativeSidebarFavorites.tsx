@@ -6,9 +6,10 @@ import FolderIcon from '~/assets/Icons/ModuleIcons/FolderIcon';
 import { replaceNativeSidebarChildren } from '~/modules/sidebars/nativeSidebar';
 import type { NativeSidebar } from '~/modules/sidebars/nativeSidebar';
 import { updateSidebarFavorites } from '~/modules/sidebars/sidebar-favorites/sidebarFavorites';
-import type { SidebarFavoritesSettings, SidebarFavorite } from '~/modules/sidebars/sidebar-favorites/sidebarFavorites';
+import type { SidebarFavoritesSettings } from '~/modules/sidebars/sidebar-favorites/sidebarFavorites';
 import type { FollowedChannel } from '~/types/channel';
-import { NativeFavoriteChannel } from '~/modules/sidebars/sidebar-favorites/components/NativeFavoriteChannel';
+import { NativeFavoriteChannels } from '~/modules/sidebars/sidebar-favorites/components/NativeFavoriteChannels';
+import { filterPinnedFollowing } from '~/modules/sidebars/sidebar-favorites/nativeFavoriteChannels';
 
 export interface SidebarFavoritesView {
   settings: SidebarFavoritesSettings;
@@ -20,6 +21,7 @@ interface NativeSidebarFavoritesProps {
   sidebar: NativeSidebar;
   initialView: SidebarFavoritesView;
   restoreRowLimit: () => void;
+  children: ReactNode;
 }
 
 export class NativeSidebarFavorites extends Component<
@@ -38,40 +40,23 @@ export class NativeSidebarFavorites extends Component<
 
   render(): ReactNode {
     const view = this.state.view;
-    if (!view) return null;
+    if (!view) return this.props.children;
     const { sidebar } = this.props;
-    const rows = (favorites: SidebarFavorite[]): ReactNode =>
-      favorites
-        .toSorted(
-          (first, second) =>
-            Number(view.channels.get(second.slug)?.isLive === true) -
-            Number(view.channels.get(first.slug)?.isLive === true),
-        )
-        .map((favorite) => {
-          const channel = view.channels.get(favorite.slug);
-          return (
-            <NativeFavoriteChannel
-              key={favorite.slug}
-              template={channel && !channel.isLive ? (sidebar.offlineChannel ?? sidebar.channel) : sidebar.channel}
-              slug={favorite.slug}
-              username={channel?.username ?? favorite.username}
-              profilePicture={channel?.profilePicture || favorite.profilePicture}
-              categoryName={channel?.categoryName ?? ''}
-              title={channel?.sessionTitle ?? ''}
-              viewerCount={channel?.isLive ? channel.viewerCount : undefined}
-              showViewCount={channel?.showViewerCount !== false}
-              status={channel ? undefined : view.error ? 'Status unavailable' : 'Loading status…'}
-              sectionName="zenx-favorites"
-              gaEvent={channel && !channel.isLive ? 'click_sidebar_offline_channel' : undefined}
-            />
-          );
-        });
+    const channels = new Map(view.channels);
+    const pinned = new Set(view.settings.channels.map(({ slug }) => slug));
+    const following = filterPinnedFollowing(this.props.children, pinned, channels);
     return [
       replaceNativeSidebarChildren(
         { ...sidebar.heading, key: 'favorites', props: { ...sidebar.heading.props, Icon: PinIcon } },
         'Favorites',
       ),
-      rows(view.settings.channels.filter((channel) => !channel.groupId)),
+      <NativeFavoriteChannels
+        key="favorite-channels"
+        favorites={view.settings.channels.filter((channel) => !channel.groupId)}
+        channels={channels}
+        sidebar={sidebar}
+        error={view.error}
+      />,
       ...view.settings.groups.map((group) => (
         <div key={group.id} className={`zenx-sidebar-favorite-group${group.collapsed ? ' collapsed' : ''}`}>
           {replaceNativeSidebarChildren(
@@ -94,10 +79,16 @@ export class NativeSidebarFavorites extends Component<
             </button>,
           )}
           <div className="zenx-sidebar-favorite-group-channels">
-            {rows(view.settings.channels.filter((channel) => channel.groupId === group.id))}
+            <NativeFavoriteChannels
+              favorites={view.settings.channels.filter((channel) => channel.groupId === group.id)}
+              channels={channels}
+              sidebar={sidebar}
+              error={view.error}
+            />
           </div>
         </div>
       )),
+      following,
     ];
   }
 }

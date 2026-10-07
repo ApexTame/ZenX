@@ -38,25 +38,6 @@ export function SidebarFavorites(): React.JSX.Element {
     native.current?.render({ settings, channels, error });
   }, [settings, channels, error, following]);
 
-  useEffect(() => {
-    hosts.forEach(({ row, name, link, section, channel }) => {
-      name.classList.toggle('zenx-sidebar-pinnable-name', expanded);
-      row.classList.toggle(
-        'zenx-sidebar-following-pinned',
-        following !== null && section === 'following' && pinned.has(channel.channelSlug),
-      );
-      if (section !== 'zenx-favorites') return;
-      link.classList.add('zenx-sidebar-favorite');
-      link.classList.toggle('offline', !channel.isLive);
-    });
-    return (): void =>
-      hosts.forEach(({ row, name, link, section }) => {
-        name.classList.remove('zenx-sidebar-pinnable-name');
-        row.classList.remove('zenx-sidebar-following-pinned');
-        if (section === 'zenx-favorites') link.classList.remove('zenx-sidebar-favorite', 'offline');
-      });
-  }, [hosts, expanded, following, pinned]);
-
   return (
     <>
       {expanded

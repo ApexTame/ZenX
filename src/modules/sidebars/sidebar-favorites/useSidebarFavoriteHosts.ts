@@ -1,27 +1,14 @@
 import { useEffect, useState } from 'react';
 import { findFiberParent, findReactComponent, getReactHost, watchReactComponents } from '~/composables/UseReactHook';
-import { findNativeSidebar } from '~/modules/sidebars/nativeSidebar';
+import { findNativeFollowing, findNativeSidebar } from '~/modules/sidebars/nativeSidebar';
 import type { NativeSidebar } from '~/modules/sidebars/nativeSidebar';
 import type { FollowedChannel } from '~/types/channel';
-
-interface SidebarChannelProps {
-  slug?: string;
-  username?: string;
-  profilePicture?: string;
-  categoryName?: string;
-  title?: string;
-  viewerCount?: number;
-  showViewCount?: boolean;
-  sectionName?: string;
-  gaEvent?: string;
-}
+import { readNativeFavoriteChannel } from '~/modules/sidebars/sidebar-favorites/nativeFavoriteChannels';
 
 interface SidebarFavoriteHost {
   id: number;
   section: string;
-  row: HTMLElement;
   name: HTMLElement;
-  link: HTMLElement;
   channel: FollowedChannel;
 }
 
@@ -33,18 +20,19 @@ export function useSidebarFavoriteHosts() {
   useEffect(() => {
     const rows = new Map<HTMLElement, SidebarFavoriteHost>();
     const ids = new WeakMap<HTMLElement, number>();
+    const templates = new WeakMap<HTMLElement, NativeSidebar>();
     let nextId = 0;
-    const stopRows = watchReactComponents<SidebarChannelProps, SidebarFavoriteHost>({
+    const stopRows = watchReactComponents<Record<string, unknown>, SidebarFavoriteHost>({
       identify: (fiber) => {
         const props = fiber.memoizedProps;
-        if (typeof fiber.type !== 'function' || typeof props?.slug !== 'string' || typeof props.username !== 'string')
-          return null;
-        if (!props.sectionName && props.gaEvent !== 'click_sidebar_offline_channel') return null;
+        if (typeof fiber.type !== 'function' || !props) return null;
+        const channel = readNativeFavoriteChannel(props);
+        if (!channel) return null;
         const row = getReactHost(fiber);
         const nameFiber = findReactComponent<{ children?: string }>(
           (child) =>
             child.type === 'span' &&
-            child.memoizedProps?.children === props.username &&
+            child.memoizedProps?.children === channel.username &&
             child.stateNode instanceof HTMLElement &&
             row?.contains(child.stateNode) === true,
           fiber,
@@ -55,18 +43,8 @@ export function useSidebarFavoriteHosts() {
         if (!row || !name || !link) return null;
         const id = ids.get(name) ?? nextId++;
         ids.set(name, id);
-        const channel: FollowedChannel = {
-          channelSlug: props.slug.toLowerCase(),
-          username: props.username,
-          profilePicture: props.profilePicture ?? '',
-          categoryName: props.categoryName ?? '',
-          sessionTitle: props.title ?? '',
-          isLive: props.gaEvent !== 'click_sidebar_offline_channel' && typeof props.viewerCount === 'number',
-          viewerCount: props.viewerCount ?? 0,
-          showViewerCount: props.showViewCount !== false,
-        };
-        const section = props.sectionName ?? 'following';
-        return { key: `${id}:${section}:${JSON.stringify(channel)}`, data: { id, section, row, name, link, channel } };
+        const section = typeof props.sectionName === 'string' ? props.sectionName : 'following';
+        return { key: `${id}:${section}:${JSON.stringify(channel)}`, data: { id, section, name, channel } };
       },
       hook: (_fiber, host) => {
         rows.set(host.name, host);
@@ -80,7 +58,12 @@ export function useSidebarFavoriteHosts() {
     const stopFollowing = watchReactComponents<object, NativeSidebar>({
       identify: (fiber) => {
         if (fiber.type !== 'section') return null;
-        const sidebar = findNativeSidebar(fiber);
+        const following = findNativeFollowing(fiber);
+        if (!following) return null;
+        const native = findNativeSidebar(fiber);
+        if (native) templates.set(following.host, native);
+        const template = native ?? templates.get(following.host);
+        const sidebar = template ? { ...template, ...following } : null;
         return sidebar ? { key: 'following', data: sidebar } : null;
       },
       hook: (_fiber, sidebar) => {

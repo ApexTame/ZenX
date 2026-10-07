@@ -62,7 +62,13 @@ export function NativeFavoriteChannel(props: NativeFavoriteChannelProps): ReactN
                 information.props.rightPart
               ),
             children: [
-              { ...name, props: { ...name.props, children: username } },
+              {
+                ...name,
+                props: {
+                  ...name.props,
+                  children: <span className={`zenx-sidebar-favorite${live ? '' : ' offline'}`}>{username}</span>,
+                },
+              },
               live && category ? { ...category, props: { ...category.props, children: categoryName } } : null,
             ],
           },

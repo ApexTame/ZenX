@@ -1,8 +1,4 @@
-.zenx-sidebar-following-pinned {
-  display: none !important;
-}
-
-.zenx-sidebar-pinnable-name {
+#sidebar-wrapper span:has(> .zenx-sidebar-pin) {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -79,12 +75,12 @@
   }
 }
 
-.zenx-sidebar-favorite.offline > div {
+#sidebar-wrapper a:has(.zenx-sidebar-favorite.offline) > div {
   opacity: 0.55;
 }
 
-.zenx-sidebar-favorite.offline:hover > div,
-.zenx-sidebar-favorite.offline:focus-within > div {
+#sidebar-wrapper a:has(.zenx-sidebar-favorite.offline):hover > div,
+#sidebar-wrapper a:has(.zenx-sidebar-favorite.offline):focus-within > div {
   opacity: 1;
 }
 

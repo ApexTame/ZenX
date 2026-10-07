@@ -7,6 +7,7 @@ import type { SidebarFavoritesView } from '~/modules/sidebars/sidebar-favorites/
 
 export function mountNativeSidebarFavorites(sidebar: NativeSidebar) {
   let component: NativeSidebarFavorites | null = null;
+  let active = true;
   let view: SidebarFavoritesView = { settings: { channels: [], groups: [] }, channels: new Map(), error: false };
   let restoreLimit: (() => void) | null = null;
   const restoreRowLimit = (): void => {
@@ -18,21 +19,20 @@ export function mountNativeSidebarFavorites(sidebar: NativeSidebar) {
     (original) =>
       function (props) {
         const result = original.call(this, props);
-        if (!isValidElement<Record<string, unknown>>(result)) return result;
+        if (!active || !isValidElement<Record<string, unknown>>(result)) return result;
         return replaceNativeSidebarChildren(
           result,
-          <>
-            <NativeSidebarFavorites
-              key="zenx-sidebar-favorites"
-              ref={(instance) => {
-                component = instance;
-              }}
-              sidebar={sidebar}
-              initialView={view}
-              restoreRowLimit={restoreRowLimit}
-            />
+          <NativeSidebarFavorites
+            key="zenx-sidebar-favorites"
+            ref={(instance) => {
+              component = instance;
+            }}
+            sidebar={sidebar}
+            initialView={view}
+            restoreRowLimit={restoreRowLimit}
+          >
             {result.props.children as React.ReactNode}
-          </>,
+          </NativeSidebarFavorites>,
         );
       },
   );
@@ -45,6 +45,7 @@ export function mountNativeSidebarFavorites(sidebar: NativeSidebar) {
       component?.setState({ view });
     },
     unmount: (): void => {
+      active = false;
       restore();
       restoreRowLimit();
       if (component) {
