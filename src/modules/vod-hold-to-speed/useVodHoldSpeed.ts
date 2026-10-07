@@ -1,5 +1,7 @@
 import { getKickRoute } from '~/common/kickRoute';
 import { useEffect, useState } from 'react';
+import { watchReactHost } from '~/composables/UseReactHook';
+import { getPlayerVideo } from '~/composables/usePlayerHost';
 
 interface Press {
   pointerId: number;
@@ -26,6 +28,22 @@ export function useVodHoldSpeed(player: HTMLElement, video: HTMLVideoElement) {
     let press: Press | null = null;
     let suppressedClickPlayer: HTMLElement | null = null;
     let clearClickTimer = 0;
+    const timelines = new Set<HTMLElement>();
+    const stopTimeline = watchReactHost(
+      (props, fiber) =>
+        props['aria-label'] === 'Loaded progress' &&
+        fiber.stateNode instanceof HTMLElement &&
+        getPlayerVideo(fiber.stateNode) === video,
+      (progress) => {
+        const timeline = progress.parentElement;
+        if (!timeline) return (): void => undefined;
+        timelines.add(timeline);
+        return (): void => {
+          timelines.delete(timeline);
+        };
+      },
+      pageDocument,
+    );
 
     const release = (suppressClick: boolean): void => {
       const current = press;
@@ -63,8 +81,7 @@ export function useVodHoldSpeed(player: HTMLElement, video: HTMLVideoElement) {
         const controlBounds = control.getBoundingClientRect();
         if (controlBounds.width * controlBounds.height < bounds.width * bounds.height * 0.75) return;
       }
-      const timeline = player.querySelector<HTMLElement>("[aria-label='Loaded progress']")?.parentElement;
-      if (timeline?.contains(target)) return;
+      for (const timeline of timelines) if (timeline.contains(target)) return;
 
       const pending: Press = { pointerId: event.pointerId, player, video, timer: 0, previousRate: null };
       press = pending;
@@ -98,6 +115,7 @@ export function useVodHoldSpeed(player: HTMLElement, video: HTMLVideoElement) {
     pageWindow.addEventListener('blur', () => release(false), { signal: listeners.signal });
 
     return (): void => {
+      stopTimeline();
       listeners.abort();
       release(false);
       pageWindow.clearTimeout(clearClickTimer);
