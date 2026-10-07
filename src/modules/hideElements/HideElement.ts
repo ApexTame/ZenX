@@ -1,7 +1,19 @@
-export function hideElement(selector: string): () => void {
-  const style = document.createElement('style');
-  style.textContent = `${selector} { display: none !important; }`;
-  document.head.append(style);
+import { watchReactHost } from '~/composables/UseReactHook';
+import type { ReactFiber } from '~/composables/UseReactHook';
 
-  return (): void => style.remove();
+export function hideElement(matches: (props: Record<string, unknown>, fiber: ReactFiber) => boolean): () => void {
+  return watchReactHost(matches, (element) => {
+    const display = element.style.getPropertyValue('display');
+    const priority = element.style.getPropertyPriority('display');
+    element.style.setProperty('display', 'none', 'important');
+    return (): void => {
+      if (
+        element.style.getPropertyValue('display') !== 'none' ||
+        element.style.getPropertyPriority('display') !== 'important'
+      )
+        return;
+      if (display) element.style.setProperty('display', display, priority);
+      else element.style.removeProperty('display');
+    };
+  });
 }
