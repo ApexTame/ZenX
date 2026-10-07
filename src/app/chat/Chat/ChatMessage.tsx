@@ -102,7 +102,7 @@ export const ChatMessage = memo(function ChatMessage({
           moderation={moderation}
           onDelete={onDelete}
           onPin={messageId ? () => moderation.pin(message) : undefined}
-          onReply={!isVod && messageId ? () => chatActions.replyTo(messageId) : undefined}
+          onReply={!isVod && messageId ? () => chatActions.replyTo(message) : undefined}
         />
       </span>
     </div>

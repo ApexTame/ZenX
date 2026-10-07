@@ -4,6 +4,7 @@ import type { SeventvEmoteUpdate } from '~/types/emotes';
 export interface RealtimeEvent {
   name: string;
   data: unknown;
+  message?: ChatMessage;
 }
 
 export type ChatEvent =

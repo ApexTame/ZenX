@@ -1,15 +1,13 @@
 import { asRecord } from '~/common/objects';
-import { createChatMessageArbiter, getConfirmedReactChatMessage } from '~/common/chat/messages';
+import { getConfirmedReactChatMessage, parseLiveChatMessage } from '~/common/chat/messages';
 import { createPusherConnection } from '~/lib/Kick/pusher';
 import { log } from '~/lib/logger';
-import type { ChatMessageArbiter, ConfirmedReactChatMessage } from '~/common/chat/messages';
+import type { ConfirmedReactChatMessage } from '~/common/chat/messages';
 import type { PusherConnection } from '~/lib/Kick/pusher';
 import type { ChatConnectionStatus } from '~/types/chat';
 import type { RealtimeEvent } from '~/types/events';
 
-const recoveryDelay = 5_000;
-const recoveryInterval = 10_000;
-const maximumNativeSnapshotMessages = 2_000;
+const maximumMessageIds = 2_000;
 const rooms = new Map<string, ChatRoom>();
 const channelRooms = new Map<string, Set<ChatRoom>>();
 const nativeSnapshots = new Map<string, ConfirmedReactChatMessage[]>();
@@ -25,7 +23,7 @@ interface ChatConnectionOptions {
 }
 
 interface ChatSession extends Pick<ChatConnectionOptions, 'onEvent' | 'onConnectionChange' | 'onRecovery'> {
-  messages: ChatMessageArbiter;
+  messageIds: Set<string>;
 }
 
 interface ChatRoom {
@@ -34,6 +32,7 @@ interface ChatRoom {
   sessions: Set<ChatSession>;
   status: ChatConnectionStatus;
   recoveryTimer: number;
+  recoveryAttempts: number;
   needsRecovery: boolean;
 }
 
@@ -48,14 +47,26 @@ function notify(room: ChatRoom, callback: (session: ChatSession) => void): void 
 }
 
 function deliver(room: ChatRoom, channel: string, event: RealtimeEvent): void {
-  const isMessage = event.name.replace(/^\./u, '').split('\\').at(-1) === 'ChatMessageEvent';
+  const name = event.name.replace(/^\./u, '').split('\\').at(-1);
+  const isMessage = name === 'ChatMessageEvent';
   if (isMessage && channel !== room.channel) return;
-  const payload = asRecord(event.data);
-  const id = (asRecord(payload?.data) ?? payload)?.id;
+  // Validate before remembering an ID: incomplete native/HTTP payloads cannot suppress Pusher.
+  const message = isMessage ? parseLiveChatMessage(event.name, event.data) : null;
+  if (isMessage && !message) {
+    const envelope = asRecord(event.data);
+    const payload = asRecord(envelope?.data) ?? envelope;
+    if (payload?.type !== 'celebration') return;
+  }
   notify(room, (session) => {
-    if (isMessage && !session.messages.accept(typeof id === 'string' || typeof id === 'number' ? String(id) : ''))
-      return;
-    session.onEvent(event);
+    if (message) {
+      if (session.messageIds.has(message.id)) return;
+      session.messageIds.add(message.id);
+      if (session.messageIds.size > maximumMessageIds) {
+        const oldest = session.messageIds.values().next().value;
+        if (oldest) session.messageIds.delete(oldest);
+      }
+    }
+    session.onEvent(message ? { ...event, message } : event);
   });
 }
 
@@ -65,13 +76,13 @@ function deliverSnapshot(room: ChatRoom): void {
   });
 }
 
-function scheduleRecovery(room: ChatRoom, delay = recoveryDelay): void {
+function scheduleRecovery(room: ChatRoom): void {
   if (room.recoveryTimer || room.status === 'connected' || !room.sessions.size) return;
+  const delay = Math.min(30_000, 2_000 * 2 ** Math.min(room.recoveryAttempts++, 4));
   room.recoveryTimer = window.setTimeout(() => {
     room.recoveryTimer = 0;
-    room.needsRecovery = true;
-    if (window.navigator.onLine) notify(room, (session) => session.onRecovery());
-    scheduleRecovery(room, recoveryInterval);
+    if (navigator.onLine) notify(room, (session) => session.onRecovery());
+    scheduleRecovery(room);
   }, delay);
 }
 
@@ -81,10 +92,12 @@ function setStatus(room: ChatRoom, status: ChatConnectionStatus): void {
   notify(room, (session) => session.onConnectionChange(status));
   if (status === 'connected') {
     window.clearTimeout(room.recoveryTimer);
-    room.recoveryTimer = 0;
-    const recover = room.needsRecovery;
-    room.needsRecovery = false;
-    if (recover) notify(room, (session) => session.onRecovery());
+    room.recoveryTimer = room.recoveryAttempts = 0;
+    // Also close the gap between the initial history response and the first subscription.
+    if (room.needsRecovery) {
+      room.needsRecovery = false;
+      notify(room, (session) => session.onRecovery());
+    }
   } else {
     room.needsRecovery = true;
     deliverSnapshot(room);
@@ -99,59 +112,78 @@ function getConnection(): PusherConnection {
       const room = rooms.get(channel);
       if (room) setStatus(room, 'connected');
     },
+    onSubscriptionLost: (channel) => {
+      const room = rooms.get(channel);
+      if (room) setStatus(room, 'reconnecting');
+    },
     onDisconnect: () => rooms.forEach((room) => setStatus(room, 'reconnecting')),
   });
   return connection;
 }
 
-/** Confirmed native messages keep each affected chat moving while its subscription recovers. */
+/** Confirmed native delivery is useful even while the independent ZenX socket is healthy. */
 export function publishNativeChatMessages(messages: unknown[]): void {
   const snapshots = new Map<string, ConfirmedReactChatMessage[]>();
-  messages.forEach((message) => {
+  for (const message of messages) {
     const entry = getConfirmedReactChatMessage(message);
-    if (!entry) return;
+    if (!entry) continue;
     const entries = snapshots.get(entry.channel) ?? [];
     entries.push(entry);
     snapshots.set(entry.channel, entries);
-  });
+  }
   snapshots.forEach((entries, channel) => {
     const previous = nativeSnapshots.get(channel);
-    const previousIds = previous ? new Set(previous.map(({ id }) => id)) : null;
-    const continuesSnapshot = previousIds && entries.some(({ id }) => previousIds.has(id));
-    const current = entries.slice(-maximumNativeSnapshotMessages);
+    const previousIds = new Set(previous?.map(({ id }) => id));
+    const current = entries.slice(-maximumMessageIds);
+    nativeSnapshots.delete(channel);
     nativeSnapshots.set(channel, current);
-    if (nativeSnapshots.size > 20) {
-      const oldest = nativeSnapshots.keys().next().value;
-      if (oldest) nativeSnapshots.delete(oldest);
-    }
+    if (nativeSnapshots.size > 20) nativeSnapshots.delete(nativeSnapshots.keys().next().value!);
     const room = rooms.get(channel);
-    if (!room || room.status === 'connected' || !continuesSnapshot) return;
-    current.forEach(({ id, message }) => {
+    if (!room) return;
+    for (const { id, message } of current) {
       if (!previousIds.has(id)) deliver(room, channel, { name: 'App\\Events\\ChatMessageEvent', data: message });
-    });
+    }
   });
 }
 
-/** Sessions share transport, but own their connection status, recovery and message deduplication. */
+export function hasChatSession(chatroomId: number): boolean {
+  return rooms.has('chatrooms.' + chatroomId + '.v2');
+}
+
+/** An accepted POST is a delivery source, not an optimistic message. */
+export function publishSentChatMessage(chatroomId: number, value: unknown): void {
+  const envelope = asRecord(value);
+  if (asRecord(envelope?.status)?.error === true) return;
+  const message = asRecord(envelope?.data);
+  if (Number(message?.chatroom_id ?? message?.chat_id) !== chatroomId) return;
+  if (!getConfirmedReactChatMessage({ type: 'message', data: message })) return;
+  const channel = 'chatrooms.' + chatroomId + '.v2';
+  const room = rooms.get(channel);
+  if (room) deliver(room, channel, { name: 'App\\Events\\ChatMessageEvent', data: message });
+}
+
+/** Sessions share transport; IDs, recovery and callback lifetimes remain session-local. */
 export function connectChatEvents(options: ChatConnectionOptions): () => void {
   const { chatroomId, channelId, initialMessageIds } = options;
-  const channel = `chatrooms.${chatroomId}.v2`;
+  const channel = 'chatrooms.' + chatroomId + '.v2';
   let room = rooms.get(channel);
   const newRoom = !room;
   if (!room) {
     room = {
       channel,
+      // Preserve Kick's moderation, gifts, rewards and channel events on their existing channels.
       channels: [
-        `chatrooms.${chatroomId}`,
         channel,
-        `chatroom_${chatroomId}`,
-        `channel_${channelId}`,
-        `channel.${channelId}`,
+        'chatrooms.' + chatroomId,
+        'chatroom_' + chatroomId,
+        'channel_' + channelId,
+        'channel.' + channelId,
       ],
       sessions: new Set(),
       status: 'connecting',
       recoveryTimer: 0,
-      needsRecovery: false,
+      recoveryAttempts: 0,
+      needsRecovery: true,
     };
     rooms.set(channel, room);
   }
@@ -159,7 +191,7 @@ export function connectChatEvents(options: ChatConnectionOptions): () => void {
     onEvent: options.onEvent,
     onConnectionChange: options.onConnectionChange,
     onRecovery: options.onRecovery,
-    messages: createChatMessageArbiter(2_000, initialMessageIds),
+    messageIds: new Set(initialMessageIds.slice(-maximumMessageIds)),
   };
   room.sessions.add(session);
   options.onConnectionChange(room.status);
@@ -172,11 +204,10 @@ export function connectChatEvents(options: ChatConnectionOptions): () => void {
       socket.subscribe(name);
     });
     scheduleRecovery(room);
-  }
+  } else if (room.status === 'connected') session.onRecovery();
   return (): void => {
     if (!room.sessions.delete(session) || room.sessions.size) return;
     window.clearTimeout(room.recoveryTimer);
-    room.recoveryTimer = 0;
     rooms.delete(channel);
     nativeSnapshots.delete(channel);
     room.channels.forEach((name) => {

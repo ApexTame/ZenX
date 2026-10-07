@@ -4,7 +4,7 @@ import type { ChatMessage } from '~/types/chat';
 
 export interface KickChatActions {
   openThread: (message: ChatMessage) => boolean;
-  replyTo: (messageId: string) => boolean;
+  replyTo: (message: ChatMessage) => boolean;
 }
 
 interface NativeMessage {
@@ -128,11 +128,19 @@ export function createKickChatMessageBridge(onMessages: (messages: unknown[]) =>
       threadBridge.open(entry);
       return true;
     },
-    replyTo: (messageId): boolean => {
-      const message = messages.get(messageId)?.message;
+    replyTo: (message): boolean => {
+      // HTTP/Pusher can confirm a message before Kick's native message list catches up.
+      const nativeMessage = messages.get(message.id)?.message ?? {
+        id: message.id,
+        content: message.content,
+        created_at: message.createdAt,
+        sender: message.sender,
+        type: message.reply ? 'reply' : 'message',
+        ...(message.reply?.threadId ? { thread_parent_id: message.reply.threadId } : {}),
+      };
       const controller = chatRoot ? findNativeReplyController(chatRoot) : null;
-      if (!message || !controller) return false;
-      controller.setReplyingMessage(message);
+      if (!controller) return false;
+      controller.setReplyingMessage(nativeMessage);
       controller.editor?.current?.focus?.();
       return true;
     },

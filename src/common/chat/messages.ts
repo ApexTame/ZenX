@@ -148,70 +148,19 @@ export interface ConfirmedReactChatMessage {
   message: unknown;
 }
 
-function isPositiveInteger(value: unknown): boolean {
-  const number = Number(value);
-  return Number.isInteger(number) && number > 0;
-}
-
 export function getConfirmedReactChatMessage(value: unknown): ConfirmedReactChatMessage | null {
   const entry = asRecord(value);
   const message = asRecord(entry?.data);
-  const metadata = asRecord(message?.metadata);
   const sender = asRecord(message?.sender);
-  const identity = asRecord(sender?.identity);
   const id = message?.id;
-  const chatroomId = message?.chatroom_id ?? message?.chat_id;
-  const content = message?.content;
-  const createdAt = message?.created_at;
-  const messageType = message?.type;
-  const messageReference = metadata?.message_ref;
+  const chatroomId = Number(message?.chatroom_id ?? message?.chat_id);
 
   if (entry?.type !== 'message' || !message || typeof id !== 'string' || !serverMessageIdPattern.test(id)) return null;
-  if (!isPositiveInteger(chatroomId) || !isPositiveInteger(message?.user_id)) return null;
-  if (
-    typeof content !== 'string' ||
-    !content.trim() ||
-    typeof createdAt !== 'string' ||
-    !Number.isFinite(Date.parse(createdAt))
-  ) {
+  if (!Number.isSafeInteger(chatroomId) || chatroomId <= 0) return null;
+  if (message.type !== 'message' && message.type !== 'reply') return null;
+  if (message.user_id !== undefined && Number(sender?.id) !== Number(message.user_id)) return null;
+  if (!parseLiveChatMessage('ChatMessageEvent', message) || !Number.isFinite(Date.parse(String(message.created_at))))
     return null;
-  }
-  if (messageType !== 'message' && messageType !== 'reply') return null;
-  if (typeof messageReference !== 'string' || !/^\d+$/u.test(messageReference)) return null;
-  if (
-    !sender ||
-    Number(sender.id) !== Number(message.user_id) ||
-    typeof sender.username !== 'string' ||
-    !sender.username
-  ) {
-    return null;
-  }
-  if (!identity || !Array.isArray(identity.badges)) return null;
-  if (message.thread_parent_id !== null && typeof message.thread_parent_id !== 'string') return null;
 
   return { channel: `chatrooms.${String(chatroomId)}.v2`, id, message: value };
-}
-
-export interface ChatMessageArbiter {
-  accept: (messageId: string) => boolean;
-}
-
-export function createChatMessageArbiter(
-  maximumMessageIds = 2_000,
-  initialMessageIds: string[] = [],
-): ChatMessageArbiter {
-  const messageIds = new Set(initialMessageIds.slice(-maximumMessageIds));
-
-  return {
-    accept: (messageId): boolean => {
-      if (!messageId || messageIds.has(messageId)) return false;
-
-      messageIds.add(messageId);
-      if (messageIds.size > maximumMessageIds) {
-        const oldestMessageId = messageIds.values().next().value;
-        if (oldestMessageId) messageIds.delete(oldestMessageId);
-      }
-      return true;
-    },
-  };
 }

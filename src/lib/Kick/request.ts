@@ -53,21 +53,31 @@ export function interceptKickAuthorization(): void {
   };
 }
 
-export function waitForKickAuthorization(timeoutMilliseconds = 3_000): Promise<string | null> {
+export function waitForKickAuthorization(timeoutMilliseconds = 3_000, signal?: AbortSignal): Promise<string | null> {
+  signal?.throwIfAborted();
   if (authorization) return Promise.resolve(authorization);
 
-  return new Promise((resolve) => {
-    const listener = (value: string): void => {
+  return new Promise((resolve, reject) => {
+    const cleanup = (): void => {
       clearTimeout(timer);
       authorizationListeners.delete(listener);
+      signal?.removeEventListener('abort', abort);
+    };
+    const listener = (value: string): void => {
+      cleanup();
       resolve(value);
+    };
+    const abort = (): void => {
+      cleanup();
+      reject(signal?.reason);
     };
 
     authorizationListeners.add(listener);
     const timer = setTimeout(() => {
-      authorizationListeners.delete(listener);
+      cleanup();
       resolve(authorization);
     }, timeoutMilliseconds);
+    signal?.addEventListener('abort', abort, { once: true });
   });
 }
 
@@ -78,7 +88,8 @@ function getXsrfToken(): string {
 }
 
 export async function kickApiRequest(url: string, options: RequestInit, signal?: AbortSignal): Promise<Response> {
-  const authorization = await waitForKickAuthorization();
+  const effectiveSignal = signal ?? options.signal ?? undefined;
+  const authorization = await waitForKickAuthorization(3_000, effectiveSignal);
   const response = await fetch(url, {
     ...options,
     credentials: 'include',
@@ -90,7 +101,7 @@ export async function kickApiRequest(url: string, options: RequestInit, signal?:
       ...(authorization ? { Authorization: authorization } : {}),
       ...options.headers,
     },
-    signal,
+    signal: effectiveSignal,
   });
 
   if (!response.ok) throw new Error(`Kick API request failed (${response.status}).`);

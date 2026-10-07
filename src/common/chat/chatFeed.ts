@@ -11,22 +11,53 @@ const maximumFeedItems = 1_000;
 
 const moderationEventKinds = new Set(['ban', 'timeout', 'unban', 'untimeout']);
 
-function getFeedItemKey(item: ChatFeedItem): string {
-  return `${item.kind}-${item.id}`;
-}
-
 export function createChatFeed(messages: ChatMessage[]): ChatFeedItem[] {
   return messages.map((message) => ({ kind: 'message', id: message.id, message }));
 }
 
 export function mergeChatHistory(messages: ChatMessage[], liveItems: ChatFeedItem[]): ChatFeedItem[] {
-  const historyItems = createChatFeed(
-    [...messages].sort((first, second) => Date.parse(first.createdAt) - Date.parse(second.createdAt)),
+  const deletions = new Map(
+    messages.filter((message) => message.moderationState === 'deleted').map((message) => [message.id, message]),
   );
-  const historyKeys = new Set(historyItems.map(getFeedItemKey));
-  const uniqueLiveItems = liveItems.filter((item) => !historyKeys.has(getFeedItemKey(item)));
-
-  return [...historyItems, ...uniqueLiveItems].slice(-maximumFeedItems);
+  const currentItems = liveItems.map((item) => {
+    if (item.kind !== 'message') return item;
+    const deleted = deletions.get(item.id);
+    if (!deleted || (item.message.moderationState === 'deleted' && !deleted.autoModeration)) return item;
+    return {
+      ...item,
+      message: {
+        ...item.message,
+        moderationState: 'deleted' as const,
+        ...(deleted.autoModeration ? { autoModeration: deleted.autoModeration } : {}),
+      },
+    };
+  });
+  const known = new Set(liveItems.filter((item) => item.kind === 'message').map((item) => item.id));
+  const missing = messages
+    .filter((message) => {
+      if (known.has(message.id)) return false;
+      known.add(message.id);
+      return true;
+    })
+    .sort((first, second) => Date.parse(first.createdAt) - Date.parse(second.createdAt));
+  const changed = currentItems.some((item, index) => item !== liveItems[index]);
+  if (!missing.length) return changed ? currentItems : liveItems;
+  const merged: ChatFeedItem[] = [];
+  let index = 0;
+  for (const item of currentItems) {
+    if (item.kind === 'message') {
+      while (index < missing.length && Date.parse(missing[index].createdAt) <= Date.parse(item.message.createdAt)) {
+        const message = missing[index++];
+        merged.push({ kind: 'message', id: message.id, message });
+      }
+    }
+    merged.push(item);
+  }
+  for (; index < missing.length; index++) {
+    const message = missing[index];
+    merged.push({ kind: 'message', id: message.id, message });
+  }
+  return merged.slice(-maximumFeedItems);
 }
 
 export function filterModeratedMessages(messages: ChatMessage[], records: ModerationHideRecord[]): ChatMessage[] {
@@ -42,10 +73,16 @@ export function filterModeratedMessages(messages: ChatMessage[], records: Modera
   });
 }
 
-export function appendChatMessage(items: ChatFeedItem[], message: ChatMessage): ChatFeedItem[] {
-  if (items.some((item) => item.kind === 'message' && item.id === message.id)) return items;
-  const item: ChatFeedItem = { kind: 'message', id: message.id, message };
-  return [...items, item].slice(-maximumFeedItems);
+export function appendChatMessages(items: ChatFeedItem[], messages: ChatMessage[]): ChatFeedItem[] {
+  const known = new Set(items.filter((item) => item.kind === 'message').map((item) => item.id));
+  const additions: ChatFeedItem[] = [];
+  for (const message of messages) {
+    if (known.has(message.id)) continue;
+    known.add(message.id);
+    additions.push({ kind: 'message', id: message.id, message });
+  }
+  if (!additions.length) return items;
+  return [...items, ...additions].slice(-maximumFeedItems);
 }
 
 export function appendChatEvent(items: ChatFeedItem[], event: ChatEvent): ChatFeedItem[] {

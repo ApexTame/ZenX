@@ -1,6 +1,8 @@
 # October [date], 2026
 
 - Improved: Adaptive Speed catches up to live more smoothly and handles background tabs.
+- Improved: Chat reconnects faster and catches up after connection drops.
+- Fixed: Sent messages appear promptly even while chat reconnects.
 
 # October 6, 2026
 

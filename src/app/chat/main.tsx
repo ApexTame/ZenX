@@ -7,10 +7,12 @@ import { hookKickChat } from '~/common/chat/kickChatHook';
 import { log } from '~/lib/logger';
 import { getKickRoute, getKickRouteKey } from '~/common/kickRoute';
 import { publishNativeChatMessages } from '~/lib/Kick/realtime';
+import { interceptChatSender } from '~/lib/Kick/chatSender';
 import { applyRootAppearance } from '~/store/rootAppearance';
 import { mountFullscreenChat } from '~/modules/fullscreen-chat/fullscreenChat';
 
 export function mountChat(chatModules: ChatModule[]): () => void {
+  const stopSender = interceptChatSender();
   let mountedContainer: HTMLElement | null = null;
   let mountedRoute = '';
   let renderedContainer: HTMLElement | null = null;
@@ -107,6 +109,7 @@ export function mountChat(chatModules: ChatModule[]): () => void {
   window.addEventListener('popstate', handleNavigation);
 
   return (): void => {
+    stopSender();
     window.removeEventListener('popstate', handleNavigation);
     if (history.pushState === pushState) history.pushState = originalPushState;
     if (history.replaceState === replaceState) history.replaceState = originalReplaceState;

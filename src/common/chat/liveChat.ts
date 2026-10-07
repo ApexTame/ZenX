@@ -1,6 +1,6 @@
 import {
   appendChatEvent,
-  appendChatMessage,
+  appendChatMessages,
   applyModerationEvent,
   filterModeratedMessages,
   mergeChatHistory,
@@ -44,7 +44,13 @@ export function connectLiveChat({
   let frame = 0;
   let recovering = false;
   let recoverAgain = false;
-  let updates: Array<(items: ChatFeedItem[]) => ChatFeedItem[]> = [];
+  let recoveryTimer = 0;
+  let recoveryAttempts = 0;
+  let recoveryGeneration = 0;
+  let clearedAt = 0;
+  const clearedMessageIds = new Set<string>();
+  let pendingCount = 0;
+  let updates: Array<ChatMessage[] | ((items: ChatFeedItem[]) => ChatFeedItem[])> = [];
 
   const flush = (): void => {
     window.clearTimeout(timer);
@@ -53,8 +59,14 @@ export function connectLiveChat({
     frame = 0;
     const pending = updates;
     updates = [];
+    pendingCount = 0;
     if (!controller.signal.aborted && pending.length) {
-      timeline.update((items) => pending.reduce((current, update) => update(current), items));
+      timeline.update((items) =>
+        pending.reduce(
+          (current, update) => (Array.isArray(update) ? appendChatMessages(current, update) : update(current)),
+          items,
+        ),
+      );
     }
   };
   const cancelPending = (): void => {
@@ -63,11 +75,10 @@ export function connectLiveChat({
     timer = 0;
     frame = 0;
     updates = [];
+    pendingCount = 0;
   };
-  const queue = (update: (items: ChatFeedItem[]) => ChatFeedItem[]): void => {
-    if (controller.signal.aborted) return;
-    updates.push(update);
-    if (updates.length >= 1_000) {
+  const scheduleFlush = (): void => {
+    if (++pendingCount >= 1_000) {
       flush();
       return;
     }
@@ -79,13 +90,22 @@ export function connectLiveChat({
       timer = window.setTimeout(flush, 32);
     }
   };
+  const queue = (update: (items: ChatFeedItem[]) => ChatFeedItem[]): void => {
+    if (controller.signal.aborted) return;
+    updates.push(update);
+    scheduleFlush();
+  };
   const handleEvent = (event: RealtimeEvent): void => {
     if (controller.signal.aborted) return;
-    const message = parseLiveChatMessage(event.name, event.data);
+    const message = event.message ?? parseLiveChatMessage(event.name, event.data);
     if (message) {
+      if (clearedMessageIds.has(message.id) || Date.parse(message.createdAt) < clearedAt) return;
       timeline.markLive(message.id);
       const prepared = prepareMessage(message);
-      queue((items) => appendChatMessage(items, prepared));
+      const previous = updates.at(-1);
+      if (Array.isArray(previous)) previous.push(prepared);
+      else updates.push([prepared]);
+      scheduleFlush();
       return;
     }
     const deletion = isMessageDeleted(event.name) ? getDeletedMessageUpdate(event.data) : null;
@@ -98,6 +118,16 @@ export function connectLiveChat({
       if (getChatFeature('ignoreClearChat'))
         queue((items) => appendChatEvent(items, { kind: 'clear-prevented', id: `clear-prevented-${Date.now()}` }));
       else {
+        recoveryGeneration += 1;
+        // Kick timestamps have second precision; keep new messages in the current second.
+        clearedAt = Math.floor(Date.now() / 1_000) * 1_000;
+        for (const item of timeline.getItems()) {
+          if (item.kind === 'message') clearedMessageIds.add(item.id);
+        }
+        for (const update of updates) {
+          if (Array.isArray(update)) update.forEach((message) => clearedMessageIds.add(message.id));
+        }
+        while (clearedMessageIds.size > 2_000) clearedMessageIds.delete(clearedMessageIds.values().next().value!);
         cancelPending();
         timeline.update(() => []);
       }
@@ -113,24 +143,41 @@ export function connectLiveChat({
   };
   const recover = (): void => {
     if (controller.signal.aborted) return;
+    window.clearTimeout(recoveryTimer);
+    recoveryTimer = 0;
+    if (!navigator.onLine) return;
     if (recovering) {
       recoverAgain = true;
       return;
     }
     recovering = true;
+    const generation = recoveryGeneration;
+    const deadline = new AbortController();
+    const signal = AbortSignal.any([controller.signal, deadline.signal]);
+    const timeout = window.setTimeout(() => deadline.abort(), 10_000);
     void Promise.all([
-      getChatHistory(channel.chatroom.channel_id, controller.signal),
-      getActiveModerationHides(channel.slug, controller.signal),
+      getChatHistory(channel.chatroom.channel_id, signal),
+      getActiveModerationHides(channel.slug, signal),
     ])
       .then(([history, hides]) => {
-        if (controller.signal.aborted) return;
-        queue((items) => mergeChatHistory(filterModeratedMessages(history, hides), items));
+        if (controller.signal.aborted || generation !== recoveryGeneration) return;
+        const currentHistory = clearedAt
+          ? history.filter(
+              (message) => !clearedMessageIds.has(message.id) && Date.parse(message.createdAt) >= clearedAt,
+            )
+          : history;
+        queue((items) => mergeChatHistory(filterModeratedMessages(currentHistory, hides), items));
+        recoveryAttempts = 0;
         onRecovery();
       })
       .catch((error: unknown) => {
-        if (!controller.signal.aborted) log.warn('Chat history recovery unavailable (site/kick)', error);
+        if (!controller.signal.aborted && generation === recoveryGeneration) {
+          log.warn('Chat history recovery unavailable (site/kick)', error);
+          recoveryTimer = window.setTimeout(recover, Math.min(30_000, 2_000 * 2 ** Math.min(recoveryAttempts++, 4)));
+        }
       })
       .finally(() => {
+        window.clearTimeout(timeout);
         recovering = false;
         if (recoverAgain) {
           recoverAgain = false;
@@ -154,6 +201,7 @@ export function connectLiveChat({
   });
   return (): void => {
     controller.abort();
+    window.clearTimeout(recoveryTimer);
     cancelPending();
     stopEvents();
     stopEmotes();
