@@ -8,7 +8,11 @@ export function mountAdaptiveSpeedButton(pageDocument: Document): () => void {
     target: 'player',
     order: 30,
     visible: (): boolean => {
-      const route = getKickRoute(pageDocument.location.pathname, pageDocument.location.search);
+      const route = getKickRoute(
+        pageDocument.location.pathname,
+        pageDocument.location.search,
+        pageDocument.location.hostname,
+      );
       return route.kind === 'channel';
     },
     content: <AdaptiveSpeedButton />,

@@ -1,3 +1,7 @@
+# October [date], 2026
+
+- Improved: Adaptive Speed catches up to live more smoothly and handles background tabs.
+
 # October 6, 2026
 
 - Added: Look up channel users and their available messages in Chat Search.
