@@ -38,14 +38,8 @@ export function startVodResume(pageDocument: Document = document): () => void {
       if (!videoId || !findReactComponent((child) => child.type === 'img', fiber)) return null;
       return { key: videoId, data: { element: fiber.stateNode, videoId } };
     },
-    hook: (_fiber, { element, videoId }) => {
-      element.classList.add('zenx-vod-thumbnail');
-      const component = mountComponent(element, <VodResumeProgress videoId={videoId} store={progressStore} />);
-      return (): void => {
-        component.unmount();
-        element.classList.remove('zenx-vod-thumbnail');
-      };
-    },
+    hook: (_fiber, { element, videoId }) =>
+      mountComponent(element, <VodResumeProgress videoId={videoId} store={progressStore} />).unmount,
   });
 
   const rememberProgress = (videoId: string, video: HTMLVideoElement): void => {
