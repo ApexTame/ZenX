@@ -164,7 +164,6 @@ export function startRememberVolume(pageDocument: Document = document): () => vo
         player.addEventListener('PlayerMutedChanged', onMuteChange);
         video.addEventListener('loadstart', restart);
         video.addEventListener('loadedmetadata', restart);
-        video.addEventListener('canplay', restart);
 
         const onVolumeInput = (event: Event): void => {
           const target = event.target;
@@ -227,7 +226,6 @@ export function startRememberVolume(pageDocument: Document = document): () => vo
           stopRestore();
           video.removeEventListener('loadstart', restart);
           video.removeEventListener('loadedmetadata', restart);
-          video.removeEventListener('canplay', restart);
           host.removeEventListener('pointerdown', onVolumeInput, true);
           host.removeEventListener('keydown', onVolumeInput, true);
           pageDocument.removeEventListener('wheel', onVolumeInput, true);
