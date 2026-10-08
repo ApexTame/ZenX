@@ -1,5 +1,6 @@
 # October 7, 2026
 
+- Added: Refresh live streams from the player without reloading the page.
 - Improved: Modules across ZenX are smoother and more reliable.
 - Improved: Adaptive Speed catches up to live more smoothly and handles background tabs.
 - Improved: Chat reconnects faster and catches up after connection drops.
