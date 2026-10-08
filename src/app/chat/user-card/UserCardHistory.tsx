@@ -1,6 +1,6 @@
 import LoadingIcon from '~/assets/Icons/ControlIcons/LoadingIcon';
 import { useMemo } from 'react';
-import { formatUserCardDate, getUserCardDateKey } from '~/common/chat/userCardModel';
+import { formatUserCardDate, getUserCardDateKey } from '~/app/chat/user-card/userCardModel';
 import { useChatContext } from '~/app/chat/ChatContext';
 import { useUserCardContext } from '~/app/chat/user-card/UserCardContext';
 import { useUserCardHistoryScroll } from '~/app/chat/user-card/useUserCardHistoryScroll';

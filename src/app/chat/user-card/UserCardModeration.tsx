@@ -5,7 +5,7 @@ import LoadingIcon from '~/assets/Icons/ControlIcons/LoadingIcon';
 import type { KickChatSender } from '~/types/chat';
 import { Tooltip } from '~/UI/Tooltip';
 
-import { useUserCardModeration } from '~/composables/useUserCardModeration';
+import { useUserCardModeration } from '~/app/chat/user-card/useUserCardModeration';
 interface UserCardModerationProps {
   channelSlug: string;
   sender: KickChatSender;

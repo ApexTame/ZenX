@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { getUserCardProfile } from '~/lib/Kick/getUser';
 import type { KickChatSender } from '~/types/chat';
 import type { UserCardProfile } from '~/types/user';
@@ -16,17 +16,19 @@ const emptyProfile: UserCardProfile = {
 };
 
 export function useUserCardProfile(sender: KickChatSender, channelSlug: string) {
-  const [profile, setProfile] = useState({ value: emptyProfile, loading: true });
+  const key = `${channelSlug}:${sender.id}:${sender.username}:${sender.slug}`;
+  const [profile, setProfile] = useState<{ key: string; value: UserCardProfile } | null>(null);
+  const loadProfile = useEffectEvent((signal: AbortSignal) => getUserCardProfile(channelSlug, sender, signal));
   useEffect(() => {
     const controller = new AbortController();
-    void getUserCardProfile(channelSlug, sender, controller.signal)
+    void loadProfile(controller.signal)
       .then((value) => {
-        if (!controller.signal.aborted) setProfile({ value, loading: false });
+        if (!controller.signal.aborted) setProfile({ key, value });
       })
       .catch(() => {
-        if (!controller.signal.aborted) setProfile((current) => ({ ...current, loading: false }));
+        if (!controller.signal.aborted) setProfile({ key, value: emptyProfile });
       });
     return (): void => controller.abort();
-  }, [channelSlug, sender]);
-  return profile;
+  }, [key]);
+  return { value: profile?.key === key ? profile.value : emptyProfile, loading: profile?.key !== key };
 }

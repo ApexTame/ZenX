@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useChatContext } from '~/app/chat/ChatContext';
-import { shouldPrefetchOlderMessages } from '~/common/chat/userCardModel';
-import { useUserCardHistory } from '~/composables/useUserCardHistory';
+import { shouldPrefetchOlderMessages } from '~/app/chat/user-card/userCardModel';
+import { useUserCardHistory } from '~/app/chat/user-card/useUserCardHistory';
 import type { KickChatSender } from '~/types/chat';
 
 interface ScrollAnchor {

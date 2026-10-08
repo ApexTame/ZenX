@@ -3,7 +3,9 @@ import type { UserCardMessage, UserCardProfile } from '~/types/user';
 
 export function mergeUserCardMessages(...groups: UserCardMessage[][]): UserCardMessage[] {
   const messages = new Map<string, UserCardMessage>();
-  groups.flat().forEach((message) => messages.set(message.id, message));
+  for (const group of groups) {
+    for (const message of group) messages.set(message.id, message);
+  }
   return [...messages.values()].sort((first, second) => Date.parse(first.createdAt) - Date.parse(second.createdAt));
 }
 
@@ -61,10 +63,6 @@ export function shouldPrefetchOlderMessages(
   return scrollTop <= prefetchDistance && hasMore && !loading;
 }
 
-export function getAnchoredScrollTop(scrollTop: number, previousOffset: number, nextOffset: number): number {
-  return scrollTop + nextOffset - previousOffset;
-}
-
 interface GiftSubscriptionDialog {
   type: 'gift';
   channelSlug: string;
@@ -82,7 +80,7 @@ interface GiftSubscriptionDialog {
 
 const paymentDialogEvent = 'openPaymentDialog';
 
-export function getGiftSubscriptionDialog(
+function getGiftSubscriptionDialog(
   channelSlug: string,
   channelId: number,
   chatroomId: number,
@@ -110,9 +108,8 @@ export function openGiftSubscriptionDialog(
   chatroomId: number,
   recipient: Pick<KickChatSender, 'id' | 'username'>,
   closeUserCard: () => void,
-  schedule: (callback: () => void) => void = (callback) => requestAnimationFrame(callback),
 ): void {
   const detail = getGiftSubscriptionDialog(channelSlug, channelId, chatroomId, recipient);
   closeUserCard();
-  schedule(() => window.dispatchEvent(new CustomEvent(paymentDialogEvent, { detail })));
+  requestAnimationFrame(() => window.dispatchEvent(new CustomEvent(paymentDialogEvent, { detail })));
 }

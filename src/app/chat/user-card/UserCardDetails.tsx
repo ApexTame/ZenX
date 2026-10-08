@@ -1,7 +1,7 @@
 import CalendarIcon from '~/assets/Icons/ChatIcons/CalendarIcon';
 import HeartIcon from '~/assets/Icons/ChatIcons/HeartIcon';
 import StarIcon from '~/assets/Icons/ChatIcons/StarIcon';
-import { formatUserCardDate, getSubscriptionText } from '~/common/chat/userCardModel';
+import { formatUserCardDate, getSubscriptionText } from '~/app/chat/user-card/userCardModel';
 import type { UserCardProfile } from '~/types/user';
 
 interface UserCardDetailsProps {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MentionClickHandler } from '~/types/chat';
 import type { UserCardRequest } from '~/types/user';
 import type { ChatTimeline } from '~/common/chat/chatTimeline';
@@ -14,19 +14,24 @@ interface ChatUserCardOptions {
 }
 
 export function useChatUserCard({ channelSlug, timeline, host, canModerate }: ChatUserCardOptions) {
-  const [userCard, updateUserCard] = useState<UserCardRequest | null>(null);
+  const scope = useMemo(() => ({ channelSlug, timeline, host }), [channelSlug, timeline, host]);
+  const [card, updateUserCard] = useState<{ scope: typeof scope; request: UserCardRequest } | null>(null);
   const pending = useRef<AbortController | null>(null);
-  const setUserCard = useCallback((request: UserCardRequest | null): void => {
-    pending.current?.abort();
-    pending.current = null;
-    updateUserCard(request);
-  }, []);
+  const setUserCard = useCallback(
+    (request: UserCardRequest | null): void => {
+      pending.current?.abort();
+      pending.current = null;
+      updateUserCard(request ? { scope, request } : null);
+    },
+    [scope],
+  );
   const closeUserCard = useCallback((): void => setUserCard(null), [setUserCard]);
   useEffect(
     () => () => {
       pending.current?.abort();
+      pending.current = null;
     },
-    [channelSlug],
+    [scope],
   );
   const openUserCard = useCallback<MentionClickHandler>(
     (username, x, y): void => {
@@ -47,9 +52,12 @@ export function useChatUserCard({ channelSlug, timeline, host, canModerate }: Ch
       pending.current = controller;
       void getChannelUser(channelSlug, username, controller.signal)
         .then((sender) => {
-          if (!controller.signal.aborted) setUserCard({ sender, ...position });
+          if (!controller.signal.aborted && pending.current === controller) setUserCard({ sender, ...position });
         })
-        .catch(() => undefined);
+        .catch(() => undefined)
+        .finally(() => {
+          if (pending.current === controller) pending.current = null;
+        });
     },
     [channelSlug, host, setUserCard, timeline],
   );
@@ -58,5 +66,5 @@ export function useChatUserCard({ channelSlug, timeline, host, canModerate }: Ch
     [openUserCard],
   );
   useNativeUserCommand(canModerate, host, openNativeUserCard);
-  return { userCard, setUserCard, openUserCard, closeUserCard };
+  return { userCard: card?.scope === scope ? card.request : null, setUserCard, openUserCard, closeUserCard };
 }

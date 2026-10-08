@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { getAnchoredScrollTop, shouldPrefetchOlderMessages } from '~/common/chat/userCardModel';
+import { shouldPrefetchOlderMessages } from '~/app/chat/user-card/userCardModel';
 import type { UserCardMessage } from '~/types/user';
 
 interface ScrollSnapshot {
@@ -41,6 +41,8 @@ export function useUserCardHistoryScroll({
 }: HistoryScrollOptions) {
   const messagesElement = useRef<HTMLDivElement>(null);
   const initialized = useRef(false);
+  const followsLatest = useRef(true);
+  const previousVersion = useRef(historyVersion);
   const loadPending = useRef(false);
   const scrollSnapshot = useRef<ScrollSnapshot | null>(null);
 
@@ -51,26 +53,19 @@ export function useUserCardHistoryScroll({
     if (!initialized.current && messages.length > 0) {
       element.scrollTop = element.scrollHeight;
       initialized.current = true;
-      return;
-    }
-  }, [loading, messages.length]);
-
-  useLayoutEffect(() => {
-    const element = messagesElement.current;
-    const snapshot = scrollSnapshot.current;
-    if (!element || !snapshot || historyVersion === 0) return;
-
-    if (!snapshot.anchor.isConnected) {
+    } else if (previousVersion.current !== historyVersion && scrollSnapshot.current) {
+      const snapshot = scrollSnapshot.current;
+      if (snapshot.anchor.isConnected) {
+        const nextOffset = snapshot.anchor.getBoundingClientRect().top - element.getBoundingClientRect().top;
+        element.scrollTop = snapshot.top + nextOffset - snapshot.offset;
+      }
       scrollSnapshot.current = null;
       loadPending.current = false;
-      return;
+    } else if (followsLatest.current && !loadPending.current) {
+      element.scrollTop = element.scrollHeight;
     }
-
-    const nextOffset = snapshot.anchor.getBoundingClientRect().top - element.getBoundingClientRect().top;
-    element.scrollTop = getAnchoredScrollTop(snapshot.top, snapshot.offset, nextOffset);
-    scrollSnapshot.current = null;
-    loadPending.current = false;
-  }, [historyVersion]);
+    previousVersion.current = historyVersion;
+  }, [loading, messages, historyVersion]);
 
   useEffect(() => {
     if (loadingMore) return;
@@ -79,6 +74,7 @@ export function useUserCardHistoryScroll({
   }, [loadingMore]);
 
   const loadOlderMessages = (element: HTMLDivElement): void => {
+    followsLatest.current = element.scrollHeight - element.clientHeight - element.scrollTop <= 4;
     if (loadPending.current) {
       scrollSnapshot.current = captureScrollSnapshot(element) ?? scrollSnapshot.current;
       return;
