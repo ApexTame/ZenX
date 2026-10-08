@@ -23,7 +23,6 @@ export function MessageTokens({
     <>
       {tokens.map((token, index) => {
         if (token.kind === 'emote') {
-          const emote = emotes.get(token.name);
           return (
             <EmoteToken
               key={`${token.id}-${index}`}
@@ -31,8 +30,8 @@ export function MessageTokens({
               name={token.name}
               imageUrl={token.imageUrl}
               zeroWidth={token.zeroWidth}
-              provider={emote?.provider === 'seventv' ? '7TV' : 'Kick'}
-              setName={emote?.setName}
+              provider={token.provider === 'seventv' ? '7TV' : 'Kick'}
+              setName={token.setName}
             />
           );
         }

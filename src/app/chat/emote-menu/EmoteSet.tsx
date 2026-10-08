@@ -48,7 +48,7 @@ export function EmoteSet({
 
   useEffect(() => {
     const target = loadMore.current;
-    if (!target || !hasMore) return;
+    if (!target || !hasMore || collapsed) return;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
@@ -59,7 +59,7 @@ export function EmoteSet({
     );
     observer.observe(target);
     return (): void => observer.disconnect();
-  }, [hasMore, set.emotes.length]);
+  }, [collapsed, hasMore, set.emotes.length]);
 
   return (
     <div className="zenx-emote-set">
@@ -76,7 +76,7 @@ export function EmoteSet({
           {visibleEmotes.map((emote) => {
             const favorite = favorites.has(getEmoteKey(emote));
             return (
-              <div key={`${emote.provider}-${emote.id}`} className="zenx-emote-container">
+              <div key={`${emote.provider}:${emote.id}:${emote.name}`} className="zenx-emote-container">
                 <button
                   className={emote.locked ? 'zenx-emote locked' : 'zenx-emote'}
                   title={

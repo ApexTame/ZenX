@@ -20,6 +20,11 @@ export interface EmoteLoadResult {
   seventvSetId: string | null;
 }
 
+export interface EmoteCacheRecord extends EmoteLoadResult {
+  key: string;
+  updatedAt: number;
+}
+
 export interface SeventvEmoteUpdate {
   id: string;
   channelSlug: string;

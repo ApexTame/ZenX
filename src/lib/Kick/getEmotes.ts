@@ -14,7 +14,7 @@ function resolveImageUrl(value: string | null): string | undefined {
   return value;
 }
 
-interface KickSetContext {
+export interface KickSetContext {
   fallbackScope: EmoteScope;
   channelSlug: string;
   canUseSubscriberOnly: boolean;
@@ -30,6 +30,7 @@ function isCurrentKickSet(
   context: KickSetContext,
 ): boolean {
   if (context.fallbackScope !== 'channel') return false;
+  if (getString(set, 'slug')?.toLocaleLowerCase() === context.channelSlug.toLocaleLowerCase()) return true;
   if (channelName.toLocaleLowerCase() === context.channelSlug.toLocaleLowerCase()) return true;
 
   const matchesChannelId =
@@ -50,40 +51,26 @@ function isCurrentKickSet(
   return !channelName && index === 0;
 }
 
-async function fetchJson(url: string, signal: AbortSignal, includeCredentials = false): Promise<unknown> {
-  try {
-    const response = await fetch(url, {
-      ...(includeCredentials ? { credentials: 'include' as const } : {}),
-      headers: { Accept: 'application/json' },
-      signal,
-    });
-    return response.ok ? response.json() : null;
-  } catch (error) {
-    if (signal.aborted) throw error;
-    return null;
-  }
+async function fetchJson(url: string, signal: AbortSignal, authorization?: string): Promise<unknown> {
+  const response = await fetch(url, {
+    credentials: 'include',
+    headers: {
+      Accept: 'application/json',
+      'X-App-Platform': 'web',
+      ...(authorization ? { Authorization: authorization } : {}),
+    },
+    signal,
+  });
+  if (!response.ok) throw new Error(`Kick emotes request failed (${response.status}).`);
+  return response.json();
 }
 
 async function fetchAuthenticatedJson(url: string, signal: AbortSignal): Promise<unknown> {
-  try {
-    const authorization = await waitForKickAuthorization();
-    const response = await fetch(url, {
-      credentials: 'include',
-      headers: {
-        Accept: 'application/json',
-        'X-App-Platform': 'web',
-        ...(authorization ? { Authorization: authorization } : {}),
-      },
-      signal,
-    });
-    return response.ok ? response.json() : null;
-  } catch (error) {
-    if (signal.aborted) throw error;
-    return null;
-  }
+  const authorization = await waitForKickAuthorization(3_000, signal);
+  return fetchJson(url, signal, authorization ?? undefined);
 }
 
-function parseKickSets(value: unknown, context: KickSetContext): ChatEmote[] {
+export function parseKickSets(value: unknown, context: KickSetContext): ChatEmote[] {
   if (!Array.isArray(value)) return [];
   const emotes: ChatEmote[] = [];
 
@@ -133,7 +120,7 @@ function parseKickSets(value: unknown, context: KickSetContext): ChatEmote[] {
   return emotes;
 }
 
-export function formatKickSetName(
+function formatKickSetName(
   setId: string,
   sourceName: string | null,
   channelName: string,
@@ -148,34 +135,31 @@ export function formatKickSetName(
 }
 
 export async function getKickEmotes(
-  channelSlug: string,
-  channelId: number,
-  channelUserId: number,
+  context: KickSetContext,
   signal: AbortSignal,
-): Promise<{ emotes: ChatEmote[]; channelAvatarUrl?: string }> {
-  const [global, channel, viewerAccess, channelProfile] = await Promise.all([
-    fetchJson('https://kick.com/emotes/kick', signal, true),
-    fetchAuthenticatedJson('https://kick.com/emotes/' + encodeURIComponent(channelSlug), signal),
-    fetchAuthenticatedJson('https://kick.com/api/v2/channels/' + encodeURIComponent(channelSlug) + '/me', signal),
-    fetchJson('https://kick.com/api/v1/channels/' + encodeURIComponent(channelSlug), signal, true),
+): Promise<{ globalEmotes: ChatEmote[] | null; channelEmotes: ChatEmote[] | null }> {
+  const [global, channel, viewerAccess] = await Promise.allSettled([
+    fetchJson('https://kick.com/emotes/kick', signal),
+    fetchAuthenticatedJson('https://kick.com/emotes/' + encodeURIComponent(context.channelSlug), signal),
+    fetchAuthenticatedJson(
+      'https://kick.com/api/v2/channels/' + encodeURIComponent(context.channelSlug) + '/me',
+      signal,
+    ),
   ]);
-  const access = asRecord(viewerAccess);
-  const channelEmotes = parseKickSets(channel, {
-    fallbackScope: 'channel',
-    channelSlug,
-    channelId,
-    channelUserId,
-    canUseSubscriberOnly: Boolean(access?.subscription) || access?.is_broadcaster === true,
-  });
-  const channelUser = asRecord(asRecord(channelProfile)?.user);
-  const channelAvatarUrl =
-    resolveImageUrl(getString(channelUser, 'profile_pic')) ??
-    channelEmotes.find((emote) => emote.scope === 'channel')?.avatarUrl;
+  if (signal.aborted) throw signal.reason;
+  const access = viewerAccess.status === 'fulfilled' ? asRecord(viewerAccess.value) : null;
+  const canUseSubscriberOnly =
+    Boolean(access?.subscription) ||
+    access?.is_broadcaster === true ||
+    asRecord(access?.channel_roles)?.is_broadcaster === true;
   return {
-    emotes: [
-      ...parseKickSets(global, { fallbackScope: 'global', channelSlug, canUseSubscriberOnly: true }),
-      ...channelEmotes,
-    ],
-    channelAvatarUrl,
+    globalEmotes:
+      global.status === 'fulfilled' && Array.isArray(global.value)
+        ? parseKickSets(global.value, { ...context, fallbackScope: 'global' })
+        : null,
+    channelEmotes:
+      channel.status === 'fulfilled' && Array.isArray(channel.value)
+        ? parseKickSets(channel.value, { ...context, canUseSubscriberOnly })
+        : null,
   };
 }

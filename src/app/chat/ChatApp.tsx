@@ -20,7 +20,7 @@ interface ChatAppProps {
 export function ChatApp({ route, chatModules, chatActions, host }: ChatAppProps): React.JSX.Element {
   const session = useChatSession(route);
   const { state, timeline, moderation } = session;
-  useChannelEmotes(state.channelSlug);
+  useChannelEmotes(state.channelSlug, host, state.broadcasterId);
   const userCard = useChatUserCard({
     channelSlug: state.channelSlug,
     timeline,

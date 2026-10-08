@@ -3,6 +3,7 @@ import type { Table } from 'dexie';
 import type { SettingValue } from '~/common/settings';
 import type { KeywordModerationRule } from '~/types/moderation';
 import type { VodProgressRecord } from '~/types/vod';
+import type { EmoteCacheRecord } from '~/types/emotes';
 import { definePageDatabaseVersions } from '~/db/versions.idb';
 
 export interface ModuleSettingRecord {
@@ -28,6 +29,7 @@ class ZenXDatabase extends Dexie {
   moderatedChannels: Table<ModeratedChannelRecord, string>;
   moderationHides: Table<ModerationHideRecord, string>;
   vodProgress: Table<VodProgressRecord, string>;
+  emoteCache: Table<EmoteCacheRecord, string>;
 
   constructor() {
     super('ZenX');
@@ -37,6 +39,7 @@ class ZenXDatabase extends Dexie {
     this.moderatedChannels = this.table('moderatedChannels');
     this.moderationHides = this.table('moderationHides');
     this.vodProgress = this.table('vodProgress');
+    this.emoteCache = this.table('emoteCache');
   }
 }
 

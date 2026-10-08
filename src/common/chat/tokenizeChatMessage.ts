@@ -1,8 +1,17 @@
-import type { EmoteMap } from '~/types/emotes';
+import type { ChatEmote, EmoteMap } from '~/types/emotes';
+import { getNativeKickEmote } from '~/common/emotes';
 
 type ChatToken =
   | { kind: 'text'; content: string }
-  | { kind: 'emote'; id: string; name: string; imageUrl?: string; zeroWidth: boolean }
+  | {
+      kind: 'emote';
+      id: string;
+      name: string;
+      imageUrl?: string;
+      zeroWidth: boolean;
+      provider?: ChatEmote['provider'];
+      setName?: string;
+    }
   | { kind: 'link'; url: string; content: string }
   | { kind: 'mention'; username: string; content: string };
 
@@ -23,14 +32,23 @@ export function tokenizeChatMessage(content: string, emotes: EmoteMap = new Map(
   const tokens: ChatToken[] = [];
   let cursor = 0;
 
-  const pushEmote = (id: string, name: string, imageUrl: string | undefined, zeroWidth: boolean): void => {
+  const pushEmote = (id: string, name: string, emote: ChatEmote | undefined): void => {
+    const zeroWidth = emote?.zeroWidth === true;
     if (zeroWidth) {
       const spacing = tokens.at(-1);
       if (spacing?.kind === 'text' && !spacing.content.trim()) tokens.pop();
     }
 
     const overlaysPreviousEmote = zeroWidth && tokens.at(-1)?.kind === 'emote';
-    tokens.push({ kind: 'emote', id, name, imageUrl, zeroWidth: overlaysPreviousEmote });
+    tokens.push({
+      kind: 'emote',
+      id,
+      name,
+      imageUrl: emote?.imageUrl,
+      zeroWidth: overlaysPreviousEmote,
+      provider: emote?.provider,
+      setName: emote?.setName,
+    });
   };
 
   const tokenizeText = (text: string): void => {
@@ -47,7 +65,7 @@ export function tokenizeChatMessage(content: string, emotes: EmoteMap = new Map(
       const emote = emotes.get(part);
       if (emote) {
         flushText();
-        pushEmote(emote.id, emote.name, emote.imageUrl, emote.zeroWidth === true);
+        pushEmote(emote.id, emote.name, emote);
         continue;
       }
 
@@ -81,8 +99,8 @@ export function tokenizeChatMessage(content: string, emotes: EmoteMap = new Map(
       tokenizeText(normalizedContent.slice(cursor, index));
     }
 
-    const emote = emotes.get(name);
-    pushEmote(id, name, emote?.imageUrl, emote?.zeroWidth === true);
+    const emote = getNativeKickEmote(emotes, id);
+    pushEmote(id, name, emote);
     cursor = index + match[0].length;
   }
 

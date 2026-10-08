@@ -81,7 +81,9 @@ interface SeventvEventSubscription {
   setId: string;
   setName: string;
   avatarUrl?: string;
-  onUpdate: (update: SeventvEmoteUpdate) => void;
+  onUpdates: (updates: SeventvEmoteUpdate[]) => void;
+  onReconnect: () => void;
+  onInvalidate: () => void;
 }
 
 const eventUrl = 'wss://events.7tv.io/v3';
@@ -93,39 +95,70 @@ export function connectSeventvEmoteUpdates(subscription: SeventvEventSubscriptio
   let reconnectTimer: number | null = null;
   let reconnectDelay = 1_000;
   let stopped = false;
+  let heartbeatTimer = 0;
+  let heartbeatInterval = 30_000;
+  let connected = false;
 
   const connect = (): void => {
     if (stopped) return;
-    socket = new WebSocket(eventUrl);
+    const nextSocket = new WebSocket(eventUrl);
+    socket = nextSocket;
+    const resetHeartbeat = (): void => {
+      window.clearTimeout(heartbeatTimer);
+      heartbeatTimer = window.setTimeout(() => nextSocket.close(), heartbeatInterval * 2 + 5_000);
+    };
+    resetHeartbeat();
 
-    socket.addEventListener('message', (event) => {
+    nextSocket.addEventListener('message', (event) => {
+      if (stopped || socket !== nextSocket) return;
       if (typeof event.data !== 'string') return;
 
       try {
         const payload: unknown = JSON.parse(event.data);
-        const envelope = payload && typeof payload === 'object' ? (payload as { op?: unknown }) : null;
+        const envelope = asRecord(payload);
         if (envelope?.op === 1) {
-          socket?.send(
+          const interval = asRecord(envelope.d)?.heartbeat_interval;
+          if (typeof interval === 'number' && interval > 0) heartbeatInterval = interval;
+          resetHeartbeat();
+          nextSocket.send(
             JSON.stringify({
               op: 35,
               d: { type: 'emote_set.update', condition: { object_id: subscription.setId } },
             }),
           );
           reconnectDelay = 1_000;
+          if (connected) subscription.onReconnect();
+          connected = true;
           return;
         }
-        if (envelope?.op === 4) {
-          socket?.close();
+        if (envelope?.op === 2) {
+          resetHeartbeat();
+          return;
+        }
+        if (envelope?.op === 4 || envelope?.op === 6 || envelope?.op === 7) {
+          nextSocket.close();
           return;
         }
 
-        parseSeventvEmoteUpdates(payload, subscription).forEach(subscription.onUpdate);
+        const updates = parseSeventvEmoteUpdates(payload, subscription);
+        if (updates.length) subscription.onUpdates(updates);
+        const dispatch = asRecord(envelope?.d);
+        const body = asRecord(dispatch?.body);
+        // Nested alias/flag edits need an authoritative snapshot rather than a guessed delta.
+        if (dispatch?.type === 'emote_set.update' && body?.id === subscription.setId && body.updated) {
+          subscription.onInvalidate();
+        }
       } catch (error) {
         log.warn('Unable to read a 7TV emote update (site/kick)', error);
       }
     });
 
-    socket.addEventListener('close', () => {
+    nextSocket.addEventListener('error', () => {
+      if (!stopped && socket === nextSocket) nextSocket.close();
+    });
+    nextSocket.addEventListener('close', () => {
+      if (stopped || socket !== nextSocket) return;
+      window.clearTimeout(heartbeatTimer);
       socket = null;
       if (stopped) return;
       reconnectTimer = window.setTimeout(connect, reconnectDelay);
@@ -137,6 +170,7 @@ export function connectSeventvEmoteUpdates(subscription: SeventvEventSubscriptio
   return (): void => {
     stopped = true;
     if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
+    window.clearTimeout(heartbeatTimer);
     socket?.close();
     socket = null;
   };

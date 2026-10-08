@@ -52,12 +52,13 @@ function insertWithSpacing(selection: EditorSelection, node: EditorNode): void {
   if (!context.after || !/\s/u.test(context.after)) selection.insertText(' ');
 }
 
-function getSevenTvNodeId(emoteId: string): number {
-  const existingId = sevenTvNodeIds.get(emoteId);
+function getSevenTvNodeId(emote: ChatEmote): number {
+  const key = `${emote.id}:${emote.name}`;
+  const existingId = sevenTvNodeIds.get(key);
   if (existingId !== undefined) return existingId;
   const nodeId = nextSevenTvNodeId;
   nextSevenTvNodeId -= 1;
-  sevenTvNodeIds.set(emoteId, nodeId);
+  sevenTvNodeIds.set(key, nodeId);
   return nodeId;
 }
 
@@ -116,7 +117,7 @@ function createEmoteNode(editor: KickEditor, emote: ChatEmote): EditorNode | nul
   if (emote.provider === 'kick') return new EmoteNode(Number(emote.id), emote.name);
   if (!patchSevenTvRenderer(EmoteNode)) return null;
 
-  const nodeId = getSevenTvNodeId(emote.id);
+  const nodeId = getSevenTvNodeId(emote);
   sevenTvEmotes.set(String(nodeId), emote);
   return new EmoteNode(nodeId, emote.name);
 }

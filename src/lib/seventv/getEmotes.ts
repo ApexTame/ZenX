@@ -13,17 +13,11 @@ function resolveImageUrl(value: string | null): string | undefined {
   return value;
 }
 
-async function fetchJson(url: string, signal: AbortSignal): Promise<unknown> {
-  try {
-    const response = await fetch(url, {
-      headers: { Accept: 'application/json' },
-      signal,
-    });
-    return response.ok ? response.json() : null;
-  } catch (error) {
-    if (signal.aborted) throw error;
-    return null;
-  }
+async function fetchJson(url: string, signal: AbortSignal, allowMissing = false): Promise<unknown> {
+  const response = await fetch(url, { headers: { Accept: 'application/json' }, signal });
+  if (allowMissing && response.status === 404) return null;
+  if (!response.ok) throw new Error(`7TV emotes request failed (${response.status}).`);
+  return response.json();
 }
 
 function parseSevenTvSet(value: unknown, scope: EmoteScope, fallbackName: string): ChatEmote[] {
@@ -58,21 +52,29 @@ function parseSevenTvSet(value: unknown, scope: EmoteScope, fallbackName: string
   return emotes;
 }
 
-export function formatSevenTvSetName(channelName: string, scope: ChatEmote['scope']): string {
+function formatSevenTvSetName(channelName: string, scope: ChatEmote['scope']): string {
   return scope !== 'global' ? `${channelName} 7TV Emotes` : 'Global Emotes';
 }
 
-export async function getSevenTvEmotes(
+export async function getSevenTvGlobalEmotes(signal: AbortSignal): Promise<EmoteLoadResult> {
+  const global = await fetchJson('https://7tv.io/v3/emote-sets/global', signal);
+  if (!Array.isArray(asRecord(global)?.emotes)) throw new Error('Invalid 7TV global emote set.');
+  return { emotes: parseSevenTvSet(global, 'global', 'Global'), seventvSetId: null };
+}
+
+export async function getSevenTvChannelEmotes(
   channelSlug: string,
   channelUserId: number,
   signal: AbortSignal,
 ): Promise<EmoteLoadResult> {
-  const [global, channel] = await Promise.all([
-    fetchJson('https://7tv.io/v3/emote-sets/global', signal),
-    fetchJson('https://7tv.io/v3/users/KICK/' + channelUserId, signal),
-  ]);
+  const channel = await fetchJson('https://7tv.io/v3/users/KICK/' + channelUserId, signal, true);
+  const resource = asRecord(channel);
+  if (channel !== null && (!resource || !Object.hasOwn(resource, 'emote_set')))
+    throw new Error('Invalid 7TV channel response.');
+  const set = asRecord(resource?.emote_set);
+  if (set && !Array.isArray(set.emotes)) throw new Error('Invalid 7TV channel emote set.');
   return {
-    emotes: [...parseSevenTvSet(global, 'global', 'Global'), ...parseSevenTvSet(channel, 'channel', channelSlug)],
+    emotes: parseSevenTvSet(channel, 'channel', channelSlug),
     seventvSetId: getString(asRecord(channel)?.emote_set, 'id'),
   };
 }

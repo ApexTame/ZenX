@@ -18,7 +18,7 @@ import { connectChatEvents } from '~/lib/Kick/realtime';
 import { log } from '~/lib/logger';
 import { getChatFeature } from '~/store/chatFeatures';
 import { getChatPerformanceSettings } from '~/store/chatPerformance';
-import { subscribeToEmoteUpdates } from '~/store/emotes';
+import { subscribeToEmoteUpdates } from '~/store/emotes/emoteStore';
 import type { ChatConnectionStatus, ChatMessage } from '~/types/chat';
 import type { ChatFeedItem, RealtimeEvent } from '~/types/events';
 

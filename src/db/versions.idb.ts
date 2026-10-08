@@ -57,4 +57,5 @@ export function definePageDatabaseVersions(database: Dexie): void {
       });
     });
   database.version(15).stores({ ...currentSchema, favoriteEmotes: null });
+  database.version(16).stores({ ...currentSchema, favoriteEmotes: null, emoteCache: 'key, updatedAt' });
 }

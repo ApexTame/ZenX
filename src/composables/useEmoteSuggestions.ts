@@ -75,7 +75,14 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
         setQuery(next);
         setSelected(0);
       }
-      setPosition(getPosition(target, wrapper));
+      if (next) {
+        const bounds = getPosition(target, wrapper);
+        setPosition((current) =>
+          current.left === bounds.left && current.width === bounds.width && current.bottom === bounds.bottom
+            ? current
+            : bounds,
+        );
+      }
     },
     [enabled, wrapper],
   );
