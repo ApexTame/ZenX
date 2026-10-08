@@ -1,5 +1,6 @@
-# October [date], 2026
+# October 7, 2026
 
+- Improved: Modules across ZenX are smoother and more reliable.
 - Improved: Adaptive Speed catches up to live more smoothly and handles background tabs.
 - Improved: Chat reconnects faster and catches up after connection drops.
 - Fixed: Sent messages appear promptly even while chat reconnects.
