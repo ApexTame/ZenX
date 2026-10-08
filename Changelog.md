@@ -1,4 +1,4 @@
-# October 8, 2026
+# October 9, 2026
 
 - Added: Refresh live streams from the player without reloading the page.
 - Added: Automatically restart live streams that fall behind your chosen delay.
