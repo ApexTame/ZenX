@@ -5,6 +5,8 @@ interface StreamQuality {
   name: string;
 }
 
+const refreshes = new WeakMap<HTMLVideoElement, Promise<void>>();
+
 interface RefreshablePlayer {
   getHTMLVideoElement: () => HTMLVideoElement;
   getDuration: () => number;
@@ -47,7 +49,9 @@ function isRefreshablePlayer(value: unknown): value is RefreshablePlayer {
 
 export async function refreshStream(host: HTMLElement, signal: AbortSignal): Promise<void> {
   signal.throwIfAborted();
-  const video = getPlayerVideo(host);
+  const video = host instanceof HTMLVideoElement ? host : getPlayerVideo(host);
+  const pending = video && refreshes.get(video);
+  if (pending) return pending;
   const player = video && getNativePlayer(video, isRefreshablePlayer);
   if (!host.isConnected || !video?.isConnected || !player || player.getDuration() !== Infinity) {
     throw new Error('The live stream player is unavailable.');
@@ -60,7 +64,7 @@ export async function refreshStream(host: HTMLElement, signal: AbortSignal): Pro
   const pageWindow = host.ownerDocument.defaultView;
   if (!pageWindow) throw new Error('The player window is unavailable.');
 
-  await new Promise<void>((resolve, reject) => {
+  const request = new Promise<void>((resolve, reject) => {
     let settled = false;
     let timer = 0;
     const listeners = new Map<string, () => void>();
@@ -106,4 +110,10 @@ export async function refreshStream(host: HTMLElement, signal: AbortSignal): Pro
       finish(error);
     }
   });
+  refreshes.set(video, request);
+  try {
+    await request;
+  } finally {
+    refreshes.delete(video);
+  }
 }

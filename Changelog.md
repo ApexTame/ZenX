@@ -1,6 +1,7 @@
-# October 7, 2026
+# October 8, 2026
 
 - Added: Refresh live streams from the player without reloading the page.
+- Added: Automatically restart live streams that fall behind your chosen delay.
 - Improved: Modules across ZenX are smoother and more reliable.
 - Improved: Adaptive Speed catches up to live more smoothly and handles background tabs.
 - Improved: Chat reconnects faster and catches up after connection drops.
