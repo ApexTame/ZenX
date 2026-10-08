@@ -2,11 +2,11 @@
 
 - Added: Refresh live streams from the player without reloading the page.
 - Added: Automatically restart live streams that fall behind your chosen delay.
+- Fixed: Sent messages appear promptly even while chat reconnects.
 - Improved: Emotes load faster, refresh in the background, and stay available during connection problems.
 - Improved: Modules across ZenX are smoother and more reliable.
 - Improved: Adaptive Speed catches up to live more smoothly and handles background tabs.
 - Improved: Chat reconnects faster and catches up after connection drops.
-- Fixed: Sent messages appear promptly even while chat reconnects.
 
 # October 6, 2026
 
