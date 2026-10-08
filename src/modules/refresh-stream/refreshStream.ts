@@ -1,14 +1,15 @@
 import { asRecord } from '~/common/objects';
+import { watchReactComponents } from '~/composables/UseReactHook';
 import { getNativePlayer, getPlayerVideo } from '~/composables/usePlayerHost';
+import { catchUpToLive } from '~/modules/refresh-stream/live-edge/catchUpToLive';
+import type { LiveEdgePlayer } from '~/modules/refresh-stream/live-edge/catchUpToLive';
+import { streamRefreshes } from '~/modules/refresh-stream/refreshStreamState';
 
 interface StreamQuality {
   name: string;
 }
 
-const refreshes = new WeakMap<HTMLVideoElement, Promise<void>>();
-
-interface RefreshablePlayer {
-  getHTMLVideoElement: () => HTMLVideoElement;
+interface RefreshablePlayer extends LiveEdgePlayer {
   getDuration: () => number;
   getPath: () => string;
   load: (path: string) => void;
@@ -20,6 +21,7 @@ interface RefreshablePlayer {
   getQualities: () => StreamQuality[];
   setQuality: (quality: StreamQuality) => void;
   setAutoQualityMode: (enabled: boolean) => void;
+  setLiveLowLatencyEnabled: (enabled: boolean) => void;
   addEventListener: (event: string, listener: () => void) => void;
   removeEventListener: (event: string, listener: () => void) => void;
 }
@@ -30,6 +32,9 @@ function isRefreshablePlayer(value: unknown): value is RefreshablePlayer {
     player !== null &&
     [
       'getHTMLVideoElement',
+      'getBufferDuration',
+      'getPlaybackRate',
+      'setPlaybackRate',
       'getDuration',
       'getPath',
       'load',
@@ -41,6 +46,7 @@ function isRefreshablePlayer(value: unknown): value is RefreshablePlayer {
       'getQualities',
       'setQuality',
       'setAutoQualityMode',
+      'setLiveLowLatencyEnabled',
       'addEventListener',
       'removeEventListener',
     ].every((method) => typeof player[method] === 'function')
@@ -50,7 +56,7 @@ function isRefreshablePlayer(value: unknown): value is RefreshablePlayer {
 export async function refreshStream(host: HTMLElement, signal: AbortSignal): Promise<void> {
   signal.throwIfAborted();
   const video = host instanceof HTMLVideoElement ? host : getPlayerVideo(host);
-  const pending = video && refreshes.get(video);
+  const pending = video && streamRefreshes.get(video);
   if (pending) return pending;
   const player = video && getNativePlayer(video, isRefreshablePlayer);
   if (!host.isConnected || !video?.isConnected || !player || player.getDuration() !== Infinity) {
@@ -67,10 +73,15 @@ export async function refreshStream(host: HTMLElement, signal: AbortSignal): Pro
   const request = new Promise<void>((resolve, reject) => {
     let settled = false;
     let timer = 0;
+    let catchingUp = false;
+    let stopVideoWatch = (): void => undefined;
+    const catchUp = new AbortController();
     const listeners = new Map<string, () => void>();
     const finish = (error?: unknown): void => {
       if (settled) return;
       settled = true;
+      catchUp.abort();
+      stopVideoWatch();
       pageWindow.clearTimeout(timer);
       signal.removeEventListener('abort', abort);
       listeners.forEach((listener, event) => player.removeEventListener(event, listener));
@@ -80,9 +91,11 @@ export async function refreshStream(host: HTMLElement, signal: AbortSignal): Pro
     const abort = (): void => finish(signal.reason);
     const ready = (): void => {
       try {
-        if (!host.isConnected || !video.isConnected || player.getHTMLVideoElement() !== video) {
+        if (!video.isConnected || player.getHTMLVideoElement() !== video) {
           throw new Error('The stream player changed while refreshing.');
         }
+        // Enable low latency before resuming so the reload starts near the live edge.
+        player.setLiveLowLatencyEnabled(true);
         // Kick's Ready listener reapplies its saved quality before this listener runs.
         const quality = autoQuality ? undefined : player.getQualities().find((item) => item.name === qualityName);
         if (quality) player.setQuality(quality);
@@ -96,13 +109,25 @@ export async function refreshStream(host: HTMLElement, signal: AbortSignal): Pro
       }
     };
     listeners.set('Ready', ready);
-    listeners.set('Playing', () => finish());
+    listeners.set('Playing', () => {
+      if (catchingUp || settled) return;
+      catchingUp = true;
+      void catchUpToLive(video, player, catchUp.signal).then(() => finish(), finish);
+    });
     listeners.set('PlayerError', () => finish(new Error('Kick could not refresh the stream.')));
     listeners.set('Ended', () => finish(new Error('The live stream has ended.')));
     signal.addEventListener('abort', abort, { once: true });
 
     try {
       listeners.forEach((listener, event) => player.addEventListener(event, listener));
+      stopVideoWatch = watchReactComponents<Record<string, unknown>, HTMLVideoElement>({
+        document: video.ownerDocument,
+        identify: (fiber) =>
+          fiber.type === 'video' && fiber.stateNode === video
+            ? { key: video.ownerDocument.location.pathname, data: video }
+            : null,
+        hook: () => () => finish(new Error('The stream player changed while refreshing.')),
+      });
       timer = pageWindow.setTimeout(() => finish(new Error('Refreshing the stream timed out.')), 15_000);
       // Reload through Kick's IVS player. HTMLVideoElement.load() tears down its blob source.
       player.load(path);
@@ -110,10 +135,10 @@ export async function refreshStream(host: HTMLElement, signal: AbortSignal): Pro
       finish(error);
     }
   });
-  refreshes.set(video, request);
+  streamRefreshes.set(video, request);
   try {
     await request;
   } finally {
-    refreshes.delete(video);
+    streamRefreshes.delete(video);
   }
 }

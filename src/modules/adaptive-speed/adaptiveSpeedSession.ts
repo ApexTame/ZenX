@@ -3,6 +3,7 @@ import type { AdaptiveSpeedMode } from '~/modules/adaptive-speed/adaptiveSpeed';
 import { createAdaptiveSpeedEngine } from '~/modules/adaptive-speed/adaptiveSpeedEngine';
 import { readAdaptiveSpeedSample } from '~/modules/adaptive-speed/adaptiveSpeedPlayer';
 import type { AdaptiveSpeedPlayer } from '~/modules/adaptive-speed/adaptiveSpeedPlayer';
+import { isRefreshingStream } from '~/modules/refresh-stream/refreshStreamState';
 
 const sampleInterval = 250;
 const backgroundSampleInterval = 1_000;
@@ -31,6 +32,7 @@ export function createAdaptiveSpeedSession(video: HTMLVideoElement, player: Adap
   const getSampleInterval = (): number => (pageDocument.hidden ? backgroundSampleInterval : sampleInterval);
 
   const setRate = (rate: number): void => {
+    if (isRefreshingStream(video)) return;
     try {
       if (player.getHTMLVideoElement() !== video) return;
       if (
@@ -99,6 +101,11 @@ export function createAdaptiveSpeedSession(video: HTMLVideoElement, player: Adap
 
   const sample = (): void => {
     if (released) return;
+    if (isRefreshingStream(video)) {
+      engine.reset();
+      lastSampleAt = null;
+      return;
+    }
     if (!video.isConnected || !isLive()) {
       stopSampling();
       restoreRate();

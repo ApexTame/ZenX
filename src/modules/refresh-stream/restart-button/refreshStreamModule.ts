@@ -1,6 +1,6 @@
 import { Categorys } from '~/app/settings/settings';
 import { DefineModule } from '~/modules/moduleDefinition';
-import { mountRefreshStreamButton } from '~/modules/refresh-stream/mountRefreshStreamButton';
+import { mountRefreshStreamButton } from '~/modules/refresh-stream/restart-button/mountRefreshStreamButton';
 
 export const ModuleId = 'refresh-stream';
 
