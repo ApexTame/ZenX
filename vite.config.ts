@@ -6,6 +6,7 @@ import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import babel from '@rolldown/plugin-babel';
 import { createManifest } from './manifest.js';
 import type { BrowserTarget } from './manifest.js';
+import { createDevWatchServer } from './scripts/devWatchServer.js';
 
 const sourceAlias = { '~': fileURLToPath(new URL('./src', import.meta.url)) };
 
@@ -16,14 +17,14 @@ export function getBrowserTarget(mode: string): BrowserTarget {
   throw new Error(`Unsupported browser build mode: ${mode}`);
 }
 
-function createManifestPlugin(target: BrowserTarget): Plugin {
+function createManifestPlugin(target: BrowserTarget, development: boolean): Plugin {
   return {
     name: 'zenx-manifest',
     generateBundle(): void {
       this.emitFile({
         type: 'asset',
         fileName: 'manifest.json',
-        source: JSON.stringify(createManifest(target), null, 2),
+        source: JSON.stringify(createManifest(target, development), null, 2),
       });
     },
   };
@@ -50,7 +51,7 @@ function getOutputDirectory(target: BrowserTarget, development: boolean): string
   return development ? 'dist/chrome-mv3-dev' : 'dist/chrome-mv3';
 }
 
-function createContentScriptPlugin(mode: string, development: boolean): Plugin {
+function createContentScriptPlugin(mode: string, development: boolean, endpoint: string): Plugin {
   const entry = fileURLToPath(new URL('./src/content/content.ts', import.meta.url));
 
   return {
@@ -66,6 +67,7 @@ function createContentScriptPlugin(mode: string, development: boolean): Plugin {
         publicDir: false,
         logLevel: 'warn',
         resolve: { alias: sourceAlias },
+        define: { 'import.meta.env.VITE_ZENX_DEV_ENDPOINT': JSON.stringify(endpoint) },
         build: {
           write: false,
           sourcemap: development,
@@ -121,11 +123,13 @@ function getSourceChunkName(moduleId: string, context: ChunkingContext): string 
 export default defineConfig(({ mode }): UserConfig => {
   const target = getBrowserTarget(mode);
   const development = mode.endsWith('-dev');
+  const endpoint = development ? `http://127.0.0.1:${target === 'firefox' ? 5174 : 5173}` : '';
 
   return {
     base: './',
     define: {
       'import.meta.env.VITE_ZENX_VERSION': JSON.stringify(createManifest(target).version),
+      'import.meta.env.VITE_ZENX_DEV_ENDPOINT': JSON.stringify(endpoint),
     },
     resolve: {
       alias: sourceAlias,
@@ -142,8 +146,9 @@ export default defineConfig(({ mode }): UserConfig => {
         ],
       }),
       createModuleWatchPlugin(),
-      createContentScriptPlugin(mode, development),
-      createManifestPlugin(target),
+      createContentScriptPlugin(mode, development, endpoint),
+      createManifestPlugin(target, development),
+      ...(development ? [createDevWatchServer(endpoint)] : []),
     ],
     build: {
       outDir: getOutputDirectory(target, development),
@@ -162,7 +167,7 @@ export default defineConfig(({ mode }): UserConfig => {
           // Folder-based chunks can contain cycles; preserve source initialization order.
           strictExecutionOrder: true,
           entryFileNames: (chunk): string => getEntryFileName(chunk.name),
-          chunkFileNames: development ? 'chunks/[name].js' : 'chunks/[name]-[hash].js',
+          chunkFileNames: 'chunks/[name]-[hash].js',
           assetFileNames: 'assets/[name][extname]',
           codeSplitting: {
             groups: [

@@ -27,6 +27,14 @@ ZenX is a browser extension that rebuilds the Kick chat experience with a faster
 
 ZenX is built with React, TypeScript, SCSS, and a module-oriented architecture designed to stay clean and easy to extend.
 
+## Development
+
+Run `npm run dev` for Chrome/Helium, or `npm run dev:firefox` for Firefox, and load the unpacked extension from `dist/chrome-mv3-dev` or `dist/firefox-mv3`. Reload the extension once when first switching to this workflow, then refresh your Kick tabs.
+
+The watcher announces completed builds locally (Chrome port 5173; Firefox port 5174). ZenX's background process receives these updates, so Kick needs no local-network permission. SCSS changes update styles in place. JavaScript and React changes refresh open Kick tabs after a successful rebuild. Failed builds keep the previous working version. No extension reload is needed for normal page code or style edits.
+
+Manifest, content-script, or background changes still require an extension reload. If the watcher is stopped, newly opened tabs use the packaged build; start it and refresh those tabs to reconnect. Production builds use packaged files only, with no localhost access or development update client.
+
 ## Packaging
 
 - Chrome: `npm run package:chrome`

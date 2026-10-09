@@ -1,4 +1,5 @@
 import { asRecord } from '~/common/objects';
+import { connectDevelopment } from '~/background/development';
 import { isSettingValue, parseSettingValues } from '~/common/settings';
 import { log } from '~/lib/logger';
 import {
@@ -17,6 +18,8 @@ import {
 } from '~/modules/ad-blocker/adBlockerBackground';
 
 let updates = Promise.resolve();
+
+if (import.meta.env.VITE_ZENX_DEV_ENDPOINT) connectDevelopment();
 
 function queueUpdate<Result>(operation: () => Promise<Result>): Promise<Result> {
   const result = updates.then(operation);

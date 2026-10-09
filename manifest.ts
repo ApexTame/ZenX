@@ -57,7 +57,7 @@ const icons = {
   128: 'icons/icon128.png',
 };
 
-export function createManifest(target: BrowserTarget): ExtensionManifest {
+export function createManifest(target: BrowserTarget, development = false): ExtensionManifest {
   const kickMatches = ['https://kick.com/*', 'https://dashboard.kick.com/*'];
   const manifest: ExtensionManifest = {
     manifest_version: 3,
@@ -71,7 +71,7 @@ export function createManifest(target: BrowserTarget): ExtensionManifest {
     },
     permissions: target === 'firefox' ? [AdBlockerPermission] : [],
     optional_permissions: target === 'firefox' ? [] : [AdBlockerPermission],
-    host_permissions: kickMatches,
+    host_permissions: development ? [...kickMatches, 'http://127.0.0.1/*'] : kickMatches,
     optional_host_permissions: AdBlockerOrigins,
     background:
       target === 'firefox'
@@ -81,7 +81,7 @@ export function createManifest(target: BrowserTarget): ExtensionManifest {
       {
         matches: kickMatches,
         js: ['entry/content.js'],
-        css: ['assets/style.css'],
+        css: development ? [] : ['assets/style.css'],
         run_at: 'document_start',
       },
     ],
