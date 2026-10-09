@@ -8,15 +8,15 @@
   color: #fff;
   background: transparent;
   border: 0;
-  border-radius: var(--ZenX-border-radius);
+  border-radius: var(--zenx-radius);
   cursor: pointer;
 
   &:hover:not(:disabled) {
-    color: var(--ZenX-player-control-icon);
+    color: var(--zenx-player-control-icon);
   }
 
   &:focus-visible {
-    outline: 2px solid var(--ZenX-player-control-icon);
+    outline: 2px solid var(--zenx-player-control-icon);
     outline-offset: -4px;
   }
 

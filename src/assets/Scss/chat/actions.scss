@@ -5,19 +5,21 @@ zenx-container {
     bottom: calc(100% - 2px);
     display: inline-flex;
     overflow: hidden;
-    border: 1px solid var(--ZenX-border);
-    border-radius: var(--ZenX-border-radius-medium);
-    background: var(--ZenX-chat-input-background);
-    box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+    border: 1px solid var(--zenx-border);
+    border-radius: var(--zenx-radius);
+    background: var(--zenx-chat-input-background);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
     opacity: 0;
     pointer-events: none;
     transition: opacity 140ms ease;
     z-index: 2;
   }
 
-  .zenx-message:first-child .zenx-chat-message-buttons {
-    top: 2px;
-    bottom: auto;
+  .zenx-message {
+    &:first-child .zenx-chat-message-buttons {
+      top: 2px;
+      bottom: auto;
+    }
   }
 
   .zenx-button {
@@ -29,7 +31,7 @@ zenx-container {
     padding: 0;
     border: 0;
     background: transparent;
-    color: var(--ZenX-text-color-muted);
+    color: var(--zenx-text-muted);
     cursor: pointer;
     transform: none;
     translate: none;
@@ -46,8 +48,8 @@ zenx-container {
 
     &:hover,
     &:focus-visible {
-      background: var(--ZenX-background-shade-2);
-      color: var(--ZenX-text-color-normal);
+      background: var(--zenx-surface-raised);
+      color: var(--zenx-text);
       transform: none;
       translate: none;
       scale: none;

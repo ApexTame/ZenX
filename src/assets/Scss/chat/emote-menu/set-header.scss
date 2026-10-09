@@ -13,22 +13,22 @@
         gap: 7px;
         padding: 0 12px;
         border: 0;
-        background: color-mix(in srgb, var(--ZenX-background-shade-0) 88%, transparent);
+        background: color-mix(in srgb, var(--zenx-surface-inset) 88%, transparent);
         color: inherit;
         font-weight: 750;
         cursor: pointer;
         backdrop-filter: blur(8px);
+      }
 
-        > svg {
-          width: 15px;
-          height: 15px;
-          color: var(--ZenX-text-color-muted);
-          transition: transform 130ms ease;
+      .zenx-emote-set-header > svg {
+        width: 15px;
+        height: 15px;
+        color: var(--zenx-text-muted);
+        transition: transform 130ms ease;
+      }
 
-          &.collapsed {
-            transform: rotate(-90deg);
-          }
-        }
+      .zenx-emote-set-header > svg.collapsed {
+        transform: rotate(-90deg);
       }
 
       .zenx-emote-set-avatar {
@@ -37,39 +37,39 @@
         height: 25px;
         place-items: center;
         overflow: hidden;
-        border: 1px solid var(--ZenX-border);
+        border: 1px solid var(--zenx-border);
         border-radius: 50%;
-        background: var(--ZenX-background-shade-3);
-        color: var(--ZenX-text-color-secondary);
+        background: var(--zenx-surface-active);
+        color: var(--zenx-text-secondary);
         font-size: 11px;
         font-weight: 800;
+      }
 
-        svg {
-          width: 15px;
-          height: 15px;
-        }
+      .zenx-emote-set-avatar svg {
+        width: 15px;
+        height: 15px;
+      }
 
-        img {
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
-        }
+      .zenx-emote-set-avatar img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
 
-        &.kick {
-          color: var(--zenx-kick-accent-color);
-        }
+      .zenx-emote-set-avatar.kick {
+        color: var(--zenx-kick-accent-color);
+      }
 
-        &.seventv {
-          color: #70b8ff;
-        }
+      .zenx-emote-set-avatar.seventv {
+        color: #70b8ff;
+      }
 
-        &.favorite {
-          color: var(--ZenX-favorite);
+      .zenx-emote-set-avatar.favorite {
+        color: var(--zenx-favorite);
+      }
 
-          svg {
-            fill: currentColor;
-          }
-        }
+      .zenx-emote-set-avatar.favorite svg {
+        fill: currentColor;
       }
 
       .zenx-emote-set-name {
@@ -80,7 +80,7 @@
       }
 
       .zenx-emote-set-count {
-        color: var(--ZenX-text-color-disabled);
+        color: var(--zenx-text-disabled);
         font-variant-numeric: tabular-nums;
       }
     }

@@ -4,21 +4,21 @@ zenx-container {
     max-width: 100%;
     padding: 5px;
     margin-bottom: 5px;
-    border-left: 3px solid var(--ZenX-kick);
-    background: var(--ZenX-background-shade-1);
+    border-left: 3px solid var(--zenx-kick-green);
+    background: var(--zenx-surface-muted);
 
     .raid-part {
       margin-left: 10px;
 
       .raid-username {
-        color: var(--ZenX-text-color-normal);
+        color: var(--zenx-text);
         font-size: 12px;
         font-weight: 700;
         line-height: 1.2;
       }
 
       .raid-text {
-        color: var(--ZenX-text-color-normal);
+        color: var(--zenx-text);
         font-size: 12px;
         line-height: 1.35;
       }
@@ -28,7 +28,7 @@ zenx-container {
       }
 
       span {
-        color: var(--ZenX-text-color-normal);
+        color: var(--zenx-text);
       }
     }
   }

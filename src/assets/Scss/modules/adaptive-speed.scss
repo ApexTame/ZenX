@@ -8,22 +8,22 @@
   color: #fff;
   background: transparent;
   border: 0;
-  border-radius: var(--ZenX-border-radius);
+  border-radius: var(--zenx-radius);
   cursor: pointer;
   transition: color 120ms ease;
 
   &:hover,
   &:focus-visible {
-    color: var(--ZenX-player-control-icon);
+    color: var(--zenx-player-control-icon);
     outline: 0;
   }
 
   &[aria-expanded='true'] {
     color: var(--zenx-kick-accent-color);
+  }
 
-    svg path:first-child {
-      fill: currentcolor;
-    }
+  &[aria-expanded='true'] svg path:first-child {
+    fill: currentcolor;
   }
 
   svg {
@@ -39,10 +39,10 @@
   display: flex;
   flex-direction: column;
   padding: 8px 0;
-  background: var(--ZenX-player-menu-background);
+  background: var(--zenx-player-menu-background);
   border-radius: 6px;
-  box-shadow: var(--ZenX-player-menu-shadow);
-  font-family: var(--ZenX-font-family);
+  box-shadow: var(--zenx-player-menu-shadow);
+  font-family: var(--zenx-font-family);
   transform: translate(-50%, -100%);
 
   button {
@@ -51,10 +51,10 @@
     align-items: center;
     justify-content: center;
     padding: 0 20px;
-    color: var(--ZenX-player-control-icon);
+    color: var(--zenx-player-control-icon);
     background: transparent;
     border: 0;
-    font-family: var(--ZenX-font-family);
+    font-family: var(--zenx-font-family);
     font-size: 14px;
     font-weight: 500;
     text-align: center;
@@ -64,7 +64,7 @@
 
     &:hover,
     &:focus-visible {
-      background: var(--ZenX-player-menu-hover);
+      background: var(--zenx-player-menu-hover);
       outline: none;
     }
 

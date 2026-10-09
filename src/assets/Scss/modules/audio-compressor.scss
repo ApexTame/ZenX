@@ -5,10 +5,10 @@
   flex: none;
   place-items: center;
   padding: 0;
-  color: var(--ZenX-player-control-icon);
+  color: var(--zenx-player-control-icon);
   background: transparent;
   border: 0;
-  border-radius: var(--ZenX-border-radius);
+  border-radius: var(--zenx-radius);
   cursor: pointer;
 
   &:disabled {

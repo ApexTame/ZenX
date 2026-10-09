@@ -8,13 +8,13 @@
   color: #fff;
   background: transparent;
   border: 0;
-  border-radius: var(--ZenX-border-radius);
+  border-radius: var(--zenx-radius);
   cursor: pointer;
   transition: color 120ms ease;
 
   &:hover,
   &:focus-visible {
-    color: var(--ZenX-player-control-icon);
+    color: var(--zenx-player-control-icon);
     outline: 0;
   }
 

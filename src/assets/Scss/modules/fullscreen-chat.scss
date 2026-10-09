@@ -1,53 +1,55 @@
-zenx-container[data-zenx-fullscreen-chat] {
-  position: absolute;
-  inset: 16px 16px 80px auto;
-  z-index: 40;
-  display: flex;
-  flex-direction: column;
-  width: min(var(--zenx-fullscreen-chat-width, 340px), calc(100% - 32px));
-  min-height: 0;
-  height: auto;
-  max-height: none;
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  border-radius: var(--ZenX-border-radius-large);
-  background: color-mix(in srgb, var(--ZenX-background) var(--zenx-fullscreen-chat-opacity, 70%), transparent);
-  font-size: var(--ZenX-chat-font-size, var(--chatroom-font-size, 13px));
+zenx-container {
+  &[data-zenx-fullscreen-chat] {
+    position: absolute;
+    inset: 16px 16px 80px auto;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    width: min(var(--zenx-fullscreen-chat-width, 340px), 100% - 32px);
+    min-height: 0;
+    height: auto;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--zenx-radius-large);
+    background: color-mix(in srgb, var(--zenx-background) var(--zenx-fullscreen-chat-opacity, 70%), transparent);
+    font-size: var(--zenx-chat-font-size, var(--chatroom-font-size, 13px));
+  }
 
-  .zenx-chat-content,
-  .zenx-chat-scroller {
+  &[data-zenx-fullscreen-chat] .zenx-chat-content,
+  &[data-zenx-fullscreen-chat] .zenx-chat-scroller {
     min-width: 0;
   }
 
-  .zenx-new-messages {
+  &[data-zenx-fullscreen-chat] .zenx-new-messages {
     max-width: 100%;
     font-size: 12px;
-
-    span {
-      flex: 0 1 auto;
-      min-width: 0;
-      overflow-wrap: anywhere;
-    }
   }
 
-  .zenx-chat-scroll-btn {
+  &[data-zenx-fullscreen-chat] .zenx-new-messages span {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  &[data-zenx-fullscreen-chat] .zenx-chat-scroll-btn {
     max-width: calc(100% - 20px);
     overflow-wrap: anywhere;
     white-space: normal;
   }
 
-  &[data-zenx-fullscreen-position$='left'] {
+  &[data-zenx-fullscreen-chat][data-zenx-fullscreen-position$='left'] {
     right: auto;
     left: 16px;
   }
 
-  &[data-zenx-fullscreen-position^='top-'] {
+  &[data-zenx-fullscreen-chat][data-zenx-fullscreen-position^='top-'] {
     bottom: calc(50% + 32px);
   }
 
-  &[data-zenx-fullscreen-position^='bottom-'] {
+  &[data-zenx-fullscreen-chat][data-zenx-fullscreen-position^='bottom-'] {
     top: calc(50% - 32px);
   }
 }

@@ -4,8 +4,8 @@
   display: inline-block;
   flex: none;
   border-radius: 50%;
-  background: var(--ZenX-primary);
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--ZenX-primary) 55%, transparent);
+  background: var(--zenx-accent);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--zenx-accent) 55%, transparent);
   animation: zenx-update-pulse 1.8s ease-out infinite;
 }
 
@@ -16,16 +16,16 @@
   display: grid;
   place-items: center;
   padding: 8px;
-  color: var(--ZenX-text-color-normal);
+  color: var(--zenx-text);
   background: transparent;
   border: 0;
-  border-radius: var(--ZenX-border-radius);
+  border-radius: var(--zenx-radius);
   cursor: pointer;
   transition: background-color 120ms ease;
 
   &:hover,
   &:focus-visible {
-    background: var(--ZenX-background-highlight);
+    background: var(--zenx-background-highlight);
   }
 
   &:focus-visible {

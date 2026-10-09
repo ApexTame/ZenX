@@ -1,7 +1,9 @@
-a:has(> .zenx-vod-progress-time) {
-  position: relative;
+a {
+  &:has(> .zenx-vod-progress-time) {
+    position: relative;
+  }
 
-  .zenx-vod-progress-time {
+  &:has(> .zenx-vod-progress-time) .zenx-vod-progress-time {
     position: absolute;
     bottom: 8px;
     right: 6px;
@@ -9,7 +11,7 @@ a:has(> .zenx-vod-progress-time) {
     display: block;
     padding: 2px 4px;
     border-radius: 4px;
-    background: rgb(0 0 0 / 85%);
+    background: rgba(0, 0, 0, 0.85);
     color: #fff;
     font-size: 12px;
     font-weight: 650;
@@ -18,22 +20,22 @@ a:has(> .zenx-vod-progress-time) {
     pointer-events: none;
   }
 
-  .zenx-vod-progress-bar {
+  &:has(> .zenx-vod-progress-time) .zenx-vod-progress-bar {
     position: absolute;
     right: 0;
     bottom: 0;
     left: 0;
     z-index: 2;
     height: 3px;
-    background: rgb(255 255 255 / 24%);
+    background: rgba(255, 255, 255, 0.24);
     pointer-events: none;
+  }
 
-    &::after {
-      display: block;
-      width: var(--zenx-vod-progress, 0%);
-      height: 100%;
-      background: var(--zenx-kick-accent-color, #53fc18);
-      content: '';
-    }
+  &:has(> .zenx-vod-progress-time) .zenx-vod-progress-bar::after {
+    display: block;
+    width: var(--zenx-vod-progress, 0%);
+    height: 100%;
+    background: var(--zenx-kick-accent-color, #53fc18);
+    content: '';
   }
 }

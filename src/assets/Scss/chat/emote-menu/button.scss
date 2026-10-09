@@ -6,15 +6,15 @@
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: var(--ZenX-border-radius);
+  border-radius: var(--zenx-radius);
   background: transparent;
-  color: var(--ZenX-text-color-normal);
+  color: var(--zenx-text);
   cursor: pointer;
   transition: background-color 120ms ease;
 
   &:hover,
   &[aria-expanded='true'] {
-    background: var(--ZenX-background-highlight);
+    background: var(--zenx-background-highlight);
   }
 
   svg {
@@ -27,6 +27,10 @@
   }
 }
 
-#channel-chatroom .bg-surface-bg-default:has(#chat-input-wrapper) {
-  background-color: var(--ZenX-chat-input-background) !important;
+#channel-chatroom {
+  .bg-surface-bg-default {
+    &:has(#chat-input-wrapper) {
+      background-color: var(--zenx-chat-input-background) !important;
+    }
+  }
 }

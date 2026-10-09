@@ -9,5 +9,5 @@ export function normalizeZenXAccentColor(value: unknown): string {
 
 export function applyZenXAccentColor(value: string): void {
   const color = normalizeZenXAccentColor(value);
-  setRootAppearanceVariable('--ZenX-primary', color);
+  setRootAppearanceVariable('--zenx-accent', color);
 }

@@ -5,16 +5,28 @@
     line-height: 1.5;
     contain: layout style;
     overflow-wrap: anywhere;
+  }
+}
 
-    .zenx-native-messages & {
+.zenx-native-messages {
+  :is(zenx-container, .zenx-chat-search-window) {
+    .zenx-chat-message-container {
       padding-inline: 8px;
+    }
+  }
+}
 
-      @media (min-width: 1024px) {
+@media (min-width: 1024px) {
+  .zenx-native-messages {
+    :is(zenx-container, .zenx-chat-search-window) {
+      .zenx-chat-message-container {
         padding-inline: 12px;
       }
     }
   }
+}
 
+:is(zenx-container, .zenx-chat-search-window) {
   .zenx-chat-message-background {
     position: relative;
     display: block;
@@ -39,20 +51,29 @@
     &:focus-visible {
       outline: 0;
     }
+  }
+}
 
-    .zenx-native-messages & {
+.zenx-native-messages {
+  :is(zenx-container, .zenx-chat-search-window) {
+    .zenx-chat-message-background {
       padding: var(--chatroom-message-spacing, 4px) 8px;
       border-radius: 8px;
     }
+  }
+}
 
+:is(zenx-container, .zenx-chat-search-window) {
+  .zenx-chat-message-background {
     &:hover,
     &:focus-within {
-      --zenx-message-background: var(--ZenX-background-highlight);
+      --zenx-message-background: var(--zenx-background-highlight);
+    }
 
-      .zenx-chat-message-buttons {
-        opacity: 1;
-        pointer-events: auto;
-      }
+    &:hover .zenx-chat-message-buttons,
+    &:focus-within .zenx-chat-message-buttons {
+      opacity: 1;
+      pointer-events: auto;
     }
   }
 
@@ -64,7 +85,7 @@
     z-index: 1;
     max-width: 45%;
     overflow: hidden;
-    font-size: calc(var(--ZenX-chat-font-size, var(--chatroom-font-size, 12px)) * 3 / 4);
+    font-size: calc(var(--zenx-chat-font-size, var(--chatroom-font-size, 12px)) * 3 / 4);
     font-weight: 700;
     line-height: 1.2;
     text-overflow: ellipsis;
@@ -78,43 +99,49 @@
   .zenx-chat-highlight-label {
     color: var(--zenx-highlight-color);
   }
+}
 
-  .zenx-message:nth-child(even) .zenx-chat-message-background {
-    .zenx-alternate-backgrounds & {
-      --zenx-message-background: var(--ZenX-chat-alternate-background-color);
+.zenx-alternate-backgrounds {
+  :is(zenx-container, .zenx-chat-search-window) {
+    .zenx-message {
+      &:nth-child(even) .zenx-chat-message-background {
+        --zenx-message-background: var(--zenx-chat-alternate-background-color);
+      }
     }
+  }
+}
 
-    &:hover,
-    &:focus-within {
-      --zenx-message-background: var(--ZenX-background-highlight);
+:is(zenx-container, .zenx-chat-search-window) {
+  .zenx-message {
+    &:nth-child(even) .zenx-chat-message-background:hover,
+    &:nth-child(even) .zenx-chat-message-background:focus-within {
+      --zenx-message-background: var(--zenx-background-highlight);
     }
   }
 
-  .zenx-chat-message-container.user-highlight {
-    .zenx-chat-message-background {
+  .zenx-chat-message-container {
+    &.user-highlight .zenx-chat-message-background {
       padding-top: 18px;
       --zenx-message-background: color-mix(in srgb, var(--zenx-highlight-color) 20%, transparent);
-
-      &:hover,
-      &:focus-within {
-        --zenx-message-background: color-mix(in srgb, var(--zenx-highlight-color) 24%, transparent);
-      }
     }
-  }
 
-  .zenx-chat-message-container:is(.user-highlight, .keyword-match) {
-    margin-bottom: 2px;
-  }
+    &.user-highlight .zenx-chat-message-background:hover,
+    &.user-highlight .zenx-chat-message-background:focus-within {
+      --zenx-message-background: color-mix(in srgb, var(--zenx-highlight-color) 24%, transparent);
+    }
 
-  .zenx-chat-message-container.keyword-match {
-    .zenx-chat-message-background {
+    &:is(.user-highlight, .keyword-match) {
+      margin-bottom: 2px;
+    }
+
+    &.keyword-match .zenx-chat-message-background {
       padding-top: 18px;
       --zenx-message-background: rgb(222 170 30 / 12%);
+    }
 
-      &:hover,
-      &:focus-within {
-        --zenx-message-background: rgb(222 170 30 / 16%);
-      }
+    &.keyword-match .zenx-chat-message-background:hover,
+    &.keyword-match .zenx-chat-message-background:focus-within {
+      --zenx-message-background: rgb(222 170 30 / 16%);
     }
   }
 
@@ -123,24 +150,22 @@
     width: 100%;
     box-sizing: border-box;
     padding: 0;
-    color: var(--ZenX-text-color-normal);
+    color: var(--zenx-text);
     line-height: inherit;
     overflow: visible;
 
-    &.deleted {
-      .zenx-chat-message-body,
-      .zenx-chat-message-moderated {
-        color: var(--ZenX-text-color-muted);
-        text-decoration: line-through;
-      }
+    &.deleted .zenx-chat-message-body,
+    &.deleted .zenx-chat-message-moderated {
+      color: var(--zenx-text-muted);
+      text-decoration: line-through;
     }
   }
 
   .zenx-chat-message-timestamp {
     display: inline-block;
     margin-right: 5px;
-    color: var(--ZenX-text-color-muted);
-    font-size: calc(var(--ZenX-chat-font-size, var(--chatroom-font-size, 12px)) * 5 / 6);
+    color: var(--zenx-text-muted);
+    font-size: calc(var(--zenx-chat-font-size, var(--chatroom-font-size, 12px)) * 5 / 6);
     font-variant-numeric: tabular-nums;
     user-select: none;
     white-space: nowrap;
@@ -178,7 +203,7 @@
   .zenx-chat-message-separator {
     display: inline;
     margin-right: 3px;
-    color: var(--ZenX-text-color-muted);
+    color: var(--zenx-text-muted);
     line-height: inherit;
     user-select: none;
     vertical-align: baseline;
@@ -187,7 +212,7 @@
   .zenx-chat-message-body {
     display: inline;
     min-width: 0;
-    color: var(--ZenX-text-color-normal);
+    color: var(--zenx-text);
     line-height: inherit;
     overflow-wrap: anywhere;
     white-space: normal;
@@ -197,7 +222,7 @@
 
   .zenx-chat-message-moderated {
     display: inline-block;
-    color: var(--ZenX-text-color-muted) !important;
+    color: var(--zenx-text-muted) !important;
     font-style: normal;
     font-weight: 500;
     vertical-align: baseline;
@@ -208,8 +233,8 @@
     display: block;
     width: 100%;
     overflow: hidden;
-    color: var(--ZenX-text-color-muted);
-    font-size: calc(var(--ZenX-chat-font-size, var(--chatroom-font-size, 12px)) * 11 / 12);
+    color: var(--zenx-text-muted);
+    font-size: calc(var(--zenx-chat-font-size, var(--chatroom-font-size, 12px)) * 11 / 12);
     line-height: 1.25;
     text-align: left;
     text-overflow: ellipsis;

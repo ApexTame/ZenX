@@ -2,54 +2,56 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  color: var(--ZenX-text-color-normal);
+  color: var(--zenx-text);
 
   input {
     font: inherit;
   }
 
-  button:not(.zenx-toggle) {
-    min-height: 32px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding: 0 12px;
-    color: var(--ZenX-text-color-normal);
-    background: var(--ZenX-input-background);
-    border: 1px solid var(--ZenX-input-border);
-    border-radius: var(--ZenX-border-radius);
-    font-size: 12px;
-    font-weight: 650;
-    cursor: pointer;
-    transition:
-      color 140ms ease,
-      background-color 140ms ease,
-      border-color 140ms ease,
-      transform 140ms ease;
-
-    &:hover,
-    &:focus-visible {
-      background: var(--ZenX-background-highlight);
-      border-color: var(--ZenX-border);
+  button {
+    &:not(.zenx-toggle) {
+      min-height: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 0 12px;
+      color: var(--zenx-text);
+      background: var(--zenx-input-background);
+      border: 1px solid var(--zenx-input-border);
+      border-radius: var(--zenx-radius);
+      font-size: 12px;
+      font-weight: 650;
+      cursor: pointer;
+      transition:
+        color 140ms ease,
+        background-color 140ms ease,
+        border-color 140ms ease,
+        transform 140ms ease;
     }
 
-    &:disabled {
+    &:not(.zenx-toggle):hover,
+    &:not(.zenx-toggle):focus-visible {
+      background: var(--zenx-background-highlight);
+      border-color: var(--zenx-border);
+    }
+
+    &:not(.zenx-toggle):disabled {
       cursor: default;
       opacity: 0.4;
     }
 
-    &:active:not(:disabled) {
+    &:not(.zenx-toggle):active:not(:disabled) {
       transform: scale(0.97);
     }
 
-    &.primary {
-      color: var(--ZenX-text-color-contrast);
-      background: var(--ZenX-primary);
-      border-color: var(--ZenX-primary);
+    &:not(.zenx-toggle).primary {
+      color: var(--zenx-text-contrast);
+      background: var(--zenx-accent);
+      border-color: var(--zenx-accent);
     }
 
-    svg {
+    &:not(.zenx-toggle) svg {
       width: 15px;
       height: 15px;
     }
@@ -67,10 +69,10 @@
 
   .zenx-keyword-status {
     padding: 12px;
-    color: var(--ZenX-text-color-muted);
-    background: var(--ZenX-input-background);
-    border: 1px solid var(--ZenX-border-subtle);
-    border-radius: var(--ZenX-border-radius);
+    color: var(--zenx-text-muted);
+    background: var(--zenx-input-background);
+    border: 1px solid var(--zenx-border-subtle);
+    border-radius: var(--zenx-radius);
     font-size: 12px;
   }
 
@@ -87,14 +89,14 @@
     .zenx-keyword-delete {
       width: 32px;
       padding: 0;
-      color: var(--ZenX-text-color-muted);
+      color: var(--zenx-text-muted);
       background: transparent;
       border: 0;
 
       &:hover,
       &:focus-visible {
-        color: var(--ZenX-primary);
-        background: var(--ZenX-background-highlight);
+        color: var(--zenx-accent);
+        background: var(--zenx-background-highlight);
       }
     }
 
@@ -111,14 +113,14 @@
       gap: 5px;
 
       > span {
-        color: var(--ZenX-text-color-muted);
+        color: var(--zenx-text-muted);
         font-size: 11px;
         font-weight: 650;
       }
 
       > .zenx-keyword-description {
         min-height: 30px;
-        color: var(--ZenX-text-color-muted);
+        color: var(--zenx-text-muted);
         font-size: 10px;
         font-weight: 500;
         line-height: 1.35;
@@ -127,15 +129,15 @@
       > input {
         min-height: 36px;
         padding: 0 10px;
-        color: var(--ZenX-text-color-normal);
-        background: var(--ZenX-input-background);
-        border: 1px solid var(--ZenX-border);
-        border-radius: var(--ZenX-border-radius);
+        color: var(--zenx-text);
+        background: var(--zenx-input-background);
+        border: 1px solid var(--zenx-border);
+        border-radius: var(--zenx-radius);
         outline: 0;
+      }
 
-        &:focus {
-          border-color: var(--ZenX-primary);
-        }
+      > input:focus {
+        border-color: var(--zenx-accent);
       }
 
       .zenx-select-box {
@@ -157,24 +159,24 @@
       justify-content: space-between;
       gap: 16px;
       padding: 8px 10px;
-      background: var(--ZenX-input-background);
-      border: 1px solid var(--ZenX-border-subtle);
-      border-radius: var(--ZenX-border-radius);
+      background: var(--zenx-input-background);
+      border: 1px solid var(--zenx-border-subtle);
+      border-radius: var(--zenx-radius);
 
       > div {
         display: flex;
         flex-direction: column;
+      }
 
-        span {
-          color: var(--ZenX-text-color-muted);
-          font-size: 11px;
-        }
+      > div span {
+        color: var(--zenx-text-muted);
+        font-size: 11px;
+      }
 
-        .zenx-keyword-enabled-title {
-          color: var(--ZenX-text-color-normal);
-          font-size: 12px;
-          font-weight: 700;
-        }
+      > div .zenx-keyword-enabled-title {
+        color: var(--zenx-text);
+        font-size: 12px;
+        font-weight: 700;
       }
     }
 
@@ -199,7 +201,11 @@
 }
 
 @media (max-width: 680px) {
-  .zenx-keyword-editor .zenx-keyword-form .zenx-keyword-form-row {
-    grid-template-columns: 1fr;
+  .zenx-keyword-editor {
+    .zenx-keyword-form {
+      .zenx-keyword-form-row {
+        grid-template-columns: 1fr;
+      }
+    }
   }
 }

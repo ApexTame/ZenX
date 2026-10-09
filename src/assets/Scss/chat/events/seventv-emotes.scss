@@ -3,8 +3,8 @@ zenx-container {
     width: 100%;
     margin-bottom: 5px;
     overflow: hidden;
-    background: var(--ZenX-background-shade-1);
-    color: var(--ZenX-text-color-normal);
+    background: var(--zenx-surface-muted);
+    color: var(--zenx-text);
 
     .seventv-update-title {
       display: flex;
@@ -13,7 +13,7 @@ zenx-container {
       gap: 8px;
       padding: 8px 10px;
       border: 0;
-      background: var(--ZenX-background-shade-2);
+      background: var(--zenx-surface-raised);
       color: inherit;
       cursor: pointer;
       font: inherit;
@@ -25,12 +25,12 @@ zenx-container {
         height: 14px;
         flex: none;
         align-items: center;
+      }
 
-        svg {
-          display: block;
-          width: 18px;
-          height: 14px;
-        }
+      .seventv-mark svg {
+        display: block;
+        width: 18px;
+        height: 14px;
       }
 
       .seventv-action {
@@ -43,7 +43,7 @@ zenx-container {
         min-width: 0;
         margin-left: auto;
         overflow: hidden;
-        color: var(--ZenX-text-color-muted);
+        color: var(--zenx-text-muted);
         font-size: 12px;
         font-weight: 600;
         text-overflow: ellipsis;
@@ -54,13 +54,13 @@ zenx-container {
         width: 12px;
         height: 12px;
         flex: none;
-        color: var(--ZenX-text-color-muted);
+        color: var(--zenx-text-muted);
         transition: transform 160ms ease;
       }
 
       &:hover,
       &:focus-visible {
-        background: var(--ZenX-background-highlight);
+        background: var(--zenx-background-highlight);
       }
     }
 
@@ -77,32 +77,30 @@ zenx-container {
         overflow: hidden;
         padding: 8px 10px;
         font-size: 13px;
+      }
 
-        img {
-          width: 32px;
-          height: 24px;
-          flex: none;
-          object-fit: contain;
-        }
+      > div img {
+        width: 32px;
+        height: 24px;
+        flex: none;
+        object-fit: contain;
+      }
 
-        .seventv-emote-name {
-          font-weight: 700;
-        }
+      > div .seventv-emote-name {
+        font-weight: 700;
       }
     }
 
-    &.collapsed {
-      .seventv-update-title > svg {
-        transform: rotate(-90deg);
-      }
+    &.collapsed .seventv-update-title > svg {
+      transform: rotate(-90deg);
+    }
 
-      .seventv-update-content {
-        grid-template-rows: 0fr;
+    &.collapsed .seventv-update-content {
+      grid-template-rows: 0fr;
+    }
 
-        > div {
-          padding-block: 0;
-        }
-      }
+    &.collapsed .seventv-update-content > div {
+      padding-block: 0;
     }
   }
 }

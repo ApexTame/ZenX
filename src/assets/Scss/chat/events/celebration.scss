@@ -4,8 +4,8 @@ zenx-container {
     max-width: 100%;
     margin-bottom: 5px;
     padding: 8px 12px;
-    border-left: 5px solid var(--ZenX-kick);
-    background: var(--ZenX-background-shade-1);
+    border-left: 5px solid var(--zenx-kick-green);
+    background: var(--zenx-surface-muted);
 
     .celebration-part {
       display: grid;
@@ -16,8 +16,8 @@ zenx-container {
     .celebration-icon {
       grid-row: 1 / span 2;
       margin-top: 2px;
-      color: var(--ZenX-text-color-normal);
-      fill: var(--ZenX-kick);
+      color: var(--zenx-text);
+      fill: var(--zenx-kick-green);
 
       svg {
         display: block;
@@ -32,14 +32,14 @@ zenx-container {
     }
 
     .celebration-username {
-      color: var(--ZenX-kick);
+      color: var(--zenx-kick-green);
       font-size: 12px;
       font-weight: 700;
       line-height: 1.2;
     }
 
     .celebration-message {
-      color: var(--ZenX-text-color-normal);
+      color: var(--zenx-text);
       font-size: 12px;
       line-height: 1.35;
     }
@@ -65,7 +65,7 @@ zenx-container {
 
       .message-text {
         display: inline;
-        color: var(--ZenX-text-color-normal);
+        color: var(--zenx-text);
         overflow-wrap: anywhere;
       }
     }

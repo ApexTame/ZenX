@@ -2,22 +2,22 @@
   position: fixed;
   z-index: 99997;
   pointer-events: none;
-  width: min(304px, calc(100vw - 16px));
+  width: min(304px, 100vw - 16px);
   overflow: hidden;
-  color: var(--ZenX-text-color-normal);
-  background: var(--ZenX-background);
-  border: 1px solid var(--ZenX-border);
-  border-radius: var(--ZenX-border-radius-medium);
-  box-shadow: var(--ZenX-shadow-elevated);
-  font-family: var(--ZenX-font-family);
+  color: var(--zenx-text);
+  background: var(--zenx-background);
+  border: 1px solid var(--zenx-border);
+  border-radius: var(--zenx-radius);
+  box-shadow: var(--zenx-shadow-elevated);
+  font-family: var(--zenx-font-family);
   animation: zenx-sidebar-stream-preview-in 120ms ease-out;
 
   .zenx-sidebar-stream-preview-media {
     position: relative;
     width: 100%;
-    aspect-ratio: 16 / 9;
+    aspect-ratio: 16/9;
     overflow: hidden;
-    background: var(--ZenX-background-shade-0);
+    background: var(--zenx-surface-inset);
 
     > img,
     > iframe {
@@ -35,7 +35,7 @@
 
     > iframe {
       z-index: 1;
-      background: var(--ZenX-background-shade-0);
+      background: var(--zenx-surface-inset);
       border: 0;
     }
 
@@ -45,8 +45,8 @@
       top: 8px;
       left: 8px;
       padding: 3px 6px;
-      color: var(--ZenX-text-color-contrast);
-      background: var(--ZenX-kick);
+      color: var(--zenx-text-contrast);
+      background: var(--zenx-kick-green);
       border-radius: 2px;
       font-size: 10px;
       font-weight: 750;
@@ -61,8 +61,8 @@
     align-items: center;
     gap: 8px;
     padding: 7px 10px;
-    background: var(--ZenX-background-elevated);
-    border-top: 1px solid var(--ZenX-border-subtle);
+    background: var(--zenx-background-elevated);
+    border-top: 1px solid var(--zenx-border-subtle);
 
     > img {
       width: 28px;
@@ -91,7 +91,7 @@
       }
 
       > .zenx-sidebar-stream-preview-title {
-        color: var(--ZenX-text-color-secondary);
+        color: var(--zenx-text-secondary);
         font-size: 11px;
         line-height: 1.2;
       }
@@ -103,7 +103,7 @@
       align-items: center;
       gap: 5px;
       margin-left: auto;
-      color: var(--ZenX-text-color-normal);
+      color: var(--zenx-text);
       font-size: 12px;
       font-weight: 650;
 
@@ -111,7 +111,7 @@
         width: 7px;
         height: 7px;
         flex: none;
-        background: var(--ZenX-kick);
+        background: var(--zenx-kick-green);
         border-radius: 50%;
       }
     }

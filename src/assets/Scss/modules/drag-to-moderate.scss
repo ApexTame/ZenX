@@ -10,7 +10,7 @@ zenx-container {
     right: 100%;
     height: 100%;
     overflow: hidden;
-    background: var(--ZenX-chat-input-background);
+    background: var(--zenx-chat-input-background);
   }
 
   .zenx-drag-to-moderate-options {
@@ -23,38 +23,38 @@ zenx-container {
       display: grid;
       min-width: 0;
       place-items: center;
-      border-right: 1px solid rgb(255 255 255 / 9%);
-      background: var(--ZenX-chat-input-background);
-      color: var(--ZenX-text-color-muted);
+      border-right: 1px solid rgba(255, 255, 255, 0.09);
+      background: var(--zenx-chat-input-background);
+      color: var(--zenx-text-muted);
       font-size: 10px;
       font-weight: 700;
       white-space: nowrap;
+    }
 
-      svg {
-        width: 11px;
-        height: 11px;
-      }
+    > span svg {
+      width: 11px;
+      height: 11px;
+    }
 
-      &.selected {
-        color: #fff;
-      }
+    > span.selected {
+      color: #fff;
+    }
 
-      &.selected.timeout {
-        background: var(--ZenX-warning);
-        color: var(--ZenX-text-color-contrast);
-      }
+    > span.selected.timeout {
+      background: var(--zenx-warning);
+      color: var(--zenx-text-contrast);
+    }
 
-      &.selected.delete {
-        background: #4b4e54;
-      }
+    > span.selected.delete {
+      background: #4b4e54;
+    }
 
-      &.selected.ban {
-        background: #e9113c;
-      }
+    > span.selected.ban {
+      background: #e9113c;
+    }
 
-      &.selected.unban {
-        background: #53fc18;
-      }
+    > span.selected.unban {
+      background: #53fc18;
     }
   }
 }

@@ -8,9 +8,11 @@
   color: #fff;
   background: transparent;
   border: 0;
-  border-radius: var(--ZenX-border-radius);
+  border-radius: var(--zenx-radius);
   cursor: pointer;
-  transition: color 120ms ease, transform 120ms ease;
+  transition:
+    color 120ms ease,
+    transform 120ms ease;
 
   &:hover,
   &:focus-visible {
@@ -24,10 +26,10 @@
 
   &.zenx-vod-bookmark-saved {
     color: var(--zenx-kick-accent-color);
+  }
 
-    svg {
-      fill: currentcolor;
-    }
+  &.zenx-vod-bookmark-saved svg {
+    fill: currentcolor;
   }
 
   svg {
@@ -54,10 +56,12 @@
     background: var(--zenx-kick-accent-color);
     border: 0;
     border-radius: 0;
-    box-shadow: 0 0 3px rgb(0 0 0 / 50%);
+    box-shadow: 0 0 3px rgba(0, 0, 0, 0.5);
     cursor: pointer;
     pointer-events: auto;
-    transition: width 120ms ease, transform 120ms ease;
+    transition:
+      width 120ms ease,
+      transform 120ms ease;
 
     &:hover,
     &:focus-visible {

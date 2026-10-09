@@ -47,7 +47,7 @@ export const Modules: Record<string, ModuleDefinition> = {
     description: 'Sets the alternating chat background color.',
     disabledIf: { setting: 'alternate-backgrounds', equals: false },
     defaultValue: '#0d0f14',
-    effect: (color): void => setRootAppearanceVariable('--ZenX-chat-alternate-background-color', color),
+    effect: (color): void => setRootAppearanceVariable('--zenx-chat-alternate-background-color', color),
   }),
   'custom-chat-font-size': DefineModule('TEXT', {
     category: [Categorys.Chat, 'Appearance'],
@@ -58,8 +58,8 @@ export const Modules: Record<string, ModuleDefinition> = {
     unit: 'px',
     effect: (value): void => {
       const fontSize = normalizeChatFontSize(value);
-      if (fontSize) setRootAppearanceVariable('--ZenX-chat-font-size', fontSize);
-      else removeRootAppearanceVariable('--ZenX-chat-font-size');
+      if (fontSize) setRootAppearanceVariable('--zenx-chat-font-size', fontSize);
+      else removeRootAppearanceVariable('--zenx-chat-font-size');
     },
   }),
   'emote-size': DefineModule('SLIDER', {
@@ -68,7 +68,7 @@ export const Modules: Record<string, ModuleDefinition> = {
     description: 'Changes the size of emotes in chat.',
     defaultValue: 1,
     options: { min: 0.5, max: 2.5, step: 0.1, unit: '×' },
-    effect: (scale): void => setRootAppearanceVariable('--ZenX-chat-emote-height', `${20 * scale}px`),
+    effect: (scale): void => setRootAppearanceVariable('--zenx-chat-emote-height', `${20 * scale}px`),
   }),
   'emote-spacing': DefineModule('SLIDER', {
     category: [Categorys.Chat, 'Emotes'],
@@ -76,7 +76,7 @@ export const Modules: Record<string, ModuleDefinition> = {
     description: 'Changes the space between chat emotes.',
     defaultValue: 2,
     options: { min: 0, max: 8, step: 1, unit: 'px' },
-    effect: (spacing): void => setRootAppearanceVariable('--ZenX-chat-emote-spacing', `${spacing}px`),
+    effect: (spacing): void => setRootAppearanceVariable('--zenx-chat-emote-spacing', `${spacing}px`),
   }),
   'timestamp-format': DefineModule('SELECT', {
     category: [Categorys.Chat, 'Appearance'],

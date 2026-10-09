@@ -19,16 +19,15 @@
 @use '../modules/favorite-quick-emotes';
 
 #chatroom-messages {
-  & + .bottom-2 {
+  + .bottom-2 {
     display: none !important;
   }
-
 }
 
 zenx-container {
-  color: var(--ZenX-text-color-normal);
-  font-family: var(--ZenX-font-family);
-  font-size: var(--ZenX-chat-font-size, var(--chatroom-font-size));
+  color: var(--zenx-text);
+  font-family: var(--zenx-font-family);
+  font-size: var(--zenx-chat-font-size, var(--chatroom-font-size));
   line-height: 1.4;
   background: transparent;
   -webkit-font-smoothing: antialiased;
@@ -39,14 +38,13 @@ zenx-container {
   *::before,
   *::after {
     box-sizing: border-box;
-    font-family: var(--ZenX-font-family) !important;
+    font-family: var(--zenx-font-family) !important;
   }
 
   button,
   input,
   select,
   textarea {
-    font-family: inherit;
     font-size: inherit;
   }
 }

@@ -5,7 +5,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 0 17px;
-  border-bottom: 1px solid var(--ZenX-border-subtle);
+  border-bottom: 1px solid var(--zenx-border-subtle);
   cursor: move;
   touch-action: none;
 
@@ -27,20 +27,20 @@
     display: grid;
     place-items: center;
     padding: 0;
-    color: var(--ZenX-text-color-secondary);
+    color: var(--zenx-text-secondary);
     background: transparent;
     border: 0;
-    border-radius: var(--ZenX-border-radius-medium);
+    border-radius: var(--zenx-radius);
     cursor: pointer;
 
     &:hover,
     &:focus-visible {
-      color: var(--ZenX-text-color-normal);
-      background: var(--ZenX-settings-hover);
+      color: var(--zenx-text);
+      background: var(--zenx-settings-hover);
     }
 
     &:focus-visible {
-      outline: 2px solid var(--ZenX-primary);
+      outline: 2px solid var(--zenx-accent);
       outline-offset: 2px;
     }
 

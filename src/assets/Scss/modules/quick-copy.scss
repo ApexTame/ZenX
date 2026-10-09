@@ -1,34 +1,21 @@
-html.zenx-quick-copy-enabled {
-  zenx-container {
-    .zenx-chat-message-body {
-      cursor: default;
-    }
+html {
+  &.zenx-quick-copy-enabled zenx-container .zenx-chat-message-body {
+    cursor: default;
   }
-}
 
-html.zenx-quick-copy-emote-only {
-  zenx-container {
-    .zenx-chat-message-body .zenx-chat-emote {
-      cursor: pointer;
-    }
-    .zenx-chat-text {
-      cursor: text;
-    }
+  &.zenx-quick-copy-emote-only zenx-container .zenx-chat-message-body .zenx-chat-emote {
+    cursor: pointer;
   }
-}
 
-html.zenx-quick-copy-emote-text {
-  zenx-container {
-    .zenx-chat-message-body {
-      cursor: pointer;
-    }
+  &.zenx-quick-copy-emote-only zenx-container .zenx-chat-text {
+    cursor: text;
   }
-}
 
-html.zenx-quick-copy-text-only {
-  zenx-container {
-    .zenx-chat-message-body .zenx-chat-text {
-      cursor: pointer;
-    }
+  &.zenx-quick-copy-emote-text zenx-container .zenx-chat-message-body {
+    cursor: pointer;
+  }
+
+  &.zenx-quick-copy-text-only zenx-container .zenx-chat-message-body .zenx-chat-text {
+    cursor: pointer;
   }
 }

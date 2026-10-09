@@ -3,7 +3,7 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    grid-column: 2 / 4;
+    grid-column: 2/4;
     gap: 2px;
     padding: 0;
     background: transparent;
@@ -17,16 +17,16 @@
       min-height: 16px;
       align-items: center;
       gap: 5px;
-      color: var(--ZenX-text-color-normal);
+      color: var(--zenx-text);
       font-size: 11px;
       white-space: nowrap;
+    }
 
-      svg {
-        width: 14px;
-        height: 14px;
-        flex: none;
-        color: var(--ZenX-text-color-normal);
-      }
+    > span svg {
+      width: 14px;
+      height: 14px;
+      flex: none;
+      color: var(--zenx-text);
     }
   }
 }

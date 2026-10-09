@@ -10,13 +10,14 @@ zenx-container {
       width: 16px;
       height: 16px;
       border-radius: 3px;
+
       svg {
         width: 12px;
         height: 12px;
       }
 
       &:focus-visible {
-        outline: 1px solid var(--ZenX-text-color-normal);
+        outline: 1px solid var(--zenx-text);
         outline-offset: -1px;
       }
     }

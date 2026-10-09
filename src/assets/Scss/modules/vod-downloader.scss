@@ -60,7 +60,6 @@
   --zenx-vod-border: rgb(240 241 242 / 40%);
   --zenx-vod-primary: #53fc18;
   --zenx-vod-on-primary: #0b0b0c;
-
   position: fixed;
   inset: 0;
   z-index: 100001;
@@ -68,9 +67,9 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgb(0 0 0 / 68%);
+  background: rgba(0, 0, 0, 0.68);
   backdrop-filter: blur(3px);
-  font-family: var(--ZenX-font-family);
+  font-family: var(--zenx-font-family);
   animation: zenx-vod-downloader-layer-in 140ms ease-out;
 
   *,
@@ -85,8 +84,8 @@
   }
 
   .zenx-vod-downloader-panel {
-    width: min(672px, calc(100vw - 48px));
-    max-height: min(704px, calc(100vh - 48px));
+    width: min(672px, 100vw - 48px);
+    max-height: min(704px, 100vh - 48px);
     display: flex;
     flex-direction: column;
     gap: 16px;
@@ -97,8 +96,8 @@
     border: 0;
     border-radius: 4px;
     box-shadow:
-      0 10px 15px -3px rgb(0 0 0 / 10%),
-      0 4px 6px -4px rgb(0 0 0 / 10%);
+      0 10px 15px -3px rgba(0, 0, 0, 0.1),
+      0 4px 6px -4px rgba(0, 0, 0, 0.1);
     animation: zenx-vod-downloader-panel-in 160ms ease-out;
 
     .zenx-vod-downloader-heading {
@@ -112,17 +111,17 @@
         display: flex;
         flex-direction: column;
         gap: 2px;
+      }
 
-        > span:not(.zenx-vod-downloader-channel) {
-          font-size: 18px;
-          font-weight: 750;
-        }
+      > div > span:not(.zenx-vod-downloader-channel) {
+        font-size: 18px;
+        font-weight: 750;
+      }
 
-        .zenx-vod-downloader-channel {
-          color: var(--zenx-vod-text-secondary);
-          font-size: 12px;
-          font-weight: 600;
-        }
+      > div .zenx-vod-downloader-channel {
+        color: var(--zenx-vod-text-secondary);
+        font-size: 12px;
+        font-weight: 600;
       }
 
       > button {
@@ -137,23 +136,23 @@
         border: 0;
         border-radius: 4px;
         cursor: pointer;
+      }
 
-        &:hover,
-        &:focus-visible {
-          color: var(--zenx-vod-text);
-          filter: brightness(1.1);
-          outline: 0;
-        }
+      > button:hover,
+      > button:focus-visible {
+        color: var(--zenx-vod-text);
+        filter: brightness(1.1);
+        outline: 0;
+      }
 
-        &:disabled {
-          opacity: 0.3;
-          cursor: default;
-        }
+      > button:disabled {
+        opacity: 0.3;
+        cursor: default;
+      }
 
-        svg {
-          width: 14px;
-          height: 14px;
-        }
+      > button svg {
+        width: 14px;
+        height: 14px;
       }
     }
 
@@ -173,27 +172,30 @@
       display: flex;
       flex-direction: column;
       gap: 7px;
-
-      > span {
-        color: var(--zenx-vod-text-subtle);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: 0.275px;
-        text-transform: uppercase;
-      }
     }
 
-    .zenx-vod-downloader-field input {
-      width: 100%;
-      height: 40px;
-      padding: 0 12px;
-      color: var(--zenx-vod-text);
-      background: var(--zenx-vod-surface-raised);
-      border: 1px solid var(--zenx-vod-border);
-      border-radius: 4px;
-      outline: 0;
+    .zenx-vod-downloader-field > span,
+    .zenx-vod-downloader-group > span {
+      color: var(--zenx-vod-text-subtle);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.275px;
+      text-transform: uppercase;
+    }
 
-      &:focus {
+    .zenx-vod-downloader-field {
+      input {
+        width: 100%;
+        height: 40px;
+        padding: 0 12px;
+        color: var(--zenx-vod-text);
+        background: var(--zenx-vod-surface-raised);
+        border: 1px solid var(--zenx-vod-border);
+        border-radius: 4px;
+        outline: 0;
+      }
+
+      input:focus {
         border-color: var(--zenx-vod-primary);
       }
     }
@@ -218,42 +220,42 @@
         border-radius: 4px;
         text-align: left;
         cursor: pointer;
+      }
 
-        &:hover,
-        &:focus-visible {
-          color: var(--zenx-vod-text);
-          background: var(--zenx-vod-surface-highest);
-          outline: 0;
-        }
+      > button:hover,
+      > button:focus-visible {
+        color: var(--zenx-vod-text);
+        background: var(--zenx-vod-surface-highest);
+        outline: 0;
+      }
 
-        &.selected {
-          color: var(--zenx-vod-text);
-          background: var(--zenx-vod-surface-highest);
-          border-color: var(--zenx-vod-primary);
-        }
+      > button.selected {
+        color: var(--zenx-vod-text);
+        background: var(--zenx-vod-surface-highest);
+        border-color: var(--zenx-vod-primary);
+      }
 
-        > span {
-          max-width: 100%;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
+      > button > span {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
 
-        > span:not(.zenx-vod-downloader-quality-detail) {
-          font-size: 13px;
-          font-weight: 750;
-        }
+      > button > span:not(.zenx-vod-downloader-quality-detail) {
+        font-size: 13px;
+        font-weight: 750;
+      }
 
-        .zenx-vod-downloader-quality-detail {
-          color: var(--zenx-vod-text-subtle);
-          font-size: 10px;
-          font-weight: 600;
-        }
+      > button .zenx-vod-downloader-quality-detail {
+        color: var(--zenx-vod-text-subtle);
+        font-size: 10px;
+        font-weight: 600;
       }
     }
 
     .zenx-vod-downloader-loading {
-      grid-column: 1 / -1;
+      grid-column: 1/-1;
       padding: 14px;
       color: var(--zenx-vod-text-subtle);
       background: var(--zenx-vod-surface-raised);
@@ -276,34 +278,38 @@
       background: var(--zenx-vod-surface-raised);
       border: 1px solid transparent;
       border-radius: 4px;
+    }
 
-      button {
-        min-width: 0;
-        height: 32px;
-        padding: 0 8px;
-        overflow: hidden;
-        color: var(--zenx-vod-text-secondary);
-        background: transparent;
-        border: 0;
-        border-radius: 3px;
-        font-size: 11px;
-        font-weight: 700;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        cursor: pointer;
+    .zenx-vod-downloader-formats button,
+    .zenx-vod-downloader-presets button {
+      min-width: 0;
+      height: 32px;
+      padding: 0 8px;
+      overflow: hidden;
+      color: var(--zenx-vod-text-secondary);
+      background: transparent;
+      border: 0;
+      border-radius: 3px;
+      font-size: 11px;
+      font-weight: 700;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      cursor: pointer;
+    }
 
-        &:hover,
-        &:focus-visible {
-          color: var(--zenx-vod-text);
-          background: var(--zenx-vod-surface-highest);
-          outline: 0;
-        }
+    .zenx-vod-downloader-formats button:hover,
+    .zenx-vod-downloader-formats button:focus-visible,
+    .zenx-vod-downloader-presets button:hover,
+    .zenx-vod-downloader-presets button:focus-visible {
+      color: var(--zenx-vod-text);
+      background: var(--zenx-vod-surface-highest);
+      outline: 0;
+    }
 
-        &.selected {
-          color: var(--zenx-vod-on-primary);
-          background: var(--zenx-vod-primary);
-        }
-      }
+    .zenx-vod-downloader-formats button.selected,
+    .zenx-vod-downloader-presets button.selected {
+      color: var(--zenx-vod-on-primary);
+      background: var(--zenx-vod-primary);
     }
 
     .zenx-vod-duration {
@@ -319,42 +325,42 @@
         background: var(--zenx-vod-surface-highest);
         border-radius: 999px;
         cursor: pointer;
+      }
 
-        .zenx-vod-duration-selection {
-          position: absolute;
-          top: 0;
-          bottom: 0;
-          background: var(--zenx-vod-primary);
-          border-radius: inherit;
-          pointer-events: none;
-        }
+      .zenx-vod-duration-track .zenx-vod-duration-selection {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        background: var(--zenx-vod-primary);
+        border-radius: inherit;
+        pointer-events: none;
+      }
 
-        button {
-          position: absolute;
-          top: 50%;
-          z-index: 1;
-          width: 16px;
-          height: 16px;
-          padding: 0;
-          background: var(--zenx-vod-primary);
-          border: 2px solid var(--zenx-vod-surface-raised);
-          border-radius: 50%;
-          box-shadow: 0 0 0 1px var(--zenx-vod-primary);
-          cursor: ew-resize;
-          transform: translate(-50%, -50%);
-          touch-action: none;
+      .zenx-vod-duration-track button {
+        position: absolute;
+        top: 50%;
+        z-index: 1;
+        width: 16px;
+        height: 16px;
+        padding: 0;
+        background: var(--zenx-vod-primary);
+        border: 2px solid var(--zenx-vod-surface-raised);
+        border-radius: 50%;
+        box-shadow: 0 0 0 1px var(--zenx-vod-primary);
+        cursor: ew-resize;
+        transform: translate(-50%, -50%);
+        touch-action: none;
+      }
 
-          &:hover,
-          &:focus-visible {
-            outline: 2px solid #fff;
-            outline-offset: 2px;
-          }
+      .zenx-vod-duration-track button:hover,
+      .zenx-vod-duration-track button:focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 2px;
+      }
 
-          &:disabled {
-            cursor: default;
-            opacity: 0.5;
-          }
-        }
+      .zenx-vod-duration-track button:disabled {
+        cursor: default;
+        opacity: 0.5;
       }
 
       .zenx-vod-duration-times {
@@ -363,23 +369,23 @@
         color: var(--zenx-vod-text-subtle);
         font-size: 11px;
         font-weight: 600;
+      }
 
-        span:nth-child(2) {
-          color: var(--zenx-vod-text-secondary);
-          text-align: center;
-        }
+      .zenx-vod-duration-times span:nth-child(2) {
+        color: var(--zenx-vod-text-secondary);
+        text-align: center;
+      }
 
-        span:last-child {
-          text-align: right;
-        }
+      .zenx-vod-duration-times span:last-child {
+        text-align: right;
       }
     }
 
     .zenx-vod-downloader-error {
       padding: 8px 10px;
       color: #ff9292;
-      background: rgb(255 49 49 / 10%);
-      border: 1px solid rgb(255 49 49 / 22%);
+      background: rgba(255, 49, 49, 0.1);
+      border: 1px solid rgba(255, 49, 49, 0.22);
       border-radius: 4px;
       font-size: 11px;
     }
@@ -422,42 +428,42 @@
         border-radius: 4px;
         font-weight: 750;
         cursor: pointer;
+      }
 
-        &.download {
-          color: var(--zenx-vod-on-primary);
-          background: var(--zenx-vod-primary);
-          border: 1px solid var(--zenx-vod-primary);
+      button.download {
+        color: var(--zenx-vod-on-primary);
+        background: var(--zenx-vod-primary);
+        border: 1px solid var(--zenx-vod-primary);
+      }
 
-          &:hover,
-          &:focus-visible {
-            filter: brightness(0.92);
-            outline: 0;
-          }
-        }
+      button.download:hover,
+      button.download:focus-visible {
+        filter: brightness(0.92);
+        outline: 0;
+      }
 
-        &.cancel {
-          color: var(--zenx-vod-text);
-          background: var(--zenx-vod-surface-highest);
-          border: 1px solid transparent;
+      button.cancel {
+        color: var(--zenx-vod-text);
+        background: var(--zenx-vod-surface-highest);
+        border: 1px solid transparent;
+      }
 
-          &:hover,
-          &:focus-visible {
-            color: var(--zenx-vod-text);
-            filter: brightness(1.1);
-            outline: 0;
-          }
-        }
+      button.cancel:hover,
+      button.cancel:focus-visible {
+        color: var(--zenx-vod-text);
+        filter: brightness(1.1);
+        outline: 0;
+      }
 
-        &:disabled {
-          opacity: 0.4;
-          cursor: default;
-          filter: none;
-        }
+      button:disabled {
+        opacity: 0.4;
+        cursor: default;
+        filter: none;
+      }
 
-        svg {
-          width: 16px;
-          height: 16px;
-        }
+      button svg {
+        width: 16px;
+        height: 16px;
       }
     }
   }

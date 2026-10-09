@@ -4,8 +4,8 @@ zenx-container {
     max-width: 100%;
     padding: 8px 12px;
     margin-bottom: 5px;
-    border-left: 5px solid var(--ZenX-kick);
-    background: var(--ZenX-background-shade-1);
+    border-left: 5px solid var(--zenx-kick-green);
+    background: var(--zenx-surface-muted);
 
     &.zenx-gift-recipient {
       margin-top: 3px;
@@ -19,12 +19,12 @@ zenx-container {
       .sub-message-icon {
         grid-row: 1 / span 2;
         margin-top: 2px;
-        color: var(--ZenX-text-color-normal);
-        fill: var(--ZenX-kick);
+        color: var(--zenx-text);
+        fill: var(--zenx-kick-green);
       }
 
       .sub-username {
-        color: var(--ZenX-kick);
+        color: var(--zenx-kick-green);
         font-size: 12px;
         font-weight: 700;
         line-height: 1.2;
@@ -34,16 +34,16 @@ zenx-container {
         display: flex;
         flex-direction: column;
         gap: 2px;
+      }
 
-        .sub-message {
-          color: var(--ZenX-text-color-normal);
-          font-size: 12px;
-          line-height: 1.35;
+      .sub-message-text .sub-message {
+        color: var(--zenx-text);
+        font-size: 12px;
+        line-height: 1.35;
+      }
 
-          .bold {
-            font-weight: 700;
-          }
-        }
+      .sub-message-text .sub-message .bold {
+        font-weight: 700;
       }
     }
   }

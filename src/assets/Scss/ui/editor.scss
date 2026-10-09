@@ -13,13 +13,13 @@
   }
 
   .zenx-editor-panel-title {
-    color: var(--ZenX-text-color-normal);
+    color: var(--zenx-text);
     font-size: 13px;
     font-weight: 700;
   }
 
   .zenx-editor-panel-description {
-    color: var(--ZenX-text-color-muted);
+    color: var(--zenx-text-muted);
     font-size: 11px;
     line-height: 1.4;
   }
@@ -27,12 +27,12 @@
 
 .zenx-editor-panel {
   padding: 12px;
-  background: var(--ZenX-input-background);
-  border: 1px solid var(--ZenX-border-subtle);
-  border-radius: var(--ZenX-border-radius-large);
+  background: var(--zenx-input-background);
+  border: 1px solid var(--zenx-border-subtle);
+  border-radius: var(--zenx-radius-large);
 }
 
 .zenx-editor-actions {
   padding-top: 12px;
-  border-top: 1px solid var(--ZenX-border-subtle);
+  border-top: 1px solid var(--zenx-border-subtle);
 }

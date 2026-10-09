@@ -2,7 +2,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  color: var(--ZenX-text-color-normal);
+  color: var(--zenx-text);
 }
 
 .zenx-blocked-content-list {
@@ -21,21 +21,23 @@
     min-height: 34px;
     flex: 1;
     padding: 6px 10px;
-    border: 1px solid var(--ZenX-input-border);
-    border-radius: var(--ZenX-border-radius);
+    border: 1px solid var(--zenx-input-border);
+    border-radius: var(--zenx-radius);
     outline: 0;
-    background: var(--ZenX-background-elevated);
-    color: var(--ZenX-text-color-normal);
-    font: 12px/1.4 var(--ZenX-font-family);
+    background: var(--zenx-background-elevated);
+    color: var(--zenx-text);
+    font: 12px/1.4 var(--zenx-font-family);
 
     &:focus-visible {
-      border-color: var(--ZenX-primary);
+      border-color: var(--zenx-accent);
     }
   }
 
-  button:disabled {
-    opacity: 0.4;
-    cursor: default;
+  button {
+    &:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
   }
 }
 
@@ -52,8 +54,8 @@
   align-items: center;
   gap: 6px;
   padding: 3px 4px 3px 9px;
-  border: 1px solid var(--ZenX-border-subtle);
-  border-radius: var(--ZenX-border-radius);
+  border: 1px solid var(--zenx-border-subtle);
+  border-radius: var(--zenx-radius);
   font-size: 12px;
 
   > span {
@@ -70,16 +72,16 @@
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: var(--ZenX-border-radius);
+  border-radius: var(--zenx-radius);
   background: transparent;
-  color: var(--ZenX-text-color-muted);
+  color: var(--zenx-text-muted);
   cursor: pointer;
   transition: background-color 140ms ease;
 
   &:hover,
   &:focus-visible {
-    background: var(--ZenX-settings-hover);
-    color: var(--ZenX-text-color-normal);
+    background: var(--zenx-settings-hover);
+    color: var(--zenx-text);
   }
 
   svg {
@@ -90,7 +92,7 @@
 
 .zenx-blocked-content-empty,
 .zenx-blocked-content-error {
-  color: var(--ZenX-text-color-muted);
+  color: var(--zenx-text-muted);
   font-size: 11px;
   line-height: 1.4;
 }

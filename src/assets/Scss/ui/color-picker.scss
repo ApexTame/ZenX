@@ -10,27 +10,27 @@
 
   &.compact {
     width: 24px;
+  }
 
-    .zenx-color-picker-trigger {
-      width: 24px;
-      height: 24px;
-      display: flex;
-      padding: 2px;
-      background: transparent;
-      border: 0;
-      border-radius: 50%;
+  &.compact .zenx-color-picker-trigger {
+    width: 24px;
+    height: 24px;
+    display: flex;
+    padding: 2px;
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+  }
 
-      &:hover:not(:disabled),
-      &:focus-visible {
-        background: var(--ZenX-settings-hover);
-        outline: 1px solid var(--ZenX-border);
-      }
-    }
+  &.compact .zenx-color-picker-trigger:hover:not(:disabled),
+  &.compact .zenx-color-picker-trigger:focus-visible {
+    background: var(--zenx-settings-hover);
+    outline: 1px solid var(--zenx-border);
+  }
 
-    .zenx-color-picker-preview {
-      width: 20px;
-      height: 20px;
-    }
+  &.compact .zenx-color-picker-preview {
+    width: 20px;
+    height: 20px;
   }
 }
 
@@ -41,11 +41,11 @@
   align-items: center;
   gap: 8px;
   padding: 4px 8px;
-  color: var(--ZenX-text-color-normal);
-  background: var(--ZenX-input-background);
-  border: 1px solid var(--ZenX-input-border);
-  border-radius: var(--ZenX-border-radius-medium);
-  font-family: var(--ZenX-font-family);
+  color: var(--zenx-text);
+  background: var(--zenx-input-background);
+  border: 1px solid var(--zenx-input-border);
+  border-radius: var(--zenx-radius);
+  font-family: var(--zenx-font-family);
   text-align: left;
   cursor: pointer;
   transition:
@@ -53,23 +53,27 @@
     border-color 120ms ease;
 
   &:hover:not(:disabled) {
-    background: var(--ZenX-settings-hover);
-    border-color: var(--ZenX-text-color-muted);
+    background: var(--zenx-settings-hover);
+    border-color: var(--zenx-text-muted);
+  }
+}
+
+.zenx-color-picker {
+  &.open .zenx-color-picker-trigger {
+    background: var(--zenx-settings-hover);
+    border-color: var(--zenx-accent);
   }
 
-  .zenx-color-picker.open & {
-    background: var(--ZenX-settings-hover);
-    border-color: var(--ZenX-primary);
-
-    .zenx-color-picker-indicator {
-      color: var(--ZenX-primary);
-      transform: rotate(180deg);
-    }
+  &.open .zenx-color-picker-trigger .zenx-color-picker-indicator {
+    color: var(--zenx-accent);
+    transform: rotate(180deg);
   }
+}
 
+.zenx-color-picker-trigger {
   &:focus-visible {
-    border-color: var(--ZenX-primary);
-    outline: 1px solid var(--ZenX-primary);
+    border-color: var(--zenx-accent);
+    outline: 1px solid var(--zenx-accent);
     outline-offset: 1px;
   }
 }
@@ -100,7 +104,7 @@
   }
 
   > span:last-child {
-    color: var(--ZenX-text-color-muted);
+    color: var(--zenx-text-muted);
     font-size: 10px;
     line-height: 1;
   }
@@ -109,7 +113,7 @@
 .zenx-color-picker-indicator {
   width: 14px;
   height: 14px;
-  color: var(--ZenX-text-color-muted);
+  color: var(--zenx-text-muted);
   transition:
     color 120ms ease,
     transform 120ms ease;
@@ -120,11 +124,11 @@
   z-index: 100001;
   width: 288px;
   padding: 12px;
-  color: var(--ZenX-text-color-normal);
-  background: var(--ZenX-background-elevated);
-  border: 1px solid var(--ZenX-border);
-  border-radius: var(--ZenX-border-radius-medium);
-  box-shadow: var(--ZenX-shadow-elevated);
+  color: var(--zenx-text);
+  background: var(--zenx-background-elevated);
+  border: 1px solid var(--zenx-border);
+  border-radius: var(--zenx-radius);
+  box-shadow: var(--zenx-shadow-elevated);
   transform-origin: top right;
   animation: zenx-settings-popover-in 120ms ease-out;
   contain: layout paint;
@@ -145,7 +149,7 @@
 .zenx-color-picker-current {
   width: 40px;
   height: 40px;
-  border-radius: var(--ZenX-border-radius-medium);
+  border-radius: var(--zenx-radius);
 }
 
 .zenx-color-picker-value {
@@ -153,8 +157,8 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  color: var(--ZenX-text-color-muted);
-  font: 500 10px/1 var(--ZenX-font-family);
+  color: var(--zenx-text-muted);
+  font: 500 10px/1 var(--zenx-font-family);
 }
 
 .zenx-color-picker-value-input {
@@ -163,26 +167,26 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   padding: 0 8px;
-  color: var(--ZenX-text-color-muted);
-  background: var(--ZenX-input-background);
-  border: 1px solid var(--ZenX-input-border);
-  border-radius: var(--ZenX-border-radius-medium);
+  color: var(--zenx-text-muted);
+  background: var(--zenx-input-background);
+  border: 1px solid var(--zenx-input-border);
+  border-radius: var(--zenx-radius);
   font-size: 12px;
   font-weight: 650;
 
   &:focus-within {
-    border-color: var(--ZenX-primary);
-    outline: 1px solid var(--ZenX-primary);
+    border-color: var(--zenx-accent);
+    outline: 1px solid var(--zenx-accent);
   }
 
   &.invalid {
-    border-color: var(--ZenX-primary);
+    border-color: var(--zenx-accent);
   }
 
   input {
     min-width: 0;
     padding: 0;
-    color: var(--ZenX-text-color-normal);
+    color: var(--zenx-text);
     background: transparent;
     border: 0;
     outline: 0;
@@ -196,12 +200,12 @@
   height: 132px;
   overflow: hidden;
   background-image: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent);
-  border-radius: var(--ZenX-border-radius-medium);
+  border-radius: var(--zenx-radius);
   cursor: crosshair;
   touch-action: none;
 
   &:focus-visible {
-    outline: 2px solid var(--ZenX-primary);
+    outline: 2px solid var(--zenx-accent);
     outline-offset: 2px;
   }
 }
@@ -225,12 +229,12 @@
   padding: 0;
   background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
   border: 0;
-  border-radius: var(--ZenX-border-radius-medium);
+  border-radius: var(--zenx-radius);
   cursor: pointer;
   touch-action: none;
 
   &:focus-visible {
-    outline: 2px solid var(--ZenX-primary);
+    outline: 2px solid var(--zenx-accent);
     outline-offset: 2px;
   }
 }
@@ -241,7 +245,7 @@
   width: 8px;
   height: 20px;
   background: #fff;
-  border-radius: var(--ZenX-border-radius-medium);
+  border-radius: var(--zenx-radius);
   box-shadow: 0 0 0 1px #000;
   pointer-events: none;
   transform: translate(-50%, -50%);

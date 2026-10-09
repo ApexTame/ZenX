@@ -6,16 +6,16 @@
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: var(--ZenX-border-radius);
+  border-radius: var(--zenx-radius);
   background: transparent;
-  color: var(--ZenX-text-color-normal);
+  color: var(--zenx-text);
   cursor: pointer;
   transition: background-color 120ms ease;
 
   &:hover,
   &:focus-visible,
   &.active {
-    background: var(--ZenX-background-highlight);
+    background: var(--zenx-background-highlight);
     outline: 0;
   }
 
@@ -31,8 +31,8 @@
   box-sizing: border-box;
   max-height: 0;
   overflow: hidden;
-  border-radius: var(--ZenX-border-radius-large) var(--ZenX-border-radius-large) 0 0;
-  background: color-mix(in srgb, var(--ZenX-background-shade-0) 72%, transparent);
+  border-radius: var(--zenx-radius-large) var(--zenx-radius-large) 0 0;
+  background: color-mix(in srgb, var(--zenx-surface-inset) 72%, transparent);
   opacity: 0;
   pointer-events: none;
   backdrop-filter: blur(16px) saturate(1.2);
@@ -58,11 +58,11 @@
   min-height: 50px;
   grid-template-rows: auto auto minmax(0, 1fr);
   overflow: hidden;
-  border-radius: var(--ZenX-border-radius-large) var(--ZenX-border-radius-large) 0 0;
+  border-radius: var(--zenx-radius-large) var(--zenx-radius-large) 0 0;
   background: transparent;
-  box-shadow: var(--ZenX-shadow-elevated);
-  color: var(--ZenX-text-color-normal);
-  font: 13px/1.4 var(--ZenX-font-family);
+  box-shadow: var(--zenx-shadow-elevated);
+  color: var(--zenx-text);
+  font: 13px/1.4 var(--zenx-font-family);
 }
 
 .zenx-mod-logs-header {
@@ -71,7 +71,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 0 7px 0 12px;
-  border-bottom: 1px solid var(--ZenX-border);
+  border-bottom: 1px solid var(--zenx-border);
 
   button {
     display: grid;
@@ -88,7 +88,7 @@
 
     &:hover,
     &:focus-visible {
-      background: var(--ZenX-background-highlight);
+      background: var(--zenx-background-highlight);
       outline: 0;
     }
 
@@ -115,7 +115,7 @@
 .zenx-mod-logs-tabs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-bottom: 1px solid var(--ZenX-border);
+  border-bottom: 1px solid var(--zenx-border);
 
   button {
     position: relative;
@@ -126,8 +126,8 @@
     padding: 4px 5px 3px;
     border: 0;
     background: transparent;
-    color: var(--ZenX-text-color-secondary);
-    font: 650 11px var(--ZenX-font-family);
+    color: var(--zenx-text-secondary);
+    font: 650 11px var(--zenx-font-family);
     cursor: pointer;
     transition:
       background-color 120ms ease,
@@ -139,25 +139,25 @@
       bottom: -1px;
       left: 0;
       height: 2px;
-      background: var(--ZenX-primary);
+      background: var(--zenx-accent);
       content: '';
       opacity: 0;
     }
 
     &:hover,
     &:focus-visible {
-      background-color: var(--ZenX-background-highlight);
-      color: var(--ZenX-text-color-normal);
+      background-color: var(--zenx-background-highlight);
+      color: var(--zenx-text);
       outline: 0;
     }
 
     &.active {
-      background-color: var(--ZenX-background-highlight);
-      color: var(--ZenX-text-color-normal);
+      background-color: var(--zenx-background-highlight);
+      color: var(--zenx-text);
+    }
 
-      &::after {
-        opacity: 1;
-      }
+    &.active::after {
+      opacity: 1;
     }
   }
 }
@@ -165,17 +165,17 @@
 .zenx-mod-logs-list {
   min-height: 0;
   overflow-y: auto;
-  scrollbar-color: var(--ZenX-border) transparent;
+  scrollbar-color: var(--zenx-border) transparent;
   scrollbar-width: thin;
 }
 
 .zenx-mod-log-row {
   min-width: 0;
   padding: 10px 12px;
-  border-bottom: 1px solid var(--ZenX-border);
+  border-bottom: 1px solid var(--zenx-border);
 
   &:hover {
-    background: var(--ZenX-background-highlight);
+    background: var(--zenx-background-highlight);
   }
 }
 
@@ -184,7 +184,7 @@
 
   p {
     margin: 3px 0 0;
-    color: var(--ZenX-text-color-secondary);
+    color: var(--zenx-text-secondary);
     font-size: 13px;
     line-height: 1.4;
     overflow-wrap: anywhere;
@@ -200,7 +200,7 @@
   .zenx-mod-log-username {
     min-width: 0;
     overflow: hidden;
-    color: var(--ZenX-text-color-normal);
+    color: var(--zenx-text);
     font-size: 13px;
     font-weight: 700;
     text-overflow: ellipsis;
@@ -221,7 +221,7 @@
   min-height: 230px;
   place-items: center;
   padding: 24px;
-  color: var(--ZenX-text-color-muted);
+  color: var(--zenx-text-muted);
   text-align: center;
 }
 

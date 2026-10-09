@@ -7,11 +7,10 @@
     grid-template-columns: 44px minmax(0, 1fr) auto;
     grid-template-rows: auto auto;
     align-items: center;
-    column-gap: 9px;
-    row-gap: 2px;
+    gap: 2px 9px;
     padding: 9px 10px;
-    border-bottom: 1px solid var(--ZenX-border-subtle);
-    background: var(--ZenX-background);
+    border-bottom: 1px solid var(--zenx-border-subtle);
+    background: var(--zenx-background);
     cursor: move;
     touch-action: none;
 
@@ -28,12 +27,12 @@
       height: 44px;
       place-items: center;
       overflow: visible;
-      border: 1px solid var(--ZenX-border);
+      border: 1px solid var(--zenx-border);
       border-radius: 50%;
-      background: var(--ZenX-background-shade-2);
+      background: var(--zenx-surface-raised);
       font-size: 18px;
       font-weight: 750;
-      grid-row: 1 / 3;
+      grid-row: 1/3;
       align-self: start;
 
       img {
@@ -42,30 +41,30 @@
         border-radius: 50%;
         clip-path: circle(50%);
         object-fit: cover;
+      }
 
-        &.bundled {
-          object-fit: cover;
-          transform: scale(1.25);
-        }
+      img.bundled {
+        object-fit: cover;
+        transform: scale(1.25);
       }
 
       &.live {
         border: 2px solid var(--zenx-kick-accent-color, #53fc18);
+      }
 
-        .zenx-user-card-live {
-          position: absolute;
-          right: 50%;
-          bottom: -7px;
-          display: block;
-          padding: 1px 4px;
-          background: var(--zenx-kick-accent-color, #53fc18);
-          color: #080808;
-          font-size: 8px;
-          font-weight: 800;
-          line-height: 12px;
-          pointer-events: none;
-          transform: translateX(50%);
-        }
+      &.live .zenx-user-card-live {
+        position: absolute;
+        right: 50%;
+        bottom: -7px;
+        display: block;
+        padding: 1px 4px;
+        background: var(--zenx-kick-accent-color, #53fc18);
+        color: #080808;
+        font-size: 8px;
+        font-weight: 800;
+        line-height: 12px;
+        pointer-events: none;
+        transform: translateX(50%);
       }
     }
 
@@ -92,48 +91,48 @@
         display: flex;
         min-height: 13px;
         align-items: center;
+      }
 
-        &:empty {
-          display: none;
-        }
+      .zenx-user-card-badges:empty {
+        display: none;
+      }
 
-        .zenx-chat-user-badge-list {
-          display: flex;
-          flex-wrap: wrap;
-          align-items: center;
-          gap: 3px;
+      .zenx-user-card-badges .zenx-chat-user-badge-list {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 3px;
+      }
 
-          .zenx-chat-badge,
-          .zenx-chat-badge-image {
-            width: 13px;
-            height: 13px;
-          }
+      .zenx-user-card-badges .zenx-chat-user-badge-list .zenx-chat-badge,
+      .zenx-user-card-badges .zenx-chat-user-badge-list .zenx-chat-badge-image {
+        width: 13px;
+        height: 13px;
+      }
 
-          .zenx-chat-badge {
-            display: inline-flex;
-            flex: 0 0 13px;
-            align-items: center;
-            justify-content: center;
-          }
+      .zenx-user-card-badges .zenx-chat-user-badge-list .zenx-chat-badge {
+        display: inline-flex;
+        flex: 0 0 13px;
+        align-items: center;
+        justify-content: center;
+      }
 
-          .zenx-chat-badge-image {
-            display: block;
-            object-fit: contain;
-          }
+      .zenx-user-card-badges .zenx-chat-user-badge-list .zenx-chat-badge-image {
+        display: block;
+        object-fit: contain;
+      }
 
-          .zenx-chat-badge-text {
-            display: inline-flex;
-            width: 100%;
-            height: 100%;
-            align-items: center;
-            justify-content: center;
-            border-radius: 2px;
-            background: var(--ZenX-background-highlight);
-            color: var(--ZenX-text-color-secondary);
-            font-size: 8px;
-            font-weight: 700;
-          }
-        }
+      .zenx-user-card-badges .zenx-chat-user-badge-list .zenx-chat-badge-text {
+        display: inline-flex;
+        width: 100%;
+        height: 100%;
+        align-items: center;
+        justify-content: center;
+        border-radius: 2px;
+        background: var(--zenx-background-highlight);
+        color: var(--zenx-text-secondary);
+        font-size: 8px;
+        font-weight: 700;
       }
     }
   }

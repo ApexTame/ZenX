@@ -8,7 +8,7 @@
   padding: 0;
   border: 0;
   margin: 0;
-  background: var(--ZenX-kick);
+  background: var(--zenx-kick-green);
   cursor: ew-resize;
   opacity: 0;
   transition: opacity 200ms;
@@ -29,15 +29,18 @@
 
 .zenx-vod-chat-resize-tooltip {
   --zenx-tooltip-arrow: 50%;
-
   transform: translate(calc(-100% - 10px), -50%);
 }
 
-#channel-chatroom.zenx-vod-chat-resizing {
-  transition: none !important;
+#channel-chatroom {
+  &.zenx-vod-chat-resizing {
+    transition: none !important;
+  }
 }
 
-body.zenx-vod-chat-resizing {
-  cursor: ew-resize !important;
-  user-select: none !important;
+body {
+  &.zenx-vod-chat-resizing {
+    cursor: ew-resize !important;
+    user-select: none !important;
+  }
 }

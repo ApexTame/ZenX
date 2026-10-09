@@ -22,11 +22,11 @@
 
     &.clickable {
       cursor: pointer;
+    }
 
-      &:hover,
-      &:focus-visible {
-        text-decoration: underline;
-      }
+    &.clickable:hover,
+    &.clickable:focus-visible {
+      text-decoration: underline;
     }
   }
 }

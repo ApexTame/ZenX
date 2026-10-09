@@ -2,26 +2,26 @@
   position: fixed;
   z-index: 2147483300;
   display: flex;
-  width: min(392px, calc(100vw - 16px));
+  width: min(392px, 100vw - 16px);
   height: auto;
-  max-height: min(512px, calc(100vh - 16px));
+  max-height: min(512px, 100vh - 16px);
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--ZenX-border);
+  border: 1px solid var(--zenx-border);
   border-radius: 4px;
-  background: var(--ZenX-background);
-  box-shadow: var(--ZenX-shadow-elevated);
-  color: var(--ZenX-text-color-normal);
-  font-family: var(--ZenX-font-family);
+  background: var(--zenx-background);
+  box-shadow: var(--zenx-shadow-elevated);
+  color: var(--zenx-text);
+  font-family: var(--zenx-font-family);
   font-size: 12px;
   animation: none;
 
   &.dragging {
     user-select: none;
+  }
 
-    .zenx-user-card-identity {
-      cursor: move;
-    }
+  &.dragging .zenx-user-card-identity {
+    cursor: move;
   }
 
   *,
@@ -38,14 +38,14 @@
   .spin {
     animation: zenx-user-card-spin 700ms linear infinite;
   }
-}
 
-.zenx-user-card button {
-  transition:
-    background-color 140ms ease,
-    border-color 140ms ease,
-    color 140ms ease,
-    opacity 140ms ease;
+  button {
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      color 140ms ease,
+      opacity 140ms ease;
+  }
 }
 
 @keyframes zenx-user-card-spin {
@@ -55,7 +55,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .zenx-user-card .zenx-user-card-history-loader svg {
-    animation: none;
+  .zenx-user-card {
+    .zenx-user-card-history-loader {
+      svg {
+        animation: none;
+      }
+    }
   }
 }

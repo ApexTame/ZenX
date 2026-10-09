@@ -35,6 +35,9 @@
     font-variant-numeric: tabular-nums;
   }
 }
-span:has(> .zenx-native-viewer-label) {
-  font-size: 0;
+
+span {
+  &:has(> .zenx-native-viewer-label) {
+    font-size: 0;
+  }
 }

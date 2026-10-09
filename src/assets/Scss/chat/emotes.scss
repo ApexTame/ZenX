@@ -7,24 +7,24 @@
     &.zero-width {
       z-index: 1;
       width: 0;
-      height: var(--ZenX-chat-emote-height);
+      height: var(--zenx-chat-emote-height);
+    }
 
-      .zenx-chat-emote {
-        position: absolute;
-        top: 50%;
-        right: var(--ZenX-chat-emote-spacing);
-        max-width: none;
-        margin: 0;
-        transform: translateY(-50%);
-      }
+    &.zero-width .zenx-chat-emote {
+      position: absolute;
+      top: 50%;
+      right: var(--zenx-chat-emote-spacing);
+      max-width: none;
+      margin: 0;
+      transform: translateY(-50%);
     }
   }
 
   .zenx-chat-emote {
     display: inline-block;
     width: auto;
-    height: var(--ZenX-chat-emote-height);
-    margin: 0 var(--ZenX-chat-emote-spacing);
+    height: var(--zenx-chat-emote-height);
+    margin: 0 var(--zenx-chat-emote-spacing);
     object-fit: contain;
     vertical-align: middle;
   }

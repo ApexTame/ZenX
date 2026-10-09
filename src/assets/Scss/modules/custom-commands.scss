@@ -4,7 +4,7 @@
   gap: 2px;
   margin: 0 0 4px;
   padding: 0 0 4px;
-  border-bottom: 1px solid var(--ZenX-border-subtle);
+  border-bottom: 1px solid var(--zenx-border-subtle);
   list-style: none;
 }
 
@@ -20,15 +20,14 @@
   gap: 8px;
   overflow: auto;
   padding: 10px;
-  border-top: 1px solid var(--ZenX-border-subtle);
-  color: var(--ZenX-text-color-normal);
-  font: 12px/1.4 var(--ZenX-font-family);
+  border-top: 1px solid var(--zenx-border-subtle);
+  color: var(--zenx-text);
+  font: 12px/1.4 var(--zenx-font-family);
   overflow-wrap: anywhere;
 
   > * {
     flex-shrink: 0;
   }
-
 }
 
 .zenx-action-pattern-value {
@@ -44,8 +43,7 @@
 
 .zenx-action-pattern {
   padding: 8px 0;
-  border-bottom: 1px solid var(--ZenX-border-subtle);
-
+  border-bottom: 1px solid var(--zenx-border-subtle);
 }
 
 .zenx-action-pattern-matches {
@@ -57,23 +55,23 @@
 .zenx-command-helper-button {
   align-self: flex-start;
   padding: 5px 8px;
-  border: 1px solid var(--ZenX-border-subtle);
+  border: 1px solid var(--zenx-border-subtle);
   border-radius: 4px;
-  background: var(--ZenX-background-highlight);
-  color: var(--ZenX-text-color-normal);
+  background: var(--zenx-background-highlight);
+  color: var(--zenx-text);
   font: inherit;
   cursor: pointer;
   transition: background-color 120ms ease-out;
 
   &:hover {
-    background: var(--ZenX-settings-hover);
+    background: var(--zenx-settings-hover);
   }
 }
 
 .zenx-command-heading {
   display: block;
   padding: 3px 6px 5px;
-  color: var(--ZenX-text-color-secondary);
+  color: var(--zenx-text-secondary);
   font-size: 11px;
   font-weight: 700;
   line-height: 1.2;
@@ -104,12 +102,12 @@
   &:hover,
   &:focus-visible,
   &:active {
-    background: var(--ZenX-background-highlight);
+    background: var(--zenx-background-highlight);
     outline: none;
   }
 
   &.selected {
-    background: rgb(42 45 50 / 67%);
+    background: rgba(42, 45, 50, 0.67);
   }
 
   .zenx-command-label {

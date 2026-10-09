@@ -13,7 +13,7 @@
     position: absolute;
     top: 50%;
     right: 12px;
-    color: var(--ZenX-text-color-muted);
+    color: var(--zenx-text-muted);
     font-size: 13px;
     font-weight: 600;
     pointer-events: none;
@@ -24,10 +24,10 @@
 .zenx-text-input {
   height: 36px;
   padding: 0 12px;
-  color: var(--ZenX-text-color-normal);
-  background: var(--ZenX-input-background);
-  border: 1px solid var(--ZenX-input-border);
-  border-radius: var(--ZenX-border-radius);
+  color: var(--zenx-text);
+  background: var(--zenx-input-background);
+  border: 1px solid var(--zenx-input-border);
+  border-radius: var(--zenx-radius);
   font-size: 13px;
   outline: 0;
   transition:
@@ -35,12 +35,12 @@
     background-color 120ms ease;
 
   &::placeholder {
-    color: var(--ZenX-text-color-muted);
+    color: var(--zenx-text-muted);
   }
 
   &:hover,
   &:focus {
-    border-color: var(--ZenX-border);
+    border-color: var(--zenx-border);
   }
 
   &:disabled {

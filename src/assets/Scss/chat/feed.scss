@@ -19,8 +19,7 @@ zenx-container {
     width: 100%;
     flex: 1;
     min-height: 0;
-    overflow-x: hidden;
-    overflow-y: scroll;
+    overflow: hidden scroll;
     scrollbar-width: none;
 
     &::-webkit-scrollbar {
@@ -49,7 +48,7 @@ zenx-container {
     }
 
     &.active {
-      background: var(--ZenX-background-shade-1);
+      background: var(--zenx-surface-muted);
     }
 
     &.disabled {
@@ -62,11 +61,11 @@ zenx-container {
     width: 4px;
     min-height: 8px;
     border-radius: 4px;
-    background: var(--ZenX-border);
+    background: var(--zenx-border);
     transition: background-color 150ms ease;
 
     &:hover {
-      background: var(--ZenX-text-color-muted);
+      background: var(--zenx-text-muted);
     }
   }
 
@@ -123,11 +122,11 @@ zenx-container {
     bottom: 10px;
     left: 50%;
     padding: 6px 12px;
-    border: 1px solid var(--ZenX-border);
+    border: 1px solid var(--zenx-border);
     border-radius: 5px;
-    background: var(--ZenX-background-elevated);
-    color: var(--ZenX-text-color-normal);
-    box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+    background: var(--zenx-background-elevated);
+    color: var(--zenx-text);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
     cursor: pointer;
     font-size: 12px;
     font-weight: 600;
@@ -136,7 +135,7 @@ zenx-container {
 
     &:hover,
     &:focus-visible {
-      background: var(--ZenX-background-highlight);
+      background: var(--zenx-background-highlight);
     }
   }
 
@@ -149,11 +148,11 @@ zenx-container {
     height: 32px;
     align-items: center;
     justify-content: center;
-    border: 1px solid var(--ZenX-border-subtle);
-    border-radius: var(--ZenX-border-radius);
-    color: var(--ZenX-text-color-normal);
-    background: var(--ZenX-background-shade-2);
-    box-shadow: 0 6px 18px rgb(0 0 0 / 35%);
+    border: 1px solid var(--zenx-border-subtle);
+    border-radius: var(--zenx-radius);
+    color: var(--zenx-text);
+    background: var(--zenx-surface-raised);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
     cursor: help;
     animation: zenx-chat-status-in 220ms ease-out;
     z-index: 3;
@@ -163,43 +162,43 @@ zenx-container {
       height: 17px;
     }
 
-    &.loading,
-    &.connecting,
-    &.reconnecting {
-      svg {
-        animation: zenx-chat-status-spin 800ms linear infinite;
-      }
+    &.loading svg,
+    &.connecting svg,
+    &.reconnecting svg {
+      animation: zenx-chat-status-spin 800ms linear infinite;
     }
 
     &.offline,
     &.error {
-      color: var(--ZenX-primary);
-    }
-  }
-
-  @keyframes zenx-chat-status-in {
-    from {
-      opacity: 0;
-      transform: translateX(calc(100% + 12px));
-    }
-
-    to {
-      opacity: 1;
-      transform: translateX(0);
-    }
-  }
-
-  @keyframes zenx-chat-status-spin {
-    to {
-      transform: rotate(360deg);
+      color: var(--zenx-accent);
     }
   }
 }
 
-:where(zenx-container) :where(button, a) {
-  transition:
-    background-color 140ms ease,
-    border-color 140ms ease,
-    color 140ms ease,
-    opacity 140ms ease;
+@keyframes zenx-chat-status-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(100% + 12px));
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes zenx-chat-status-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+:where(zenx-container) {
+  :where(button, a) {
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      color 140ms ease,
+      opacity 140ms ease;
+  }
 }

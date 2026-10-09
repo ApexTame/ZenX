@@ -19,23 +19,23 @@
         padding: 0 11px;
         border: 0;
         border-radius: 7px;
-        background: var(--ZenX-background-shade-1);
-        color: var(--ZenX-text-color-secondary);
+        background: var(--zenx-surface-muted);
+        color: var(--zenx-text-secondary);
         font-weight: 650;
         white-space: nowrap;
         cursor: pointer;
+      }
 
-        &:hover,
-        &:focus-visible {
-          background: var(--ZenX-background-highlight);
-          color: var(--ZenX-text-color-normal);
-          outline: 0;
-        }
+      button:hover,
+      button:focus-visible {
+        background: var(--zenx-background-highlight);
+        color: var(--zenx-text);
+        outline: 0;
+      }
 
-        &.active {
-          background: var(--ZenX-primary);
-          color: var(--ZenX-text-color-normal);
-        }
+      button.active {
+        background: var(--zenx-accent);
+        color: var(--zenx-text);
       }
     }
   }

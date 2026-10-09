@@ -24,7 +24,7 @@
       right: 0;
       left: 0;
       height: 5px;
-      background: var(--ZenX-text-color-disabled);
+      background: var(--zenx-text-disabled);
       border-radius: 15984px;
       content: '';
       transform: translateY(-50%);
@@ -36,7 +36,7 @@
       left: 0;
       width: var(--zenx-slider-progress);
       height: 5px;
-      background: var(--ZenX-primary);
+      background: var(--zenx-accent);
       border-radius: 15984px;
       transform: translateY(-50%);
       will-change: width;
@@ -48,10 +48,10 @@
       left: var(--zenx-slider-progress);
       width: 16px;
       height: 16px;
-      background: var(--ZenX-text-color-normal);
+      background: var(--zenx-text);
       border: 0;
       border-radius: 50%;
-      box-shadow: 0 1px 3px rgb(0 0 0 / 45%);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
       transform: translate(-50%, -50%);
       will-change: left;
       transition: background-color 140ms ease;
@@ -63,12 +63,12 @@
 
     &:focus-visible {
       outline: none;
+    }
 
-      .zenx-slider-thumb {
-        box-shadow:
-          0 0 0 2px var(--ZenX-background),
-          0 0 0 4px var(--ZenX-primary);
-      }
+    &:focus-visible .zenx-slider-thumb {
+      box-shadow:
+        0 0 0 2px var(--zenx-background),
+        0 0 0 4px var(--zenx-accent);
     }
 
     &:active .zenx-slider-thumb {
@@ -83,7 +83,7 @@
 
   output {
     width: 48px;
-    color: var(--ZenX-text-color-normal);
+    color: var(--zenx-text);
     font-size: 12px;
     font-weight: 650;
     font-variant-numeric: tabular-nums;

@@ -2,8 +2,8 @@
   .zenx-user-card-moderation {
     flex: none;
     padding: 5px 10px;
-    border-bottom: 1px solid var(--ZenX-border-subtle);
-    background: var(--ZenX-background);
+    border-bottom: 1px solid var(--zenx-border-subtle);
+    background: var(--zenx-background);
 
     > div {
       display: grid;
@@ -34,34 +34,34 @@
         min-width: 0;
         place-items: center;
         padding: 0;
-        border: 1px solid var(--ZenX-border);
+        border: 1px solid var(--zenx-border);
         border-radius: 0;
         background: transparent;
-        color: var(--ZenX-text-color-secondary);
+        color: var(--zenx-text-secondary);
         font-size: 10px;
         font-weight: 650;
         cursor: pointer;
+      }
 
-        & + button {
-          border-left: 0;
-        }
+      button + button {
+        border-left: 0;
+      }
 
-        &:hover:not(:disabled),
-        &:focus-visible {
-          background: var(--ZenX-background-highlight);
-          color: var(--ZenX-text-color-normal);
-          outline: 0;
-        }
+      button:hover:not(:disabled),
+      button:focus-visible {
+        background: var(--zenx-background-highlight);
+        color: var(--zenx-text);
+        outline: 0;
+      }
 
-        &:disabled {
-          cursor: not-allowed;
-          opacity: 0.35;
-        }
+      button:disabled {
+        cursor: not-allowed;
+        opacity: 0.35;
+      }
 
-        svg {
-          width: 12px;
-          height: 12px;
-        }
+      button svg {
+        width: 12px;
+        height: 12px;
       }
     }
 
@@ -75,13 +75,13 @@
       border: 1px solid transparent;
       border-radius: 0;
       background: transparent;
-      color: var(--ZenX-text-color-secondary);
+      color: var(--zenx-text-secondary);
       cursor: pointer;
 
       &:hover:not(:disabled),
       &:focus-visible {
         border-color: transparent;
-        background: var(--ZenX-background-highlight);
+        background: var(--zenx-background-highlight);
         outline: 0;
       }
 

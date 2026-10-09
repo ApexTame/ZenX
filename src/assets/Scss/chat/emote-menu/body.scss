@@ -3,12 +3,12 @@
     .zenx-emote-menu-body {
       min-height: 0;
       overflow-y: auto;
-      scrollbar-color: var(--ZenX-border) transparent;
+      scrollbar-color: var(--zenx-border) transparent;
       scrollbar-width: thin;
 
       .zenx-emote-menu-empty {
         padding: 52px 20px;
-        color: var(--ZenX-text-color-muted);
+        color: var(--zenx-text-muted);
         text-align: center;
       }
 

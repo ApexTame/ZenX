@@ -13,8 +13,8 @@ zenx-container {
       align-items: center;
       justify-content: center;
       padding: 0 4px;
-      color: var(--ZenX-text-color-contrast);
-      background: var(--ZenX-warning);
+      color: var(--zenx-text-contrast);
+      background: var(--zenx-warning);
       border-radius: 3px;
       font-size: 11px;
       line-height: 1;
@@ -25,7 +25,7 @@ zenx-container {
     .zenx-auto-mod-reasons {
       display: inline;
       margin-left: 4px;
-      color: var(--ZenX-text-color-normal);
+      color: var(--zenx-text);
       font-size: 12px;
       font-weight: 700;
       line-height: 1.25;

@@ -5,12 +5,12 @@
   z-index: 50;
   width: 160px;
   padding: 12px;
-  color: var(--ZenX-text-color-normal);
-  font-family: var(--ZenX-font-family);
-  background: rgb(10 10 10 / 92%);
-  border: 1px solid var(--ZenX-border);
-  border-radius: var(--ZenX-border-radius-large);
-  box-shadow: var(--ZenX-player-menu-shadow);
+  color: var(--zenx-text);
+  font-family: var(--zenx-font-family);
+  background: rgba(10, 10, 10, 0.92);
+  border: 1px solid var(--zenx-border);
+  border-radius: var(--zenx-radius-large);
+  box-shadow: var(--zenx-player-menu-shadow);
   opacity: 0;
   pointer-events: none;
   transform: translate(-50%, 6px);
@@ -21,16 +21,16 @@
   &.visible {
     opacity: 1;
     transform: translate(-50%, 0);
+  }
 
-    .zenx-volume-popup-fill {
-      will-change: transform;
-    }
+  &.visible .zenx-volume-popup-fill {
+    will-change: transform;
   }
 
   .zenx-volume-popup-value {
     display: block;
     margin-bottom: 8px;
-    color: var(--ZenX-text-color-normal);
+    color: var(--zenx-text);
     font-size: 13px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
@@ -41,7 +41,7 @@
   .zenx-volume-popup-track {
     height: 4px;
     overflow: hidden;
-    background: var(--ZenX-background-shade-3);
+    background: var(--zenx-surface-active);
     border-radius: 15984px;
   }
 
@@ -49,7 +49,7 @@
     display: block;
     width: 100%;
     height: 100%;
-    background: var(--ZenX-primary);
+    background: var(--zenx-accent);
     border-radius: inherit;
     transition: transform 80ms linear;
   }

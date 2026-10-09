@@ -8,24 +8,24 @@ zenx-container {
     gap: 10px;
     align-items: center;
     overflow: hidden;
-    color: var(--ZenX-text-color-normal);
+    color: var(--zenx-text);
     text-decoration: none;
-    background: var(--ZenX-background-shade-1);
-    border: 1px solid var(--ZenX-border-subtle);
-    border-radius: var(--ZenX-border-radius-medium);
-    box-shadow: 0 2px 8px rgb(0 0 0 / 24%);
+    background: var(--zenx-surface-muted);
+    border: 1px solid var(--zenx-border-subtle);
+    border-radius: var(--zenx-radius);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
     transition: background-color 140ms ease;
 
     &:hover,
     &:focus-visible {
-      color: var(--ZenX-text-color-normal);
-      background: var(--ZenX-background-highlight);
+      color: var(--zenx-text);
+      background: var(--zenx-background-highlight);
       outline: 0;
     }
 
     .zenx-chat-clip-thumbnail {
       width: 80px;
-      aspect-ratio: 16 / 9;
+      aspect-ratio: 16/9;
       flex: none;
       object-fit: cover;
       border-radius: 2px;
@@ -52,8 +52,8 @@ zenx-container {
     }
 
     .zenx-chat-clip-creator {
-      color: var(--ZenX-text-color-secondary);
-      font-size: calc(var(--ZenX-chat-font-size, var(--chatroom-font-size, 12px)) * 11 / 12);
+      color: var(--zenx-text-secondary);
+      font-size: calc(var(--zenx-chat-font-size, var(--chatroom-font-size, 12px)) * 11 / 12);
     }
   }
 }

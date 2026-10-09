@@ -5,10 +5,10 @@
   align-items: center;
   gap: 16px;
   padding: 4px 16px;
-  color: var(--ZenX-text-color-normal);
+  color: var(--zenx-text);
   background: transparent;
-  border-radius: var(--ZenX-border-radius-medium);
-  font-family: var(--ZenX-font-family);
+  border-radius: var(--zenx-radius);
+  font-family: var(--zenx-font-family);
   font-size: 16px;
   font-weight: 600;
   box-sizing: border-box;
@@ -16,7 +16,7 @@
   &:hover,
   &:focus-within,
   &:active {
-    background: var(--ZenX-background-highlight);
+    background: var(--zenx-background-highlight);
   }
 
   > svg {
@@ -36,7 +36,7 @@
     font: inherit;
 
     &::placeholder {
-      color: var(--ZenX-text-color-normal);
+      color: var(--zenx-text);
       opacity: 1;
     }
   }
@@ -48,14 +48,14 @@
     flex: none;
     place-items: center;
     padding: 0;
-    color: var(--ZenX-text-color-muted);
+    color: var(--zenx-text-muted);
     background: transparent;
     border: 0;
     cursor: pointer;
 
     &:hover,
     &:focus-visible {
-      color: var(--ZenX-text-color-normal);
+      color: var(--zenx-text);
     }
 
     svg {
@@ -68,7 +68,7 @@
 .zenx-sidebar-following-status {
   display: block;
   padding: 8px 16px;
-  color: var(--ZenX-text-color-secondary);
+  color: var(--zenx-text-secondary);
   font-size: 12px;
 }
 
@@ -84,8 +84,8 @@
     align-items: center;
     gap: 8px;
     padding: 0 6px;
-    color: var(--ZenX-text-color-normal);
-    border-radius: var(--ZenX-border-radius-medium);
+    color: var(--zenx-text);
+    border-radius: var(--zenx-radius);
     box-sizing: border-box;
     text-decoration: none;
     transition: background-color 120ms ease;
@@ -93,11 +93,11 @@
     &:hover,
     &:focus-visible,
     &:active {
-      background: var(--ZenX-background-highlight);
+      background: var(--zenx-background-highlight);
     }
 
     &.offline {
-      color: var(--ZenX-text-color-muted);
+      color: var(--zenx-text-muted);
     }
 
     .zenx-sidebar-following-avatar {
@@ -107,7 +107,7 @@
       flex: none;
       overflow: hidden;
       place-items: center;
-      background: var(--ZenX-background-shade-3);
+      background: var(--zenx-surface-active);
       border-radius: 50%;
       font-size: 12px;
       font-weight: 700;
@@ -133,26 +133,26 @@
         flex: 1;
         flex-direction: column;
         gap: 2px;
+      }
 
-        > span {
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
+      .zenx-sidebar-following-info > span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
 
-        > span:not(.zenx-sidebar-following-category) {
-          flex-shrink: 0;
-          font-size: 14px;
-          font-weight: 700;
-          line-height: 1.2;
-        }
+      .zenx-sidebar-following-info > span:not(.zenx-sidebar-following-category) {
+        flex-shrink: 0;
+        font-size: 14px;
+        font-weight: 700;
+        line-height: 1.2;
+      }
 
-        > .zenx-sidebar-following-category {
-          color: var(--ZenX-text-color-secondary);
-          font-size: 12px;
-          font-weight: 700;
-          line-height: 1.5;
-        }
+      .zenx-sidebar-following-info > .zenx-sidebar-following-category {
+        color: var(--zenx-text-secondary);
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 1.5;
       }
 
       .zenx-sidebar-following-viewers {
@@ -166,14 +166,14 @@
         font-size: 14px;
         font-weight: 600;
         line-height: 1.2;
+      }
 
-        > span:first-child {
-          width: 8px;
-          height: 8px;
-          flex: none;
-          background: var(--ZenX-kick);
-          border-radius: 50%;
-        }
+      .zenx-sidebar-following-viewers > span:first-child {
+        width: 8px;
+        height: 8px;
+        flex: none;
+        background: var(--zenx-kick-green);
+        border-radius: 50%;
       }
 
       .zenx-sidebar-following-offline {
@@ -181,11 +181,11 @@
         height: 16px;
         flex: none;
         align-self: flex-start;
+      }
 
-        svg {
-          width: 100%;
-          height: 100%;
-        }
+      .zenx-sidebar-following-offline svg {
+        width: 100%;
+        height: 100%;
       }
     }
   }

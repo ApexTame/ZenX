@@ -2,12 +2,11 @@
   min-width: 0;
   min-height: 0;
   flex: 1;
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: hidden auto;
   will-change: scroll-position;
   overscroll-behavior: contain;
   padding: 0 0 32px;
-  scrollbar-color: var(--ZenX-border) transparent;
+  scrollbar-color: var(--zenx-border) transparent;
   scrollbar-width: thin;
 
   .zenx-settings-group {
@@ -25,9 +24,9 @@
       align-items: center;
       margin: 0;
       padding: 0 12px;
-      color: var(--ZenX-text-color-normal);
-      background: var(--ZenX-background-elevated);
-      border-bottom: 1px solid var(--ZenX-border-subtle);
+      color: var(--zenx-text);
+      background: var(--zenx-background-elevated);
+      border-bottom: 1px solid var(--zenx-border-subtle);
       font-size: 13px;
       font-weight: 600;
       line-height: 1.35;
@@ -38,7 +37,7 @@
       display: grid;
       place-items: center;
       padding: 24px;
-      color: var(--ZenX-text-color-muted);
+      color: var(--zenx-text-muted);
       font-size: 13px;
       text-align: center;
     }
@@ -49,7 +48,7 @@
 
     .zenx-settings-search-summary {
       display: block;
-      color: var(--ZenX-text-color-muted);
+      color: var(--zenx-text-muted);
       font-size: 12px;
       line-height: 1.4;
     }
@@ -57,9 +56,9 @@
     .zenx-settings-search-card {
       margin-top: 12px;
       overflow: hidden;
-      background: var(--ZenX-background-elevated);
-      border: 1px solid var(--ZenX-border-subtle);
-      border-radius: var(--ZenX-border-radius-large);
+      background: var(--zenx-background-elevated);
+      border: 1px solid var(--zenx-border-subtle);
+      border-radius: var(--zenx-radius-large);
 
       .zenx-settings-search-result {
         width: 100%;
@@ -69,37 +68,37 @@
         flex-direction: column;
         gap: 3px;
         padding: 10px 12px;
-        color: var(--ZenX-text-color-normal);
+        color: var(--zenx-text);
         background: transparent;
         border: 0;
         text-align: left;
         cursor: pointer;
+      }
 
-        &:hover,
-        &:focus-visible {
-          background: var(--ZenX-settings-hover);
-        }
+      .zenx-settings-search-result:hover,
+      .zenx-settings-search-result:focus-visible {
+        background: var(--zenx-settings-hover);
+      }
 
-        &:focus-visible {
-          outline: 1px solid var(--ZenX-primary);
-          outline-offset: -1px;
-        }
+      .zenx-settings-search-result:focus-visible {
+        outline: 1px solid var(--zenx-accent);
+        outline-offset: -1px;
+      }
 
-        + .zenx-settings-search-result {
-          border-top: 1px solid var(--ZenX-border-subtle);
-        }
+      .zenx-settings-search-result + .zenx-settings-search-result {
+        border-top: 1px solid var(--zenx-border-subtle);
+      }
 
-        > span:not(.zenx-settings-search-path) {
-          font-size: 13px;
-          font-weight: 700;
-          line-height: 1.35;
-        }
+      .zenx-settings-search-result > span:not(.zenx-settings-search-path) {
+        font-size: 13px;
+        font-weight: 700;
+        line-height: 1.35;
+      }
 
-        > .zenx-settings-search-path {
-          color: var(--ZenX-text-color-muted);
-          font-size: 12px;
-          line-height: 1.4;
-        }
+      .zenx-settings-search-result > .zenx-settings-search-path {
+        color: var(--zenx-text-muted);
+        font-size: 12px;
+        line-height: 1.4;
       }
 
       .zenx-settings-search-empty {
@@ -107,7 +106,7 @@
         display: grid;
         place-items: center;
         padding: 20px;
-        color: var(--ZenX-text-color-muted);
+        color: var(--zenx-text-muted);
         font-size: 13px;
       }
     }

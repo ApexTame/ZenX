@@ -17,7 +17,7 @@
       border: 0;
       border-radius: 0;
       background: transparent;
-      color: var(--ZenX-text-color-secondary);
+      color: var(--zenx-text-secondary);
       cursor: pointer;
       opacity: 0.65;
       transition:
@@ -27,34 +27,32 @@
 
       &:hover:not(:disabled),
       &:focus-visible {
-        background: var(--ZenX-background-highlight);
-        color: var(--ZenX-text-color-normal);
+        background: var(--zenx-background-highlight);
+        color: var(--zenx-text);
         opacity: 1;
         outline: 0;
       }
 
       &.role:not(.active) {
         opacity: 0.45;
+      }
 
-        &:hover:not(:disabled),
-        &:focus-visible {
-          opacity: 1;
-        }
+      &.role:not(.active):hover:not(:disabled),
+      &.role:not(.active):focus-visible {
+        opacity: 1;
       }
 
       &.close {
-        color: var(--ZenX-text-color-normal);
+        color: var(--zenx-text);
       }
 
       &.active {
         opacity: 1;
       }
 
-      &.close {
-        svg {
-          width: 18px;
-          height: 18px;
-        }
+      &.close svg {
+        width: 18px;
+        height: 18px;
       }
 
       &:disabled {
@@ -69,11 +67,9 @@
     }
   }
 
-  &:hover,
-  &:focus-within {
-    .zenx-user-card-button {
-      opacity: 1;
-    }
+  &:hover .zenx-user-card-button,
+  &:focus-within .zenx-user-card-button {
+    opacity: 1;
   }
 
   .zenx-user-card-role-error {
@@ -83,9 +79,9 @@
     right: 8px;
     max-width: 220px;
     padding: 5px 7px;
-    border: 1px solid var(--ZenX-border);
-    border-radius: var(--ZenX-border-radius-medium);
-    background: var(--ZenX-background-shade-2);
+    border: 1px solid var(--zenx-border);
+    border-radius: var(--zenx-radius);
+    background: var(--zenx-surface-raised);
     color: #ff6b76;
     font-size: 11px;
   }

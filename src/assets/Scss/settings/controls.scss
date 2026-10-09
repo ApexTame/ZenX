@@ -9,9 +9,9 @@
       align-items: center;
       margin: 0;
       padding: 0 12px;
-      color: var(--ZenX-text-color-normal);
-      background: var(--ZenX-background-elevated);
-      border-bottom: 1px solid var(--ZenX-border-subtle);
+      color: var(--zenx-text);
+      background: var(--zenx-background-elevated);
+      border-bottom: 1px solid var(--zenx-border-subtle);
       font-size: 13px;
       font-weight: 600;
       line-height: 1.35;
@@ -33,11 +33,11 @@
 
     &:hover,
     &:focus-within {
-      background: var(--ZenX-settings-hover);
+      background: var(--zenx-settings-hover);
     }
 
     + .zenx-settings-option {
-      border-top: 1px solid var(--ZenX-border-subtle);
+      border-top: 1px solid var(--zenx-border-subtle);
     }
   }
 
@@ -53,7 +53,7 @@
       gap: 5px;
 
       .zenx-settings-option-name {
-        color: var(--ZenX-text-color-normal);
+        color: var(--zenx-text);
         font-size: 13px;
         font-weight: 700;
         line-height: 1.35;
@@ -61,7 +61,7 @@
     }
 
     > span {
-      color: var(--ZenX-text-color-muted);
+      color: var(--zenx-text-muted);
       font-size: 12px;
       line-height: 1.4;
     }
@@ -76,16 +76,16 @@
   place-items: center;
   margin-left: -2px;
   padding: 0;
-  color: var(--ZenX-primary);
+  color: var(--zenx-accent);
   background: transparent;
   border: 0;
-  border-radius: var(--ZenX-border-radius);
+  border-radius: var(--zenx-radius);
   cursor: pointer;
   transition: background-color 120ms ease;
 
   &:hover,
   &:focus-visible {
-    background: var(--ZenX-settings-hover);
+    background: var(--zenx-settings-hover);
   }
 
   &:disabled {

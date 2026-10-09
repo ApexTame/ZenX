@@ -2,32 +2,32 @@
   position: fixed;
   inset: 0;
   z-index: 99999;
-  background: rgb(0 0 0 / 84%);
+  background: rgba(0, 0, 0, 0.84);
   backdrop-filter: blur(5px);
   pointer-events: auto;
   animation: zenx-settings-layer-in 160ms ease-out;
 
   &.closing {
     animation: zenx-settings-layer-out 160ms ease-in forwards;
+  }
 
-    .zenx-settings-menu {
-      animation: zenx-settings-menu-out 160ms ease-in forwards;
-    }
+  &.closing .zenx-settings-menu {
+    animation: zenx-settings-menu-out 160ms ease-in forwards;
   }
 
   .zenx-settings-menu {
     position: fixed;
-    width: min(960px, calc(100vw - 48px));
-    height: min(660px, calc(100vh - 48px));
+    width: min(960px, 100vw - 48px);
+    height: min(660px, 100vh - 48px);
     min-height: 400px;
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    color: var(--ZenX-text-color-normal);
-    background: var(--ZenX-background);
-    border: 1px solid var(--ZenX-border);
+    color: var(--zenx-text);
+    background: var(--zenx-background);
+    border: 1px solid var(--zenx-border);
     border-radius: 0;
-    box-shadow: var(--ZenX-shadow-elevated);
+    box-shadow: var(--zenx-shadow-elevated);
     user-select: none;
     animation: zenx-settings-menu-in 160ms ease-out;
   }

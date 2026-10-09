@@ -4,8 +4,8 @@
   height: 22px;
   justify-self: end;
   padding: 0;
-  background: var(--ZenX-input-background);
-  border: 1px solid var(--ZenX-input-border);
+  background: var(--zenx-input-background);
+  border: 1px solid var(--zenx-input-border);
   border-radius: 22px;
   cursor: pointer;
   transition:
@@ -13,8 +13,8 @@
     border-color 140ms ease;
 
   &:hover:not(:disabled) {
-    background: var(--ZenX-settings-hover);
-    border-color: var(--ZenX-border);
+    background: var(--zenx-settings-hover);
+    border-color: var(--zenx-border);
   }
 
   span {
@@ -23,23 +23,23 @@
     left: 2px;
     width: 16px;
     height: 16px;
-    background: var(--ZenX-text-color-normal);
+    background: var(--zenx-text);
     border-radius: 50%;
     transition: transform 0.2s ease;
   }
 
   &.active {
-    background: var(--ZenX-primary);
-    border-color: var(--ZenX-primary);
+    background: var(--zenx-accent);
+    border-color: var(--zenx-accent);
+  }
 
-    &:hover:not(:disabled) {
-      background: var(--ZenX-primary);
-      border-color: var(--ZenX-primary);
-    }
+  &.active:hover:not(:disabled) {
+    background: var(--zenx-accent);
+    border-color: var(--zenx-accent);
+  }
 
-    span {
-      transform: translateX(20px);
-    }
+  &.active span {
+    transform: translateX(20px);
   }
 
   &:disabled {

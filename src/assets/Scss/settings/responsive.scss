@@ -6,16 +6,18 @@
       min-height: 0;
     }
 
-    .zenx-settings-body,
-    .zenx-settings-body.sidebar-collapsed {
-      grid-template-columns: 1fr;
-      grid-template-rows: auto minmax(0, 1fr);
+    .zenx-settings-body {
+      &,
+      &.sidebar-collapsed {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto minmax(0, 1fr);
+      }
     }
 
     .zenx-settings-sidebar {
       padding: 8px 10px;
       border-right: 0;
-      border-bottom: 1px solid var(--ZenX-border-subtle);
+      border-bottom: 1px solid var(--zenx-border-subtle);
 
       .zenx-settings-sidebar-toggle {
         display: none;
@@ -49,10 +51,10 @@
 
       &.collapsed {
         padding: 8px 10px;
+      }
 
-        .zenx-settings-category-label {
-          display: flex;
-        }
+      &.collapsed .zenx-settings-category-label {
+        display: flex;
       }
     }
 
@@ -90,7 +92,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .zenx-settings-layer .zenx-settings-menu {
-    animation: none;
+  .zenx-settings-layer {
+    .zenx-settings-menu {
+      animation: none;
+    }
   }
 }

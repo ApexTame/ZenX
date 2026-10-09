@@ -21,10 +21,9 @@ zenx-container {
   }
 
   .zenx-kicks-container {
-    --zenx-kicks-accent: var(--ZenX-kick);
+    --zenx-kicks-accent: var(--zenx-kick-green);
     --zenx-kicks-background: color-mix(in srgb, var(--zenx-kicks-accent) 35%, #0b0b0c);
-    --zenx-kicks-username: var(--ZenX-text-color-normal);
-
+    --zenx-kicks-username: var(--zenx-text);
     position: relative;
     display: flex;
     width: 100%;
@@ -38,8 +37,8 @@ zenx-container {
     border-radius: 6px;
     background:
       linear-gradient(110deg, var(--zenx-kicks-background), rgba(20, 17, 13, 0.92) 48%, rgba(7, 8, 9, 0.98)),
-      var(--ZenX-background-shade-1);
-    color: var(--ZenX-text-color-normal);
+      var(--zenx-surface-muted);
+    color: var(--zenx-text);
     animation: zenx-kicks-event-enter 320ms cubic-bezier(0.22, 0.8, 0.28, 1) both;
 
     &::before {
@@ -88,8 +87,10 @@ zenx-container {
       flex-direction: column;
     }
 
-    .kicks-art + .kicks-part {
-      max-width: 72%;
+    .kicks-art {
+      + .kicks-part {
+        max-width: 72%;
+      }
     }
 
     .kicks-message-text {
@@ -120,7 +121,7 @@ zenx-container {
     }
 
     .kicks-message {
-      color: var(--ZenX-text-color-normal);
+      color: var(--zenx-text);
       font-size: 12px;
       line-height: 1.35;
     }
@@ -143,7 +144,7 @@ zenx-container {
       .kicks-message-icon {
         display: inline-flex;
         align-items: center;
-        color: var(--ZenX-text-color-normal);
+        color: var(--zenx-text);
         fill: var(--zenx-kicks-accent);
       }
 
@@ -152,18 +153,28 @@ zenx-container {
         flex: none;
       }
     }
+  }
+}
 
-    @media (max-width: 280px) {
-      .kicks-art + .kicks-part {
-        max-width: 100%;
-      }
-
+@media (max-width: 280px) {
+  zenx-container {
+    .zenx-kicks-container {
       .kicks-art {
-        opacity: 0.32;
+        + .kicks-part {
+          max-width: 100%;
+        }
+
+        & {
+          opacity: 0.32;
+        }
       }
     }
+  }
+}
 
-    @media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce) {
+  zenx-container {
+    .zenx-kicks-container {
       &,
       &::before,
       .kicks-art img,

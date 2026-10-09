@@ -1,17 +1,17 @@
-.zenx-tooltip.kick {
-  --zenx-tooltip-surface: var(--ZenX-text-color-normal);
-  --zenx-tooltip-border: var(--zenx-tooltip-surface);
+.zenx-tooltip {
+  &.kick {
+    --zenx-tooltip-surface: var(--zenx-text);
+    --zenx-tooltip-border: var(--zenx-tooltip-surface);
+  }
 
-  .zenx-tooltip-content {
+  &.kick .zenx-tooltip-content {
     padding: 5px 7px;
     color: #080808;
     background: var(--zenx-tooltip-surface);
     border-radius: 6px;
-    font: 500 14px/20px var(--ZenX-font-family);
+    font: 500 14px/20px var(--zenx-font-family);
   }
-}
 
-.zenx-tooltip {
   &.top .zenx-tooltip-content::after {
     top: 100%;
     border-top: 5px solid var(--zenx-tooltip-surface);

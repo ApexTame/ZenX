@@ -7,14 +7,14 @@
       gap: 8px;
       margin: 9px 10px 7px;
       padding: 0 10px;
-      border: 1px solid var(--ZenX-border);
+      border: 1px solid var(--zenx-border);
       border-radius: 8px;
-      background: var(--ZenX-background-shade-0);
-      color: var(--ZenX-text-color-muted);
+      background: var(--zenx-surface-inset);
+      color: var(--zenx-text-muted);
 
       &:focus-within {
-        border-color: var(--ZenX-primary);
-        box-shadow: 0 0 0 1px color-mix(in srgb, var(--ZenX-primary) 8%, transparent);
+        border-color: var(--zenx-accent);
+        box-shadow: 0 0 0 1px color-mix(in srgb, var(--zenx-accent) 8%, transparent);
       }
 
       > svg {
@@ -27,16 +27,16 @@
         flex: 1;
         border: 0;
         background: transparent;
-        color: var(--ZenX-text-color-normal);
+        color: var(--zenx-text);
         outline: 0;
       }
 
       kbd {
         padding: 2px 5px;
-        border: 1px solid var(--ZenX-border);
+        border: 1px solid var(--zenx-border);
         border-radius: 4px;
-        background: var(--ZenX-background-shade-2);
-        color: var(--ZenX-text-color-muted);
+        background: var(--zenx-surface-raised);
+        color: var(--zenx-text-muted);
         font-size: 10px;
       }
     }

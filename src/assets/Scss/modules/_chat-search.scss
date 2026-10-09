@@ -26,39 +26,41 @@
     width: 16px;
     height: 16px;
   }
+
   &:hover {
-    background: var(--edge-color-state-hovered, rgb(255 255 255 / 5%));
+    background: var(--edge-color-state-hovered, rgba(255, 255, 255, 0.05));
   }
+
   &:active {
     scale: 0.95;
-    background: var(--edge-color-state-pressed, rgb(255 255 255 / 10%));
+    background: var(--edge-color-state-pressed, rgba(255, 255, 255, 0.1));
   }
+
   &:focus-visible {
     outline-color: var(--edge-focusRing-outline-color-default, #fff);
   }
 }
 
 .zenx-chat-search-window {
-  --zenx-chat-search-surface-background: var(--ZenX-background-elevated);
-
+  --zenx-chat-search-surface-background: var(--zenx-background-elevated);
   position: fixed;
   z-index: 99998;
   display: flex;
   flex-direction: column;
   width: 780px;
   height: 560px;
-  min-width: min(420px, calc(100vw - 16px));
-  min-height: min(320px, calc(100vh - 16px));
+  min-width: min(420px, 100vw - 16px);
+  min-height: min(320px, 100vh - 16px);
   max-width: calc(100vw - 16px);
   max-height: calc(100vh - 16px);
   overflow: hidden;
   resize: both;
-  border: 1px solid var(--ZenX-border);
+  border: 1px solid var(--zenx-border);
   border-radius: 6px;
-  background: var(--ZenX-background);
-  box-shadow: 0 16px 48px rgb(0 0 0 / 45%);
-  color: var(--ZenX-text-color-normal);
-  font: 13px/1.5 var(--ZenX-font-family);
+  background: var(--zenx-background);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
+  color: var(--zenx-text);
+  font: 13px/1.5 var(--zenx-font-family);
   animation: zenx-chat-search-window-in 160ms ease-out;
 
   &.closing {
@@ -68,40 +70,47 @@
 
   &.transparent {
     --zenx-chat-search-surface-background: transparent;
-
-    background: rgb(10 10 10 / 88%);
+    background: rgba(10, 10, 10, 0.88);
   }
+
   button {
     border-radius: 4px;
     cursor: pointer;
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+
+    &:hover:not(:disabled) {
+      background: var(--zenx-background-highlight);
+    }
+
+    &:focus-visible {
+      outline: 1px solid var(--zenx-accent);
+      outline-offset: 2px;
+    }
   }
-  button:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
-  button:hover:not(:disabled) {
-    background: var(--ZenX-background-highlight);
-  }
-  button:focus-visible {
-    outline: 1px solid var(--ZenX-primary);
-    outline-offset: 2px;
-  }
+
   input {
     min-width: 0;
     padding: 6px 8px;
-    border: 1px solid var(--ZenX-border-subtle);
+    border: 1px solid var(--zenx-border-subtle);
     border-radius: 4px;
     background: var(--zenx-chat-search-surface-background);
-    color: var(--ZenX-text-color-normal);
+    color: var(--zenx-text);
     font: inherit;
+
+    &::placeholder {
+      color: var(--zenx-text-muted);
+    }
+
+    &:focus {
+      outline: 0;
+      border-color: var(--zenx-accent);
+    }
   }
-  input::placeholder {
-    color: var(--ZenX-text-color-muted);
-  }
-  input:focus {
-    outline: 0;
-    border-color: var(--ZenX-primary);
-  }
+
   svg {
     width: 15px;
     height: 15px;
@@ -113,6 +122,7 @@
   from {
     opacity: 0;
   }
+
   to {
     opacity: 1;
   }
@@ -122,6 +132,7 @@
   from {
     opacity: 1;
   }
+
   to {
     opacity: 0;
   }
@@ -134,7 +145,7 @@
   gap: 9px;
   min-height: 46px;
   padding: 0 12px;
-  border-bottom: 1px solid var(--ZenX-border-subtle);
+  border-bottom: 1px solid var(--zenx-border-subtle);
   cursor: move;
   user-select: none;
 
@@ -142,6 +153,7 @@
     width: 20px;
     height: 20px;
   }
+
   > button {
     display: grid;
     place-items: center;
@@ -154,18 +166,21 @@
 .zenx-chat-search-title {
   flex: 1;
 }
+
 .zenx-chat-search-channel {
   flex: 1;
   overflow: hidden;
-  color: var(--ZenX-text-color-muted);
+  color: var(--zenx-text-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 .zenx-chat-search-layout {
   display: flex;
   flex: 1;
   min-height: 0;
 }
+
 .zenx-chat-search-sidebar {
   display: flex;
   flex-direction: column;
@@ -173,7 +188,7 @@
   gap: 6px;
   width: 52px;
   padding: 10px 6px;
-  border-right: 1px solid var(--ZenX-border-subtle);
+  border-right: 1px solid var(--zenx-border-subtle);
 
   button {
     display: grid;
@@ -183,11 +198,16 @@
     font-size: 10px;
   }
 }
-.zenx-chat-search-window .zenx-chat-search-sidebar button {
-  &:hover:not(:disabled),
-  &.active {
-    background: var(--edge-color-state-hovered, rgb(255 255 255 / 5%));
-    color: #fff;
+
+.zenx-chat-search-window {
+  .zenx-chat-search-sidebar {
+    button {
+      &:hover:not(:disabled),
+      &.active {
+        background: var(--edge-color-state-hovered, rgba(255, 255, 255, 0.05));
+        color: #fff;
+      }
+    }
   }
 }
 
@@ -198,6 +218,7 @@
   min-width: 0;
   min-height: 0;
 }
+
 .zenx-chat-search-controls {
   display: flex;
   flex-direction: column;
@@ -223,13 +244,13 @@
   flex-shrink: 0;
   gap: 6px;
   padding: 6px 10px;
-  border: 1px solid var(--ZenX-border-subtle);
+  border: 1px solid var(--zenx-border-subtle);
   background: var(--zenx-chat-search-surface-background);
 }
 
 .zenx-chat-search-user-history-status {
   padding: 4px 0;
-  color: var(--ZenX-text-color-muted);
+  color: var(--zenx-text-muted);
   font-size: 11px;
   text-align: center;
 }
@@ -244,12 +265,12 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
-  }
 
-  .zenx-user-card-details > span {
-    display: flex;
-    align-items: center;
-    gap: 6px;
+    > span {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
   }
 }
 
@@ -302,7 +323,7 @@
   flex-direction: column;
   gap: 8px;
   padding-top: 12px;
-  border-top: 1px solid var(--ZenX-border-subtle);
+  border-top: 1px solid var(--zenx-border-subtle);
 }
 
 .zenx-chat-search-user-heading {
@@ -314,17 +335,18 @@
   align-items: center;
   gap: 8px;
   padding: 0 10px;
-  border: 1px solid var(--ZenX-border);
+  border: 1px solid var(--zenx-border);
   border-radius: 4px;
   background: var(--zenx-chat-search-surface-background);
 
   &:focus-within {
-    border-color: var(--ZenX-primary);
+    border-color: var(--zenx-accent);
   }
 
   > svg {
-    color: var(--ZenX-text-color-muted);
+    color: var(--zenx-text-muted);
   }
+
   input {
     flex: 1;
     padding: 9px 0;
@@ -335,12 +357,13 @@
       outline: 0;
     }
   }
+
   button {
     display: grid;
     place-items: center;
     width: 24px;
     height: 24px;
-    color: var(--ZenX-text-color-muted);
+    color: var(--zenx-text-muted);
   }
 }
 
@@ -349,36 +372,40 @@
   display: flex;
   align-items: center;
   gap: 8px;
+}
 
-  input {
-    flex: 1;
-    width: 0;
+.zenx-chat-search-filters input,
+.zenx-chat-search-vod input {
+  flex: 1;
+  width: 0;
+}
+
+.zenx-chat-search-filters {
+  .zenx-select-box {
+    width: 140px;
+    flex-shrink: 0;
+  }
+
+  .zenx-select-box-trigger {
+    min-height: 32px;
+    padding: 6px 8px;
+    border-color: var(--zenx-border-subtle);
+    border-radius: 4px;
+    background: var(--zenx-chat-search-surface-background);
+    font: inherit;
   }
 }
 
-.zenx-chat-search-filters .zenx-select-box {
-  width: 140px;
-  flex-shrink: 0;
-}
-
-.zenx-chat-search-filters .zenx-select-box-trigger {
-  min-height: 32px;
-  padding: 6px 8px;
-  border-color: var(--ZenX-border-subtle);
-  border-radius: 4px;
-  background: var(--zenx-chat-search-surface-background);
-  font: inherit;
-
-  &:focus,
-  .zenx-select-box.open & {
-    outline: 0;
-    border-color: var(--ZenX-primary);
-  }
+.zenx-chat-search-filters .zenx-select-box-trigger:focus,
+.zenx-select-box.open .zenx-chat-search-filters .zenx-select-box-trigger {
+  outline: 0;
+  border-color: var(--zenx-accent);
 }
 
 .zenx-chat-search-vod {
-  color: var(--ZenX-text-color-muted);
+  color: var(--zenx-text-muted);
 }
+
 .zenx-chat-search-scroll {
   flex: 1;
   min-height: 0;
@@ -386,6 +413,7 @@
   overscroll-behavior: contain;
   overflow-anchor: none;
 }
+
 .zenx-chat-search-loading {
   display: flex;
   flex: 1;
@@ -395,50 +423,57 @@
   width: min(320px, 100%);
   margin: auto;
   padding: 24px;
-  color: var(--ZenX-text-color-muted);
+  color: var(--zenx-text-muted);
 }
+
 .zenx-chat-search-loading-title {
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  color: var(--ZenX-text-color-normal);
+  color: var(--zenx-text);
   font-variant-numeric: tabular-nums;
 }
+
 .zenx-chat-search-progress {
   height: 4px;
   overflow: hidden;
   border-radius: 2px;
-  background: var(--ZenX-background-highlight);
+  background: var(--zenx-background-highlight);
 
   > div {
     height: 100%;
     transform-origin: left;
-    background: var(--ZenX-primary);
+    background: var(--zenx-accent);
   }
 }
+
 .zenx-chat-search-message {
   display: flex;
   align-items: baseline;
   gap: 8px;
   padding: 7px 14px;
-  border-bottom: 1px solid var(--ZenX-border-subtle);
+  border-bottom: 1px solid var(--zenx-border-subtle);
   cursor: pointer;
 
   &:hover {
     background: var(--zenx-chat-search-surface-background);
   }
+
   &.selected {
-    background: var(--ZenX-background-highlight);
+    background: var(--zenx-background-highlight);
   }
+
   &.context {
     padding-top: 5px;
     padding-bottom: 5px;
     border-bottom: 0;
     cursor: default;
   }
+
   .zenx-chat-user {
     display: inline;
   }
+
   .zenx-chat-emote {
     max-height: 28px;
     vertical-align: middle;
@@ -447,39 +482,44 @@
 
 .zenx-chat-search-time {
   flex-shrink: 0;
-  color: var(--ZenX-text-color-muted);
+  color: var(--zenx-text-muted);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
+
 .zenx-chat-search-message-content {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
 .zenx-chat-search-reply {
   margin-bottom: 2px;
-  color: var(--ZenX-text-color-muted);
+  color: var(--zenx-text-muted);
   font-size: 11px;
 }
+
 .zenx-chat-search-copy-notice {
   position: fixed;
   z-index: 100000;
   padding: 6px 12px;
-  border: 1px solid var(--ZenX-border);
+  border: 1px solid var(--zenx-border);
   border-radius: 4px;
-  background: var(--ZenX-background-elevated);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 30%);
+  background: var(--zenx-background-elevated);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
   pointer-events: none;
-  color: var(--ZenX-text-color-normal);
-  font: 13px/1.5 var(--ZenX-font-family);
+  color: var(--zenx-text);
+  font: 13px/1.5 var(--zenx-font-family);
 }
+
 .zenx-chat-search-context {
   margin: 8px 12px;
   padding-bottom: 6px;
-  border: 1px solid var(--ZenX-border);
+  border: 1px solid var(--zenx-border);
   border-radius: 4px;
   background: var(--zenx-chat-search-surface-background);
 }
+
 .zenx-chat-search-context-reveal {
   display: grid;
   grid-template-rows: 1fr;
@@ -496,26 +536,31 @@
     overflow: hidden;
   }
 }
+
 @keyframes zenx-search-context-open {
   from {
     grid-template-rows: 0fr;
     opacity: 0;
   }
+
   to {
     grid-template-rows: 1fr;
     opacity: 1;
   }
 }
+
 @keyframes zenx-search-context-close {
   from {
     grid-template-rows: 1fr;
     opacity: 1;
   }
+
   to {
     grid-template-rows: 0fr;
     opacity: 0;
   }
 }
+
 @media (prefers-reduced-motion: reduce) {
   .zenx-chat-search-window {
     animation: none;
@@ -525,81 +570,100 @@
       animation: none;
     }
   }
+
   .zenx-chat-search-button {
     transition: none;
   }
-  .zenx-chat-search-context-reveal,
-  .zenx-chat-search-context-reveal[inert] {
-    animation: none;
+
+  .zenx-chat-search-context-reveal {
+    &,
+    &[inert] {
+      animation: none;
+    }
   }
 }
+
 .zenx-chat-search-context-title {
   display: flex;
   justify-content: space-between;
   padding: 6px 10px;
-  color: var(--ZenX-text-color-secondary);
+  color: var(--zenx-text-secondary);
   font-size: 11px;
+
+  button {
+    color: var(--zenx-text-muted);
+  }
 }
-.zenx-chat-search-context-title button {
-  color: var(--ZenX-text-color-muted);
-}
+
 .zenx-chat-search-muted {
-  color: var(--ZenX-text-color-muted);
+  color: var(--zenx-text-muted);
 }
+
 .zenx-chat-search-error {
   padding: 4px 14px;
-  color: var(--ZenX-primary);
+  color: var(--zenx-accent);
   font-size: 12px;
 }
+
 .zenx-chat-search-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
   padding: 42px 14px;
-  color: var(--ZenX-text-color-secondary);
+  color: var(--zenx-text-secondary);
   text-align: center;
+
+  > svg {
+    width: 24px;
+    height: 24px;
+    margin-bottom: 4px;
+    color: var(--zenx-text-muted);
+  }
+
+  > span:last-child {
+    color: var(--zenx-text-muted);
+    font-size: 12px;
+  }
 }
-.zenx-chat-search-empty > svg {
-  width: 24px;
-  height: 24px;
-  margin-bottom: 4px;
-  color: var(--ZenX-text-color-muted);
-}
-.zenx-chat-search-empty > span:last-child {
-  color: var(--ZenX-text-color-muted);
-  font-size: 12px;
-}
+
 .zenx-chat-search-stats {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 20px;
   padding: 10px 14px;
 }
+
 .zenx-chat-search-stats-title {
   display: flex;
   flex-direction: column;
   gap: 2px;
   margin-bottom: 10px;
   font-weight: 600;
+
+  span {
+    color: var(--zenx-text-muted);
+    font-size: 10px;
+    font-weight: 400;
+  }
 }
-.zenx-chat-search-stats-title span {
-  color: var(--ZenX-text-color-muted);
-  font-size: 10px;
-  font-weight: 400;
+
+.zenx-chat-search-stats {
+  button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 5px 6px;
+    text-align: left;
+
+    > span:last-child {
+      margin-left: auto;
+      color: var(--zenx-text-secondary);
+    }
+  }
 }
-.zenx-chat-search-stats button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 5px 6px;
-  text-align: left;
-}
-.zenx-chat-search-stats button > span:last-child {
-  margin-left: auto;
-  color: var(--ZenX-text-color-secondary);
-}
+
 .zenx-chat-search-footer {
   display: flex;
   align-items: center;
@@ -607,39 +671,46 @@
   flex-shrink: 0;
   gap: 8px;
   padding: 8px 14px;
-  border-top: 1px solid var(--ZenX-border-subtle);
-  color: var(--ZenX-text-color-muted);
+  border-top: 1px solid var(--zenx-border-subtle);
+  color: var(--zenx-text-muted);
   font-size: 10px;
-}
-.zenx-chat-search-footer button {
-  padding: 3px 6px;
-  color: var(--ZenX-text-color-secondary);
+
+  button {
+    padding: 3px 6px;
+    color: var(--zenx-text-secondary);
+  }
 }
 
 @media (width <= 600px) {
   .zenx-chat-search-channel {
     font-size: 11px;
   }
+
   .zenx-chat-search-sidebar {
     width: 42px;
     padding-right: 3px;
     padding-left: 3px;
   }
+
   .zenx-chat-search-controls {
     padding-right: 10px;
     padding-left: 10px;
   }
+
   .zenx-chat-search-message {
     gap: 5px;
     padding-right: 10px;
     padding-left: 10px;
   }
+
   .zenx-chat-search-filters {
     flex-wrap: wrap;
+
+    input {
+      flex-basis: 35%;
+    }
   }
-  .zenx-chat-search-filters input {
-    flex-basis: 35%;
-  }
+
   .zenx-chat-search-footer {
     flex-wrap: wrap;
   }

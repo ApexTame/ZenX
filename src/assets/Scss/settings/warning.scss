@@ -20,28 +20,28 @@
 }
 
 .zenx-settings-warning {
-  width: min(336px, calc(100vw - 32px));
+  width: min(336px, 100vw - 32px);
   margin: auto;
   padding: 16px;
-  color: var(--ZenX-text-color-normal);
-  background: var(--ZenX-background);
-  border: 1px solid var(--ZenX-border);
-  border-radius: var(--ZenX-border-radius-medium);
-  box-shadow: var(--ZenX-shadow-elevated);
-  font-family: var(--ZenX-font-family);
+  color: var(--zenx-text);
+  background: var(--zenx-background);
+  border: 1px solid var(--zenx-border);
+  border-radius: var(--zenx-radius);
+  box-shadow: var(--zenx-shadow-elevated);
+  font-family: var(--zenx-font-family);
   outline: 0;
   pointer-events: auto;
   animation: zenx-settings-warning-in 120ms ease-out;
 
   &::backdrop {
-    background: rgb(0 0 0 / 72%);
+    background: rgba(0, 0, 0, 0.72);
   }
 
   .zenx-settings-warning-heading {
     display: flex;
     align-items: center;
     gap: 7px;
-    color: var(--ZenX-warning);
+    color: var(--zenx-warning);
 
     svg {
       width: 15px;
@@ -64,12 +64,12 @@
 
     p {
       margin: 0;
-      color: var(--ZenX-text-color-secondary);
+      color: var(--zenx-text-secondary);
       font-size: 12px;
       line-height: 1.5;
 
       &.note {
-        color: var(--ZenX-text-color-muted);
+        color: var(--zenx-text-muted);
       }
     }
   }
@@ -84,10 +84,10 @@
       min-width: 0;
       min-height: 36px;
       padding: 0 12px;
-      color: var(--ZenX-text-color-normal);
-      background: var(--ZenX-input-background);
-      border: 1px solid var(--ZenX-input-border);
-      border-radius: var(--ZenX-border-radius-medium);
+      color: var(--zenx-text);
+      background: var(--zenx-input-background);
+      border: 1px solid var(--zenx-input-border);
+      border-radius: var(--zenx-radius);
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
@@ -97,14 +97,14 @@
         border-color 120ms ease;
 
       &:hover {
-        background: var(--ZenX-settings-hover);
-        border-color: var(--ZenX-border);
+        background: var(--zenx-settings-hover);
+        border-color: var(--zenx-border);
       }
 
       &:focus-visible {
-        background: var(--ZenX-settings-hover);
-        border-color: var(--ZenX-primary);
-        outline: 1px solid var(--ZenX-primary);
+        background: var(--zenx-settings-hover);
+        border-color: var(--zenx-accent);
+        outline: 1px solid var(--zenx-accent);
         outline-offset: 1px;
       }
     }
