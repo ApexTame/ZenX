@@ -5,43 +5,67 @@ import { readAdaptiveSpeedSample } from '~/modules/adaptive-speed/adaptiveSpeedP
 import type { AdaptiveSpeedPlayer } from '~/modules/adaptive-speed/adaptiveSpeedPlayer';
 import { isRefreshingStream } from '~/modules/refresh-stream/refreshStreamState';
 
-const sampleInterval = 250;
-const backgroundSampleInterval = 1_000;
-const rateTolerance = 0.002;
+const policy = {
+  sampleInterval: 250,
+  backgroundSampleInterval: 1_000,
+  rateTolerance: 0.002,
+  adaptiveRateStep: 0.01,
+};
+
+interface SessionState {
+  previousRate: number;
+  previousPitch: boolean;
+  ownedRate: number | null;
+  mode: AdaptiveSpeedMode;
+  strength: number;
+  timer: number;
+  lastSampleAt: number | null;
+  rampedRate: number;
+  released: boolean;
+  hasPlayed: boolean;
+  previousPosition: number;
+}
 
 export function createAdaptiveSpeedSession(video: HTMLVideoElement, player: AdaptiveSpeedPlayer, pageWindow: Window) {
   const pageDocument = video.ownerDocument;
   const engine = createAdaptiveSpeedEngine();
   const listeners = new AbortController();
-  let previousRate = video.playbackRate;
+  const state: SessionState = {
+    previousRate: video.playbackRate,
+    previousPitch: video.preservesPitch,
+    ownedRate: null,
+    mode: 'adaptive',
+    strength: 1,
+    timer: 0,
+    lastSampleAt: null,
+    rampedRate: 1,
+    released: false,
+    hasPlayed: false,
+    previousPosition: video.currentTime,
+  };
   try {
     const rate = player.getPlaybackRate();
-    if (Number.isFinite(rate) && rate > 0) previousRate = rate;
+    if (Number.isFinite(rate) && rate > 0) state.previousRate = rate;
   } catch {
     // Use the media element's rate if the player has already been released.
   }
-  const previousPitch = video.preservesPitch;
-  let ownedRate: number | null = null;
-  let mode: AdaptiveSpeedMode = 'adaptive';
-  let strength = 1;
-  let timer = 0;
-  let lastSampleAt: number | null = null;
-  let released = false;
-  let hasPlayed = false;
-  let previousPosition = video.currentTime;
-  const getSampleInterval = (): number => (pageDocument.hidden ? backgroundSampleInterval : sampleInterval);
+  const getSampleInterval = (): number =>
+    pageDocument.hidden ? policy.backgroundSampleInterval : policy.sampleInterval;
 
   const setRate = (rate: number): void => {
     if (isRefreshingStream(video)) return;
     try {
       if (player.getHTMLVideoElement() !== video) return;
       if (
-        Math.abs(video.playbackRate - rate) <= rateTolerance &&
-        Math.abs(player.getPlaybackRate() - rate) <= rateTolerance
+        Math.abs(video.playbackRate - rate) <= policy.rateTolerance &&
+        Math.abs(player.getPlaybackRate() - rate) <= policy.rateTolerance
       )
         return;
-      player.setPlaybackRate(rate);
-      ownedRate = rate;
+      // IVS round-trips rates through a float32 worker. Match that precision
+      // so one update does not change the media rate twice.
+      const nativeRate = Math.fround(rate);
+      player.setPlaybackRate(nativeRate);
+      state.ownedRate = nativeRate;
     } catch {
       // Source changes can invalidate the player before its subscription cleans up.
       engine.reset();
@@ -49,12 +73,12 @@ export function createAdaptiveSpeedSession(video: HTMLVideoElement, player: Adap
   };
 
   const ownsRate = (): boolean => {
-    if (ownedRate === null) return false;
+    if (state.ownedRate === null) return false;
     try {
       return (
         player.getHTMLVideoElement() === video &&
-        Math.abs(video.playbackRate - ownedRate) <= rateTolerance &&
-        Math.abs(player.getPlaybackRate() - ownedRate) <= rateTolerance
+        Math.abs(video.playbackRate - state.ownedRate) <= policy.rateTolerance &&
+        Math.abs(player.getPlaybackRate() - state.ownedRate) <= policy.rateTolerance
       );
     } catch {
       return false;
@@ -62,14 +86,15 @@ export function createAdaptiveSpeedSession(video: HTMLVideoElement, player: Adap
   };
 
   const restoreRate = (): void => {
-    if (ownsRate()) setRate(previousRate);
-    ownedRate = null;
+    if (ownsRate()) setRate(state.previousRate);
+    state.ownedRate = null;
   };
 
   const stopSampling = (): void => {
-    pageWindow.clearInterval(timer);
-    timer = 0;
-    lastSampleAt = null;
+    pageWindow.clearInterval(state.timer);
+    state.timer = 0;
+    state.lastSampleAt = null;
+    state.rampedRate = 1;
     engine.reset();
   };
 
@@ -88,22 +113,25 @@ export function createAdaptiveSpeedSession(video: HTMLVideoElement, player: Adap
 
   const recover = (): void => {
     engine.reset();
-    lastSampleAt = null;
-    if (mode === 'adaptive' && ownsRate()) setRate(1);
+    state.lastSampleAt = null;
+    state.rampedRate = 1;
+    if (state.mode === 'adaptive' && ownsRate()) setRate(1);
   };
   const onBuffering = (): void => {
-    if (mode !== 'adaptive') return;
-    if (hasPlayed) engine.recover();
+    if (state.mode !== 'adaptive') return;
+    if (state.hasPlayed) engine.recover();
     else engine.reset();
-    lastSampleAt = null;
+    state.lastSampleAt = null;
+    state.rampedRate = 1;
     if (ownsRate()) setRate(1);
   };
 
   const sample = (): void => {
-    if (released) return;
+    if (state.released) return;
     if (isRefreshingStream(video)) {
       engine.reset();
-      lastSampleAt = null;
+      state.lastSampleAt = null;
+      state.rampedRate = 1;
       return;
     }
     if (!video.isConnected || !isLive()) {
@@ -111,8 +139,8 @@ export function createAdaptiveSpeedSession(video: HTMLVideoElement, player: Adap
       restoreRate();
       return;
     }
-    if (mode !== 'adaptive') {
-      setRate(Number(mode));
+    if (state.mode !== 'adaptive') {
+      setRate(Number(state.mode));
       return;
     }
     if (video.paused || video.ended) {
@@ -130,30 +158,34 @@ export function createAdaptiveSpeedSession(video: HTMLVideoElement, player: Adap
     }
     const now = pageWindow.performance.now();
     const interval = getSampleInterval();
-    if (lastSampleAt !== null && now - lastSampleAt < interval - 5) return;
-    const elapsed = lastSampleAt === null ? sampleInterval / 1000 : Math.min(0.5, (now - lastSampleAt) / 1000);
-    lastSampleAt = now;
+    if (state.lastSampleAt !== null && now - state.lastSampleAt < interval - 5) return;
+    const elapsed =
+      state.lastSampleAt === null ? policy.sampleInterval / 1000 : Math.min(0.5, (now - state.lastSampleAt) / 1000);
+    state.lastSampleAt = now;
     const data = readAdaptiveSpeedSample(video, player);
     if (!data) {
       recover();
       return;
     }
-    if (data.position > previousPosition + 0.01) hasPlayed = true;
-    previousPosition = data.position;
-    const target = engine.decide(data, now, strength);
+    if (data.position > state.previousPosition + 0.01) state.hasPlayed = true;
+    state.previousPosition = data.position;
+    const target = engine.decide(data, now, state.strength);
     // Acceleration is gradual. Releasing catch-up or protecting the buffer is immediate.
-    const rate = Math.min(
+    state.rampedRate = Math.min(
       target,
       pageDocument.hidden ? 1.08 : Infinity,
-      Math.max(1, video.playbackRate) + elapsed * 0.06 * strength,
+      Math.max(1, state.rampedRate) + elapsed * 0.02 * state.strength,
     );
-    setRate(Math.round(rate * 1000) / 1000);
+    // Accumulate the ramp between writes instead of changing the rate for every
+    // sample. Round down to retain the engine's buffer safety limit.
+    const rate = Math.floor((state.rampedRate + Number.EPSILON) / policy.adaptiveRateStep) * policy.adaptiveRateStep;
+    setRate(rate);
   };
 
   const refresh = (): void => {
     sample();
-    if (!released && mode === 'adaptive' && !video.paused && !video.ended && isLive() && !timer) {
-      timer = pageWindow.setInterval(sample, getSampleInterval());
+    if (!state.released && state.mode === 'adaptive' && !video.paused && !video.ended && isLive() && !state.timer) {
+      state.timer = pageWindow.setInterval(sample, getSampleInterval());
     }
   };
   const suspend = (): void => {
@@ -161,8 +193,8 @@ export function createAdaptiveSpeedSession(video: HTMLVideoElement, player: Adap
     recover();
   };
   const onSourceChange = (): void => {
-    hasPlayed = false;
-    previousPosition = video.currentTime;
+    state.hasPlayed = false;
+    state.previousPosition = video.currentTime;
     suspend();
   };
   const onVisibilityChange = (): void => {
@@ -189,17 +221,17 @@ export function createAdaptiveSpeedSession(video: HTMLVideoElement, player: Adap
   return {
     configure(nextMode: AdaptiveSpeedMode, nextStrength: number): void {
       stopSampling();
-      mode = nextMode;
-      strength = nextStrength;
+      state.mode = nextMode;
+      state.strength = nextStrength;
       refresh();
     },
     release(): void {
-      if (released) return;
-      released = true;
+      if (state.released) return;
+      state.released = true;
       stopSampling();
       listeners.abort();
       restoreRate();
-      if (video.preservesPitch) video.preservesPitch = previousPitch;
+      if (video.preservesPitch) video.preservesPitch = state.previousPitch;
     },
   };
 }
