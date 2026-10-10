@@ -1,6 +1,6 @@
 # October [date], 2026
 
-- Added: VOD Chat Search shows the message count in its footer.
+- Added: VOD Chat Search shows the total message count from a VOD.
 
 # October 9, 2026
 
