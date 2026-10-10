@@ -1,6 +1,8 @@
 # October [date], 2026
 
+- Added: Show a notice in the player when AdBlocker blocks video ads.
 - Added: VOD Chat Search shows the total message count from a VOD.
+- Improved: Rewritten Adaptive Speed for smoother catch-up and more reliable playback.
 
 # October 9, 2026
 

@@ -9,8 +9,9 @@ export interface PlayerWorkerSettings {
 
 export interface AdBlockReport {
   name: string;
-  adBlock: 'live-playlist' | 'stitched-segments';
+  adBlock: 'stitched-segments';
   source: string;
+  channel: string;
 }
 
 export interface ChannelPlaybackMessage {
@@ -34,19 +35,17 @@ export function runPlayerWorkerBridge(
   const masterCache = new Map<string, { playlist: string; storedAt: number }>();
   const masterRequests = new Map<string, Promise<string | null>>();
   const playbackRequests = new Map<string, (url: string | null) => void>();
-  const reportedBlocks = new Set<string>();
+  const reportedSegments = new Map<string, Set<string>>();
   let settings = initialSettings;
   let started = false;
 
-  const reportBlock = (adBlock: AdBlockReport['adBlock'], sourceUrl: string): void => {
+  const reportBlock = (sourceUrl: string, channel: string): void => {
     const source = new URL(sourceUrl).hostname;
-    const key = `${adBlock}:${source}`;
-    if (reportedBlocks.has(key)) return;
-    reportedBlocks.add(key);
     (self as unknown as { postMessage: (message: AdBlockReport) => void }).postMessage({
       name: messageName,
-      adBlock,
+      adBlock: 'stitched-segments',
       source,
+      channel,
     });
   };
 
@@ -149,12 +148,13 @@ export function runPlayerWorkerBridge(
     masterRequests.set(channel, request);
     return request;
   };
-  const removeStitchedSegments = (playlist: string, sourceUrl: string): string => {
+  const removeStitchedSegments = (playlist: string, sourceUrl: string, channel: string): string => {
     if (!playlist.includes('#EXTINF')) return playlist;
     const output: string[] = [];
     let pending: string[] = [];
     let keptSegments = 0;
     let removedSegments = 0;
+    const removedUrls = new Set<string>();
 
     const flushPending = (): void => {
       const lines = keptSegments ? pending : pending.filter((line) => line.trim() !== '#EXT-X-DISCONTINUITY');
@@ -180,32 +180,43 @@ export function runPlayerWorkerBridge(
         continue;
       }
 
-      const segmentHost = ((): string => {
+      const segment = ((): URL | null => {
         try {
-          return new URL(value, sourceUrl).hostname;
+          return new URL(value, sourceUrl);
         } catch {
-          return '';
+          return null;
         }
       })();
 
-      if (segmentHost.endsWith('.kick.com')) {
+      if (segment?.hostname.endsWith('.kick.com')) {
         flushPending();
         output.push(line);
         keptSegments += 1;
       } else {
         pending = [];
         removedSegments += 1;
+        if (segment) removedUrls.add(`${segment.hostname}${segment.pathname}`);
       }
     }
 
     flushPending();
     if (!removedSegments || !keptSegments) return playlist;
-    reportBlock('stitched-segments', sourceUrl);
+    const source = new URL(sourceUrl);
+    const key = `${channel}:${source.hostname}${source.pathname}`;
+    const previous = reportedSegments.get(key);
+    // Refreshed manifests may still contain the same break. Remember each
+    // manifest's current segments rather than renewing the notice on every fetch.
+    const hasNewSegments = [...removedUrls].some((url) => !previous?.has(url));
+    reportedSegments.delete(key);
+    reportedSegments.set(key, removedUrls);
+    if (reportedSegments.size > 32) reportedSegments.delete(reportedSegments.keys().next().value!);
+    if (hasNewSegments) reportBlock(sourceUrl, channel);
     return `${output.join('\n')}\n`;
   };
 
   self.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = getUrl(input);
+    const channel = settings.channel;
     const response = await nativeFetch(getInput(input), init);
     if (!/\.m3u8(?:[?#]|$)/iu.test(url)) return response;
 
@@ -213,14 +224,13 @@ export function runPlayerWorkerBridge(
       const original = await response.clone().text();
       let playlist = original;
       if (settings.blockAds && /production-kick-vod|web\.kick\.com\/api\/v1\/stream\/manifest\.m3u8/iu.test(url)) {
-        playlist = removeStitchedSegments(playlist, response.url || url);
+        playlist = removeStitchedSegments(playlist, response.url || url, channel);
       } else if (
         (settings.blockAds || settings.blockAdBreaks) &&
         /live-video\.net/iu.test(url) &&
         playlist.includes('#EXT-X-STREAM-INF')
       ) {
         playlist = (await getDirectMaster(getChannelFromToken(url) || settings.channel)) ?? playlist;
-        if (playlist !== original) reportBlock('live-playlist', url);
       }
 
       if (settings.autoMaxQuality) playlist = rewriteQuality(playlist);
@@ -249,13 +259,6 @@ export function runPlayerWorkerBridge(
     }
     if (message?.name === messageName && message.settings) {
       event.stopImmediatePropagation();
-      if (
-        settings.blockAds !== message.settings.blockAds ||
-        settings.blockAdBreaks !== message.settings.blockAdBreaks ||
-        settings.channel !== message.settings.channel
-      ) {
-        reportedBlocks.clear();
-      }
       settings = message.settings;
       if ((settings.blockAds || settings.blockAdBreaks) && settings.channel) void getDirectMaster(settings.channel);
       startWorker();

@@ -13,6 +13,7 @@ export interface KickPlayerWorkerController {
   setAdBlockEnabled: (enabled: boolean) => void;
   setAdBreakEnabled: (enabled: boolean) => void;
   setAutoMaxQuality: (enabled: boolean) => void;
+  subscribeAdBlocks: (listener: (report: AdBlockReport) => void) => () => void;
 }
 
 interface WorkerWindow extends Window {
@@ -26,17 +27,6 @@ function createBridgeUrl(workerUrl: string, settings: PlayerWorkerSettings): str
 
 const controllers = new WeakMap<Window, KickPlayerWorkerController>();
 
-function logAdBlockReport(event: MessageEvent<AdBlockReport | null>): void {
-  const report = event.data;
-  if (report?.name !== controlMessage || !report.adBlock) return;
-  event.stopImmediatePropagation();
-  const worker = event.currentTarget;
-  if (worker && !workersWithAdBlockLog.has(worker)) {
-    workersWithAdBlockLog.add(worker);
-    log.info('AdBlocker started blocking video ads', { source: report.source, method: report.adBlock });
-  }
-}
-
 export function getKickPlayerWorkerController(windowTarget: Window): KickPlayerWorkerController {
   const existing = controllers.get(windowTarget);
   if (existing) return existing;
@@ -44,12 +34,25 @@ export function getKickPlayerWorkerController(windowTarget: Window): KickPlayerW
   const pageWindow = windowTarget as WorkerWindow;
   const NativeWorker = pageWindow.Worker;
   const workers = new Set<Worker>();
+  const adBlockListeners = new Set<(report: AdBlockReport) => void>();
   const channelRequests = new Map<string, Promise<string | null>>();
   const settings: PlayerWorkerSettings = {
     autoMaxQuality: false,
     blockAds: readAdBlockerState(windowTarget.localStorage),
     blockAdBreaks: false,
     channel: '',
+  };
+  const onAdBlockReport = (event: MessageEvent<AdBlockReport | null>): void => {
+    const report = event.data;
+    if (report?.name !== controlMessage || !report.adBlock) return;
+    event.stopImmediatePropagation();
+    if (report.adBlock !== 'stitched-segments') return;
+    const worker = event.currentTarget;
+    if (worker && !workersWithAdBlockLog.has(worker)) {
+      workersWithAdBlockLog.add(worker);
+      log.info('AdBlocker started blocking video ads', { source: report.source, method: report.adBlock });
+    }
+    adBlockListeners.forEach((listener) => listener(report));
   };
 
   const updateChannel = (): void => {
@@ -108,14 +111,14 @@ export function getKickPlayerWorkerController(windowTarget: Window): KickPlayerW
       super(bridgeUrl, options);
       windowTarget.setTimeout((): void => URL.revokeObjectURL(bridgeUrl));
       workers.add(this);
-      this.addEventListener('message', logAdBlockReport);
+      this.addEventListener('message', onAdBlockReport);
       this.addEventListener('message', this.onChannelPlaybackRequest);
       this.addEventListener('error', () => workers.delete(this), { once: true });
       this.postMessage({ name: controlMessage, settings: { ...settings } });
     }
 
     override terminate(): void {
-      this.removeEventListener('message', logAdBlockReport);
+      this.removeEventListener('message', onAdBlockReport);
       this.removeEventListener('message', this.onChannelPlaybackRequest);
       workers.delete(this);
       super.terminate();
@@ -124,6 +127,12 @@ export function getKickPlayerWorkerController(windowTarget: Window): KickPlayerW
 
   pageWindow.Worker = ZenXWorker;
   const controller: KickPlayerWorkerController = {
+    subscribeAdBlocks(listener): () => void {
+      adBlockListeners.add(listener);
+      return (): void => {
+        adBlockListeners.delete(listener);
+      };
+    },
     setAdBlockEnabled(enabled): void {
       settings.blockAds = enabled;
       synchronize();

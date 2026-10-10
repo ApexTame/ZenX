@@ -3,11 +3,12 @@ import { readAdBlockerState, writeAdBlockerState } from '~/common/adBlockerState
 import { getKickPlayerWorkerController } from '~/lib/Kick/playerWorker';
 import { getChannelVideoSources, isKickMediaUrl } from '~/lib/Kick/getVideo';
 import type { ChannelVideoSource } from '~/lib/Kick/getVideo';
-import { log } from '~/lib/logger';
+import type { AdBlockReport } from '~/lib/Kick/playerWorkerBridge';
 
-interface AdBlockerController {
+export interface AdBlockerController {
   setEnabled: (enabled: boolean) => void;
   setAdBreakEnabled: (enabled: boolean) => void;
+  subscribeAdBlocks: (listener: (report: AdBlockReport) => void) => () => void;
 }
 
 const controllers = new WeakMap<Window, AdBlockerController>();
@@ -96,6 +97,12 @@ export function getAdBlockerController(pageWindow: Window): AdBlockerController 
   const catalogRequests = new Map<string, Promise<ChannelVideoSource[]>>();
   let enabled = readAdBlockerState(pageWindow.localStorage);
   let blockAdBreaks = false;
+  const listeners = new Set<(report: AdBlockReport) => void>();
+  const reportBlock = (report: AdBlockReport): void => {
+    if (!enabled) return;
+    listeners.forEach((listener) => listener(report));
+  };
+  workerController.subscribeAdBlocks(reportBlock);
 
   const getCatalog = async (channel: string): Promise<ChannelVideoSource[]> => {
     const cached = catalogCache.get(channel);
@@ -172,7 +179,6 @@ export function getAdBlockerController(pageWindow: Window): AdBlockerController 
 
     playback.vod = source;
     playback.vod_session = '';
-    log.debug('AdBlocker replaced the VOD ad session with direct playback', { source: new URL(source).hostname });
     return makeJsonResponse(response, payload);
   };
 
@@ -183,6 +189,12 @@ export function getAdBlockerController(pageWindow: Window): AdBlockerController 
   };
 
   const controller: AdBlockerController = {
+    subscribeAdBlocks(listener): () => void {
+      listeners.add(listener);
+      return (): void => {
+        listeners.delete(listener);
+      };
+    },
     setEnabled(nextEnabled): void {
       enabled = nextEnabled;
       writeAdBlockerState(pageWindow.localStorage, nextEnabled);
