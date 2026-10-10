@@ -20,7 +20,6 @@ export interface ChatSearchSnapshot {
   results: SearchResults;
   loading: boolean;
   progress: number;
-  status: string;
   limitReached: boolean;
   error: string | null;
   range: { from: number; to: number } | null;
@@ -36,7 +35,6 @@ export function createChatSearchStore() {
     results: emptyResults,
     loading: false,
     progress: 0,
-    status: 'Search messages collected in this tab.',
     limitReached: false,
     error: null,
     range: null,

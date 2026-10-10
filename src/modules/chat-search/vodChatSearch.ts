@@ -5,7 +5,6 @@ import type { ReplaySource } from '~/types/playback';
 export interface VodSearchProgress {
   loading: boolean;
   progress: number;
-  status: string;
   error: string | null;
   range: { from: number; to: number } | null;
 }
@@ -34,7 +33,7 @@ export function createVodChatSearch({ onMessages, onProgress, isFull }: VodChatS
     if (!controller) return;
     controller.abort();
     controller = null;
-    onProgress({ loading: false, status: 'VOD loading paused.' });
+    onProgress({ loading: false });
   };
 
   return {
@@ -51,7 +50,6 @@ export function createVodChatSearch({ onMessages, onProgress, isFull }: VodChatS
         onProgress({
           loading: false,
           progress: 1,
-          status: 'VOD chat loaded.',
           error: null,
           range: { from: beginning, to: ending },
         });
@@ -70,7 +68,7 @@ export function createVodChatSearch({ onMessages, onProgress, isFull }: VodChatS
           ranges.reduce((covered, range) => covered + range.to - range.loadedFrom, 0) / Math.max(1, ending - beginning),
         );
       let lastPublished = performance.now();
-      onProgress({ loading: true, progress: progress(), status: 'Loading VOD chat.', error: null, range: null });
+      onProgress({ loading: true, progress: progress(), error: null, range: null });
 
       try {
         const readPage = async (range: SearchRange): Promise<void> => {
@@ -179,7 +177,6 @@ export function createVodChatSearch({ onMessages, onProgress, isFull }: VodChatS
           loading: false,
           progress: progress(),
           ...(complete ? { range: { from: beginning, to: ending } } : {}),
-          status: isFull() ? 'Index limit reached. Search the messages already loaded.' : 'VOD chat loaded.',
         });
       } catch (error) {
         if (!request.signal.aborted) {
@@ -188,7 +185,6 @@ export function createVodChatSearch({ onMessages, onProgress, isFull }: VodChatS
           onProgress({
             loading: false,
             error: error instanceof Error ? error.message : 'Could not load VOD chat.',
-            status: 'Could not load VOD chat. Retry to continue where it stopped.',
           });
         }
       } finally {

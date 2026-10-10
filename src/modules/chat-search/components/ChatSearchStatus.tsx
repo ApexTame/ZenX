@@ -1,5 +1,4 @@
 import { createPortal } from 'react-dom';
-import { Tooltip } from '~/UI/Tooltip';
 import type { ChatSearchSnapshot } from '~/modules/chat-search/chatSearchStore';
 
 interface ChatSearchFooterProps {
@@ -12,13 +11,14 @@ interface ChatSearchFooterProps {
 export function ChatSearchFooter({ channel, isVod, snapshot, onRetry }: ChatSearchFooterProps): React.JSX.Element {
   return (
     <div className="zenx-chat-search-footer">
-      <Tooltip content={snapshot.status}>
-        <span className="zenx-chat-search-channel">
-          {channel} · {isVod ? 'VOD' : 'Live'}
-          {snapshot.limitReached && ' · Message limit reached'}
-          {snapshot.error && ' · Could not load chat'}
-        </span>
-      </Tooltip>
+      <span className="zenx-chat-search-channel">
+        {channel} · {isVod ? 'VOD' : 'Live'}
+        {isVod &&
+          ` · ${snapshot.results.indexed.toLocaleString()} ${snapshot.results.indexed === 1 ? 'message' : 'messages'}`}
+        {isVod && (snapshot.loading || snapshot.limitReached || snapshot.error) && ' loaded'}
+        {snapshot.limitReached && ' · Message limit reached'}
+        {snapshot.error && ' · Could not load chat'}
+      </span>
       {snapshot.error && <button onClick={onRetry}>Retry</button>}
     </div>
   );

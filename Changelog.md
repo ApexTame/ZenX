@@ -1,3 +1,7 @@
+# October [date], 2026
+
+- Added: VOD Chat Search shows the message count in its footer.
+
 # October 9, 2026
 
 - Added: Refresh live streams from the player without reloading the page.
