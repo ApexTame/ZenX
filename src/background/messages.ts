@@ -13,6 +13,7 @@ function synchronizeSetting(message: Record<string, unknown>): void {
 }
 
 window.addEventListener('message', (event: MessageEvent<unknown>): void => {
+  if (!chrome.runtime.id) return;
   if (handleAdBlockerPermissionMessage(event)) return;
   if (event.source !== window || event.origin !== location.origin) return;
 

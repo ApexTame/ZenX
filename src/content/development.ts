@@ -34,6 +34,7 @@ function loadStyles(source: string): Promise<void> {
 }
 
 export async function loadDevelopment(inject: (source: string) => void): Promise<void> {
+  const extensionUrl = chrome.runtime.getURL('/');
   const state = { port: null as chrome.runtime.Port | null, timer: 0, closed: false };
   let current: DevelopmentBuild | null = null;
   let pending = Promise.resolve();
@@ -43,16 +44,28 @@ export async function loadDevelopment(inject: (source: string) => void): Promise
     complete = resolve;
     fail = reject;
   });
-  const timeout = window.setTimeout(() => fail(new Error('ZenX dev watcher is not ready.')), 3000);
+  const timeout = window.setTimeout(() => {
+    // Start from the bundled output without abandoning a slow or unavailable watcher.
+    void fetch(`${extensionUrl}assets/development.json`, { cache: 'no-store' })
+      .then(async (response): Promise<void> => {
+        if (!response.ok) throw new Error('Could not read ZenX development build details.');
+        const build: unknown = await response.json();
+        if (!isBuild(build)) throw new Error('Invalid ZenX development build details.');
+        if (state.closed || current) return;
+        log.info('Using the bundled dev build while the watcher connects. Automatic updates will reconnect.');
+        apply(build);
+      })
+      .catch(fail);
+  }, 3000);
   const apply = (value: unknown): void => {
     pending = pending
       .then(async (): Promise<void> => {
-        if (!isBuild(value) || state.closed || value.revision === current?.revision) return;
+        if (!isBuild(value) || state.closed || !chrome.runtime.id || value.revision === current?.revision) return;
         const update = value;
         if (!current) {
-          await loadStyles(`${chrome.runtime.getURL('assets/style.css')}?dev=${update.styles}`);
-          if (state.closed) return;
-          inject(`${chrome.runtime.getURL('modules/main.js')}?dev=${update.scripts}`);
+          await loadStyles(`${extensionUrl}assets/style.css?dev=${update.styles}`);
+          if (state.closed || !chrome.runtime.id) return;
+          inject(`${extensionUrl}modules/main.js?dev=${update.scripts}`);
           current = update;
           complete();
           return;
@@ -66,7 +79,7 @@ export async function loadDevelopment(inject: (source: string) => void): Promise
           return;
         }
         if (update.styles !== current.styles) {
-          await loadStyles(`${chrome.runtime.getURL('assets/style.css')}?dev=${update.styles}`);
+          await loadStyles(`${extensionUrl}assets/style.css?dev=${update.styles}`);
         }
         current = update;
       })
@@ -77,19 +90,38 @@ export async function loadDevelopment(inject: (source: string) => void): Promise
   };
   const connect = (): void => {
     if (state.closed) return;
-    const port = chrome.runtime.connect({ name: 'zenx-development' });
-    state.port = port;
-    port.onMessage.addListener(apply);
-    port.onDisconnect.addListener(() => {
-      // Reading lastError prevents a disconnected dev worker from generating an unchecked error.
-      void chrome.runtime.lastError;
-      if (!state.closed) state.timer = window.setTimeout(connect, 1000);
-    });
+    if (!chrome.runtime.id) {
+      close();
+      complete();
+      return;
+    }
+    try {
+      const port = chrome.runtime.connect({ name: 'zenx-development' });
+      state.port = port;
+      port.onMessage.addListener(apply);
+      port.onDisconnect.addListener(() => {
+        state.port = null;
+        if (!chrome.runtime.id) {
+          close();
+          complete();
+          return;
+        }
+        // Reading lastError prevents a disconnected dev worker from generating an unchecked error.
+        void chrome.runtime.lastError;
+        if (!state.closed) state.timer = window.setTimeout(connect, 1000);
+      });
+    } catch (error) {
+      close();
+      fail(error);
+    }
   };
   const close = (): void => {
     state.closed = true;
+    clearTimeout(timeout);
     clearTimeout(state.timer);
-    state.port?.disconnect();
+    // Invalidated ports are already closed and throw if disconnected again.
+    if (chrome.runtime.id) state.port?.disconnect();
+    state.port = null;
   };
   connect();
   window.addEventListener('pagehide', close, { once: true });

@@ -42,14 +42,18 @@ export function createDevWatchServer(endpoint: string): Plugin {
   });
   const state = { watching: false, started: false, heartbeat: null as NodeJS.Timeout | null };
   let latest: DevelopmentBuild | null = null;
+  let next: DevelopmentBuild | null = null;
 
   return {
     name: 'zenx-dev-watch-server',
     apply: 'build',
+    // Vite emits the combined stylesheet before post plugins generate their assets.
+    enforce: 'post',
     configResolved(config): void {
       state.watching = config.build.watch != null;
     },
     async buildStart(): Promise<void> {
+      next = null;
       if (!state.watching || state.started) return;
       const address = new URL(endpoint);
       await new Promise<void>((complete, reject) => {
@@ -66,16 +70,15 @@ export function createDevWatchServer(endpoint: string): Plugin {
       state.heartbeat.unref();
       this.info(`Dev updates: ${endpoint} (styles update live; code refreshes Kick tabs).`);
     },
-    writeBundle(_options, bundle): void {
+    generateBundle(_options, bundle): void {
       if (!state.watching) return;
-      // Announce only completed output, never a failed or partially written rebuild.
       const files = new Map(
         Object.entries(bundle).map(([name, file]) => [
           name,
           Buffer.from(file.type === 'chunk' ? file.code : file.source),
         ]),
       );
-      latest = {
+      next = {
         revision: randomUUID(),
         scripts: fingerprint(files, (name) => name.endsWith('.js') && name !== 'entry/content.js'),
         styles: fingerprint(files, (name) => name.endsWith('.css')),
@@ -84,6 +87,13 @@ export function createDevWatchServer(endpoint: string): Plugin {
           (name) => name === 'manifest.json' || name === 'entry/content.js' || name === 'entry/background.js',
         ),
       };
+      // A disconnected page can identify its bundled build before the watcher reconnects.
+      this.emitFile({ type: 'asset', fileName: 'assets/development.json', source: JSON.stringify(next) });
+    },
+    writeBundle(): void {
+      if (!next) return;
+      // Announce only completed output, never a failed or partially written rebuild.
+      latest = next;
       for (const client of clients) client.write(`data: ${JSON.stringify(latest)}\n\n`);
     },
     closeWatcher(): void {
