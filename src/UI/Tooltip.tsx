@@ -126,6 +126,8 @@ export function Tooltip({
     <>
       {trigger}
       {anchor &&
+        content !== null &&
+        content !== undefined &&
         createPortal(
           <div
             ref={setTooltip}
