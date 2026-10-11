@@ -3,7 +3,7 @@ import { watchReactComponents } from '~/composables/UseReactHook';
 import { getNativePlayer, getPlayerVideo } from '~/composables/usePlayerHost';
 import { catchUpToLive } from '~/modules/refresh-stream/live-edge/catchUpToLive';
 import type { LiveEdgePlayer } from '~/modules/refresh-stream/live-edge/catchUpToLive';
-import { streamRefreshes } from '~/modules/refresh-stream/refreshStreamState';
+import { streamRefreshes, streamRefreshEvent } from '~/modules/refresh-stream/refreshStreamState';
 
 interface StreamQuality {
   name: string;
@@ -70,6 +70,9 @@ export async function refreshStream(host: HTMLElement, signal: AbortSignal): Pro
   const pageWindow = host.ownerDocument.defaultView;
   if (!pageWindow) throw new Error('The player window is unavailable.');
 
+  // Release ZenX's rate before refresh captures a rate to restore.
+  video.dispatchEvent(new Event(streamRefreshEvent));
+  let load = (): void => undefined;
   const request = new Promise<void>((resolve, reject) => {
     let settled = false;
     let timer = 0;
@@ -129,14 +132,22 @@ export async function refreshStream(host: HTMLElement, signal: AbortSignal): Pro
         hook: () => () => finish(new Error('The stream player changed while refreshing.')),
       });
       timer = pageWindow.setTimeout(() => finish(new Error('Refreshing the stream timed out.')), 15_000);
-      // Reload through Kick's IVS player. HTMLVideoElement.load() tears down its blob source.
-      player.load(path);
+      load = (): void => {
+        if (settled) return;
+        try {
+          // Reload through Kick's IVS player. HTMLVideoElement.load() tears down its blob source.
+          player.load(path);
+        } catch (error) {
+          finish(error);
+        }
+      };
     } catch (error) {
       finish(error);
     }
   });
   streamRefreshes.set(video, request);
   try {
+    load();
     await request;
   } finally {
     streamRefreshes.delete(video);

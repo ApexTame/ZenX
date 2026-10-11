@@ -7,7 +7,7 @@ export const ModuleId = 'latency';
 export const Module = DefineModule('SELECT', {
   category: [Categorys.Video, 'Player'],
   label: 'Latency',
-  description: 'Shows how far the live stream is behind.',
+  description: 'Shows live-stream delay from the server to your player.',
   options: [
     { label: 'Disabled', value: 'disabled', description: 'Hide the latency display.' },
     { label: 'Video player', value: 'player', description: 'Show latency over the video player.' },

@@ -1,13 +1,29 @@
+import { asRecord } from '~/common/objects';
+
 export type LatencyPlacement = 'player' | 'chat';
+
+export interface LatencyPlayer {
+  getHTMLVideoElement: () => HTMLVideoElement;
+  getDuration: () => number;
+  getLiveLatency: () => number;
+}
+
+export function isLatencyPlayer(value: unknown): value is LatencyPlayer {
+  const player = asRecord(value);
+  return (
+    player !== null &&
+    ['getHTMLVideoElement', 'getDuration', 'getLiveLatency'].every((name) => typeof player[name] === 'function')
+  );
+}
 
 const badLatencyThreshold = 3;
 export const LatencyUpdateInterval = 1_000;
 
-export function readLatency(video: HTMLVideoElement): number | null {
-  if (!video.buffered.length) return null;
+export function readLatency(player: LatencyPlayer): number | null {
   try {
-    const latency = video.buffered.end(video.buffered.length - 1) - video.currentTime;
-    return Number.isFinite(latency) ? Math.max(0, latency) : null;
+    if (player.getDuration() !== Infinity) return null;
+    const latency = player.getLiveLatency();
+    return Number.isFinite(latency) && latency >= 0 ? latency : null;
   } catch {
     return null;
   }

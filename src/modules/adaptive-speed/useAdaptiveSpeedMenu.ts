@@ -1,72 +1,71 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { adaptiveSpeed, formatAdaptiveSpeed, updateAdaptiveSpeedMode } from '~/modules/adaptive-speed/adaptiveSpeed';
 import type { AdaptiveSpeedMode } from '~/modules/adaptive-speed/adaptiveSpeed';
-interface MenuPosition {
-  left: number;
-  top: number;
-}
-
-function getMenuPosition(button: HTMLButtonElement, menu: HTMLDivElement): MenuPosition {
-  const bounds = button.getBoundingClientRect();
-  const halfWidth = menu.offsetWidth / 2;
-  return {
-    left: Math.min(window.innerWidth - halfWidth - 8, Math.max(halfWidth + 8, bounds.left + bounds.width / 2)),
-    top: bounds.top - 8,
-  };
-}
 
 export function useAdaptiveSpeedMenu() {
   const { mode } = useSyncExternalStore(adaptiveSpeed.subscribe, adaptiveSpeed.getSnapshot, adaptiveSpeed.getSnapshot);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const [position, setPosition] = useState<MenuPosition>({ left: 0, top: 0 });
+  const [position, setPosition] = useState({ left: 0, top: 0 });
   const close = useCallback((): void => setOpen(false), []);
 
   useLayoutEffect(() => {
-    if (open && buttonRef.current && menuRef.current) {
-      setPosition(getMenuPosition(buttonRef.current, menuRef.current));
-    }
+    const button = buttonRef.current;
+    const menu = menuRef.current;
+    const pageWindow = button?.ownerDocument.defaultView;
+    if (!open || !button || !menu || !pageWindow) return;
+    const bounds = button.getBoundingClientRect();
+    const margin = menu.offsetWidth / 2 + 8;
+    setPosition({
+      left: Math.max(margin, Math.min(pageWindow.innerWidth - margin, bounds.left + bounds.width / 2)),
+      top: bounds.top - 8,
+    });
   }, [open]);
 
   useEffect(() => {
-    if (!open) return;
+    const pageDocument = buttonRef.current?.ownerDocument;
+    const pageWindow = pageDocument?.defaultView;
+    if (!open || !pageDocument || !pageWindow) return;
+    const listeners = new AbortController();
+    pageDocument.addEventListener(
+      'pointerdown',
+      (event): void => {
+        if (!(event.target instanceof Node)) return;
+        if (buttonRef.current?.contains(event.target) || menuRef.current?.contains(event.target)) return;
+        close();
+      },
+      { capture: true, signal: listeners.signal },
+    );
+    pageDocument.addEventListener(
+      'keydown',
+      (event): void => {
+        if (event.key !== 'Escape') return;
+        close();
+        buttonRef.current?.focus();
+      },
+      { signal: listeners.signal },
+    );
+    pageDocument.addEventListener('scroll', close, { capture: true, passive: true, signal: listeners.signal });
+    pageWindow.addEventListener('resize', close, { signal: listeners.signal });
+    pageDocument.addEventListener('fullscreenchange', close, { signal: listeners.signal });
+    return (): void => listeners.abort();
+  }, [open, close]);
 
-    const handlePointer = (event: PointerEvent): void => {
-      const target = event.target instanceof Element ? event.target : null;
-      if (!target?.closest('#zenx-adaptive-speed-button, .zenx-adaptive-speed-menu')) close();
-    };
-    const handleKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') close();
-    };
-
-    document.addEventListener('pointerdown', handlePointer, true);
-    document.addEventListener('keydown', handleKey, true);
-    window.addEventListener('resize', close);
-    document.addEventListener('scroll', close, true);
-    return (): void => {
-      document.removeEventListener('pointerdown', handlePointer, true);
-      document.removeEventListener('keydown', handleKey, true);
-      window.removeEventListener('resize', close);
-      document.removeEventListener('scroll', close, true);
-    };
-  }, [close, open]);
-
-  const selectMode = (nextMode: AdaptiveSpeedMode): void => {
-    updateAdaptiveSpeedMode(nextMode);
+  const selectMode = (selection: AdaptiveSpeedMode): void => {
+    updateAdaptiveSpeedMode(selection);
     close();
     buttonRef.current?.focus();
   };
-  const label = `Speed: ${formatAdaptiveSpeed(mode)}`;
 
   return {
     mode,
-    buttonRef,
-    menuRef,
     open,
     position,
-    label,
+    buttonRef,
+    menuRef,
     selectMode,
-    toggle: (): void => setOpen((current) => !current),
+    toggle: (): void => setOpen((visible) => !visible),
+    label: `Speed: ${formatAdaptiveSpeed(mode)}`,
   };
 }

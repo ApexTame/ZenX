@@ -2,18 +2,36 @@ import { createPortal } from 'react-dom';
 import AdaptiveSpeedIcon from '~/assets/Icons/ModuleIcons/AdaptiveSpeedIcon';
 import { Tooltip } from '~/UI/Tooltip';
 import { adaptiveSpeedModes, formatAdaptiveSpeed } from '~/modules/adaptive-speed/adaptiveSpeed';
+import type { AdaptiveSpeedMode } from '~/modules/adaptive-speed/adaptiveSpeed';
 import { useAdaptiveSpeedMenu } from '~/modules/adaptive-speed/useAdaptiveSpeedMenu';
 import '~/assets/Scss/modules/adaptive-speed.scss';
 
-export default function AdaptiveSpeedButton(): React.JSX.Element {
-  const { mode, buttonRef, menuRef, open, position, label, selectMode, toggle } = useAdaptiveSpeedMenu();
+function SpeedOption({
+  mode,
+  selected,
+  onSelect,
+}: {
+  mode: AdaptiveSpeedMode;
+  selected: boolean;
+  onSelect: (mode: AdaptiveSpeedMode) => void;
+}): React.JSX.Element {
+  return (
+    <button type="button" className={selected ? 'selected' : ''} aria-pressed={selected} onClick={() => onSelect(mode)}>
+      {formatAdaptiveSpeed(mode)}
+    </button>
+  );
+}
+
+export default function AdaptiveSpeedButton({ host }: { host: HTMLElement }): React.JSX.Element {
+  const { mode: selectedMode, open, position, buttonRef, menuRef, selectMode, toggle, label } = useAdaptiveSpeedMenu();
   return (
     <>
-      <Tooltip content={label} placement="top">
+      <Tooltip variant="player" placement="top" content={label}>
         <button
-          ref={buttonRef}
+          type="button"
           id="zenx-adaptive-speed-button"
           className="zenx-adaptive-speed-button"
+          ref={buttonRef}
           aria-label={label}
           aria-expanded={open}
           onClick={toggle}
@@ -21,27 +39,19 @@ export default function AdaptiveSpeedButton(): React.JSX.Element {
           <AdaptiveSpeedIcon />
         </button>
       </Tooltip>
-
       {open &&
         createPortal(
           <div
-            ref={menuRef}
             className="zenx-adaptive-speed-menu"
+            ref={menuRef}
             aria-label="Playback speed"
             style={{ left: position.left, top: position.top }}
           >
-            {adaptiveSpeedModes.map((speed) => (
-              <button
-                key={speed}
-                className={speed === mode ? 'selected' : ''}
-                aria-pressed={speed === mode}
-                onClick={() => selectMode(speed)}
-              >
-                {formatAdaptiveSpeed(speed)}
-              </button>
+            {adaptiveSpeedModes.map((mode) => (
+              <SpeedOption key={mode} mode={mode} selected={selectedMode === mode} onSelect={selectMode} />
             ))}
           </div>,
-          document.body,
+          host.parentElement ?? host.ownerDocument.body,
         )}
     </>
   );

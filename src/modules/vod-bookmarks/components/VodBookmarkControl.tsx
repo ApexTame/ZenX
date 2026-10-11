@@ -26,7 +26,7 @@ export default function VodBookmarkControl({ onBookmark }: VodBookmarkControlPro
   };
 
   return (
-    <Tooltip content={label} placement="top">
+    <Tooltip variant="player" content={label} placement="top">
       <button
         className={`zenx-vod-bookmark-button${saved ? ' zenx-vod-bookmark-saved' : ''}`}
         aria-label={label}

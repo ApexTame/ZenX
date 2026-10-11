@@ -13,7 +13,7 @@ export default function AudioCompressorButton(): React.JSX.Element {
   const label = `${snapshot.active ? 'Disable' : 'Enable'} Audio Compressor`;
 
   return (
-    <Tooltip content={label} placement="top">
+    <Tooltip variant="player" content={label} placement="top">
       <button
         className="zenx-audio-compressor-button"
         aria-label={label}

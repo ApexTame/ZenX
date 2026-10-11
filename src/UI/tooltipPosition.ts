@@ -1,6 +1,6 @@
 export type TooltipPlacement = 'top' | 'bottom' | 'left' | 'right';
 
-export type TooltipVariant = 'chat' | 'kick' | 'settings';
+export type TooltipVariant = 'chat' | 'kick' | 'player' | 'settings';
 
 export type TooltipAlignment = 'center' | 'start';
 

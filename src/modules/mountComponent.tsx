@@ -51,8 +51,13 @@ class MountBoundary extends Component<MountProps, { failed: boolean }> {
   place(): void {
     const { target, before } = this.props;
     if (!target || !before || before.parentNode !== target) return;
-    const fiber = Reflect.get(this, '_reactInternals') as ReactFiber | undefined;
+    let fiber = Reflect.get(this, '_reactInternals') as ReactFiber | undefined;
     if (!fiber) return;
+    let root = fiber;
+    while (root.return) root = root.return;
+    // Component instances retain their original fiber across commits. Place only
+    // the committed tree, so a previous menu/tooltip render cannot reorder controls.
+    if ((root.stateNode as { current?: ReactFiber } | null)?.current !== root) fiber = fiber.alternate ?? fiber;
     const nodes = new Set<Node>();
     const collect = (first: ReactFiber | null): void => {
       for (let child = first; child; child = child.sibling) {
@@ -63,7 +68,6 @@ class MountBoundary extends Component<MountProps, { failed: boolean }> {
       }
     };
     collect(fiber.child);
-    if (fiber.alternate) collect(fiber.alternate.child);
     if (nodes.has(before)) return;
     let next = before;
     for (const node of [...nodes].reverse()) {

@@ -30,7 +30,7 @@ export function Tooltip({
   placement = 'top',
   alignment = 'center',
   followPointerX = false,
-  offset = 8,
+  offset = variant === 'player' ? 2 : 8,
 }: TooltipProps): React.JSX.Element {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [pointerX, setPointerX] = useState<number | null>(null);
@@ -127,7 +127,12 @@ export function Tooltip({
       {trigger}
       {anchor &&
         createPortal(
-          <div ref={setTooltip} className={`zenx-tooltip ${variant} ${position.placement}`} style={style}>
+          <div
+            ref={setTooltip}
+            role="tooltip"
+            className={`zenx-tooltip ${variant} ${position.placement}`}
+            style={style}
+          >
             <div className="zenx-tooltip-content">{content}</div>
           </div>,
           document.fullscreenElement ?? document.body,

@@ -14,7 +14,7 @@ export default function RefreshStreamButton({
   const label = busy ? 'Refreshing stream' : status === 'failed' ? 'Refresh failed. Try again' : 'Refresh stream';
 
   return (
-    <Tooltip content={label} placement="top">
+    <Tooltip variant="player" content={label} placement="top">
       <button
         type="button"
         className="zenx-refresh-stream-button"

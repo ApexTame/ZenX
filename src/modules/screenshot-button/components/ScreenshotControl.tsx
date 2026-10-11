@@ -18,7 +18,7 @@ export default function ScreenshotControl({ mode, onScreenshot }: ScreenshotCont
   const label = getScreenshotLabel(mode);
 
   return (
-    <Tooltip content={label} placement="top">
+    <Tooltip variant="player" content={label} placement="top">
       <button className="zenx-screenshot-button" aria-label={label} onClick={onScreenshot}>
         <ScreenshotIcon aria-hidden="true" />
       </button>
