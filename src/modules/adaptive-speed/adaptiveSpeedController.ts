@@ -134,7 +134,7 @@ export function createAdaptiveSpeedController(video: HTMLVideoElement, player: A
   };
 
   const sample = (): void => {
-    if (disposed || interrupted || writing) return;
+    if (disposed || writing) return;
     try {
       if (!attached() || player.getDuration() !== Infinity) {
         relinquish(true);
@@ -144,6 +144,10 @@ export function createAdaptiveSpeedController(video: HTMLVideoElement, player: A
       if (isRefreshingStream(video)) {
         reset();
         return;
+      }
+      if (interrupted) {
+        if (mode !== 'adaptive' || !matchesRate(1)) return;
+        interrupted = false;
       }
       const now = performance.now();
       if (ownedRate !== null && !matchesRate(ownedRate)) {

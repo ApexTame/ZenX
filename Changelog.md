@@ -1,5 +1,6 @@
 # October 12, 2026
 
+- Fixed: Adaptive Speed resumes catch-up without changing the strength setting.
 - Added: Warning for multiple Kick adblockers.
 - Improved: Rewritten Adaptive Speed for smoother catch-up and more reliable playback.
 
