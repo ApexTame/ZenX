@@ -1,5 +1,6 @@
 # October 12, 2026
 
+- Added: Warning for multiple Kick adblockers.
 - Improved: Rewritten Adaptive Speed for smoother catch-up and more reliable playback.
 
 # October 11, 2026

@@ -57,7 +57,7 @@ export function useAdBlockerPermission() {
     }
   };
 
-  const warning = error ? { ...AdBlockerWarning, note: error } : AdBlockerWarning;
+  const warning = error ? { ...AdBlockerWarning, note: `${AdBlockerWarning.note} ${error}` } : AdBlockerWarning;
 
   return { warning, pending, allow, cancel: (): void => closePermissionFrame() };
 }
