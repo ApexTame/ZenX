@@ -3,7 +3,7 @@ import { watchReactComponents } from '~/composables/UseReactHook';
 import { getNativePlayer, getPlayerVideo } from '~/composables/usePlayerHost';
 import { catchUpToLive } from '~/modules/refresh-stream/live-edge/catchUpToLive';
 import type { LiveEdgePlayer } from '~/modules/refresh-stream/live-edge/catchUpToLive';
-import { streamRefreshes } from '~/modules/refresh-stream/refreshStreamState';
+import { streamRefreshes, streamRefreshEvent } from '~/modules/refresh-stream/refreshStreamState';
 
 interface StreamQuality {
   name: string;
@@ -70,6 +70,8 @@ export async function refreshStream(host: HTMLElement, signal: AbortSignal): Pro
   const pageWindow = host.ownerDocument.defaultView;
   if (!pageWindow) throw new Error('The player window is unavailable.');
 
+  // Release ZenX's rate before refresh captures a rate to restore.
+  video.dispatchEvent(new Event(streamRefreshEvent));
   let load = (): void => undefined;
   const request = new Promise<void>((resolve, reject) => {
     let settled = false;
