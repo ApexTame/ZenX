@@ -7,12 +7,12 @@ export const Modules = {
   'adaptive-speed': DefineModule('TOGGLE', {
     category: [Categorys.Video, 'Player'],
     label: 'Adaptive Speed',
-    description: 'Gently catches up until live latency is below 1 second, while protecting playback stability.',
+    description: 'Catches up to live while protecting the stream buffer.',
     defaultValue: false,
     effect: (enabled): (() => void) | undefined => {
       if (!enabled) return undefined;
 
-      const stopController = adaptiveSpeed.start(document);
+      const stopController = adaptiveSpeed.start(document, window);
       const unmountButton = mountAdaptiveSpeedButton(document);
 
       return (): void => {
@@ -24,7 +24,7 @@ export const Modules = {
   'adaptive-speed-strength': DefineModule('SLIDER', {
     category: [Categorys.Video, 'Player'],
     label: 'Catch-up Strength',
-    description: '1× uses smooth catch-up up to 1.03×. Higher values set the maximum catch-up speed, up to 2×.',
+    description: 'Controls how quickly Adaptive Speed closes live delay.',
     defaultValue: 1,
     disabledIf: { setting: 'adaptive-speed', equals: false },
     options: { min: 1, max: 2, step: 0.25, unit: '×' },
