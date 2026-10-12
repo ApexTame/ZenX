@@ -47,8 +47,8 @@ function getEntryFileName(name: string): string {
 }
 
 function getOutputDirectory(target: BrowserTarget, development: boolean): string {
-  if (target === 'firefox') return 'dist/firefox-mv3';
-  return development ? 'dist/chrome-mv3-dev' : 'dist/chrome-mv3';
+  const outputName = target === 'firefox' ? 'firefox-mv3' : 'chrome-mv3';
+  return `dist/${outputName}${development ? '-dev' : ''}`;
 }
 
 function createContentScriptPlugin(mode: string, development: boolean, endpoint: string): Plugin {
