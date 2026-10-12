@@ -1,0 +1,4 @@
+interface:
+  display_name: "ZenX Firefox Testing"
+  short_description: "Connect and test ZenX in Firefox on Windows"
+  default_prompt: "Use $test-zenx-firefox to connect to the dedicated Firefox test profile and verify the affected ZenX flow."

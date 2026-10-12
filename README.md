@@ -49,6 +49,12 @@ Run `npm run check` to check TypeScript, ESLint, and all SCSS files without buil
 
 For behavior changes, verify the affected flow in the loaded extension: channel navigation and reconnects, sending/replying to chat, emote loading, Settings persistence, or VOD playback/downloads as applicable. Check the browser console and network responses. Static checks do not establish that these flows work; record which were actually checked.
 
+## Agent skills
+
+ZenX's skills live in `.agents/skills` and are discovered by Codex for this project. This includes UI, SCSS, React, architecture, performance, browser automation, and the `$test-zenx-firefox` testing workflow. Use the skills relevant to the current task.
+
+`AGENTS.md` contains project rules rather than a skill catalog.
+
 ## Chat module UI
 
 A module definition file can export `Chat`, a React component accepting the relevant fields of `ChatModuleProps`. The existing module loader discovers it and renders it under the chat providers. `items` contains session history; `rollingItems` contains the configured history window; `moderation` provides the current moderation controller. Each module owns its enable/disable behavior, DOM portals, and effect cleanup. Adding one requires no imports or feature-specific markup in `ChatApp.tsx`.
