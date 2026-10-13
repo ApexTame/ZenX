@@ -1,9 +1,11 @@
 .zenx-better-sidebar.expanded {
-  > section {
+  > section,
+  + section {
     gap: 0;
   }
 
-  a > div:first-child {
+  a > div:first-child,
+  + section a > div:first-child {
     width: 28px;
     height: 28px;
   }
