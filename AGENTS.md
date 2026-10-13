@@ -45,6 +45,11 @@ Proactively remove unused or unnecessary code with every change.
 - Before finishing, ask: "After my change, is there any code that nothing calls, imports, or references?"
 - If the answer is yes, delete it rather than leaving it behind.
 
+# Rules and Guidelines
+
+- Dont Use 300 lines of code for a bug fix and dont use 300 lines of tests. Keep it simple and clean.
+- when explaining a bug fix or feature, explain it in simple terms and avoid technical jargon. Use examples and analogies to make it easier to understand mot impossible to understand terms.
+
 #### Memory Management
 
 - Always dispose of timers, listeners, and observers in cleanup methods
@@ -88,36 +93,6 @@ ZenX/
 ├── vite.config.ts        # Vite configuration
 └── tsconfig*.json        # TypeScript configuration
 ```
-
-## Commit Message Guidelines
-
-Use the following format:
-
-<type>: <brief description>
-
-Why:
-<detailed explanation of the problem and motivation>
-
-What changed:
-<detailed explanation of the implementation>
-
-Why this is better:
-<in-depth explanation of the benefits, improvements, trade-offs, and why this approach was chosen over the previous one or reasonable alternatives>.
-
-Use short, conventional types:
-
-- feat: new feature
-- fix: bug fix
-- ref: refactor
-- docs: documentation
-- test: tests
-- chore: maintenance/tooling
-- perf: performance
-- style: formatting/style-only changes
-- build: build system/dependencies
-- ci: CI/CD changes
-
-Always choose the type that best describes the primary purpose of the commit.
 
 ## Changelog Wording
 
