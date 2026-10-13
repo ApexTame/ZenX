@@ -48,7 +48,7 @@ Proactively remove unused or unnecessary code with every change.
 # Rules and Guidelines
 
 - Dont Use 300 lines of code for a bug fix and dont use 300 lines of tests. Keep it simple and clean.
-- when explaining a bug fix or feature, explain it in simple terms and avoid technical jargon. Use examples and analogies to make it easier to understand mot impossible to understand terms.
+- when explaining a bug fix or feature, explain it in simple terms and avoid technical jargon. Use examples and analogies to make it easier to understand not impossible to understand terms.
 
 #### Memory Management
 
