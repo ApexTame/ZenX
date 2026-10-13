@@ -46,10 +46,12 @@ export class NativeSidebarFavorites extends Component<
     const pinned = new Set(view.settings.channels.map(({ slug }) => slug));
     const following = filterPinnedFollowing(this.props.children, pinned, channels);
     return [
-      replaceNativeSidebarChildren(
-        { ...sidebar.heading, key: 'favorites', props: { ...sidebar.heading.props, Icon: PinIcon } },
-        'Favorites',
-      ),
+      pinned.size > 0
+        ? replaceNativeSidebarChildren(
+            { ...sidebar.heading, key: 'favorites', props: { ...sidebar.heading.props, Icon: PinIcon } },
+            `Pinned (${pinned.size})`,
+          )
+        : null,
       <NativeFavoriteChannels
         key="favorite-channels"
         favorites={view.settings.channels.filter((channel) => !channel.groupId)}

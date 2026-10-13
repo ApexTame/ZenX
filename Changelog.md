@@ -1,3 +1,7 @@
+# October 13, 2026
+
+- Improved: Pinned channels show their count and hide the heading when empty.
+
 # October 12, 2026
 
 - Fixed: Chat not connecting.
