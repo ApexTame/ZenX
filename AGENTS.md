@@ -9,12 +9,14 @@ ZenX is a chrome extension for kick. where rebuilds the chat experience with a c
 ## Development Workflow
 
 - Do not run `npm run build` inside agent sessions.
-- Run `npm run dev` only when a change requires a it. or if the user does not already have the dev server running. Do not start it again if the user already has it running. This starts a local dev server and watches for changes.
+- Start `npm run dev` only when changed code needs generation and no watcher for this worktree and browser target is running.
 - Run `npm run check` for TypeScript, ESLint, and Sass validation.
 - Run `npx eslint [directory] --fix` if there are ESLint errors after running the check.
 - Fix check failures until the project is green.
 - Do not add test files or a test runner. Use static checks and verify changed behavior in the browser when available; report any unverified behavior.
-- When a request includes many features or fixes, implement and verify them one at a time, run checks and get approval before moving to the next item.
+- Keep each feature scoped and verify it before integration. For a new feature thread or delegated work, read [parallel-work](.agents/skills/parallel-work/SKILL.md). Use the thread's own checkout and preserve other agents' edits, processes, and sessions.
+- Always use [browser-skill](.agents/skills/browser-skill/SKILL.md) for Helium/Chromium behavior testing and [test-zenx-firefox](.agents/skills/test-zenx-firefox/SKILL.md) for Firefox. Restore temporary settings and report unverified behavior. Documentation-only changes do not need browser testing.
+- Send chat messages needed for a requested test only to `https://kick.com/apex-tame`. Confirm the channel before sending and keep clearly marked test messages to a minimum. Other streams are for read-only or playback testing.
 
 # Codebase Organization
 

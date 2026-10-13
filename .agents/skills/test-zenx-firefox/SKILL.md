@@ -5,7 +5,9 @@ description: "Connect to the dedicated Firefox test profile and verify ZenX beha
 
 # Test ZenX in Firefox
 
-Read the repository's `AGENTS.md` before working. Use the dedicated Firefox test profile for Firefox requests; Chromium browser automation cannot connect to it. For ordinary browser work, prefer T3 Code's collaborative preview.
+Read the repository's `AGENTS.md` before working. Use the dedicated Firefox test profile for Firefox requests; Chromium browser automation cannot connect to it. For Helium/Chromium verification, use the project's [browser-skill](../browser-skill/SKILL.md).
+
+The primary agent coordinates live testing across threads. The helper and dedicated profile are shared local resources: confirm that another task is not using them before navigating, reloading the addon, changing settings, or stopping a connection. Separate Git worktrees do not isolate this Firefox profile. Verify that the loaded addon belongs to the worktree being tested.
 
 ## Connect
 
@@ -55,4 +57,4 @@ Exercise the requested flow and capture the state that establishes its result. S
 
 For playback issues, distinguish choppy sound, audio/video drift, and latency behind live. Record Firefox version, active player modules and other blockers, quality, native IVS latency, playback-rate changes, visibility, and media events. Use matching conditions for comparisons. Short tests do not establish long-session audio sync.
 
-Restore temporary settings and dispose of listeners, timers, and probes. Stop only the session you own unless the user requests that it remain connected. Follow the user's authorization for any chat or other external actions; connecting a browser does not authorize sending messages or installing unrelated extensions. Keep connection tokens, credentials, cookies, and authentication storage out of logs and commits.
+Restore temporary settings and dispose of listeners, timers, and probes. Stop only the session you own unless the user requests that it remain connected. When the requested test needs chat messages, send only the minimum clearly marked test messages to `https://kick.com/apex-tame`; confirm the channel before sending. Other streams are for read-only or playback testing. Follow the user's authorization for other external actions. Keep connection tokens, credentials, cookies, and authentication storage out of logs and commits.
