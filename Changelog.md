@@ -3,6 +3,7 @@
 - Improved: Pinned channels show their count and hide the heading when empty.
 - Improved: Smooth Adaptive Speed catches up faster and stays closer to live.
 - Fixed: Adaptive Speed keeps catching up when a playing stream is in a background tab.
+- Fixed: Auto Max Quality not applying when the page loads slowly.
 
 # October 12, 2026
 
