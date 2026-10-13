@@ -10,6 +10,9 @@ export interface AdaptiveSpeedPlayer {
   getBufferDuration: () => number;
   getPlaybackRate: () => number;
   setPlaybackRate: (rate: number) => void;
+  getPosition?: () => number;
+  addEventListener?: (event: 'PlayerTimeUpdate' | 'PlayerBufferUpdate', listener: () => void) => void;
+  removeEventListener?: (event: 'PlayerTimeUpdate' | 'PlayerBufferUpdate', listener: () => void) => void;
 }
 
 export function isAdaptiveSpeedPlayer(value: unknown): value is AdaptiveSpeedPlayer {
@@ -32,7 +35,9 @@ const settlingTime = 3_000;
 const minimumBuffer = 0.6;
 const initialBuffer = 1.2;
 const targetLatency = 0.8;
-const stopLatency = 1;
+const startLatency = 0.95;
+const stopLatency = 0.85;
+const smoothMaximumRate = 1.06;
 const catchUpConfirmation = 1_000;
 const rateTolerance = 0.002;
 
@@ -49,25 +54,28 @@ function bufferedAhead(video: HTMLVideoElement): number {
 export function createAdaptiveSpeedController(video: HTMLVideoElement, player: AdaptiveSpeedPlayer) {
   const pageDocument = video.ownerDocument;
   const listeners = new AbortController();
-  let mode: AdaptiveSpeedMode = 'adaptive';
-  let maximumRate = 1.03;
-  let ownedRate: number | null = null;
-  let previousRate = 1;
-  let previousPitch = video.preservesPitch;
-  let commandRate = 1;
+  const playback = {
+    mode: 'adaptive' as AdaptiveSpeedMode,
+    maximumRate: smoothMaximumRate,
+    phase: 'starting' as 'starting' | 'running' | 'interrupted',
+  };
+  let ownership: {
+    rate: number;
+    restoreRate: number;
+    restorePitch: boolean;
+    commandRate: number;
+    pendingUntil: number;
+  } | null = null;
+  let measurement: {
+    time: number;
+    position: number;
+    stableSince: number | null;
+    bufferEnd: number | null;
+    arrival: number | null;
+    gaps: number[];
+    behindSince: number | null;
+  } | null = null;
   let writing = false;
-  let acknowledgementUntil = 0;
-  let stableSince: number | null = null;
-  let sampledAt = 0;
-  let previousPosition: number | null = null;
-  let previousBufferEnd: number | null = null;
-  let lastArrival: number | null = null;
-  const deliveryGaps: number[] = [];
-  let behindSince: number | null = null;
-  let catchingUp = false;
-  let applyingMode = true;
-  let interrupted = false;
-  let disposed = false;
 
   const matchesRate = (rate: number): boolean =>
     Math.abs(player.getPlaybackRate() - rate) < rateTolerance && Math.abs(video.playbackRate - rate) < rateTolerance;
@@ -84,152 +92,170 @@ export function createAdaptiveSpeedController(video: HTMLVideoElement, player: A
   };
 
   const relinquish = (restore: boolean): void => {
-    const rate = ownedRate;
-    const pending = performance.now() < acknowledgementUntil;
-    ownedRate = null;
-    acknowledgementUntil = 0;
-    if (rate === null) return;
+    const owned = ownership;
+    ownership = null;
+    if (!owned) return;
+    const pending = performance.now() < owned.pendingUntil;
     try {
       if (
         restore &&
         attached() &&
         !isRefreshingStream(video) &&
-        (Math.abs(player.getPlaybackRate() - rate) < rateTolerance ||
-          (pending && Math.abs(player.getPlaybackRate() - commandRate) < rateTolerance)) &&
-        (pending || Math.abs(video.playbackRate - rate) < rateTolerance) &&
-        !matchesRate(previousRate)
+        (Math.abs(player.getPlaybackRate() - owned.rate) < rateTolerance ||
+          (pending && Math.abs(player.getPlaybackRate() - owned.commandRate) < rateTolerance)) &&
+        (pending || Math.abs(video.playbackRate - owned.rate) < rateTolerance) &&
+        !matchesRate(owned.restoreRate)
       ) {
-        setNativeRate(previousRate);
+        setNativeRate(owned.restoreRate);
       }
     } finally {
-      video.preservesPitch = previousPitch;
+      video.preservesPitch = owned.restorePitch;
     }
-  };
-
-  const reset = (): void => {
-    stableSince = null;
-    previousPosition = null;
-    previousBufferEnd = null;
-    lastArrival = null;
-    deliveryGaps.length = 0;
-    behindSince = null;
-    sampledAt = 0;
-    catchingUp = false;
   };
 
   const writeRate = (rate: number, now: number): void => {
-    if (ownedRate !== null && Math.abs(ownedRate - rate) < rateTolerance) return;
-    if (ownedRate === null) {
-      const current = player.getPlaybackRate();
+    if (ownership && Math.abs(ownership.rate - rate) < rateTolerance) return;
+    const current = player.getPlaybackRate();
+    if (!ownership) {
       if (!Number.isFinite(current) || !matchesRate(current)) return;
-      previousRate = mode === 'adaptive' ? 1 : current;
-      previousPitch = video.preservesPitch;
+      ownership = {
+        rate,
+        restoreRate: playback.mode === 'adaptive' ? 1 : current,
+        restorePitch: video.preservesPitch,
+        commandRate: current,
+        pendingUntil: 0,
+      };
     }
     video.preservesPitch = true;
-    commandRate = player.getPlaybackRate();
     // Record ownership before the native write: a ratechange can arrive during or after it.
-    ownedRate = rate;
-    acknowledgementUntil = now + 2_000;
+    ownership.rate = rate;
+    ownership.commandRate = current;
+    ownership.pendingUntil = now + 2_000;
     setNativeRate(rate);
   };
 
   const sample = (): void => {
-    if (disposed || writing) return;
+    if (listeners.signal.aborted || writing) return;
     try {
       if (!attached() || player.getDuration() !== Infinity) {
         relinquish(true);
-        reset();
+        measurement = null;
         return;
       }
       if (isRefreshingStream(video)) {
-        reset();
+        measurement = null;
         return;
       }
-      if (interrupted) {
-        if (mode !== 'adaptive' || !matchesRate(1)) return;
-        interrupted = false;
+      if (playback.phase === 'interrupted') {
+        if (playback.mode !== 'adaptive' || !matchesRate(1)) return;
+        playback.phase = 'running';
       }
       const now = performance.now();
-      if (ownedRate !== null && !matchesRate(ownedRate)) {
-        if (now < acknowledgementUntil) return;
+      if (ownership && !matchesRate(ownership.rate)) {
+        if (now < ownership.pendingUntil) return;
         // Yield to another speed control. A native reset to normal playback can settle and retry.
         relinquish(false);
-        reset();
-        interrupted = mode !== 'adaptive' || !matchesRate(1);
+        measurement = null;
+        playback.phase = playback.mode !== 'adaptive' || !matchesRate(1) ? 'interrupted' : 'running';
         return;
       }
-      if (mode !== 'adaptive') {
-        writeRate(Number(mode), now);
+      if (playback.mode !== 'adaptive') {
+        writeRate(Number(playback.mode), now);
         return;
       }
-      if (pageDocument.hidden || video.paused || video.seeking || video.ended || video.error || video.readyState < 3) {
+      if (video.paused || video.seeking || video.ended || video.error || video.readyState < 3) {
         relinquish(true);
-        reset();
+        measurement = null;
         return;
       }
-      if (applyingMode) {
+      if (playback.phase === 'starting') {
         if (!matchesRate(1)) {
           writeRate(1, now);
-          applyingMode = ownedRate === null;
+          playback.phase = ownership ? 'running' : 'starting';
           return;
         }
-        applyingMode = false;
+        playback.phase = 'running';
       }
-      if (sampledAt && now - sampledAt < sampleInterval) return;
-      const elapsed = sampledAt ? Math.min(1, (now - sampledAt) / 1_000) : 0;
-      sampledAt = now;
-      const position = video.currentTime;
-      if (previousPosition === null || position <= previousPosition + 0.01) {
-        previousPosition = position;
-        stableSince = null;
-        catchingUp = false;
+      if (measurement && now - measurement.time < sampleInterval) return;
+      const position =
+        pageDocument.hidden && typeof player.getPosition === 'function' ? player.getPosition() : video.currentTime;
+      if (!Number.isFinite(position)) {
+        relinquish(true);
+        measurement = null;
+        return;
+      }
+      if (!measurement) {
+        measurement = {
+          time: now,
+          position,
+          stableSince: null,
+          bufferEnd: null,
+          arrival: null,
+          gaps: [],
+          behindSince: null,
+        };
         relinquish(true);
         return;
       }
-      previousPosition = position;
-      const htmlBuffer = bufferedAhead(video);
-      const bufferEnd = position + htmlBuffer;
-      if (previousBufferEnd === null || bufferEnd > previousBufferEnd + 0.01) {
-        if (lastArrival !== null) {
-          deliveryGaps.push((now - lastArrival) / 1_000);
-          if (deliveryGaps.length > 16) deliveryGaps.shift();
+      const elapsed = Math.min(1, (now - measurement.time) / 1_000);
+      if (position <= measurement.position + 0.01) {
+        // A native rate acknowledgement can precede its updated playback position.
+        if (now - measurement.time >= 1_000) {
+          measurement.stableSince = null;
+          relinquish(true);
         }
-        lastArrival = now;
-        previousBufferEnd = bufferEnd;
+        return;
       }
-      stableSince ??= now;
-      if (now - stableSince < settlingTime) return;
+      measurement.time = now;
+      measurement.position = position;
+      // Background browsers may stop updating the rendered video track; IVS still owns playback.
+      const htmlBuffer = pageDocument.hidden ? player.getBufferDuration() : bufferedAhead(video);
+      const bufferEnd = position + htmlBuffer;
+      if (measurement.bufferEnd === null || bufferEnd > measurement.bufferEnd + 0.01) {
+        if (measurement.arrival !== null) {
+          measurement.gaps.push((now - measurement.arrival) / 1_000);
+          if (measurement.gaps.length > 16) measurement.gaps.shift();
+        }
+        measurement.arrival = now;
+        measurement.bufferEnd = bufferEnd;
+      }
+      measurement.stableSince ??= now;
+      if (now - measurement.stableSince < settlingTime) return;
 
       const latency = player.getLiveLatency();
       const nativeBuffer = player.getBufferDuration();
       const buffer = Math.min(nativeBuffer, htmlBuffer);
       // Learn delivery cadence per player; sparse or late arrivals keep a larger safety reserve.
+      const catchingUp = ownership !== null && ownership.rate > 1 + rateTolerance;
       const reserve =
-        deliveryGaps.length >= 4 && lastArrival !== null
-          ? Math.max(minimumBuffer, Math.max(...deliveryGaps) + 0.25, (now - lastArrival) / 1_000 + 0.25)
+        measurement.gaps.length >= 4 && measurement.arrival !== null
+          ? Math.max(minimumBuffer, Math.max(...measurement.gaps) + 0.25, (now - measurement.arrival) / 1_000 + 0.25)
           : initialBuffer;
-      if (!Number.isFinite(latency) || !Number.isFinite(buffer) || buffer <= reserve || latency < stopLatency) {
-        catchingUp = false;
-        behindSince = null;
+      if (
+        !Number.isFinite(latency) ||
+        !Number.isFinite(buffer) ||
+        buffer <= reserve ||
+        latency < (catchingUp ? stopLatency : startLatency)
+      ) {
+        measurement.behindSince = null;
         relinquish(true);
         return;
       }
       if (!catchingUp) {
         if (buffer < reserve + 0.3) {
-          behindSince = null;
+          measurement.behindSince = null;
           return;
         }
-        behindSince ??= now;
-        if (now - behindSince < catchUpConfirmation) return;
+        measurement.behindSince ??= now;
+        if (now - measurement.behindSince < catchUpConfirmation) return;
       }
-      if (ownedRate === null && !matchesRate(1)) return;
-      catchingUp = true;
+      if (!ownership && !matchesRate(1)) return;
       const bufferRate = 1 + (buffer - reserve) / Math.max(1, reserve * 2);
-      const desired = Math.min(maximumRate, bufferRate, 1 + (latency - targetLatency) / 1.5);
-      const current = ownedRate ?? 1;
-      const step = (maximumRate <= 1.03 ? 0.01 : 0.5) * elapsed;
+      const desired = Math.min(playback.maximumRate, bufferRate, 1 + (latency - targetLatency) / 1.5);
+      const current = ownership?.rate ?? 1;
+      const step = (playback.maximumRate <= smoothMaximumRate ? 0.02 : 0.5) * elapsed;
       const next = Math.min(
-        maximumRate,
+        playback.maximumRate,
         bufferRate,
         Math.max(1, current + Math.min(step, Math.max(-step, desired - current))),
       );
@@ -241,27 +267,22 @@ export function createAdaptiveSpeedController(video: HTMLVideoElement, player: A
       } catch {
         relinquish(false);
       }
-      reset();
-      interrupted = true;
+      measurement = null;
+      playback.phase = 'interrupted';
     }
   };
 
   const suspend = (): void => {
-    reset();
+    measurement = null;
     try {
-      if (mode === 'adaptive') relinquish(true);
+      if (playback.mode === 'adaptive') relinquish(true);
     } catch {
       relinquish(false);
     }
   };
 
-  const visibilityChanged = (): void => {
-    suspend();
-    if (!pageDocument.hidden) sample();
-  };
-
   const refreshStarted = (): void => {
-    reset();
+    measurement = null;
     try {
       relinquish(true);
     } catch {
@@ -275,37 +296,50 @@ export function createAdaptiveSpeedController(video: HTMLVideoElement, player: A
   for (const event of ['pause', 'waiting', 'stalled', 'seeking', 'emptied', 'ended', 'error']) {
     video.addEventListener(event, suspend, { signal: listeners.signal, passive: true });
   }
-  pageDocument.addEventListener('visibilitychange', visibilityChanged, { signal: listeners.signal });
+  pageDocument.addEventListener('visibilitychange', sample, { signal: listeners.signal });
   video.addEventListener(streamRefreshEvent, refreshStarted, { signal: listeners.signal });
   pageDocument.defaultView?.addEventListener('pagehide', suspend, { signal: listeners.signal });
 
+  const nativeEvents = ['PlayerTimeUpdate', 'PlayerBufferUpdate'] as const;
+  const sampleInBackground = (): void => {
+    if (pageDocument.hidden) sample();
+  };
+  if (typeof player.addEventListener === 'function' && typeof player.removeEventListener === 'function') {
+    for (const event of nativeEvents) player.addEventListener(event, sampleInBackground);
+    listeners.signal.addEventListener(
+      'abort',
+      (): void => {
+        for (const event of nativeEvents) player.removeEventListener?.(event, sampleInBackground);
+      },
+      { once: true },
+    );
+  }
+
   return {
     configure(nextMode: AdaptiveSpeedMode, strength: number): void {
-      if (disposed) return;
-      if (nextMode !== mode || interrupted) {
+      if (listeners.signal.aborted) return;
+      if (nextMode !== playback.mode || playback.phase === 'interrupted') {
         try {
           relinquish(true);
         } catch {
           relinquish(false);
         }
-        reset();
-        applyingMode = true;
+        measurement = null;
+        playback.phase = 'starting';
       }
-      mode = nextMode;
-      maximumRate = strength <= 1 ? 1.03 : Math.min(2, strength);
-      interrupted = false;
+      playback.mode = nextMode;
+      playback.maximumRate = strength <= 1 ? smoothMaximumRate : Math.min(2, strength);
       sample();
     },
     dispose(): void {
-      if (disposed) return;
-      disposed = true;
+      if (listeners.signal.aborted) return;
       listeners.abort();
       try {
         relinquish(true);
       } catch {
         relinquish(false);
       }
-      reset();
+      measurement = null;
     },
   };
 }

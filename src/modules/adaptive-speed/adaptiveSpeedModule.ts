@@ -24,7 +24,7 @@ export const Modules = {
   'adaptive-speed-strength': DefineModule('SLIDER', {
     category: [Categorys.Video, 'Player'],
     label: 'Catch-up Strength',
-    description: '1× uses smooth catch-up up to 1.03×. Higher values set the maximum catch-up speed, up to 2×.',
+    description: '1× uses smooth catch-up up to 1.06×. Higher values set the maximum catch-up speed, up to 2×.',
     defaultValue: 1,
     disabledIf: { setting: 'adaptive-speed', equals: false },
     options: { min: 1, max: 2, step: 0.25, unit: '×' },
