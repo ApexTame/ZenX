@@ -143,6 +143,7 @@ export default defineConfig(({ mode }): UserConfig => {
           /[\\/]node_modules[\\/]|\0rolldown[\\/]runtime\.js/u,
           /[\\/]src[\\/]assets[\\/]Icons[\\/]/u,
           /[\\/]sidebar-(?:favorites|following-tools)[\\/]components[\\/]Native[^\\/]*\.tsx$/u,
+          /[\\/]better-sidebar[\\/]components[\\/]Native[^\\/]*\.tsx$/u,
         ],
       }),
       createModuleWatchPlugin(),

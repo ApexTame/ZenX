@@ -1,5 +1,6 @@
 # October 13, 2026
 
+- Added: Sort followed channels by viewers with a compact sidebar.
 - Improved: Pinned channels show their count and hide the heading when empty.
 - Improved: Smooth Adaptive Speed catches up faster and stays closer to live.
 - Fixed: Adaptive Speed keeps catching up when a playing stream is in a background tab.
