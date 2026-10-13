@@ -1,5 +1,7 @@
 # October 12, 2026
 
+- Fixed: Chat not connecting.
+- Fixed: Chat stops showing a loading icon when Kick's backup chat feed is available.
 - Fixed: Adaptive Speed resumes catch-up without changing the strength setting.
 - Added: Warning for multiple Kick adblockers.
 - Improved: Rewritten Adaptive Speed for smoother catch-up and more reliable playback.

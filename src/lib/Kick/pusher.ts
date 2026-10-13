@@ -1,8 +1,8 @@
 import { asRecord } from '~/common/objects';
 import { log } from '~/lib/logger';
+import { getPusherSocketUrl } from '~/lib/Kick/pusherConfig';
 import type { RealtimeEvent } from '~/types/events';
 
-const socketUrl = 'wss://ws-us2.pusher.com/app/32cbd69e4b950bf97679?protocol=7&client=js&version=8.4.0-rc2&flash=false';
 const requestTimeout = 10_000;
 const activityTimeout = 120_000;
 const pongTimeout = 30_000;
@@ -45,6 +45,9 @@ function retryDelay(attempt: number, minimum = 250): number {
 export function createPusherConnection(options: PusherOptions): PusherConnection {
   const channels = new Map<string, Subscription>();
   const lifecycle = new AbortController();
+  const clientId = crypto.randomUUID();
+  let socketUrl: string | null = null;
+  let rejectedSocketUrl: string | null = null;
   let socket: WebSocket | null = null;
   let socketController: AbortController | null = null;
   let handshakeTimer = 0;
@@ -82,8 +85,12 @@ export function createPusherConnection(options: PusherOptions): PusherConnection
     clearSocket();
     options.onDisconnect();
     if (code >= 4000 && code < 4100) {
-      rejected = true;
       log.warn('Chat connection rejected by Pusher (site/kick)', { code, reason });
+      // A retired app key can be replaced by Kick's current connection descriptor.
+      if (code === 4001 && socketUrl && rejectedSocketUrl !== socketUrl) {
+        rejectedSocketUrl = socketUrl;
+        void connect();
+      } else rejected = true;
       return;
     }
     if (retryTimer || !channels.size || !navigator.onLine) return;
@@ -200,7 +207,7 @@ export function createPusherConnection(options: PusherOptions): PusherConnection
         log.warn('Pusher rejected a chat request (site/kick)', { code });
         return;
       }
-      reconnect('Pusher protocol error', code);
+      reconnect(typeof data?.message === 'string' ? data.message : 'Pusher protocol error', code);
       return;
     }
     if (typeof channel !== 'string') return;
@@ -223,13 +230,27 @@ export function createPusherConnection(options: PusherOptions): PusherConnection
       options.onEvent(channel, { name: event, data: parseData(envelope.data) });
   };
 
-  function connect(): void {
-    if (lifecycle.signal.aborted || rejected || socket || !channels.size || !navigator.onLine) return;
+  async function connect(): Promise<void> {
+    if (lifecycle.signal.aborted || rejected || socketController || !channels.size || !navigator.onLine) return;
+    const controller = new AbortController();
+    socketController = controller;
+    const currentAttempt = (): boolean => !lifecycle.signal.aborted && socketController === controller;
+    handshakeTimer = window.setTimeout(() => {
+      if (currentAttempt()) reconnect('Connection setup timed out');
+    }, requestTimeout);
     try {
+      const url = await getPusherSocketUrl(clientId, controller.signal);
+      if (!currentAttempt()) return;
+      if (url === rejectedSocketUrl) {
+        rejected = true;
+        clearSocket();
+        return;
+      }
+      socketUrl = url;
+      rejectedSocketUrl = null;
       const next = new window.WebSocket(socketUrl);
       socket = next;
-      socketController = new AbortController();
-      const { signal } = socketController;
+      const { signal } = controller;
       const current = (): boolean => !lifecycle.signal.aborted && socket === next;
       next.addEventListener(
         'message',
@@ -248,15 +269,12 @@ export function createPusherConnection(options: PusherOptions): PusherConnection
       next.addEventListener(
         'close',
         (event) => {
-          if (current()) reconnect('Socket closed', event.code);
+          if (current()) reconnect(event.reason || 'Socket closed', event.code);
         },
         { signal },
       );
-      handshakeTimer = window.setTimeout(() => {
-        if (current()) reconnect('Handshake timed out');
-      }, requestTimeout);
     } catch {
-      reconnect('Could not open socket');
+      if (currentAttempt()) reconnect('Could not open socket');
     }
   }
 

@@ -52,7 +52,7 @@ export interface ChatReply {
 export type MentionClickHandler = (username: string, x: number, y: number) => void;
 
 export type ChatModerationState = 'deleted' | 'banned' | 'timedout';
-export type ChatConnectionStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting';
+export type ChatConnectionStatus = 'idle' | 'connecting' | 'connected' | 'fallback' | 'reconnecting';
 
 export interface ChatAutoModeration {
   rules: string[];

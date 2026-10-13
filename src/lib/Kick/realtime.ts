@@ -30,7 +30,8 @@ interface ChatRoom {
   channel: string;
   channels: string[];
   sessions: Set<ChatSession>;
-  status: ChatConnectionStatus;
+  status: Exclude<ChatConnectionStatus, 'fallback'>;
+  nativeAvailable: boolean;
   recoveryTimer: number;
   recoveryAttempts: number;
   needsRecovery: boolean;
@@ -86,10 +87,18 @@ function scheduleRecovery(room: ChatRoom): void {
   }, delay);
 }
 
-function setStatus(room: ChatRoom, status: ChatConnectionStatus): void {
-  if (room.status === status) return;
+function getSessionStatus(room: ChatRoom): ChatConnectionStatus {
+  return room.status !== 'connected' && room.nativeAvailable ? 'fallback' : room.status;
+}
+
+function setStatus(room: ChatRoom, status: ChatRoom['status']): void {
+  const previous = getSessionStatus(room);
+  const changed = room.status !== status;
   room.status = status;
-  notify(room, (session) => session.onConnectionChange(status));
+  if (!navigator.onLine) room.nativeAvailable = false;
+  const current = getSessionStatus(room);
+  if (current !== previous) notify(room, (session) => session.onConnectionChange(current));
+  if (!changed) return;
   if (status === 'connected') {
     window.clearTimeout(room.recoveryTimer);
     room.recoveryTimer = room.recoveryAttempts = 0;
@@ -140,6 +149,10 @@ export function publishNativeChatMessages(messages: unknown[]): void {
     if (nativeSnapshots.size > 20) nativeSnapshots.delete(nativeSnapshots.keys().next().value!);
     const room = rooms.get(channel);
     if (!room) return;
+    if (!room.nativeAvailable && navigator.onLine) {
+      room.nativeAvailable = true;
+      if (room.status !== 'connected') notify(room, (session) => session.onConnectionChange('fallback'));
+    }
     for (const { id, message } of current) {
       if (!previousIds.has(id)) deliver(room, channel, { name: 'App\\Events\\ChatMessageEvent', data: message });
     }
@@ -181,6 +194,7 @@ export function connectChatEvents(options: ChatConnectionOptions): () => void {
       ],
       sessions: new Set(),
       status: 'connecting',
+      nativeAvailable: navigator.onLine && Boolean(nativeSnapshots.get(channel)?.length),
       recoveryTimer: 0,
       recoveryAttempts: 0,
       needsRecovery: true,
@@ -194,7 +208,7 @@ export function connectChatEvents(options: ChatConnectionOptions): () => void {
     messageIds: new Set(initialMessageIds.slice(-maximumMessageIds)),
   };
   room.sessions.add(session);
-  options.onConnectionChange(room.status);
+  options.onConnectionChange(getSessionStatus(room));
   if (newRoom) {
     const socket = getConnection();
     room.channels.forEach((name) => {

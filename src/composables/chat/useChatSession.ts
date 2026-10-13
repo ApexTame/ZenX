@@ -87,7 +87,11 @@ export function useChatSession(route: KickRoute) {
       timeline,
       prepareMessage: handleMessage,
       onConnectionChange: (connection) =>
-        setStatus((current) => ({ ...current, connection, error: connection === 'connected' ? null : current.error })),
+        setStatus((current) => ({
+          ...current,
+          connection,
+          error: connection === 'connected' || connection === 'fallback' ? null : current.error,
+        })),
       onRecovery: () => setStatus((current) => ({ ...current, error: null })),
     });
   }, [loaded, timeline]);
