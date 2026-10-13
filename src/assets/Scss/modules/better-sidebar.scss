@@ -1,13 +1,19 @@
-.zenx-better-sidebar.expanded {
-  > section,
-  + section {
+.zenx-better-sidebar.expanded > section,
+.zenx-better-sidebar.expanded + section {
+  gap: 0;
+
+  a > div:first-child {
+    width: 28px;
+    height: 28px;
+  }
+
+  a > div:last-child > div:first-child {
     gap: 0;
   }
 
-  a > div:first-child,
-  + section a > div:first-child {
-    width: 28px;
-    height: 28px;
+  a > div:last-child > div:first-child > span + span {
+    font-size: 12px;
+    line-height: 16px;
   }
 }
 
