@@ -38,6 +38,11 @@ export function createVodChatSearch({ onMessages, onProgress, isFull }: VodChatS
 
   return {
     cancel,
+    reset(): void {
+      cancel();
+      resume = null;
+      completed.length = 0;
+    },
     async load(channelId: number, source: ReplaySource, from: number, to: number): Promise<void> {
       cancel();
       const request = new AbortController();

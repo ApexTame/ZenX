@@ -8,7 +8,7 @@ export const ModuleId = 'action-command';
 export const Module = DefineModule('TOGGLE', {
   category: [Categorys.Chat, 'Moderation'],
   label: 'Action Command',
-  description: 'Moderates every user whose message matches a pattern using /action. Use carefully.',
+  description: 'Runs /action on all matching users. Use carefully.',
   defaultValue: false,
   effect: (enabled): void => setChatFeature('actionCommand', enabled),
 });

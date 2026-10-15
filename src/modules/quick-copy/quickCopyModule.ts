@@ -14,7 +14,7 @@ export const Module = DefineModule('SELECT', {
     {
       label: 'Emote + text',
       value: 'emote-text',
-      description: 'Click on emotes or chat messages to copy them to the chat input.',
+      description: 'Click text or emotes to copy them to the chat input.',
     },
     { label: 'Text only', value: 'text-only', description: 'Click on chat messages to copy them to the chat input.' },
   ],

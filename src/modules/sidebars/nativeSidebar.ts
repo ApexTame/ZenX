@@ -10,6 +10,7 @@ export interface NativeFollowing {
   owner: ReactFiber;
   host: HTMLElement;
   heading: NativeSidebarElement;
+  rowLimit: () => number;
   refresh: (onMounted: (restore: () => void) => void) => void;
 }
 
@@ -47,6 +48,14 @@ export function findNativeFollowing(section: ReactFiber): NativeFollowing | null
     owner,
     host,
     heading,
+    rowLimit: () => {
+      for (let hook = owner.memoizedState; hook; hook = hook.next) {
+        const queue = Reflect.get(hook, 'queue') as { dispatch?: unknown; lastRenderedState?: unknown } | undefined;
+        if (typeof hook.memoizedState !== 'number' || typeof queue?.dispatch !== 'function') continue;
+        return typeof queue.lastRenderedState === 'number' ? queue.lastRenderedState : hook.memoizedState;
+      }
+      return 5;
+    },
     refresh: (onMounted) => {
       for (let hook = owner.memoizedState; hook; hook = hook.next) {
         const count = hook.memoizedState;
@@ -67,6 +76,13 @@ export function findNativeSidebar(section: ReactFiber): NativeSidebar | null {
   const following = findNativeFollowing(section);
   if (!following) return null;
   const { owner } = following;
+  const offline = findReactComponent<Record<string, unknown>>(
+    (fiber) =>
+      typeof fiber.memoizedProps?.slug === 'string' &&
+      fiber.memoizedProps.gaEvent === 'click_sidebar_offline_channel' &&
+      fiber.memoizedProps.sectionName !== 'zenx-favorites',
+    owner,
+  );
   const channelFiber =
     findReactComponent<Record<string, unknown>>(
       (fiber) => typeof fiber.memoizedProps?.slug === 'string' && fiber.memoizedProps.sectionName === 'following',
@@ -78,21 +94,16 @@ export function findNativeSidebar(section: ReactFiber): NativeSidebar | null {
         typeof fiber.memoizedProps.viewerCount === 'number' &&
         typeof fiber.memoizedProps.sectionName === 'string' &&
         fiber.memoizedProps.sectionName !== 'zenx-favorites',
-    );
+    ) ??
+    offline;
   const link = channelFiber?.child;
-  const offline = findReactComponent<Record<string, unknown>>(
-    (fiber) =>
-      typeof fiber.memoizedProps?.slug === 'string' &&
-      fiber.memoizedProps.gaEvent === 'click_sidebar_offline_channel' &&
-      fiber.memoizedProps.sectionName !== 'zenx-favorites',
-    owner,
-  )?.child;
-  if (!link?.memoizedProps || !('tooltipContent' in link.memoizedProps)) return null;
+  const offlineLink = offline?.child;
+  if (!link?.memoizedProps || (!('tooltipContent' in link.memoizedProps) && channelFiber !== offline)) return null;
   return {
     ...following,
     channel: createElement(link.elementType as ElementType, link.memoizedProps) as NativeSidebarElement,
-    offlineChannel: offline?.memoizedProps
-      ? (createElement(offline.elementType as ElementType, offline.memoizedProps) as NativeSidebarElement)
+    offlineChannel: offlineLink?.memoizedProps
+      ? (createElement(offlineLink.elementType as ElementType, offlineLink.memoizedProps) as NativeSidebarElement)
       : null,
   };
 }

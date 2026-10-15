@@ -9,7 +9,7 @@ export const Chat = MentionAlerts;
 export const Module = DefineModule('TOGGLE', {
   category: [Categorys.Chat, 'Highlights'],
   label: 'Mention Alerts',
-  description: 'Flashes the browser tab title when someone mentions or replies to you.',
+  description: 'Flashes the tab title for mentions and replies.',
   defaultValue: true,
   effect: (enabled): void => setChatFeature('mentionAlerts', enabled),
 });

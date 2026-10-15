@@ -1,0 +1,23 @@
+.zenx-compact-sidebar #sidebar-wrapper {
+  container: zenx-sidebar / inline-size;
+}
+
+@container zenx-sidebar (min-width: 100px) {
+  #sidebar-wrapper section {
+    gap: 0;
+
+    a > div:first-child {
+      width: 28px;
+      height: 28px;
+    }
+
+    a > div:last-child > div:first-child {
+      gap: 0;
+    }
+
+    a > div:last-child > div:first-child > span + span {
+      font-size: 12px;
+      line-height: 16px;
+    }
+  }
+}

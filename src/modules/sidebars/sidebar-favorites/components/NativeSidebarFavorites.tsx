@@ -20,6 +20,7 @@ export interface SidebarFavoritesView {
 interface NativeSidebarFavoritesProps {
   sidebar: NativeSidebar;
   initialView: SidebarFavoritesView;
+  nativeChannels?: FollowedChannel[];
   restoreRowLimit: () => void;
   children: ReactNode;
 }
@@ -43,6 +44,7 @@ export class NativeSidebarFavorites extends Component<
     if (!view) return this.props.children;
     const { sidebar } = this.props;
     const channels = new Map(view.channels);
+    this.props.nativeChannels?.forEach((channel) => channels.set(channel.channelSlug.toLowerCase(), channel));
     const pinned = new Set(view.settings.channels.map(({ slug }) => slug));
     const following = filterPinnedFollowing(this.props.children, pinned, channels);
     return [

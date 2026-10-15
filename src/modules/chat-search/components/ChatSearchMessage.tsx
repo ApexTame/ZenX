@@ -3,12 +3,11 @@ import { ChatUser } from '~/app/chat/Chat/ChatUser';
 import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
 import { Tooltip } from '~/UI/Tooltip';
 import type { SearchMessage } from '~/modules/chat-search/useChatSearchPanel';
-import type { ChatMessage } from '~/types/chat';
 import type { EmoteMap } from '~/types/emotes';
 
 interface MessageActions {
   onSeek: (seconds: number) => void;
-  onCopy: (message: ChatMessage, x: number, y: number) => void;
+  onCopy: (value: string, x: number, y: number) => void;
 }
 
 interface ChatSearchMessageProps extends MessageActions {
@@ -41,10 +40,10 @@ export function ChatSearchMessage({
     event.preventDefault();
     toggleContext();
   };
-  const handleCopy = (event: MouseEvent<HTMLDivElement>): void => {
+  const handleCopy = (event: MouseEvent<HTMLElement>, value = message.content): void => {
     event.preventDefault();
     event.stopPropagation();
-    onCopy(message, event.clientX, event.clientY);
+    onCopy(value, event.clientX, event.clientY);
   };
 
   return (
@@ -58,9 +57,15 @@ export function ChatSearchMessage({
     >
       <Tooltip variant="chat" content={timestampTooltip}>
         {seconds === null ? (
-          <span className="zenx-chat-search-time">{time}</span>
+          <span className="zenx-chat-search-time" onContextMenu={(event) => handleCopy(event, time)}>
+            {time}
+          </span>
         ) : (
-          <button className="zenx-chat-search-time" onClick={() => onSeek(seconds)}>
+          <button
+            className="zenx-chat-search-time"
+            onClick={() => onSeek(seconds)}
+            onContextMenu={(event) => handleCopy(event, time)}
+          >
             {time}
           </button>
         )}
@@ -72,7 +77,10 @@ export function ChatSearchMessage({
             <MessageTokens content={message.reply.content} emotes={emotes} />
           </div>
         )}
-        <ChatUser sender={message.sender} />{' '}
+        <ChatUser
+          sender={message.sender}
+          onUsernameContextMenu={(event) => handleCopy(event, message.sender.username)}
+        />{' '}
         <span>
           <MessageTokens content={message.content} emotes={emotes} />
         </span>

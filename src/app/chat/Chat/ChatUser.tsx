@@ -1,9 +1,15 @@
 import type { KickChatSender } from '~/types/chat';
+import type { MouseEventHandler } from 'react';
 import { Badges } from '~/app/chat/badges/Badges';
 import { useChatInteractions } from '~/app/chat/ChatContext';
 import { useSevenTvUsernameStyle } from '~/composables/useSeventvCosmetics';
 
-export function ChatUser({ sender }: { sender: KickChatSender }): React.JSX.Element {
+interface ChatUserProps {
+  sender: KickChatSender;
+  onUsernameContextMenu?: MouseEventHandler<HTMLButtonElement>;
+}
+
+export function ChatUser({ sender, onUsernameContextMenu }: ChatUserProps): React.JSX.Element {
   const { onUserClick } = useChatInteractions();
   const usernameStyle = useSevenTvUsernameStyle(sender);
 
@@ -13,6 +19,7 @@ export function ChatUser({ sender }: { sender: KickChatSender }): React.JSX.Elem
       <button
         className="zenx-chat-user-username"
         style={usernameStyle}
+        onContextMenu={onUsernameContextMenu}
         onPointerDown={(event) => {
           if (event.button !== 0) return;
           event.stopPropagation();

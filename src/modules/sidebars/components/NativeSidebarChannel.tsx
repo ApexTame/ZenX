@@ -3,7 +3,7 @@ import OfflineIcon from '~/assets/Icons/Kick/OfflineIcon';
 import { nativeSidebarChildren } from '~/modules/sidebars/nativeSidebar';
 import type { NativeSidebarElement } from '~/modules/sidebars/nativeSidebar';
 
-interface NativeFavoriteChannelProps {
+interface NativeSidebarChannelProps {
   slug: string;
   username: string;
   profilePicture: string;
@@ -17,7 +17,7 @@ interface NativeFavoriteChannelProps {
   template: NativeSidebarElement;
 }
 
-export function NativeFavoriteChannel(props: NativeFavoriteChannelProps): ReactNode {
+export function NativeSidebarChannel(props: NativeSidebarChannelProps): ReactNode {
   const { template, slug, username, profilePicture, categoryName, title, viewerCount, showViewCount } = props;
   const [avatar, information] = nativeSidebarChildren(template.props.children);
   if (!avatar || !information) return null;
@@ -38,7 +38,7 @@ export function NativeFavoriteChannel(props: NativeFavoriteChannelProps): ReactN
       ...linkProps,
       href: `/${slug}`,
       isActive: location.pathname === `/${slug}` || location.pathname.startsWith(`/${slug}/`),
-      'data-testid': `zenx-sidebar-favorite-${slug}`,
+      'data-testid': `zenx-sidebar-${props.sectionName}-${slug}`,
       ...(live && template.props.tooltipContent && tooltip
         ? {
             tooltipContent: {

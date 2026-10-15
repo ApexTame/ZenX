@@ -51,22 +51,57 @@ export function createSevenTvUsernameStyle(
 }
 
 const cosmeticsCache = new Map<number, SevenTvUserCosmetics | null>();
+type CosmeticsListener = (cosmetics: SevenTvUserCosmetics | null) => void;
+interface CosmeticsRequest {
+  controller: AbortController;
+  listeners: Set<CosmeticsListener>;
+  started: boolean;
+}
+const pendingCosmetics = new Map<number, CosmeticsRequest>();
+let activeRequests = 0;
 
-const pendingCosmetics = new Map<number, Promise<SevenTvUserCosmetics | null>>();
+function loadPendingCosmetics(): void {
+  for (const [userId, request] of pendingCosmetics) {
+    if (activeRequests >= 4) break;
+    if (request.started) continue;
+    request.started = true;
+    activeRequests++;
+    void getSevenTvUserCosmetics(userId, request.controller.signal)
+      .then((cosmetics) => {
+        if (request.controller.signal.aborted) return;
+        cosmeticsCache.set(userId, cosmetics);
+        if (cosmeticsCache.size > 512) cosmeticsCache.delete(cosmeticsCache.keys().next().value!);
+        request.listeners.forEach((listener) => listener(cosmetics));
+      })
+      .catch(() => {
+        if (!request.controller.signal.aborted) request.listeners.forEach((listener) => listener(null));
+      })
+      .finally(() => {
+        if (pendingCosmetics.get(userId) === request) pendingCosmetics.delete(userId);
+        activeRequests--;
+        loadPendingCosmetics();
+      });
+  }
+}
 
-function loadCosmetics(userId: number): Promise<SevenTvUserCosmetics | null> {
-  if (cosmeticsCache.has(userId)) return Promise.resolve(cosmeticsCache.get(userId) ?? null);
-
-  const pending = pendingCosmetics.get(userId);
-  if (pending) return pending;
-
-  const request = getSevenTvUserCosmetics(userId).then((cosmetics) => {
-    cosmeticsCache.set(userId, cosmetics);
-    pendingCosmetics.delete(userId);
-    return cosmetics;
-  });
-  pendingCosmetics.set(userId, request);
-  return request;
+function subscribeCosmetics(userId: number, listener: CosmeticsListener): () => void {
+  if (cosmeticsCache.has(userId)) {
+    listener(cosmeticsCache.get(userId) ?? null);
+    return () => undefined;
+  }
+  let request = pendingCosmetics.get(userId);
+  if (!request) {
+    request = { controller: new AbortController(), listeners: new Set(), started: false };
+    pendingCosmetics.set(userId, request);
+    queueMicrotask(loadPendingCosmetics);
+  }
+  request.listeners.add(listener);
+  return (): void => {
+    request.listeners.delete(listener);
+    if (request.listeners.size) return;
+    request.controller.abort();
+    if (pendingCosmetics.get(userId) === request) pendingCosmetics.delete(userId);
+  };
 }
 
 export function useSevenTvCosmetics(userId: number, enabled = true): SevenTvUserCosmetics | null {
@@ -78,13 +113,7 @@ export function useSevenTvCosmetics(userId: number, enabled = true): SevenTvUser
   useEffect(() => {
     if (!enabled) return;
 
-    let active = true;
-    void loadCosmetics(userId).then((result) => {
-      if (active) setState({ userId, cosmetics: result });
-    });
-    return (): void => {
-      active = false;
-    };
+    return subscribeCosmetics(userId, (cosmetics) => setState({ userId, cosmetics }));
   }, [enabled, userId]);
 
   if (!enabled) return null;

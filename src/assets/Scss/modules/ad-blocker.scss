@@ -1,23 +1,20 @@
 .zenx-ad-blocker-notice {
   position: absolute;
-  top: 16px;
-  right: 16px;
+  inset-block-start: 16px;
+  inset-inline-end: 16px;
   z-index: 40;
   max-width: calc(100% - 32px);
   padding: 8px 12px;
-  color: var(--zenx-player-control-icon);
-  background: var(--zenx-player-menu-background);
   border-radius: var(--zenx-radius);
+  background: var(--zenx-player-menu-background);
   box-shadow: var(--zenx-player-menu-shadow);
-  font-family: var(--zenx-font-family);
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 20px;
+  color: var(--zenx-player-control-icon);
+  font: 600 14px / 20px var(--zenx-font-family);
   pointer-events: none;
-  animation: zenx-ad-blocker-notice-in 180ms ease;
+  animation: zenx-ad-notice-arrive 180ms ease-out;
 }
 
-@keyframes zenx-ad-blocker-notice-in {
+@keyframes zenx-ad-notice-arrive {
   from {
     opacity: 0;
     transform: translateX(-12px);

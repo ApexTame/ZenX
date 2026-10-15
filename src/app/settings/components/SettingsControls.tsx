@@ -43,6 +43,7 @@ export default function SettingsControls({
                 <EditorControl
                   key={module.id}
                   module={module}
+                  definitions={definitions}
                   notice={moduleNoticeIds.has(module.id)}
                   onOpen={onEditorOpen}
                 />

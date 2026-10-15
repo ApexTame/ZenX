@@ -11,7 +11,7 @@ export const Modules = {
   'kick-background-color': DefineModule('COLOR', {
     category: [Categorys.Appearance, 'Colors'],
     label: 'Change Kick Background Colors',
-    description: "Changes Kick's website background without changing menus or popouts.",
+    description: "Changes Kick's page background.",
     defaultValue: DefaultKickBackgroundColor,
     effect: (color): (() => void) => applyKickBackgroundColor(document, color),
   }),

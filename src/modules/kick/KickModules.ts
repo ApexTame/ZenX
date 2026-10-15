@@ -52,7 +52,7 @@ export const Modules: Record<string, ModuleDefinition> = {
   'custom-chat-font-size': DefineModule('TEXT', {
     category: [Categorys.Chat, 'Appearance'],
     label: 'Custom Chat Font Size',
-    description: "Overrides Kick's chat font size. Leave blank to use Kick's font-size slider.",
+    description: "Sets chat font size. Leave blank to use Kick's.",
     defaultValue: '',
     placeholder: '16',
     unit: 'px',
@@ -99,18 +99,18 @@ export const Modules: Record<string, ModuleDefinition> = {
   'typed-emote-images': DefineModule('SELECT', {
     category: [Categorys.Chat, 'Emotes'],
     label: 'Show Emote Images',
-    description: 'Turns a completed emote name into its image in the input after pressing Space.',
+    description: 'Shows emote images after typing a name and Space.',
     options: [
       { label: 'Disabled', value: 'disabled', description: 'Disable emote images.' },
       {
         label: 'Auto Capitalize',
         value: 'auto-capitalize',
-        description: 'Match typed emote names regardless of capitalization and show their images.',
+        description: 'Matches emote names in any capitalization.',
       },
       {
         label: 'Only Caps',
         value: 'only-caps',
-        description: 'Show an emote image only when its name is typed in all caps, even if the emote uses mixed case.',
+        description: 'Shows images when you type emote names in all caps.',
       },
     ],
     defaultValue: 'only-caps',
@@ -184,7 +184,7 @@ export const Modules: Record<string, ModuleDefinition> = {
   'ignore-clear-chat': DefineModule('TOGGLE', {
     category: [Categorys.Chat, 'Moderation'],
     label: 'Ignore Clear Chat',
-    description: 'Keeps chat messages when a moderator or broadcaster clears chat.',
+    description: 'Keeps messages when the channel clears chat.',
     defaultValue: false,
     effect: (enabled): void => setChatFeature('ignoreClearChat', enabled),
   }),

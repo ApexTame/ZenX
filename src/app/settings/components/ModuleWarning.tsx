@@ -7,15 +7,9 @@ interface ModuleWarningProps {
   warning: ModuleEnableWarning;
   onCancel: () => void;
   onConfirm: () => void;
-  pending?: boolean;
 }
 
-export function ModuleWarning({
-  warning,
-  onCancel,
-  onConfirm,
-  pending = false,
-}: ModuleWarningProps): React.JSX.Element {
+export function ModuleWarning({ warning, onCancel, onConfirm }: ModuleWarningProps): React.JSX.Element {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -40,7 +34,7 @@ export function ModuleWarning({
       aria-describedby={descriptionId}
       onCancel={(event): void => {
         event.preventDefault();
-        if (!pending) onCancel();
+        onCancel();
       }}
     >
       <div className="zenx-settings-warning-heading">
@@ -55,12 +49,8 @@ export function ModuleWarning({
       </div>
 
       <div className="zenx-settings-warning-actions">
-        <button disabled={pending} onClick={onCancel}>
-          Cancel
-        </button>
-        <button disabled={pending} onClick={onConfirm}>
-          {pending ? 'Enabling…' : (warning.confirmLabel ?? 'Enable')}
-        </button>
+        <button onClick={onCancel}>Cancel</button>
+        <button onClick={onConfirm}>{warning.confirmLabel ?? 'Enable'}</button>
       </div>
     </dialog>,
     portalTarget,

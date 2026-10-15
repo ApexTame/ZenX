@@ -1,5 +1,5 @@
 import packageJson from './package.json' with { type: 'json' };
-import { AdBlockerOrigins, AdBlockerPermission } from './src/modules/ad-blocker/adBlockerConfig.js';
+import { AdBlockerRulesetId } from './src/modules/ad-blocker/adBlockerConfig.js';
 
 export type BrowserTarget = 'chromium' | 'firefox';
 
@@ -23,9 +23,10 @@ interface ExtensionManifest {
     default_icon: Record<string, string>;
   };
   permissions: string[];
-  optional_permissions: string[];
   host_permissions: string[];
-  optional_host_permissions: string[];
+  declarative_net_request: {
+    rule_resources: { id: string; enabled: boolean; path: string }[];
+  };
   background: ManifestBackground;
   content_scripts: Array<{
     matches: string[];
@@ -69,10 +70,11 @@ export function createManifest(target: BrowserTarget, development = false): Exte
       default_title: 'ZenX',
       default_icon: icons,
     },
-    permissions: target === 'firefox' ? [AdBlockerPermission] : [],
-    optional_permissions: target === 'firefox' ? [] : [AdBlockerPermission],
+    permissions: ['declarativeNetRequest', 'storage'],
     host_permissions: development ? [...kickMatches, 'http://127.0.0.1/*'] : kickMatches,
-    optional_host_permissions: AdBlockerOrigins,
+    declarative_net_request: {
+      rule_resources: [{ id: AdBlockerRulesetId, enabled: false, path: 'rules/ad-domains.json' }],
+    },
     background:
       target === 'firefox'
         ? { scripts: ['entry/background.js'], type: 'module' }
@@ -87,7 +89,7 @@ export function createManifest(target: BrowserTarget, development = false): Exte
     ],
     web_accessible_resources: [
       {
-        resources: ['modules/main.js', 'index.html', 'entry/settings.js', 'chunks/*.js', 'assets/*'],
+        resources: ['modules/main.js', 'chunks/*.js', 'assets/*'],
         matches: kickMatches,
       },
     ],

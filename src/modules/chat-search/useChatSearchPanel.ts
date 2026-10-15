@@ -3,6 +3,8 @@ import { useChatContext } from '~/app/chat/ChatContext';
 import { asRecord } from '~/common/objects';
 import { getNativePlayer } from '~/composables/usePlayerHost';
 import type { ChatMessage } from '~/types/chat';
+import { formatSearchTime } from '~/modules/chat-search/chatSearchTime';
+import { useChatSearchTimeRange } from '~/modules/chat-search/useChatSearchTimeRange';
 import type { ChatSearchStore } from '~/modules/chat-search/chatSearchStore';
 import type { SearchQuery } from '~/modules/chat-search/chatSearchIndex';
 
@@ -23,20 +25,6 @@ function seekVideo(video: HTMLVideoElement, seconds: number): void {
   else video.currentTime = time;
 }
 
-function formatSearchTime(seconds: number): string {
-  const value = Math.max(0, Math.floor(seconds));
-  return `${Math.floor(value / 3600)}:${String(Math.floor(value / 60) % 60).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`;
-}
-
-function parseSearchTime(value: string): number | null {
-  if (!value.trim()) return null;
-  if (!/^\d+(?::[0-5]\d){0,2}$/.test(value.trim())) return NaN;
-  return value
-    .trim()
-    .split(':')
-    .reduce((seconds, part) => seconds * 60 + Number(part), 0);
-}
-
 export interface SearchMessage {
   message: ChatMessage;
   time: string;
@@ -50,19 +38,15 @@ export function useChatSearchPanel(store: ChatSearchStore) {
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const [query, setQuery] = useState(store.getQuery);
   const [tab, setTab] = useState<SearchTab>('search');
-  const [fromInput, setFromInput] = useState('');
-  const [toInput, setToInput] = useState('');
-  const [duration, setDuration] = useState(replayVideo?.duration ?? 0);
   const [copyNotice, setCopyNotice] = useState<{ x: number; y: number; text: string } | null>(null);
   const [timestampFormatter] = useState(
     () => new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
   );
   const source = state.replaySource;
   const offset = source ? source.startedAt + source.offsetSeconds * 1_000 : 0;
-  const from = parseSearchTime(fromInput) ?? 0;
-  const to = parseSearchTime(toInput) ?? duration;
-  const rangeValid =
-    !isVod || (Number.isFinite(from) && Number.isFinite(to) && from >= 0 && to > from && to <= duration);
+  const timeRange = useChatSearchTimeRange(replayVideo, offset);
+  const { from, to } = timeRange;
+  const rangeValid = !isVod || timeRange.valid;
   const ready =
     !isVod ||
     (!snapshot.loading &&
@@ -70,14 +54,6 @@ export function useChatSearchPanel(store: ChatSearchStore) {
         (snapshot.range !== null &&
           snapshot.range.from <= offset + from * 1_000 &&
           snapshot.range.to >= offset + to * 1_000)));
-
-  useEffect(() => {
-    if (!replayVideo) return;
-    const update = (): void => setDuration(replayVideo.duration);
-    replayVideo.addEventListener('durationchange', update);
-    update();
-    return (): void => replayVideo.removeEventListener('durationchange', update);
-  }, [replayVideo]);
 
   useEffect(() => {
     if (!rangeValid) return;
@@ -91,7 +67,7 @@ export function useChatSearchPanel(store: ChatSearchStore) {
   useEffect(() => {
     if (!isVod || !rangeValid || !source || !state.historyChannelId) return;
     const channelId = state.historyChannelId;
-    // Range edits settle before starting another background request.
+    // Wait for playback metadata and batch an applied range before loading.
     const timer = setTimeout(() => void store.loadVod(channelId, source, from, to), 300);
     return (): void => {
       clearTimeout(timer);
@@ -121,12 +97,12 @@ export function useChatSearchPanel(store: ChatSearchStore) {
   const seek = (seconds: number): void => {
     if (replayVideo && Number.isFinite(seconds)) seekVideo(replayVideo, seconds);
   };
-  const copy = (message: ChatMessage, x: number, y: number): void => {
+  const copy = (value: string, x: number, y: number): void => {
     const position = {
       x: Math.max(8, Math.min(x + 8, window.innerWidth - 180)),
       y: Math.max(8, Math.min(y + 8, window.innerHeight - 40)),
     };
-    void navigator.clipboard.writeText(message.content).then(
+    void navigator.clipboard.writeText(value).then(
       () => setCopyNotice({ ...position, text: 'Copied' }),
       () => setCopyNotice({ ...position, text: 'Could not copy' }),
     );
@@ -137,7 +113,9 @@ export function useChatSearchPanel(store: ChatSearchStore) {
       if (!message) return [];
       const seconds = source ? (Date.parse(message.createdAt) - offset) / 1_000 : null;
       const time =
-        seconds === null ? timestampFormatter.format(new Date(message.createdAt)) : formatSearchTime(seconds);
+        seconds === null || timeRange.mode === 'local'
+          ? timestampFormatter.format(new Date(message.createdAt))
+          : formatSearchTime(seconds);
       return [{ message, time, seconds }];
     });
   const retry = (): void => {
@@ -155,25 +133,10 @@ export function useChatSearchPanel(store: ChatSearchStore) {
     copyNotice,
     pageDocument: host.ownerDocument,
     isVod,
+    wholeVod: timeRange.wholeVod,
     range: { from, to, valid: rangeValid },
     ready,
-    vod: isVod
-      ? {
-          from: fromInput,
-          to: toInput,
-          endLabel: Number.isFinite(duration) ? formatSearchTime(duration) : 'hh:mm:ss',
-          setFrom: (value: string): void => {
-            store.cancel();
-            setFromInput(value);
-            changeQuery({});
-          },
-          setTo: (value: string): void => {
-            store.cancel();
-            setToInput(value);
-            changeQuery({});
-          },
-        }
-      : null,
+    vod: isVod ? timeRange.input : null,
     setTab,
     changeQuery,
     selectContext,

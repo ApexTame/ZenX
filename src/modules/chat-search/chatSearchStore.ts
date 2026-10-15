@@ -1,4 +1,5 @@
 import type { ChatMessage } from '~/types/chat';
+import type { ReplaySource } from '~/types/playback';
 import type { ChatTimeline } from '~/common/chat/chatTimeline';
 import { createVodChatSearch } from '~/modules/chat-search/vodChatSearch';
 import { createChatSearchIndex, initialSearchQuery, runChatSearchWorker } from '~/modules/chat-search/chatSearchIndex';
@@ -43,6 +44,7 @@ export function createChatSearchStore() {
   let unsubscribe: (() => void) | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let watchdog: ReturnType<typeof setTimeout> | null = null;
+  let active = false;
   let inFlight = false;
   let failed = false;
   let query = initialSearchQuery;
@@ -55,6 +57,7 @@ export function createChatSearchStore() {
   let emotesChanged = true;
   let exporting = false;
   let fetching = false;
+  let vodRange: { key: string; from: number; to: number } | null = null;
 
   const publish = (next: Partial<ChatSearchSnapshot>): void => {
     snapshot = { ...snapshot, ...next };
@@ -122,12 +125,16 @@ export function createChatSearchStore() {
       inFlight = false;
       const { exportIds, ...results } = event.data;
       buffered = queryChanged ? null : results;
-      const finished = !fetching && !pending.size && !queryChanged && !windowChanged && !emotesChanged;
-      publish({ results: showRows(results), ...(finished ? { loading: false } : {}) });
       if (exportIds && exporting) {
         download(exportIds);
         exporting = false;
       }
+      if (!active) {
+        if (exporting) schedule(0);
+        return;
+      }
+      const finished = !fetching && !pending.size && !queryChanged && !windowChanged && !emotesChanged;
+      publish({ results: showRows(results), ...(finished ? { loading: false } : {}) });
       if (pending.size || queryChanged || windowChanged || emotesChanged || exporting)
         schedule(windowChanged ? 0 : 200);
     };
@@ -135,7 +142,7 @@ export function createChatSearchStore() {
   };
   const flush = (): void => {
     timer = null;
-    if (inFlight) return;
+    if ((!active && !exporting) || inFlight) return;
     try {
       if (!worker) createWorker();
       const send = (request: SearchRequest): void => worker?.postMessage(request);
@@ -171,6 +178,7 @@ export function createChatSearchStore() {
     }
   };
   const schedule = (delay = 200): void => {
+    if (!active && !exporting) return;
     if (delay === 0 && timer) {
       clearTimeout(timer);
       timer = null;
@@ -179,6 +187,10 @@ export function createChatSearchStore() {
   };
   const ingest = (next: ChatMessage[]): void => {
     for (const message of next) {
+      if (vodRange) {
+        const time = Date.parse(message.createdAt);
+        if (!(time >= vodRange.from && time <= vodRange.to)) continue;
+      }
       if (messages.get(message.id) === message) continue;
       if (!messages.has(message.id) && messages.size >= messageLimit) {
         if (!snapshot.limitReached) publish({ limitReached: true });
@@ -213,6 +225,7 @@ export function createChatSearchStore() {
       unsubscribe = timeline.subscribeMessages(ingest);
       if (messages.size) schedule();
       return (): void => {
+        active = false;
         unsubscribe?.();
         unsubscribe = null;
         replay.cancel();
@@ -222,6 +235,18 @@ export function createChatSearchStore() {
         pending.clear();
         exporting = false;
       };
+    },
+    setActive(next: boolean): void {
+      if (active === next) return;
+      active = next;
+      if (active) schedule(0);
+      else {
+        if (!exporting && timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+        replay.cancel();
+      }
     },
     setQuery(next: SearchQuery): void {
       const filtersChanged =
@@ -267,7 +292,29 @@ export function createChatSearchStore() {
       schedule();
     },
     cancel: replay.cancel,
-    loadVod: replay.load,
+    loadVod(channelId: number, source: ReplaySource, from: number, to: number): Promise<void> {
+      if (!active) return Promise.resolve();
+      const beginning = source.startedAt + (source.offsetSeconds + from) * 1_000;
+      const ending = source.startedAt + (source.offsetSeconds + to) * 1_000;
+      const key = `${channelId}:${beginning}:${ending}`;
+      if (vodRange?.key !== key) {
+        replay.reset();
+        if (timer) clearTimeout(timer);
+        timer = null;
+        stopWorker();
+        vodRange = { key, from: beginning, to: ending };
+        messages.clear();
+        pending.clear();
+        renderedMessages.clear();
+        buffered = null;
+        exporting = false;
+        failed = false;
+        visibleRange = { start: 0, count: visibleRange.count };
+        windowRange = { start: 0, count: 256 };
+        publish({ results: emptyResults, range: null, progress: 0, error: null, limitReached: false });
+      }
+      return replay.load(channelId, source, from, to);
+    },
   };
 }
 

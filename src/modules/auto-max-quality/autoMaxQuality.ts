@@ -41,18 +41,28 @@ function compareQuality(first: PlayerQuality, second: PlayerQuality): number {
   );
 }
 
+function highestQuality(qualities: PlayerQuality[]): PlayerQuality | null {
+  let highest: PlayerQuality | null = null;
+  for (const quality of qualities) {
+    if (quality.height > 0 && (!highest || compareQuality(quality, highest) > 0)) highest = quality;
+  }
+  return highest;
+}
+
 function bindPlayer(player: QualityPlayer): () => void {
   let active = true;
+  let requested: PlayerQuality | null = null;
   const apply = (): void => {
     // Run after Kick's own readiness listeners have restored its saved quality.
     queueMicrotask(() => {
       if (!active) return;
       try {
-        const qualities = player.getQualities().filter((quality) => quality.height > 0);
-        if (!qualities.length) return;
-        const highest = qualities.reduce((best, quality) => (compareQuality(quality, best) > 0 ? quality : best));
+        const highest = highestQuality(player.getQualities());
+        if (!highest) return;
         const current = player.getQuality();
         if (player.isAutoQualityMode() || !current || compareQuality(current, highest) !== 0) {
+          if (requested && compareQuality(requested, highest) === 0) return;
+          requested = highest;
           player.setQuality(highest);
         }
       } catch {
@@ -60,12 +70,17 @@ function bindPlayer(player: QualityPlayer): () => void {
       }
     });
   };
-  const events = ['Ready', 'Playing'];
-  events.forEach((event) => player.addEventListener(event, apply));
+  const ready = (): void => {
+    requested = null;
+    apply();
+  };
+  player.addEventListener('Ready', ready);
+  player.addEventListener('Playing', apply);
   apply();
   return (): void => {
     active = false;
-    events.forEach((event) => player.removeEventListener(event, apply));
+    player.removeEventListener('Ready', ready);
+    player.removeEventListener('Playing', apply);
   };
 }
 

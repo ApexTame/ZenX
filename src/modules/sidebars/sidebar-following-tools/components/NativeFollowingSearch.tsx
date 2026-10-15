@@ -15,11 +15,18 @@ function searchFollowingChildren(children: ReactNode): ReactNode {
   const props = children.props;
   if (
     props.sectionName === 'following' ||
+    'data-zenx-following-control' in props ||
     (typeof props.slug === 'string' && props.gaEvent === 'click_sidebar_offline_channel') ||
     props['data-testid'] === 'sidebar-show-more-following' ||
     props['data-testid'] === 'sidebar-show-less-following'
   )
     return null;
+
+  if (typeof props.followingSearchActive === 'boolean')
+    return {
+      ...children,
+      props: { ...props, followingSearchActive: true, children: searchFollowingChildren(props.children as ReactNode) },
+    };
 
   return 'children' in props
     ? replaceNativeSidebarChildren(children, searchFollowingChildren(props.children as ReactNode))

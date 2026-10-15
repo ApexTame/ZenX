@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { findReactComponent, getReactHost, watchReactComponents } from '~/composables/UseReactHook';
 import { readModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import {
@@ -25,17 +25,32 @@ export interface SidebarPreviewSnapshot {
 }
 export function useSidebarStreamPreview() {
   const [preview, setPreview] = useState<SidebarPreviewSnapshot | null>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let active: { row: HTMLElement; channel: SidebarChannel } | null = null;
     let timer = 0;
+    let closeTimer = 0;
     let audioEnabled = readModuleSetting(SidebarPreviewAudioSettingId) === true;
     let delay = normalizeSidebarPreviewDelay(readModuleSetting(SidebarPreviewDelaySettingId));
 
+    const keepOpen = (): void => {
+      window.clearTimeout(closeTimer);
+      closeTimer = 0;
+    };
     const hide = (): void => {
+      keepOpen();
       window.clearTimeout(timer);
       timer = 0;
       active = null;
       setPreview(null);
+    };
+    const scheduleHide = (): void => {
+      if (!previewRef.current) {
+        hide();
+        return;
+      }
+      keepOpen();
+      closeTimer = window.setTimeout(hide, 150);
     };
     const show = (): void => {
       timer = 0;
@@ -48,6 +63,7 @@ export function useSidebarStreamPreview() {
       });
     };
     const schedule = (): void => {
+      keepOpen();
       window.clearTimeout(timer);
       setPreview(null);
       timer = window.setTimeout(show, delay * 1_000);
@@ -69,6 +85,7 @@ export function useSidebarStreamPreview() {
         const row = getReactHost(fiber);
         if (!row) return (): void => undefined;
         const enter = (): void => {
+          keepOpen();
           if (active?.row === row) return;
           const current = findReactComponent<SidebarChannel>(
             (candidate) => candidate === fiber || candidate.alternate === fiber,
@@ -78,7 +95,7 @@ export function useSidebarStreamPreview() {
         };
         const leave = (event: PointerEvent | FocusEvent): void => {
           if (event.relatedTarget instanceof Node && row.contains(event.relatedTarget)) return;
-          if (active?.row === row) hide();
+          if (active?.row === row) scheduleHide();
         };
         row.addEventListener('pointerenter', enter);
         row.addEventListener('pointerleave', leave);
@@ -93,6 +110,19 @@ export function useSidebarStreamPreview() {
         };
       },
     });
+    const pointerOver = (event: PointerEvent): void => {
+      if (event.target instanceof Node && previewRef.current?.contains(event.target)) keepOpen();
+    };
+    const pointerOut = (event: PointerEvent): void => {
+      const card = previewRef.current;
+      if (!(event.target instanceof Node) || !card?.contains(event.target)) return;
+      if (
+        event.relatedTarget instanceof Node &&
+        (card.contains(event.relatedTarget) || active?.row.contains(event.relatedTarget))
+      )
+        return;
+      scheduleHide();
+    };
     const keydown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') hide();
     };
@@ -105,6 +135,8 @@ export function useSidebarStreamPreview() {
         hide();
     };
     document.addEventListener('keydown', keydown);
+    document.addEventListener('pointerover', pointerOver);
+    document.addEventListener('pointerout', pointerOut);
     window.addEventListener('resize', hide);
     window.addEventListener('scroll', scroll, true);
     const stopAudio = subscribeModuleSetting(SidebarPreviewAudioSettingId, (value) => {
@@ -121,9 +153,11 @@ export function useSidebarStreamPreview() {
       stopDelay();
       hide();
       document.removeEventListener('keydown', keydown);
+      document.removeEventListener('pointerover', pointerOver);
+      document.removeEventListener('pointerout', pointerOut);
       window.removeEventListener('resize', hide);
       window.removeEventListener('scroll', scroll, true);
     };
   }, []);
-  return preview;
+  return { preview, previewRef };
 }

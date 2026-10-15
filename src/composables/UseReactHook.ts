@@ -322,6 +322,9 @@ export function patchReactRenderer<Props extends object>(
 
   return (): void => {
     if (fiber.type === wrapped) fiber.type = original;
-    if (alternate?.type === wrapped) alternate.type = originalAlternate;
+    const currentAlternate = fiber.alternate;
+    if (currentAlternate?.type === wrapped) {
+      currentAlternate.type = currentAlternate === alternate ? originalAlternate : original;
+    }
   };
 }

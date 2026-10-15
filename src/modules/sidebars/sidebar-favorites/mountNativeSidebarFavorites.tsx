@@ -4,6 +4,7 @@ import type { NativeSidebar } from '~/modules/sidebars/nativeSidebar';
 import { replaceNativeSidebarChildren } from '~/modules/sidebars/nativeSidebar';
 import { NativeSidebarFavorites } from '~/modules/sidebars/sidebar-favorites/components/NativeSidebarFavorites';
 import type { SidebarFavoritesView } from '~/modules/sidebars/sidebar-favorites/components/NativeSidebarFavorites';
+import type { FollowedChannel } from '~/types/channel';
 
 export function mountNativeSidebarFavorites(sidebar: NativeSidebar) {
   let component: NativeSidebarFavorites | null = null;
@@ -29,6 +30,7 @@ export function mountNativeSidebarFavorites(sidebar: NativeSidebar) {
             }}
             sidebar={sidebar}
             initialView={view}
+            nativeChannels={Reflect.get(props, 'zenxFollowingChannels') as FollowedChannel[] | undefined}
             restoreRowLimit={restoreRowLimit}
           >
             {result.props.children as React.ReactNode}

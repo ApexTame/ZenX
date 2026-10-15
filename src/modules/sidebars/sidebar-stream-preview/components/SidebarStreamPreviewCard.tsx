@@ -2,14 +2,20 @@ import { getSidebarPlayerUrl } from '~/modules/sidebars/sidebar-stream-preview/s
 import { useSidebarStreamPreview } from '~/modules/sidebars/sidebar-stream-preview/useSidebarStreamPreview';
 import type { SidebarPreviewSnapshot } from '~/modules/sidebars/sidebar-stream-preview/useSidebarStreamPreview';
 
-function SidebarStreamPreviewCard({ preview }: { preview: SidebarPreviewSnapshot }): React.JSX.Element {
+function SidebarStreamPreviewCard({
+  preview,
+  previewRef,
+}: {
+  preview: SidebarPreviewSnapshot;
+  previewRef: React.RefObject<HTMLDivElement | null>;
+}): React.JSX.Element {
   const { channel, position, audioEnabled } = preview;
   const { slug, profilePicture: avatarUrl, username: channelName, title: streamTitle } = channel;
   const viewerCount = channel.showViewCount
     ? Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(channel.viewerCount)
     : '';
   return (
-    <div className="zenx-sidebar-stream-preview" style={{ left: position.left, top: position.top }} aria-hidden="true">
+    <div ref={previewRef} className="zenx-sidebar-stream-preview" style={{ left: position.left, top: position.top }}>
       <div className="zenx-sidebar-stream-preview-media">
         {avatarUrl ? <img src={avatarUrl} alt="" draggable={false} /> : null}
         <iframe
@@ -40,6 +46,6 @@ function SidebarStreamPreviewCard({ preview }: { preview: SidebarPreviewSnapshot
 }
 
 export function SidebarStreamPreview(): React.JSX.Element | null {
-  const preview = useSidebarStreamPreview();
-  return preview ? <SidebarStreamPreviewCard preview={preview} /> : null;
+  const { preview, previewRef } = useSidebarStreamPreview();
+  return preview ? <SidebarStreamPreviewCard preview={preview} previewRef={previewRef} /> : null;
 }

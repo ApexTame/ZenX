@@ -1,0 +1,127 @@
+.zenx-drops-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--zenx-text);
+}
+
+.zenx-drop-campaign-heading,
+.zenx-drop-reward-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.zenx-drop-campaign {
+  overflow: hidden;
+  background: var(--zenx-background-elevated);
+  border: 1px solid var(--zenx-border-subtle);
+  border-radius: var(--zenx-radius);
+}
+
+.zenx-drop-campaign-heading {
+  padding: 12px;
+  border-bottom: 1px solid var(--zenx-border-subtle);
+
+  > div {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  > div > span:first-child {
+    font-weight: 650;
+  }
+
+  > div > span:last-child {
+    color: var(--zenx-text-muted);
+    font-size: 11px;
+  }
+}
+
+.zenx-drop-reward {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+
+  + .zenx-drop-reward {
+    border-top: 1px solid var(--zenx-border-subtle);
+  }
+
+  > img {
+    width: 48px;
+    height: 48px;
+    flex: none;
+    object-fit: contain;
+    background: var(--zenx-surface-inset);
+    border-radius: var(--zenx-radius);
+  }
+}
+
+.zenx-drop-reward-details {
+  min-width: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.zenx-drop-reward-name {
+  align-items: baseline;
+
+  > span:first-child {
+    overflow-wrap: anywhere;
+  }
+
+  > span:last-child {
+    flex: none;
+    color: var(--zenx-text-secondary);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  > span[data-claimed='true'] {
+    color: var(--zenx-kick-green);
+  }
+}
+
+.zenx-drop-watch-time,
+.zenx-drops-empty {
+  color: var(--zenx-text-muted);
+  font-size: 11px;
+}
+
+.zenx-drop-progress {
+  height: 3px;
+  overflow: hidden;
+  background: var(--zenx-border);
+  border-radius: 2px;
+
+  > span {
+    height: 100%;
+    display: block;
+    background: var(--zenx-kick-green);
+  }
+}
+
+.zenx-drops-error {
+  color: var(--zenx-accent);
+  font-size: 11px;
+}
+
+.zenx-drops-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 680px) {
+  .zenx-drop-reward-name {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+}

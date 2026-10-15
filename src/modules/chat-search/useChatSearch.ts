@@ -24,6 +24,10 @@ export function useChatSearch() {
   }, []);
 
   useEffect(() => store.start(timeline), [store, timeline]);
+  useEffect(() => {
+    store.setActive(open);
+    return (): void => store.setActive(false);
+  }, [open, store, timeline]);
   useEffect(() => store.setEmotes([...settings.emotes.keys()]), [settings.emotes, store]);
   useEffect(
     () =>

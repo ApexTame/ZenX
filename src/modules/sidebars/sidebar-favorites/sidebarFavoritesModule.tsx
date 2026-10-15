@@ -9,7 +9,7 @@ export const Modules = {
   'sidebar-favorites': DefineModule('TOGGLE', {
     category: [Categorys.Layout, 'Sidebar'],
     label: 'Sidebar Favorites & Groups',
-    description: 'Pin channels beside their names and keep favorites in your chosen order.',
+    description: 'Pin sidebar channels and arrange your favorites.',
     defaultValue: false,
     effect: (enabled): (() => void) | undefined =>
       enabled ? mountComponent(null, <SidebarFavorites />).unmount : undefined,

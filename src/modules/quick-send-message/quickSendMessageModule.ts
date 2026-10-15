@@ -7,7 +7,7 @@ export const ModuleId = 'quick-send-message';
 export const Module = DefineModule('TOGGLE', {
   category: [Categorys.Chat, 'Input'],
   label: 'Quick Send Message',
-  description: 'Sends with Ctrl + Enter while keeping the message in the input.',
+  description: 'Send with Ctrl + Enter and keep your message typed.',
   defaultValue: false,
   effect: (enabled): (() => void) | undefined => (enabled ? mountQuickSendMessage() : undefined),
 });

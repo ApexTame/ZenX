@@ -1,3 +1,4 @@
+import { ChatSearchTimeRange } from '~/modules/chat-search/components/ChatSearchTimeRange';
 import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import SearchIcon from '~/assets/Icons/ControlIcons/SearchIcon';
 import SelectBox from '~/app/settings/components/inputs/SelectBox';
@@ -50,23 +51,7 @@ export function ChatSearchControls({ query, vod, onChange }: ChatSearchControlsP
           onChange={(value) => onChange({ newestFirst: value === 'newest' })}
         />
       </div>
-      {vod && (
-        <div className="zenx-chat-search-vod">
-          <input
-            aria-label="VOD search start time"
-            placeholder="From 0:00:00"
-            value={vod.from}
-            onChange={(event) => vod.setFrom(event.target.value)}
-          />
-          <span>to</span>
-          <input
-            aria-label="VOD search end time"
-            placeholder={vod.endLabel}
-            value={vod.to}
-            onChange={(event) => vod.setTo(event.target.value)}
-          />
-        </div>
-      )}
+      {vod ? <ChatSearchTimeRange range={vod} /> : null}
     </div>
   );
 }

@@ -5,11 +5,18 @@ import type { ChatSearchSnapshot } from '~/modules/chat-search/chatSearchStore';
 interface ChatSearchFooterProps {
   channel: string;
   isVod: boolean;
+  wholeVod: boolean;
   snapshot: ChatSearchSnapshot;
   onRetry: () => void;
 }
 
-export function ChatSearchFooter({ channel, isVod, snapshot, onRetry }: ChatSearchFooterProps): React.JSX.Element {
+export function ChatSearchFooter({
+  channel,
+  isVod,
+  wholeVod,
+  snapshot,
+  onRetry,
+}: ChatSearchFooterProps): React.JSX.Element {
   const complete = snapshot.range !== null && !snapshot.loading && !snapshot.limitReached && !snapshot.error;
 
   return (
@@ -19,7 +26,9 @@ export function ChatSearchFooter({ channel, isVod, snapshot, onRetry }: ChatSear
         {isVod && (
           <>
             {' · '}
-            <Tooltip content={complete ? 'Total messages in this VOD' : null}>
+            <Tooltip
+              content={complete ? (wholeVod ? 'Total messages in this VOD' : 'Total messages in this range') : null}
+            >
               <span>
                 {snapshot.results.indexed.toLocaleString()} {snapshot.results.indexed === 1 ? 'message' : 'messages'}
                 {!complete && ' loaded'}

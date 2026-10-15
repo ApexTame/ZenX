@@ -1,0 +1,27 @@
+.zenx-ad-stats-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--zenx-text);
+}
+
+.zenx-ad-stat-value {
+  justify-self: end;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.zenx-ad-stats-status {
+  padding: 10px 12px;
+  color: var(--zenx-text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.zenx-ad-stats-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

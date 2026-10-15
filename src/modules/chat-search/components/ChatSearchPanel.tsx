@@ -60,9 +60,7 @@ export default function ChatSearchPanel({ store, closing, onClose }: ChatSearchP
           ) : (
             <>
               <ChatSearchControls query={query} vod={search.vod} onChange={search.changeQuery} />
-              {!range.valid && (
-                <span className="zenx-chat-search-error">Choose a valid start and end time within this VOD.</span>
-              )}
+              {!range.valid && <span className="zenx-chat-search-time-hint">Loading VOD timestamps…</span>}
               {results.error && <div className="zenx-chat-search-error">{results.error}</div>}
               {!search.ready ? (
                 <ChatSearchLoading
@@ -92,7 +90,13 @@ export default function ChatSearchPanel({ store, closing, onClose }: ChatSearchP
               )}
             </>
           )}
-          <ChatSearchFooter channel={search.channel} isVod={search.isVod} snapshot={snapshot} onRetry={search.retry} />
+          <ChatSearchFooter
+            channel={search.channel}
+            isVod={search.isVod}
+            wholeVod={search.wholeVod}
+            snapshot={snapshot}
+            onRetry={search.retry}
+          />
         </div>
       </div>
       <ChatSearchCopyNotice notice={search.copyNotice} pageDocument={search.pageDocument} />

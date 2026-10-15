@@ -5,7 +5,7 @@ import { startAllowDuplicateMessages } from '~/modules/allow-duplicate-messages/
 export const Module = DefineModule('TOGGLE', {
   category: [Categorys.Chat, 'Input'],
   label: 'Bypass Duplicate Message Check',
-  description: 'Allow you to send the same message multiple times.',
+  description: 'Allows sending the same message more than once.',
   defaultValue: false,
   effect: (enabled) => {
     if (enabled) return startAllowDuplicateMessages();

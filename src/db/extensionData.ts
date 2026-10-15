@@ -64,10 +64,28 @@ export function openExtensionDatabase(): Promise<IDBDatabase> {
 
   const opening = new Promise<IDBDatabase>((resolve, reject): void => {
     const request = indexedDB.open(extensionDatabaseName, extensionDatabaseVersion);
-    request.onupgradeneeded = (): void => upgradeExtensionDatabase(request);
-    request.onerror = (): void => reject(request.error ?? new Error('Unable to open the extension settings database.'));
+    let settled = false;
+    const fail = (error: Error): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      reject(error);
+    };
+    const timeout = setTimeout(() => fail(new Error('Opening the extension settings database timed out.')), 5_000);
+    request.onupgradeneeded = (): void => {
+      if (settled) request.transaction?.abort();
+      else upgradeExtensionDatabase(request);
+    };
+    request.onblocked = (): void => fail(new Error('Another extension page is blocking the settings database update.'));
+    request.onerror = (): void => fail(request.error ?? new Error('Unable to open the extension settings database.'));
     request.onsuccess = (): void => {
       const database = request.result;
+      if (settled) {
+        database.close();
+        return;
+      }
+      settled = true;
+      clearTimeout(timeout);
       database.onversionchange = (): void => {
         database.close();
         extensionDatabasePromise = null;
@@ -102,6 +120,18 @@ export async function readExtensionSettings(): Promise<Record<string, SettingVal
       );
       resolve(Object.fromEntries(records.filter(({ id }) => !id.startsWith('__')).map(({ id, value }) => [id, value])));
     };
+  });
+}
+
+export async function readExtensionSetting(id: string): Promise<SettingValue | undefined> {
+  const database = await openExtensionDatabase();
+  return new Promise((resolve, reject): void => {
+    const request = database.transaction(moduleSettingsStore, 'readonly').objectStore(moduleSettingsStore).get(id);
+    request.onsuccess = (): void => {
+      const record = asRecord(request.result);
+      resolve(isSettingValue(record?.value) ? record.value : undefined);
+    };
+    request.onerror = (): void => reject(request.error);
   });
 }
 

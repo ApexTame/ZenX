@@ -1,7 +1,7 @@
 import type { NativeSidebar } from '~/modules/sidebars/nativeSidebar';
 import type { SidebarFavorite } from '~/modules/sidebars/sidebar-favorites/sidebarFavorites';
 import type { FollowedChannel } from '~/types/channel';
-import { NativeFavoriteChannel } from '~/modules/sidebars/sidebar-favorites/components/NativeFavoriteChannel';
+import { NativeSidebarChannel } from '~/modules/sidebars/components/NativeSidebarChannel';
 
 interface NativeFavoriteChannelsProps {
   favorites: SidebarFavorite[];
@@ -19,7 +19,7 @@ export function NativeFavoriteChannels({ favorites, channels, sidebar, error }: 
     .map((favorite) => {
       const channel = channels.get(favorite.slug);
       return (
-        <NativeFavoriteChannel
+        <NativeSidebarChannel
           key={favorite.slug}
           template={channel && !channel.isLive ? (sidebar.offlineChannel ?? sidebar.channel) : sidebar.channel}
           slug={favorite.slug}

@@ -12,7 +12,7 @@ export const ModuleId = 'vod-chat-resize';
 const customWidthModule = DefineModule('TEXT', {
   label: 'Custom Chat Width',
   category: [Categorys.Chat, 'Appearance'],
-  description: 'Sets the chat width in pixels. Dragging the handle saves a new default.',
+  description: 'Sets chat width in pixels; dragging saves the size.',
   defaultValue: String(VodChatWidthDefault),
   defaultSetting: VodChatDefaultWidthSettingId,
   placeholder: String(VodChatWidthDefault),

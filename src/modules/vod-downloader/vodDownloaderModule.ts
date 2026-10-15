@@ -7,7 +7,7 @@ export const ModuleId = 'vod-downloader';
 export const Module = DefineModule('TOGGLE', {
   category: [Categorys.Video, 'VODs'],
   label: 'VOD Downloader',
-  description: 'Downloads Kick VODs in your chosen quality, format, and time range.',
+  description: 'Download VODs by quality, format, and time range.',
   defaultValue: false,
   effect: (enabled): (() => void) | undefined => (enabled ? mountVodDownloader() : undefined),
 });

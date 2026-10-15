@@ -12,265 +12,261 @@ export interface AdBlockReport {
   adBlock: 'stitched-segments';
   source: string;
   channel: string;
+  segments: { id: string; duration: number }[];
 }
 
 export interface ChannelPlaybackMessage {
   name: string;
   type: 'channel-playback-request' | 'channel-playback-response';
+  requestId: number;
   channel: string;
   playbackUrl?: string | null;
 }
 
-// Serialized into the worker: runtime dependencies must be local or passed as arguments.
+// Serialized as a complete worker entry point. Runtime helpers are explicit arguments.
 export function runPlayerWorkerBridge(
-  originalWorkerUrl: string,
-  rewriteQuality: (playlist: string) => string,
-  initialSettings: PlayerWorkerSettings,
-  messageName: string,
-  timeout: number,
+  entry: string,
+  initial: PlayerWorkerSettings,
+  protocol: string,
+  domains: string[],
+  rewriteAds: (
+    body: string,
+    url: string,
+    domains: string[],
+    preserveTimeline?: boolean,
+  ) => { playlist: string; segments: AdBlockReport['segments'] },
+  rewriteQuality: (body: string) => string,
+  replaceBody: (response: Response, body: string, contentType: string) => Response,
+  loadEntry: (url: string) => void | Promise<unknown>,
 ): void {
-  const workerOrigin = new URL(originalWorkerUrl).origin;
-  const nativeFetch = self.fetch.bind(self);
-  const queuedMessages: MessageEventInit[] = [];
-  const masterCache = new Map<string, { playlist: string; storedAt: number }>();
-  const masterRequests = new Map<string, Promise<string | null>>();
-  const playbackRequests = new Map<string, (url: string | null) => void>();
-  const reportedSegments = new Map<string, Set<string>>();
-  let settings = initialSettings;
-  let started = false;
-
-  const reportBlock = (sourceUrl: string, channel: string): void => {
-    const source = new URL(sourceUrl).hostname;
-    (self as unknown as { postMessage: (message: AdBlockReport) => void }).postMessage({
-      name: messageName,
-      adBlock: 'stitched-segments',
-      source,
-      channel,
-    });
+  const transport = self as unknown as {
+    postMessage: (message: ChannelPlaybackMessage | AdBlockReport) => void;
   };
-
-  const getUrl = (input: RequestInfo | URL): string => {
-    if (typeof input === 'string') return new URL(input, workerOrigin).href;
-    if (input instanceof Request) return new URL(input.url, workerOrigin).href;
-    return input.href;
+  const fetchOriginal = self.fetch.bind(self);
+  const status = { settings: initial, revision: 0, ready: false, request: 0 };
+  const backlog: MessageEventInit[] = [];
+  const cache = new Map<string, { body: string | null; expires: number }>();
+  const jobs = new Map<string, { controller: AbortController; result: Promise<string | null> }>();
+  const replies = new Map<number, { channel: string; finish: (url: string | null) => void }>();
+  const reported = new Set<string>();
+  const separateAudio = new Set<string>();
+  const mediaPath = (value: string, base: string): string => {
+    const url = new URL(value, base);
+    return `${url.origin}${url.pathname}`;
   };
-  const getInput = (input: RequestInfo | URL): RequestInfo | URL => {
-    if (typeof input === 'string') return getUrl(input);
-    if (!(input instanceof Request)) return input;
-    const url = getUrl(input);
-    return url === input.url ? input : new Request(url, input);
+  const trackAudioRenditions = (body: string, base: string): void => {
+    if (!/#EXT-X-MEDIA:[^\n]*\bTYPE=AUDIO\b|#EXT-X-STREAM-INF:[^\n]*\bAUDIO=/u.test(body)) return;
+    for (const line of body.split('\n')) {
+      const text = line.trim();
+      const references = text.startsWith('#')
+        ? [...text.matchAll(/URI="([^"]+)"/gu)].map((match) => match[1])
+        : text
+          ? [text]
+          : [];
+      for (const reference of references) {
+        separateAudio.add(mediaPath(reference, base));
+        if (separateAudio.size > 256) separateAudio.delete(separateAudio.values().next().value!);
+      }
+    }
   };
-  const getChannelFromToken = (url: string): string => {
+  const channelFrom = (url: URL): string => {
     try {
-      const token = new URL(url).searchParams.get('token');
-      const payload = token?.split('.')[1];
-      if (!payload) return '';
-      const base64 = payload
-        .replace(/-/gu, '+')
-        .replace(/_/gu, '/')
-        .padEnd(Math.ceil(payload.length / 4) * 4, '=');
-      const decoded = JSON.parse(atob(base64)) as Record<string, unknown>;
-      const playerParameters = decoded['aws:ads-player-params'] as Record<string, unknown> | undefined;
-      const path = playerParameters?.urlPath;
-      return typeof path === 'string' ? (decodeURIComponent(path).split('/').filter(Boolean)[0] ?? '') : '';
+      const encoded = url.searchParams.get('token')?.split('.')[1];
+      if (!encoded) return '';
+      const base64 = encoded.replace(/-/gu, '+').replace(/_/gu, '/');
+      const token = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '='))) as {
+        'aws:ads-player-params'?: { urlPath?: unknown };
+      };
+      const path = token['aws:ads-player-params']?.urlPath;
+      return typeof path === 'string'
+        ? (new URL(decodeURIComponent(path), 'https://kick.com').pathname.split('/').filter(Boolean)[0] ?? '')
+        : '';
     } catch {
       return '';
     }
   };
-  const makePlaylistResponse = (response: Response, playlist: string): Response => {
-    const headers = new Headers(response.headers);
-    headers.delete('content-length');
-    headers.set('content-type', 'application/vnd.apple.mpegurl');
-    return new Response(playlist, { status: response.status, statusText: response.statusText, headers });
-  };
-  const absolutizePlaylist = (playlist: string, sourceUrl: string): string =>
-    playlist
-      .split('\n')
-      .map((line): string => {
-        if (!line) return line;
-        if (line.startsWith('#')) {
-          return line.replace(/URI="([^"]+)"/gu, (match, uri: string): string => {
-            try {
-              return `URI="${new URL(uri, sourceUrl).href}"`;
-            } catch {
-              return match;
-            }
-          });
-        }
-        try {
-          return new URL(line, sourceUrl).href;
-        } catch {
-          return line;
-        }
-      })
-      .join('\n');
-  const getPlaybackUrl = (channel: string): Promise<string | null> =>
+  const locateSource = (channel: string, signal: AbortSignal): Promise<string | null> =>
     new Promise((resolve) => {
-      playbackRequests.set(channel, resolve);
-      (self as unknown as { postMessage: (message: ChannelPlaybackMessage) => void }).postMessage({
-        name: messageName,
-        type: 'channel-playback-request',
-        channel,
+      const id = ++status.request;
+      const finish = (source: string | null): void => {
+        signal.removeEventListener('abort', cancel);
+        replies.delete(id);
+        resolve(source);
+      };
+      const cancel = (): void => finish(null);
+      if (signal.aborted) return finish(null);
+      replies.set(id, { channel, finish });
+      signal.addEventListener('abort', cancel, { once: true });
+      transport.postMessage({ name: protocol, type: 'channel-playback-request', requestId: id, channel });
+    });
+  const cleanMaster = (channel: string): Promise<string | null> => {
+    if (!/^[a-z0-9_-]{1,100}$/iu.test(channel)) return Promise.resolve(null);
+    const saved = cache.get(channel);
+    if (saved && saved.expires > Date.now()) return Promise.resolve(saved.body);
+    const pending = jobs.get(channel);
+    if (pending) return pending.result;
+    const controller = new AbortController();
+    const generation = status.revision;
+    const deadline = setTimeout(() => controller.abort(), 3000);
+    const result = (async (): Promise<string | null> => {
+      const address = await locateSource(channel, controller.signal);
+      if (!address || controller.signal.aborted) return null;
+      const source = new URL(address);
+      if (source.protocol !== 'https:' || !/(?:^|\.)(?:kick\.com|live-video\.net)$/u.test(source.hostname)) return null;
+      const response = await fetchOriginal(source.href, { signal: controller.signal, cache: 'no-store' });
+      if (!response.ok) return null;
+      const body = await response.text();
+      if (!body.startsWith('#EXTM3U') || !body.includes('#EXT-X-STREAM-INF:')) return null;
+      return body
+        .replace(/\r\n?/gu, '\n')
+        .split('\n')
+        .map((line) => {
+          const text = line.trim();
+          if (!text) return line;
+          const base = response.url || source.href;
+          return text.startsWith('#')
+            ? line.replace(/URI="([^"]+)"/gu, (_, value: string) => `URI="${new URL(value, base).href}"`)
+            : new URL(text, base).href;
+        })
+        .join('\n');
+    })()
+      .catch(() => null)
+      .then((body) => {
+        if (controller.signal.aborted) body = null;
+        // Failed lookups get a brief backoff, not another delay for every master request.
+        if (generation === status.revision) {
+          cache.delete(channel);
+          cache.set(channel, { body, expires: Date.now() + (body ? 30_000 : 5000) });
+          if (cache.size > 8) cache.delete(cache.keys().next().value!);
+        }
+        return body;
+      })
+      .finally(() => {
+        clearTimeout(deadline);
+        if (jobs.get(channel)?.controller === controller) jobs.delete(channel);
       });
-    });
-  const getDirectMaster = async (channel: string): Promise<string | null> => {
-    if (!channel) return null;
-    const cached = masterCache.get(channel);
-    if (cached && Date.now() - cached.storedAt < 30_000) return cached.playlist;
-    const pending = masterRequests.get(channel);
-    if (pending) return pending;
-
-    const request = (async (): Promise<string | null> => {
-      for (let attempt = 0; attempt < 2; attempt += 1) {
-        try {
-          const playbackUrl = await getPlaybackUrl(channel);
-          if (playbackUrl) {
-            const manifestResponse = await nativeFetch(playbackUrl, { cache: 'no-store' });
-            if (manifestResponse.ok) {
-              const playlist = await manifestResponse.text();
-              if (playlist.includes('#EXT-X-STREAM-INF')) {
-                const absolutePlaylist = absolutizePlaylist(playlist, manifestResponse.url || playbackUrl);
-                masterCache.set(channel, { playlist: absolutePlaylist, storedAt: Date.now() });
-                return absolutePlaylist;
-              }
-            }
-          }
-        } catch {
-          // Retry once before allowing the original playback source.
-        }
-        if (attempt === 0) await new Promise<void>((resolve) => setTimeout(resolve, 200));
-      }
-      return null;
-    })().finally((): void => {
-      masterRequests.delete(channel);
-    });
-
-    masterRequests.set(channel, request);
-    return request;
+    jobs.set(channel, { controller, result });
+    return result;
   };
-  const removeStitchedSegments = (playlist: string, sourceUrl: string, channel: string): string => {
-    if (!playlist.includes('#EXTINF')) return playlist;
-    const output: string[] = [];
-    let pending: string[] = [];
-    let keptSegments = 0;
-    let removedSegments = 0;
-    const removedUrls = new Set<string>();
-
-    const flushPending = (): void => {
-      const lines = keptSegments ? pending : pending.filter((line) => line.trim() !== '#EXT-X-DISCONTINUITY');
-      output.push(...lines);
-      pending = [];
-    };
-
-    for (const line of playlist.split('\n')) {
-      const value = line.trim();
-      if (!value) continue;
-      if (value.startsWith('#')) {
-        if (
-          value.startsWith('#EXTINF') ||
-          value.startsWith('#EXT-X-BYTERANGE') ||
-          value.startsWith('#EXT-X-PROGRAM-DATE-TIME') ||
-          value === '#EXT-X-DISCONTINUITY'
-        ) {
-          pending.push(line);
-        } else {
-          flushPending();
-          output.push(line);
-        }
-        continue;
-      }
-
-      const segment = ((): URL | null => {
-        try {
-          return new URL(value, sourceUrl);
-        } catch {
-          return null;
-        }
-      })();
-
-      if (segment?.hostname.endsWith('.kick.com')) {
-        flushPending();
-        output.push(line);
-        keptSegments += 1;
-      } else {
-        pending = [];
-        removedSegments += 1;
-        if (segment) removedUrls.add(`${segment.hostname}${segment.pathname}`);
-      }
-    }
-
-    flushPending();
-    if (!removedSegments || !keptSegments) return playlist;
-    const source = new URL(sourceUrl);
-    const key = `${channel}:${source.hostname}${source.pathname}`;
-    const previous = reportedSegments.get(key);
-    // Refreshed manifests may still contain the same break. Remember each
-    // manifest's current segments rather than renewing the notice on every fetch.
-    const hasNewSegments = [...removedUrls].some((url) => !previous?.has(url));
-    reportedSegments.delete(key);
-    reportedSegments.set(key, removedUrls);
-    if (reportedSegments.size > 32) reportedSegments.delete(reportedSegments.keys().next().value!);
-    if (hasNewSegments) reportBlock(sourceUrl, channel);
-    return `${output.join('\n')}\n`;
-  };
+  const waitForMaster = (result: Promise<string | null>, signal?: AbortSignal): Promise<string | null> =>
+    new Promise((resolve) => {
+      const finish = (body: string | null): void => {
+        signal?.removeEventListener('abort', cancel);
+        resolve(body);
+      };
+      const cancel = (): void => finish(null);
+      if (signal?.aborted) return finish(null);
+      signal?.addEventListener('abort', cancel, { once: true });
+      void result.then(finish, () => finish(null));
+    });
 
   self.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-    const url = getUrl(input);
-    const channel = settings.channel;
-    const response = await nativeFetch(getInput(input), init);
-    if (!/\.m3u8(?:[?#]|$)/iu.test(url)) return response;
-
+    const settings = status.settings;
+    if (!settings.blockAds && !settings.blockAdBreaks && !settings.autoMaxQuality) return fetchOriginal(input, init);
+    const url = new URL(input instanceof Request ? input.url : String(input), entry);
+    const response = await fetchOriginal(input instanceof Request ? input : url.href, init);
+    if (!response.ok || !/\.m3u8$/iu.test(url.pathname)) return response;
+    const revision = status.revision;
+    const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
     try {
       const original = await response.clone().text();
-      let playlist = original;
-      if (settings.blockAds && /production-kick-vod|web\.kick\.com\/api\/v1\/stream\/manifest\.m3u8/iu.test(url)) {
-        playlist = removeStitchedSegments(playlist, response.url || url, channel);
-      } else if (
+      const channel = channelFrom(url) || settings.channel;
+      const transformed = { playlist: original, segments: [] as AdBlockReport['segments'] };
+      if (
         (settings.blockAds || settings.blockAdBreaks) &&
-        /live-video\.net/iu.test(url) &&
-        playlist.includes('#EXT-X-STREAM-INF')
+        /(?:^|\.)live-video\.net$/u.test(url.hostname) &&
+        original.includes('#EXT-X-STREAM-INF:')
       ) {
-        playlist = (await getDirectMaster(getChannelFromToken(url) || settings.channel)) ?? playlist;
+        transformed.playlist = (await waitForMaster(cleanMaster(channel), signal ?? undefined)) ?? original;
+      } else if (
+        settings.blockAds &&
+        (/^production-kick-vod[.-]/u.test(url.hostname) ||
+          (url.hostname === 'web.kick.com' && url.pathname === '/api/v1/stream/manifest.m3u8'))
+      ) {
+        Object.assign(
+          transformed,
+          rewriteAds(
+            original,
+            response.url || url.href,
+            domains,
+            separateAudio.has(mediaPath(url.href, entry)) ||
+              separateAudio.has(mediaPath(response.url || url.href, entry)),
+          ),
+        );
       }
-
-      if (settings.autoMaxQuality) playlist = rewriteQuality(playlist);
-      return playlist === original ? response : makePlaylistResponse(response, playlist);
+      if (signal?.aborted || revision !== status.revision || settings !== status.settings) return response;
+      trackAudioRenditions(transformed.playlist, response.url || url.href);
+      const body = settings.autoMaxQuality ? rewriteQuality(transformed.playlist) : transformed.playlist;
+      if (body === original) return response;
+      const replacement = replaceBody(response, body, 'application/vnd.apple.mpegurl');
+      const fresh = transformed.segments.filter(({ id }) => !reported.has(id));
+      if (settings.blockAds && fresh.length) {
+        fresh.forEach(({ id }) => {
+          reported.add(id);
+          if (reported.size > 4096) reported.delete(reported.values().next().value!);
+        });
+        transport.postMessage({
+          name: protocol,
+          adBlock: 'stitched-segments',
+          source: url.hostname,
+          channel,
+          segments: fresh,
+        });
+      }
+      return replacement;
     } catch {
       return response;
     }
   };
 
-  const startWorker = (): void => {
-    if (started) return;
-    started = true;
-    clearTimeout(startTimer);
-    (self as unknown as { importScripts: (url: string) => void }).importScripts(originalWorkerUrl);
-    queuedMessages.splice(0).forEach((message) => self.dispatchEvent(new MessageEvent('message', message)));
+  self.addEventListener('message', (event: MessageEvent<unknown>) => {
+    const message = event.data as Partial<ChannelPlaybackMessage> & { settings?: PlayerWorkerSettings };
+    if (message?.name === protocol) {
+      event.stopImmediatePropagation();
+      if (message.type === 'channel-playback-response' && typeof message.requestId === 'number') {
+        const pending = replies.get(message.requestId);
+        if (pending && pending.channel === message.channel)
+          pending.finish(typeof message.playbackUrl === 'string' ? message.playbackUrl : null);
+      } else if (message.settings) {
+        const next = message.settings;
+        if (
+          typeof next !== 'object' ||
+          typeof next.blockAds !== 'boolean' ||
+          typeof next.blockAdBreaks !== 'boolean' ||
+          typeof next.autoMaxQuality !== 'boolean' ||
+          typeof next.channel !== 'string' ||
+          next.channel.length > 100
+        )
+          return;
+        if (
+          next.blockAds !== status.settings.blockAds ||
+          next.blockAdBreaks !== status.settings.blockAdBreaks ||
+          next.autoMaxQuality !== status.settings.autoMaxQuality ||
+          next.channel !== status.settings.channel
+        ) {
+          status.revision += 1;
+          jobs.forEach(({ controller }) => controller.abort());
+          jobs.clear();
+          if (next.channel !== status.settings.channel) separateAudio.clear();
+          status.settings = next;
+        }
+      }
+      return;
+    }
+    if (!status.ready) {
+      event.stopImmediatePropagation();
+      backlog.push({ data: event.data, origin: event.origin, lastEventId: event.lastEventId, ports: [...event.ports] });
+    }
+  });
+  const boot = async (): Promise<void> => {
+    await loadEntry(entry);
+    status.ready = true;
+    for (const message of backlog.splice(0)) self.dispatchEvent(new MessageEvent('message', message));
   };
-  const startTimer = setTimeout(startWorker, timeout);
-
-  self.addEventListener('message', (event: MessageEvent): void => {
-    const message = event.data as (ChannelPlaybackMessage & { settings?: PlayerWorkerSettings }) | null;
-    if (message?.name === messageName && message.type === 'channel-playback-response') {
-      event.stopImmediatePropagation();
-      playbackRequests.get(message.channel)?.(message.playbackUrl ?? null);
-      playbackRequests.delete(message.channel);
-      return;
-    }
-    if (message?.name === messageName && message.settings) {
-      event.stopImmediatePropagation();
-      settings = message.settings;
-      if ((settings.blockAds || settings.blockAdBreaks) && settings.channel) void getDirectMaster(settings.channel);
-      startWorker();
-      return;
-    }
-    if (started) return;
-    event.stopImmediatePropagation();
-    queuedMessages.push({
-      data: event.data,
-      origin: event.origin,
-      lastEventId: event.lastEventId,
-      ports: [...event.ports],
+  void boot().catch((error: unknown) => {
+    backlog.splice(0).forEach((message) => message.ports?.forEach((port) => port.close()));
+    setTimeout(() => {
+      throw error;
     });
   });
 }

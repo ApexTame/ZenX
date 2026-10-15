@@ -7,7 +7,7 @@ export const ModuleId = 'sent-message-history';
 export const Module = DefineModule('TOGGLE', {
   category: [Categorys.Chat, 'Input'],
   label: 'Sent Message History',
-  description: 'Use Up and Down arrow keys in the chat input to revisit sent messages.',
+  description: 'Use Up and Down in chat to revisit sent messages.',
   defaultValue: false,
   effect: (enabled): (() => void) | undefined => (enabled ? startSentMessageHistory() : undefined),
 });

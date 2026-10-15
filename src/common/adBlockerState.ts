@@ -1,8 +1,8 @@
-const AdBlockerStateKey = 'zenx-ad-blocker-enabled';
+const settingKey = 'zenx-ad-blocker-enabled';
 
 export function readAdBlockerState(storage: Storage): boolean {
   try {
-    return storage.getItem(AdBlockerStateKey) === 'true';
+    return storage.getItem(settingKey) === String(true);
   } catch {
     return false;
   }
@@ -10,8 +10,8 @@ export function readAdBlockerState(storage: Storage): boolean {
 
 export function writeAdBlockerState(storage: Storage, enabled: boolean): void {
   try {
-    storage.setItem(AdBlockerStateKey, String(enabled));
+    storage.setItem(settingKey, String(enabled));
   } catch {
-    // Ad blocking continues with the current session state when site storage is unavailable.
+    // Site storage is optional; the active controller still owns the current setting.
   }
 }

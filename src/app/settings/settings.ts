@@ -65,7 +65,7 @@ const SubcategoryOrder: Partial<Record<number, string[]>> = {
 };
 
 function getModulePlacement(module: SettingsModule): number {
-  if (module.control !== 'EDITOR') return 0;
+  if (module.control !== 'EDITOR' || module.placement === 'inline') return 0;
   return module.placement === 'start' ? -1 : 1;
 }
 

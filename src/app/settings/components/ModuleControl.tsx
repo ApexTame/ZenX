@@ -11,6 +11,7 @@ import type { ModuleDefinition, ValueModuleDefinition } from '~/modules/moduleDe
 import { previewModuleSetting, setModuleSetting } from '~/db/moduleSettings';
 import type { StoredSettingValue } from '~/db/moduleSettings';
 import { useModuleSetting } from '~/composables/useModuleSetting';
+import { useModuleDisabled } from '~/app/settings/useModuleDisabled';
 import { SettingsOption } from '~/app/settings/components/SettingsOption';
 import type { SettingsModule } from '~/app/settings/settings';
 
@@ -33,21 +34,13 @@ export function ModuleControl({ module, definitions, notice }: ModuleControlProp
   const [warningOpen, setWarningOpen] = useState(false);
   const storedValue = useModuleSetting(module.id);
   const storedDefault = useModuleSetting(module.defaultSetting);
-  const disabledSetting = useModuleSetting(module.disabledIf?.setting);
   const value = isValidValue(module.control, storedValue) ? storedValue : module.defaultValue;
   const defaultValue = isValidValue(module.control, storedDefault) ? storedDefault : module.defaultValue;
-  const disabled = module.disabledIf
-    ? (disabledSetting ?? definitions[module.disabledIf.setting]?.defaultValue) === module.disabledIf.equals
-    : false;
+  const disabled = useModuleDisabled(module, definitions);
 
   const updateValue = (nextValue: StoredSettingValue): void => {
     if (module.control === 'TOGGLE' && nextValue === true && module.enableWarning) {
-      if (module.enableWarning.permissionRequest) {
-        window.postMessage(
-          { type: 'permission-request', permission: module.enableWarning.permissionRequest },
-          window.location.origin,
-        );
-      } else setWarningOpen(true);
+      setWarningOpen(true);
       return;
     }
     void setModuleSetting(module.id, nextValue);

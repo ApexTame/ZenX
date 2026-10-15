@@ -24,23 +24,28 @@ interface CosmeticsResponse {
   };
 }
 
-async function fetchJson<Response>(url: string, init?: RequestInit): Promise<Response | null> {
-  try {
-    const response = await fetch(url, init);
-    return response.ok ? ((await response.json()) as Response) : null;
-  } catch {
-    return null;
-  }
+async function fetchJson<Response>(url: string, init: RequestInit, allowMissing = false): Promise<Response | null> {
+  const response = await fetch(url, init);
+  if (allowMissing && response.status === 404) return null;
+  if (!response.ok) throw new Error(`7TV cosmetics request failed (${response.status}).`);
+  return response.json() as Promise<Response>;
 }
 
 function emptyCosmetics(): SevenTvUserCosmetics {
   return { paint: null, badge: null };
 }
 
-export async function getSevenTvUserCosmetics(kickUserId: number): Promise<SevenTvUserCosmetics | null> {
-  const connection = await fetchJson<SevenTvUserResponse>(`${sevenTvApi}/users/KICK/${kickUserId}`, {
-    headers: { Accept: 'application/json' },
-  });
+export async function getSevenTvUserCosmetics(
+  kickUserId: number,
+  signal?: AbortSignal,
+): Promise<SevenTvUserCosmetics | null> {
+  const timeout = AbortSignal.timeout(10_000);
+  const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
+  const connection = await fetchJson<SevenTvUserResponse>(
+    `${sevenTvApi}/users/KICK/${kickUserId}`,
+    { headers: { Accept: 'application/json' }, signal: requestSignal },
+    true,
+  );
   const style = connection?.user?.style;
   if (!style) return null;
 
@@ -51,9 +56,10 @@ export async function getSevenTvUserCosmetics(kickUserId: number): Promise<Seven
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: JSON.stringify({ query: cosmeticsQuery, variables: { list: cosmeticIds } }),
+    signal: requestSignal,
   });
   const cosmetics = result?.data?.cosmetics;
-  if (!cosmetics) return emptyCosmetics();
+  if (!cosmetics) throw new Error('7TV returned no cosmetics response.');
 
   return {
     paint: cosmetics.paints?.find((paint) => paint.id === style.paint_id) ?? null,

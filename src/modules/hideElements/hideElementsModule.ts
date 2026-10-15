@@ -131,7 +131,7 @@ export const Modules = {
   'hide-subscribe-button': DefineModule('TOGGLE', {
     category: [Categorys.Layout, 'Channel'],
     label: 'Hide Subscribe Button',
-    description: 'Hides the subscribe button, including when already subscribed.',
+    description: 'Hides Subscribe, even when already subscribed.',
     defaultValue: false,
     effect: (enabled): ModuleCleanup | undefined =>
       hideWhenEnabled(

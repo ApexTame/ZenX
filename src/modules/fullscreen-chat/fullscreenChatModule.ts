@@ -21,7 +21,7 @@ export const Modules = {
   'fullscreen-chat-transparency': DefineModule('SLIDER', {
     category: [Categorys.Chat, 'Experience'],
     label: 'Background Transparency',
-    description: 'Show more of the video through chat while keeping messages readable.',
+    description: 'Sets how much video shows through fullscreen chat.',
     defaultValue: 30,
     options: { min: 0, max: 100, step: 5, unit: '%' },
     disabledIf: { setting: ModuleId, equals: false },

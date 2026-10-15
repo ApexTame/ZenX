@@ -1,7 +1,7 @@
 .zenx-sidebar-stream-preview {
   position: fixed;
   z-index: 99997;
-  pointer-events: none;
+  pointer-events: auto;
   width: min(304px, 100vw - 16px);
   overflow: hidden;
   color: var(--zenx-text);

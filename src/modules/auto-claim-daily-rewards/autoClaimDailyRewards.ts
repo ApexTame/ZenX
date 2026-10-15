@@ -162,7 +162,7 @@ export function startAutoClaimDailyRewards(pageDocument: Document = document): (
         typeof props.isOpen !== 'boolean'
       )
         return null;
-      if (!getReactHost(fiber)?.getClientRects().length) return null;
+      if (!getReactHost(fiber)) return null;
       const reward = getDailyReward(props.challenges);
       return {
         key: JSON.stringify([props.isOpen, props.isLoading, reward]),

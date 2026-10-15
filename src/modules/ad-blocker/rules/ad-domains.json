@@ -1,0 +1,21 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "requestDomains": [
+        "2mdn.net",
+        "adservice.google.com",
+        "doubleclick.net",
+        "googleadservices.com",
+        "googlesyndication.com",
+        "googletagservices.com",
+        "imasdk.googleapis.com",
+        "useinsider.com"
+      ],
+      "initiatorDomains": ["kick.com"],
+      "resourceTypes": ["sub_frame", "script", "image", "xmlhttprequest", "media", "ping", "other"]
+    }
+  }
+]

@@ -1,12 +1,22 @@
-# October 13, 2026
+# October 15, 2026
 
-- Added: Sort followed channels by viewers with a compact sidebar.
-- Fixed: Better Sidebar also compacts recommended channels.
-- Improved: Better Sidebar keeps channel names and categories aligned.
-- Improved: Pinned channels show their count and hide the heading when empty.
-- Improved: Smooth Adaptive Speed catches up faster and stays closer to live.
+- Added: Auto Messages for timers, commands, and events.
+- Added: Automatically claim earned Drops and view your reward progress.
+- Added: Sidebar Compact Mode.
+- Added: Sort followed channels by viewer count.
+- Added: Online and Offline tabs for followed channels.
+- Added: View blocked video ad segments and time removed in the Ad Stats editor.
+- Fixed: Changing the VOD search range after reaching the message limit.
 - Fixed: Adaptive Speed keeps catching up when a playing stream is in a background tab.
 - Fixed: Auto Max Quality not applying when the page loads slowly.
+- Fixed: Auto Claim Daily Rewards in theatre mode.
+- Fixed: Ad Stats keeps showing saved totals when its connection drops.
+- Improved: AdBlocker.
+- Improved: Performance for emote loading, Chat Search, and chat rendering.
+- Improved: Chat Search VOD chat by timestamp or local time.
+- Improved: Chat Search Right-click names and timestamps in Chat Search to copy them.
+- Improved: Pinned channels show their count and hide the heading when empty.
+- Improved: Smooth Adaptive Speed catches up faster and stays closer to live.
 
 # October 12, 2026
 

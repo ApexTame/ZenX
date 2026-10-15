@@ -1,3 +1,5 @@
+const timestampFormatters = new Map<TimestampFormat, Intl.DateTimeFormat>();
+
 export function formatChatTimestamp(value: string, format: TimestampFormat, replayStartedAt?: number): string {
   const timestamp = Date.parse(value);
   if (!Number.isFinite(timestamp)) return '';
@@ -11,12 +13,16 @@ export function formatChatTimestamp(value: string, format: TimestampFormat, repl
     return hours ? `${hours}:${clock}` : clock;
   }
 
-  const hour12 = format === 'system' ? undefined : format === '12-hour';
-  return new Date(timestamp).toLocaleTimeString([], {
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12,
-  });
+  let formatter = timestampFormatters.get(format);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat([], {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: format === 'system' ? undefined : format === '12-hour',
+    });
+    timestampFormatters.set(format, formatter);
+  }
+  return formatter.format(timestamp);
 }
 
 export type TimestampFormat = 'system' | '12-hour' | '24-hour';

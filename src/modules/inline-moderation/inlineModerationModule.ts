@@ -7,7 +7,7 @@ export const ModuleId = 'inline-moderation';
 export const Module = DefineModule('TOGGLE', {
   category: [Categorys.Chat, 'Moderation'],
   label: 'Inline Moderation',
-  description: 'Shows compact delete, timeout, and ban buttons beside messages you can moderate.',
+  description: 'Adds delete, timeout, and ban buttons beside messages.',
   defaultValue: false,
   effect: (enabled): void => setChatFeature('inlineModeration', enabled),
 });

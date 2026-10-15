@@ -24,14 +24,11 @@ interface SliderOptions {
   unit?: string;
 }
 
-export type ModulePermissionRequest = 'ad-blocker';
-
 export interface ModuleEnableWarning {
   title: string;
   description: string;
   note?: string;
   confirmLabel?: string;
-  permissionRequest?: ModulePermissionRequest;
 }
 
 interface ModuleConfig<Value extends ModuleValue> {
@@ -83,10 +80,12 @@ interface EditorModule {
   description: string;
   control: 'EDITOR';
   defaultValue: false;
-  placement?: 'start' | 'end';
+  placement?: 'start' | 'inline' | 'end';
+  buttonLabel?: string;
   editor: ComponentType<ModuleEditorProps>;
-  hasData: () => Promise<boolean>;
-  subscribe: (listener: () => void) => ModuleCleanup;
+  hasData?: () => Promise<boolean>;
+  subscribe?: (listener: () => void) => ModuleCleanup;
+  disabledIf?: ModuleDisabledCondition;
 }
 
 type ToggleConfig = Omit<ToggleModule, 'control'>;

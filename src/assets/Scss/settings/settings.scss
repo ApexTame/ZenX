@@ -23,7 +23,8 @@
 @use '../modules/volume-on-mouse-wheel';
 @use '../modules/sidebar-stream-preview';
 @use '../modules/sidebar-following-search';
-@use '../modules/better-sidebar';
+@use '../modules/compact-sidebar';
+@use '../modules/sidebar-following';
 @use '../modules/sidebar-last-live';
 @use '../modules/sidebar-favorites';
 @use '../modules/show-hidden-viewer-count';

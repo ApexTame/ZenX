@@ -14,7 +14,12 @@
     background-color 140ms ease,
     border-color 140ms ease;
 
-  &:hover,
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  &:hover:not(:disabled),
   &:focus-visible {
     color: var(--zenx-text);
     background: var(--zenx-settings-hover);

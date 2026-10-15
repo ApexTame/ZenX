@@ -3,7 +3,6 @@ import { ChatSearchContext, ChatSearchMessage } from '~/modules/chat-search/comp
 import type { SearchMessage } from '~/modules/chat-search/useChatSearchPanel';
 import { useSearchScroll } from '~/modules/chat-search/useSearchScroll';
 import { useSearchContext } from '~/modules/chat-search/useSearchContext';
-import type { ChatMessage } from '~/types/chat';
 import type { EmoteMap } from '~/types/emotes';
 
 interface ChatSearchResultsProps {
@@ -17,7 +16,7 @@ interface ChatSearchResultsProps {
   onWindow: (start: number, count: number) => void;
   onContext: (id: string | null) => void;
   onSeek: (seconds: number) => void;
-  onCopy: (message: ChatMessage, x: number, y: number) => void;
+  onCopy: (value: string, x: number, y: number) => void;
 }
 
 interface ChatSearchResultProps extends Pick<ChatSearchResultsProps, 'emotes' | 'onContext' | 'onSeek' | 'onCopy'> {

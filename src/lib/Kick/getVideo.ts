@@ -2,9 +2,8 @@ import { asRecord } from '~/common/objects';
 import type { ReplaySource } from '~/types/playback';
 
 export interface ChannelVideoSource {
-  duration: number;
+  ids: string[];
   source: string;
-  title: string;
 }
 
 export function isKickMediaUrl(value: unknown): value is string {
@@ -37,15 +36,18 @@ async function getChannelVideoRecords(
 export async function getChannelVideoSources(
   channelSlug: string,
   request: typeof fetch = fetch,
+  signal?: AbortSignal,
 ): Promise<ChannelVideoSource[]> {
-  const videos = await getChannelVideoRecords(channelSlug, request);
+  const videos = await getChannelVideoRecords(channelSlug, request, signal);
   return videos.flatMap((value): ChannelVideoSource[] => {
     const video = asRecord(value);
-    const duration = Number(video?.duration) / 1000;
     const source = video?.source;
-    const title = video?.session_title ?? video?.title;
-    if (!Number.isFinite(duration) || !isKickMediaUrl(source)) return [];
-    return [{ duration, source, title: typeof title === 'string' ? title : '' }];
+    const recording = asRecord(video?.video);
+    const ids = [video?.id, recording?.id, recording?.uuid]
+      .filter((id): id is string | number => typeof id === 'string' || typeof id === 'number')
+      .map(String);
+    if (!ids.length || !isKickMediaUrl(source)) return [];
+    return [{ ids, source }];
   });
 }
 

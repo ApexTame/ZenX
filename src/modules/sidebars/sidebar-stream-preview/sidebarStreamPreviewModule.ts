@@ -15,7 +15,7 @@ export const Modules = {
   [ModuleId]: DefineModule('TOGGLE', {
     category,
     label: 'Sidebar Stream Previews',
-    description: 'Shows a live stream preview when hovering over sidebar channels.',
+    description: 'Preview live channels by hovering over the sidebar.',
     defaultValue: false,
     effect: (enabled): (() => void) | undefined => (enabled ? mountSidebarStreamPreview() : undefined),
   }),
@@ -29,7 +29,7 @@ export const Modules = {
   [SidebarPreviewDelaySettingId]: DefineModule('SLIDER', {
     category,
     label: 'Sidebar Stream Preview Delay',
-    description: 'Sets how long you hover before a sidebar stream preview appears.',
+    description: 'Sets the hover delay before showing a preview.',
     defaultValue: DefaultSidebarPreviewDelay,
     disabledIf: { setting: ModuleId, equals: false },
     options: { min: 0, max: 5, step: 0.25, unit: 's' },

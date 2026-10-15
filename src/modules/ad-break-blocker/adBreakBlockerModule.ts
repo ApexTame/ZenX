@@ -1,8 +1,8 @@
 import { Categorys } from '~/app/settings/settings';
 import { getKickRoute } from '~/common/kickRoute';
 import { watchReactComponents } from '~/composables/UseReactHook';
-import { getAdBlockerController } from '~/modules/ad-blocker/adBlockerPlayback';
-import { AdBlockerWarning } from '~/modules/ad-blocker/adBlockerPermissions';
+import { getAdBlockerController } from '~/modules/ad-blocker/adBlocker';
+import { AdBlockerEnableWarning } from '~/modules/ad-blocker/adBlockerConfig';
 import { DefineModule } from '~/modules/moduleDefinition';
 
 interface LivePlayerProps {
@@ -11,43 +11,40 @@ interface LivePlayerProps {
   categoryId: number;
 }
 
-const slotsCategoryId = 28;
-
 export const Module = DefineModule('TOGGLE', {
   category: [Categorys.Video, 'AdBlocker'],
   label: 'AdBreak Blocker',
   description: 'Blocks scheduled ad breaks on live Slots & Casino streams.',
   defaultValue: false,
-  enableWarning: {
-    title: 'Experimental Ad Break Blocker',
-    description: AdBlockerWarning.description,
-    note: 'Only affects live Slots & Casino streams.',
-    confirmLabel: 'Enable',
-  },
+  enableWarning: AdBlockerEnableWarning,
   effect: (enabled) => {
     const controller = getAdBlockerController(window);
-    if (!enabled) {
-      controller.setAdBreakEnabled(false);
-      return;
-    }
-    return watchReactComponents<LivePlayerProps, string>({
+    controller.setAdBreakEnabled(false);
+    if (!enabled) return;
+    const players = new Set<object>();
+    const stop = watchReactComponents<LivePlayerProps, string>({
       identify: (fiber) => {
         const props = fiber.memoizedProps;
+        if (typeof fiber.type !== 'function' || props?.type !== 'livestream' || props.categoryId !== 28) return null;
         const route = getKickRoute(window.location.pathname);
-        if (
-          typeof fiber.type !== 'function' ||
-          route.kind !== 'channel' ||
-          props?.type !== 'livestream' ||
-          props.slug !== route.channelSlug ||
-          props.categoryId !== slotsCategoryId
-        )
-          return null;
-        return { key: props.slug, data: props.slug };
+        return route.kind === 'channel' && route.channelSlug === props.slug
+          ? { key: props.slug, data: props.slug }
+          : null;
       },
       hook: () => {
+        const owner = {};
+        players.add(owner);
         controller.setAdBreakEnabled(true);
-        return (): void => controller.setAdBreakEnabled(false);
+        return (): void => {
+          players.delete(owner);
+          controller.setAdBreakEnabled(players.size > 0);
+        };
       },
     });
+    return (): void => {
+      stop();
+      players.clear();
+      controller.setAdBreakEnabled(false);
+    };
   },
 });
