@@ -12,6 +12,7 @@
 - Fixed: Auto Claim Daily Rewards in theatre mode.
 - Fixed: Ad Stats keeps showing saved totals when its connection drops.
 - Improved: AdBlocker.
+- Improved: Daily reward popups close automatically after claiming.
 - Improved: Performance for emote loading, Chat Search, and chat rendering.
 - Improved: Chat Search VOD chat by timestamp or local time.
 - Improved: Chat Search Right-click names and timestamps in Chat Search to copy them.

@@ -132,7 +132,7 @@ export function startAutoClaimDailyRewards(pageDocument: Document = document): (
     const reward = getDailyReward(dialog.challenges);
     if (reward?.id === pendingRewardId && reward.status === 'claimed') {
       log.info('Daily reward claimed');
-      pendingRewardId = null;
+      closePreview();
     }
     scheduleRefresh(getRewardRefreshDelay(reward));
     if (
