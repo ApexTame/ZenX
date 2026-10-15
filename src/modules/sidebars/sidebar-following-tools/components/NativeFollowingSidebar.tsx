@@ -36,6 +36,7 @@ interface NativeFollowingSidebarProps {
   children: ReactNode;
   containerType: unknown;
   template: NativeSidebarElement | null;
+  offlineTemplate: NativeSidebarElement | null;
   sidebarStore: NativeSidebarStore;
   initialView: FollowingSidebarView;
   followingSearchActive: boolean;
@@ -113,7 +114,7 @@ export class NativeFollowingSidebar extends Component<
               sectionName="following"
               channel={channel}
               liveTemplate={liveTemplate}
-              linkTemplate={template}
+              linkTemplate={channel.isLive ? template : (this.props.offlineTemplate ?? template)}
             />
           ))
       : rows.filter((row) => !view.tabs || (view.tab === 'online') === (typeof row.props.viewerCount === 'number'));

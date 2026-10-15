@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { findReactComponent, patchReactRenderer, watchReactComponents } from '~/composables/UseReactHook';
 import { readModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import { findNativeFollowing, findNativeSidebar } from '~/modules/sidebars/nativeSidebar';
-import type { NativeFollowing, NativeSidebar, NativeSidebarElement } from '~/modules/sidebars/nativeSidebar';
+import type { NativeFollowing, NativeSidebar } from '~/modules/sidebars/nativeSidebar';
 import { NativeFollowingSidebar } from '~/modules/sidebars/sidebar-following-tools/components/NativeFollowingSidebar';
 import type { FollowingSidebarView } from '~/modules/sidebars/sidebar-following-tools/components/NativeFollowingSidebar';
 import { findNativeSidebarStore } from '~/modules/sidebars/sidebar-following-tools/nativeSidebarStore';
@@ -37,7 +37,7 @@ function watchFollowingSidebar(): () => void {
     { enabled?: boolean },
     {
       sidebar: NativeFollowing;
-      template: NativeSidebarElement | null;
+      template: NativeSidebar | null;
       store: NativeSidebarStore;
       observer: NativeFollowingQuery;
     }
@@ -56,7 +56,7 @@ function watchFollowingSidebar(): () => void {
       return store && observer
         ? {
             key: template ? 'following-ready' : 'following-loading',
-            data: { sidebar: following, template: template?.channel ?? null, store, observer },
+            data: { sidebar: following, template: template ?? null, store, observer },
           }
         : null;
     },
@@ -109,7 +109,8 @@ function watchFollowingSidebar(): () => void {
                   state.component = instance;
                 }}
                 containerType={sidebar.fiber.elementType}
-                template={template}
+                template={template?.channel ?? null}
+                offlineTemplate={template?.offlineChannel ?? null}
                 sidebarStore={store}
                 initialView={state.view}
                 followingSearchActive={false}

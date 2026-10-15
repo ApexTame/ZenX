@@ -97,13 +97,21 @@ export function findNativeSidebar(section: ReactFiber): NativeSidebar | null {
     ) ??
     offline;
   const link = channelFiber?.child;
-  const offlineLink = offline?.child;
   if (!link?.memoizedProps || (!('tooltipContent' in link.memoizedProps) && channelFiber !== offline)) return null;
+  const offlineLink =
+    offline?.child ??
+    findReactComponent<Record<string, unknown>>(
+      (fiber) => typeof fiber.memoizedProps?.href === 'string' && typeof fiber.memoizedProps.isActive === 'boolean',
+      link.child,
+    );
   return {
     ...following,
     channel: createElement(link.elementType as ElementType, link.memoizedProps) as NativeSidebarElement,
     offlineChannel: offlineLink?.memoizedProps
-      ? (createElement(offlineLink.elementType as ElementType, offlineLink.memoizedProps) as NativeSidebarElement)
+      ? (createElement(
+          offlineLink.elementType as ElementType,
+          offline?.child?.memoizedProps ?? link.memoizedProps,
+        ) as NativeSidebarElement)
       : null,
   };
 }
