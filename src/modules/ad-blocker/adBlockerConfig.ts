@@ -5,6 +5,30 @@ export const AdBlockerSettingId = 'ad-blocker';
 export const AdBlockerRulesetId = 'ad-blocker';
 export const AdBlockerStatsStorageKey = '__ad-blocker-stats-v1';
 export const AdRequestDomains = adRules[0].condition.requestDomains;
+const stateKey = 'zenx-ad-blocker-enabled';
+
+interface AdBlockerPage {
+  readonly localStorage: {
+    getItem: (key: string) => string | null;
+    setItem: (key: string, value: string) => void;
+  };
+}
+
+export function readAdBlockerState(page: AdBlockerPage): boolean {
+  try {
+    return page.localStorage.getItem(stateKey) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function writeAdBlockerState(page: AdBlockerPage, enabled: boolean): void {
+  try {
+    page.localStorage.setItem(stateKey, String(enabled));
+  } catch {
+    // Site storage is optional; the active controller still owns the current setting.
+  }
+}
 
 export const AdBlockerEnableWarning = {
   title: 'Use one adblocker on Kick',

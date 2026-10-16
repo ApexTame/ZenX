@@ -1,10 +1,9 @@
 import { keepHighestQualityVariant } from '~/common/hls';
-import { readAdBlockerState } from '~/common/adBlockerState';
 import { getChannel } from '~/lib/Kick/getChannel';
 import { replaceResponseBody } from '~/lib/response';
 import { controlMessage, runPlayerWorkerBridge } from '~/lib/Kick/playerWorkerBridge';
 import { rewriteAdPlaylist } from '~/modules/ad-blocker/adBlockerPlaylist';
-import { AdRequestDomains } from '~/modules/ad-blocker/adBlockerConfig';
+import { AdRequestDomains, readAdBlockerState } from '~/modules/ad-blocker/adBlockerConfig';
 import type { AdBlockReport, ChannelPlaybackMessage, PlayerWorkerSettings } from '~/lib/Kick/playerWorkerBridge';
 
 export interface KickPlayerWorkerController {
@@ -52,16 +51,11 @@ export function getKickPlayerWorkerController(target: Window): KickPlayerWorkerC
   const players = new Set<PlayerWorker>();
   const subscribers = new Set<(report: AdBlockReport) => void>();
   const settings: PlayerWorkerSettings = {
-    blockAds: false,
+    blockAds: readAdBlockerState(target),
     blockAdBreaks: false,
     autoMaxQuality: false,
     channel: '',
   };
-  try {
-    settings.blockAds = readAdBlockerState(target.localStorage);
-  } catch {
-    // The window may deny access to site storage before getItem can be called.
-  }
   const snapshot = (): PlayerWorkerSettings => ({
     ...settings,
     channel: target.location.pathname.split('/').find(Boolean)?.toLowerCase() ?? '',

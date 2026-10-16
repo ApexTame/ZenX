@@ -4,6 +4,7 @@ import { getAdBlockerController } from '~/modules/ad-blocker/adBlocker';
 import { AdBlockerEnableWarning, AdBlockerSettingId } from '~/modules/ad-blocker/adBlockerConfig';
 import { mountAdBlockerNotice } from '~/modules/ad-blocker/components/AdBlockerNotice';
 import { AdBlockerStatsEditor } from '~/modules/ad-blocker/components/AdBlockerStatsEditor';
+import { blockNativeAds } from '~/modules/ad-blocker/blockNativeAds';
 import { DefineModule } from '~/modules/moduleDefinition';
 
 export const ModuleId = AdBlockerSettingId;
@@ -15,13 +16,14 @@ export const Modules = {
   [ModuleId]: DefineModule('TOGGLE', {
     category,
     label: 'AdBlocker',
-    description: 'Blocks display and video ads on Kick.',
+    description: 'Blocks live and VOD ads, banners, and the end-of-stream ad screen.',
     defaultValue: false,
     enableWarning: AdBlockerEnableWarning,
     effect: (enabled) => {
       if (!controller) return;
       controller.setEnabled(enabled);
       if (!enabled) return;
+      const restoreAds = blockNativeAds();
       let removeNotice: (() => void) | undefined;
       const updateNotice = (): void => {
         removeNotice?.();
@@ -32,6 +34,7 @@ export const Modules = {
       return (): void => {
         unsubscribe();
         removeNotice?.();
+        restoreAds();
         controller.setEnabled(false);
       };
     },

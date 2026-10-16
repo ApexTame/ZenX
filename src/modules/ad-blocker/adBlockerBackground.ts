@@ -73,10 +73,6 @@ export function synchronizeAdBlocker(): Promise<boolean> {
   });
 }
 
-export function initializeAdBlocker(): Promise<boolean> {
-  return synchronizeAdBlocker();
-}
-
 export function setAdBlockerEnabled(enabled: boolean): Promise<boolean> {
   const revision = ++state.revision;
   state.enabled = enabled;
@@ -114,7 +110,6 @@ function parseStoredStats(value: unknown, legacy = false): StoredStats {
     !record ||
     !totals ||
     (!legacy && record.version !== 1) ||
-    totals.seconds > Number.MAX_SAFE_INTEGER ||
     !Array.isArray(record.recentSegments) ||
     record.recentSegments.length > fingerprintLimit ||
     !record.recentSegments.every((id: unknown) => typeof id === 'string' && /^[a-f\d]{64}$/u.test(id))
@@ -152,17 +147,10 @@ async function readStoredStats(): Promise<StoredStats> {
 function loadStats(): Promise<StoredStats> {
   if (loadingStats) return loadingStats;
   if (savedStats) return Promise.resolve(savedStats);
-  const loading = readStoredStats();
-  loadingStats = loading;
-  void loading.then(
-    () => {
-      loadingStats = null;
-    },
-    () => {
-      loadingStats = null;
-    },
-  );
-  return loading;
+  loadingStats = readStoredStats().finally(() => {
+    loadingStats = null;
+  });
+  return loadingStats;
 }
 
 function parseSegments(value: unknown): AdBlockReport['segments'] {

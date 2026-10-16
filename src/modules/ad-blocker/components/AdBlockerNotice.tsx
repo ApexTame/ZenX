@@ -30,10 +30,7 @@ export function AdBlockerNotice({ controller, video, channel }: NoticeProps): Re
     const pageDocument = video.ownerDocument;
     const move = (): void => setTarget((current) => (current ? noticeTarget(video) : null));
     const unsubscribe = controller.subscribeAdBlocks((report) => {
-      if (report.adBlock !== 'stitched-segments' || !channel || report.channel.toLowerCase() !== channel.toLowerCase())
-        return;
-      if (!report.segments.some((segment) => segment.id && Number.isFinite(segment.duration) && segment.duration > 0))
-        return;
+      if (!channel || report.channel.toLowerCase() !== channel.toLowerCase()) return;
       setTarget(noticeTarget(video));
       window.clearTimeout(dismissal);
       dismissal = window.setTimeout(() => setTarget(null), 5_000);

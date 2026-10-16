@@ -1,6 +1,6 @@
 import { getKickRoute } from '~/common/kickRoute';
 import { asRecord } from '~/common/objects';
-import { readAdBlockerState, writeAdBlockerState } from '~/common/adBlockerState';
+import { readAdBlockerState, writeAdBlockerState } from '~/modules/ad-blocker/adBlockerConfig';
 import { getChannelVideoSources, isKickMediaUrl } from '~/lib/Kick/getVideo';
 import { getKickPlayerWorkerController } from '~/lib/Kick/playerWorker';
 import type { AdBlockReport } from '~/lib/Kick/playerWorkerBridge';
@@ -35,15 +35,10 @@ export function getAdBlockerController(page: Window): AdBlockerController {
   const listeners = new Set<(report: AdBlockReport) => void>();
   const sources = new Map<string, { url: string | null; expires: number }>();
   const state = {
-    enabled: false,
+    enabled: readAdBlockerState(page),
     adBreak: false,
     cancellation: new AbortController(),
   };
-  try {
-    state.enabled = readAdBlockerState(page.localStorage);
-  } catch {
-    // The browser may refuse access to site storage entirely.
-  }
 
   const verifySource = async (value: unknown, signal: AbortSignal): Promise<string | null> => {
     if (!isKickMediaUrl(value)) return null;
@@ -184,11 +179,7 @@ export function getAdBlockerController(page: Window): AdBlockerController {
     setEnabled: (enabled) => {
       if (state.enabled !== enabled) invalidate();
       state.enabled = enabled;
-      try {
-        writeAdBlockerState(page.localStorage, enabled);
-      } catch {
-        // Active blocking still works when site storage is unavailable.
-      }
+      writeAdBlockerState(page, enabled);
       worker.setAdBlockEnabled(enabled);
     },
     setAdBreakEnabled: (enabled) => {

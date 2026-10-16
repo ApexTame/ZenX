@@ -1,9 +1,26 @@
 import { EditorHeading } from '~/UI/EditorHeading';
 import { EditorActions } from '~/UI/EditorActions';
-import { AdBlockerStat } from '~/modules/ad-blocker/components/AdBlockerStat';
 import { useAdBlockerStats } from '~/modules/ad-blocker/useAdBlockerStats';
 import type { ModuleEditorProps } from '~/modules/moduleDefinition';
 import '~/assets/Scss/modules/ad-blocker-stats.scss';
+
+interface AdBlockerStatProps {
+  label: string;
+  value: string;
+  description: string;
+}
+
+function AdBlockerStat({ label, value, description }: AdBlockerStatProps): React.JSX.Element {
+  return (
+    <div className="zenx-settings-option">
+      <div className="zenx-settings-option-label">
+        <span className="zenx-settings-option-name">{label}</span>
+        <span>{description}</span>
+      </div>
+      <span className="zenx-ad-stat-value">{value}</span>
+    </div>
+  );
+}
 
 function durationLabel(seconds: number): string {
   const wholeSeconds = Math.floor(seconds);

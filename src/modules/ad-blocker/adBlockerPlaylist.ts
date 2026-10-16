@@ -1,6 +1,6 @@
 import type { AdBlockReport } from '~/lib/Kick/playerWorkerBridge';
 
-export interface AdPlaylistResult {
+interface AdPlaylistResult {
   playlist: string;
   segments: AdBlockReport['segments'];
 }
@@ -18,13 +18,13 @@ export function rewriteAdPlaylist(
   const lines = playlist.replace(/\r\n?/gu, '\n').split('\n');
   const media = lines.flatMap((line) => {
     const text = line.trim();
-    return text && !text.startsWith('#') ? [{ url: new URL(text, sourceUrl) }] : [];
+    return text && !text.startsWith('#') ? [new URL(text, sourceUrl)] : [];
   });
-  const mixedSources = media.some(({ url }) => /(?:^|\.)kick\.com$/u.test(url.hostname));
+  const mixedSources = media.some((url) => /(?:^|\.)kick\.com$/u.test(url.hostname));
   const isAdvertisement = (url: URL): boolean =>
     adDomains.some((domain) => url.hostname === domain || url.hostname.endsWith(`.${domain}`)) ||
     (mixedSources && !/(?:^|\.)(?:kick\.com|live-video\.net)$/u.test(url.hostname));
-  const blocked = media.filter(({ url }) => isAdvertisement(url));
+  const blockedCount = media.filter(isAdvertisement).length;
   const gapPlaylist = (): AdPlaylistResult => {
     const output: string[] = [];
     const segment = { gap: false };
@@ -56,7 +56,7 @@ export function rewriteAdPlaylist(
     return { playlist: output.join('\n'), segments: [] };
   };
 
-  if (!blocked.length) return gapPlaylist();
+  if (!blockedCount) return gapPlaylist();
   if (
     preserveTimeline ||
     !lines.includes('#EXT-X-ENDLIST') ||
@@ -65,8 +65,8 @@ export function rewriteAdPlaylist(
     return gapPlaylist();
 
   // Only a complete MPEG-TS preroll can be shortened. Everything else keeps its timeline.
-  const prefix = media.slice(0, blocked.length);
-  if (prefix.length === media.length || prefix.some(({ url }) => !isAdvertisement(url))) return gapPlaylist();
+  const prefix = media.slice(0, blockedCount);
+  if (prefix.length === media.length || prefix.some((url) => !isAdvertisement(url))) return gapPlaylist();
   const blocks: { start: number; end: number; duration: number; url: URL }[] = [];
   const pending = { start: -1, duration: NaN };
   for (const [index, line] of lines.entries()) {

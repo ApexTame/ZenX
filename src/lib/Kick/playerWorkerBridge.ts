@@ -117,13 +117,13 @@ export function runPlayerWorkerBridge(
       if (!response.ok) return null;
       const body = await response.text();
       if (!body.startsWith('#EXTM3U') || !body.includes('#EXT-X-STREAM-INF:')) return null;
+      const base = response.url || source.href;
       return body
         .replace(/\r\n?/gu, '\n')
         .split('\n')
         .map((line) => {
           const text = line.trim();
           if (!text) return line;
-          const base = response.url || source.href;
           return text.startsWith('#')
             ? line.replace(/URI="([^"]+)"/gu, (_, value: string) => `URI="${new URL(value, base).href}"`)
             : new URL(text, base).href;

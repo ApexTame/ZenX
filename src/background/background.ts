@@ -12,7 +12,6 @@ import { AdBlockerSettingId } from '~/modules/ad-blocker/adBlockerConfig';
 import {
   setAdBlockerEnabled,
   synchronizeAdBlocker,
-  initializeAdBlocker,
   updateAdBlockerStats,
 } from '~/modules/ad-blocker/adBlockerBackground';
 
@@ -40,7 +39,7 @@ async function updateAdBlocker(enabled: boolean): Promise<boolean> {
   return applied;
 }
 
-void queueUpdate(async () => publishAdBlocker(await initializeAdBlocker())).catch(() => undefined);
+void queueUpdate(async () => publishAdBlocker(await synchronizeAdBlocker())).catch(() => undefined);
 
 chrome.runtime.onMessage.addListener((value: unknown, sender, reply): boolean => {
   if (sender.id !== chrome.runtime.id) return false;
