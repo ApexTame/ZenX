@@ -197,6 +197,12 @@ export function createAdaptiveSpeedController(video: HTMLVideoElement, player: A
         relinquish(true);
         return;
       }
+      if (position < measurement.position - 0.01) {
+        // A native live timeline can restart without a DOM seeking event.
+        relinquish(true);
+        measurement = null;
+        return;
+      }
       const elapsed = Math.min(1, (now - measurement.time) / 1_000);
       if (position <= measurement.position + 0.01) {
         // A native rate acknowledgement can precede its updated playback position.
@@ -225,30 +231,28 @@ export function createAdaptiveSpeedController(video: HTMLVideoElement, player: A
       const latency = player.getLiveLatency();
       const nativeBuffer = player.getBufferDuration();
       const buffer = Math.min(nativeBuffer, htmlBuffer);
-      // Learn delivery cadence per player; sparse or late arrivals keep a larger safety reserve.
+      // Use typical delivery cadence; one late arrival must not hold back later healthy playback.
       const catchingUp = ownership !== null && ownership.rate > 1 + rateTolerance;
       const reserve =
         measurement.gaps.length >= 4 && measurement.arrival !== null
-          ? Math.max(minimumBuffer, Math.max(...measurement.gaps) + 0.25, (now - measurement.arrival) / 1_000 + 0.25)
+          ? Math.max(
+              minimumBuffer,
+              measurement.gaps.toSorted((left, right) => left - right)[Math.floor(measurement.gaps.length / 2)] + 0.25,
+              (now - measurement.arrival) / 1_000 + 0.25,
+            )
           : initialBuffer;
-      if (
-        !Number.isFinite(latency) ||
-        !Number.isFinite(buffer) ||
-        buffer <= reserve ||
-        latency < (catchingUp ? stopLatency : startLatency)
-      ) {
+      if (!Number.isFinite(latency) || latency < (catchingUp ? stopLatency : startLatency)) {
         measurement.behindSince = null;
         relinquish(true);
         return;
       }
-      if (!catchingUp) {
-        if (buffer < reserve + 0.3) {
-          measurement.behindSince = null;
-          return;
-        }
-        measurement.behindSince ??= now;
-        if (now - measurement.behindSince < catchUpConfirmation) return;
+      // Buffer safety can pause catch-up without forgetting that live latency is still too high.
+      measurement.behindSince ??= now;
+      if (!Number.isFinite(buffer) || buffer <= reserve) {
+        relinquish(true);
+        return;
       }
+      if (!catchingUp && now - measurement.behindSince < catchUpConfirmation) return;
       if (!ownership && !matchesRate(1)) return;
       const bufferRate = 1 + (buffer - reserve) / Math.max(1, reserve * 2);
       const desired = Math.min(playback.maximumRate, bufferRate, 1 + (latency - targetLatency) / 1.5);
