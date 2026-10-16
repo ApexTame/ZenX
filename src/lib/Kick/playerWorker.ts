@@ -1,29 +1,24 @@
 import { keepHighestQualityVariant } from '~/common/hls';
-import { getChannel } from '~/lib/Kick/getChannel';
 import { replaceResponseBody } from '~/lib/response';
 import { controlMessage, runPlayerWorkerBridge } from '~/lib/Kick/playerWorkerBridge';
-import { rewriteAdPlaylist } from '~/modules/ad-blocker/adBlockerPlaylist';
-import { AdRequestDomains, readAdBlockerState } from '~/modules/ad-blocker/adBlockerConfig';
-import type { AdBlockReport, ChannelPlaybackMessage, PlayerWorkerSettings } from '~/lib/Kick/playerWorkerBridge';
+import type { AdBlockReport, PlayerWorkerSettings } from '~/lib/Kick/playerWorkerBridge';
+import { AdRequestDomains, rewriteVodAds } from '~/modules/ad-blocker/adBlockerVod';
+import { getAdBlockerChannel, readAdBlockerPreferences } from '~/modules/ad-blocker/adBlockerState';
 
 export interface KickPlayerWorkerController {
-  setAdBlockEnabled: (enabled: boolean) => void;
-  setAdBreakEnabled: (enabled: boolean) => void;
+  configureVodAds: (enabled: boolean, whitelist: string[]) => void;
   setAutoMaxQuality: (enabled: boolean) => void;
   subscribeAdBlocks: (listener: (report: AdBlockReport) => void) => () => void;
 }
 
-const instances = new WeakMap<Window, KickPlayerWorkerController>();
+const controllers = new WeakMap<Window, KickPlayerWorkerController>();
 
-function isBlockReport(value: unknown): value is AdBlockReport {
+function isAdReport(value: unknown): value is AdBlockReport {
   if (!value || typeof value !== 'object') return false;
   const report = value as Partial<AdBlockReport>;
   return (
     report.name === controlMessage &&
-    report.adBlock === 'stitched-segments' &&
-    typeof report.source === 'string' &&
-    report.source.length > 0 &&
-    report.source.length <= 253 &&
+    report.kind === 'vod' &&
     typeof report.channel === 'string' &&
     report.channel.length <= 100 &&
     Array.isArray(report.segments) &&
@@ -43,40 +38,43 @@ function isBlockReport(value: unknown): value is AdBlockReport {
   );
 }
 
-export function getKickPlayerWorkerController(target: Window): KickPlayerWorkerController {
-  const saved = instances.get(target);
-  if (saved) return saved;
-  const host = target as Window & { Worker: typeof Worker };
-  const OriginalWorker = host.Worker;
-  const players = new Set<PlayerWorker>();
-  const subscribers = new Set<(report: AdBlockReport) => void>();
+export function getKickPlayerWorkerController(page: Window): KickPlayerWorkerController {
+  const existing = controllers.get(page);
+  if (existing) return existing;
+  const host = page as Window & { Worker: typeof Worker };
+  const NativeWorker = host.Worker;
+  const preferences = readAdBlockerPreferences(page);
+  const workers = new Set<PlayerWorker>();
+  const listeners = new Set<(report: AdBlockReport) => void>();
   const settings: PlayerWorkerSettings = {
-    blockAds: readAdBlockerState(target),
-    blockAdBreaks: false,
     autoMaxQuality: false,
+    blockVodAds: preferences.vod,
+    whitelist: preferences.whitelist,
     channel: '',
   };
   const snapshot = (): PlayerWorkerSettings => ({
     ...settings,
-    channel: target.location.pathname.split('/').find(Boolean)?.toLowerCase() ?? '',
+    whitelist: [...settings.whitelist],
+    channel: getAdBlockerChannel(page),
   });
-  class PlayerWorker extends OriginalWorker {
-    private readonly requests = new Map<number, AbortController>();
+
+  class PlayerWorker extends NativeWorker {
     private active = false;
     private configuration = '';
 
     constructor(source: string | URL, options?: WorkerOptions) {
-      const entry = new URL(String(source), target.location.href).href;
+      const entry = new URL(String(source), page.location.href).href;
       if (!/(?:amazon[-.]ivs|ivs[^/]*worker|worker[^/]*ivs)/iu.test(entry)) {
         super(source, options);
         return;
       }
+      const initial = snapshot();
       const bootstrap = `(${runPlayerWorkerBridge.toString()})(${[
         JSON.stringify(entry),
-        JSON.stringify(snapshot()),
+        JSON.stringify(initial),
         JSON.stringify(controlMessage),
         JSON.stringify(AdRequestDomains),
-        rewriteAdPlaylist.toString(),
+        rewriteVodAds.toString(),
         keepHighestQualityVariant.toString(),
         replaceResponseBody.toString(),
         options?.type === 'module' ? '(url) => import(url)' : '(url) => importScripts(url)',
@@ -88,9 +86,9 @@ export function getKickPlayerWorkerController(target: Window): KickPlayerWorkerC
         URL.revokeObjectURL(objectUrl);
       }
       this.active = true;
-      this.configuration = JSON.stringify(snapshot());
-      players.add(this);
-      this.addEventListener('message', this.handleMessage);
+      this.configuration = JSON.stringify(initial);
+      workers.add(this);
+      this.addEventListener('message', this.receive);
       this.addEventListener('error', this.release, { once: true });
     }
 
@@ -98,10 +96,8 @@ export function getKickPlayerWorkerController(target: Window): KickPlayerWorkerC
       if (!this.active) return;
       const next = snapshot();
       const configuration = JSON.stringify(next);
-      if (configuration === this.configuration) return;
+      if (this.configuration === configuration) return;
       this.configuration = configuration;
-      this.requests.forEach((request) => request.abort());
-      this.requests.clear();
       try {
         this.postMessage({ name: controlMessage, settings: next });
       } catch {
@@ -109,50 +105,19 @@ export function getKickPlayerWorkerController(target: Window): KickPlayerWorkerC
       }
     }
 
-    private readonly handleMessage = (event: MessageEvent<unknown>): void => {
-      const message = event.data as Partial<ChannelPlaybackMessage> | null;
-      if (!message || typeof message !== 'object' || message.name !== controlMessage) return;
+    private readonly receive = (event: MessageEvent<unknown>): void => {
+      const message = event.data as { name?: string } | null;
+      if (!message || message.name !== controlMessage) return;
       event.stopImmediatePropagation();
-      if (isBlockReport(message)) {
-        if (settings.blockAds && this.active) subscribers.forEach((listener) => listener(message));
-        return;
-      }
-      if (
-        message.type !== 'channel-playback-request' ||
-        !Number.isSafeInteger(message.requestId) ||
-        typeof message.channel !== 'string' ||
-        !/^[a-z0-9_-]{1,100}$/iu.test(message.channel)
-      )
-        return;
-      void this.resolveSource(message as ChannelPlaybackMessage);
+      if (this.active && settings.blockVodAds && isAdReport(message) && !settings.whitelist.includes(message.channel))
+        listeners.forEach((listener) => listener(message));
     };
-
-    private async resolveSource(message: ChannelPlaybackMessage): Promise<void> {
-      this.requests.get(message.requestId)?.abort();
-      const controller = new AbortController();
-      const deadline = target.setTimeout(() => controller.abort(), 2000);
-      this.requests.set(message.requestId, controller);
-      try {
-        const channel = await getChannel(message.channel, controller.signal, 'no-store');
-        const playbackUrl = typeof channel.playback_url === 'string' ? channel.playback_url : null;
-        if (this.active && !controller.signal.aborted)
-          this.postMessage({ ...message, type: 'channel-playback-response', playbackUrl });
-      } catch {
-        if (this.active && !controller.signal.aborted)
-          this.postMessage({ ...message, type: 'channel-playback-response', playbackUrl: null });
-      } finally {
-        target.clearTimeout(deadline);
-        if (this.requests.get(message.requestId) === controller) this.requests.delete(message.requestId);
-      }
-    }
 
     private readonly release = (): void => {
       this.active = false;
-      players.delete(this);
-      this.removeEventListener('message', this.handleMessage);
+      workers.delete(this);
+      this.removeEventListener('message', this.receive);
       this.removeEventListener('error', this.release);
-      this.requests.forEach((request) => request.abort());
-      this.requests.clear();
     };
 
     override terminate(): void {
@@ -161,21 +126,24 @@ export function getKickPlayerWorkerController(target: Window): KickPlayerWorkerC
     }
   }
   host.Worker = PlayerWorker;
-  const update = (key: 'blockAds' | 'blockAdBreaks' | 'autoMaxQuality', enabled: boolean): void => {
-    settings[key] = enabled;
-    players.forEach((player) => player.synchronize());
-  };
+  const synchronize = (): void => workers.forEach((worker) => worker.synchronize());
   const controller: KickPlayerWorkerController = {
-    setAdBlockEnabled: (enabled) => update('blockAds', enabled),
-    setAdBreakEnabled: (enabled) => update('blockAdBreaks', enabled),
-    setAutoMaxQuality: (enabled) => update('autoMaxQuality', enabled),
+    configureVodAds: (enabled, whitelist) => {
+      settings.blockVodAds = enabled;
+      settings.whitelist = [...whitelist];
+      synchronize();
+    },
+    setAutoMaxQuality: (enabled) => {
+      settings.autoMaxQuality = enabled;
+      synchronize();
+    },
     subscribeAdBlocks: (listener) => {
-      subscribers.add(listener);
-      return () => {
-        subscribers.delete(listener);
+      listeners.add(listener);
+      return (): void => {
+        listeners.delete(listener);
       };
     },
   };
-  instances.set(target, controller);
+  controllers.set(page, controller);
   return controller;
 }

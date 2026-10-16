@@ -1,5 +1,4 @@
 import packageJson from './package.json' with { type: 'json' };
-import { AdBlockerRulesetId } from './src/modules/ad-blocker/adBlockerConfig.js';
 
 export type BrowserTarget = 'chromium' | 'firefox';
 
@@ -24,9 +23,6 @@ interface ExtensionManifest {
   };
   permissions: string[];
   host_permissions: string[];
-  declarative_net_request: {
-    rule_resources: { id: string; enabled: boolean; path: string }[];
-  };
   background: ManifestBackground;
   content_scripts: Array<{
     matches: string[];
@@ -70,11 +66,8 @@ export function createManifest(target: BrowserTarget, development = false): Exte
       default_title: 'ZenX',
       default_icon: icons,
     },
-    permissions: ['declarativeNetRequest', 'storage'],
+    permissions: ['storage'],
     host_permissions: development ? [...kickMatches, 'http://127.0.0.1/*'] : kickMatches,
-    declarative_net_request: {
-      rule_resources: [{ id: AdBlockerRulesetId, enabled: false, path: 'rules/ad-domains.json' }],
-    },
     background:
       target === 'firefox'
         ? { scripts: ['entry/background.js'], type: 'module' }

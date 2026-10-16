@@ -4,6 +4,7 @@ import type { SettingValue } from '~/common/settings';
 import type { KeywordModerationRule } from '~/types/moderation';
 import type { VodProgressRecord } from '~/types/vod';
 import type { EmoteCacheRecord } from '~/types/emotes';
+import type { AdBlockerHistoryRecord, AdBlockerTotalsRecord } from '~/modules/ad-blocker/adBlockerState';
 import { definePageDatabaseVersions } from '~/db/versions.idb';
 
 export interface ModuleSettingRecord {
@@ -30,6 +31,8 @@ class ZenXDatabase extends Dexie {
   moderationHides: Table<ModerationHideRecord, string>;
   vodProgress: Table<VodProgressRecord, string>;
   emoteCache: Table<EmoteCacheRecord, string>;
+  adBlockerTotals: Table<AdBlockerTotalsRecord, string>;
+  adBlockerHistory: Table<AdBlockerHistoryRecord, string>;
 
   constructor() {
     super('ZenX');
@@ -40,6 +43,8 @@ class ZenXDatabase extends Dexie {
     this.moderationHides = this.table('moderationHides');
     this.vodProgress = this.table('vodProgress');
     this.emoteCache = this.table('emoteCache');
+    this.adBlockerTotals = this.table('adBlockerTotals');
+    this.adBlockerHistory = this.table('adBlockerHistory');
   }
 }
 

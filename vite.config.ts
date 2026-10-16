@@ -1,5 +1,4 @@
 import { fileURLToPath } from 'node:url';
-import { readFileSync } from 'node:fs';
 import { build, defineConfig } from 'vite';
 import type { Plugin, UserConfig } from 'vite';
 import type { ChunkingContext } from 'rolldown';
@@ -19,24 +18,14 @@ export function getBrowserTarget(mode: string): BrowserTarget {
 }
 
 function createManifestPlugin(target: BrowserTarget, development: boolean): Plugin {
-  const rulesPath = fileURLToPath(new URL('./src/modules/ad-blocker/rules/ad-domains.json', import.meta.url));
   return {
     name: 'zenx-manifest',
-    buildStart(): void {
-      this.addWatchFile(rulesPath);
-    },
     generateBundle(): void {
-      const rulesSource = readFileSync(rulesPath, 'utf8');
       const manifest = createManifest(target, development);
       this.emitFile({
         type: 'asset',
         fileName: 'manifest.json',
         source: JSON.stringify(manifest, null, 2),
-      });
-      this.emitFile({
-        type: 'asset',
-        fileName: manifest.declarative_net_request.rule_resources[0].path,
-        source: rulesSource,
       });
     },
   };

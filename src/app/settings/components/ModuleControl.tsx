@@ -93,16 +93,24 @@ export function ModuleControl({ module, definitions, notice }: ModuleControlProp
         />
       )}
 
-      {module.control === 'TEXT' && (
-        <TextInput
-          value={String(value)}
-          label={module.label}
-          placeholder={module.placeholder}
-          unit={module.unit}
-          disabled={disabled}
-          onChange={updateValue}
-        />
-      )}
+      {module.control === 'TEXT' &&
+        (module.input ? (
+          <module.input
+            value={String(value)}
+            label={module.label}
+            disabled={disabled}
+            onChange={(nextValue) => setModuleSetting(module.id, nextValue)}
+          />
+        ) : (
+          <TextInput
+            value={String(value)}
+            label={module.label}
+            placeholder={module.placeholder}
+            unit={module.unit}
+            disabled={disabled}
+            onChange={updateValue}
+          />
+        ))}
       {warningOpen && module.control === 'TOGGLE' && module.enableWarning && (
         <ModuleWarning
           warning={module.enableWarning}

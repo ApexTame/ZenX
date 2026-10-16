@@ -10,6 +10,7 @@
   box-shadow: var(--zenx-player-menu-shadow);
   color: var(--zenx-player-control-icon);
   font: 600 14px / 20px var(--zenx-font-family);
+  overflow-wrap: anywhere;
   pointer-events: none;
   animation: zenx-ad-notice-arrive 180ms ease-out;
 }

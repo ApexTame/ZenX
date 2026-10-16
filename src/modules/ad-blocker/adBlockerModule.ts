@@ -1,55 +1,82 @@
 import { Categorys } from '~/app/settings/settings';
-import { readModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
-import { getAdBlockerController } from '~/modules/ad-blocker/adBlocker';
-import { AdBlockerEnableWarning, AdBlockerSettingId } from '~/modules/ad-blocker/adBlockerConfig';
-import { mountAdBlockerNotice } from '~/modules/ad-blocker/components/AdBlockerNotice';
-import { AdBlockerStatsEditor } from '~/modules/ad-blocker/components/AdBlockerStatsEditor';
-import { blockNativeAds } from '~/modules/ad-blocker/blockNativeAds';
+import { getAdBlockerController } from './adBlocker';
+import { AdBlockerSettingIds } from './adBlockerState';
+import { AdBlockerStatsEditor } from './components/AdBlockerStatsEditor';
+import { AdBlockerWhitelist } from './components/AdBlockerWhitelist';
 import { DefineModule } from '~/modules/moduleDefinition';
 
-export const ModuleId = AdBlockerSettingId;
 const category: [number, string] = [Categorys.Video, 'AdBlocker'];
-const noticeId = 'ad-blocker-notice';
+const ids = AdBlockerSettingIds;
 const controller = typeof window === 'undefined' ? null : getAdBlockerController(window);
+const refresh = (): void => controller?.refresh();
+const individual = { setting: ids.all, equals: true };
+const warning = {
+  title: 'Use one adblocker on Kick',
+  description: 'Disable other adblockers on Kick before enabling ZenX. Running several can cause playback problems.',
+  confirmLabel: 'Enable',
+};
 
 export const Modules = {
-  [ModuleId]: DefineModule('TOGGLE', {
+  [ids.all]: DefineModule('TOGGLE', {
     category,
     label: 'AdBlocker',
-    description: 'Blocks live and VOD ads, banners, and the end-of-stream ad screen.',
+    description: 'Block all ad types. Allowed channels always keep their ads.',
     defaultValue: false,
-    enableWarning: AdBlockerEnableWarning,
-    effect: (enabled) => {
-      if (!controller) return;
-      controller.setEnabled(enabled);
-      if (!enabled) return;
-      const restoreAds = blockNativeAds();
-      let removeNotice: (() => void) | undefined;
-      const updateNotice = (): void => {
-        removeNotice?.();
-        removeNotice = readModuleSetting(noticeId) === false ? undefined : mountAdBlockerNotice(controller);
-      };
-      const unsubscribe = subscribeModuleSetting(noticeId, updateNotice);
-      updateNotice();
-      return (): void => {
-        unsubscribe();
-        removeNotice?.();
-        restoreAds();
-        controller.setEnabled(false);
-      };
-    },
+    enableWarning: warning,
+    effect: refresh,
   }),
-  [noticeId]: DefineModule('TOGGLE', {
+  [ids.live]: DefineModule('TOGGLE', {
+    category,
+    label: 'Live Ads',
+    description: 'Block pre-rolls and scheduled ad breaks on live streams.',
+    defaultValue: false,
+    disabledIf: individual,
+    enableWarning: warning,
+    effect: refresh,
+  }),
+  [ids.vod]: DefineModule('TOGGLE', {
+    category,
+    label: 'VOD Ads',
+    description: 'Block video ads in past broadcasts.',
+    defaultValue: false,
+    disabledIf: individual,
+    enableWarning: warning,
+    effect: refresh,
+  }),
+  [ids.endStream]: DefineModule('TOGGLE', {
+    category,
+    label: 'End-of-Stream Ads',
+    description: 'Remove the ad player shown when a stream ends.',
+    defaultValue: false,
+    disabledIf: individual,
+    effect: refresh,
+  }),
+  [ids.banners]: DefineModule('TOGGLE', {
+    category,
+    label: 'Banner Ads',
+    description: 'Remove banner ad placements from Kick.',
+    defaultValue: false,
+    disabledIf: individual,
+    effect: refresh,
+  }),
+  [ids.notice]: DefineModule('TOGGLE', {
     category,
     label: 'Blocking Notice',
-    description: 'Briefly shows when video ad segments are blocked.',
+    description: 'Briefly show when video ads are blocked.',
     defaultValue: true,
-    disabledIf: { setting: ModuleId, equals: false },
+    effect: refresh,
+  }),
+  [ids.whitelist]: DefineModule('TEXT', {
+    category,
+    label: 'Allowed Channels',
+    description: 'Allow ads on these channels. Reload the stream to apply changes.',
+    defaultValue: '[]',
+    input: AdBlockerWhitelist,
   }),
   'ad-blocker-stats': DefineModule('EDITOR', {
     category,
     label: 'Ad Stats',
-    description: 'View blocked video ad segments and time removed.',
+    description: 'View saved blocking totals and recent activity.',
     buttonLabel: 'View',
     editor: AdBlockerStatsEditor,
   }),

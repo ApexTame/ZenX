@@ -1,69 +1,108 @@
 /* eslint-disable react-refresh/only-export-components */
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { getKickRoute, getKickRouteKey } from '~/common/kickRoute';
-import { watchReactComponents } from '~/composables/UseReactHook';
+import { asRecord } from '~/common/objects';
+import { findFiberParent, watchReactComponents } from '~/composables/UseReactHook';
 import { getPlayerHost } from '~/composables/usePlayerHost';
 import { mountComponent } from '~/modules/mountComponent';
-import type { AdBlockerController } from '~/modules/ad-blocker/adBlocker';
+import type { MountedComponent } from '~/modules/mountComponent';
+import { adBlockerStats, getAdBlockerChannel, normalizeAdBlockerChannel } from '~/modules/ad-blocker/adBlockerState';
+import type { AdBlockEvent } from '~/modules/ad-blocker/adBlockerState';
 import '~/assets/Scss/modules/ad-blocker.scss';
 
-interface NoticeProps {
-  controller: AdBlockerController;
+interface NoticePlayer {
   video: HTMLVideoElement;
+  host: HTMLElement;
   channel: string;
 }
 
-function noticeTarget(video: HTMLVideoElement): Element | null {
-  if (!video.isConnected) return null;
-  const player = getPlayerHost(video) ?? video.parentElement;
+function noticeTarget({ video, host }: NoticePlayer): Element | null {
+  if (!video.isConnected || !host.isConnected) return null;
   const fullscreen = video.ownerDocument.fullscreenElement;
-  if (fullscreen?.contains(video) && !fullscreen.contains(player)) return fullscreen;
-  return player;
+  return fullscreen?.contains(video) && !fullscreen.contains(host) ? fullscreen : host;
 }
 
-export function AdBlockerNotice({ controller, video, channel }: NoticeProps): React.JSX.Element | null {
-  const [target, setTarget] = useState<Element | null>(null);
+function noticeText(event: AdBlockEvent): string {
+  return 'phase' in event && event.phase === 'preroll' ? 'Blocking pre-roll ads…' : 'Blocking ads…';
+}
 
+function AdBlockerNotice({ player, event }: { player: NoticePlayer; event: AdBlockEvent }): React.JSX.Element | null {
+  const [target, setTarget] = useState(() => noticeTarget(player));
   useEffect(() => {
-    let dismissal = 0;
-    const pageDocument = video.ownerDocument;
-    const move = (): void => setTarget((current) => (current ? noticeTarget(video) : null));
-    const unsubscribe = controller.subscribeAdBlocks((report) => {
-      if (!channel || report.channel.toLowerCase() !== channel.toLowerCase()) return;
-      setTarget(noticeTarget(video));
-      window.clearTimeout(dismissal);
-      dismissal = window.setTimeout(() => setTarget(null), 5_000);
-    });
+    const pageDocument = player.video.ownerDocument;
+    const move = (): void => setTarget(noticeTarget(player));
     pageDocument.addEventListener('fullscreenchange', move);
-    return (): void => {
-      unsubscribe();
-      pageDocument.removeEventListener('fullscreenchange', move);
-      window.clearTimeout(dismissal);
-    };
-  }, [controller, video, channel]);
-
+    return (): void => pageDocument.removeEventListener('fullscreenchange', move);
+  }, [player]);
   return target
     ? createPortal(
         <div className="zenx-ad-blocker-notice" role="status">
-          <span>Blocking ads...</span>
+          {noticeText(event)}
         </div>,
         target,
       )
     : null;
 }
 
-export function mountAdBlockerNotice(controller: AdBlockerController): () => void {
-  return watchReactComponents<Record<string, unknown>, { video: HTMLVideoElement; channel: string }>({
+export function mountAdBlockerNotice(): () => void {
+  return watchReactComponents<Record<string, unknown>, NoticePlayer>({
     identify: (fiber) => {
       if (fiber.type !== 'video' || fiber.memoizedProps?.id !== 'video-player') return null;
       const video = fiber.stateNode;
       if (!(video instanceof HTMLVideoElement)) return null;
-      const { pathname, search, hostname } = video.ownerDocument.location;
-      const route = getKickRoute(pathname, search, hostname);
-      if (!route.channelSlug) return null;
-      return { key: getKickRouteKey(route), data: { video, channel: route.channelSlug } };
+      const host = getPlayerHost(video);
+      const page = video.ownerDocument.defaultView;
+      if (!host || !page) return null;
+      const owner = findFiberParent<Record<string, unknown>>(
+        fiber,
+        (parent) => {
+          const props = parent.memoizedProps;
+          return typeof props?.slug === 'string' || typeof asRecord(props?.channel)?.slug === 'string';
+        },
+        80,
+      )?.memoizedProps;
+      const slug = owner?.slug ?? asRecord(owner?.channel)?.slug;
+      const channel = typeof slug === 'string' ? normalizeAdBlockerChannel(slug) : getAdBlockerChannel(page);
+      if (!channel || channel !== getAdBlockerChannel(page)) return null;
+      return { key: `${page.location.pathname}:${page.location.search}:${channel}`, data: { video, host, channel } };
     },
-    hook: (_fiber, props) => mountComponent(null, <AdBlockerNotice controller={controller} {...props} />).unmount,
+    hook: (_fiber, player) => {
+      let previous: AdBlockEvent | null = null;
+      let mounted: MountedComponent | null = null;
+      let dismissal = 0;
+      const dismiss = (): void => {
+        mounted?.unmount();
+        mounted = null;
+      };
+      const show = (): void => {
+        const event = adBlockerStats.getSnapshot().last;
+        if (event === previous) return;
+        previous = event;
+        if (!event) {
+          dismiss();
+          return;
+        }
+        if ((event.kind !== 'live' && event.kind !== 'vod') || Date.now() - event.occurredAt >= 5_000) return;
+        const page = player.video.ownerDocument.defaultView;
+        if (
+          !page ||
+          event.channel.toLowerCase() !== player.channel ||
+          getAdBlockerChannel(page) !== player.channel ||
+          !noticeTarget(player)
+        )
+          return;
+        if (mounted) mounted.render(<AdBlockerNotice player={player} event={event} />);
+        else mounted = mountComponent(null, <AdBlockerNotice player={player} event={event} />);
+        window.clearTimeout(dismissal);
+        dismissal = window.setTimeout(dismiss, Math.max(0, 5_000 - (Date.now() - event.occurredAt)));
+      };
+      const unsubscribe = adBlockerStats.subscribe(show);
+      show();
+      return (): void => {
+        unsubscribe();
+        window.clearTimeout(dismissal);
+        dismiss();
+      };
+    },
   });
 }

@@ -1,10 +1,10 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useState } from 'react';
 import type { RefObject } from 'react';
 
-export function usePopoverPosition<Position extends object>(
+export function usePopoverPosition<Position extends object, Trigger extends HTMLElement = HTMLButtonElement>(
   open: boolean,
-  trigger: RefObject<HTMLButtonElement | null>,
-  calculate: (trigger: HTMLButtonElement) => Position,
+  trigger: RefObject<Trigger | null>,
+  calculate: (trigger: Trigger) => Position,
 ): Position | null {
   const [position, setPosition] = useState<Position | null>(null);
 

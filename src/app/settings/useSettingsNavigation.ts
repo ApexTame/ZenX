@@ -143,7 +143,13 @@ export function useSettingsNavigation(modules: Record<string, ModuleDefinition>,
     setSearchQuery,
     setVisibleSubcategory,
     toggleSidebar,
-    openEditor: (module: SettingsModule): void => setPanel({ kind: 'editor', module }),
+    openEditor: (module: SettingsModule): void => {
+      setPanel({ kind: 'editor', module });
+      window.cancelAnimationFrame(scrollFrame.current);
+      window.clearTimeout(scrollTimer.current);
+      scrollingTo.current = null;
+      contentRef.current?.scrollTo({ top: 0, behavior: 'instant' });
+    },
     closeEditor: (): void => setPanel({ kind: 'category' }),
   };
 }

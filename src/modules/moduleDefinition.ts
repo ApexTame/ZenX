@@ -63,8 +63,16 @@ interface SelectModule extends ModuleConfig<string> {
   effect?: (value: string) => ModuleCleanup | void;
 }
 
+export interface ModuleTextInputProps {
+  value: string;
+  label: string;
+  disabled: boolean;
+  onChange: (value: string) => Promise<void>;
+}
+
 interface TextModule extends ModuleConfig<string> {
   control: 'TEXT';
+  input?: ComponentType<ModuleTextInputProps>;
   unit?: string;
   placeholder?: string;
   effect?: (value: string) => ModuleCleanup | void;
