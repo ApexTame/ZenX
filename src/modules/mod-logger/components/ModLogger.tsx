@@ -1,43 +1,41 @@
-import { createPortal } from 'react-dom';
-import ModerationLogsIcon from '~/assets/Icons/ChatIcons/ModerationLogsIcon';
+import { useId } from 'react';
 import { useChatFeature } from '~/composables/useChatFeature';
-import { Tooltip } from '~/UI/Tooltip';
-import { ModLogPanel } from '~/modules/mod-logger/components/ModLogPanel';
 import { ComponentPortal } from '~/modules/mountComponent';
 import { useModLogger } from '~/modules/mod-logger/useModLogger';
+import { ModLogToolbar } from '~/modules/mod-logger/components/ModLogToolbar';
+import { ModLogPanel } from '~/modules/mod-logger/components/ModLogPanel';
 
-function ActiveModLogger(): React.JSX.Element {
-  const { emotes, buttonMount, open, activeTab, position, logs, close, toggle, setActiveTab } = useModLogger();
+function ActiveModLogger(): React.JSX.Element | null {
+  const log = useModLogger();
+  const panelId = useId();
+  if (!log.mount) return null;
+
   return (
-    <>
-      {buttonMount?.parentElement && (
-        <ComponentPortal target={buttonMount.parentElement} before={buttonMount}>
-          <Tooltip content="Moderation logger">
-            <button
-              className={`zenx-mod-logs-button${open ? ' active' : ''}`}
-              aria-label={open ? 'Close moderation logger' : 'Open moderation logger'}
-              aria-expanded={open}
-              onClick={toggle}
-            >
-              <ModerationLogsIcon />
-            </button>
-          </Tooltip>
-        </ComponentPortal>
-      )}
-      {position &&
-        createPortal(
-          <ModLogPanel
-            activeTab={activeTab}
-            emotes={emotes}
-            logs={logs}
-            open={open}
-            position={position}
-            onClose={close}
-            onTabChange={setActiveTab}
-          />,
-          document.body,
-        )}
-    </>
+    <ComponentPortal target={log.mount.target} before={log.mount.before}>
+      <div
+        className="zenx-mod-logger"
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || !log.open) return;
+          event.preventDefault();
+          event.stopPropagation();
+          log.close();
+        }}
+      >
+        <ModLogToolbar tab={log.open ? log.tab : null} counts={log.counts} panelId={panelId} onSelect={log.selectTab} />
+        <ModLogPanel
+          id={panelId}
+          tab={log.tab}
+          open={log.open}
+          entries={log.results}
+          total={log.total}
+          emotes={log.emotes}
+          query={log.query}
+          onQueryChange={log.setQuery}
+          onClear={log.clear}
+          onClose={log.close}
+        />
+      </div>
+    </ComponentPortal>
   );
 }
 

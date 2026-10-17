@@ -1,4 +1,4 @@
-:is(zenx-container, .zenx-chat-search-window) {
+:is(zenx-container, .zenx-mod-logger, .zenx-chat-search-window) {
   .zenx-chat-message-container {
     position: relative;
     width: 100%;
@@ -9,7 +9,7 @@
 }
 
 .zenx-native-messages {
-  :is(zenx-container, .zenx-chat-search-window) {
+  :is(zenx-container, .zenx-mod-logger, .zenx-chat-search-window) {
     .zenx-chat-message-container {
       padding-inline: 8px;
     }
@@ -18,7 +18,7 @@
 
 @media (min-width: 1024px) {
   .zenx-native-messages {
-    :is(zenx-container, .zenx-chat-search-window) {
+    :is(zenx-container, .zenx-mod-logger, .zenx-chat-search-window) {
       .zenx-chat-message-container {
         padding-inline: 12px;
       }
@@ -26,7 +26,7 @@
   }
 }
 
-:is(zenx-container, .zenx-chat-search-window) {
+:is(zenx-container, .zenx-mod-logger, .zenx-chat-search-window) {
   .zenx-chat-message-background {
     position: relative;
     display: block;
@@ -55,7 +55,7 @@
 }
 
 .zenx-native-messages {
-  :is(zenx-container, .zenx-chat-search-window) {
+  :is(zenx-container, .zenx-mod-logger, .zenx-chat-search-window) {
     .zenx-chat-message-background {
       padding: var(--chatroom-message-spacing, 4px) 8px;
       border-radius: 8px;
@@ -63,7 +63,7 @@
   }
 }
 
-:is(zenx-container, .zenx-chat-search-window) {
+:is(zenx-container, .zenx-mod-logger, .zenx-chat-search-window) {
   .zenx-chat-message-background {
     &:hover,
     &:focus-within {
@@ -102,7 +102,7 @@
 }
 
 .zenx-alternate-backgrounds {
-  :is(zenx-container, .zenx-chat-search-window) {
+  :is(zenx-container, .zenx-mod-logger, .zenx-chat-search-window) {
     .zenx-message {
       &:nth-child(even) .zenx-chat-message-background {
         --zenx-message-background: var(--zenx-chat-alternate-background-color);
@@ -111,7 +111,7 @@
   }
 }
 
-:is(zenx-container, .zenx-chat-search-window) {
+:is(zenx-container, .zenx-mod-logger, .zenx-chat-search-window) {
   .zenx-message {
     &:nth-child(even) .zenx-chat-message-background:hover,
     &:nth-child(even) .zenx-chat-message-background:focus-within {

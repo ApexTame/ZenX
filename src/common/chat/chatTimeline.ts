@@ -1,5 +1,5 @@
 import type { ChatMessage, KickChatSender } from '~/types/chat';
-import type { ChatFeedItem } from '~/types/events';
+import type { ChatFeedItem, ChatModerationAction } from '~/types/events';
 import type { UserCardMessage } from '~/types/user';
 
 type Listener = () => void;
@@ -12,6 +12,7 @@ export function createChatTimeline() {
   let participants = new Map<string, KickChatSender>();
   let participantNames = new Map<string, { username: string; color: string }>();
   const listeners = new Set<Listener>();
+  const moderationListeners = new Set<(action: ChatModerationAction) => void>();
   const messageListeners = new Set<(messages: ChatMessage[]) => void>();
   let messageReferences = new Map<string, ChatMessage>();
   const participantListeners = new Map<string, Set<Listener>>();
@@ -90,6 +91,15 @@ export function createChatTimeline() {
 
   return {
     getItems: (): ChatFeedItem[] => items,
+    recordModeration: (action: ChatModerationAction): void => {
+      moderationListeners.forEach((listener) => listener(action));
+    },
+    subscribeModeration: (listener: (action: ChatModerationAction) => void): (() => void) => {
+      moderationListeners.add(listener);
+      return (): void => {
+        moderationListeners.delete(listener);
+      };
+    },
     subscribeMessages: (listener: (messages: ChatMessage[]) => void): (() => void) => {
       if (!messageListeners.size)
         messageReferences = new Map(

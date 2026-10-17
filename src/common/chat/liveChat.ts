@@ -12,6 +12,7 @@ import { getDeletedMessageUpdate } from '~/common/chat/moderation';
 import { getActiveModerationHides } from '~/common/chat/moderationHides';
 import { parseLiveChatMessage } from '~/common/chat/messages';
 import { isChatCleared, isMessageDeleted, parseChatEvent } from '~/common/chat/events';
+import { asRecord } from '~/common/objects';
 import { clearModeratedUser, hideModeratedMessage, hideModeratedUser } from '~/db/moderation';
 import { getChatHistory } from '~/lib/Kick/getChat';
 import { connectChatEvents } from '~/lib/Kick/realtime';
@@ -48,6 +49,7 @@ export function connectLiveChat({
   let recoveryAttempts = 0;
   let recoveryGeneration = 0;
   let clearedAt = 0;
+  let lastClear: { fingerprint: string; receivedAt: number; id: string } | null = null;
   const clearedMessageIds = new Set<string>();
   let pendingCount = 0;
   let updates: Array<ChatMessage[] | ((items: ChatFeedItem[]) => ChatFeedItem[])> = [];
@@ -97,6 +99,7 @@ export function connectLiveChat({
   };
   const handleEvent = (event: RealtimeEvent): void => {
     if (controller.signal.aborted) return;
+    const receivedAt = Date.now();
     const message = event.message ?? parseLiveChatMessage(event.name, event.data);
     if (message) {
       if (clearedMessageIds.has(message.id) || Date.parse(message.createdAt) < clearedAt) return;
@@ -110,12 +113,36 @@ export function connectLiveChat({
     }
     const deletion = isMessageDeleted(event.name) ? getDeletedMessageUpdate(event.data) : null;
     if (deletion) {
+      flush();
+      const item = timeline.getItems().find((item) => item.kind === 'message' && item.id === deletion.messageId);
+      timeline.recordModeration({
+        kind: 'deleted',
+        id: `deleted-${deletion.messageId}`,
+        receivedAt,
+        messageId: deletion.messageId,
+        message: item?.kind === 'message' ? item.message : null,
+        ...(deletion.autoModeration ? { autoModeration: deletion.autoModeration } : {}),
+      });
       void hideModeratedMessage(channel.slug, deletion.messageId);
       queue((items) => setMessageDeletion(items, deletion.messageId, deletion.autoModeration));
       return;
     }
     if (isChatCleared(event.name)) {
-      if (getChatFeature('ignoreClearChat'))
+      const envelope = asRecord(event.data);
+      const payload = asRecord(envelope?.data) ?? envelope;
+      const sourceId = payload?.id;
+      const fingerprint = JSON.stringify(payload ?? event.data) ?? '';
+      // ID-less clears can arrive through several channel aliases together.
+      const id =
+        typeof sourceId === 'string' || typeof sourceId === 'number'
+          ? `clear-${sourceId}`
+          : lastClear?.fingerprint === fingerprint && receivedAt - lastClear.receivedAt < 1_000
+            ? lastClear.id
+            : `clear-${receivedAt}`;
+      lastClear = { fingerprint, receivedAt, id };
+      const prevented = getChatFeature('ignoreClearChat');
+      timeline.recordModeration({ kind: 'clear', id, receivedAt, prevented });
+      if (prevented)
         queue((items) => appendChatEvent(items, { kind: 'clear-prevented', id: `clear-prevented-${Date.now()}` }));
       else {
         recoveryGeneration += 1;
@@ -135,10 +162,19 @@ export function connectLiveChat({
     }
     const chatEvent = parseChatEvent(event.name, event.data);
     if (!chatEvent) return;
-    if (chatEvent.kind === 'ban' || chatEvent.kind === 'timeout')
+    if (chatEvent.kind === 'ban' || chatEvent.kind === 'timeout') {
+      flush();
+      const username = chatEvent.username.toLocaleLowerCase();
+      const item = timeline
+        .getItems()
+        .findLast((item) => item.kind === 'message' && item.message.sender.username.toLocaleLowerCase() === username);
+      timeline.recordModeration({ ...chatEvent, receivedAt, message: item?.kind === 'message' ? item.message : null });
       void hideModeratedUser(channel.slug, chatEvent.username);
-    if (chatEvent.kind === 'unban' || chatEvent.kind === 'untimeout')
+    }
+    if (chatEvent.kind === 'unban' || chatEvent.kind === 'untimeout') {
+      timeline.recordModeration({ ...chatEvent, receivedAt });
       void clearModeratedUser(channel.slug, chatEvent.username);
+    }
     queue((items) => appendChatEvent(applyModerationEvent(items, chatEvent), chatEvent));
   };
   const recover = (): void => {

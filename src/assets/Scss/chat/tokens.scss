@@ -8,7 +8,7 @@
   }
 }
 
-:is(zenx-container, .zenx-user-card, .zenx-chat-search-window) {
+:is(zenx-container, .zenx-user-card, .zenx-mod-logger, .zenx-chat-search-window) {
   .zenx-chat-message-mention {
     display: inline;
     margin: 0;

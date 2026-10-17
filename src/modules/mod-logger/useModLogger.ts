@@ -1,104 +1,80 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { getChatHostFiber } from '~/common/chat/chatHost';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useChatContext } from '~/app/chat/ChatContext';
+import { getChatHostFiber } from '~/common/chat/chatHost';
+import { watchReactHost } from '~/composables/UseReactHook';
 import { useLoadedEmotes } from '~/composables/useEmotes';
-import { getModerationLogCollections, type ModerationLogTab } from '~/modules/mod-logger/modLogEntries';
-import { findReactComponent, findReactFiberParent, watchReactHost } from '~/composables/UseReactHook';
-import type { ChatFeedItem } from '~/types/events';
+import { filterModerationLogs } from '~/modules/mod-logger/modLogEntries';
+import type { ModerationLogTab } from '~/modules/mod-logger/modLogEntries';
+import { createModerationLogStore } from '~/modules/mod-logger/modLogStore';
 
-const emptyItems: ChatFeedItem[] = [];
-const getEmptyItems = (): ChatFeedItem[] => emptyItems;
-const skipSubscription = (): (() => void) => () => undefined;
-export interface ModLogPosition {
-  bottom: number;
-  left: number;
-  width: number;
-}
-
-function getModLogPosition(button: HTMLElement | null): ModLogPosition | null {
-  if (!button?.isConnected) return null;
-  const footer = findReactFiberParent<Record<string, unknown>>(
-    button,
-    (fiber) => fiber.memoizedProps?.id === 'chatroom-footer',
-    32,
-  );
-  const input =
-    footer &&
-    findReactComponent<Record<string, unknown>>((fiber) => fiber.memoizedProps?.id === 'chat-input-wrapper', footer);
-  const footerElement = footer?.stateNode instanceof HTMLElement ? footer.stateNode : button.parentElement;
-  const inputElement = input?.stateNode instanceof HTMLElement ? input.stateNode : null;
-  if (!footerElement) return null;
-  const inputBounds = (inputElement ?? button).getBoundingClientRect();
-  const chatBounds = footerElement.getBoundingClientRect();
-  return {
-    bottom: window.innerHeight - inputBounds.top,
-    left: chatBounds.left,
-    width: chatBounds.width,
-  };
+interface ModLogMount {
+  footer: HTMLElement;
+  target: HTMLElement;
+  before: Element;
 }
 
 export function useModLogger() {
-  const emotes = useLoadedEmotes();
-  const [buttonMount, setButtonMount] = useState<HTMLElement | null>(null);
-  const [open, setOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<ModerationLogTab>('deleted');
-  const [position, setPosition] = useState<ModLogPosition | null>(null);
   const { timeline, host } = useChatContext();
-  const items = useSyncExternalStore(
-    open ? timeline.subscribe : skipSubscription,
-    open ? timeline.getItems : getEmptyItems,
-    getEmptyItems,
+  const [store] = useState(createModerationLogStore);
+  const entries = useSyncExternalStore(store.subscribe, store.getEntries, store.getEntries);
+  const emotes = useLoadedEmotes();
+  const [mount, setMount] = useState<ModLogMount | null>(null);
+  const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<ModerationLogTab>('all');
+  const [query, setQuery] = useState('');
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const results = useMemo(() => filterModerationLogs(entries, tab, query), [entries, tab, query]);
+  const counts = useMemo(
+    () => ({
+      all: entries.length,
+      deleted: filterModerationLogs(entries, 'deleted', '').length,
+      sanctions: filterModerationLogs(entries, 'sanctions', '').length,
+    }),
+    [entries],
   );
-  const logs = useMemo(() => getModerationLogCollections(items), [items]);
-  const close = useCallback((): void => setOpen(false), []);
 
+  useEffect(() => store.start(timeline), [store, timeline]);
   useEffect(
     () =>
       watchReactHost(
         (props, fiber) =>
-          props.id === 'send-message-button' &&
+          props.id === 'chatroom-footer' &&
           fiber.stateNode instanceof Node &&
           (getChatHostFiber(host)?.stateNode as HTMLElement | null)?.contains(fiber.stateNode) === true,
-        (button) => {
-          setButtonMount(button);
-          setPosition(getModLogPosition(button));
-          return (): void => setButtonMount((current) => (current === button ? null : current));
+        (footer) => {
+          const target = footer.parentElement;
+          const before = footer.previousElementSibling;
+          if (!target || !before) return (): void => {};
+          setMount({ footer, target, before });
+          return (): void => setMount((current) => (current?.footer === footer ? null : current));
         },
+        host.ownerDocument,
       ),
     [host],
   );
 
-  useEffect(() => {
-    if (!open) return;
-    const updatePosition = (): void => setPosition(getModLogPosition(buttonMount));
-    const closeOnEscape = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') close();
-    };
-    const closeOutside = (event: PointerEvent): void => {
-      const target = event.target instanceof Element ? event.target : null;
-      if (!target?.closest('.zenx-mod-logs-container, .zenx-mod-logs-button')) close();
-    };
-
-    window.addEventListener('resize', updatePosition);
-    window.addEventListener('scroll', updatePosition, true);
-    document.addEventListener('keydown', closeOnEscape);
-    document.addEventListener('pointerdown', closeOutside);
-    return (): void => {
-      window.removeEventListener('resize', updatePosition);
-      window.removeEventListener('scroll', updatePosition, true);
-      document.removeEventListener('keydown', closeOnEscape);
-      document.removeEventListener('pointerdown', closeOutside);
-    };
-  }, [buttonMount, close, open]);
-
-  const toggle = (): void => {
-    if (open) {
-      close();
-      return;
-    }
-    setPosition(getModLogPosition(buttonMount));
-    setOpen(true);
+  const close = useCallback((): void => {
+    setOpen(false);
+    if (trigger.current?.isConnected) trigger.current.focus();
+  }, []);
+  const selectTab = (next: ModerationLogTab, button: HTMLButtonElement): void => {
+    trigger.current = button;
+    setTab(next);
+    setOpen(!open || next !== tab);
   };
 
-  return { emotes, buttonMount, open, activeTab, position, logs, close, toggle, setActiveTab };
+  return {
+    mount,
+    open,
+    tab,
+    query,
+    counts,
+    results,
+    emotes,
+    total: entries.length,
+    close,
+    selectTab,
+    setQuery,
+    clear: store.clear,
+  };
 }

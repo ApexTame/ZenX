@@ -1,4 +1,4 @@
-import type { ChatMessage, ChatModerationState, KickChatSender } from '~/types/chat';
+import type { ChatAutoModeration, ChatMessage, ChatModerationState, KickChatSender } from '~/types/chat';
 import type { SeventvEmoteUpdate } from '~/types/emotes';
 
 export interface RealtimeEvent {
@@ -40,3 +40,16 @@ export type ChatEvent =
 
 export type ChatFeedItem =
   { kind: 'message'; id: string; message: ChatMessage } | { kind: 'event'; id: string; event: ChatEvent };
+
+export type ChatModerationAction = { receivedAt: number } & (
+  | (Extract<ChatEvent, { kind: 'ban' | 'timeout' }> & { message: ChatMessage | null })
+  | Extract<ChatEvent, { kind: 'unban' | 'untimeout' }>
+  | {
+      kind: 'deleted';
+      id: string;
+      messageId: string;
+      message: ChatMessage | null;
+      autoModeration?: ChatAutoModeration;
+    }
+  | { kind: 'clear'; id: string; prevented: boolean }
+);
