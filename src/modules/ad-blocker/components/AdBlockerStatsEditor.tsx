@@ -35,10 +35,10 @@ function durationLabel(seconds: number): string {
 
 function AdBlockerHistoryRow({ event }: { event: AdBlockerHistoryRecord }): React.JSX.Element {
   const labels = {
-    live: 'Live sources replaced',
+    live: 'Live video ads blocked',
     vod: 'Video ad segments removed',
-    endStream: 'End-screen players disabled',
-    banners: 'Banner slots removed',
+    endStream: 'End-screen ads blocked',
+    banners: 'Banner ads blocked',
   };
   return (
     <div className="zenx-ad-history-row">
@@ -71,9 +71,9 @@ export function AdBlockerStatsEditor({ onClose }: ModuleEditorProps): React.JSX.
       />
       <div className="zenx-settings-options">
         <AdBlockerStat
-          label="Live sources replaced"
+          label="Live video ads blocked"
           value={stats.live.toLocaleString()}
-          description="Live playback switched to an ad-free source."
+          description="Confirmed live video ads blocked."
         />
         <AdBlockerStat
           label="Video ad segments removed"
@@ -86,14 +86,14 @@ export function AdBlockerStatsEditor({ onClose }: ModuleEditorProps): React.JSX.
           description="Combined duration of those removed segments."
         />
         <AdBlockerStat
-          label="End-screen ad players disabled"
+          label="End-screen ads blocked"
           value={stats.endStream.toLocaleString()}
-          description="Ad players disabled after a stream ends."
+          description="Loaded end-screen ads stopped."
         />
         <AdBlockerStat
-          label="Banner slots removed"
+          label="Banner ads blocked"
           value={stats.banners.toLocaleString()}
-          description="Native banner placements removed from the page."
+          description="Loaded banner ads removed."
         />
       </div>
       {stats.loading ? (

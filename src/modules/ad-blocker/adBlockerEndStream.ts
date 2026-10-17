@@ -9,8 +9,9 @@ interface EndStreamOptions {
   document?: Document;
 }
 
-function resetPlayer(fiber: ReactFiber, destroyManager: boolean): void {
+function resetPlayer(fiber: ReactFiber, destroyManager: boolean): boolean {
   let reset: (() => void) | undefined;
+  let blocked = false;
   for (let hook = fiber.memoizedState; hook; hook = hook.next) {
     const value = asRecord(Array.isArray(hook.memoizedState) ? hook.memoizedState[0] : hook.memoizedState);
     const manager = asRecord(value?.current);
@@ -22,10 +23,16 @@ function resetPlayer(fiber: ReactFiber, destroyManager: boolean): void {
       typeof manager.setVolume === 'function'
     ) {
       try {
-        manager.destroy();
+        const remaining: unknown = manager.getRemainingTime();
+        blocked ||= typeof remaining === 'number' && Number.isFinite(remaining) && remaining > 0;
       } catch {
-        // Kick may already be disposing its ad manager.
+        // An unavailable ad state is not evidence of a block.
       } finally {
+        try {
+          manager.destroy();
+        } catch {
+          blocked = false;
+        }
         value!.current = null;
       }
     }
@@ -37,11 +44,11 @@ function resetPlayer(fiber: ReactFiber, destroyManager: boolean): void {
       reset = value.reset as () => void;
   }
   reset?.();
+  return blocked;
 }
 
 export function startEndStreamAds(options: EndStreamOptions): { refresh: () => void; dispose: () => void } {
   const pageDocument = options.document ?? document;
-  const states = new WeakMap<ReactFiber, { blocked: boolean; channel: string }>();
   const players = new Set<ReactFiber>();
   let active = true;
   const channelFor = (props: Record<string, unknown>): string => {
@@ -71,30 +78,15 @@ export function startEndStreamAds(options: EndStreamOptions): { refresh: () => v
     },
     hook: (fiber, channel) => {
       players.add(fiber);
-      const state = states.get(fiber) ??
-        (fiber.alternate && states.get(fiber.alternate)) ?? {
-          blocked: false,
-          channel,
-        };
-      states.set(fiber, state);
-      if (fiber.alternate) states.set(fiber.alternate, state);
       const restore = patchReactRenderer(fiber, (original) => {
         return function (props): unknown {
           const currentChannel = channelFor(props);
           const blocked = active && options.enabled(currentChannel) && props.enabled === true;
           // Keep every native hook running, including its SDK cleanup effects.
-          const result = original.call(this, blocked ? { ...props, enabled: false } : props);
-          if (blocked && (!state.blocked || state.channel !== currentChannel)) {
-            queueMicrotask(() => {
-              if (active) options.onBlocked(currentChannel);
-            });
-          }
-          state.blocked = blocked;
-          state.channel = currentChannel;
-          return result;
+          return original.call(this, blocked ? { ...props, enabled: false } : props);
         };
       });
-      resetPlayer(fiber, options.enabled(channel));
+      if (resetPlayer(fiber, options.enabled(channel))) options.onBlocked(channel);
       return (): void => {
         players.delete(fiber);
         restore();
@@ -115,7 +107,7 @@ export function startEndStreamAds(options: EndStreamOptions): { refresh: () => v
       if (!active) return;
       for (const fiber of mountedPlayers()) {
         const channel = channelFor(asRecord(fiber.memoizedProps) ?? {});
-        resetPlayer(fiber, options.enabled(channel));
+        if (resetPlayer(fiber, options.enabled(channel))) options.onBlocked(channel);
       }
     },
     dispose: (): void => {
@@ -123,7 +115,9 @@ export function startEndStreamAds(options: EndStreamOptions): { refresh: () => v
       active = false;
       const mounted = mountedPlayers();
       stopWatching();
-      mounted.forEach((fiber) => resetPlayer(fiber, false));
+      mounted.forEach((fiber) => {
+        resetPlayer(fiber, false);
+      });
     },
   };
 }

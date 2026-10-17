@@ -29,6 +29,7 @@ export interface ModuleEnableWarning {
   description: string;
   note?: string;
   confirmLabel?: string;
+  acceptedSetting?: string;
 }
 
 interface ModuleConfig<Value extends ModuleValue> {

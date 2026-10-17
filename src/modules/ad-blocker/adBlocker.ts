@@ -29,7 +29,6 @@ export function getAdBlockerController(page: Window): { refresh: () => void } {
   const worker = getKickPlayerWorkerController(page);
   const liveSource = createLiveAdSource(request);
   const vodSource = createVodAdSource(request);
-  const reported = new Set<string>();
   let preferences = readAdBlockerPreferences(page);
   let cancellation = new AbortController();
   let signature = JSON.stringify(preferences);
@@ -114,12 +113,10 @@ export function getAdBlockerController(page: Window): { refresh: () => void } {
         }
       }
       session.auto_ads_enabled = false;
-      let liveReport: string | undefined;
       if (live && typeof playback.live === 'string') {
         const address = await liveSource(channel, signal);
         if (address && playback.live !== address) {
           playback.live = address;
-          liveReport = `${channel}:${String(session.video_id)}`;
         }
       } else if (!live && typeof playback.vod === 'string') {
         const route = getKickRoute(path, page.location.search, page.location.hostname);
@@ -138,13 +135,7 @@ export function getAdBlockerController(page: Window): { refresh: () => void } {
       if (signal.aborted || path !== page.location.pathname || !enabled(kind, channel)) return response;
       const body = JSON.stringify(envelope);
       if (body === original) return response;
-      const replacement = replaceResponseBody(response, body, 'application/json');
-      if (liveReport && !reported.has(liveReport)) {
-        reported.add(liveReport);
-        if (reported.size > 128) reported.delete(reported.values().next().value!);
-        recordAdBlock('live', channel, 1, 0, 'stream');
-      }
-      return replacement;
+      return replaceResponseBody(response, body, 'application/json');
     } catch {
       return response;
     } finally {

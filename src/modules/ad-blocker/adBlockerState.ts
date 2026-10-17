@@ -35,10 +35,12 @@ export interface AdBlockerTotals {
 
 export interface AdBlockerTotalsRecord extends AdBlockerTotals {
   id: 'lifetime';
+  confirmed?: true;
 }
 
 export interface AdBlockerHistoryRecord extends AdBlockEvent {
   id: string;
+  confirmed?: true;
 }
 
 export interface AdBlockerStats extends AdBlockerTotals {

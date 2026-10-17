@@ -7,6 +7,7 @@ import type {
   AdBlockerHistoryRecord,
   AdBlockerStats,
   AdBlockerTotals,
+  AdBlockerTotalsRecord,
 } from './adBlockerState';
 
 const emptyTotals: AdBlockerTotals = { live: 0, vod: 0, endStream: 0, banners: 0, seconds: 0 };
@@ -14,6 +15,15 @@ const listeners = new Set<() => void>();
 let stats: AdBlockerStats = { ...emptyTotals, last: null, loading: true, error: null, history: [] };
 let subscription: Subscription | null = null;
 let writes = Promise.resolve();
+
+function confirmedTotals(totals?: AdBlockerTotalsRecord): AdBlockerTotals {
+  return {
+    ...emptyTotals,
+    ...totals,
+    // Older native counts tracked source switches and empty placements.
+    ...(!totals?.confirmed ? { live: 0, endStream: 0, banners: 0 } : {}),
+  };
+}
 
 function publish(next: AdBlockerStats): void {
   stats = next;
@@ -25,13 +35,18 @@ function observe(): void {
   subscription = liveQuery(() =>
     database.transaction('r', database.adBlockerTotals, database.adBlockerHistory, async () => {
       const totals = await database.adBlockerTotals.get('lifetime');
-      const history = await database.adBlockerHistory.orderBy('occurredAt').reverse().limit(30).toArray();
+      const history = await database.adBlockerHistory
+        .orderBy('occurredAt')
+        .reverse()
+        .filter((event) => event.confirmed === true || event.kind === 'vod')
+        .limit(30)
+        .toArray();
       return { totals, history };
     }),
   ).subscribe({
     next: ({ totals, history }) => {
       // `last` belongs only to local blocking actions, never saved or other-tab activity.
-      publish({ ...stats, ...(totals ?? emptyTotals), history, loading: false, error: null });
+      publish({ ...stats, ...confirmedTotals(totals), history, loading: false, error: null });
     },
     error: () => {
       subscription = null;
@@ -76,6 +91,7 @@ export function recordAdBlock(
   if (!Number.isFinite(count) || count <= 0 || !Number.isFinite(seconds) || seconds < 0) return;
   const event: AdBlockerHistoryRecord = {
     id: crypto.randomUUID(),
+    confirmed: true,
     occurredAt: Date.now(),
     kind,
     channel,
@@ -86,9 +102,11 @@ export function recordAdBlock(
   publish({ ...stats, last: event });
   persist(() =>
     database.transaction('rw', database.adBlockerTotals, database.adBlockerHistory, async () => {
-      const totals = (await database.adBlockerTotals.get('lifetime')) ?? { id: 'lifetime' as const, ...emptyTotals };
+      const totals = confirmedTotals(await database.adBlockerTotals.get('lifetime'));
       await database.adBlockerTotals.put({
         ...totals,
+        id: 'lifetime',
+        confirmed: true,
         [kind]: totals[kind] + count,
         seconds: totals.seconds + seconds,
       });

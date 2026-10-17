@@ -67,7 +67,7 @@ export function mountAdBlockerNotice(): () => void {
       return { key: `${page.location.pathname}:${page.location.search}:${channel}`, data: { video, host, channel } };
     },
     hook: (_fiber, player) => {
-      let previous: AdBlockEvent | null = null;
+      let previous = adBlockerStats.getSnapshot().last;
       let mounted: MountedComponent | null = null;
       let dismissal = 0;
       const dismiss = (): void => {
@@ -97,7 +97,6 @@ export function mountAdBlockerNotice(): () => void {
         dismissal = window.setTimeout(dismiss, Math.max(0, 5_000 - (Date.now() - event.occurredAt)));
       };
       const unsubscribe = adBlockerStats.subscribe(show);
-      show();
       return (): void => {
         unsubscribe();
         window.clearTimeout(dismissal);

@@ -14,6 +14,12 @@ interface AdBoundary {
   forceUpdate: () => void;
 }
 
+interface BannerTag {
+  pubads?: () => {
+    getSlots: () => { getSlotElementId: () => string; getResponseInformation: () => unknown }[];
+  };
+}
+
 function findAdSlot(children: unknown): Record<string, unknown> | null {
   if (Array.isArray(children)) {
     for (const child of children) {
@@ -31,6 +37,18 @@ export function startBannerAds(options: BannerOptions): { refresh: () => void; d
   const states = new WeakMap<AdBoundary, { blocked: boolean; channel: string }>();
   const renderers = new Map<AdBoundary, { original: AdBoundary['render']; wrapped: AdBoundary['render'] }>();
   let active = true;
+  const hasAd = (slotId: string): boolean => {
+    try {
+      const tag = (pageDocument.defaultView as (Window & { googletag?: BannerTag }) | null)?.googletag;
+      return !!tag
+        ?.pubads?.()
+        .getSlots()
+        .find((slot) => slot.getSlotElementId() === slotId)
+        ?.getResponseInformation();
+    } catch {
+      return false;
+    }
+  };
   const channelFor = (slot: Record<string, unknown>): string => {
     const targeting = asRecord(slot.targeting);
     const name = targeting?.creator_name;
@@ -69,7 +87,7 @@ export function startBannerAds(options: BannerOptions): { refresh: () => void; d
           const channel = slot ? channelFor(slot) : '';
           const blocked = active && !!slot && options.enabled(channel);
           const previous = states.get(this);
-          if (blocked && (!previous?.blocked || previous.channel !== channel)) {
+          if (blocked && (!previous?.blocked || previous.channel !== channel) && hasAd(slot.slotId as string)) {
             queueMicrotask(() => {
               if (active) options.onBlocked(channel);
             });

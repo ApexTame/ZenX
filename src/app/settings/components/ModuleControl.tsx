@@ -8,7 +8,7 @@ import Toggle from '~/app/settings/components/inputs/Toggle';
 import { ModuleWarning } from '~/app/settings/components/ModuleWarning';
 import { formatSliderValue } from '~/modules/moduleDefinition';
 import type { ModuleDefinition, ValueModuleDefinition } from '~/modules/moduleDefinition';
-import { previewModuleSetting, setModuleSetting } from '~/db/moduleSettings';
+import { previewModuleSetting, readModuleSetting, setModuleSetting } from '~/db/moduleSettings';
 import type { StoredSettingValue } from '~/db/moduleSettings';
 import { useModuleSetting } from '~/composables/useModuleSetting';
 import { useModuleDisabled } from '~/app/settings/useModuleDisabled';
@@ -37,9 +37,14 @@ export function ModuleControl({ module, definitions, notice }: ModuleControlProp
   const value = isValidValue(module.control, storedValue) ? storedValue : module.defaultValue;
   const defaultValue = isValidValue(module.control, storedDefault) ? storedDefault : module.defaultValue;
   const disabled = useModuleDisabled(module, definitions);
+  const warning = module.control === 'TOGGLE' ? module.enableWarning : undefined;
 
   const updateValue = (nextValue: StoredSettingValue): void => {
-    if (module.control === 'TOGGLE' && nextValue === true && module.enableWarning) {
+    if (
+      nextValue === true &&
+      warning &&
+      (!warning.acceptedSetting || readModuleSetting(warning.acceptedSetting) !== true)
+    ) {
       setWarningOpen(true);
       return;
     }
@@ -111,11 +116,12 @@ export function ModuleControl({ module, definitions, notice }: ModuleControlProp
             onChange={updateValue}
           />
         ))}
-      {warningOpen && module.control === 'TOGGLE' && module.enableWarning && (
+      {warningOpen && warning && (
         <ModuleWarning
-          warning={module.enableWarning}
+          warning={warning}
           onCancel={() => setWarningOpen(false)}
           onConfirm={() => {
+            if (warning.acceptedSetting) void setModuleSetting(warning.acceptedSetting, true);
             void setModuleSetting(module.id, true);
             setWarningOpen(false);
           }}

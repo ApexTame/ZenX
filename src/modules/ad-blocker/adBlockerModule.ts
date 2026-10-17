@@ -14,6 +14,7 @@ const warning = {
   title: 'Use one adblocker on Kick',
   description: 'Disable other adblockers on Kick before enabling ZenX. Running several can cause playback problems.',
   confirmLabel: 'Enable',
+  acceptedSetting: 'ad-blocker-warning-accepted',
 };
 
 export const Modules = {
@@ -69,7 +70,7 @@ export const Modules = {
   [ids.whitelist]: DefineModule('TEXT', {
     category,
     label: 'Allowed Channels',
-    description: 'Allow ads on these channels. Reload the stream to apply changes.',
+    description: 'Allow ads on selected channels.',
     defaultValue: '[]',
     input: AdBlockerWhitelist,
   }),
