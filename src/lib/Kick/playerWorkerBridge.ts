@@ -50,11 +50,6 @@ export function runPlayerWorkerBridge(
   const reported = new Set<string>();
   const separateAudio = new Set<string>();
   const liveMedia = new Set<string>();
-  const warmLiveSource = (): void => {
-    const settings = state.settings;
-    if (settings.blockLiveAds && settings.liveChannel && !settings.whitelist.includes(settings.liveChannel))
-      void liveSource(settings.liveChannel, cancellation.signal);
-  };
   const mediaPath = (address: string, base: string): string => {
     const url = new URL(address, base);
     return `${url.origin}${url.pathname}`;
@@ -171,7 +166,6 @@ export function runPlayerWorkerBridge(
       liveMedia.clear();
       cancellation.abort();
       cancellation = new AbortController();
-      warmLiveSource();
       return;
     }
     if (!state.ready) {
@@ -179,7 +173,6 @@ export function runPlayerWorkerBridge(
       backlog.push({ data: event.data, origin: event.origin, lastEventId: event.lastEventId, ports: [...event.ports] });
     }
   });
-  warmLiveSource();
   void Promise.resolve()
     .then(() => loadEntry(entry))
     .then(() => {
