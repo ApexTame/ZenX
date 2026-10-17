@@ -241,26 +241,30 @@ export function createAdaptiveSpeedController(video: HTMLVideoElement, player: A
               (now - measurement.arrival) / 1_000 + 0.25,
             )
           : initialBuffer;
-      if (!Number.isFinite(latency) || latency < (catchingUp ? stopLatency : startLatency)) {
+      if (!Number.isFinite(latency) || !Number.isFinite(buffer) || buffer <= reserve) {
         measurement.behindSince = null;
         relinquish(true);
         return;
       }
-      // Buffer safety can pause catch-up without forgetting that live latency is still too high.
-      measurement.behindSince ??= now;
-      if (!Number.isFinite(buffer) || buffer <= reserve) {
-        relinquish(true);
-        return;
+      const behind = latency >= (catchingUp ? stopLatency : startLatency);
+      if (!behind) measurement.behindSince = null;
+      if (!catchingUp) {
+        if (!behind) {
+          relinquish(true);
+          return;
+        }
+        measurement.behindSince ??= now;
+        // Wait for headroom before restarting, rather than chasing each buffer arrival.
+        if (buffer < reserve + 0.3 || now - measurement.behindSince < catchUpConfirmation) return;
       }
-      if (!catchingUp && now - measurement.behindSince < catchUpConfirmation) return;
       if (!ownership && !matchesRate(1)) return;
       const bufferRate = 1 + (buffer - reserve) / Math.max(1, reserve * 2);
-      const desired = Math.min(playback.maximumRate, bufferRate, 1 + (latency - targetLatency) / 1.5);
+      const desired = behind ? Math.min(playback.maximumRate, bufferRate, 1 + (latency - targetLatency) / 1.5) : 1;
       const current = ownership?.rate ?? 1;
       const step = (playback.maximumRate <= smoothMaximumRate ? 0.02 : 0.5) * elapsed;
+      // Buffer safety can bypass the ramp; reaching live should ease back to normal.
       const next = Math.min(
         playback.maximumRate,
-        bufferRate,
         Math.max(1, current + Math.min(step, Math.max(-step, desired - current))),
       );
       writeRate(Math.round(next * 1_000) / 1_000, now);
