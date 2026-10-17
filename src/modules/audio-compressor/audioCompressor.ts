@@ -1,192 +1,140 @@
-import { watchReactHost } from '~/composables/UseReactHook';
+import { asRecord } from '~/common/objects';
+import { watchReactComponents } from '~/composables/UseReactHook';
+import { getPlayerHost } from '~/composables/usePlayerHost';
+import { readModuleSetting, subscribeModuleSetting, subscribeModuleSettingPreview } from '~/db/moduleSettings';
+import { CompressorPlayer } from '~/modules/audio-compressor/compressorPlayer';
+import type { CompressorConfiguration } from '~/modules/audio-compressor/compressorPlayer';
+import type { CompressorNativePlayer } from '~/modules/audio-compressor/compressorVolume';
 
-export interface CompressorConfiguration {
-  gain: number;
-  threshold: number;
-  knee: number;
-  ratio: number;
-  attack: number;
-  release: number;
+function isNativePlayer(value: unknown): value is CompressorNativePlayer {
+  const player = asRecord(value);
+  return ['getHTMLVideoElement', 'getVolume', 'setVolume', 'setMuted'].every(
+    (key) => typeof player?.[key] === 'function',
+  );
 }
 
-export interface CompressorSnapshot {
-  active: boolean;
-  transitioning: boolean;
-}
-
-type SnapshotListener = () => void;
-
-const defaultConfiguration: CompressorConfiguration = {
-  gain: 1,
-  threshold: -50,
-  knee: 40,
-  ratio: 12,
-  attack: 0,
-  release: 0.25,
-};
-
-export function applyCompressorConfiguration(
-  compressor: Pick<DynamicsCompressorNode, 'threshold' | 'knee' | 'ratio' | 'attack' | 'release'>,
-  gain: Pick<GainNode, 'gain'>,
-  configuration: CompressorConfiguration,
-): void {
-  compressor.threshold.value = configuration.threshold;
-  compressor.knee.value = configuration.knee;
-  compressor.ratio.value = configuration.ratio;
-  compressor.attack.value = configuration.attack;
-  compressor.release.value = configuration.release;
-  gain.gain.value = configuration.gain;
+export function getCompressorShortcut(
+  event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey'>,
+): string {
+  const key = event.key === ' ' ? 'space' : event.key === '+' ? 'plus' : event.key.toLowerCase();
+  return [event.ctrlKey && 'ctrl', event.altKey && 'alt', event.shiftKey && 'shift', event.metaKey && 'meta', key]
+    .filter(Boolean)
+    .join('+');
 }
 
 class AudioCompressor {
-  private activationVersion = 0;
-  private context: AudioContext | null = null;
-  private compressor: DynamicsCompressorNode | null = null;
-  private gain: GainNode | null = null;
-  private source: MediaElementAudioSourceNode | null = null;
-  private routedVideo: HTMLVideoElement | null = null;
-  private targetVideo: HTMLVideoElement | null = null;
-  private configuration = { ...defaultConfiguration };
-  private snapshot: CompressorSnapshot = { active: false, transitioning: false };
-  private sources = new WeakMap<HTMLVideoElement, MediaElementAudioSourceNode>();
-  private listeners = new Set<SnapshotListener>();
-  private stopWatching: (() => void) | null = null;
-
-  getSnapshot = (): CompressorSnapshot => this.snapshot;
-
-  subscribe = (listener: SnapshotListener): (() => void) => {
-    this.listeners.add(listener);
-    return (): void => {
-      this.listeners.delete(listener);
-    };
+  private configuration: CompressorConfiguration = {
+    enabledByDefault: false,
+    shortcut: '',
+    gainEnabled: false,
+    forceVolume: false,
+    gain: 1,
+    minGain: 0,
+    maxGain: 2,
+    gainScroll: 0,
+    scrollStep: 0.05,
+    threshold: -50,
+    knee: 40,
+    ratio: 12,
+    attack: 0,
+    release: 0.25,
   };
+  private players = new WeakMap<HTMLVideoElement, CompressorPlayer>();
+  private mounted = new Map<CompressorPlayer, number>();
 
-  start(pageDocument: Document): () => void {
-    this.stopWatching?.();
-
-    const handleVisibility = (): void => this.resume();
-    const stopVideo = watchReactHost(
-      (props, fiber) => fiber.type === 'video' && props.id === 'video-player',
-      (video) => {
-        if (!(video instanceof HTMLVideoElement)) return (): void => undefined;
-        const attach = (): void => {
-          this.targetVideo = video;
-          if (this.snapshot.active) this.routeTo(video);
-          this.resume();
-        };
-        video.addEventListener('loadedmetadata', attach);
-        video.addEventListener('playing', attach);
-        attach();
-        return (): void => {
-          video.removeEventListener('loadedmetadata', attach);
-          video.removeEventListener('playing', attach);
-          if (this.targetVideo !== video) return;
-          this.targetVideo = null;
-          this.routeDirectly();
-        };
-      },
-      pageDocument,
-    );
-    pageDocument.addEventListener('visibilitychange', handleVisibility);
-
-    const stop = (): void => {
-      stopVideo();
-      pageDocument.removeEventListener('visibilitychange', handleVisibility);
-      this.deactivate();
-      if (this.stopWatching === stop) this.stopWatching = null;
-    };
-
-    this.stopWatching = stop;
-    return stop;
+  getPlayer(video: HTMLVideoElement): CompressorPlayer {
+    let player = this.players.get(video);
+    if (!player) {
+      player = new CompressorPlayer(video, this.configuration);
+      this.players.set(video, player);
+    }
+    return player;
   }
 
   updateConfiguration(update: Partial<CompressorConfiguration>): void {
     this.configuration = { ...this.configuration, ...update };
-    if (this.compressor && this.gain) applyCompressorConfiguration(this.compressor, this.gain, this.configuration);
+    this.mounted.forEach((_owners, player) => player.updateConfiguration(this.configuration));
   }
 
-  toggle = async (): Promise<void> => {
-    if (this.snapshot.transitioning) return;
-    if (this.snapshot.active) {
-      this.deactivate();
-      return;
-    }
-
-    this.publish({ transitioning: true });
-
-    try {
-      await this.activate();
-    } catch {
-      this.deactivate();
-    } finally {
-      this.publish({ transitioning: false });
-    }
-  };
-
-  private async activate(): Promise<void> {
-    const version = this.activationVersion;
-    const video = this.targetVideo;
-    if (!video?.isConnected) throw new Error('Kick player video was not found.');
-
-    if (!this.context) {
-      this.context = new AudioContext();
-      this.context.addEventListener('statechange', (): void => this.resume());
-    }
-    this.compressor ??= this.context.createDynamicsCompressor();
-    this.gain ??= this.context.createGain();
-    applyCompressorConfiguration(this.compressor, this.gain, this.configuration);
-    await this.context.resume();
-    if (version !== this.activationVersion || this.targetVideo !== video || !video.isConnected) return;
-    this.routeTo(video);
-    this.publish({ active: true });
-  }
-
-  private routeTo(video: HTMLVideoElement): void {
-    if (!this.context || !this.compressor || !this.gain) return;
-    if (video === this.routedVideo && this.source) return;
-
-    this.routeDirectly();
-    const source = this.sources.get(video) ?? this.context.createMediaElementSource(video);
-    this.sources.set(video, source);
-    source.disconnect();
-    this.compressor.disconnect();
-    this.gain.disconnect();
-    source.connect(this.compressor);
-    this.compressor.connect(this.gain);
-    this.gain.connect(this.context.destination);
-    this.source = source;
-    this.routedVideo = video;
-  }
-
-  private routeDirectly(): void {
-    if (!this.source || !this.context) return;
-    this.source.disconnect();
-    this.source.connect(this.context.destination);
-    this.compressor?.disconnect();
-    this.gain?.disconnect();
-    this.source = null;
-    this.routedVideo = null;
-  }
-
-  private resume(): void {
-    if (!this.snapshot.active || !this.context || this.context.state === 'running' || this.context.state === 'closed') {
-      return;
-    }
-
-    void this.context.resume().catch(() => undefined);
-  }
-
-  private deactivate(): void {
-    this.activationVersion += 1;
-    this.routeDirectly();
-    this.publish({ active: false });
-  }
-
-  private publish(update: Partial<CompressorSnapshot>): void {
-    const next = { ...this.snapshot, ...update };
-    if (next.active === this.snapshot.active && next.transitioning === this.snapshot.transitioning) return;
-    this.snapshot = next;
-    this.listeners.forEach((listener) => listener());
+  start(pageDocument: Document): () => void {
+    const identities = new WeakMap<object, number>();
+    let sequence = 0;
+    const identify = (value: object): number => {
+      if (!identities.has(value)) identities.set(value, ++sequence);
+      return identities.get(value)!;
+    };
+    const stopPlayers = watchReactComponents<
+      { videoPlayer?: unknown },
+      { native: CompressorNativePlayer; video: HTMLVideoElement; host: HTMLElement }
+    >({
+      document: pageDocument,
+      identify: (fiber) => {
+        const native = fiber.memoizedProps?.videoPlayer;
+        if (!isNativePlayer(native)) return null;
+        const video = native.getHTMLVideoElement();
+        if (!(video instanceof HTMLVideoElement) || !video.isConnected || video.id !== 'video-player') return null;
+        const host = getPlayerHost(video);
+        return host
+          ? { key: `${identify(native)}:${identify(video)}:${identify(host)}`, data: { native, video, host } }
+          : null;
+      },
+      hook: (_fiber, { native, video, host }) => {
+        const player = this.getPlayer(video);
+        const owners = this.mounted.get(player) ?? 0;
+        if (!owners) {
+          player.updateConfiguration(this.configuration);
+          player.bind(native, host);
+        }
+        this.mounted.set(player, owners + 1);
+        return (): void => {
+          const remaining = (this.mounted.get(player) ?? 1) - 1;
+          if (remaining) this.mounted.set(player, remaining);
+          else {
+            this.mounted.delete(player);
+            player.unbind();
+          }
+        };
+      },
+    });
+    const updateStep = (value: unknown): void => {
+      this.updateConfiguration({
+        scrollStep: typeof value === 'number' && Number.isFinite(value) ? Math.max(1, Math.min(10, value)) / 100 : 0.05,
+      });
+    };
+    updateStep(readModuleSetting('volume-on-mouse-wheel-step'));
+    const stopStep = subscribeModuleSetting('volume-on-mouse-wheel-step', updateStep);
+    const stopPreview = subscribeModuleSettingPreview('volume-on-mouse-wheel-step', updateStep);
+    const onWheel = (event: WheelEvent): void => {
+      for (const player of this.mounted.keys()) {
+        if (player.contains(event.target) && player.handleWheel(event)) return;
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent): void => {
+      const target = event.target;
+      if (
+        event.repeat ||
+        (target instanceof HTMLElement &&
+          (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)))
+      )
+        return;
+      const key = getCompressorShortcut(event);
+      if (!this.configuration.shortcut || key !== this.configuration.shortcut.toLowerCase()) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this.mounted.forEach((_owners, player) => {
+        player.toggle();
+      });
+    };
+    const events = new AbortController();
+    const { signal } = events;
+    pageDocument.addEventListener('wheel', onWheel, { signal, capture: true, passive: false });
+    pageDocument.addEventListener('keydown', onKeyDown, { signal, capture: true });
+    return (): void => {
+      stopPlayers();
+      stopStep();
+      stopPreview();
+      events.abort();
+    };
   }
 }
 

@@ -102,6 +102,7 @@ export function useSlider({
     draggingRef.current = false;
     flushFrame(false);
     if (!Object.is(valueRef.current, normalizedValue)) onChange(valueRef.current);
+    else onPreview?.(valueRef.current);
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>): void => {

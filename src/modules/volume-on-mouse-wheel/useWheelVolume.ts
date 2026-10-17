@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { findFiberParent, watchReactComponents } from '~/composables/UseReactHook';
 import { readModuleSetting, subscribeModuleSetting, subscribeModuleSettingPreview } from '~/db/moduleSettings';
+import { isCompressorVolumeForced } from '~/modules/audio-compressor/compressorVolume';
 
 export interface VolumePlayer {
   getHTMLVideoElement: () => HTMLVideoElement;
@@ -64,6 +65,7 @@ export function useWheelVolume(host: HTMLElement, player: VolumePlayer) {
         return { key: '', data: props };
       },
       hook: (_fiber, control) => {
+        if (isCompressorVolumeForced(video)) return (): void => {};
         setNativeVolume = control.setVolume;
         const volume = player.getVolume();
         const muted = player.isMuted();
@@ -82,6 +84,7 @@ export function useWheelVolume(host: HTMLElement, player: VolumePlayer) {
 
     const syncNativeVolume = (): void => {
       nativeTimer = 0;
+      if (isCompressorVolumeForced(video)) return;
       if (!setNativeVolume || !video.isConnected) return;
       const volume = player.getVolume();
       const muted = player.isMuted();
@@ -95,7 +98,7 @@ export function useWheelVolume(host: HTMLElement, player: VolumePlayer) {
       updateTimer = 0;
       const volume = pendingVolume;
       pendingVolume = null;
-      if (volume === null || !video.isConnected) return;
+      if (volume === null || !video.isConnected || isCompressorVolumeForced(video)) return;
 
       lastUpdateAt = pageWindow.performance.now();
       const preserveMute = player.isMuted() && !pageWindow.navigator.userActivation?.hasBeenActive;
@@ -117,7 +120,8 @@ export function useWheelVolume(host: HTMLElement, player: VolumePlayer) {
     };
 
     const onWheel = (event: WheelEvent): void => {
-      if (!video.isConnected || event.deltaY === 0 || !Number.isFinite(event.deltaY)) return;
+      if (!video.isConnected || event.deltaY === 0 || !Number.isFinite(event.deltaY) || isCompressorVolumeForced(video))
+        return;
       if (event.cancelable) event.preventDefault();
       event.stopImmediatePropagation();
 

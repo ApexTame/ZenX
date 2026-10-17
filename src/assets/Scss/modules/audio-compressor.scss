@@ -1,3 +1,11 @@
+@use '../ui/slider';
+
+.zenx-audio-compressor-control {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
 .zenx-audio-compressor-button {
   width: 44px;
   height: 44px;
@@ -20,4 +28,22 @@
     width: 20px;
     height: 20px;
   }
+}
+.zenx-audio-compressor-gain {
+  .zenx-slider {
+    width: 138px;
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+
+  output {
+    width: 44px;
+    color: var(--zenx-player-control-icon);
+  }
+}
+
+.zenx-compressor-shortcut {
+  width: 190px;
+  max-width: 100%;
+  justify-self: end;
+  text-transform: capitalize;
 }

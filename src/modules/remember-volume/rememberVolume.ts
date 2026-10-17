@@ -8,6 +8,7 @@ import {
   waitForModuleSettingsHydration,
 } from '~/db/moduleSettings';
 import { log } from '~/lib/logger';
+import { isCompressorVolumeForced } from '~/modules/audio-compressor/compressorVolume';
 
 interface VolumePlayer {
   getHTMLVideoElement: () => HTMLVideoElement;
@@ -117,6 +118,7 @@ export function startRememberVolume(pageDocument: Document = document): () => vo
         let stableChecks = 0;
         let setNativeVolume: VolumeControl['setVolume'] | null = null;
         const syncControl = (): void => {
+          if (isCompressorVolumeForced(video)) return;
           const muted = player.isMuted();
           if (!setNativeVolume || (muted && !pageWindow.navigator.userActivation?.hasBeenActive)) return;
           const volume = player.getVolume();
@@ -131,6 +133,10 @@ export function startRememberVolume(pageDocument: Document = document): () => vo
         };
         const restore = (): void => {
           restoreTimer = 0;
+          if (isCompressorVolumeForced(video)) {
+            stopRestore();
+            return;
+          }
           attempts += 1;
           const volume = player.getVolume();
           if (remembered !== null && (parseVolume(volume) === null || Math.abs(volume - remembered) > 0.0001)) {
@@ -153,6 +159,7 @@ export function startRememberVolume(pageDocument: Document = document): () => vo
           restore();
         };
         const onVolumeChange = (): void => {
+          if (isCompressorVolumeForced(video)) return;
           if (path !== pageDocument.location.pathname) restart();
           if (restoring) stableChecks = 0;
           else remember(player.getVolume());
@@ -211,6 +218,7 @@ export function startRememberVolume(pageDocument: Document = document): () => vo
             return { key: `${identify(props.setVolume)}:${props.volume}:${props.isVolumeSliding}`, data: props };
           },
           hook: (_controlFiber, control) => {
+            if (isCompressorVolumeForced(video)) return (): void => {};
             const firstControl = setNativeVolume !== control.setVolume;
             setNativeVolume = control.setVolume;
             if (control.isVolumeSliding) stopRestore();
