@@ -1,6 +1,8 @@
 import { setEditorText } from '~/common/chat/chatEditor';
 import { watchChatInputs } from '~/common/chat/chatHost';
+import { getNativeKickEmote } from '~/common/emotes';
 import { insertEditorEmote } from '~/modules/emote-button/emoteEditor';
+import { getLoadedEmotes } from '~/store/emotes/emoteStore';
 import { toggleRootAppearance } from '~/store/rootAppearance';
 import type { ChatEmote } from '~/types/emotes';
 import type { KickEditorElement } from '~/types/editor';
@@ -46,7 +48,9 @@ export function parseCopiedEmote(name: string, source: string): ChatEmote | null
 function readEmote(image: HTMLImageElement): ChatEmote | null {
   const name = (image.alt || image.title).trim();
   const source = image.getAttribute('src') ?? image.currentSrc;
-  return name && source ? parseCopiedEmote(name, source) : null;
+  const emote = name && source ? parseCopiedEmote(name, source) : null;
+  if (emote?.provider !== 'kick') return emote;
+  return getNativeKickEmote(getLoadedEmotes(), emote.id) ?? { ...emote, locked: true };
 }
 
 function collectMessageParts(node: Node, parts: MessagePart[]): void {
@@ -58,8 +62,9 @@ function collectMessageParts(node: Node, parts: MessagePart[]): void {
   if (!(node instanceof HTMLElement)) return;
   if (node instanceof HTMLImageElement) {
     const emote = readEmote(node);
-    if (emote) parts.push({ kind: 'emote', value: emote });
-    else appendTextPart(parts, node.alt || node.title);
+    if (emote) {
+      if (!emote.locked) parts.push({ kind: 'emote', value: emote });
+    } else appendTextPart(parts, node.alt || node.title);
     return;
   }
 
@@ -133,7 +138,7 @@ export function mountQuickCopy(value: string): () => void {
       if (clickedEmote) {
         if (mode === 'text-only') return;
         const emote = readEmote(clickedEmote);
-        if (!emote) return;
+        if (!emote || emote.locked) return;
         insertEmote(emote, input);
         return;
       }
