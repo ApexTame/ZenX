@@ -1,17 +1,21 @@
 import type { BlockedVodSegment } from '~/modules/ad-blocker/adBlockerVod';
+import type { createLiveAdSource } from '~/modules/ad-blocker/adBlockerLive';
+import type { getChannel } from '~/lib/Kick/getChannel';
 
 export const controlMessage = '__zenx_player_worker__';
 
 export interface PlayerWorkerSettings {
   autoMaxQuality: boolean;
+  blockLiveAds: boolean;
   blockVodAds: boolean;
+  liveChannel: string;
   whitelist: string[];
   channel: string;
 }
 
 export interface AdBlockReport {
   name: string;
-  kind: 'vod';
+  kind: 'live' | 'vod';
   channel: string;
   segments: BlockedVodSegment[];
 }
@@ -33,14 +37,24 @@ export function runPlayerWorkerBridge(
   },
   rewriteQuality: (body: string) => string,
   replaceBody: (response: Response, body: string, contentType: string) => Response,
+  createLiveSource: typeof createLiveAdSource,
+  loadChannel: typeof getChannel,
   loadEntry: (source: string) => void | Promise<unknown>,
 ): void {
   const transport = self as unknown as { postMessage: (message: AdBlockReport) => void };
   const nativeFetch = self.fetch.bind(self);
+  const liveSource = createLiveSource(nativeFetch, loadChannel);
+  let cancellation = new AbortController();
   const state = { settings: initial, revision: 0, ready: false };
   const backlog: MessageEventInit[] = [];
   const reported = new Set<string>();
   const separateAudio = new Set<string>();
+  const liveMedia = new Set<string>();
+  const warmLiveSource = (): void => {
+    const settings = state.settings;
+    if (settings.blockLiveAds && settings.liveChannel && !settings.whitelist.includes(settings.liveChannel))
+      void liveSource(settings.liveChannel, cancellation.signal);
+  };
   const mediaPath = (address: string, base: string): string => {
     const url = new URL(address, base);
     return `${url.origin}${url.pathname}`;
@@ -63,27 +77,56 @@ export function runPlayerWorkerBridge(
 
   self.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const { settings, revision } = state;
-    if (!settings.blockVodAds && !settings.autoMaxQuality) return nativeFetch(input, init);
+    const active = cancellation.signal;
+    if (!settings.blockLiveAds && !settings.blockVodAds && !settings.autoMaxQuality) return nativeFetch(input, init);
     const url = new URL(input instanceof Request ? input.url : String(input), entry);
     const response = await nativeFetch(input instanceof Request ? input : url.href, init);
     if (!response.ok || !/\.m3u8$/iu.test(url.pathname)) return response;
     try {
       const body = await response.clone().text();
       const source = response.url || url.href;
-      trackAudio(body, source);
-      const blocked =
+      const liveAllowed =
+        settings.blockLiveAds &&
+        settings.liveChannel === settings.channel &&
+        Boolean(settings.liveChannel) &&
+        !settings.whitelist.includes(settings.channel) &&
+        /(?:^|\.)live-video\.net$/u.test(url.hostname);
+      let live = liveAllowed && liveMedia.has(mediaPath(url.href, entry));
+      let master = body;
+      if (liveAllowed && body.includes('#EXT-X-STREAM-INF:')) {
+        const clean = await liveSource(settings.liveChannel, active);
+        // Match the IVS channel path so another player's stream is never substituted.
+        if (clean && new URL(clean.address).pathname === url.pathname) {
+          master = clean.playlist;
+          live = true;
+          for (const line of master.split('\n')) {
+            const references = line.startsWith('#')
+              ? [...line.matchAll(/\bURI="([^"]+)"/gu)].map((match) => match[1])
+              : line.trim()
+                ? [line.trim()]
+                : [];
+            for (const reference of references) {
+              liveMedia.add(mediaPath(reference, clean.address));
+              if (liveMedia.size > 256) liveMedia.delete(liveMedia.values().next().value!);
+            }
+          }
+        }
+      }
+      trackAudio(master, source);
+      const vod =
         settings.blockVodAds &&
         !settings.whitelist.includes(settings.channel) &&
         (/^production-kick-vod[.-]/u.test(url.hostname) ||
           (url.hostname === 'web.kick.com' && url.pathname === '/api/v1/stream/manifest.m3u8'));
-      const result = blocked
-        ? rewriteAds(
-            body,
-            source,
-            domains,
-            separateAudio.has(mediaPath(url.href, entry)) || separateAudio.has(mediaPath(source, entry)),
-          )
-        : { playlist: body, segments: [] };
+      const result =
+        vod || live
+          ? rewriteAds(
+              master,
+              source,
+              domains,
+              separateAudio.has(mediaPath(url.href, entry)) || separateAudio.has(mediaPath(source, entry)),
+            )
+          : { playlist: master, segments: [] };
       const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
       if (signal?.aborted || revision !== state.revision) return response;
       const playlist = settings.autoMaxQuality ? rewriteQuality(result.playlist) : result.playlist;
@@ -95,7 +138,7 @@ export function runPlayerWorkerBridge(
           reported.add(id);
           if (reported.size > 4096) reported.delete(reported.values().next().value!);
         }
-        transport.postMessage({ name: protocol, kind: 'vod', channel: settings.channel, segments });
+        transport.postMessage({ name: protocol, kind: vod ? 'vod' : 'live', channel: settings.channel, segments });
       }
       return replacement;
     } catch {
@@ -112,7 +155,10 @@ export function runPlayerWorkerBridge(
         !next ||
         typeof next !== 'object' ||
         typeof next.autoMaxQuality !== 'boolean' ||
+        typeof next.blockLiveAds !== 'boolean' ||
         typeof next.blockVodAds !== 'boolean' ||
+        typeof next.liveChannel !== 'string' ||
+        (next.liveChannel !== '' && !/^[a-z0-9_-]{1,100}$/u.test(next.liveChannel)) ||
         typeof next.channel !== 'string' ||
         next.channel.length > 100 ||
         !Array.isArray(next.whitelist) ||
@@ -122,6 +168,10 @@ export function runPlayerWorkerBridge(
         return;
       state.settings = next;
       state.revision++;
+      liveMedia.clear();
+      cancellation.abort();
+      cancellation = new AbortController();
+      warmLiveSource();
       return;
     }
     if (!state.ready) {
@@ -129,6 +179,7 @@ export function runPlayerWorkerBridge(
       backlog.push({ data: event.data, origin: event.origin, lastEventId: event.lastEventId, ports: [...event.ports] });
     }
   });
+  warmLiveSource();
   void Promise.resolve()
     .then(() => loadEntry(entry))
     .then(() => {

@@ -65,4 +65,7 @@ export function definePageDatabaseVersions(database: Dexie): void {
     adBlockerTotals: 'id',
     adBlockerHistory: 'id, occurredAt, channel, kind',
   });
+  database.version(18).stores({
+    adBlockerSegmentReceipts: 'fingerprint, occurredAt',
+  });
 }

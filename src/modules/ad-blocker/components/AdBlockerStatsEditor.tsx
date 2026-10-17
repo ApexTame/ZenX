@@ -6,26 +6,6 @@ import type { AdBlockerHistoryRecord } from '~/modules/ad-blocker/adBlockerState
 import type { ModuleEditorProps } from '~/modules/moduleDefinition';
 import '~/assets/Scss/modules/ad-blocker-stats.scss';
 
-function AdBlockerStat({
-  label,
-  value,
-  description,
-}: {
-  label: string;
-  value: string;
-  description: string;
-}): React.JSX.Element {
-  return (
-    <div className="zenx-settings-option">
-      <div className="zenx-settings-option-label">
-        <span className="zenx-settings-option-name">{label}</span>
-        <span>{description}</span>
-      </div>
-      <span className="zenx-ad-stat-value">{value}</span>
-    </div>
-  );
-}
-
 function durationLabel(seconds: number): string {
   const whole = Math.floor(seconds);
   const minutes = Math.floor(whole / 60);
@@ -33,10 +13,19 @@ function durationLabel(seconds: number): string {
   return minutes ? `${minutes}m ${whole % 60}s` : `${whole}s`;
 }
 
+function AdBlockerSummaryStat({ label, value }: { label: string; value: string }): React.JSX.Element {
+  return (
+    <div className="zenx-ad-summary-stat">
+      <span className="zenx-ad-summary-value">{value}</span>
+      <span>{label}</span>
+    </div>
+  );
+}
+
 function AdBlockerHistoryRow({ event }: { event: AdBlockerHistoryRecord }): React.JSX.Element {
   const labels = {
-    live: 'Live video ads blocked',
-    vod: 'Video ad segments removed',
+    live: 'Live ad segments removed',
+    vod: 'VOD ad segments removed',
     endStream: 'End-screen ads blocked',
     banners: 'Banner ads blocked',
   };
@@ -69,31 +58,12 @@ export function AdBlockerStatsEditor({ onClose }: ModuleEditorProps): React.JSX.
         title="Ad blocker activity"
         description="Saved totals across tabs and refreshes. History keeps the latest 1,000 actions."
       />
-      <div className="zenx-settings-options">
-        <AdBlockerStat
-          label="Live video ads blocked"
-          value={stats.live.toLocaleString()}
-          description="Confirmed live video ads blocked."
-        />
-        <AdBlockerStat
-          label="Video ad segments removed"
-          value={stats.vod.toLocaleString()}
-          description="Confirmed segments removed from video playlists."
-        />
-        <AdBlockerStat
-          label="Video ad time removed"
-          value={durationLabel(stats.seconds)}
-          description="Combined duration of those removed segments."
-        />
-        <AdBlockerStat
-          label="End-screen ads blocked"
-          value={stats.endStream.toLocaleString()}
-          description="Loaded end-screen ads stopped."
-        />
-        <AdBlockerStat
-          label="Banner ads blocked"
-          value={stats.banners.toLocaleString()}
-          description="Loaded banner ads removed."
+      <div className="zenx-ad-summary" role="group" aria-label="Blocking totals">
+        <AdBlockerSummaryStat label="Video segments removed" value={(stats.live + stats.vod).toLocaleString()} />
+        <AdBlockerSummaryStat label="Video ad time removed" value={durationLabel(stats.seconds)} />
+        <AdBlockerSummaryStat
+          label="Banner and end-screen ads"
+          value={(stats.banners + stats.endStream).toLocaleString()}
         />
       </div>
       {stats.loading ? (
@@ -109,7 +79,6 @@ export function AdBlockerStatsEditor({ onClose }: ModuleEditorProps): React.JSX.
       {!stats.loading && !hasStats && !stats.error ? (
         <span className="zenx-ad-stats-status">No saved blocking actions yet.</span>
       ) : null}
-      <span className="zenx-ad-stats-status">Actions and playlist segments are not a count of individual ads.</span>
       {stats.history.length > 0 ? (
         <div className="zenx-ad-history">
           <span className="zenx-settings-option-name">Recent activity</span>

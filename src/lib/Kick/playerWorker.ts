@@ -4,9 +4,14 @@ import { controlMessage, runPlayerWorkerBridge } from '~/lib/Kick/playerWorkerBr
 import type { AdBlockReport, PlayerWorkerSettings } from '~/lib/Kick/playerWorkerBridge';
 import { AdRequestDomains, rewriteVodAds } from '~/modules/ad-blocker/adBlockerVod';
 import { getAdBlockerChannel, readAdBlockerPreferences } from '~/modules/ad-blocker/adBlockerState';
+import type { AdBlockerPreferences } from '~/modules/ad-blocker/adBlockerState';
+import { createLiveAdSource } from '~/modules/ad-blocker/adBlockerLive';
+import { getChannel } from '~/lib/Kick/getChannel';
+import { getKickRoute } from '~/common/kickRoute';
+import { watchReactComponents } from '~/composables/UseReactHook';
 
 export interface KickPlayerWorkerController {
-  configureVodAds: (enabled: boolean, whitelist: string[]) => void;
+  configureAdBlocker: (preferences: Pick<AdBlockerPreferences, 'live' | 'vod' | 'whitelist'>) => void;
   setAutoMaxQuality: (enabled: boolean) => void;
   subscribeAdBlocks: (listener: (report: AdBlockReport) => void) => () => void;
 }
@@ -18,7 +23,7 @@ function isAdReport(value: unknown): value is AdBlockReport {
   const report = value as Partial<AdBlockReport>;
   return (
     report.name === controlMessage &&
-    report.kind === 'vod' &&
+    (report.kind === 'vod' || report.kind === 'live') &&
     typeof report.channel === 'string' &&
     report.channel.length <= 100 &&
     Array.isArray(report.segments) &&
@@ -48,7 +53,9 @@ export function getKickPlayerWorkerController(page: Window): KickPlayerWorkerCon
   const listeners = new Set<(report: AdBlockReport) => void>();
   const settings: PlayerWorkerSettings = {
     autoMaxQuality: false,
+    blockLiveAds: preferences.live,
     blockVodAds: preferences.vod,
+    liveChannel: '',
     whitelist: preferences.whitelist,
     channel: '',
   };
@@ -56,6 +63,10 @@ export function getKickPlayerWorkerController(page: Window): KickPlayerWorkerCon
     ...settings,
     whitelist: [...settings.whitelist],
     channel: getAdBlockerChannel(page),
+    liveChannel:
+      getKickRoute(page.location.pathname, page.location.search, page.location.hostname).kind === 'channel'
+        ? getAdBlockerChannel(page)
+        : '',
   });
 
   class PlayerWorker extends NativeWorker {
@@ -77,6 +88,8 @@ export function getKickPlayerWorkerController(page: Window): KickPlayerWorkerCon
         rewriteVodAds.toString(),
         keepHighestQualityVariant.toString(),
         replaceResponseBody.toString(),
+        createLiveAdSource.toString(),
+        getChannel.toString(),
         options?.type === 'module' ? '(url) => import(url)' : '(url) => importScripts(url)',
       ].join(',')});`;
       const objectUrl = URL.createObjectURL(new Blob([bootstrap], { type: 'text/javascript' }));
@@ -109,7 +122,12 @@ export function getKickPlayerWorkerController(page: Window): KickPlayerWorkerCon
       const message = event.data as { name?: string } | null;
       if (!message || message.name !== controlMessage) return;
       event.stopImmediatePropagation();
-      if (this.active && settings.blockVodAds && isAdReport(message) && !settings.whitelist.includes(message.channel))
+      if (
+        this.active &&
+        isAdReport(message) &&
+        (message.kind === 'vod' ? settings.blockVodAds : settings.blockLiveAds) &&
+        !settings.whitelist.includes(message.channel)
+      )
         listeners.forEach((listener) => listener(message));
     };
 
@@ -128,9 +146,10 @@ export function getKickPlayerWorkerController(page: Window): KickPlayerWorkerCon
   host.Worker = PlayerWorker;
   const synchronize = (): void => workers.forEach((worker) => worker.synchronize());
   const controller: KickPlayerWorkerController = {
-    configureVodAds: (enabled, whitelist) => {
-      settings.blockVodAds = enabled;
-      settings.whitelist = [...whitelist];
+    configureAdBlocker: (preferences) => {
+      settings.blockLiveAds = preferences.live;
+      settings.blockVodAds = preferences.vod;
+      settings.whitelist = [...preferences.whitelist];
       synchronize();
     },
     setAutoMaxQuality: (enabled) => {
@@ -144,6 +163,17 @@ export function getKickPlayerWorkerController(page: Window): KickPlayerWorkerCon
       };
     },
   };
+  watchReactComponents<Record<string, unknown>, null>({
+    document: page.document,
+    identify: (fiber) =>
+      fiber.type === 'video' && fiber.memoizedProps?.id === 'video-player'
+        ? { key: `${page.location.pathname}${page.location.search}`, data: null }
+        : null,
+    hook: () => {
+      synchronize();
+      return (): void => {};
+    },
+  });
   controllers.set(page, controller);
   return controller;
 }

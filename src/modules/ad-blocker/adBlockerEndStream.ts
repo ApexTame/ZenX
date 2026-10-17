@@ -50,6 +50,7 @@ function resetPlayer(fiber: ReactFiber, destroyManager: boolean): boolean {
 export function startEndStreamAds(options: EndStreamOptions): { refresh: () => void; dispose: () => void } {
   const pageDocument = options.document ?? document;
   const players = new Set<ReactFiber>();
+  const controlled = new Set<ReactFiber>();
   let active = true;
   const channelFor = (props: Record<string, unknown>): string => {
     const targeting = asRecord(asRecord(props.config)?.targeting);
@@ -82,13 +83,19 @@ export function startEndStreamAds(options: EndStreamOptions): { refresh: () => v
         return function (props): unknown {
           const currentChannel = channelFor(props);
           const blocked = active && options.enabled(currentChannel) && props.enabled === true;
+          if (blocked) controlled.add(fiber);
           // Keep every native hook running, including its SDK cleanup effects.
           return original.call(this, blocked ? { ...props, enabled: false } : props);
         };
       });
-      if (resetPlayer(fiber, options.enabled(channel))) options.onBlocked(channel);
+      if (options.enabled(channel)) {
+        controlled.add(fiber);
+        if (resetPlayer(fiber, true)) options.onBlocked(channel);
+      }
       return (): void => {
         players.delete(fiber);
+        controlled.delete(fiber);
+        if (fiber.alternate) controlled.delete(fiber.alternate);
         restore();
       };
     },
@@ -107,13 +114,18 @@ export function startEndStreamAds(options: EndStreamOptions): { refresh: () => v
       if (!active) return;
       for (const fiber of mountedPlayers()) {
         const channel = channelFor(asRecord(fiber.memoizedProps) ?? {});
-        if (resetPlayer(fiber, options.enabled(channel))) options.onBlocked(channel);
+        if (options.enabled(channel)) {
+          controlled.add(fiber);
+          if (resetPlayer(fiber, true)) options.onBlocked(channel);
+        }
       }
     },
     dispose: (): void => {
       if (!active) return;
       active = false;
-      const mounted = mountedPlayers();
+      const mounted = mountedPlayers().filter(
+        (fiber) => controlled.has(fiber) || (fiber.alternate && controlled.has(fiber.alternate)),
+      );
       stopWatching();
       mounted.forEach((fiber) => {
         resetPlayer(fiber, false);

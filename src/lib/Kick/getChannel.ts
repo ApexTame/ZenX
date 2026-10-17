@@ -21,22 +21,14 @@ export function normalizeChannelSlug(value: string): string {
   );
 }
 
-function isKickChannel(value: unknown): value is KickChannel {
-  if (!value || typeof value !== 'object') return false;
-
-  const channel = value as Partial<KickChannel>;
-  return (
-    typeof channel.id === 'number' &&
-    typeof channel.user_id === 'number' &&
-    typeof channel.slug === 'string' &&
-    Boolean(channel.chatroom) &&
-    typeof channel.chatroom?.id === 'number' &&
-    typeof channel.chatroom.channel_id === 'number'
-  );
-}
-
-export async function getChannel(slug: string, signal?: AbortSignal, cache?: RequestCache): Promise<KickChannel> {
-  const response = await fetch(`https://kick.com/api/v2/channels/${encodeURIComponent(slug)}`, {
+// Also passed into IVS workers; keep runtime dependencies inside this function.
+export async function getChannel(
+  slug: string,
+  signal?: AbortSignal,
+  cache?: RequestCache,
+  request: typeof fetch = fetch,
+): Promise<KickChannel> {
+  const response = await request(`https://kick.com/api/v2/channels/${encodeURIComponent(slug)}`, {
     credentials: 'include',
     signal,
     cache,
@@ -46,12 +38,21 @@ export async function getChannel(slug: string, signal?: AbortSignal, cache?: Req
     throw new Error(`Could not load the Kick channel (${response.status}).`);
   }
 
-  const channel: unknown = await response.json();
-  if (!isKickChannel(channel)) {
+  const channel = (await response.json()) as Partial<KickChannel> | null;
+  if (
+    !channel ||
+    typeof channel !== 'object' ||
+    typeof channel.id !== 'number' ||
+    typeof channel.user_id !== 'number' ||
+    typeof channel.slug !== 'string' ||
+    !channel.chatroom ||
+    typeof channel.chatroom.id !== 'number' ||
+    typeof channel.chatroom.channel_id !== 'number'
+  ) {
     throw new Error('Kick returned an invalid channel response.');
   }
 
-  return channel;
+  return channel as KickChannel;
 }
 
 async function getChannelV1(slug: string, signal: AbortSignal): Promise<Record<string, unknown> | null> {

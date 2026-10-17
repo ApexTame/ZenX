@@ -43,6 +43,11 @@ export interface AdBlockerHistoryRecord extends AdBlockEvent {
   confirmed?: true;
 }
 
+export interface AdBlockerSegmentReceipt {
+  fingerprint: string;
+  occurredAt: number;
+}
+
 export interface AdBlockerStats extends AdBlockerTotals {
   last: AdBlockEvent | null;
   loading: boolean;
@@ -121,4 +126,4 @@ export function saveAdBlockerPreferences(page: Window, preferences: AdBlockerPre
   }
 }
 
-export { adBlockerStats, recordAdBlock, resetAdBlockerStats } from './adBlockerHistory';
+export { adBlockerStats, recordAdBlock, recordAdSegments, resetAdBlockerStats } from './adBlockerHistory';

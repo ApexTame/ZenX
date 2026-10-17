@@ -2,6 +2,7 @@ import { asRecord } from '~/common/objects';
 import { getKickRoute } from '~/common/kickRoute';
 import { readModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import { getKickPlayerWorkerController } from '~/lib/Kick/playerWorker';
+import { getChannel } from '~/lib/Kick/getChannel';
 import { replaceResponseBody } from '~/lib/response';
 import { startBannerAds } from './adBlockerBanners';
 import { startEndStreamAds } from './adBlockerEndStream';
@@ -15,6 +16,7 @@ import {
   parseAdBlockerWhitelist,
   readAdBlockerPreferences,
   recordAdBlock,
+  recordAdSegments,
   saveAdBlockerPreferences,
 } from './adBlockerState';
 import type { AdBlockerPreferences, AdBlockKind } from './adBlockerState';
@@ -27,7 +29,7 @@ export function getAdBlockerController(page: Window): { refresh: () => void } {
   if (existing) return existing;
   const request = page.fetch.bind(page);
   const worker = getKickPlayerWorkerController(page);
-  const liveSource = createLiveAdSource(request);
+  const liveSource = createLiveAdSource(request, getChannel);
   const vodSource = createVodAdSource(request);
   let preferences = readAdBlockerPreferences(page);
   let cancellation = new AbortController();
@@ -81,7 +83,7 @@ export function getAdBlockerController(page: Window): { refresh: () => void } {
       !/^\/api\/v\d+\/stream\/[^/]+\/playback\/?$/u.test(url.pathname)
     )
       return request(input, init);
-    worker.configureVodAds(preferences.vod, preferences.whitelist);
+    worker.configureAdBlocker(preferences);
     const active = cancellation.signal;
     const path = page.location.pathname;
     const response = await request(input, init);
@@ -114,9 +116,9 @@ export function getAdBlockerController(page: Window): { refresh: () => void } {
       }
       session.auto_ads_enabled = false;
       if (live && typeof playback.live === 'string') {
-        const address = await liveSource(channel, signal);
-        if (address && playback.live !== address) {
-          playback.live = address;
+        const source = await liveSource(channel, signal);
+        if (source && playback.live !== source.address) {
+          playback.live = source.address;
         }
       } else if (!live && typeof playback.vod === 'string') {
         const route = getKickRoute(path, page.location.search, page.location.hostname);
@@ -144,14 +146,8 @@ export function getAdBlockerController(page: Window): { refresh: () => void } {
   };
 
   worker.subscribeAdBlocks((report) => {
-    if (enabled('vod', report.channel))
-      recordAdBlock(
-        'vod',
-        report.channel,
-        report.segments.length,
-        report.segments.reduce((seconds, segment) => seconds + segment.duration, 0),
-        'preroll',
-      );
+    if (enabled(report.kind, report.channel))
+      recordAdSegments(report.kind, report.channel, report.segments, report.kind === 'vod' ? 'preroll' : 'stream');
   });
   const refresh = (): void => {
     const all = readModuleSetting(AdBlockerSettingIds.all) === true;
@@ -169,7 +165,7 @@ export function getAdBlockerController(page: Window): { refresh: () => void } {
       preferences = next;
       signature = nextSignature;
       saveAdBlockerPreferences(page, preferences);
-      worker.configureVodAds(preferences.vod, preferences.whitelist);
+      worker.configureAdBlocker(preferences);
     }
     applyNative();
   };
