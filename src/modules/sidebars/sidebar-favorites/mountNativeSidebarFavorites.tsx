@@ -9,7 +9,7 @@ import type { FollowedChannel } from '~/types/channel';
 export function mountNativeSidebarFavorites(sidebar: NativeSidebar) {
   let component: NativeSidebarFavorites | null = null;
   let active = true;
-  let view: SidebarFavoritesView = { settings: { channels: [], groups: [] }, channels: new Map(), error: false };
+  let view: SidebarFavoritesView | null = null;
   let restoreLimit: (() => void) | null = null;
   const restoreRowLimit = (): void => {
     restoreLimit?.();

@@ -6,7 +6,7 @@ import { NativeFollowingChannel } from '~/modules/sidebars/sidebar-following-too
 import type { SidebarTab } from '~/modules/sidebars/sidebar-following-tools/components/NativeSidebarTabs';
 import { sortFollowingChannels } from '~/modules/sidebars/sidebar-following-tools/sortFollowingChannels';
 import { nativeSidebarChildren, replaceNativeSidebarChildren } from '~/modules/sidebars/nativeSidebar';
-import type { NativeSidebarElement } from '~/modules/sidebars/nativeSidebar';
+import type { NativeSidebar } from '~/modules/sidebars/nativeSidebar';
 import type { NativeSidebarStore } from '~/modules/sidebars/sidebar-following-tools/nativeSidebarStore';
 import type { NativeFollowingSnapshot } from '~/modules/sidebars/sidebar-following-tools/nativeFollowingQuery';
 
@@ -35,8 +35,7 @@ export interface FollowingSidebarView extends NativeFollowingSnapshot {
 interface NativeFollowingSidebarProps {
   children: ReactNode;
   containerType: unknown;
-  template: NativeSidebarElement | null;
-  offlineTemplate: NativeSidebarElement | null;
+  getTemplate: () => NativeSidebar | null;
   sidebarStore: NativeSidebarStore;
   initialView: FollowingSidebarView;
   followingSearchActive: boolean;
@@ -95,15 +94,16 @@ export class NativeFollowingSidebar extends Component<
     const items = nativeSidebarChildren(children.props.children);
     const rows = items.filter((item) => typeof item.props.slug === 'string');
     const heading = items.find((item) => 'Icon' in item.props && typeof item.props.children === 'string');
-    const extras = items.filter((item) => item !== heading && typeof item.props.slug !== 'string');
     const channels = view.channels.filter((channel) => !view.pinned.has(channel.channelSlug.toLowerCase()));
     const online = channels.filter((channel) => channel.isLive);
     const offline = channels.filter((channel) => !channel.isLive);
     const liveTemplate = rows.find((row) => typeof row.props.viewerCount === 'number');
     const selected = view.tabs ? (view.tab === 'offline' ? offline : online) : channels;
     const limit = this.props.rowLimit;
-    const template = this.props.template;
+    const native = this.props.getTemplate();
+    const template = native?.channel ?? null;
     const canRender = view.complete && template !== null;
+    const loading = !canRender && !view.error && (!view.complete || channels.length > 0);
     const sorted = view.sort ? sortFollowingChannels(selected, view.ascending) : selected;
     const visible = canRender
       ? sorted
@@ -114,13 +114,18 @@ export class NativeFollowingSidebar extends Component<
               sectionName="following"
               channel={channel}
               liveTemplate={liveTemplate}
-              linkTemplate={channel.isLive ? template : (this.props.offlineTemplate ?? template)}
+              linkTemplate={channel.isLive ? template : (native?.offlineChannel ?? template)}
             />
           ))
-      : rows.filter((row) => !view.tabs || (view.tab === 'online') === (typeof row.props.viewerCount === 'number'));
+      : [];
     const controls =
       view.tabs || view.sort ? (
-        <div key="zenx-controls" data-zenx-following-control="" className="zenx-sidebar-following-controls">
+        <div
+          key="zenx-controls"
+          data-zenx-following-control=""
+          className="zenx-sidebar-following-controls"
+          aria-busy={loading}
+        >
           {view.tabs ? (
             <NativeSidebarTabs
               selected={view.tab}
@@ -139,22 +144,17 @@ export class NativeFollowingSidebar extends Component<
       heading,
       controls,
       visible,
-      !view.complete && (view.error || (view.tabs && view.tab === 'offline')) ? (
+      view.error ? (
         <span key="status" data-zenx-following-control="" className="zenx-sidebar-tab-status">
-          {view.error ? (
-            <button type="button" onClick={this.props.onRetry}>
-              Could not load all channels. Retry
-            </button>
-          ) : (
-            'Loading offline channels…'
-          )}
+          <button type="button" onClick={this.props.onRetry}>
+            Could not load all channels. Retry
+          </button>
         </span>
-      ) : view.complete && !visible.length ? (
+      ) : !loading && view.complete && !visible.length ? (
         <span key="status" data-zenx-following-control="" className="zenx-sidebar-tab-status">
           No {view.tabs && view.tab === 'offline' ? 'offline' : 'online'} channels.
         </span>
       ) : null,
-      extras,
     ]);
   }
 
@@ -168,8 +168,8 @@ export class NativeFollowingSidebar extends Component<
     ).length;
     return filterPagination(
       this.renderFollowing(this.props.children, view),
-      (view.complete || !view.tabs || view.tab === 'online') && (!view.complete || count > this.props.rowLimit),
-      this.props.rowLimit > 5,
+      view.complete && count > this.props.rowLimit,
+      view.complete && this.props.rowLimit > 5,
     );
   }
 }

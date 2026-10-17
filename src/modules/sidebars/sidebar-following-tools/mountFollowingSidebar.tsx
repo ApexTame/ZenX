@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { findReactComponent, patchReactRenderer, watchReactComponents } from '~/composables/UseReactHook';
+import type { ReactFiber } from '~/composables/UseReactHook';
 import { readModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import { findNativeFollowing, findNativeSidebar } from '~/modules/sidebars/nativeSidebar';
 import type { NativeFollowing, NativeSidebar } from '~/modules/sidebars/nativeSidebar';
@@ -18,6 +19,10 @@ import {
 } from '~/modules/sidebars/sidebar-favorites/sidebarFavorites';
 
 type SidebarFeature = 'tabs' | 'sort';
+interface FollowingTemplate {
+  current: NativeSidebar | null;
+  update: (() => void) | null;
+}
 const features = new Set<SidebarFeature>();
 const updates = new Set<() => void>();
 const preferences = { tab: 'online' as FollowingSidebarView['tab'], ascending: false };
@@ -32,12 +37,12 @@ function pinnedChannels(): Set<string> {
 }
 
 function watchFollowingSidebar(): () => void {
-  const templates = new WeakMap<HTMLElement, NativeSidebar>();
+  const templates = new WeakMap<ReactFiber, FollowingTemplate>();
   const stopWatching = watchReactComponents<
     { enabled?: boolean },
     {
       sidebar: NativeFollowing;
-      template: NativeSidebar | null;
+      template: FollowingTemplate;
       store: NativeSidebarStore;
       observer: NativeFollowingQuery;
     }
@@ -48,15 +53,24 @@ function watchFollowingSidebar(): () => void {
       if (!section) return null;
       const following = findNativeFollowing(section);
       if (following?.owner !== fiber) return null;
+      const template = templates.get(fiber) ??
+        (fiber.alternate && templates.get(fiber.alternate)) ?? {
+          current: null,
+          update: null,
+        };
+      templates.set(fiber, template);
       const native = findNativeSidebar(section);
-      if (native) templates.set(following.host, native);
-      const template = native ?? templates.get(following.host);
+      if (native) {
+        const firstTemplate = !template.current;
+        template.current = native;
+        if (firstTemplate) template.update?.();
+      }
       const store = findNativeSidebarStore(fiber);
       const observer = findNativeFollowingQuery(fiber);
       return store && observer
         ? {
-            key: template ? 'following-ready' : 'following-loading',
-            data: { sidebar: following, template: template ?? null, store, observer },
+            key: 'following',
+            data: { sidebar: following, template, store, observer },
           }
         : null;
     },
@@ -87,6 +101,7 @@ function watchFollowingSidebar(): () => void {
         state.component?.setState({ view: state.view });
       };
       updates.add(update);
+      template.update = update;
       const query = watchNativeFollowingQuery(observer, (snapshot) => {
         state.view = { ...state.view, ...snapshot };
         update();
@@ -109,8 +124,7 @@ function watchFollowingSidebar(): () => void {
                   state.component = instance;
                 }}
                 containerType={sidebar.fiber.elementType}
-                template={template?.channel ?? null}
-                offlineTemplate={template?.offlineChannel ?? null}
+                getTemplate={() => template.current}
                 sidebarStore={store}
                 initialView={state.view}
                 followingSearchActive={false}
@@ -138,6 +152,7 @@ function watchFollowingSidebar(): () => void {
       return (): void => {
         state.active = false;
         updates.delete(update);
+        template.update = null;
         query.stop();
         state.component?.dispose();
         restore();

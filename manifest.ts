@@ -76,7 +76,7 @@ export function createManifest(target: BrowserTarget, development = false): Exte
       {
         matches: kickMatches,
         js: ['entry/content.js'],
-        css: development ? [] : ['assets/style.css'],
+        css: ['assets/style.css'],
         run_at: 'document_start',
       },
     ],

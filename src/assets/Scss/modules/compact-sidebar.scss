@@ -6,18 +6,20 @@
   #sidebar-wrapper section {
     gap: 0;
 
-    a > div:first-child {
-      width: 28px;
-      height: 28px;
-    }
+    a:has(> div > img) {
+      > div:first-child {
+        width: 28px;
+        height: 28px;
+      }
 
-    a > div:last-child > div:first-child {
-      gap: 0;
-    }
+      > div:nth-child(2) > div:first-child {
+        gap: 0;
 
-    a > div:last-child > div:first-child > span + span {
-      font-size: 12px;
-      line-height: 16px;
+        > span + span {
+          font-size: 12px;
+          line-height: 16px;
+        }
+      }
     }
   }
 }

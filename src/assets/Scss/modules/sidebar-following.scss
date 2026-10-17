@@ -1,3 +1,7 @@
+#sidebar-wrapper > .no-scrollbar:has(.animate-pulse, .zenx-sidebar-following-controls[aria-busy='true']) {
+  visibility: hidden;
+}
+
 .zenx-sidebar-following-controls {
   margin-bottom: 8px;
 
