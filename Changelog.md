@@ -11,7 +11,6 @@
 - Fixed: Adaptive Speed keeps catching up when a playing stream is in a background tab.
 - Fixed: Auto Max Quality not applying when the page loads slowly.
 - Fixed: Auto Claim Daily Rewards in theatre mode.
-- Fixed: Ad Stats keeps showing saved totals when its connection drops.
 - Improved: AdBlocker.
 - Improved: Audio Compressor with per-player controls and adjustable gain.
 - Improved: Daily reward popups close automatically after claiming.
