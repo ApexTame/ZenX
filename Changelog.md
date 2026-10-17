@@ -6,12 +6,14 @@
 - Added: Sort followed channels by viewer count.
 - Added: Online and Offline tabs for followed channels.
 - Added: View blocked video ad segments and time removed in the Ad Stats editor.
+- Fixed: Quick Copy no longer inserts subscriber emotes you can't use.
 - Fixed: Changing the VOD search range after reaching the message limit.
 - Fixed: Adaptive Speed keeps catching up when a playing stream is in a background tab.
 - Fixed: Auto Max Quality not applying when the page loads slowly.
 - Fixed: Auto Claim Daily Rewards in theatre mode.
 - Fixed: Ad Stats keeps showing saved totals when its connection drops.
 - Improved: AdBlocker.
+- Improved: Audio Compressor with per-player controls and adjustable gain.
 - Improved: Daily reward popups close automatically after claiming.
 - Improved: Performance for emote loading, Chat Search, and chat rendering.
 - Improved: Chat Search VOD chat by timestamp or local time.
