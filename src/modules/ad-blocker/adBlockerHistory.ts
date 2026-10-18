@@ -126,6 +126,7 @@ export function recordAdSegments(
   channel: string,
   segments: { id: string; duration: number }[],
   phase?: AdBlockEvent['phase'],
+  path?: string,
 ): void {
   if (!segments.length || segments.length > 4096) return;
   const unique = new Map<string, number>();
@@ -165,6 +166,7 @@ export function recordAdSegments(
           count: fresh.length,
           seconds: fresh.reduce((seconds, segment) => seconds + segment.duration, 0),
           ...(phase ? { phase } : {}),
+          ...(path ? { path } : {}),
         };
         await database.adBlockerSegmentReceipts.bulkAdd(fresh.map(({ fingerprint }) => ({ fingerprint, occurredAt })));
         await saveEvent(event);

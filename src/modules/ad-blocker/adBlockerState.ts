@@ -23,6 +23,7 @@ export interface AdBlockEvent {
   count: number;
   seconds: number;
   phase?: 'preroll' | 'stream';
+  path?: string;
 }
 
 export interface AdBlockerTotals {

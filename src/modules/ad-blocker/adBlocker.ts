@@ -7,7 +7,7 @@ import { replaceResponseBody } from '~/lib/response';
 import { startBannerAds } from './adBlockerBanners';
 import { startEndStreamAds } from './adBlockerEndStream';
 import { createLiveAdSource } from './adBlockerLive';
-import { createVodAdSource } from './adBlockerVod';
+import { createVodAdSource, getVodAdSegments } from './adBlockerVod';
 import {
   AdBlockerSettingIds,
   getAdBlockerChannel,
@@ -106,6 +106,7 @@ export function getAdBlockerController(page: Window): { refresh: () => void } {
       const kind = live ? 'live' : 'vod';
       if (!enabled(kind, channel)) return response;
       const original = JSON.stringify(envelope);
+      let blockedVod: string | undefined;
       const player = asRecord(payload.video_player);
       for (const name of ['google_ads_sdk', 'pal_sdk']) {
         const sdk = asRecord(player?.[name]);
@@ -130,6 +131,7 @@ export function getAdBlockerController(page: Window): { refresh: () => void } {
           signal,
         );
         if (address) {
+          if (address !== playback.vod) blockedVod = playback.vod;
           playback.vod = address;
           playback.vod_session = '';
         }
@@ -137,7 +139,18 @@ export function getAdBlockerController(page: Window): { refresh: () => void } {
       if (signal.aborted || path !== page.location.pathname || !enabled(kind, channel)) return response;
       const body = JSON.stringify(envelope);
       if (body === original) return response;
-      return replaceResponseBody(response, body, 'application/json');
+      const replacement = replaceResponseBody(response, body, 'application/json');
+      if (blockedVod) {
+        // Inspect the bypassed playlist without delaying playback or loading its ad media.
+        const inspection = AbortSignal.any([active, AbortSignal.timeout(5_000), ...(caller ? [caller] : [])]);
+        void getVodAdSegments(blockedVod, request, inspection)
+          .then((segments) => {
+            if (!inspection.aborted && path === page.location.pathname && enabled('vod', channel))
+              recordAdSegments('vod', channel, segments, 'preroll', path);
+          })
+          .catch(() => {});
+      }
+      return replacement;
     } catch {
       return response;
     } finally {
@@ -147,7 +160,13 @@ export function getAdBlockerController(page: Window): { refresh: () => void } {
 
   worker.subscribeAdBlocks((report) => {
     if (enabled(report.kind, report.channel))
-      recordAdSegments(report.kind, report.channel, report.segments, report.kind === 'vod' ? 'preroll' : 'stream');
+      recordAdSegments(
+        report.kind,
+        report.channel,
+        report.segments,
+        report.kind === 'vod' ? 'preroll' : 'stream',
+        page.location.pathname,
+      );
   });
   const refresh = (): void => {
     const all = readModuleSetting(AdBlockerSettingIds.all) === true;

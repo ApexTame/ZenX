@@ -45,6 +45,7 @@ function AdBlockerNotice({ player, event }: { player: NoticePlayer; event: AdBlo
 }
 
 export function mountAdBlockerNotice(): () => void {
+  const shown = new WeakSet<AdBlockEvent>();
   return watchReactComponents<Record<string, unknown>, NoticePlayer>({
     identify: (fiber) => {
       if (fiber.type !== 'video' || fiber.memoizedProps?.id !== 'video-player') return null;
@@ -67,7 +68,7 @@ export function mountAdBlockerNotice(): () => void {
       return { key: `${page.location.pathname}:${page.location.search}:${channel}`, data: { video, host, channel } };
     },
     hook: (_fiber, player) => {
-      let previous = adBlockerStats.getSnapshot().last;
+      let previous: AdBlockEvent | null = null;
       let mounted: MountedComponent | null = null;
       let dismissal = 0;
       const dismiss = (): void => {
@@ -87,16 +88,20 @@ export function mountAdBlockerNotice(): () => void {
         if (
           !page ||
           event.channel.toLowerCase() !== player.channel ||
+          (event.path && event.path !== page.location.pathname) ||
           getAdBlockerChannel(page) !== player.channel ||
+          shown.has(event) ||
           !noticeTarget(player)
         )
           return;
+        shown.add(event);
         if (mounted) mounted.render(<AdBlockerNotice player={player} event={event} />);
         else mounted = mountComponent(null, <AdBlockerNotice player={player} event={event} />);
         window.clearTimeout(dismissal);
         dismissal = window.setTimeout(dismiss, Math.max(0, 5_000 - (Date.now() - event.occurredAt)));
       };
       const unsubscribe = adBlockerStats.subscribe(show);
+      show();
       return (): void => {
         unsubscribe();
         window.clearTimeout(dismissal);
