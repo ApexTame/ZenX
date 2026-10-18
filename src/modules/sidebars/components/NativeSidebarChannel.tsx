@@ -56,10 +56,8 @@ export function NativeSidebarChannel(props: NativeSidebarChannelProps): ReactNod
             rightPart:
               live && viewers ? (
                 { ...viewers, props: { ...viewers.props, count: viewerCount, showViewCount } }
-              ) : props.status ? null : template.props.tooltipContent ? (
+              ) : props.status ? null : (
                 <OfflineIcon className="size-4 shrink-0 text-kick-asphaltBlack-700" />
-              ) : (
-                information.props.rightPart
               ),
             children: [
               {

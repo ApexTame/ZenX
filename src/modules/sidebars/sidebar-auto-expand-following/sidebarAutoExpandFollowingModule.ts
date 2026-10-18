@@ -1,6 +1,6 @@
 import { Categorys } from '~/app/settings/settings';
 import { DefineModule } from '~/modules/moduleDefinition';
-import { startAutoExpandFollowing } from '~/modules/sidebars/sidebar-auto-expand-following/autoExpandFollowing';
+import { mountSidebar } from '~/modules/sidebars/mountSidebar';
 
 export const ModuleId = 'auto-expand-following';
 
@@ -9,5 +9,5 @@ export const Module = DefineModule('TOGGLE', {
   label: 'Auto Expand Following',
   description: 'Shows all followed channels when you load Kick.',
   defaultValue: false,
-  effect: (enabled): (() => void) | undefined => (enabled ? startAutoExpandFollowing() : undefined),
+  effect: (enabled): (() => void) | undefined => (enabled ? mountSidebar('expand') : undefined),
 });

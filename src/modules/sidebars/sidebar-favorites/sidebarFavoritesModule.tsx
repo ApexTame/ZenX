@@ -1,7 +1,6 @@
 import { Categorys } from '~/app/settings/settings';
 import { DefineModule } from '~/modules/moduleDefinition';
-import { mountComponent } from '~/modules/mountComponent';
-import { SidebarFavorites } from '~/modules/sidebars/sidebar-favorites/components/SidebarFavorites';
+import { mountSidebar } from '~/modules/sidebars/mountSidebar';
 import { SidebarFavoritesEditor } from '~/modules/sidebars/sidebar-favorites/components/SidebarFavoritesEditor';
 import { hasSidebarFavorites, subscribeSidebarFavorites } from '~/modules/sidebars/sidebar-favorites/sidebarFavorites';
 
@@ -11,8 +10,7 @@ export const Modules = {
     label: 'Sidebar Favorites & Groups',
     description: 'Pin sidebar channels and arrange your favorites.',
     defaultValue: false,
-    effect: (enabled): (() => void) | undefined =>
-      enabled ? mountComponent(null, <SidebarFavorites />).unmount : undefined,
+    effect: (enabled): (() => void) | undefined => (enabled ? mountSidebar('favorites') : undefined),
   }),
   'sidebar-favorites-editor': DefineModule('EDITOR', {
     category: [Categorys.Layout, 'Sidebar'],

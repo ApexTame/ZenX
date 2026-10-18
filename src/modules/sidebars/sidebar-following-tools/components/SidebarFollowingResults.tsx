@@ -20,16 +20,17 @@ export function SidebarFollowingResults({
 }: SidebarFollowingResultsProps): React.JSX.Element | null {
   const favoritesEnabled = useModuleSetting('sidebar-favorites') === true;
   const favorites = useSidebarFavorites();
+
+  if (!query) return null;
+  if (isLoading) return <span className="zenx-sidebar-following-status">Loading followed channels...</span>;
+  if (hasError) return <span className="zenx-sidebar-following-status">Could not load followed channels.</span>;
+
   const pinned = new Set(favorites.channels.map(({ slug }) => slug));
   const matches = channels.filter(
     (channel) =>
       (!favoritesEnabled || !pinned.has(channel.channelSlug.toLowerCase())) &&
       matchesFollowedChannel(channel.username, channel.channelSlug, query),
   );
-
-  if (!query) return null;
-  if (isLoading) return <span className="zenx-sidebar-following-status">Loading followed channels...</span>;
-  if (hasError) return <span className="zenx-sidebar-following-status">Could not load followed channels.</span>;
 
   if (!matches.length) return <span className="zenx-sidebar-following-status">No followed channels found.</span>;
 

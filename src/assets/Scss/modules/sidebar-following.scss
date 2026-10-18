@@ -1,4 +1,4 @@
-#sidebar-wrapper > .no-scrollbar:has(.animate-pulse, .zenx-sidebar-following-controls[aria-busy='true']) {
+#sidebar-wrapper > .no-scrollbar:not([data-zenx-sidebar-ready]) {
   visibility: hidden;
 }
 

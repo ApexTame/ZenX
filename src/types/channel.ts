@@ -25,6 +25,7 @@ export interface FollowedChannel {
   categoryName: string;
   channelSlug: string;
   isLive: boolean;
+  isReserved?: boolean;
   profilePicture: string;
   sessionTitle: string;
   showViewerCount: boolean;

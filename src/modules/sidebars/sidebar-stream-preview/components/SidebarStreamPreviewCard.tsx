@@ -10,8 +10,8 @@ function SidebarStreamPreviewCard({
   previewRef: React.RefObject<HTMLDivElement | null>;
 }): React.JSX.Element {
   const { channel, position, audioEnabled } = preview;
-  const { slug, profilePicture: avatarUrl, username: channelName, title: streamTitle } = channel;
-  const viewerCount = channel.showViewCount
+  const { channelSlug: slug, profilePicture: avatarUrl, username: channelName, sessionTitle: streamTitle } = channel;
+  const viewerCount = channel.showViewerCount
     ? Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(channel.viewerCount)
     : '';
   return (

@@ -1,16 +1,16 @@
-import type { NativeSidebar } from '~/modules/sidebars/nativeSidebar';
+import type { NativeSidebarRows } from '~/modules/sidebars/nativeSidebar';
 import type { SidebarFavorite } from '~/modules/sidebars/sidebar-favorites/sidebarFavorites';
 import type { FollowedChannel } from '~/types/channel';
-import { NativeSidebarChannel } from '~/modules/sidebars/components/NativeSidebarChannel';
+import { NativeSidebarChannelRow } from '~/modules/sidebars/components/NativeSidebarChannelRow';
 
 interface NativeFavoriteChannelsProps {
   favorites: SidebarFavorite[];
   channels: Map<string, FollowedChannel>;
-  sidebar: NativeSidebar;
+  templates: NativeSidebarRows;
   error: boolean;
 }
 
-export function NativeFavoriteChannels({ favorites, channels, sidebar, error }: NativeFavoriteChannelsProps) {
+export function NativeFavoriteChannels({ favorites, channels, templates, error }: NativeFavoriteChannelsProps) {
   return favorites
     .toSorted(
       (first, second) =>
@@ -19,19 +19,23 @@ export function NativeFavoriteChannels({ favorites, channels, sidebar, error }: 
     .map((favorite) => {
       const channel = channels.get(favorite.slug);
       return (
-        <NativeSidebarChannel
+        <NativeSidebarChannelRow
           key={favorite.slug}
-          template={channel && !channel.isLive ? (sidebar.offlineChannel ?? sidebar.channel) : sidebar.channel}
-          slug={favorite.slug}
-          username={channel?.username ?? favorite.username}
-          profilePicture={channel?.profilePicture || favorite.profilePicture}
-          categoryName={channel?.categoryName ?? ''}
-          title={channel?.sessionTitle ?? ''}
-          viewerCount={channel?.isLive ? channel.viewerCount : undefined}
-          showViewCount={channel?.showViewerCount !== false}
+          templates={templates}
+          channel={
+            channel ?? {
+              channelSlug: favorite.slug,
+              username: favorite.username,
+              profilePicture: favorite.profilePicture,
+              categoryName: '',
+              sessionTitle: '',
+              isLive: false,
+              viewerCount: 0,
+              showViewerCount: false,
+            }
+          }
           status={channel ? undefined : error ? 'Status unavailable' : 'Loading status…'}
           sectionName="zenx-favorites"
-          gaEvent={channel && !channel.isLive ? 'click_sidebar_offline_channel' : undefined}
         />
       );
     });

@@ -1,127 +1,71 @@
-import { useEffect, useRef, useState } from 'react';
-import { findReactComponent, getReactHost, watchReactComponents } from '~/composables/UseReactHook';
-import { readModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useModuleSetting } from '~/composables/useModuleSetting';
+import { useSidebarRows } from '~/modules/sidebars/sidebarHosts';
 import {
   getSidebarPreviewPosition,
   normalizeSidebarPreviewDelay,
   SidebarPreviewAudioSettingId,
   SidebarPreviewDelaySettingId,
 } from '~/modules/sidebars/sidebar-stream-preview/sidebarStreamPreview';
-import type { SidebarPreviewPosition } from '~/modules/sidebars/sidebar-stream-preview/sidebarStreamPreview';
-export interface SidebarChannel {
-  slug: string;
-  username: string;
-  profilePicture: string;
-  viewerCount: number;
-  showViewCount: boolean;
-  title: string;
-  sectionName: string;
-}
 
-export interface SidebarPreviewSnapshot {
-  channel: SidebarChannel;
-  audioEnabled: boolean;
-  position: SidebarPreviewPosition;
-}
 export function useSidebarStreamPreview() {
-  const [preview, setPreview] = useState<SidebarPreviewSnapshot | null>(null);
+  const rows = useSidebarRows();
+  const audioEnabled = useModuleSetting(SidebarPreviewAudioSettingId) === true;
+  const delay = normalizeSidebarPreviewDelay(useModuleSetting(SidebarPreviewDelaySettingId));
+  const [activeElement, setActiveElement] = useState<HTMLElement | null>(null);
+  const [visibleElement, setVisibleElement] = useState<HTMLElement | null>(null);
   const previewRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    let active: { row: HTMLElement; channel: SidebarChannel } | null = null;
-    let timer = 0;
-    let closeTimer = 0;
-    let audioEnabled = readModuleSetting(SidebarPreviewAudioSettingId) === true;
-    let delay = normalizeSidebarPreviewDelay(readModuleSetting(SidebarPreviewDelaySettingId));
+  const active = rows.find(({ element, channel }) => element === activeElement && channel.isLive);
+  const findRow = useEffectEvent((target: EventTarget | null) =>
+    target instanceof Node
+      ? rows.find(({ element, channel }) => channel.isLive && element.contains(target))
+      : undefined,
+  );
 
-    const keepOpen = (): void => {
-      window.clearTimeout(closeTimer);
-      closeTimer = 0;
-    };
+  useEffect(() => {
+    const element = active?.element;
+    if (!element) return;
+    const timer = window.setTimeout(() => setVisibleElement(element), delay * 1_000);
+    return (): void => window.clearTimeout(timer);
+  }, [active?.element, delay]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    let closeTimer = 0;
+    let hoveredRow: HTMLElement | null = null;
+    const keepOpen = (): void => window.clearTimeout(closeTimer);
     const hide = (): void => {
       keepOpen();
-      window.clearTimeout(timer);
-      timer = 0;
-      active = null;
-      setPreview(null);
+      hoveredRow = null;
+      setActiveElement(null);
+      setVisibleElement(null);
     };
-    const scheduleHide = (): void => {
+    const overCard = (target: EventTarget | null): boolean =>
+      target instanceof Node && previewRef.current?.contains(target) === true;
+    const enter = (event: PointerEvent | FocusEvent): void => {
+      if (overCard(event.target)) {
+        keepOpen();
+        return;
+      }
+      const row = findRow(event.target);
+      if (!row) return;
+      keepOpen();
+      if (hoveredRow === row.element) return;
+      hoveredRow = row.element;
+      setVisibleElement(null);
+      setActiveElement(row.element);
+    };
+    const leave = (event: PointerEvent | FocusEvent): void => {
+      const row = findRow(event.target);
+      if (!overCard(event.target) && row?.element !== hoveredRow) return;
+      if (overCard(event.relatedTarget) || findRow(event.relatedTarget)?.element === hoveredRow) return;
       if (!previewRef.current) {
         hide();
         return;
       }
       keepOpen();
       closeTimer = window.setTimeout(hide, 150);
-    };
-    const show = (): void => {
-      timer = 0;
-      if (!active?.row.isConnected) return;
-      const { row, channel } = active;
-      setPreview({
-        channel,
-        audioEnabled,
-        position: getSidebarPreviewPosition(row.getBoundingClientRect(), window.innerWidth, window.innerHeight),
-      });
-    };
-    const schedule = (): void => {
-      keepOpen();
-      window.clearTimeout(timer);
-      setPreview(null);
-      timer = window.setTimeout(show, delay * 1_000);
-    };
-    const stopRows = watchReactComponents<SidebarChannel, SidebarChannel>({
-      identify: (fiber) => {
-        const channel = fiber.memoizedProps;
-        if (
-          typeof fiber.type !== 'function' ||
-          !channel?.slug ||
-          typeof channel.viewerCount !== 'number' ||
-          typeof channel.title !== 'string' ||
-          !channel.sectionName
-        )
-          return null;
-        return { key: channel.slug, data: channel };
-      },
-      hook: (fiber, channel) => {
-        const row = getReactHost(fiber);
-        if (!row) return (): void => undefined;
-        const enter = (): void => {
-          keepOpen();
-          if (active?.row === row) return;
-          const current = findReactComponent<SidebarChannel>(
-            (candidate) => candidate === fiber || candidate.alternate === fiber,
-          );
-          active = { row, channel: current?.memoizedProps ?? channel };
-          schedule();
-        };
-        const leave = (event: PointerEvent | FocusEvent): void => {
-          if (event.relatedTarget instanceof Node && row.contains(event.relatedTarget)) return;
-          if (active?.row === row) scheduleHide();
-        };
-        row.addEventListener('pointerenter', enter);
-        row.addEventListener('pointerleave', leave);
-        row.addEventListener('focusin', enter);
-        row.addEventListener('focusout', leave);
-        return (): void => {
-          row.removeEventListener('pointerenter', enter);
-          row.removeEventListener('pointerleave', leave);
-          row.removeEventListener('focusin', enter);
-          row.removeEventListener('focusout', leave);
-          if (active?.row === row) hide();
-        };
-      },
-    });
-    const pointerOver = (event: PointerEvent): void => {
-      if (event.target instanceof Node && previewRef.current?.contains(event.target)) keepOpen();
-    };
-    const pointerOut = (event: PointerEvent): void => {
-      const card = previewRef.current;
-      if (!(event.target instanceof Node) || !card?.contains(event.target)) return;
-      if (
-        event.relatedTarget instanceof Node &&
-        (card.contains(event.relatedTarget) || active?.row.contains(event.relatedTarget))
-      )
-        return;
-      scheduleHide();
     };
     const keydown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') hide();
@@ -130,34 +74,37 @@ export function useSidebarStreamPreview() {
       if (
         event.target === document ||
         event.target === window ||
-        (active && event.target instanceof Node && event.target.contains(active.row))
+        (hoveredRow && event.target instanceof Node && event.target.contains(hoveredRow))
       )
         hide();
     };
-    document.addEventListener('keydown', keydown);
-    document.addEventListener('pointerover', pointerOver);
-    document.addEventListener('pointerout', pointerOut);
-    window.addEventListener('resize', hide);
-    window.addEventListener('scroll', scroll, true);
-    const stopAudio = subscribeModuleSetting(SidebarPreviewAudioSettingId, (value) => {
-      audioEnabled = value === true;
-      if (active && !timer) show();
-    });
-    const stopDelay = subscribeModuleSetting(SidebarPreviewDelaySettingId, (value) => {
-      delay = normalizeSidebarPreviewDelay(value);
-      if (timer) schedule();
-    });
+
+    document.addEventListener('pointerover', enter, { signal });
+    document.addEventListener('pointerout', leave, { signal });
+    document.addEventListener('focusin', enter, { signal });
+    document.addEventListener('focusout', leave, { signal });
+    document.addEventListener('keydown', keydown, { signal });
+    window.addEventListener('resize', hide, { signal });
+    window.addEventListener('scroll', scroll, { signal, capture: true });
     return (): void => {
-      stopRows();
-      stopAudio();
-      stopDelay();
-      hide();
-      document.removeEventListener('keydown', keydown);
-      document.removeEventListener('pointerover', pointerOver);
-      document.removeEventListener('pointerout', pointerOut);
-      window.removeEventListener('resize', hide);
-      window.removeEventListener('scroll', scroll, true);
+      controller.abort();
+      keepOpen();
     };
   }, []);
+
+  const preview =
+    active && active.element === visibleElement
+      ? {
+          channel: active.channel,
+          audioEnabled,
+          position: getSidebarPreviewPosition(
+            active.element.getBoundingClientRect(),
+            window.innerWidth,
+            window.innerHeight,
+          ),
+        }
+      : null;
   return { preview, previewRef };
 }
+
+export type SidebarPreviewSnapshot = NonNullable<ReturnType<typeof useSidebarStreamPreview>['preview']>;

@@ -120,6 +120,7 @@ export function readFollowedChannel(value: unknown): FollowedChannel | null {
     categoryName: readText(channel.category_name),
     channelSlug,
     isLive: channel.is_live === true,
+    isReserved: channel.is_reserved === true,
     profilePicture: readText(channel.profile_picture),
     sessionTitle: readText(channel.session_title),
     showViewerCount: channel.show_view_count !== false,
