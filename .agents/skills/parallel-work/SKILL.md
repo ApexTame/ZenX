@@ -13,6 +13,8 @@ Check `git rev-parse --show-toplevel`, `git branch --show-current`, `git status 
 
 If the thread does not already have its own feature checkout, use `git worktree add -b` to create a unique branch and separate directory outside the project root. Choose an explicit base commit from the latest intended branch, including relevant local commits; fetch when remote updates are needed. Run every command with that worktree's absolute working directory. Keep an existing task's branch unless the user requests a change.
 
+Install dependencies independently in each checkout with `npm ci --include=optional`. Never share `node_modules` between checkouts through junctions or symlinks; removing a worktree must not affect another checkout's dependencies.
+
 Do not switch, reset, stash, clean, rebase, or remove another task's checkout to prepare yours. Keep unfinished worktrees and branches available for review.
 
 ## Delegate focused work
