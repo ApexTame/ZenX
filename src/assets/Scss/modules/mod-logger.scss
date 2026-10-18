@@ -1,4 +1,5 @@
 .zenx-mod-logger {
+  position: relative;
   width: 100%;
   min-width: 0;
   flex: none;
@@ -95,9 +96,14 @@
   font-variant-numeric: tabular-nums;
 }
 .zenx-mod-log-drawer {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  z-index: 5;
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 180ms ease;
+  transition: grid-template-rows 280ms ease;
   &.open {
     grid-template-rows: 1fr;
   }
