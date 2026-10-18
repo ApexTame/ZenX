@@ -73,10 +73,14 @@ export function runPlayerWorkerBridge(
   self.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const { settings, revision } = state;
     const active = cancellation.signal;
-    if (!settings.blockLiveAds && !settings.blockVodAds && !settings.autoMaxQuality) return nativeFetch(input, init);
     const url = new URL(input instanceof Request ? input.url : String(input), entry);
     const response = await nativeFetch(input instanceof Request ? input : url.href, init);
-    if (!response.ok || !/\.m3u8$/iu.test(url.pathname)) return response;
+    if (
+      (!settings.blockLiveAds && !settings.blockVodAds && !settings.autoMaxQuality) ||
+      !response.ok ||
+      !/\.m3u8$/iu.test(url.pathname)
+    )
+      return response;
     try {
       const body = await response.clone().text();
       const source = response.url || url.href;
