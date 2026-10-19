@@ -57,7 +57,7 @@ function watchSidebar(): () => void {
       if (typeof fiber.type !== 'function' || fiber.memoizedProps?.enabled !== true) return null;
       const section = findReactComponent((child) => child.type === 'section', fiber);
       const following = section && findNativeFollowing(section);
-      if (following?.owner !== fiber) return null;
+      if (!following || (following.owner !== fiber && following.owner.alternate !== fiber)) return null;
       const observer = findNativeFollowingQuery(fiber);
       const store = findNativeSidebarStore(fiber);
       const host = getReactHost(section!);

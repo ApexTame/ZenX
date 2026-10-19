@@ -1,23 +1,10 @@
 import { useCallback, useState } from 'react';
-import { useModuleSetting } from '~/composables/useModuleSetting';
-import { formatLastLive, SidebarLastLiveFormatSettingId } from '~/modules/sidebars/sidebar-last-live/lastLiveTime';
-import { useLastLiveClock, useLastLiveTime } from '~/modules/sidebars/sidebar-last-live/useLastLiveTime';
-
-function LastLiveDetail({ channelSlug }: { channelSlug: string }): React.JSX.Element | null {
-  const timestamp = useLastLiveTime(channelSlug);
-  const format = useModuleSetting(SidebarLastLiveFormatSettingId) === 'date' ? 'date' : 'relative';
-  const now = useLastLiveClock(timestamp !== null && format === 'relative');
-  if (timestamp === null) return null;
-
-  return (
-    <span title={`Latest available stream ended ${new Date(timestamp).toLocaleString()}`}>
-      Last live {formatLastLive(timestamp, format, now)}
-    </span>
-  );
-}
+import { LastLiveLabel } from '~/modules/sidebars/sidebar-last-live/components/SidebarLastLive';
+import { useLastLiveTime } from '~/modules/sidebars/sidebar-last-live/useLastLiveTime';
 
 export function FavoriteLastLive({ channelSlug }: { channelSlug: string }): React.JSX.Element {
   const [visible, setVisible] = useState(false);
+  const timestamp = useLastLiveTime(visible ? channelSlug : undefined);
   const ref = useCallback((element: HTMLSpanElement | null) => {
     if (!element) return;
     const observer = new IntersectionObserver((entries) => {
@@ -31,7 +18,7 @@ export function FavoriteLastLive({ channelSlug }: { channelSlug: string }): Reac
 
   return (
     <span className="zenx-favorite-channel-description" ref={ref}>
-      {visible ? <LastLiveDetail channelSlug={channelSlug} /> : null}
+      <LastLiveLabel timestamp={timestamp} />
     </span>
   );
 }

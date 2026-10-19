@@ -1,4 +1,4 @@
-# October 15, 2026
+# October 19, 2026
 
 - Added: Auto Messages for timers, commands, and events.
 - Added: Automatically claim earned Drops and view your reward progress.
@@ -12,6 +12,7 @@
 - Fixed: Auto Max Quality not applying when the page loads slowly.
 - Fixed: Auto Claim Daily Rewards in theatre mode.
 - Improved: AdBlocker.
+- Improved: Show Last Live.
 - Improved: Audio Compressor with per-player controls and adjustable gain.
 - Improved: Daily reward popups close automatically after claiming.
 - Improved: Performance for emote loading, Chat Search, and chat rendering.
