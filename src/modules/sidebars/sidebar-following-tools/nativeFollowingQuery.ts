@@ -1,6 +1,6 @@
 import { asRecord } from '~/common/objects';
 import type { ReactFiber } from '~/composables/UseReactHook';
-import { readFollowedChannelsPage } from '~/lib/Kick/getChannel';
+import { getFollowedChannels, readFollowedChannelsPage } from '~/lib/Kick/getChannel';
 import type { FollowedChannel } from '~/types/channel';
 
 interface NativeFollowingResult {
@@ -23,6 +23,7 @@ export interface NativeFollowingQuery {
 
 export interface NativeFollowingSnapshot {
   channels: FollowedChannel[];
+  detailed: ReadonlySet<string>;
   complete: boolean;
   error: boolean;
 }
@@ -66,23 +67,56 @@ export function watchNativeFollowingQuery(
 ): { load: () => void; stop: () => void } {
   const state = { stopped: false, requested: false, fetching: false, retry: false, error: false };
   const visited = new Set<string>();
+  const controller = new AbortController();
+  let result = observer.getCurrentResult();
+  let parsed = readFollowingResult(result);
+  let overview: FollowedChannel[] | null = null;
+  let loadingOverview = false;
+  let channels = parsed.channels;
+  let detailed = new Set(channels.map((channel) => channel.channelSlug));
+  let snapshot: NativeFollowingSnapshot | null = null;
+
+  const merge = (): void => {
+    detailed = new Set(parsed.channels.map((channel) => channel.channelSlug));
+    if (parsed.valid && result.isSuccess && !result.hasNextPage) overview = null;
+    if (!overview) {
+      channels = parsed.channels;
+      return;
+    }
+    const combined = new Map(overview.map((channel) => [channel.channelSlug, channel]));
+    parsed.channels.forEach((channel) => combined.set(channel.channelSlug, channel));
+    channels = [...combined.values()];
+  };
+
+  const read = (): NativeFollowingResult => {
+    const next = observer.getCurrentResult();
+    const changed = next.data !== result.data;
+    const statusChanged = next.isSuccess !== result.isSuccess || next.hasNextPage !== result.hasNextPage;
+    if (changed) parsed = readFollowingResult(next);
+    result = next;
+    if (changed || statusChanged) merge();
+    return result;
+  };
 
   const publish = (): void => {
     if (state.stopped) return;
-    const result = observer.getCurrentResult();
-    const parsed = readFollowingResult(result);
-    onChange({
-      channels: parsed.channels,
-      complete: parsed.valid && result.isSuccess === true && result.hasNextPage !== true,
+    const result = read();
+    const next = {
+      channels,
+      detailed,
+      complete: overview !== null || (parsed.valid && result.isSuccess === true && result.hasNextPage !== true),
       error: state.error || result.isError === true || result.isFetchNextPageError === true,
-    });
+    };
+    if (snapshot?.channels === next.channels && snapshot.complete === next.complete && snapshot.error === next.error)
+      return;
+    snapshot = next;
+    onChange(next);
   };
 
   const advance = async (): Promise<void> => {
     if (state.stopped || !state.requested || state.fetching) return;
-    const result = observer.getCurrentResult();
+    const result = read();
     if (result.isFetching || result.isFetchingNextPage) return;
-    const parsed = readFollowingResult(result);
     const failed = result.isError === true || result.isFetchNextPageError === true;
     if (failed && !state.retry) {
       state.requested = false;
@@ -140,11 +174,27 @@ export function watchNativeFollowingQuery(
       state.retry = true;
       state.error = false;
       visited.clear();
+      if (!overview && !loadingOverview && !snapshot?.complete) {
+        loadingOverview = true;
+        // The larger native pages omit tooltip details. Keep filling those through Kick's sidebar query.
+        void getFollowedChannels(controller.signal, { overview: true })
+          .then((loaded) => {
+            if (state.stopped) return;
+            overview = loaded;
+            merge();
+            publish();
+          })
+          .catch(() => undefined)
+          .finally(() => {
+            loadingOverview = false;
+          });
+      }
       void advance();
     },
     stop: (): void => {
       state.stopped = true;
       state.requested = false;
+      controller.abort();
       unsubscribe();
     },
   };

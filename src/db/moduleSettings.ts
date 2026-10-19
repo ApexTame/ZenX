@@ -3,6 +3,7 @@ import { log } from '~/lib/logger';
 import { FavoriteEmotesSettingId, isSettingValue, parseFavoriteEmotes, parseSettingValues } from '~/common/settings';
 import type { SettingValue } from '~/common/settings';
 import { database } from '~/db/idb';
+import { receiveSettingsMessages, sendSettingsMessage } from '~/background/messages';
 import { runSettingPreview } from '~/store/settingPreview';
 
 export type StoredSettingValue = SettingValue;
@@ -34,9 +35,7 @@ function applySetting(id: string, value: StoredSettingValue): void {
   settingListeners.get(id)?.forEach((listener) => listener(value));
 }
 
-async function synchronizeSetting(event: MessageEvent<unknown>): Promise<void> {
-  const message = asRecord(event.data);
-  if (event.source !== window || event.origin !== window.location.origin) return;
+async function synchronizeSetting(message: Record<string, unknown>): Promise<void> {
   if (message?.type === 'settings-replaced' || message?.type === 'settings-loaded') {
     const pending = typeof message.requestId === 'string' ? imports.get(message.requestId) : undefined;
     const settings = parseSettingValues(message.settings);
@@ -48,15 +47,18 @@ async function synchronizeSetting(event: MessageEvent<unknown>): Promise<void> {
     }
     try {
       if (message.type === 'settings-replaced' || message.replace === true) {
-        await replaceSettings(settings);
+        await replaceSettings(settings, message.type === 'settings-loaded');
       } else {
         await loadModuleSettings();
-        try {
-          await database.moduleSettings.bulkPut(Object.entries(settings).map(([id, value]) => ({ id, value })));
-        } catch {
-          // The synchronized preferences remain available in memory.
+        const changed = Object.entries(settings).filter(([id, value]) => settingValues.get(id) !== value);
+        if (changed.length) {
+          try {
+            await database.moduleSettings.bulkPut(changed.map(([id, value]) => ({ id, value })));
+          } catch {
+            // The synchronized preferences remain available in memory.
+          }
+          for (const [id, value] of changed) applySetting(id, value);
         }
-        for (const [id, value] of Object.entries(settings)) applySetting(id, value);
       }
       pending?.resolve();
     } catch (error: unknown) {
@@ -85,11 +87,18 @@ async function synchronizeSetting(event: MessageEvent<unknown>): Promise<void> {
   }
 }
 
-async function replaceSettings(settings: Record<string, StoredSettingValue>): Promise<void> {
+async function replaceSettings(settings: Record<string, StoredSettingValue>, skipUnchanged = false): Promise<void> {
   await loadModuleSettings();
+  const entries = Object.entries(settings);
+  if (
+    skipUnchanged &&
+    entries.length === settingValues.size &&
+    entries.every(([id, value]) => settingValues.get(id) === value)
+  )
+    return;
   await database.transaction('rw', database.moduleSettings, async () => {
     await database.moduleSettings.clear();
-    await database.moduleSettings.bulkPut(Object.entries(settings).map(([id, value]) => ({ id, value })));
+    await database.moduleSettings.bulkPut(entries.map(([id, value]) => ({ id, value })));
   });
   const previous = new Map(settingValues);
   settingValues.clear();
@@ -101,18 +110,7 @@ async function replaceSettings(settings: Record<string, StoredSettingValue>): Pr
 }
 
 if (typeof window !== 'undefined') {
-  window.addEventListener('message', (event: MessageEvent<unknown>): void => {
-    if (event.source !== window || event.origin !== window.location.origin) return;
-    const message = asRecord(event.data);
-    if (message?.type === 'settings-read-request') {
-      void synchronization.then(loadModuleSettings).then(() => {
-        window.postMessage(
-          { type: 'settings-read', settings: Object.fromEntries(settingValues) },
-          window.location.origin,
-        );
-      });
-      return;
-    }
+  receiveSettingsMessages((message): void => {
     if (message?.type === 'settings-hydrated') {
       void synchronization.then(loadModuleSettings).then((): void => {
         resolveHydration?.();
@@ -127,17 +125,20 @@ if (typeof window !== 'undefined') {
     )
       return;
     synchronization = synchronization
-      .then(() => synchronizeSetting(event))
+      .then(() => synchronizeSetting(message))
       .catch((error: unknown) => {
         log.warn('Could not synchronize settings.', error);
       });
+  });
+  void loadModuleSettings().then(() => {
+    sendSettingsMessage({ type: 'settings-read', settings: Object.fromEntries(settingValues) });
   });
 }
 
 function broadcastSetting(id: string, value: StoredSettingValue): void {
   if (typeof window === 'undefined') return;
   const message = { type: 'settings-update', id, value };
-  window.postMessage(message, window.location.origin);
+  sendSettingsMessage(message);
 }
 
 async function readSettings(): Promise<void> {
@@ -243,10 +244,7 @@ export async function importSettingsBackup(backup: SettingsBackup): Promise<void
         () => reject(new Error('Settings import timed out. Reload ZenX and try again.')),
         15_000,
       );
-      window.postMessage(
-        { type: 'settings-replace', requestId, settings: backup.moduleSettings },
-        window.location.origin,
-      );
+      sendSettingsMessage({ type: 'settings-replace', requestId, settings: backup.moduleSettings });
     });
   } finally {
     window.clearTimeout(timeout);

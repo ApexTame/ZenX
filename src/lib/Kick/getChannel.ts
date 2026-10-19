@@ -144,7 +144,7 @@ export function readFollowedChannelsPage(value: unknown): FollowedChannelsPage |
 
 export async function getFollowedChannels(
   signal: AbortSignal,
-  request?: FollowedChannelsRequest,
+  { request, overview = false }: { request?: FollowedChannelsRequest; overview?: boolean } = {},
 ): Promise<FollowedChannel[]> {
   const channels = new Map<string, FollowedChannel>();
   const visitedCursors = new Set<string>();
@@ -152,7 +152,7 @@ export async function getFollowedChannels(
 
   try {
     while (true) {
-      const url = new URL('https://kick.com/api/v2/channels/followed');
+      const url = new URL(`https://kick.com/api/v2/channels/${overview ? 'followed-page' : 'followed'}`);
       if (cursor !== null) url.searchParams.set('cursor', String(cursor));
 
       const response = request
@@ -171,7 +171,7 @@ export async function getFollowedChannels(
       if (page.nextCursor === null) break;
 
       const cursorKey = String(page.nextCursor);
-      if (visitedCursors.has(cursorKey)) break;
+      if (visitedCursors.has(cursorKey)) throw new Error('Followed channels pagination did not advance.');
       visitedCursors.add(cursorKey);
       cursor = page.nextCursor;
     }

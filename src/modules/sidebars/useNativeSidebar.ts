@@ -7,17 +7,16 @@ import {
   watchNativeFollowingQuery,
 } from '~/modules/sidebars/sidebar-following-tools/nativeFollowingQuery';
 import { findNativeSidebarStore } from '~/modules/sidebars/sidebar-following-tools/nativeSidebarStore';
-import type { NativeFollowingQuery } from '~/modules/sidebars/sidebar-following-tools/nativeFollowingQuery';
+import type {
+  NativeFollowingQuery,
+  NativeFollowingSnapshot,
+} from '~/modules/sidebars/sidebar-following-tools/nativeFollowingQuery';
 import type { NativeSidebarStore } from '~/modules/sidebars/sidebar-following-tools/nativeSidebarStore';
-import type { FollowedChannel } from '~/types/channel';
 
-interface SidebarSnapshot {
+interface SidebarSnapshot extends NativeFollowingSnapshot {
   following: NativeFollowing | null;
   followingHost: HTMLElement | null;
   template: NativeSidebar | null;
-  channels: FollowedChannel[];
-  complete: boolean;
-  error: boolean;
   expanded: boolean;
   load: () => void;
 }
@@ -28,6 +27,7 @@ const empty: SidebarSnapshot = {
   followingHost: null,
   template: null,
   channels: [],
+  detailed: new Set(),
   complete: false,
   error: false,
   expanded: false,

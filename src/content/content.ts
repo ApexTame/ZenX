@@ -1,6 +1,8 @@
-import { hydratePage } from '~/background/messages';
+import { initializeSettingsMessages } from '~/background/messages';
 import { loadDevelopment } from '~/content/development';
 import { log } from '~/lib/logger';
+
+initializeSettingsMessages();
 
 function inject(source = chrome.runtime.getURL('modules/main.js')): void {
   if (document.getElementById('zenx-page-script')) return;
@@ -8,14 +10,7 @@ function inject(source = chrome.runtime.getURL('modules/main.js')): void {
   script.id = 'zenx-page-script';
   script.src = source;
   script.type = 'module';
-  script.addEventListener(
-    'load',
-    (): void => {
-      script.remove();
-      hydratePage();
-    },
-    { once: true },
-  );
+  script.addEventListener('load', () => script.remove(), { once: true });
   script.addEventListener('error', () => script.remove(), { once: true });
   document.documentElement.append(script);
 }

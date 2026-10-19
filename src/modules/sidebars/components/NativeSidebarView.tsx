@@ -156,6 +156,7 @@ export class NativeSidebarView extends Component<
         const channel = view.favorites?.channels.get(slug);
         return (
           (channel || view.favorites?.error) &&
+          (view.error || !view.channels.some((followed) => followed.channelSlug === slug) || view.detailed.has(slug)) &&
           (view.error || hasNativeSidebarRow(this.templates, channel?.isLive === true))
         );
       });
@@ -163,7 +164,12 @@ export class NativeSidebarView extends Component<
       favoritesReady &&
       (view.error ||
         (view.complete &&
-          sorted.slice(0, limit).every((channel) => hasNativeSidebarRow(this.templates, channel.isLive))));
+          sorted
+            .slice(0, limit)
+            .every(
+              (channel) =>
+                view.detailed.has(channel.channelSlug) && hasNativeSidebarRow(this.templates, channel.isLive),
+            )));
     const visible = sorted
       .slice(0, limit)
       .map((channel) => (
