@@ -21,7 +21,6 @@ interface ExtensionManifest {
     default_title: string;
     default_icon: Record<string, string>;
   };
-  permissions: string[];
   host_permissions: string[];
   background: ManifestBackground;
   content_scripts: Array<{
@@ -66,7 +65,6 @@ export function createManifest(target: BrowserTarget, development = false): Exte
       default_title: 'ZenX',
       default_icon: icons,
     },
-    permissions: ['storage'],
     host_permissions: development ? [...kickMatches, 'http://127.0.0.1/*'] : kickMatches,
     background:
       target === 'firefox'
