@@ -13,6 +13,10 @@
   overflow-wrap: anywhere;
   pointer-events: none;
   animation: zenx-ad-notice-arrive 180ms ease-out;
+
+  &[inert] {
+    animation: zenx-ad-notice-depart 180ms ease-in forwards;
+  }
 }
 
 @keyframes zenx-ad-notice-arrive {
@@ -27,8 +31,16 @@
   }
 }
 
+@keyframes zenx-ad-notice-depart {
+  to {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .zenx-ad-blocker-notice {
+  .zenx-ad-blocker-notice,
+  .zenx-ad-blocker-notice[inert] {
     animation: none;
   }
 }

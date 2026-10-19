@@ -26,7 +26,15 @@ function noticeText(event: AdBlockEvent): string {
   return 'phase' in event && event.phase === 'preroll' ? 'Blocking pre-roll ads…' : 'Blocking ads…';
 }
 
-function AdBlockerNotice({ player, event }: { player: NoticePlayer; event: AdBlockEvent }): React.JSX.Element | null {
+function AdBlockerNotice({
+  player,
+  event,
+  closing = false,
+}: {
+  player: NoticePlayer;
+  event: AdBlockEvent;
+  closing?: boolean;
+}): React.JSX.Element | null {
   const [target, setTarget] = useState(() => noticeTarget(player));
   useEffect(() => {
     const pageDocument = player.video.ownerDocument;
@@ -36,7 +44,7 @@ function AdBlockerNotice({ player, event }: { player: NoticePlayer; event: AdBlo
   }, [player]);
   return target
     ? createPortal(
-        <div className="zenx-ad-blocker-notice" role="status">
+        <div className="zenx-ad-blocker-notice" role="status" inert={closing}>
           {noticeText(event)}
         </div>,
         target,
@@ -71,16 +79,22 @@ export function mountAdBlockerNotice(): () => void {
       let previous: AdBlockEvent | null = null;
       let mounted: MountedComponent | null = null;
       let dismissal = 0;
-      const dismiss = (): void => {
+      const unmount = (): void => {
         mounted?.unmount();
         mounted = null;
+      };
+      const dismiss = (event: AdBlockEvent): void => {
+        mounted?.render(<AdBlockerNotice player={player} event={event} closing />);
+        const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180;
+        dismissal = window.setTimeout(unmount, delay);
       };
       const show = (): void => {
         const event = adBlockerStats.getSnapshot().last;
         if (event === previous) return;
         previous = event;
         if (!event) {
-          dismiss();
+          window.clearTimeout(dismissal);
+          unmount();
           return;
         }
         if ((event.kind !== 'live' && event.kind !== 'vod') || Date.now() - event.occurredAt >= 5_000) return;
@@ -98,14 +112,14 @@ export function mountAdBlockerNotice(): () => void {
         if (mounted) mounted.render(<AdBlockerNotice player={player} event={event} />);
         else mounted = mountComponent(null, <AdBlockerNotice player={player} event={event} />);
         window.clearTimeout(dismissal);
-        dismissal = window.setTimeout(dismiss, Math.max(0, 5_000 - (Date.now() - event.occurredAt)));
+        dismissal = window.setTimeout(() => dismiss(event), Math.max(0, 5_000 - (Date.now() - event.occurredAt)));
       };
       const unsubscribe = adBlockerStats.subscribe(show);
       show();
       return (): void => {
         unsubscribe();
         window.clearTimeout(dismissal);
-        dismiss();
+        unmount();
       };
     },
   });
