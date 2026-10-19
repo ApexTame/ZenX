@@ -147,12 +147,30 @@ export function watchReactHost(
 function createWatcher(pageDocument: Document) {
   const subscribers = new Set<(fibers: ReactFiber[]) => void>();
   let frame = 0;
+  let scheduled: (() => void) | null = null;
   let commitTimer = 0;
   let scanning = false;
   let pending = false;
 
-  const synchronize = (fibers: ReactFiber[], remaining: ((fibers: ReactFiber[]) => void)[]): void => {
+  const defer = (callback: () => void): void => {
+    const run = (): void => {
+      if (scheduled !== run) return;
+      scheduled = null;
+      frame = 0;
+      callback();
+    };
+    scheduled = run;
+    if (pageDocument.hidden) queueMicrotask(run);
+    else frame = requestAnimationFrame(run);
+  };
+  const onVisibilityChange = (): void => {
+    if (!pageDocument.hidden || !frame || !scheduled) return;
+    cancelAnimationFrame(frame);
     frame = 0;
+    queueMicrotask(scheduled);
+  };
+
+  const synchronize = (fibers: ReactFiber[], remaining: ((fibers: ReactFiber[]) => void)[]): void => {
     const deadline = performance.now() + watcherFrameBudgetMs;
     try {
       // Reconcile complete integrations, yielding between them so native UI can paint.
@@ -163,7 +181,7 @@ function createWatcher(pageDocument: Document) {
       }
     } finally {
       if (remaining.length && subscribers.size) {
-        frame = requestAnimationFrame(() => synchronize(fibers, remaining));
+        defer(() => synchronize(fibers, remaining));
       } else {
         scanning = false;
         if (pending) {
@@ -175,7 +193,6 @@ function createWatcher(pageDocument: Document) {
   };
 
   const scan = (): void => {
-    frame = 0;
     if (commitTimer) window.clearTimeout(commitTimer);
     commitTimer = 0;
     const root = getReactRoot(pageDocument);
@@ -190,11 +207,11 @@ function createWatcher(pageDocument: Document) {
       pending = true;
       return;
     }
-    if (!frame) frame = requestAnimationFrame(scan);
+    if (!scheduled) defer(scan);
   };
   // DOM changes reveal new hosts immediately; commit-only updates can be checked less often.
   const scheduleCommit = (): void => {
-    if ((!scanning && frame) || commitTimer) return;
+    if ((!scanning && scheduled) || commitTimer) return;
     commitTimer = window.setTimeout(() => {
       commitTimer = 0;
       schedule();
@@ -219,7 +236,10 @@ function createWatcher(pageDocument: Document) {
       if (root?.containerInfo?.tagName === 'ZENX-ROOT') continue;
       changed = true;
       if (
-        (record.type === 'attributes' && (record.attributeName === 'id' || record.attributeName === 'data-testid')) ||
+        (record.type === 'attributes' &&
+          (record.attributeName === 'id' ||
+            record.attributeName === 'data-testid' ||
+            record.attributeName === 'data-state')) ||
         (record.type === 'childList' &&
           !controlContent &&
           [...record.addedNodes, ...record.removedNodes].some((node) => node instanceof Element))
@@ -236,8 +256,9 @@ function createWatcher(pageDocument: Document) {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ['data-testid', 'id', 'href', 'src'],
+    attributeFilter: ['data-testid', 'data-state', 'id', 'href', 'src'],
   });
+  pageDocument.addEventListener('visibilitychange', onVisibilityChange);
   type Commit = (renderer: number, root: { current?: ReactFiber }, ...args: unknown[]) => unknown;
   const devtools = Reflect.get(pageDocument.defaultView ?? window, '__REACT_DEVTOOLS_GLOBAL_HOOK__') as
     { onCommitFiberRoot?: Commit } | undefined;
@@ -257,10 +278,12 @@ function createWatcher(pageDocument: Document) {
         subscribers.delete(sync);
         if (subscribers.size) return;
         observer.disconnect();
+        pageDocument.removeEventListener('visibilitychange', onVisibilityChange);
         if (devtools?.onCommitFiberRoot === onCommit) devtools.onCommitFiberRoot = originalCommit;
         if (frame) cancelAnimationFrame(frame);
         if (commitTimer) window.clearTimeout(commitTimer);
         frame = 0;
+        scheduled = null;
         commitTimer = 0;
         scanning = false;
         pending = false;
