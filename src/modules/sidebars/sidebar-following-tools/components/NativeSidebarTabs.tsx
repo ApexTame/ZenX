@@ -27,10 +27,12 @@ function NativeSidebarTab({
     event.preventDefault();
     const next =
       event.key === 'Home' ? 'online' : event.key === 'End' ? 'offline' : tab === 'online' ? 'offline' : 'online';
-    onSelect(next);
+    if (next === tab) return;
     const sibling =
       next === 'online' ? event.currentTarget.previousElementSibling : event.currentTarget.nextElementSibling;
-    if (sibling instanceof HTMLButtonElement) sibling.focus();
+    if (!(sibling instanceof HTMLButtonElement) || sibling.disabled) return;
+    onSelect(next);
+    sibling.focus();
   };
 
   return (
@@ -38,6 +40,7 @@ function NativeSidebarTab({
       type="button"
       role="tab"
       aria-selected={selected === tab}
+      disabled={tab === 'online' && count === 0}
       tabIndex={selected === tab ? 0 : -1}
       onClick={() => onSelect(tab)}
       onKeyDown={keydown}

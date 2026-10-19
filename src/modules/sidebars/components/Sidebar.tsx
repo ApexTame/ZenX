@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { useModuleSetting } from '~/composables/useModuleSetting';
 import { useNativeSidebar } from '~/modules/sidebars/useNativeSidebar';
 import { useNativeSidebarRenderer } from '~/modules/sidebars/useNativeSidebarRenderer';
-import { useSidebarPreferences } from '~/modules/sidebars/sidebarState';
+import { setSidebarTab, useSidebarPreferences } from '~/modules/sidebars/sidebarState';
 import { useSidebarFavorites } from '~/modules/sidebars/sidebar-favorites/useSidebarFavorites';
 import { useSidebarFavoriteChannels } from '~/modules/sidebars/sidebar-favorites/useSidebarFavoriteChannels';
 import { SidebarFavorites } from '~/modules/sidebars/sidebar-favorites/components/SidebarFavorites';
@@ -19,6 +19,12 @@ export function Sidebar(): React.JSX.Element | null {
   const sort = useModuleSetting('sidebar-viewer-sort') === true;
   const autoExpand = useModuleSetting('auto-expand-following') === true;
   const pinned = useModuleSetting('sidebar-favorites') === true;
+  const onlineUnavailable =
+    tabs &&
+    native.complete &&
+    !native.channels.some(
+      (channel) => channel.isLive && (!pinned || !favorites.channels.some(({ slug }) => slug === channel.channelSlug)),
+    );
   const { channels: favoriteChannels, error: favoriteError } = useSidebarFavoriteChannels(
     pinned ? favorites.channels : noFavorites,
     native.channels,
@@ -31,17 +37,33 @@ export function Sidebar(): React.JSX.Element | null {
     if (loadAll) load();
   }, [loadAll, load]);
 
+  useEffect(() => {
+    if (onlineUnavailable) setSidebarTab('offline');
+  }, [onlineUnavailable]);
+
   const view = useMemo(
     (): SidebarView => ({
       ...native,
       ...preferences,
+      tab: onlineUnavailable ? 'offline' : preferences.tab,
       tabs,
       sort,
       autoExpand,
       retry: native.load,
       favorites: pinned ? { settings: favorites, channels: favoriteChannels, error: favoriteError } : null,
     }),
-    [native, preferences, tabs, sort, autoExpand, pinned, favorites, favoriteChannels, favoriteError],
+    [
+      native,
+      preferences,
+      onlineUnavailable,
+      tabs,
+      sort,
+      autoExpand,
+      pinned,
+      favorites,
+      favoriteChannels,
+      favoriteError,
+    ],
   );
   useNativeSidebarRenderer(native.following, view);
   return pinned ? <SidebarFavorites /> : null;

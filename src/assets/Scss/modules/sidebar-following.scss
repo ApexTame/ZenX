@@ -47,7 +47,7 @@
     line-height: 16px;
 
     &:focus-visible {
-      outline-color: var(--zenx-kick-accent-color);
+      outline: none;
     }
 
     &[aria-selected='true'] {
@@ -62,6 +62,12 @@
         background: var(--zenx-kick-accent-color);
         content: '';
       }
+    }
+
+    &:disabled {
+      color: var(--zenx-text-muted);
+      background: transparent;
+      cursor: default;
     }
   }
 }
