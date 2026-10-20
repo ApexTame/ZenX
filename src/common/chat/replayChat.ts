@@ -117,7 +117,10 @@ export class ReplayChat {
     } catch (error) {
       this.reportError(error, controller.signal);
     } finally {
-      if (this.request === request) this.request = null;
+      if (this.request === request) {
+        this.request = null;
+        this.synchronize();
+      }
     }
   }
 
@@ -138,9 +141,22 @@ export class ReplayChat {
     return window.start <= this.playhead && window.end >= this.playhead;
   }
 
+  private hasHistory(window: ReplayWindow, count = minimumHistoryMessages): boolean {
+    if (window.start <= Math.max(this.options.source.startedAt, this.playhead - historyWindowMs)) return true;
+    return (
+      window.messages.filter((message) => messageTime(message) <= this.playhead).length >= Math.min(count, this.limit)
+    );
+  }
+
   private publish(): void {
     const window = this.current;
-    if (!window || this.playhead < window.start || this.playhead > window.end + historyWindowMs) return;
+    if (
+      !window ||
+      this.playhead < window.start ||
+      this.playhead > window.end + historyWindowMs ||
+      !this.hasHistory(window)
+    )
+      return;
     const messages = window.messages.filter((message) => messageTime(message) <= this.playhead).slice(-this.limit);
     if (
       this.visible &&
@@ -155,10 +171,11 @@ export class ReplayChat {
   private synchronize(): void {
     if (this.disposed || this.request || Date.now() < this.retryAfter) return;
     const current = this.current;
-    const covered = current && this.coversPlayhead(current);
+    const historyReady = current && this.hasHistory(current, this.limit);
+    const covered = current && this.coversPlayhead(current) && historyReady;
     if (covered && current.end - this.playhead >= 6_000) return;
     const target = this.playhead + (covered ? 15_000 : 0);
-    const adjacent = current && target >= current.start && target <= current.end + historyWindowMs;
+    const adjacent = current && historyReady && target >= current.start && target <= current.end + historyWindowMs;
     const base = adjacent ? current : null;
     const controller = new AbortController();
     const request: ReplayRequest = { target, controller };
@@ -226,12 +243,14 @@ export class ReplayChat {
     const past = messages.filter((message) => messageTime(message) <= visibleEnd);
     // Quiet chats need the last available messages, even beyond the usual three-minute window.
     const oldestHistory = past.at(-Math.min(minimumHistoryMessages, this.limit)) ?? past[0];
-    const historyStart = base?.start ?? Math.min(start, oldestHistory ? messageTime(oldestHistory) : start);
+    const historyStart =
+      base?.start ??
+      (cursor ? Math.min(start, oldestHistory ? messageTime(oldestHistory) : start) : this.options.source.startedAt);
     const history = past.filter((message) => messageTime(message) >= historyStart);
     const retained = history.slice(-this.limit);
     const truncated = retained.length < past.length;
     return {
-      start: (truncated || !complete) && retained[0] ? messageTime(retained[0]) : historyStart,
+      start: (history.length > this.limit || !complete) && retained[0] ? messageTime(retained[0]) : historyStart,
       end: target,
       messages: [...retained, ...messages.filter((message) => messageTime(message) > visibleEnd)],
       cursor: truncated ? null : base ? base.cursor : cursor,
