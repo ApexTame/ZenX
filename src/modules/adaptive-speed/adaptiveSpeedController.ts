@@ -46,6 +46,7 @@ export function createAdaptiveSpeedController(video: HTMLVideoElement, player: A
     phase: 'starting' as 'starting' | 'running' | 'recovering' | 'interrupted',
     deliveryGap: 0,
     minimumGap: 0,
+    recoveredAt: 0,
     interruptedAt: null as number | null,
   };
   let ownership: {
@@ -231,13 +232,18 @@ export function createAdaptiveSpeedController(video: HTMLVideoElement, player: A
 
       const nativeBuffer = player.getBufferDuration();
       const buffer = Math.min(nativeBuffer, htmlBuffer);
-      // Learn delivery gaps quickly, then lower the reserve slowly after sustained healthy playback.
-      playback.deliveryGap = Math.max(
-        ...measurement.gaps,
-        playback.minimumGap,
-        playback.deliveryGap * Math.exp(-elapsed / 300),
-      );
       const cadence = measurement.gaps.toSorted((left, right) => left - right)[Math.floor(measurement.gaps.length / 2)];
+      const latestGap = Math.max(...measurement.gaps);
+      // Renew backoff for recurring late deliveries; ease it only after a minute of healthy delivery.
+      if (playback.minimumGap > 0) {
+        if (latestGap > cadence * 2) {
+          playback.minimumGap = Math.max(playback.minimumGap, latestGap * 1.25);
+          playback.recoveredAt = now;
+        } else if (now - playback.recoveredAt > 60_000) {
+          playback.minimumGap *= Math.exp(-elapsed / 300);
+        }
+      }
+      playback.deliveryGap = Math.max(latestGap, playback.minimumGap, playback.deliveryGap * Math.exp(-elapsed / 300));
       const reserve = playback.deliveryGap + Math.max(cadence, (now - measurement.arrival) / 1_000);
       const catchingUp = ownership !== null && ownership.rate > 1 + rateTolerance;
       if (playback.phase === 'recovering' && Number.isFinite(buffer)) {
@@ -296,7 +302,8 @@ export function createAdaptiveSpeedController(video: HTMLVideoElement, player: A
     try {
       if (
         measurement?.arrival != null &&
-        (pageDocument.hidden ? player.getBufferDuration() : bufferedAhead(video)) <= playback.deliveryGap &&
+        (pageDocument.hidden ? player.getBufferDuration() : bufferedAhead(video)) <=
+          Math.max(playback.deliveryGap, 0.01) &&
         (event?.type === 'waiting' ||
           event?.type === 'stalled' ||
           (video.readyState < 3 && !video.paused && !video.seeking && !video.ended))
@@ -304,6 +311,7 @@ export function createAdaptiveSpeedController(video: HTMLVideoElement, player: A
         // Keep learned backoff through native recovery; only a new stream gets a fresh controller.
         playback.deliveryGap = Math.max(playback.deliveryGap, (performance.now() - measurement.arrival) / 1_000);
         playback.interruptedAt ??= measurement.arrival;
+        playback.recoveredAt = performance.now();
         playback.phase = 'recovering';
       }
       measurement = null;
@@ -323,7 +331,8 @@ export function createAdaptiveSpeedController(video: HTMLVideoElement, player: A
     }
   };
 
-  for (const event of ['timeupdate', 'playing', 'canplay', 'ratechange']) {
+  // Firefox can report newly buffered data between playback updates.
+  for (const event of ['timeupdate', 'progress', 'playing', 'canplay', 'ratechange']) {
     video.addEventListener(event, sample, { signal: listeners.signal, passive: true });
   }
   for (const event of ['pause', 'waiting', 'stalled', 'seeking', 'emptied', 'ended', 'error']) {

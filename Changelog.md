@@ -1,5 +1,6 @@
 # October 20, 2026
 
+- Fixed: Adaptive Speed staying too far behind live on Firefox and after playback interruptions.
 - Fixed: Older VOD chat messages disappearing after seeking.
 - Fixed: Slow startup and sidebar loading.
 - Fixed: Adaptive Speed sometimes kept speeding up playback after catching up.
