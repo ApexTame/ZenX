@@ -1,7 +1,11 @@
 import { getKickRoute } from '~/common/kickRoute';
 import { watchReactComponents } from '~/composables/UseReactHook';
 import { readModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
-import { createAdaptiveSpeedController, isAdaptiveSpeedPlayer } from '~/modules/adaptive-speed/adaptiveSpeedController';
+import {
+  createAdaptiveSpeedController,
+  defaultCatchUpStrength,
+  isAdaptiveSpeedPlayer,
+} from '~/modules/adaptive-speed/adaptiveSpeedController';
 import type { AdaptiveSpeedMode, AdaptiveSpeedPlayer } from '~/modules/adaptive-speed/adaptiveSpeedController';
 
 export type { AdaptiveSpeedMode } from '~/modules/adaptive-speed/adaptiveSpeedController';
@@ -11,7 +15,7 @@ const modeSetting = 'adaptive-speed-mode';
 const subscribers = new Set<() => void>();
 const controllers = new Set<ReturnType<typeof createAdaptiveSpeedController>>();
 let snapshot: { mode: AdaptiveSpeedMode } = { mode: 'adaptive' };
-let catchUpStrength = 1;
+let catchUpStrength = defaultCatchUpStrength;
 
 function readMode(value: unknown): AdaptiveSpeedMode {
   if (typeof value !== 'string') return 'adaptive';
@@ -50,7 +54,7 @@ export const adaptiveSpeed = {
     };
   },
   setStrength(value: number): void {
-    catchUpStrength = Number.isFinite(value) ? Math.max(1, Math.min(2, value)) : 1;
+    catchUpStrength = Number.isFinite(value) ? Math.max(1, Math.min(2, value)) : defaultCatchUpStrength;
     configureControllers();
   },
   start(pageDocument: Document): () => void {

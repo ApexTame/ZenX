@@ -1,6 +1,7 @@
 import { Categorys } from '~/app/settings/settings';
 import { DefineModule } from '~/modules/moduleDefinition';
 import { adaptiveSpeed } from '~/modules/adaptive-speed/adaptiveSpeed';
+import { defaultCatchUpStrength } from '~/modules/adaptive-speed/adaptiveSpeedController';
 import { mountAdaptiveSpeedButton } from '~/modules/adaptive-speed/mountAdaptiveSpeedButton';
 
 export const Modules = {
@@ -25,7 +26,7 @@ export const Modules = {
     category: [Categorys.Video, 'Player'],
     label: 'Catch-up Strength',
     description: 'Sets the maximum catch-up speed.',
-    defaultValue: 1,
+    defaultValue: defaultCatchUpStrength,
     disabledIf: { setting: 'adaptive-speed', equals: false },
     options: { min: 1, max: 2, step: 0.25, unit: '×' },
     effect: (strength): void => adaptiveSpeed.setStrength(strength),

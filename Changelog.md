@@ -1,3 +1,7 @@
+# October 20, 2026
+
+- Fixed: Adaptive Speed sometimes kept speeding up playback after catching up.
+
 # October 19, 2026
 
 - Added: Auto Messages for timers, commands, and events.
