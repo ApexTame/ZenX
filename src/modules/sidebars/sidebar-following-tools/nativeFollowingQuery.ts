@@ -3,6 +3,8 @@ import type { ReactFiber } from '~/composables/UseReactHook';
 import { getFollowedChannels, readFollowedChannelsPage } from '~/lib/Kick/getChannel';
 import type { FollowedChannel } from '~/types/channel';
 
+const refreshInterval = 60_000;
+
 interface NativeFollowingResult {
   data?: unknown;
   isSuccess?: boolean;
@@ -75,6 +77,8 @@ export function watchNativeFollowingQuery(
   let channels = parsed.channels;
   let detailed = new Set(channels.map((channel) => channel.channelSlug));
   let snapshot: NativeFollowingSnapshot | null = null;
+  let refreshTimer: number | undefined;
+  let refreshed = Date.now();
 
   const merge = (): void => {
     detailed = new Set(parsed.channels.map((channel) => channel.channelSlug));
@@ -113,7 +117,7 @@ export function watchNativeFollowingQuery(
     onChange(next);
   };
 
-  const advance = async (): Promise<void> => {
+  const advance = async (refresh = false): Promise<void> => {
     if (state.stopped || !state.requested || state.fetching) return;
     const result = read();
     if (result.isFetching || result.isFetchingNextPage) return;
@@ -123,18 +127,18 @@ export function watchNativeFollowingQuery(
       publish();
       return;
     }
-    if (!failed && parsed.valid && result.isSuccess && !result.hasNextPage) {
+    if (!refresh && !failed && parsed.valid && result.isSuccess && !result.hasNextPage) {
       visited.clear();
       publish();
       return;
     }
-    if (!failed && result.isSuccess && !parsed.valid) {
+    if (!refresh && !failed && result.isSuccess && !parsed.valid) {
       state.error = true;
       state.requested = false;
       publish();
       return;
     }
-    const nextPage = result.hasNextPage === true && parsed.valid;
+    const nextPage = !refresh && result.hasNextPage === true && parsed.valid;
     const progress = nextPage ? `next:${parsed.cursor}` : 'refetch';
     if (visited.has(progress)) {
       state.error = true;
@@ -161,6 +165,29 @@ export function watchNativeFollowingQuery(
     }
   };
 
+  const scheduleRefresh = (): void => {
+    window.clearInterval(refreshTimer);
+    refreshTimer = window.setInterval(refresh, refreshInterval);
+  };
+  const refresh = (): void => {
+    if (
+      state.stopped ||
+      document.hidden ||
+      !navigator.onLine ||
+      state.fetching ||
+      Date.now() - refreshed < refreshInterval
+    )
+      return;
+    refreshed = Date.now();
+    scheduleRefresh();
+    if (observer.getCurrentResult().isFetching) return;
+    state.requested = true;
+    state.retry = true;
+    state.error = false;
+    visited.clear();
+    void advance(true);
+  };
+
   const unsubscribe = observer.subscribe(() => {
     publish();
     void advance();
@@ -170,6 +197,12 @@ export function watchNativeFollowingQuery(
   return {
     load: (): void => {
       if (state.stopped || state.requested) return;
+      if (refreshTimer === undefined) {
+        refreshed = Date.now();
+        scheduleRefresh();
+        document.addEventListener('visibilitychange', refresh, { signal: controller.signal });
+        window.addEventListener('online', refresh, { signal: controller.signal });
+      }
       state.requested = true;
       state.retry = true;
       state.error = false;
@@ -194,6 +227,7 @@ export function watchNativeFollowingQuery(
     stop: (): void => {
       state.stopped = true;
       state.requested = false;
+      window.clearInterval(refreshTimer);
       controller.abort();
       unsubscribe();
     },
