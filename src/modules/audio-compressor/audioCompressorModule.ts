@@ -15,7 +15,7 @@ export const Modules = {
     category,
     label: 'Audio Compressor',
     description: 'Adds a compressor button to the player.',
-    defaultValue: false,
+    defaultValue: true,
     effect: (enabled): (() => void) | undefined => {
       if (!enabled) return undefined;
 
