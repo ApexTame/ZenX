@@ -1,5 +1,6 @@
 # October 20, 2026
 
+- Fixed: Slow startup and sidebar loading.
 - Fixed: Adaptive Speed sometimes kept speeding up playback after catching up.
 
 # October 19, 2026
