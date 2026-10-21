@@ -30,9 +30,15 @@ interface RewardClaimProps {
   onClaim: () => void;
 }
 
+interface RewardRevealProps {
+  reveal: { phase: string };
+  dispatchReveal: (event: unknown) => void;
+}
+
 const minute = 60_000;
 const maximumRefreshDelay = 20 * minute;
 const rewardPreviewDuration = 30_000;
+const rewardResultDuration = 5_000;
 
 export function getDailyReward(challenges: unknown[]): DailyReward | null {
   for (const value of challenges) {
@@ -99,13 +105,24 @@ export function startAutoClaimDailyRewards(pageDocument: Document = document): (
   let openedByModule = false;
   let nextAttemptAt = 0;
   let pendingRewardId: string | null = null;
+  let claimConfirmed = false;
+  let resultVisible = false;
 
   const closePreview = (): void => {
     if (openedByModule) dialog?.setIsOpen(false);
     openedByModule = false;
     pendingRewardId = null;
+    claimConfirmed = false;
+    resultVisible = false;
     pageWindow.clearTimeout(closeTimer);
     closeTimer = 0;
+  };
+  const scheduleResultClose = (): void => {
+    pageWindow.clearTimeout(closeTimer);
+    closeTimer =
+      resultVisible && pageDocument.visibilityState === 'visible'
+        ? pageWindow.setTimeout(closePreview, rewardResultDuration)
+        : 0;
   };
   const scheduleRefresh = (delay: number): void => {
     pageWindow.clearTimeout(refreshTimer);
@@ -130,9 +147,10 @@ export function startAutoClaimDailyRewards(pageDocument: Document = document): (
   const synchronize = (): void => {
     if (!dialog || stopped) return;
     const reward = getDailyReward(dialog.challenges);
-    if (reward?.id === pendingRewardId && reward.status === 'claimed') {
+    if (reward?.id === pendingRewardId && reward.status === 'claimed' && !claimConfirmed) {
       log.info('Daily reward claimed');
-      closePreview();
+      claimConfirmed = true;
+      scheduleResultClose();
     }
     scheduleRefresh(getRewardRefreshDelay(reward));
     if (
@@ -214,7 +232,35 @@ export function startAutoClaimDailyRewards(pageDocument: Document = document): (
       return (): void => undefined;
     },
   });
+  const stopReveal = watchReactComponents<RewardRevealProps, string>({
+    document: pageDocument,
+    identify: (fiber) => {
+      const props = fiber.memoizedProps;
+      if (
+        !openedByModule ||
+        !pendingRewardId ||
+        typeof props?.dispatchReveal !== 'function' ||
+        (props.reveal?.phase !== 'celebrate' && props.reveal?.phase !== 'instant')
+      )
+        return null;
+      const parent = findFiberParent<{ challenge?: unknown }>(fiber, (candidate) =>
+        Boolean(candidate.memoizedProps?.challenge),
+      );
+      const reward = getDailyReward([parent?.memoizedProps?.challenge]);
+      return reward?.id === pendingRewardId ? { key: reward.id, data: reward.id } : null;
+    },
+    hook: () => {
+      resultVisible = true;
+      scheduleResultClose();
+      return (): void => {
+        resultVisible = false;
+        pageWindow.clearTimeout(closeTimer);
+        closeTimer = 0;
+      };
+    },
+  });
   const onVisibilityChange = (): void => {
+    if (resultVisible) scheduleResultClose();
     if (pageDocument.visibilityState === 'visible') void refresh();
   };
   pageDocument.addEventListener('visibilitychange', onVisibilityChange);
@@ -223,6 +269,7 @@ export function startAutoClaimDailyRewards(pageDocument: Document = document): (
     stopped = true;
     pageWindow.clearTimeout(refreshTimer);
     closePreview();
+    stopReveal();
     stopClaim();
     stopDialog();
     pageDocument.removeEventListener('visibilitychange', onVisibilityChange);

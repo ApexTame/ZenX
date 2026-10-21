@@ -2,6 +2,7 @@
 
 - Added: Left, right, or both borders for highlighted messages and matched phrases.
 - Fixed: VOD chat jumping back to older messages during playback and after seeking.
+- Fixed: Daily reward popups closing before showing your reward.
 - Improved: Adaptive Speed.
 
 # October 20, 2026
