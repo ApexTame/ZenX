@@ -122,6 +122,7 @@
   .zenx-chat-message-container {
     &.user-highlight .zenx-chat-message-background {
       padding-top: 18px;
+      --zenx-highlight-border-color: color-mix(in srgb, var(--zenx-highlight-color) 80%, white);
       --zenx-message-background: color-mix(in srgb, var(--zenx-highlight-color) 20%, transparent);
     }
 
@@ -132,10 +133,16 @@
 
     &:is(.user-highlight, .keyword-match) {
       margin-bottom: 2px;
+
+      .zenx-chat-message-background::before {
+        border-left: var(--zenx-highlight-border-left, 0px) solid var(--zenx-highlight-border-color);
+        border-right: var(--zenx-highlight-border-right, 0px) solid var(--zenx-highlight-border-color);
+      }
     }
 
     &.keyword-match .zenx-chat-message-background {
       padding-top: 18px;
+      --zenx-highlight-border-color: color-mix(in srgb, rgb(222 170 30) 80%, white);
       --zenx-message-background: rgb(222 170 30 / 12%);
     }
 

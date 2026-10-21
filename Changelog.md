@@ -1,5 +1,6 @@
 # October 21, 2026
 
+- Added: Left, right, or both borders for highlighted messages and matched phrases.
 - Fixed: VOD chat jumping back to older messages during playback and after seeking.
 - Improved: Adaptive Speed.
 
