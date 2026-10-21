@@ -1,5 +1,6 @@
 # October 21, 2026
 
+- Fixed: VOD chat jumping back to older messages during playback and after seeking.
 - Improved: Adaptive Speed.
 
 # October 20, 2026

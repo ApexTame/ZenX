@@ -111,7 +111,7 @@ export class ReplayChat {
         };
         if (exhausted) break;
       }
-      this.remember(window, current);
+      window = this.remember(window, current);
       this.current = window;
       this.publish();
     } catch (error) {
@@ -212,10 +212,10 @@ export class ReplayChat {
       const covered =
         (past.length > 0 && (oldest <= this.options.source.startedAt || (oldest <= start && enoughHistory))) || !cursor;
       const complete = covered || (!base && past.length >= this.limit) || cursors.has(cursor ?? '');
-      const window = this.createWindow(target, start, messages, cursor, base, covered);
+      let window = this.createWindow(target, start, messages, cursor, base, covered);
       // Fill the viewport once; further history is prepended above it without changing its rows.
       if (complete || (!base && !presented && past.length >= minimumHistoryMessages)) {
-        this.remember(window, base);
+        window = this.remember(window, base);
         if (Math.abs(target - this.playhead) <= historyWindowMs) {
           this.current = window;
           this.publish();
@@ -257,11 +257,28 @@ export class ReplayChat {
     };
   }
 
-  private remember(window: ReplayWindow, base: ReplayWindow | null): void {
+  private remember(window: ReplayWindow, base: ReplayWindow | null): ReplayWindow {
+    const current = this.current;
+    const overlaps = current && current.start <= window.end && window.start <= current.end;
+    if (overlaps) {
+      // A slower history response must not discard messages already loaded ahead of it.
+      const messages = mergeMessages(current.messages, window.messages);
+      const past = messages.filter((message) => messageTime(message) <= this.playhead);
+      const retained = past.slice(-this.limit);
+      const truncated = retained.length < past.length;
+      const oldest = current.start < window.start ? current : window;
+      window = {
+        start: truncated && retained[0] ? messageTime(retained[0]) : oldest.start,
+        end: Math.max(current.end, window.end),
+        messages: [...retained, ...messages.filter((message) => messageTime(message) > this.playhead)],
+        cursor: truncated ? null : oldest.cursor,
+      };
+    }
     this.windows = [window, ...this.windows.filter((cached) => cached !== base && cached.end !== window.end)].slice(
       0,
       4,
     );
+    return window;
   }
 
   private reportError(error: unknown, signal: AbortSignal): void {
