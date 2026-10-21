@@ -1,3 +1,7 @@
+# October 21, 2026
+
+- Improved: Adaptive Speed.
+
 # October 20, 2026
 
 - Fixed: Adaptive Speed staying too far behind live on Firefox and after playback interruptions.
