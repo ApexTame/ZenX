@@ -63,15 +63,19 @@ const closeTo = (left: number, right: number): boolean => Math.abs(left - right)
 
 export function manageLivePlayback(video: HTMLVideoElement, player: LivePlayer, preferences: PlaybackPreferences) {
   const lifetime = new AbortController();
+  const isFirefox = /Firefox\//.test(video.ownerDocument.defaultView?.navigator.userAgent ?? '');
+  const bufferFloor = isFirefox ? 0.4 : 0.08;
+  const adjustmentInterval = isFirefox ? 3_000 : 250;
   const state = {
     delivery: null as Delivery | null,
     command: null as RateCommand | null,
     mode: preferences.mode,
     ceiling: 2,
-    floor: 0.08,
-    margin: 0.08,
+    floor: bufferFloor,
+    margin: bufferFloor,
     lastDelay: 0,
     refilling: false,
+    recoveryUntil: 0,
     external: false,
     writing: false,
     response: 0.05,
@@ -94,6 +98,7 @@ export function manageLivePlayback(video: HTMLVideoElement, player: LivePlayer, 
   };
 
   const requestSpeed = (speed: number, now: number): void => {
+    if (isFirefox) speed = Math.fround(speed);
     const rate = player.getPlaybackRate();
     const command = state.command;
     if (command) {
@@ -111,10 +116,10 @@ export function manageLivePlayback(video: HTMLVideoElement, player: LivePlayer, 
         applied.at = 0;
       }
       if (closeTo(rate, command.value) && closeTo(video.playbackRate, command.value)) {
-        if (speed !== 1 && now - command.at < 250) return;
+        if (speed !== 1 && now - command.at < (preferences.mode === 'adaptive' ? adjustmentInterval : 250)) return;
       } else if (now - command.at < 1_500 && !(speed === 1 && command.value !== 1)) return;
     }
-    if (preferences.mode === 'adaptive' && speed !== 1 && Math.abs(speed - rate) < 0.005) return;
+    if (preferences.mode === 'adaptive' && speed !== 1 && Math.abs(speed - rate) < (isFirefox ? 0.025 : 0.005)) return;
     if (
       (speed === 1
         ? rate === 1 && video.playbackRate === 1
@@ -139,7 +144,7 @@ export function manageLivePlayback(video: HTMLVideoElement, player: LivePlayer, 
     }
   };
 
-  const update = (): void => {
+  const update = (event?: Event): void => {
     if (lifetime.signal.aborted || state.writing) return;
     try {
       if (!video.isConnected || player.getHTMLVideoElement() !== video || player.getDuration() !== Infinity) {
@@ -154,6 +159,7 @@ export function manageLivePlayback(video: HTMLVideoElement, player: LivePlayer, 
         state.external = false;
       }
       const now = performance.now();
+      if (isFirefox && event?.type === 'playing' && state.refilling) state.recoveryUntil = now + 3_000;
       if (video.paused || video.seeking || video.ended || video.error || video.readyState < 3) {
         if (state.command && preferences.mode === 'adaptive') requestSpeed(1, now);
         if (!state.refilling || preferences.mode !== 'adaptive' || video.seeking || video.ended || video.error) return;
@@ -162,6 +168,10 @@ export function manageLivePlayback(video: HTMLVideoElement, player: LivePlayer, 
       state.external = false;
       if (preferences.mode !== 'adaptive') {
         requestSpeed(Number(preferences.mode), now);
+        return;
+      }
+      if (now < state.recoveryUntil) {
+        requestSpeed(1, now);
         return;
       }
       const position = video.ownerDocument.hidden ? player.getPosition() : video.currentTime;
@@ -213,14 +223,15 @@ export function manageLivePlayback(video: HTMLVideoElement, player: LivePlayer, 
       delivery.position = position;
       if (video.paused || video.readyState < 3) return;
       if (delivery.count < 6) return;
-      state.margin = Math.max(
-        state.floor,
-        state.margin * (now - state.lastDelay > 60_000 ? Math.exp(-elapsed / 60) : 1),
-      );
+      const settlingTime = isFirefox ? 15 : 60;
+      const decay = now - state.lastDelay > settlingTime * 1_000 ? Math.exp(-elapsed / settlingTime) : 1;
+      if (isFirefox) state.floor = Math.max(bufferFloor, state.floor * decay);
+      state.margin = Math.max(state.floor, state.margin * decay);
       const runway = Math.max(
         delivery.interval,
         delivery.interval + delivery.jitter * 2 - (now - delivery.arrival) / 1_000,
       );
+      const response = state.response + (isFirefox ? adjustmentInterval / 1_000 : 0);
       const braking = Math.max(0, player.getPlaybackRate() - 1) * state.response;
       const surplus = Math.max(0, Math.min(buffer - runway - state.margin - braking, latency - 0.8));
       if (state.refilling) {
@@ -230,11 +241,14 @@ export function manageLivePlayback(video: HTMLVideoElement, player: LivePlayer, 
         }
         state.refilling = false;
       }
-      const desired = 1 + Math.min(preferences.strength - 1, state.ceiling - 1, surplus / (2 + state.response));
       const current = state.command?.value ?? 1;
+      const canCatchUp = !isFirefox || current > 1 || surplus >= 0.15;
+      const desired = canCatchUp
+        ? 1 + Math.min(preferences.strength - 1, state.ceiling - 1, surplus / (2 + response))
+        : 1;
       const rampElapsed = state.command ? Math.min(1, (now - state.command.at) / 1_000) : elapsed;
       const speed = Math.min(
-        1 + surplus / (0.5 + state.response),
+        1 + surplus / (0.5 + response),
         current + (desired - current) * (1 - Math.exp(-rampElapsed / 0.5)),
       );
       requestSpeed(Math.round(speed * 1_000) / 1_000, now);
@@ -266,6 +280,10 @@ export function manageLivePlayback(video: HTMLVideoElement, player: LivePlayer, 
   const interrupt = (event: Event): void => {
     clearTimeout(state.watchdog);
     try {
+      if (isFirefox && event.type === 'waiting') {
+        state.lastDelay = performance.now();
+        state.recoveryUntil = state.lastDelay + 3_000;
+      }
       if (event.type === 'waiting' && preferences.mode === 'adaptive' && !state.refilling) {
         const command = state.command;
         const speed = Math.max(

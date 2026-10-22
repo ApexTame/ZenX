@@ -7,8 +7,8 @@ function positionMenu(button: HTMLButtonElement): { left: number; top: number } 
   const bounds = button.getBoundingClientRect();
   return {
     left: Math.max(
-      68,
-      Math.min((button.ownerDocument.defaultView?.innerWidth ?? bounds.right) - 68, bounds.left + bounds.width / 2),
+      86,
+      Math.min((button.ownerDocument.defaultView?.innerWidth ?? bounds.right) - 86, bounds.left + bounds.width / 2),
     ),
     top: bounds.top - 8,
   };

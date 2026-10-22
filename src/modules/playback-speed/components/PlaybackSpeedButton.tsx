@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
 import AdaptiveSpeedIcon from '~/assets/Icons/ModuleIcons/AdaptiveSpeedIcon';
+import CheckIcon from '~/assets/Icons/ControlIcons/CheckIcon';
 import { Tooltip } from '~/UI/Tooltip';
 import { playbackLabel, playbackModes } from '~/modules/playback-speed/playbackPreferences';
 import type { PlaybackMode } from '~/modules/playback-speed/playbackPreferences';
@@ -16,8 +17,9 @@ function PlaybackOption({
   select: (value: PlaybackMode) => void;
 }): React.JSX.Element {
   return (
-    <button type="button" className={selected ? 'selected' : ''} aria-pressed={selected} onClick={() => select(value)}>
-      {playbackLabel(value)}
+    <button type="button" aria-pressed={selected} onClick={() => select(value)}>
+      <span>{playbackLabel(value)}</span>
+      {selected && <CheckIcon aria-hidden="true" />}
     </button>
   );
 }

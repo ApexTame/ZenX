@@ -35,10 +35,11 @@
 .zenx-adaptive-speed-menu {
   position: fixed;
   z-index: 2147483646;
-  min-width: 120px;
+  width: 156px;
   display: flex;
   flex-direction: column;
-  padding: 8px 0;
+  padding: 4px 0;
+  overflow: hidden;
   background: var(--zenx-player-menu-background);
   border-radius: 6px;
   box-shadow: var(--zenx-player-menu-shadow);
@@ -49,15 +50,15 @@
     height: 36px;
     display: flex;
     align-items: center;
-    justify-content: center;
-    padding: 0 20px;
-    color: var(--zenx-player-control-icon);
+    justify-content: space-between;
+    padding: 0 16px;
+    color: #fff;
     background: transparent;
     border: 0;
     font-family: var(--zenx-font-family);
     font-size: 14px;
     font-weight: 500;
-    text-align: center;
+    text-align: left;
     cursor: pointer;
     user-select: none;
     transition: background-color 150ms ease;
@@ -68,9 +69,10 @@
       outline: none;
     }
 
-    &.selected {
-      color: var(--zenx-kick-accent-color);
-      font-weight: 600;
+    svg {
+      width: 14px;
+      height: 14px;
+      flex: none;
     }
   }
 }
