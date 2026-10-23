@@ -1,16 +1,11 @@
-# October 22, 2026
+# October 23, 2026
 
 - Added: Left, right, or both borders for highlighted messages and matched phrases.
 - Fixed: VOD chat jumping back to older messages during playback and after seeking.
 - Fixed: Daily reward popups closing before showing your reward.
-- Improved: Adaptive Speed.
-
-# October 20, 2026
-
-- Fixed: Adaptive Speed staying too far behind live on Firefox and after playback interruptions.
 - Fixed: Older VOD chat messages disappearing after seeking.
 - Fixed: Slow startup and sidebar loading.
-- Fixed: Adaptive Speed sometimes kept speeding up playback after catching up.
+- Improved: Adaptive Speed it should not caused Delay Audio on Firefox.
 
 # October 19, 2026
 
