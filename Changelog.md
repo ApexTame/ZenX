@@ -1,3 +1,7 @@
+# October 24, 2026
+
+- Fixed: Moderator, VIP, OG, and other badges now follow Kick's native order.
+
 # October 23, 2026
 
 - Added: Left, right, or both borders for highlighted messages and matched phrases.

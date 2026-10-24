@@ -11,6 +11,21 @@ const badgeAliases: Record<string, string> = {
   subscriptiongifter: 'subgifter',
 };
 
+const badgeOrder = [
+  'trainwreckstv',
+  'staff',
+  'bot',
+  'broadcaster',
+  'moderator',
+  'vip',
+  'og',
+  'subscriber',
+  'founder',
+  'subgifter',
+  'sidekick',
+  'verified',
+];
+
 function normalizeBadgeKey(value: string): string {
   const key = value
     .trim()
@@ -46,6 +61,12 @@ export function getBadgeKeyFromPath(path: string): string {
 
 export function getBadgeLookupKeys(badge: KickChatBadge): string[] {
   return [...new Set([normalizeBadgeKey(badge.type), normalizeBadgeKey(badge.text)].filter(Boolean))];
+}
+
+export function getBadgeOrder(badge: KickChatBadge): number {
+  const keys = getBadgeLookupKeys(badge);
+  const order = badgeOrder.findIndex((key) => keys.includes(key));
+  return order === -1 ? badgeOrder.length : order;
 }
 
 export function getImageBadgeKeys(badges: KickChatBadgeImage[]): Set<string> {

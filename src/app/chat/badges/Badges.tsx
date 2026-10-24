@@ -4,6 +4,7 @@ import {
   getBadgeImageUrl,
   getBadgeKeyFromPath,
   getBadgeLookupKeys,
+  getBadgeOrder,
   getDisplayedImageBadges,
   getImageBadgeKeys,
   getImageBadgeTooltip,
@@ -67,42 +68,30 @@ export function Badges({ sender }: BadgesProps): React.JSX.Element | null {
       (getBadgeLookupKeys(badge).includes('subscriber') && imageBadges.some(isSubscriberLevelBadge)),
   );
   const level = getLevelBadgeCount(sender.identity.badges ?? []);
+  const badges = [
+    ...imageBadges.map((badge) => ({
+      badge: { type: badge.badge_type, text: badge.name },
+      tooltip: getImageBadgeTooltip(badge, level),
+      imageUrl: getBadgeImageUrl(badge.image_url),
+    })),
+    ...textBadges.map((badge) => ({
+      badge,
+      tooltip: getTextBadgeTooltip(badge),
+      imageUrl: getSubscriberBadgeImage(subscriberBadges, badge),
+    })),
+  ].sort((a, b) => getBadgeOrder(a.badge) - getBadgeOrder(b.badge));
   const sevenTvBadge = useSevenTvCosmetics(sender.id, showSevenTvBadges)?.badge ?? null;
 
-  if (!imageBadges.length && !textBadges.length && !sevenTvBadge) return null;
+  if (!badges.length && !sevenTvBadge) return null;
 
   return (
     <span className="zenx-chat-user-badge-list">
-      {imageBadges.map((badge) => {
-        const imageUrl = getBadgeImageUrl(badge.image_url);
-        const badgeKey = getBadgeLookupKeys({ type: badge.badge_type, text: badge.name }).find(
-          (key) => badgeComponents[key],
-        );
-        const Badge = badgeKey ? badgeComponents[badgeKey] : null;
-
-        return (
-          <ChatBadge
-            key={`${badge.badge_type}-${badge.name}`}
-            label={badge.name}
-            tooltip={getImageBadgeTooltip(badge, level)}
-            imageUrl={imageUrl}
-          >
-            {Badge ? <Badge width={14} height={14} badge={{ type: badge.badge_type, text: badge.name }} /> : null}
-          </ChatBadge>
-        );
-      })}
-      {textBadges.map((badge) => {
+      {badges.map(({ badge, tooltip, imageUrl }) => {
         const badgeKey = getBadgeLookupKeys(badge).find((key) => badgeComponents[key]);
         const Badge = badgeKey ? badgeComponents[badgeKey] : null;
-        const subscriberImage = getSubscriberBadgeImage(subscriberBadges, badge);
 
         return (
-          <ChatBadge
-            key={`${badge.type}-${badge.text}`}
-            label={badge.text}
-            tooltip={getTextBadgeTooltip(badge)}
-            imageUrl={subscriberImage}
-          >
+          <ChatBadge key={`${badge.type}-${badge.text}`} label={badge.text} tooltip={tooltip} imageUrl={imageUrl}>
             {Badge ? <Badge width={14} height={14} badge={badge} /> : null}
           </ChatBadge>
         );
