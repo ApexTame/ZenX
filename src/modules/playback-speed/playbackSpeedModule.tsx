@@ -4,10 +4,9 @@ import { watchReactHost } from '~/composables/UseReactHook';
 import { getNativePlayer } from '~/composables/usePlayerHost';
 import { DefineModule } from '~/modules/moduleDefinition';
 import { mountControl } from '~/modules/mountComponent';
-import { isLivePlayer, manageLivePlayback } from '~/modules/playback-speed/livePlayback';
-import type { LivePlayer } from '~/modules/playback-speed/livePlayback';
+import { createAdaptiveSpeedController, isAdaptiveSpeedPlayer } from '~/modules/playback-speed/livePlayback';
+import type { AdaptiveSpeedPlayer } from '~/modules/playback-speed/livePlayback';
 import {
-  defaultStrength,
   observePlaybackMode,
   playbackPreferences,
   setCatchUpStrength,
@@ -18,19 +17,22 @@ import PlaybackSpeedButton from '~/modules/playback-speed/components/PlaybackSpe
 function connectPlayback(video: HTMLVideoElement): () => void {
   const lifetime = new AbortController();
   const connection = {
-    player: null as LivePlayer | null,
-    controller: null as ReturnType<typeof manageLivePlayback> | null,
+    player: null as AdaptiveSpeedPlayer | null,
+    controller: null as ReturnType<typeof createAdaptiveSpeedController> | null,
   };
+  const configure = (): void =>
+    connection.controller?.configure(playbackPreferences.mode, playbackPreferences.strength);
   const connect = (): void => {
-    const player = getNativePlayer(video, isLivePlayer);
+    const player = getNativePlayer(video, isAdaptiveSpeedPlayer);
     if (!player || player === connection.player) return;
     connection.controller?.dispose();
     connection.player = player;
-    connection.controller = manageLivePlayback(video, player, playbackPreferences);
+    connection.controller = createAdaptiveSpeedController(video, player);
+    configure();
   };
   for (const event of ['playing', 'canplay', 'loadedmetadata'])
     video.addEventListener(event, connect, { signal: lifetime.signal });
-  const unsubscribe = subscribePlayback(() => connection.controller?.update());
+  const unsubscribe = subscribePlayback(configure);
   connect();
   return (): void => {
     lifetime.abort();
@@ -73,9 +75,9 @@ export const Modules = {
     category: [Categorys.Video, 'Player'],
     label: 'Catch-up Strength',
     description: 'Sets the maximum catch-up speed.',
-    defaultValue: defaultStrength,
+    defaultValue: 1.25,
     disabledIf: { setting: 'adaptive-speed', equals: false },
-    options: { min: defaultStrength, max: 2, step: 0.25, unit: '×' },
+    options: { min: 1.25, max: 2, step: 0.25, unit: '×' },
     effect: setCatchUpStrength,
   }),
 };

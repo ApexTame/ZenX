@@ -6,8 +6,7 @@ export interface PlaybackPreferences {
   mode: PlaybackMode;
   strength: number;
 }
-export const defaultStrength = 1.25;
-export const playbackPreferences: PlaybackPreferences = { mode: 'adaptive', strength: defaultStrength };
+export const playbackPreferences: PlaybackPreferences = { mode: 'adaptive', strength: 1.25 };
 const subscribers = new Set<() => void>();
 
 function publish(): void {
@@ -30,9 +29,7 @@ export function choosePlaybackMode(mode: PlaybackMode): void {
 }
 
 export function setCatchUpStrength(strength: number): void {
-  playbackPreferences.strength = Number.isFinite(strength)
-    ? Math.min(2, Math.max(defaultStrength, strength))
-    : defaultStrength;
+  playbackPreferences.strength = Number.isFinite(strength) ? Math.min(2, Math.max(1.25, strength)) : 1.25;
   if (strength !== playbackPreferences.strength)
     void setModuleSetting('adaptive-speed-strength', playbackPreferences.strength);
   publish();
