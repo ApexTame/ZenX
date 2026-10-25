@@ -1,3 +1,7 @@
+# October 25, 2026 (Pending)
+
+- Fixed: Latency disappearing during playback.
+
 # October 24, 2026
 
 - Fixed: Moderator, VIP, OG, and other badges now follow Kick's native order.
