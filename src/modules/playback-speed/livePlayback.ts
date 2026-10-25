@@ -46,6 +46,8 @@ const catchUpConfig = {
   minimumBuffer: 0.6,
   initialBuffer: 1.2,
   targetLatency: 0.8,
+  maximumTargetLatency: 1,
+  targetRecoveryTime: 300000,
   startLatency: 0.95,
   stopLatency: 0.85,
   smoothMaximumRate: 1.06,
@@ -174,6 +176,9 @@ export function createAdaptiveSpeedController(video: HTMLVideoElement, player: A
     phase: 'starting' as 'starting' | 'running' | 'interrupted',
     protectedBuffer: catchUpConfig.minimumBuffer,
     lastRebuffer: -Infinity,
+    targetLatency: catchUpConfig.targetLatency,
+    healthyTime: 0,
+    hasPlayed: false,
   };
   let measurement: PlaybackMeasurement | null = null;
   const rates = createNativePlaybackRate(video, player);
@@ -205,7 +210,18 @@ export function createAdaptiveSpeedController(video: HTMLVideoElement, player: A
       rates.release(true);
       return;
     }
-    const behind = latency >= (catchingUp ? catchUpConfig.stopLatency : catchUpConfig.startLatency);
+    if (playback.targetLatency > catchUpConfig.targetLatency && (rates.rate !== null || rates.matches(1))) {
+      playback.healthyTime += elapsed * 1000;
+      if (playback.healthyTime >= catchUpConfig.targetRecoveryTime) {
+        playback.targetLatency = Math.max(
+          catchUpConfig.targetLatency,
+          Math.round((playback.targetLatency - 0.05) * 100) / 100,
+        );
+        playback.healthyTime = 0;
+      }
+    }
+    const latencyMargin = playback.targetLatency - catchUpConfig.targetLatency;
+    const behind = latency >= (catchingUp ? catchUpConfig.stopLatency : catchUpConfig.startLatency) + latencyMargin;
     if (!behind) sample.behindSince = null;
     if (!catchingUp) {
       if (!behind) {
@@ -221,7 +237,7 @@ export function createAdaptiveSpeedController(video: HTMLVideoElement, player: A
       ? Math.min(
           playback.maximumRate,
           bufferRate,
-          1 + (latency - catchUpConfig.targetLatency) / catchUpConfig.latencyResponse,
+          1 + (latency - playback.targetLatency) / catchUpConfig.latencyResponse,
         )
       : 1;
     const current = rates.rate ?? 1;
@@ -334,6 +350,7 @@ export function createAdaptiveSpeedController(video: HTMLVideoElement, player: A
       }
       measurement.time = now;
       measurement.position = position;
+      playback.hasPlayed = true;
       if (now - playback.lastRebuffer > catchUpConfig.rebufferProtection) {
         playback.protectedBuffer = Math.max(catchUpConfig.minimumBuffer, playback.protectedBuffer - 0.02 * elapsed);
       }
@@ -372,6 +389,21 @@ export function createAdaptiveSpeedController(video: HTMLVideoElement, player: A
     ) {
       playback.protectedBuffer = Math.min(catchUpConfig.initialBuffer, playback.protectedBuffer + 0.3);
       playback.lastRebuffer = now;
+      let canLearn = playback.hasPlayed;
+      if (canLearn && rates.rate === null) {
+        try {
+          canLearn = rates.matches(1);
+        } catch {
+          canLearn = false;
+        }
+      }
+      if (canLearn) {
+        playback.targetLatency = Math.min(
+          catchUpConfig.maximumTargetLatency,
+          Math.round((playback.targetLatency + 0.1) * 100) / 100,
+        );
+      }
+      playback.healthyTime = 0;
     }
     suspend();
   };
