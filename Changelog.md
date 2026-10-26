@@ -1,5 +1,6 @@
-# October 25, 2026 (Pending)
+# October 28, 2026 (Pending)
 
+- Added: Emote Tab Completion setting under Chat Input.
 - Fixed: Latency disappearing during playback.
 
 # October 24, 2026

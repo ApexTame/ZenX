@@ -11,6 +11,7 @@ import type { SuggestionArrow } from '~/common/chat/emoteMenuModel';
 import type { ChatEmote } from '~/types/emotes';
 
 import { watchReactHost } from '~/composables/UseReactHook';
+import { useChatFeature } from '~/composables/useChatFeature';
 import { getChatHostFiber, getChatSuggestionPanel } from '~/common/chat/chatHost';
 import type { KickEditorElement } from '~/types/editor';
 interface SuggestionQuery {
@@ -61,6 +62,7 @@ function getPosition(editor: HTMLElement, wrapper: HTMLElement): React.CSSProper
 }
 
 export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapper: HTMLElement) {
+  const emoteTabCompletion = useChatFeature('emoteTabCompletion');
   const [editor, setEditor] = useState<KickEditorElement | null>(null);
   const [query, setQuery] = useState<SuggestionQuery | null>(null);
   const [selected, setSelected] = useState(0);
@@ -170,6 +172,7 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
         return;
       }
 
+      if (!emoteTabCompletion) return;
       const quickQuery = getQuickEmoteQuery(beforeCaret);
       if (!quickQuery || !getMatchingEmotes(emotes, quickQuery).length) return;
       if (!prefixEditorQuery(quickQuery, ':', editor)) return;
@@ -183,7 +186,7 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
     };
     window.addEventListener('keydown', openWithTab, true);
     return (): void => window.removeEventListener('keydown', openWithTab, true);
-  }, [editor, emotes, enabled, wrapper]);
+  }, [editor, emotes, enabled, emoteTabCompletion, wrapper]);
 
   useEffect(() => {
     if (!editor || !query || !suggestions.length) return;

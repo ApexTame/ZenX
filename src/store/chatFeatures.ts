@@ -1,6 +1,7 @@
 export type ChatFeature =
   | 'chatSearch'
   | 'emoteSuggestions'
+  | 'emoteTabCompletion'
   | 'allBadges'
   | 'emoteTooltipImages'
   | 'sevenTvBadges'
@@ -20,6 +21,7 @@ type FeatureListener = () => void;
 const features: Record<ChatFeature, boolean> = {
   chatSearch: false,
   emoteSuggestions: false,
+  emoteTabCompletion: false,
   allBadges: false,
   emoteTooltipImages: false,
   sevenTvBadges: false,
@@ -38,6 +40,7 @@ const features: Record<ChatFeature, boolean> = {
 const listeners: Record<ChatFeature, Set<FeatureListener>> = {
   chatSearch: new Set(),
   emoteSuggestions: new Set(),
+  emoteTabCompletion: new Set(),
   allBadges: new Set(),
   emoteTooltipImages: new Set(),
   sevenTvBadges: new Set(),
