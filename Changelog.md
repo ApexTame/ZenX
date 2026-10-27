@@ -2,6 +2,7 @@
 
 - Added: Emote Tab Completion setting under Chat Input.
 - Fixed: Latency disappearing during playback.
+- Fixed: Adaptive Speed freezing and audio delays after buffering.
 
 # October 24, 2026
 

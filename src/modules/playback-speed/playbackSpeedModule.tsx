@@ -4,8 +4,9 @@ import { watchReactHost } from '~/composables/UseReactHook';
 import { getNativePlayer } from '~/composables/usePlayerHost';
 import { DefineModule } from '~/modules/moduleDefinition';
 import { mountControl } from '~/modules/mountComponent';
-import { createAdaptiveSpeedController, isAdaptiveSpeedPlayer } from '~/modules/playback-speed/livePlayback';
-import type { AdaptiveSpeedPlayer } from '~/modules/playback-speed/livePlayback';
+import { createPlaybackController } from '~/modules/playback-speed/playbackController';
+import { isPlaybackPlayer } from '~/modules/playback-speed/player';
+import type { PlaybackPlayer } from '~/modules/playback-speed/player';
 import {
   observePlaybackMode,
   playbackPreferences,
@@ -14,20 +15,18 @@ import {
 } from '~/modules/playback-speed/playbackPreferences';
 import PlaybackSpeedButton from '~/modules/playback-speed/components/PlaybackSpeedButton';
 
-function connectPlayback(video: HTMLVideoElement): () => void {
+function attachPlayback(video: HTMLVideoElement): () => void {
   const lifetime = new AbortController();
-  const connection = {
-    player: null as AdaptiveSpeedPlayer | null,
-    controller: null as ReturnType<typeof createAdaptiveSpeedController> | null,
-  };
-  const configure = (): void =>
-    connection.controller?.configure(playbackPreferences.mode, playbackPreferences.strength);
+  let player: PlaybackPlayer | null = null;
+  let controller: ReturnType<typeof createPlaybackController> | null = null;
+  const configure = (): void => controller?.configure(playbackPreferences.mode, playbackPreferences.strength);
   const connect = (): void => {
-    const player = getNativePlayer(video, isAdaptiveSpeedPlayer);
-    if (!player || player === connection.player) return;
-    connection.controller?.dispose();
-    connection.player = player;
-    connection.controller = createAdaptiveSpeedController(video, player);
+    const nextPlayer = getNativePlayer(video, isPlaybackPlayer);
+    if (nextPlayer === player) return;
+    controller?.dispose();
+    controller = null;
+    player = nextPlayer;
+    if (player) controller = createPlaybackController(video, player);
     configure();
   };
   for (const event of ['playing', 'canplay', 'loadedmetadata'])
@@ -37,7 +36,7 @@ function connectPlayback(video: HTMLVideoElement): () => void {
   return (): void => {
     lifetime.abort();
     unsubscribe();
-    connection.controller?.dispose();
+    controller?.dispose();
   };
 }
 
@@ -47,7 +46,7 @@ function startPlayback(): () => void {
   const unsubscribe = observePlaybackMode();
   const stopPlayers = watchReactHost(
     (props, fiber) => isChannel() && fiber.type === 'video' && props.id === 'video-player',
-    (host) => (host instanceof HTMLVideoElement ? connectPlayback(host) : (): void => undefined),
+    (host) => (host instanceof HTMLVideoElement ? attachPlayback(host) : (): void => undefined),
   );
   const stopButton = mountControl(document, {
     id: 'adaptive-speed',
