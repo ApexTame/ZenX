@@ -4,152 +4,123 @@ import DeleteIcon from '~/assets/Icons/ActionIcons/DeleteIcon';
 import SelectBox from '~/app/settings/components/inputs/SelectBox';
 import type { SelectOption } from '~/app/settings/components/inputs/SelectBox';
 import Toggle from '~/app/settings/components/inputs/Toggle';
-import { supportsCrossChannelKeywordAction } from '~/modules/keyword-moderation/keywordModeration';
-import type {
-  KeywordModerationRule,
-  KeywordRuleAction,
-  KeywordRuleMatchMode,
-  KeywordRuleScope,
-} from '~/types/moderation';
+import { getKeywordPhraseError, supportsCrossChannelKeywordAction } from '~/modules/keyword-moderation/keywordRules';
+import { KeywordPhraseInput } from '~/modules/keyword-moderation/components/KeywordPhraseInput';
+import type { KeywordModerationRule, KeywordRuleAction, KeywordRuleScope } from '~/types/moderation';
 
-const matchOptions: SelectOption<KeywordRuleMatchMode>[] = [
-  { label: 'Contains', value: 'contains' },
-  { label: 'Exact phrase', value: 'exact' },
-  { label: 'Advanced pattern', value: 'pattern' },
-];
 const actionOptions: SelectOption<KeywordRuleAction>[] = [
   { label: 'Delete message', value: 'delete' },
   { label: 'Timeout user', value: 'timeout' },
   { label: 'Ban user', value: 'ban' },
 ];
 const scopeOptions: SelectOption<KeywordRuleScope>[] = [
-  { label: 'All channels', value: 'shared' },
-  { label: 'Current channel', value: 'channel' },
+  { label: 'Selected channels', value: 'channel' },
+  { label: 'All moderated channels', value: 'shared' },
 ];
-const currentChannelScopeOptions = scopeOptions.filter((option) => option.value === 'channel');
-
-const matchDescriptions: Record<KeywordRuleMatchMode, string> = {
-  contains: 'Matches when the phrase appears anywhere in a message. Links and capitalization are normalized.',
-  exact: 'Matches only when the complete message is the same as the phrase.',
-  pattern:
-    'Matches flexible text using a regular expression. For example, free\\s+followers matches “free followers”, “free   followers”, and “FREE FOLLOWERS”.',
-};
-const currentChannelDescriptions: Record<KeywordRuleAction, string> = {
-  delete: "Deletes the user's message with the Matched Phrase in the Current Channel.",
-  timeout: 'Times out the user with the Matched Phrase in the Current Channel.',
-  ban: 'Bans the user with the Matched Phrase in the Current Channel.',
-};
-
-function getSharedScopeDescription(action: KeywordRuleAction): string {
-  const verb = action === 'timeout' ? 'Times out' : 'Bans';
-  return `${verb} the user with the Matched Phrase in all channels you moderate. Add moderated channels in Profile.`;
-}
 
 interface KeywordRuleFormProps {
   draft: KeywordModerationRule;
   status: string;
+  busy: boolean;
+  onChange: (changes: Partial<KeywordModerationRule>) => void;
   onDelete: () => void;
   onSave: () => void;
-  onUpdate: <Key extends keyof KeywordModerationRule>(key: Key, value: KeywordModerationRule[Key]) => void;
+  onCancel: () => void;
 }
 
 export function KeywordRuleForm({
   draft,
   status,
+  busy,
+  onChange,
   onDelete,
   onSave,
-  onUpdate,
+  onCancel,
 }: KeywordRuleFormProps): React.JSX.Element {
   return (
-    <div className="zenx-keyword-form zenx-editor-panel">
-      <EditorHeading
-        title={draft.phrase.trim() || 'New moderation rule'}
-        description={
-          <>
-            {draft.matchMode} · {draft.action}
-          </>
-        }
-      >
-        <button className="zenx-keyword-delete" aria-label="Delete moderation rule" onClick={onDelete}>
-          <DeleteIcon aria-hidden="true" />
-        </button>
+    <div className="zenx-keyword-form zenx-editor-panel" inert={busy}>
+      <EditorHeading title="Moderation rule">
+        <span className="zenx-keyword-rule-toggle">
+          <span>Enabled</span>
+          <Toggle
+            value={draft.enabled}
+            label="Rule enabled"
+            disabled={busy}
+            onChange={(enabled) => onChange({ enabled })}
+          />
+        </span>
       </EditorHeading>
-
-      <div className="zenx-keyword-fields">
+      <KeywordPhraseInput rule={draft} onChange={onChange} />
+      <div className="zenx-keyword-form-row">
         <label>
-          <span>Blocked phrase or pattern</span>
-          <input
-            value={draft.phrase}
-            placeholder="discord.gg/viewbotfarm"
-            onChange={(event) => onUpdate('phrase', event.target.value)}
+          <span>Action</span>
+          <SelectBox
+            ariaLabel="Moderation action"
+            value={draft.action}
+            options={actionOptions}
+            onChange={(action) => onChange({ action })}
           />
         </label>
-        <label>
-          <span>Optional note</span>
-          <input
-            value={draft.note}
-            placeholder="Known scam link"
-            onChange={(event) => onUpdate('note', event.target.value)}
-          />
-        </label>
-
-        <div className="zenx-keyword-form-row">
-          <label>
-            <span>Match</span>
-            <SelectBox
-              value={draft.matchMode}
-              options={matchOptions}
-              onChange={(value) => onUpdate('matchMode', value)}
-            />
-            <span className="zenx-keyword-description">{matchDescriptions[draft.matchMode]}</span>
-          </label>
-          <label>
-            <span>Action</span>
-            <SelectBox value={draft.action} options={actionOptions} onChange={(value) => onUpdate('action', value)} />
-          </label>
-          <label>
-            <span>Applies to</span>
-            <SelectBox
-              value={draft.scope}
-              options={supportsCrossChannelKeywordAction(draft.action) ? scopeOptions : currentChannelScopeOptions}
-              onChange={(value) => onUpdate('scope', value)}
-            />
-            <span className="zenx-keyword-description">
-              {draft.scope === 'shared'
-                ? getSharedScopeDescription(draft.action)
-                : currentChannelDescriptions[draft.action]}
-            </span>
-          </label>
-        </div>
-
         {draft.action === 'timeout' && (
           <label>
             <span>Timeout minutes</span>
             <input
-              inputMode="numeric"
-              value={String(draft.timeoutMinutes)}
-              onChange={(event) => onUpdate('timeoutMinutes', Number(event.target.value.replace(/\D/gu, '')))}
+              type="number"
+              min={1}
+              step={1}
+              value={Number.isFinite(draft.timeoutMinutes) ? draft.timeoutMinutes : ''}
+              onChange={(event) => onChange({ timeoutMinutes: event.target.valueAsNumber })}
             />
           </label>
         )}
-        <div className="zenx-keyword-enabled">
-          <div>
-            <span className="zenx-keyword-enabled-title">Rule enabled</span>
-            <span>Disable the rule to prevent it from taking action.</span>
-          </div>
-          <Toggle
-            value={draft.enabled}
-            label="Rule enabled"
-            disabled={false}
-            onChange={(value) => onUpdate('enabled', value)}
+        <label>
+          <span>Applies to</span>
+          <SelectBox
+            ariaLabel="Rule channels"
+            value={draft.scope}
+            options={supportsCrossChannelKeywordAction(draft.action) ? scopeOptions : scopeOptions.slice(0, 1)}
+            onChange={(scope) => onChange({ scope })}
           />
-        </div>
+        </label>
       </div>
-
-      {status && <div className="zenx-keyword-status">{status}</div>}
+      {draft.scope === 'channel' ? (
+        <label>
+          <span>Channels</span>
+          <input
+            value={draft.channelSlug}
+            placeholder="channel, another-channel"
+            onChange={(event) => onChange({ channelSlug: event.target.value })}
+          />
+        </label>
+      ) : (
+        <span className="zenx-keyword-description">Uses the moderated channels in your Profile.</span>
+      )}
+      <label>
+        <span>Note (optional)</span>
+        <input
+          value={draft.note}
+          placeholder="Name this rule"
+          onChange={(event) => onChange({ note: event.target.value })}
+        />
+      </label>
+      {status && <div role="status">{status}</div>}
       <EditorActions className="zenx-keyword-actions">
-        <button className="primary" onClick={onSave}>
-          Save rule
+        <button
+          className="zenx-settings-editor-button zenx-keyword-delete"
+          aria-label="Delete moderation rule"
+          onClick={onDelete}
+        >
+          <DeleteIcon aria-hidden="true" /> Delete
+        </button>
+        <button className="zenx-settings-editor-button" onClick={onCancel}>
+          Cancel
+        </button>
+        <button
+          className="zenx-settings-editor-button primary"
+          disabled={Boolean(getKeywordPhraseError(draft)) || busy}
+          onClick={onSave}
+        >
+          {busy ? 'Saving…' : 'Save rule'}
         </button>
       </EditorActions>
     </div>

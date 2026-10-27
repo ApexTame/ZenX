@@ -1,37 +1,40 @@
-import { useCallback, useEffect, useRef } from 'react';
-import { applyKeywordRuleAction, findKeywordRuleMatch } from '~/modules/keyword-moderation/keywordModeration';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { applyKeywordRuleAction } from '~/modules/keyword-moderation/keywordModeration';
+import { createKeywordRuleMatcher } from '~/modules/keyword-moderation/keywordRules';
 import type { ModerationController } from '~/composables/useModeration';
 import type { ChatMessage } from '~/types/chat';
-import type { KeywordModerationRule, KeywordRuleMatch } from '~/types/moderation';
+import type { KeywordModerationRule } from '~/types/moderation';
 
 export function useChatKeywordModeration(
   channelSlug: string,
   rules: KeywordModerationRule[],
   moderation: ModerationController,
 ) {
-  const pending = useRef(new Map<string, { message: ChatMessage; match: KeywordRuleMatch }>());
+  const matchMessage = useMemo(() => createKeywordRuleMatcher(rules), [rules]);
+  const pending = useRef(new Map<string, ChatMessage>());
   useEffect(() => {
     if (!moderation.access.canModerate) return;
-    for (const [id, { message, match }] of pending.current) {
-      applyKeywordRuleAction(moderation, message, match, channelSlug);
+    for (const [id, message] of pending.current) {
+      const match = matchMessage(message.content, channelSlug);
+      if (match) applyKeywordRuleAction(moderation, message, match, channelSlug);
       pending.current.delete(id);
     }
-  }, [channelSlug, moderation]);
+  }, [channelSlug, moderation, matchMessage]);
   useEffect(() => {
     const actions = pending.current;
     return (): void => actions.clear();
-  }, []);
+  }, [channelSlug]);
   return useCallback(
     (message: ChatMessage): ChatMessage => {
-      const match = findKeywordRuleMatch(rules, message.content, channelSlug);
+      const match = matchMessage(message.content, channelSlug);
       if (!match) return message;
       const prepared = { ...message, keywordMatch: { ruleId: match.ruleId, label: match.label } };
       if (applyKeywordRuleAction(moderation, prepared, match, channelSlug) === 'not-ready') {
         if (pending.current.size >= 1_000) pending.current.delete(pending.current.keys().next().value ?? '');
-        pending.current.set(message.id, { message: prepared, match });
+        pending.current.set(message.id, prepared);
       }
       return prepared;
     },
-    [channelSlug, moderation, rules],
+    [channelSlug, moderation, matchMessage],
   );
 }

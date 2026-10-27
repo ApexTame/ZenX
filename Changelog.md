@@ -3,6 +3,7 @@
 - Added: Emote Tab Completion setting under Chat Input.
 - Fixed: Latency disappearing during playback.
 - Fixed: Adaptive Speed freezing and audio delays after buffering.
+- Improved: Keyword Moderation Rules with simpler editing and regex generation.
 
 # October 24, 2026
 
