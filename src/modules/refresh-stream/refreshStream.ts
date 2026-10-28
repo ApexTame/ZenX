@@ -1,16 +1,15 @@
 import { asRecord } from '~/common/objects';
 import { watchReactComponents } from '~/composables/UseReactHook';
 import { getNativePlayer, getPlayerVideo } from '~/composables/usePlayerHost';
+import type { PlaybackPlayer } from '~/modules/playback-speed/player';
 import { catchUpToLive } from '~/modules/refresh-stream/live-edge/catchUpToLive';
-import type { LiveEdgePlayer } from '~/modules/refresh-stream/live-edge/catchUpToLive';
 import { streamRefreshes, streamRefreshEvent } from '~/modules/refresh-stream/refreshStreamState';
 
 interface StreamQuality {
   name: string;
 }
 
-interface RefreshablePlayer extends LiveEdgePlayer {
-  getDuration: () => number;
+interface RefreshablePlayer extends PlaybackPlayer {
   getPath: () => string;
   load: (path: string) => void;
   play: () => void;
@@ -22,6 +21,7 @@ interface RefreshablePlayer extends LiveEdgePlayer {
   setQuality: (quality: StreamQuality) => void;
   setAutoQualityMode: (enabled: boolean) => void;
   setLiveLowLatencyEnabled: (enabled: boolean) => void;
+  setInitialBufferDuration: (duration: number) => void;
   addEventListener: (event: string, listener: () => void) => void;
   removeEventListener: (event: string, listener: () => void) => void;
 }
@@ -35,6 +35,7 @@ function isRefreshablePlayer(value: unknown): value is RefreshablePlayer {
       'getBufferDuration',
       'getPlaybackRate',
       'setPlaybackRate',
+      'getLiveLatency',
       'getDuration',
       'getPath',
       'load',
@@ -47,6 +48,7 @@ function isRefreshablePlayer(value: unknown): value is RefreshablePlayer {
       'setQuality',
       'setAutoQualityMode',
       'setLiveLowLatencyEnabled',
+      'setInitialBufferDuration',
       'addEventListener',
       'removeEventListener',
     ].every((method) => typeof player[method] === 'function')
@@ -76,7 +78,6 @@ export async function refreshStream(host: HTMLElement, signal: AbortSignal): Pro
   const request = new Promise<void>((resolve, reject) => {
     let settled = false;
     let timer = 0;
-    let catchingUp = false;
     let stopVideoWatch = (): void => undefined;
     const catchUp = new AbortController();
     const listeners = new Map<string, () => void>();
@@ -97,8 +98,6 @@ export async function refreshStream(host: HTMLElement, signal: AbortSignal): Pro
         if (!video.isConnected || player.getHTMLVideoElement() !== video) {
           throw new Error('The stream player changed while refreshing.');
         }
-        // Enable low latency before resuming so the reload starts near the live edge.
-        player.setLiveLowLatencyEnabled(true);
         // Kick's Ready listener reapplies its saved quality before this listener runs.
         const quality = autoQuality ? undefined : player.getQualities().find((item) => item.name === qualityName);
         if (quality) player.setQuality(quality);
@@ -112,11 +111,15 @@ export async function refreshStream(host: HTMLElement, signal: AbortSignal): Pro
       }
     };
     listeners.set('Ready', ready);
-    listeners.set('Playing', () => {
-      if (catchingUp || settled) return;
-      catchingUp = true;
-      void catchUpToLive(video, player, catchUp.signal).then(() => finish(), finish);
-    });
+    video.addEventListener(
+      'playing',
+      () => {
+        if (settled) return;
+        pageWindow.clearTimeout(timer);
+        void catchUpToLive(video, player, catchUp.signal).then(() => finish(), finish);
+      },
+      { once: true, signal: catchUp.signal },
+    );
     listeners.set('PlayerError', () => finish(new Error('Kick could not refresh the stream.')));
     listeners.set('Ended', () => finish(new Error('The live stream has ended.')));
     signal.addEventListener('abort', abort, { once: true });
@@ -136,6 +139,8 @@ export async function refreshStream(host: HTMLElement, signal: AbortSignal): Pro
         if (settled) return;
         try {
           // Reload through Kick's IVS player. HTMLVideoElement.load() tears down its blob source.
+          player.setLiveLowLatencyEnabled(true);
+          player.setInitialBufferDuration(0.8);
           player.load(path);
         } catch (error) {
           finish(error);

@@ -1,18 +1,19 @@
 import { createCatchUpPolicy } from '~/modules/playback-speed/catchUpPolicy';
 import { createNativePlaybackRate } from '~/modules/playback-speed/nativePlaybackRate';
 import { playbackEvents, readPlayback } from '~/modules/playback-speed/player';
-import type { PlaybackPlayer } from '~/modules/playback-speed/player';
+import type { PlaybackPlayer, PlaybackSample } from '~/modules/playback-speed/player';
 import type { PlaybackMode } from '~/modules/playback-speed/playbackPreferences';
 import { isRefreshingStream, streamRefreshEvent } from '~/modules/refresh-stream/refreshStreamState';
 
-export function createPlaybackController(video: HTMLVideoElement, player: PlaybackPlayer) {
+export function createPlaybackController(video: HTMLVideoElement, player: PlaybackPlayer, onLive?: () => void) {
   const lifetime = new AbortController();
-  const rates = createNativePlaybackRate(video, player);
+  const rates = createNativePlaybackRate(video, player, Boolean(onLive));
   const policy = createCatchUpPolicy();
   let mode: PlaybackMode = 'adaptive';
   let strength = 1.25;
   let initial = true;
   let yielded = false;
+  let liveSample: PlaybackSample | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   const cancel = (): void => {
     if (timer !== null) clearTimeout(timer);
@@ -25,6 +26,7 @@ export function createPlaybackController(video: HTMLVideoElement, player: Playba
   const suspend = (all = false): void => {
     cancel();
     policy.reset();
+    liveSample = null;
     if (all || mode === 'adaptive') rates.restore();
   };
   const tick = (safetyOnly = false): void => {
@@ -34,7 +36,7 @@ export function createPlaybackController(video: HTMLVideoElement, player: Playba
         !video.isConnected ||
         player.getHTMLVideoElement() !== video ||
         player.getDuration() !== Infinity ||
-        isRefreshingStream(video)
+        (!onLive && isRefreshingStream(video))
       )
         return suspend(true);
       const state = rates.poll();
@@ -50,6 +52,7 @@ export function createPlaybackController(video: HTMLVideoElement, player: Playba
       if (mode === 'adaptive' && (video.paused || video.seeking || video.ended || video.error || video.readyState < 3))
         return suspend();
       if (mode === 'adaptive' && initial && !state.neutral) {
+        if (onLive) return;
         rates.write(1, true);
         rates.restore();
         return;
@@ -67,6 +70,13 @@ export function createPlaybackController(video: HTMLVideoElement, player: Playba
       }
       const sample = readPlayback(video, player);
       if (!sample) return suspend();
+      if (onLive && state.neutral && sample.latency > 0 && sample.latency <= 0.95) {
+        liveSample ??= sample;
+        if (sample.time - liveSample.time >= 1000 && sample.position > liveSample.position) {
+          onLive();
+          return;
+        }
+      } else liveSample = null;
       const decision = policy.update(sample, {
         current: state.target ?? 1,
         active: state.active,

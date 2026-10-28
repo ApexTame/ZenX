@@ -13,7 +13,7 @@ interface OwnedRate {
 const sameRate = (actual: number, expected: number): boolean =>
   expected === 1 ? actual === 1 : Math.fround(actual) === Math.fround(expected);
 
-export function createNativePlaybackRate(video: HTMLVideoElement, player: PlaybackPlayer) {
+export function createNativePlaybackRate(video: HTMLVideoElement, player: PlaybackPlayer, refreshing = false) {
   let owned: OwnedRate | null = null;
   let writing = false;
   let restoring = false;
@@ -25,7 +25,7 @@ export function createNativePlaybackRate(video: HTMLVideoElement, player: Playba
   let recent: { rate: number; until: number }[] = [];
   let retry: ReturnType<typeof setTimeout> | null = null;
   const available = (): boolean =>
-    video.isConnected && player.getHTMLVideoElement() === video && !isRefreshingStream(video);
+    video.isConnected && player.getHTMLVideoElement() === video && (refreshing || !isRefreshingStream(video));
   const read = (): { native: number; video: number } => {
     const rates = { native: player.getPlaybackRate(), video: video.playbackRate };
     if (![rates.native, rates.video].every((rate) => Number.isFinite(rate) && rate > 0))

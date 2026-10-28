@@ -1,6 +1,7 @@
 # October 28, 2026
 
 - Fixed: Adaptive Speed causing problems for switching between streams.
+- Fixed: Refresh Player button not catching up to live reliably.
 
 # October 27, 2026
 
