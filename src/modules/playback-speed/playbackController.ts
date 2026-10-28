@@ -119,7 +119,7 @@ export function createPlaybackController(video: HTMLVideoElement, player: Playba
     video.addEventListener(event, interrupt, { signal: lifetime.signal });
   video.addEventListener('waiting', rebuffer, { signal: lifetime.signal });
   video.addEventListener(streamRefreshEvent, refresh, { signal: lifetime.signal });
-  video.ownerDocument.addEventListener('visibilitychange', sample, { signal: lifetime.signal });
+  video.ownerDocument.addEventListener('visibilitychange', interrupt, { signal: lifetime.signal });
   video.ownerDocument.defaultView?.addEventListener('pagehide', interrupt, { signal: lifetime.signal });
   nativeListeners('addEventListener');
 

@@ -1,4 +1,8 @@
-# October 28, 2026 (Pending)
+# October 28, 2026
+
+- Fixed: Adaptive Speed causing problems for switching between streams.
+
+# October 27, 2026
 
 - Added: Emote Tab Completion setting under Chat Input.
 - Fixed: Latency disappearing during playback.
