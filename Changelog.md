@@ -1,6 +1,7 @@
 # October 29, 2026
 
 - Fixed: Adaptive Speed audio delay on Firefox.
+- Fixed: Emote Tab Completion confusing emotes with commands.
 
 # October 28, 2026
 

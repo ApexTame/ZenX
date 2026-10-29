@@ -165,24 +165,21 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
 
       const text = editor.textContent ?? '';
       const beforeCaret = text.slice(0, getCaretOffset(editor));
-      const commandQuery = getQuickCommandQuery(beforeCaret);
-      if (commandQuery) {
-        if (!prefixEditorQuery(commandQuery, '/', editor)) return;
+      const quickQuery = emoteTabCompletion ? getQuickEmoteQuery(beforeCaret) : null;
+      if (quickQuery && getMatchingEmotes(emotes, quickQuery).length) {
+        if (!prefixEditorQuery(quickQuery, ':', editor)) return;
         consumeKeyboardEvent(event);
+        const next = { text: quickQuery, length: quickQuery.length + 1 };
+        queryRef.current = next;
+        setQuery(next);
+        setSelected(0);
+        setPosition(getPosition(editor, wrapper));
         return;
       }
 
-      if (!emoteTabCompletion) return;
-      const quickQuery = getQuickEmoteQuery(beforeCaret);
-      if (!quickQuery || !getMatchingEmotes(emotes, quickQuery).length) return;
-      if (!prefixEditorQuery(quickQuery, ':', editor)) return;
-
+      const commandQuery = getQuickCommandQuery(beforeCaret);
+      if (!commandQuery || !prefixEditorQuery(commandQuery, '/', editor)) return;
       consumeKeyboardEvent(event);
-      const next = { text: quickQuery, length: quickQuery.length + 1 };
-      queryRef.current = next;
-      setQuery(next);
-      setSelected(0);
-      setPosition(getPosition(editor, wrapper));
     };
     window.addEventListener('keydown', openWithTab, true);
     return (): void => window.removeEventListener('keydown', openWithTab, true);
