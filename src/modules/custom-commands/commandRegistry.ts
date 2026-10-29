@@ -49,12 +49,18 @@ export interface CommandUsagePart {
   highlightLength: number;
 }
 
-export function getQuickCommandQuery(value: string): string | null {
+function isCommandEnabled(command: CustomCommand, actionCommand: boolean): boolean {
+  return command !== ActionCommand || actionCommand;
+}
+
+export function getQuickCommandQuery(value: string, actionCommand: boolean): string | null {
   const query = value.match(/^([\w-]{1,40})$/u)?.[1];
   if (!query) return null;
 
   const search = query.toLocaleLowerCase();
-  const customCommandMatch = CustomCommands.some((command) => command.name.startsWith(search));
+  const customCommandMatch = CustomCommands.some(
+    (command) => isCommandEnabled(command, actionCommand) && command.name.startsWith(search),
+  );
   return customCommandMatch || KickCommandNames.some((command) => command.startsWith(search)) ? query : null;
 }
 
@@ -103,18 +109,28 @@ export function getCustomCommandUsageParts(usage: string, value: string): Comman
   return parts;
 }
 
-export function findCustomCommand(value: string): { command: CustomCommand; argumentsText: string } | null {
+export function findCustomCommand(
+  value: string,
+  actionCommand: boolean,
+): { command: CustomCommand; argumentsText: string } | null {
   const match = value.trim().match(/^\/(\S+)(?:\s+(.*))?$/u);
   if (!match) return null;
 
   const name = match[1]?.toLocaleLowerCase();
-  const command = CustomCommands.find((candidate) => candidate.name === name);
+  const command = CustomCommands.find(
+    (candidate) => isCommandEnabled(candidate, actionCommand) && candidate.name === name,
+  );
   return command ? { command, argumentsText: match[2] ?? '' } : null;
 }
 
-export function filterCustomCommands(value: string, canModerate: boolean): CustomCommand[] {
+export function filterCustomCommands(value: string, canModerate: boolean, actionCommand: boolean): CustomCommand[] {
   const query = value.trimStart().slice(1).split(/\s/u, 1)[0]?.toLocaleLowerCase() ?? '';
-  return CustomCommands.filter((command) => (!command.moderatorOnly || canModerate) && command.name.startsWith(query));
+  return CustomCommands.filter(
+    (command) =>
+      isCommandEnabled(command, actionCommand) &&
+      (!command.moderatorOnly || canModerate) &&
+      command.name.startsWith(query),
+  );
 }
 
 export function getCustomCommandCompletion(

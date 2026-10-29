@@ -1,6 +1,5 @@
 import { ComponentPortal } from '~/modules/mountComponent';
 import { getCustomCommandUsageParts } from '~/modules/custom-commands/commandRegistry';
-import { useChatFeature } from '~/composables/useChatFeature';
 import { useCustomCommandMenu } from '~/modules/custom-commands/useCustomCommandMenu';
 import { CommandHelp } from '~/modules/custom-commands/components/CommandHelp';
 function renderCommandUsage(usage: string, value: string): React.JSX.Element {
@@ -18,7 +17,7 @@ function renderCommandUsage(usage: string, value: string): React.JSX.Element {
   );
 }
 
-function ActiveCustomCommandMenu(): React.JSX.Element | null {
+export function CustomCommandMenu(): React.JSX.Element | null {
   const {
     commandMenuOpen,
     mountPoint,
@@ -62,9 +61,4 @@ function ActiveCustomCommandMenu(): React.JSX.Element | null {
       </li>
     </ComponentPortal>
   );
-}
-
-export function CustomCommandMenu(): React.JSX.Element | null {
-  const enabled = useChatFeature('actionCommand');
-  return enabled ? <ActiveCustomCommandMenu /> : null;
 }

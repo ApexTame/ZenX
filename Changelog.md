@@ -2,6 +2,7 @@
 
 - Fixed: Adaptive Speed audio delay on Firefox.
 - Fixed: Emote Tab Completion confusing emotes with commands.
+- Improved: Press Tab after a command name to see matching commands.
 
 # October 28, 2026
 

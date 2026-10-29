@@ -63,6 +63,7 @@ function getPosition(editor: HTMLElement, wrapper: HTMLElement): React.CSSProper
 
 export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapper: HTMLElement) {
   const emoteTabCompletion = useChatFeature('emoteTabCompletion');
+  const actionCommand = useChatFeature('actionCommand');
   const [editor, setEditor] = useState<KickEditorElement | null>(null);
   const [query, setQuery] = useState<SuggestionQuery | null>(null);
   const [selected, setSelected] = useState(0);
@@ -177,13 +178,13 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
         return;
       }
 
-      const commandQuery = getQuickCommandQuery(beforeCaret);
+      const commandQuery = getQuickCommandQuery(beforeCaret, actionCommand);
       if (!commandQuery || !prefixEditorQuery(commandQuery, '/', editor)) return;
       consumeKeyboardEvent(event);
     };
     window.addEventListener('keydown', openWithTab, true);
     return (): void => window.removeEventListener('keydown', openWithTab, true);
-  }, [editor, emotes, enabled, emoteTabCompletion, wrapper]);
+  }, [actionCommand, editor, emotes, enabled, emoteTabCompletion, wrapper]);
 
   useEffect(() => {
     if (!editor || !query || !suggestions.length) return;

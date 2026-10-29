@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useChatFeature } from '~/composables/useChatFeature';
 import { findReactComponent, findFiberParent, watchReactHost } from '~/composables/UseReactHook';
 import {
   CustomCommands,
@@ -52,6 +53,7 @@ function suppressNativeEmptyMessage(list: HTMLElement): () => void {
 
 export function useCustomCommandMenu() {
   const { timeline, state: chatState, settings, moderation, host } = useChatContext();
+  const actionCommand = useChatFeature('actionCommand');
   const completeCommand = useCallback(
     (commandName: string): void => setEditorText(`/${commandName} `, getChatHostInput(host)),
     [host],
@@ -110,7 +112,7 @@ export function useCustomCommandMenu() {
   }, [host, input]);
 
   const commandMenuOpen = value.trimStart().startsWith('/');
-  const commands = commandMenuOpen ? filterCustomCommands(value, moderation.access.canModerate) : CustomCommands;
+  const commands = filterCustomCommands(commandMenuOpen ? value : '/', moderation.access.canModerate, actionCommand);
   const hasCommands = commands.length > 0;
 
   useEffect(() => {
@@ -208,7 +210,7 @@ export function useCustomCommandMenu() {
 
       if (event.key !== 'Enter') return;
 
-      const match = findCustomCommand(input.textContent ?? '');
+      const match = findCustomCommand(input.textContent ?? '', actionCommand);
       if (
         !match ||
         (!match.argumentsText.trim() && match.command.name !== 'help') ||
@@ -235,7 +237,15 @@ export function useCustomCommandMenu() {
     };
     window.addEventListener('keydown', execute, true);
     return (): void => window.removeEventListener('keydown', execute, true);
-  }, [completeCommand, host, input, timeline, chatState.replaySource, settings.performance.historyLimit]);
+  }, [
+    actionCommand,
+    completeCommand,
+    host,
+    input,
+    timeline,
+    chatState.replaySource,
+    settings.performance.historyLimit,
+  ]);
 
   return {
     commandMenuOpen,
