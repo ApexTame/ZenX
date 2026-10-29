@@ -17,6 +17,7 @@ export function createNativePlaybackRate(video: HTMLVideoElement, player: Playba
   let owned: OwnedRate | null = null;
   let writing = false;
   let restoring = false;
+  let restoreReady = false;
   let attempts = 0;
   let failures = 0;
   let waitUntil = 0;
@@ -35,7 +36,7 @@ export function createNativePlaybackRate(video: HTMLVideoElement, player: Playba
   const set = (rate: number): void => {
     writing = true;
     try {
-      player.setPlaybackRate(rate);
+      player.setPlaybackRate(Math.fround(rate));
     } finally {
       writing = false;
     }
@@ -46,6 +47,7 @@ export function createNativePlaybackRate(video: HTMLVideoElement, player: Playba
     const previous = owned;
     owned = null;
     restoring = false;
+    restoreReady = false;
     attempts = 0;
     failures = 0;
     waitUntil = 0;
@@ -103,8 +105,15 @@ export function createNativePlaybackRate(video: HTMLVideoElement, player: Playba
       external,
     };
   };
-  const restore = (): void => {
-    if (!owned || writing || retry !== null || disposed) return;
+  const restore = (final = false): void => {
+    if (!owned || writing || disposed) return;
+    const playable = !video.paused && !video.seeking && video.readyState >= 3;
+    if (playable && !restoreReady) {
+      attempts = 0;
+      failures = 0;
+    }
+    restoreReady = playable;
+    if (retry !== null) return;
     if (!restoring) {
       waitUntil = owned.until;
       recent = recent.filter((entry) => performance.now() < entry.until);
@@ -118,7 +127,7 @@ export function createNativePlaybackRate(video: HTMLVideoElement, player: Playba
       if (!belongs(rates, owned)) return forget();
       const neutral = matches(rates, owned.original);
       if (neutral && performance.now() >= waitUntil) return forget();
-      if (canWrite && (!neutral || !queued)) {
+      if (canWrite && (!neutral || !queued) && (attempts === 0 || playable || final)) {
         attempts += 1;
         queued = true;
         set(owned.original);
@@ -127,7 +136,7 @@ export function createNativePlaybackRate(video: HTMLVideoElement, player: Playba
     } catch {
       failures += 1;
     } finally {
-      if (owned && ((canWrite && failures < 3) || performance.now() < waitUntil)) {
+      if (owned && ((canWrite && failures < 3 && playable) || performance.now() < waitUntil)) {
         retry = setTimeout(() => {
           retry = null;
           restore();
@@ -179,7 +188,7 @@ export function createNativePlaybackRate(video: HTMLVideoElement, player: Playba
       if (retry !== null) clearTimeout(retry);
       retry = null;
       try {
-        restore();
+        restore(true);
       } finally {
         disposed = true;
         forget();

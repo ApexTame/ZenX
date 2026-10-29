@@ -1,3 +1,7 @@
+# October 29, 2026
+
+- Fixed: Adaptive Speed audio delay on Firefox.
+
 # October 28, 2026
 
 - Fixed: Adaptive Speed causing problems for switching between streams.
