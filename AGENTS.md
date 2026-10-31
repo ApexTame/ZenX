@@ -1,107 +1,113 @@
-# ZenX Agent Guide
+# ZenX
 
-Hello i go By Apex Online but my Extension Called ZenX. I am a software engineer and the creator of ZenX. I have been working on this project for a while and I am excited to share it with you. This guide will help you understand how to work with the ZenX codebase and how to contribute to the project.
+ZenX is a Kick extension built with TypeScript, React, SCSS, and Vite. It adds custom chat, emotes, moderation tools, player controls, and configurable modules. We ship Manifest V3 builds for Chromium and Firefox.
 
-## Project Overview
+## What matters
 
-ZenX is a chrome extension for kick. where rebuilds the chat experience with a custom Rebuilt Chat, emote support, moderation tools, cosmetics, and a wide set of configurable modules for quality-of-life improvements
+### 1. Feel native
 
-## Development Workflow
+Features should fit Kick's behavior and visual language. Use its React-owned hosts and native player interfaces. Preserve playback, audio, chat, and navigation behavior unless changing them is the task.
 
-- Do not run `npm run build` inside agent sessions.
-- Start `npm run dev` only when changed code needs generation and no watcher for this worktree and browser target is running.
-- Run `npm run check` for TypeScript, ESLint, and Sass validation.
-- Run `npx eslint [directory] --fix` if there are ESLint errors after running the check.
-- Fix check failures until the project is green.
-- Do not add test files or a test runner. Use static checks and verify changed behavior in the browser when available; report any unverified behavior.
-- Keep each feature scoped and verify it before integration. For a new feature thread or delegated work, read [parallel-work](.agents/skills/parallel-work/SKILL.md). Use the thread's own checkout and preserve other agents' edits, processes, and sessions.
-- Always use [browser-skill](.agents/skills/browser-skill/SKILL.md) for Helium/Chromium behavior testing and [test-zenx-firefox](.agents/skills/test-zenx-firefox/SKILL.md) for Firefox. Restore temporary settings and report unverified behavior. Documentation-only changes do not need browser testing.
-- Send chat messages needed for a requested test only to `https://kick.com/apex-tame`. Confirm the channel before sending and keep clearly marked test messages to a minimum. Other streams are for read-only or playback testing.
+### 2. Stay fast
 
-# Codebase Organization
+Opening a stream should not wait for unopened settings or unrelated feature work. Avoid repeated whole-page scans, unnecessary renders, duplicate requests, and continuously repainting animations. Measure before claiming a speed improvement; separate controlled checks from real browser results.
 
-- Follow the existing codebase structure, naming conventions, and coding style.
-- For Kick page integration, use the existing Kick React hook helpers to find and mount against React-owned hosts. Do not add DOM polling or selector-based mounts when a React host is available. Use the matched host for its own geometry and interactions, especially when a page has multiple chats.
+### 3. Support both browsers
 
-## React UI Style
+Consider Chromium and Firefox when changing background work, extension APIs, messages, and media behavior. A passing Helium check does not establish Firefox compatibility.
 
-- Shared UI belongs in `src/UI`; input controls and their local hooks belong in `src/app/settings/components/inputs`. Feature views belong in their module's `components` folder. Keep Settings-specific views in `src/app/settings/components` and chat-specific views with their chat feature.
-- Use small, explicit props and compose views with children. Reuse existing controls and editor framing instead of repeating their markup or adding a generic UI schema.
-- Render repeated UI in named components with focused props rather than large inline render helpers. Keep interaction and data logic in local hooks when a view needs them; avoid hooks or wrapper components that only pass through to another function.
-- Import shared UI and controls directly from their files. Keep feature views in `components`, and reuse `src/UI` and `src/app/settings/components/inputs` instead of adding another shared component container.
-- Features that only control native Kick UI should use the existing React host helpers and a cleanup function. Do not add an empty React view, polling loop, or selector mount for those features.
-- Keep navigation, persistence, subscriptions, and interaction cleanup in hooks with their owner. Keep state updaters pure; perform writes in event handlers or the existing persistence hooks.
-- Preserve slider preview/commit behavior and the existing refs and animation frames used for dragging and player volume. Do not move every pointer update into React state.
-- Keep shared styles in `src/assets/Scss/ui`, theme tokens in `src/assets/Scss/_tokens.scss`, and feature styles with their existing owner. Preserve existing classes and appearance during code-only refactors.
-- Kick renders native sidebar views and shared icons with its own React instance. Preserve their compiler exclusions; do not introduce ZenX hooks into those native views.
-- When adding new icons, use only the project's existing icon sources (such as Font Awesome or Lucide), include the source's copyright and license comment at the top of the icon file, and do not add any new icon libraries.
+### 4. Respect existing state
 
-## Dead Code and Useless Code Removal
+Keep saved settings, moderation rules, and history working across updates. Use the existing persistence flow and make schema or setting-ID changes deliberately. Browser profiles, installed addons, and development watchers may be shared with other tasks.
 
-Proactively remove unused or unnecessary code with every change.
+## Working here
 
-- Remove code that becomes unused as a result of your change.
-- Clean up adjacent dead, redundant, or obsolete code when it is clearly safe to do so.
-- Delete dead code rather than commenting it out.
-- Check for orphaned files, imports, functions, classes, variables, configuration, and other artifacts that are no longer referenced.
-- Before finishing, ask: "After my change, is there any code that nothing calls, imports, or references?"
-- If the answer is yes, delete it rather than leaving it behind.
+Read the applicable `AGENTS.md` or `Agent.md` before editing. Confirm the absolute checkout path, branch, working changes, and worktree list; the selected folder can be stale.
 
-# Rules and Guidelines
+Find the cause before adding machinery. Keep a small fix small, remove complexity when it stops earning its place, and preserve established behavior during refactors. Follow the maintainer's explicit scope and existing authorization. Explain real conflicts instead of inventing approval steps.
 
-- Dont Use 300 lines of code for a bug fix and dont use 300 lines of tests. Keep it simple and clean.
-- when explaining a bug fix or feature, explain it in simple terms and avoid technical jargon. Use examples and analogies to make it easier to understand not impossible to understand terms.
+For feature worktrees or delegated work, follow [parallel-work](.agents/skills/parallel-work/SKILL.md). Keep dependencies separate and preserve other tasks' edits, processes, and sessions. Use other skills when they help the actual task.
 
-#### Memory Management
+## Runtime boundaries
 
-- Always dispose of timers, listeners, and observers in cleanup methods
-- Use `dispose()` or cleanup functions in React `useEffect` hooks
+- **Kick page:** the page application, custom chat, modules, and access to Kick's React and IVS player. `src/modules/main.ts` enters through `src/app/site`.
+- **Content script:** extension-side injection and the page-to-extension bridge. Page globals and extension APIs belong to different execution contexts.
+- **Background:** extension settings persistence and cross-tab messages. Chromium uses a service worker; Firefox uses background scripts. Do not assume a page DOM or permanent in-memory state.
+- **IVS worker:** Kick's media worker, distinct from the extension background runtime. Serialized helpers must carry their runtime dependencies with them.
+- **Module:** a feature definition with settings and an effect/cleanup lifecycle. Use the existing registry and runner instead of a second startup system.
 
-### Restricted Elements
+Validate data crossing these boundaries. Reuse the message helpers and persistence code, including string serialization for Firefox page/content events. Keep permissions and exposed extension resources limited to what the feature needs.
 
-- `<header>`
-- `<section>`
-- `<article>`
-- `<nav>`
-- `<aside>`
-- `<footer>`
-- `<strong>`
-- `<small>`
-- `<figure>` / `<figcaption>` etc.
+## Common ways to break the project
 
-# Codebase Organization
+1. **Using the wrong build.** Check which checkout and development folder the installed addon uses. A watcher in another checkout does not generate your changes. Avoid duplicate watchers and broad process kills; stop only identified processes you own.
+2. **Assuming the first render is ready.** Kick can create, replace, or detach a player after its controls appear. Use the React helpers, recover when native dependencies become available, and release old ownership on navigation or replacement.
+3. **Letting one failure break cleanup.** A released getter or failed feature must not prevent other integrations from updating or disposing. Release timers, listeners, observers, requests, animation frames, and native patches.
+4. **Changing shared test state.** Worktrees do not isolate browser preferences or installed addons. Restore temporary settings, remove probes, close owned sessions, and keep credentials and private data out of logs and commits.
 
-```
-ZenX/
-├── public/               # Extension icons and static assets
-├── release/              # Release packaging output
-├── scripts/              # Build and style-check scripts
-├── src/
-│   ├── app/              # Chat and settings interfaces
-│   ├── assets/           # Icons, images, and shared styles
-│   ├── background/       # Service worker and background messaging
-│   ├── common/           # Shared domain utilities and chat helpers
-│   ├── composables/      # Reusable React hooks and feature logic
-│   ├── content/          # Kick page integration and permission frame
-│   ├── db/               # IndexedDB persistence and stored settings
-│   ├── lib/              # External integrations and general utilities
-│   ├── modules/          # Independent extension features
-│   ├── store/            # Application state
-│   ├── UI/               # Shared UI and editor framing
-│   └── types/            # Shared TypeScript types
-├── manifest.ts           # Chrome extension manifest
-├── index.html            # Vite entry document
-├── package.json          # Scripts and dependencies
-├── vite.config.ts        # Vite configuration
-└── tsconfig*.json        # TypeScript configuration
-```
+## Cover the relevant paths
 
-## Changelog Wording
+Before calling a behavior change complete, identify which cases it affects:
 
-- Write short, simple text for users, matching the existing changelog style.
-- Describe what users can do or what was fixed. Leave code details and technical explanations in the commit description.
-- Use the existing `Added:`, `Improved:`, and `Fixed:` prefixes. Keep each entry focused on one change.
+- **Browsers:** Chromium/Helium and Firefox. State what was actually verified.
+- **Surfaces:** live streams, VODs, clips, offline channels, theatre/fullscreen, pop-out chat, embeds, and the creator dashboard where applicable.
+- **Lifecycle:** initial load, late readiness, SPA navigation, enable/disable/re-enable, player replacement, background tabs, and restored tabs.
+- **State:** existing saved values, unset/default values, allowed channels, and multiple player/chat hosts when supported.
 
-## Project Goal
+Exercise the cases connected to the change. Use each matched host for its own data, geometry, and interactions; a document-wide first match can attach one player's controls to another.
 
-The project should feel intentional from the first file you open: easy to understand, easy to extend, and free of scattered fixes.
+## Development and verification
+
+| Command | Purpose |
+| --- | --- |
+| `npm ci --include=optional` | Install this checkout's dependencies. Never share `node_modules` through junctions or symlinks. |
+| `npm run dev` | Generate and watch the Chromium development addon. |
+| `npm run dev:firefox` | Generate and watch the Firefox development addon. |
+| `npm run check` | Run TypeScript, ESLint, and Sass validation. |
+
+- Do not run `npm run build` inside agent sessions or use production builds as validation.
+- Start a watcher only when generation is needed and this checkout/browser target has no watcher. The dev endpoints use ports 5173 for Chromium and 5174 for Firefox; avoid collisions between worktrees.
+- Test `dist/chrome-mv3-dev` or `dist/firefox-mv3-dev`. Confirm the loaded addon path. Wait for generation before requesting an extension reload and explain which entry-point or manifest change requires it.
+- Run `npm run check` for source changes and fix failures. Use `npx eslint [changed directory] --fix` for lint errors, then recheck.
+- Do not add test files or a test runner. Use meaningful controlled checks and browser verification, rather than checks that only repeat the implementation.
+- Use [browser-skill](.agents/skills/browser-skill/SKILL.md) for Helium/Chromium and [test-zenx-firefox](.agents/skills/test-zenx-firefox/SKILL.md) for Firefox. Coordinate shared resources and check the integrated candidate.
+- Only send chat messages needed for a test to `https://kick.com/apex-tame`. Confirm the channel first and keep clearly marked test messages to a minimum. Other streams are for read-only or playback testing.
+- Documentation-only changes need a diff/link review, not a browser session. Run `git diff --check` before handing off.
+- Report unavailable checks plainly. Fixtures, screenshots, and compilation do not prove real ad blocking, heard-audio sync, or an intermittent loading fix.
+
+## Code style
+
+- Use clear TypeScript types at interfaces and validate `unknown` input. Prefer useful inference for locals; do not escape type problems with `any` or broad casts.
+- Put shared UI in `src/UI`, settings inputs and their local hooks in `src/app/settings/components/inputs`, and feature views in the module's `components` folder. Keep chat and settings views with their owners.
+- Compose small views with explicit props and children. Give repeated UI a focused named component. Avoid generic UI schemas, pass-through hooks, wrapper-only components, and abstractions with one trivial caller.
+- Keep navigation, persistence, subscriptions, and interaction cleanup with their owner. Keep state updaters pure; write in event handlers or existing persistence hooks.
+- Preserve slider preview/commit behavior and refs/animation frames for dragging and player volume. Do not send every pointer update through React state.
+- Use Kick React helpers for discovery and mounting. Do not add DOM polling or selector mounts when a React-owned host exists. Native-only behavior needs a cleanup function, not an empty React view.
+- Kick renders some native views and icons with its own React instance. Preserve their compiler exclusions and do not introduce ZenX hooks into those views.
+- Import shared controls directly from their files. Reuse their behavior and editor framing instead of repeating markup.
+- Keep shared SCSS in `src/assets/Scss/ui`, tokens in `src/assets/Scss/_tokens.scss`, and feature styles with their existing owner. Preserve classes and appearance during code-only cleanup.
+- Use existing icon sources. Keep the source copyright/license comment on new icons and do not add an icon library.
+- Explain constraints and browser quirks in comments. Remove narration, stale history, and commented-out dead code.
+- Remove imports, helpers, styles, files, and artifacts made unused by the change. Clean adjacent dead code when removal is clearly safe; avoid an unrelated cleanup sweep.
+- Do not introduce the restricted UI elements: `header`, `section`, `article`, `nav`, `aside`, `footer`, `strong`, `small`, `figure`, or `figcaption`. Native Kick hosts with those tags still need to be discoverable.
+
+## Where code lives
+
+- `src/app/site`, `src/app/chat`, `src/app/settings`: page startup and application views.
+- `src/modules`: feature definitions, behavior, views, and module lifecycle.
+- `src/composables`, `src/lib/Kick`: shared hooks, native hosts, Kick requests, realtime connections, and player integration.
+- `src/content`, `src/background`: extension injection, bridging, and background work.
+- `src/db`, `src/store`: persistence and application state. `src/common`, `src/types`: shared domain logic and types.
+- `src/UI`, `src/assets`: shared controls, icons, and styles.
+- `manifest.ts`, `vite.config.ts`, `scripts`: browser manifests, development generation, checks, and packaging.
+- `public`, `release`: static extension assets and release output.
+
+## Delivery and documentation
+
+Keep implementation notes and temporary probes outside tracked source. Document durable decisions and hard-to-discover constraints; update or remove stale guidance instead of appending a history of fixes.
+
+Commit, merge, push, or open a PR within the task's authorization. Follow [commit](.agents/skills/commit/SKILL.md) when committing and preserve unrelated work. Remove a worktree or branch only when requested and after verifying that it is clean and fully merged.
+
+Use short user-facing changelog entries when requested: `Added:`, `Improved:`, or `Fixed:`. Describe the behavior; put implementation details in the commit description.
+
+Explain what changed, why, what was checked, and any remaining limits in plain language. Do not claim a performance gain or browser fix beyond the evidence collected.
