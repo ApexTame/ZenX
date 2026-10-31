@@ -2,6 +2,7 @@ type SettingsListener = () => void;
 
 interface SettingsStore {
   open: boolean;
+  hasOpened: boolean;
   listeners: Set<SettingsListener>;
 }
 
@@ -12,6 +13,7 @@ type SettingsGlobal = typeof globalThis & {
 const settingsGlobal = globalThis as SettingsGlobal;
 const settingsStore = settingsGlobal.__zenxSettingsStore ?? {
   open: false,
+  hasOpened: false,
   listeners: new Set<SettingsListener>(),
 };
 
@@ -25,9 +27,14 @@ export function getSettingsOpen(): boolean {
   return settingsStore.open;
 }
 
+export function hasOpenedSettings(): boolean {
+  return settingsStore.hasOpened;
+}
+
 export function openSettings(): void {
   if (settingsStore.open) return;
   settingsStore.open = true;
+  settingsStore.hasOpened = true;
   notifyListeners();
 }
 

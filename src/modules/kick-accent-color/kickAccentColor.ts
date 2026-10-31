@@ -85,14 +85,20 @@ export function normalizeKickAccentColor(value: unknown): string {
 }
 
 export function applyKickAccentColor(pageDocument: Document, value: string): () => void {
+  let color = normalizeKickAccentColor(value);
+  // Color previews can replace the controller without replacing the module's cleanup.
+  const stop = (): void => activeControllers.get(pageDocument)?.stop();
   const activeController = activeControllers.get(pageDocument);
+  if (color === defaultKickAccent) {
+    activeController?.stop();
+    return stop;
+  }
   if (activeController) {
-    activeController.update(value);
-    return activeController.stop;
+    activeController.update(color);
+    return stop;
   }
 
   const pageWindow = pageDocument.defaultView ?? window;
-  let color = normalizeKickAccentColor(value);
   const variables = new Set(kickBrandVariables);
   const patches = new Map<StyleElement, PatchedProperties>();
   const hosts = new Set<StyleElement>();
@@ -241,5 +247,5 @@ export function applyKickAccentColor(pageDocument: Document, value: string): () 
   });
   activeControllers.set(pageDocument, controller);
 
-  return controller.stop;
+  return stop;
 }

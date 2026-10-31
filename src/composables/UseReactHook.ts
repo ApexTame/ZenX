@@ -1,3 +1,5 @@
+import { log } from '~/lib/logger';
+
 export interface ReactFiber<Props extends object = object> {
   tag?: number;
   child: ReactFiber | null;
@@ -299,6 +301,18 @@ export function watchReactComponents<Props extends object, Data>({
   document: pageDocument = document,
 }: HookOptions<Props, Data>): () => void {
   let mounted = new Map<ReactFiber, { key: string; unhook: () => void }>();
+  let warned = false;
+  const report = (error: unknown): void => {
+    if (!warned) log.warn('Could not synchronize a Kick React integration', error);
+    warned = true;
+  };
+  const unhook = (entry: { unhook: () => void }): void => {
+    try {
+      entry.unhook();
+    } catch (error) {
+      report(error);
+    }
+  };
   let watcher = watchers.get(pageDocument);
   if (!watcher) {
     watcher = createWatcher(pageDocument);
@@ -308,25 +322,29 @@ export function watchReactComponents<Props extends object, Data>({
   const unsubscribe = watcher.subscribe((fibers) => {
     const next = new Map<ReactFiber, { key: string; unhook: () => void }>();
     for (const fiber of fibers) {
-      const match = identify(fiber as ReactFiber<Props>);
-      if (!match) continue;
-      const previousKey = mounted.has(fiber) ? fiber : fiber.alternate;
-      const previous = previousKey ? mounted.get(previousKey) : undefined;
-      if (previousKey) mounted.delete(previousKey);
-      if (previous?.key === match.key) {
-        next.set(fiber, previous);
-        continue;
+      try {
+        const match = identify(fiber as ReactFiber<Props>);
+        if (!match) continue;
+        const previousKey = mounted.has(fiber) ? fiber : fiber.alternate;
+        const previous = previousKey ? mounted.get(previousKey) : undefined;
+        if (previousKey) mounted.delete(previousKey);
+        if (previous?.key === match.key) {
+          next.set(fiber, previous);
+          continue;
+        }
+        if (previous) unhook(previous);
+        next.set(fiber, { key: match.key, unhook: hook(fiber as ReactFiber<Props>, match.data) });
+      } catch (error) {
+        report(error);
       }
-      previous?.unhook();
-      next.set(fiber, { key: match.key, unhook: hook(fiber as ReactFiber<Props>, match.data) });
     }
-    mounted.forEach((entry) => entry.unhook());
+    mounted.forEach(unhook);
     mounted = next;
   });
 
   return (): void => {
     unsubscribe();
-    mounted.forEach((entry) => entry.unhook());
+    mounted.forEach(unhook);
     mounted.clear();
   };
 }

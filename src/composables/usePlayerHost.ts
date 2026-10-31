@@ -1,6 +1,15 @@
 import { findFiberParent, findReactComponent, getReactFiber, getReactRoot } from '~/composables/UseReactHook';
 import type { ReactFiber } from '~/composables/UseReactHook';
 
+function getNativeVideo(player?: { getHTMLVideoElement?: () => HTMLVideoElement }): HTMLVideoElement | null {
+  try {
+    const video = player?.getHTMLVideoElement?.();
+    return video instanceof HTMLVideoElement ? video : null;
+  } catch {
+    return null;
+  }
+}
+
 export function getPlayerFiber(element: HTMLElement): ReactFiber | null {
   return findFiberParent<Record<string, unknown>>(
     getReactFiber(element),
@@ -33,19 +42,19 @@ export function getPlayerVideo(element: HTMLElement): HTMLVideoElement | null {
     (fiber) => typeof fiber.memoizedProps?.videoPlayer?.getHTMLVideoElement === 'function',
     root,
   )?.memoizedProps?.videoPlayer;
-  const nativeVideo = player?.getHTMLVideoElement?.();
-  if (nativeVideo instanceof HTMLVideoElement) return nativeVideo;
+  const nativeVideo = getNativeVideo(player);
+  if (nativeVideo) return nativeVideo;
   const host = root.stateNode;
   if (host instanceof HTMLElement) {
     const portaledPlayer = findReactComponent<{ videoPlayer?: { getHTMLVideoElement?: () => HTMLVideoElement } }>(
       (fiber) => {
-        const video = fiber.memoizedProps?.videoPlayer?.getHTMLVideoElement?.();
-        return video instanceof HTMLVideoElement && host.contains(video);
+        const video = getNativeVideo(fiber.memoizedProps?.videoPlayer);
+        return video !== null && host.contains(video);
       },
       getReactRoot(element.ownerDocument),
     )?.memoizedProps?.videoPlayer;
-    const video = portaledPlayer?.getHTMLVideoElement?.();
-    if (video instanceof HTMLVideoElement) return video;
+    const video = getNativeVideo(portaledPlayer);
+    if (video) return video;
   }
   const video = findReactComponent<Record<string, unknown>>(
     (fiber) => fiber.type === 'video' && fiber.memoizedProps?.id === 'video-player',
@@ -61,7 +70,7 @@ export function getNativePlayer<Player>(
   // Kick's reverse portal gives the video a different React owner from its player API.
   const fiber = findReactComponent<{ videoPlayer?: { getHTMLVideoElement?: () => HTMLVideoElement } }>((candidate) => {
     const player = candidate.memoizedProps?.videoPlayer;
-    return matches(player) && player?.getHTMLVideoElement?.() === video;
+    return matches(player) && getNativeVideo(player) === video;
   }, getReactRoot(video.ownerDocument));
   const player = fiber?.memoizedProps?.videoPlayer;
   return matches(player) ? player : null;

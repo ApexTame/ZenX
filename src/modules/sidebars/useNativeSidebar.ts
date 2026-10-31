@@ -62,8 +62,12 @@ function watchSidebar(): () => void {
       const store = findNativeSidebarStore(fiber);
       const host = getReactHost(section!);
       if (!observer || !store || !host) return null;
-      const template = findNativeSidebar(section!);
-      if (current && (current.owner === fiber || current.owner.alternate === fiber)) {
+      const sameOwner = current && (current.owner === fiber || current.owner.alternate === fiber);
+      const template =
+        sameOwner && snapshot.template?.onlineLink && snapshot.template.offlineLink
+          ? snapshot.template
+          : findNativeSidebar(section!);
+      if (sameOwner) {
         const improved =
           template &&
           (!snapshot.template ||

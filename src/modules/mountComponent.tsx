@@ -3,6 +3,7 @@ import { Component, Fragment } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
+import { asRecord } from '~/common/objects';
 import { log } from '~/lib/logger';
 import type { ReactFiber } from '~/composables/UseReactHook';
 import { watchReactComponents } from '~/composables/UseReactHook';
@@ -189,6 +190,8 @@ const controls = new WeakMap<Document, Map<ControlOptions['target'], ReturnType<
 function createControlGroup(pageDocument: Document, target: ControlOptions['target']) {
   const entries = new Map<string, ControlOptions>();
   const mounts = new Map<MountedComponent, HTMLElement>();
+  const identities = new WeakMap<object, number>();
+  let nextIdentity = 0;
   const render = (host: HTMLElement): ReactNode =>
     [...entries.values()]
       .filter((entry) => entry.visible?.() !== false)
@@ -197,9 +200,21 @@ function createControlGroup(pageDocument: Document, target: ControlOptions['targ
         <Fragment key={entry.id}>{typeof entry.content === 'function' ? entry.content(host) : entry.content}</Fragment>
       ));
   const refresh = (): void => mounts.forEach((host, mount) => mount.render(render(host)));
-  const stop = watchReactComponents<Record<string, unknown>, HTMLElement>({
+  const stop = watchReactComponents<Record<string, unknown>, HTMLElement | null>({
     document: pageDocument,
     identify: (fiber) => {
+      if (target === 'player') {
+        const player = asRecord(fiber.memoizedProps?.videoPlayer);
+        const video = fiber.type === 'video' && fiber.memoizedProps?.id === 'video-player';
+        const source = video ? fiber.stateNode : player;
+        if (source && typeof source === 'object' && (video || typeof player?.getHTMLVideoElement === 'function')) {
+          if (!identities.has(source)) identities.set(source, ++nextIdentity);
+          return {
+            key: `${pageDocument.location.pathname}:${identities.get(source)}`,
+            data: video && source instanceof HTMLVideoElement ? source : null,
+          };
+        }
+      }
       const testId = target === 'player' ? 'video-player-pip' : 'sub-button';
       if (typeof fiber.type !== 'string' || fiber.memoizedProps?.['data-testid'] !== testId) return null;
       return fiber.stateNode instanceof HTMLElement
@@ -207,6 +222,20 @@ function createControlGroup(pageDocument: Document, target: ControlOptions['targ
         : null;
     },
     hook: (_fiber, anchor) => {
+      if (anchor instanceof HTMLVideoElement) {
+        const lifetime = new AbortController();
+        for (const event of ['loadedmetadata', 'playing'])
+          anchor.addEventListener(event, refresh, { signal: lifetime.signal });
+        refresh();
+        return (): void => {
+          lifetime.abort();
+          refresh();
+        };
+      }
+      if (!anchor) {
+        refresh();
+        return refresh;
+      }
       if (!anchor.parentElement) return (): void => undefined;
       const mount = mountComponent(anchor.parentElement, render(anchor), anchor);
       mounts.set(mount, anchor);
