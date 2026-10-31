@@ -1,30 +1,25 @@
 import { getKickRoute } from '~/common/kickRoute';
-import { findFiberParent, findReactComponent, watchReactComponents } from '~/composables/UseReactHook';
+import { findReactComponent, watchReactHost } from '~/composables/UseReactHook';
 import { mountComponent } from '~/modules/mountComponent';
 import { StreamStatsButton } from '~/modules/stream-stats/components/StreamStatsButton';
 import '~/assets/Scss/modules/stream-stats.scss';
 
-export function mountStreamStats(): () => void {
-  return watchReactComponents<Record<string, unknown>, HTMLButtonElement>({
-    identify: (fiber) => {
-      if (fiber.type !== 'svg' || fiber.memoizedProps?.['data-ds-icon'] !== 'Share') return null;
-      if (getKickRoute(location.pathname).kind !== 'channel') return null;
-      const buttonFiber = findFiberParent(fiber.return, (parent) => parent.type === 'button');
-      const group = findFiberParent(buttonFiber?.return ?? null, (parent) => parent.type === 'div', 60);
-      if (
-        !group ||
-        !findReactComponent<Record<string, unknown>>(
-          (child) => child.memoizedProps?.['data-testid'] === 'viewer-count',
-          group,
-        )
-      )
-        return null;
-      const button = buttonFiber?.stateNode;
-      return button instanceof HTMLButtonElement ? { key: location.pathname, data: button } : null;
+export function mountStreamStats(pageDocument: Document = document): () => void {
+  return watchReactHost(
+    (_props, fiber) => {
+      if (fiber.type !== 'button') return false;
+      if (getKickRoute(pageDocument.location.pathname, pageDocument.location.search).kind !== 'channel') return false;
+      return Boolean(
+        findReactComponent<Record<string, unknown>>(
+          (child) => child.type === 'svg' && child.memoizedProps?.['data-ds-icon'] === 'Share',
+          fiber,
+        ),
+      );
     },
-    hook: (_fiber, anchor) => {
-      if (!anchor.parentElement) return (): void => undefined;
+    (anchor) => {
+      if (!(anchor instanceof HTMLButtonElement) || !anchor.parentElement) return (): void => undefined;
       return mountComponent(anchor.parentElement, <StreamStatsButton anchor={anchor} />, anchor).unmount;
     },
-  });
+    pageDocument,
+  );
 }

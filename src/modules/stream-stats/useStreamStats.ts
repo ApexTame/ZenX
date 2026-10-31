@@ -1,21 +1,31 @@
 import { useEffect, useState } from 'react';
 import { getNativePlayer } from '~/composables/usePlayerHost';
 import { isStreamStatsPlayer, readStreamStats } from '~/modules/stream-stats/streamStats';
-import type { StreamStats } from '~/modules/stream-stats/streamStats';
+import type { StreamStatsGroup } from '~/modules/stream-stats/streamStats';
 
-export function useStreamStats(video: HTMLVideoElement): StreamStats {
-  const [stats, setStats] = useState(() => readStreamStats(video, getNativePlayer(video, isStreamStatsPlayer)));
+function sampleStreamStats(video: HTMLVideoElement): StreamStatsGroup[] {
+  try {
+    return readStreamStats(video, getNativePlayer(video, isStreamStatsPlayer));
+  } catch {
+    // Kick can release its player before the next React commit removes the video.
+    return readStreamStats(video, null);
+  }
+}
+
+export function useStreamStats(video: HTMLVideoElement): StreamStatsGroup[] {
+  const [stats, setStats] = useState(() => sampleStreamStats(video));
   useEffect(() => {
     const pageDocument = video.ownerDocument;
-    const player = getNativePlayer(video, isStreamStatsPlayer);
+    const pageWindow = pageDocument.defaultView;
+    if (!pageWindow) return;
     const sample = (): void => {
-      if (!pageDocument.hidden) setStats(readStreamStats(video, player));
+      if (!pageDocument.hidden) setStats(sampleStreamStats(video));
     };
     sample();
-    const timer = window.setInterval(sample, 1000);
+    const timer = pageWindow.setInterval(sample, 1000);
     pageDocument.addEventListener('visibilitychange', sample);
     return (): void => {
-      window.clearInterval(timer);
+      pageWindow.clearInterval(timer);
       pageDocument.removeEventListener('visibilitychange', sample);
     };
   }, [video]);

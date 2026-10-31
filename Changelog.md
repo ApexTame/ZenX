@@ -1,6 +1,7 @@
 # November 1, 2026
 
 - Fixed: Adaptive Speed repeatedly catching up and buffering on some streams.
+- Improved: Stream Stats loading and reliability.
 
 # October 29, 2026
 

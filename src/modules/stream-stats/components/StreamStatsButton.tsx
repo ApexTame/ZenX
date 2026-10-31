@@ -4,8 +4,9 @@ import { Tooltip } from '~/UI/Tooltip';
 import { useStreamStatsMenu } from '~/modules/stream-stats/useStreamStatsMenu';
 import { StreamStatsMenu } from '~/modules/stream-stats/components/StreamStatsMenu';
 
-export function StreamStatsButton({ anchor }: { anchor: HTMLButtonElement }): React.JSX.Element {
-  const { buttonRef, menuRef, open, player, toggle, close } = useStreamStatsMenu(anchor);
+export function StreamStatsButton({ anchor }: { anchor: HTMLButtonElement }): React.JSX.Element | null {
+  const { buttonRef, open, player, toggle, close } = useStreamStatsMenu(anchor);
+  if (!player) return null;
   return (
     <>
       <Tooltip content={open ? null : 'Stream stats'}>
@@ -21,9 +22,7 @@ export function StreamStatsButton({ anchor }: { anchor: HTMLButtonElement }): Re
           <StreamStatsIcon aria-hidden="true" />
         </button>
       </Tooltip>
-      {open &&
-        player &&
-        createPortal(<StreamStatsMenu menuRef={menuRef} video={player.video} onClose={close} />, player.target)}
+      {open && createPortal(<StreamStatsMenu video={player.video} onClose={close} />, player.target)}
     </>
   );
 }

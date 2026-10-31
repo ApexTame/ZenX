@@ -1,17 +1,30 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { watchReactHost } from '~/composables/UseReactHook';
+import { findReactFiberParent, watchReactHost } from '~/composables/UseReactHook';
+
+interface StatsPlacement {
+  video: HTMLVideoElement;
+  target: Element;
+}
 
 export function useStreamStatsMenu(anchor: HTMLButtonElement) {
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const [player, setPlayer] = useState<{ video: HTMLVideoElement; target: Element } | null>(null);
+  const [player, setPlayer] = useState<StatsPlacement | null>(null);
 
   useLayoutEffect(() => {
-    if (!open) return;
     const pageDocument = anchor.ownerDocument;
+    const content = findReactFiberParent<Record<string, unknown>>(
+      anchor,
+      (fiber) => fiber.type === 'main' || fiber.memoizedProps?.role === 'main',
+      80,
+    )?.stateNode;
+    if (!(content instanceof HTMLElement)) return;
     return watchReactHost(
-      (props, fiber) => fiber.type === 'video' && props.id === 'video-player',
+      (props, fiber) =>
+        fiber.type === 'video' &&
+        props.id === 'video-player' &&
+        fiber.stateNode instanceof HTMLVideoElement &&
+        content.contains(fiber.stateNode),
       (host) => {
         if (!(host instanceof HTMLVideoElement)) return (): void => undefined;
         const synchronize = (): void => {
@@ -24,12 +37,12 @@ export function useStreamStatsMenu(anchor: HTMLButtonElement) {
         pageDocument.addEventListener('fullscreenchange', synchronize);
         return (): void => {
           pageDocument.removeEventListener('fullscreenchange', synchronize);
-          setPlayer(null);
+          setPlayer((current) => (current?.video === host ? null : current));
         };
       },
       pageDocument,
     );
-  }, [anchor, open]);
+  }, [anchor]);
 
   useEffect(() => {
     if (!open) return;
@@ -48,7 +61,6 @@ export function useStreamStatsMenu(anchor: HTMLButtonElement) {
 
   return {
     buttonRef,
-    menuRef,
     open,
     player,
     toggle: (): void => setOpen((current) => !current),
