@@ -18,7 +18,7 @@ export function mountStreamStats(pageDocument: Document = document): () => void 
     },
     (anchor) => {
       if (!(anchor instanceof HTMLButtonElement) || !anchor.parentElement) return (): void => undefined;
-      return mountComponent(anchor.parentElement, <StreamStatsButton anchor={anchor} />, anchor).unmount;
+      return mountComponent(anchor.parentElement, <StreamStatsButton anchor={anchor} />, anchor, 1).unmount;
     },
     pageDocument,
   );

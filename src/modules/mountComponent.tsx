@@ -17,6 +17,7 @@ interface MountProps {
   children: ReactNode;
   target: Element | DocumentFragment | null;
   before: Node | null;
+  order: number;
 }
 
 class MountBoundary extends Component<MountProps, { failed: boolean }> {
@@ -42,23 +43,20 @@ class MountBoundary extends Component<MountProps, { failed: boolean }> {
   }
 
   componentDidUpdate(previous: MountProps): void {
-    const previousDocument = previous.target?.ownerDocument;
-    if (previousDocument) documents.get(previousDocument)?.placements.delete(this);
-    const pageDocument = this.props.target?.ownerDocument;
-    if (pageDocument && this.props.before) documents.get(pageDocument)?.placements.add(this);
+    if (previous.target !== this.props.target || previous.before !== this.props.before) {
+      const previousDocument = previous.target?.ownerDocument;
+      if (previousDocument) documents.get(previousDocument)?.placements.delete(this);
+      const pageDocument = this.props.target?.ownerDocument;
+      if (pageDocument && this.props.before) documents.get(pageDocument)?.placements.add(this);
+    }
     this.place();
   }
 
-  place(): void {
-    const { target, before } = this.props;
-    if (!target || !before || before.parentNode !== target) return;
-    let fiber = Reflect.get(this, '_reactInternals') as ReactFiber | undefined;
-    if (!fiber) return;
-    let root = fiber;
-    while (root.return) root = root.return;
-    // Component instances retain their original fiber across commits. Place only
-    // the committed tree, so a previous menu/tooltip render cannot reorder controls.
-    if ((root.stateNode as { current?: ReactFiber } | null)?.current !== root) fiber = fiber.alternate ?? fiber;
+  private nodes(): Node[] {
+    const { target } = this.props;
+    if (!target) return [];
+    const fiber = Reflect.get(this, '_reactInternals') as ReactFiber | undefined;
+    if (!fiber) return [];
     const nodes = new Set<Node>();
     const collect = (first: ReactFiber | null): void => {
       for (let child = first; child; child = child.sibling) {
@@ -69,9 +67,30 @@ class MountBoundary extends Component<MountProps, { failed: boolean }> {
       }
     };
     collect(fiber.child);
-    if (nodes.has(before)) return;
+    if (fiber.alternate) collect(fiber.alternate.child);
+    // Bailed-out subtrees can retain either fiber. Keep attached nodes in their committed DOM order.
+    return [...target.childNodes].filter((node) => nodes.has(node));
+  }
+
+  place(): void {
+    const { target, before } = this.props;
+    if (!target || !before || before.parentNode !== target) return;
+    const nodes = this.nodes();
+    if (nodes.includes(before)) return;
+    const placements = target.ownerDocument && documents.get(target.ownerDocument)?.placements;
+    const peers = [...(placements ?? [])]
+      .filter((mount) => mount.props.target === target && mount.props.before === before)
+      .sort((left, right) => left.props.order - right.props.order);
     let next = before;
-    for (const node of [...nodes].reverse()) {
+    // Peers sharing an anchor must keep their order instead of repeatedly moving past each other.
+    for (const peer of peers.slice(peers.indexOf(this) + 1)) {
+      const first = peer.nodes()[0];
+      if (first) {
+        next = first;
+        break;
+      }
+    }
+    for (const node of nodes.reverse()) {
       if (node.nextSibling !== next) target.insertBefore(node, next);
       next = node;
     }
@@ -119,13 +138,18 @@ function createMountOwner(pageDocument: Document) {
 
   return {
     placements,
-    mount(target: Element | DocumentFragment | null, node: ReactNode, before: Node | null): MountedComponent {
+    mount(
+      target: Element | DocumentFragment | null,
+      node: ReactNode,
+      before: Node | null,
+      order: number,
+    ): MountedComponent {
       const id = nextId++;
       let mounted = true;
       const render = (content: ReactNode): void => {
         if (!mounted) return;
         const element = (
-          <MountBoundary key={id} target={target} before={before}>
+          <MountBoundary key={id} target={target} before={before} order={order}>
             {content}
           </MountBoundary>
         );
@@ -156,7 +180,7 @@ export function ComponentPortal({
   children: ReactNode;
 }): ReactNode {
   return createPortal(
-    <MountBoundary target={target} before={before}>
+    <MountBoundary target={target} before={before} order={0}>
       {children}
     </MountBoundary>,
     target,
@@ -167,6 +191,7 @@ export function mountComponent(
   target: Element | DocumentFragment | null,
   node: ReactNode = null,
   before: Node | null = null,
+  order = 0,
 ): MountedComponent {
   const pageDocument = target?.ownerDocument ?? document;
   let owner = documents.get(pageDocument);
@@ -174,7 +199,7 @@ export function mountComponent(
     owner = createMountOwner(pageDocument);
     documents.set(pageDocument, owner);
   }
-  return owner.mount(target, node, before);
+  return owner.mount(target, node, before, order);
 }
 
 interface ControlOptions {
