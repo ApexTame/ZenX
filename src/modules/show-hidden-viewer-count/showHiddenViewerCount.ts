@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { getKickRoute } from '~/common/kickRoute';
 import { asRecord } from '~/common/objects';
-import { watchReactComponents, findFiberParent, getReactHost } from '~/composables/UseReactHook';
+import { watchReactComponents, findFiberParent, findReactComponent } from '~/composables/UseReactHook';
 import { getChannelViewerCount } from '~/lib/Kick/getChannel';
 import { mountComponent } from '~/modules/mountComponent';
 import { ViewerCount } from '~/modules/show-hidden-viewer-count/components/ViewerCount';
@@ -41,27 +41,48 @@ export function showHiddenViewerCount(): () => void {
       return mountComponent(label, createElement(NativeViewerLabel, { count, thumbnail, fontSize })).unmount;
     },
   });
-  const stopChannel = watchReactComponents<Record<string, unknown>, { slug: string; count: number | null }>({
+  const stopChannel = watchReactComponents<
+    Record<string, unknown>,
+    { anchor: HTMLButtonElement; slug: string; count: number | null }
+  >({
     identify: (fiber) => {
-      const props = fiber.memoizedProps;
-      if (typeof fiber.type !== 'function' || typeof props?.slug !== 'string' || typeof props.livestreamId !== 'number')
-        return null;
+      if (fiber.type !== 'button' || !(fiber.stateNode instanceof HTMLButtonElement)) return null;
       const route = getKickRoute(window.location.pathname);
-      if (route.kind !== 'channel' || props.slug !== route.channelSlug) return null;
-      for (let hook = fiber.memoizedState; hook; hook = hook.next) {
+      if (route.kind !== 'channel') return null;
+      const share = findReactComponent<Record<string, unknown>>(
+        (child) => child.type === 'svg' && child.memoizedProps?.['data-ds-icon'] === 'Share',
+        fiber,
+      );
+      if (!share) return null;
+      const host = findFiberParent(fiber.return, (parent) => typeof parent.type === 'string', 100);
+      if (!(host?.stateNode instanceof HTMLElement) || fiber.stateNode.parentElement !== host.stateNode) return null;
+      const viewers = findReactComponent<Record<string, unknown>>(
+        (child) =>
+          typeof child.type === 'function' &&
+          child.memoizedProps?.slug === route.channelSlug &&
+          typeof child.memoizedProps.livestreamId === 'number',
+        host,
+      );
+      if (!viewers) return null;
+      for (let hook = viewers.memoizedState; hook; hook = hook.next) {
         const data = asRecord(asRecord(hook.memoizedState)?.data);
         if (typeof data?.showViewCount !== 'boolean') continue;
         if (data.showViewCount) return null;
         const count = typeof data.viewerCount === 'number' ? data.viewerCount : null;
-        return { key: `${props.livestreamId}:${count}`, data: { slug: route.channelSlug, count } };
+        return {
+          key: `${viewers.memoizedProps?.livestreamId}:${count}`,
+          data: { anchor: fiber.stateNode, slug: route.channelSlug, count },
+        };
       }
       return null;
     },
-    hook: (fiber, { slug, count }) => {
-      const host = findFiberParent(fiber.return, (parent) => typeof parent.type === 'string', 100)?.stateNode;
-      if (!(host instanceof HTMLElement)) return (): void => undefined;
-      const anchor = fiber.sibling ? getReactHost(fiber.sibling) : null;
-      const component = mountComponent(host, count === null ? null : createElement(ViewerCount, { count }), anchor);
+    hook: (_fiber, { anchor, slug, count }) => {
+      if (!anchor.parentElement) return (): void => undefined;
+      const component = mountComponent(
+        anchor.parentElement,
+        count === null ? null : createElement(ViewerCount, { count }),
+        anchor,
+      );
       if (count !== null) return component.unmount;
       let request: AbortController | null = null;
       const refresh = (): void => {
