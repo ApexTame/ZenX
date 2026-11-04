@@ -1,7 +1,7 @@
 import { asRecord } from '~/common/objects';
 import { watchReactComponents } from '~/composables/UseReactHook';
 import { getNativePlayer, getPlayerVideo } from '~/composables/usePlayerHost';
-import type { PlaybackPlayer } from '~/modules/playback-speed/player';
+import type { AdaptiveSpeedPlayer } from '~/modules/adaptive-speed/adaptiveSpeedPlayer';
 import { catchUpToLive } from '~/modules/refresh-stream/live-edge/catchUpToLive';
 import { streamRefreshes, streamRefreshEvent } from '~/modules/refresh-stream/refreshStreamState';
 
@@ -9,7 +9,7 @@ interface StreamQuality {
   name: string;
 }
 
-interface RefreshablePlayer extends PlaybackPlayer {
+interface RefreshablePlayer extends AdaptiveSpeedPlayer {
   getPath: () => string;
   load: (path: string) => void;
   play: () => void;
@@ -37,6 +37,7 @@ function isRefreshablePlayer(value: unknown): value is RefreshablePlayer {
       'setPlaybackRate',
       'getLiveLatency',
       'getDuration',
+      'getPosition',
       'getPath',
       'load',
       'play',
@@ -88,7 +89,13 @@ export async function refreshStream(host: HTMLElement, signal: AbortSignal): Pro
       stopVideoWatch();
       pageWindow.clearTimeout(timer);
       signal.removeEventListener('abort', abort);
-      listeners.forEach((listener, event) => player.removeEventListener(event, listener));
+      listeners.forEach((listener, event) => {
+        try {
+          player.removeEventListener(event, listener);
+        } catch {
+          return;
+        }
+      });
       if (error) reject(error);
       else resolve();
     };

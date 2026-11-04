@@ -1,6 +1,6 @@
-# November 1, 2026
+# November 4, 2026
 
-- Fixed: Adaptive Speed repeatedly catching up and buffering on some streams.
+- Improved: Adaptive Speed with smoother catch-up and better recovery after buffering.
 - Improved: Stream Stats loading and reliability.
 - Improved: Performance for ZenX.
 
