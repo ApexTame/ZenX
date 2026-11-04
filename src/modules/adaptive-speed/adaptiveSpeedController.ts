@@ -1,8 +1,11 @@
 import { log } from '~/lib/logger';
-import { createAdaptiveSpeedPolicy, adaptiveSpeedTarget } from '~/modules/adaptive-speed/adaptiveSpeedPolicy';
+import { getKickRoute, getKickRouteKey } from '~/common/kickRoute';
+import { createAdaptiveSpeedPolicy } from '~/modules/adaptive-speed/adaptiveSpeedPolicy';
+import { getAdaptiveSpeedTarget } from '~/modules/adaptive-speed/adaptiveSpeedTarget';
 import type { AdaptiveSpeedPlayer } from '~/modules/adaptive-speed/adaptiveSpeedPlayer';
 
 interface ControllerOptions {
+  streamKey?: string;
   strength: () => number;
   canRun: () => boolean;
   onTarget?: () => void;
@@ -39,7 +42,10 @@ export function createAdaptiveSpeedController(
 ): { interrupt: () => void; dispose: () => void } {
   const pageWindow = video.ownerDocument.defaultView;
   if (!pageWindow) return { interrupt: (): void => undefined, dispose: (): void => undefined };
-  const policy = createAdaptiveSpeedPolicy();
+  const location = video.ownerDocument.location;
+  const streamKey =
+    options.streamKey ?? getKickRouteKey(getKickRoute(location.pathname, location.search, location.hostname));
+  const policy = createAdaptiveSpeedPolicy(getAdaptiveSpeedTarget(player, streamKey));
   const lifetime = new AbortController();
   const nativeListeners = new Map<string, () => void>();
   let ownership: RateOwnership | null = null;
@@ -75,7 +81,7 @@ export function createAdaptiveSpeedController(
   };
   const applyPlaybackRate = (rate: number): boolean => {
     try {
-      player.setPlaybackRate(rate);
+      player.setPlaybackRate(Math.fround(rate));
       return true;
     } catch {
       return false;
@@ -131,8 +137,21 @@ export function createAdaptiveSpeedController(
     restore();
   };
   const rebuffer = (): void => {
-    interrupt();
-    policy.recover();
+    try {
+      if (
+        !lifetime.signal.aborted &&
+        options.canRun() &&
+        !video.ownerDocument.hidden &&
+        !video.seeking &&
+        stillAttached()
+      ) {
+        policy.recover(pageWindow.performance.now(), Math.min(readVideoBuffer(video), player.getBufferDuration()));
+      }
+    } catch {
+      return;
+    } finally {
+      interrupt();
+    }
   };
 
   const eligible = (): boolean =>
@@ -206,8 +225,11 @@ export function createAdaptiveSpeedController(
         interrupt();
         return;
       }
-      if (position > progress.position + 0.001 || Number.isNaN(progress.position)) progress.advancedAt = now;
+      const advanced = position > progress.position + 0.001;
+      if (advanced || Number.isNaN(progress.position)) progress.advancedAt = now;
+      if (!advanced && !current) progress.resumeAt = now + 1_000;
       progress.position = position;
+      policy.observe({ at: now, position, latency, buffer }, current?.rate ?? 1);
       if (buffer <= 0.35 || (progress.sampleAt && now - progress.sampleAt > 1_000)) {
         interrupt();
         return;
@@ -217,7 +239,7 @@ export function createAdaptiveSpeedController(
       const nextRate = policy.sample({ at: now, position, latency, buffer }, current?.rate ?? 1, options.strength());
       if (nextRate === 1) {
         if (current) interrupt();
-        if (latency <= adaptiveSpeedTarget) options.onTarget?.();
+        if (policy.atTarget) options.onTarget?.();
         return;
       }
       if (nextRate === null || (current && !rates.every((observed) => matches(observed, current.rate)))) return;

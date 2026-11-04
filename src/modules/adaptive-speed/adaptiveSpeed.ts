@@ -66,6 +66,7 @@ export function startAdaptiveSpeed(pageDocument: Document = document): () => voi
             const mountedVideo = nextVideo;
             video = mountedVideo;
             controller = createAdaptiveSpeedController(mountedVideo, player, {
+              streamKey: routeKey,
               strength: () => strength,
               canRun: () => getKickRouteKey(route()) === routeKey && !isRefreshingStream(mountedVideo),
             });

@@ -1,16 +1,15 @@
-export const adaptiveSpeedTarget = 0.8;
+import { createAdaptiveSpeedTarget } from '~/modules/adaptive-speed/adaptiveSpeedTarget';
+import type { AdaptiveSpeedSample } from '~/modules/adaptive-speed/adaptiveSpeedTarget';
+
+export type { AdaptiveSpeedSample } from '~/modules/adaptive-speed/adaptiveSpeedTarget';
 const minimumBuffer = 0.35;
 
-export interface AdaptiveSpeedSample {
-  at: number;
-  position: number;
-  latency: number;
-  buffer: number;
-}
-
-export function createAdaptiveSpeedPolicy(): {
+export function createAdaptiveSpeedPolicy(target = createAdaptiveSpeedTarget()): {
+  readonly target: number;
+  readonly atTarget: boolean;
+  observe: (sample: AdaptiveSpeedSample, rate: number) => void;
   reset: (keepRecovery?: boolean) => void;
-  recover: () => void;
+  recover: (now: number, buffer?: number) => void;
   sample: (sample: AdaptiveSpeedSample, rate: number, strength: number) => number | null;
 } {
   let previous: AdaptiveSpeedSample | null = null;
@@ -19,7 +18,19 @@ export function createAdaptiveSpeedPolicy(): {
   let deliveryGap = 0.5;
 
   return {
-    recover: (): void => {
+    get target(): number {
+      return target.value;
+    },
+    get atTarget(): boolean {
+      return target.latency <= target.value + 0.005;
+    },
+    observe: (sample, rate): void => {
+      const previousTarget = target.value;
+      target.observe(sample, rate);
+      if (target.value < previousTarget) catchingUp = true;
+    },
+    recover: (now, buffer): void => {
+      target.rebuffer(now, buffer);
       catchingUp = true;
     },
     reset: (keepRecovery = false): void => {
@@ -27,8 +38,12 @@ export function createAdaptiveSpeedPolicy(): {
       if (!keepRecovery) catchingUp = false;
       lastArrival = 0;
       if (!keepRecovery) deliveryGap = 0.5;
+      target.suspend();
     },
     sample: (sample, rate, strength): number | null => {
+      const previousTarget = target.value;
+      target.observe(sample, rate);
+      if (target.value < previousTarget) catchingUp = true;
       const before = previous;
       previous = sample;
       if (!before) {
@@ -48,15 +63,16 @@ export function createAdaptiveSpeedPolicy(): {
       }
       if (sample.buffer <= minimumBuffer) return 1;
       if (progress < 0.001 || elapsed < 0.15) return null;
-      if (sample.latency > 1) catchingUp = true;
-      if (sample.latency <= adaptiveSpeedTarget) catchingUp = false;
+      if (target.latency > Math.max(1, target.value + 0.2)) catchingUp = true;
+      if (target.latency <= target.value + 0.005) catchingUp = false;
       if (!catchingUp) return 1;
 
       const horizon = Math.max(1.25, deliveryGap + (sample.at - lastArrival) / 1_000 + 0.25);
       const bufferLimit = 1 + (sample.buffer - minimumBuffer) / horizon;
-      const desired = Math.min(strength, 1 + (sample.latency - 0.78) / 2, bufferLimit);
+      const latencyLimit = 1 + Math.max(0, target.latency - target.value) / Math.max(0.5, elapsed * 2);
+      const desired = Math.min(strength, 1 + (target.latency - target.value + 0.02) / 2, bufferLimit, latencyLimit);
       const ramped = rate + Math.max(-0.35 * elapsed, Math.min(0.12 * elapsed, desired - rate));
-      return Math.round(Math.max(1, Math.min(strength, bufferLimit, ramped)) * 1_000) / 1_000;
+      return Math.round(Math.max(1, Math.min(strength, bufferLimit, latencyLimit, ramped)) * 1_000) / 1_000;
     },
   };
 }
