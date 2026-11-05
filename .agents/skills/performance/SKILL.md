@@ -1,6 +1,6 @@
 ---
 name: performance
-description: Optimize web performance for faster loading and better user experience. Use when asked to "speed up my site", "optimize performance", "reduce load time", "fix slow loading", "improve page speed", or "performance audit".
+description: Optimize ZenX loading, runtime performance, and interaction smoothness using all four bundled review skills and an evidence-backed 8/10 performance and user-experience gate. Use for performance audits, slow loading, resource costs, scaling, or responsiveness work.
 license: MIT
 metadata:
   author: web-quality-skills
@@ -10,6 +10,23 @@ metadata:
 # Performance optimization
 
 Evidence-led performance optimization using real-user signals for prioritization and browser traces for diagnosis. Focuses on loading speed, runtime responsiveness, and resource delivery.
+
+## ZenX performance workflow
+
+For ZenX performance and user-experience work, read and apply **all four** guides below. They are separate skills with different responsibilities; none substitutes for another. Their nested paths are linked explicitly so discovery does not depend on recursive skill scanning.
+
+| Skill | Responsibility in ZenX |
+| --- | --- |
+| [Performance budgeting](performance-budgeting/SKILL.md) | Set measurable startup, interaction, resource, and request budgets for the affected user journey before editing. |
+| [Performance trace guide](performance-trace-guide/SKILL.md) | Capture a baseline, identify the bottleneck, and compare the candidate under equivalent conditions. |
+| [Cost optimization review](cost-optimization-review/SKILL.md) | Review CPU, memory, network, storage, and battery costs; include monetary costs only when a paid service is involved. |
+| [Scalability assessment](scalability-assessment/SKILL.md) | Check busy chats, long sessions, larger channel lists, multiple hosts, and repeated navigation where relevant to the change. |
+
+Use existing repository and browser evidence before requesting inputs. Apply every review to the affected scope; explain when a particular service or workload is irrelevant instead of inventing cloud infrastructure, billing requirements, or unrelated changes. Reuse one set of measurements across the four passes and summarize each pass's result.
+
+Treat the general web examples below as techniques to evaluate, not automatic changes to Kick. Measure ZenX's contribution separately from the host page. Preserve native playback, chat, saved settings, and Chromium/Firefox lifecycle behavior under the root `AGENTS.md`.
+
+Before declaring the work complete, apply the [performance and user-experience quality gate](references/QUALITY-GATE.md). **Both scores must independently reach 8/10 or higher**, with supporting evidence. A numerical score is a review rubric, not a browser benchmark or proof of untested behavior.
 
 ## How it works
 

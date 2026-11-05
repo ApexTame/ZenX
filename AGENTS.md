@@ -12,6 +12,8 @@ Features should fit Kick's behavior and visual language. Use its React-owned hos
 
 Opening a stream should not wait for unopened settings or unrelated feature work. Avoid repeated whole-page scans, unnecessary renders, duplicate requests, and continuously repainting animations. Measure before claiming a speed improvement; separate controlled checks from real browser results.
 
+For performance or user-experience work, use the [performance skill](.agents/skills/performance/SKILL.md) and all four distinct review guides it contains. Completion requires separate, evidence-backed performance and user-experience scores of at least 8/10 under its quality gate. Report missing validation as unverified rather than assigning a passing score.
+
 ### 3. Support both browsers
 
 Consider Chromium and Firefox when changing background work, extension APIs, messages, and media behavior. A passing Helium check does not establish Firefox compatibility.
