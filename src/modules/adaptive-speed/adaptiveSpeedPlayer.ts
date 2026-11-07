@@ -1,6 +1,7 @@
 import { asRecord } from '~/common/objects';
 
 export interface AdaptiveSpeedPlayer {
+  isPaused?: unknown;
   getHTMLVideoElement: () => HTMLVideoElement;
   getDuration: () => number;
   getLiveLatency: () => number;

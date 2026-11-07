@@ -1,3 +1,7 @@
+# November 7, 2026
+
+- Improved: Adaptive Speed should be less buffering.
+
 # November 4, 2026
 
 - Improved: Adaptive Speed with smoother catch-up and better recovery after buffering.
