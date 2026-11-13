@@ -1,5 +1,7 @@
 export const adaptiveSpeedTarget = 0.8;
-const minimumBuffer = 0.35;
+const minimumBuffer = 0.5;
+const maximumBufferReserve = 6;
+const recoveryRate = 0.95;
 const deliveryHistoryWindow = 180_000;
 const maximumDeliveryHistoryWindow = 900_000;
 
@@ -12,6 +14,7 @@ export interface AdaptiveSpeedSample {
 
 export function createAdaptiveSpeedPolicy(): {
   readonly target: number;
+  hasSafetyBuffer: (buffer: number) => boolean;
   isBufferSafe: (buffer: number, at: number, rate?: number) => boolean;
   observe: (sample: AdaptiveSpeedSample) => void;
   reset: (keepRecovery?: boolean) => void;
@@ -20,39 +23,27 @@ export function createAdaptiveSpeedPolicy(): {
 } {
   let previous: AdaptiveSpeedSample | null = null;
   let catchingUp = false;
-  const delivery: {
-    previous: AdaptiveSpeedSample | null;
-    end: number;
-    arrivalEnd: number;
-    arrivedAt: number;
-    gap: number;
-    deficit: number;
-    shortfall: number;
-    shortfallAt: number;
-    historyWindow: number;
-    lastRecoveryAt: number | null;
-    target: number;
-    latency: number;
-    awaitingLatency: number | null;
-  } = {
-    previous: null,
+  let rebuildingBuffer = false;
+  const delivery = {
+    previous: null as AdaptiveSpeedSample | null,
     end: 0,
     arrivalEnd: 0,
     arrivedAt: 0,
     gap: 0.5,
+    gapAt: -deliveryHistoryWindow,
     deficit: 0,
-    shortfall: 0,
-    shortfallAt: -deliveryHistoryWindow,
+    recoveryReserve: minimumBuffer,
+    recoveredAt: 0,
     historyWindow: deliveryHistoryWindow,
-    lastRecoveryAt: null,
-    target: adaptiveSpeedTarget,
+    lastRecoveryAt: null as number | null,
+    observedAt: null as number | null,
     latency: adaptiveSpeedTarget,
-    awaitingLatency: null,
   };
   const observe = (sample: AdaptiveSpeedSample): void => {
     const before = delivery.previous;
     if (before && sample.at <= before.at) return;
     delivery.previous = sample;
+    delivery.observedAt ??= sample.at;
     const elapsed = before ? (sample.at - before.at) / 1_000 : 0;
     const progress = before ? sample.position - before.position : 0;
     const end = sample.position + sample.buffer;
@@ -60,128 +51,108 @@ export function createAdaptiveSpeedPolicy(): {
       delivery.end = end;
       delivery.arrivalEnd = end;
       delivery.arrivedAt = sample.at;
+      delivery.latency = Math.max(sample.latency, sample.buffer);
       delivery.deficit = 0;
-      if (!before || progress < 0 || progress > Math.max(1, elapsed * 3)) {
-        delivery.gap = 0.5;
-        if (!before || sample.at - delivery.shortfallAt > delivery.historyWindow) {
-          delivery.shortfall = 0;
-          delivery.shortfallAt = sample.at - deliveryHistoryWindow;
-        }
-      }
-      delivery.latency = sample.latency;
-      delivery.awaitingLatency = sample.latency;
       return;
     }
-    if (delivery.awaitingLatency !== null && sample.latency !== delivery.awaitingLatency) {
-      delivery.latency = sample.latency;
-      delivery.awaitingLatency = null;
-    } else {
-      delivery.latency = catchingUp
-        ? Math.max(
-            0,
-            Math.min(
-              sample.latency,
-              delivery.latency + elapsed - progress + (sample.latency !== before.latency ? 0.02 : 0),
-            ),
-          )
-        : sample.latency;
-    }
+    // IVS latency can stay unchanged while catch-up consumes the remaining delay.
+    delivery.latency = Math.max(
+      sample.buffer,
+      sample.latency !== before.latency ? sample.latency : delivery.latency + elapsed - progress,
+    );
     delivery.deficit = Math.max(
       0,
       delivery.deficit + (progress > 0.001 ? elapsed : 0) - Math.max(0, end - delivery.end),
     );
-    delivery.end = Math.max(delivery.end, end);
-    const decay = progress > 0 ? elapsed / 30 : 0;
-    delivery.gap = Math.max(0, delivery.gap - decay);
     if (progress <= 0.001 && elapsed >= 0.15) delivery.arrivedAt = sample.at;
     if (end > delivery.arrivalEnd + 0.02) {
       if (progress > 0.001) {
         const gap = (sample.at - delivery.arrivedAt) / 1_000;
-        if (end - delivery.arrivalEnd + 0.001 >= gap) {
-          delivery.deficit = Math.max(0, delivery.deficit - gap / 30);
-        }
-        delivery.gap = Math.min(3, Math.max(delivery.gap, gap));
+        if (gap >= delivery.gap - 0.001) delivery.gapAt = sample.at;
+        const decay = sample.at - delivery.gapAt > delivery.historyWindow ? elapsed / 30 : 0;
+        delivery.gap = Math.min(maximumBufferReserve - minimumBuffer, Math.max(delivery.gap - decay, gap));
       }
       delivery.arrivalEnd = end;
       delivery.arrivedAt = sample.at;
     }
-    if (sample.at - delivery.shortfallAt > delivery.historyWindow) {
-      delivery.shortfall = Math.max(0, delivery.shortfall - decay);
-    }
+    delivery.end = Math.max(delivery.end, end);
+    // Neutral speed cannot rebuild headroom already consumed by catch-up.
     const shortfall = Math.max(0, delivery.deficit - (sample.at - delivery.arrivedAt) / 1_000);
-    if (
-      sample.at - delivery.shortfallAt <= delivery.historyWindow &&
-      delivery.deficit + minimumBuffer >= delivery.shortfall
-    ) {
-      delivery.shortfallAt = sample.at;
+    if (shortfall + minimumBuffer >= delivery.recoveryReserve && shortfall > 0.001) {
+      delivery.recoveryReserve = Math.min(maximumBufferReserve, shortfall + minimumBuffer);
+      delivery.recoveredAt = sample.at;
     }
-    delivery.shortfall = Math.max(delivery.shortfall, Math.min(3, shortfall));
+    if (sample.at - delivery.recoveredAt > delivery.historyWindow && progress > 0) {
+      delivery.recoveryReserve = Math.max(minimumBuffer, delivery.recoveryReserve - elapsed / 30);
+    }
   };
   const bufferReserve = (at: number): number =>
-    Math.max(
-      minimumBuffer,
-      delivery.gap + 0.1 - Math.max(0, (at - delivery.arrivedAt) / 1_000),
-      delivery.shortfall + 0.1,
-    );
+    Math.max(delivery.recoveryReserve, delivery.gap + minimumBuffer - Math.max(0, (at - delivery.arrivedAt) / 1_000));
+  // The learned reserve already covers long gaps; rebuilding needs only a small extra margin.
+  const rebuildMargin = (): number => Math.max(0.15, Math.min(0.5, delivery.gap));
   const bufferRateLimit = (buffer: number, at: number): number =>
-    1 + (buffer - bufferReserve(at)) / Math.max(1.25, delivery.gap + (at - delivery.arrivedAt) / 1_000 + 0.25);
+    1 +
+    (buffer - bufferReserve(at) - (delivery.recoveryReserve > minimumBuffer + 0.1 ? rebuildMargin() : 0)) /
+      Math.max(1.25, delivery.gap + (at - delivery.arrivedAt) / 1_000 + 0.25);
+  const hasSafetyBuffer = (buffer: number): boolean => buffer > minimumBuffer;
   const isBufferSafe = (buffer: number, at: number, rate = 1): boolean =>
-    (at - delivery.arrivedAt) / 1_000 <= delivery.gap + 0.1 &&
-    buffer > bufferReserve(at) &&
-    rate <= bufferRateLimit(buffer, at) + 0.001;
+    hasSafetyBuffer(buffer) && buffer > bufferReserve(at) && rate <= bufferRateLimit(buffer, at) + 0.001;
 
   return {
     get target(): number {
-      return delivery.target;
+      return adaptiveSpeedTarget;
     },
-    isBufferSafe,
     observe,
+    hasSafetyBuffer,
+    isBufferSafe,
     recover: (at): ((arrivedAt: number) => void) | null => {
       catchingUp = true;
       const sample = delivery.previous;
-      if (
-        at !== undefined &&
-        sample &&
-        at >= sample.at &&
-        at - sample.at <= 1_500 &&
-        sample.buffer <= minimumBuffer &&
-        delivery.deficit > 0.001
-      ) {
-        if (sample.latency <= 1) delivery.target = 0.9;
-        if (delivery.lastRecoveryAt !== null) {
-          delivery.historyWindow = Math.max(
-            delivery.historyWindow,
-            Math.min(maximumDeliveryHistoryWindow, 2 * (at - delivery.lastRecoveryAt)),
-          );
-        }
-        delivery.lastRecoveryAt = at;
-        const previousShortfall = delivery.shortfall;
-        const previousDeficit = delivery.deficit;
-        delivery.shortfall = Math.max(delivery.shortfall, delivery.deficit + minimumBuffer);
-        delivery.shortfallAt = at;
-        const lastArrivalAt = delivery.arrivedAt;
-        return (arrivedAt): void => {
-          if (!Number.isFinite(arrivedAt) || arrivedAt < at) return;
-          delivery.shortfall = Math.max(
-            previousShortfall,
-            previousDeficit,
-            delivery.deficit,
-            (arrivedAt - lastArrivalAt) / 1_000,
-          );
-          delivery.shortfallAt = arrivedAt;
-        };
-      }
-      return null;
+      if (at === undefined || !sample || at < sample.at || sample.buffer > minimumBuffer || at - sample.at > 1_500)
+        return null;
+      const lastArrival = delivery.arrivedAt;
+      const deficit = delivery.deficit;
+      delivery.historyWindow = Math.max(
+        delivery.historyWindow,
+        Math.min(maximumDeliveryHistoryWindow, 2 * (at - (delivery.lastRecoveryAt ?? delivery.observedAt ?? at))),
+      );
+      delivery.lastRecoveryAt = at;
+      delivery.recoveryReserve = Math.max(
+        delivery.recoveryReserve,
+        Math.min(maximumBufferReserve, deficit + minimumBuffer),
+      );
+      delivery.recoveredAt = at;
+      return (arrivedAt): void => {
+        if (!Number.isFinite(arrivedAt) || arrivedAt < at) return;
+        if (arrivedAt - lastArrival >= 1_000) delivery.historyWindow = maximumDeliveryHistoryWindow;
+        delivery.recoveryReserve = Math.max(
+          delivery.recoveryReserve,
+          Math.min(
+            maximumBufferReserve,
+            Math.max(
+              deficit + minimumBuffer,
+              delivery.deficit + minimumBuffer,
+              (arrivedAt - lastArrival) / 1_000 + minimumBuffer,
+            ),
+          ),
+        );
+        delivery.recoveredAt = arrivedAt;
+      };
     },
     reset: (keepRecovery = false): void => {
       previous = null;
       if (!keepRecovery) {
-        delivery.target = adaptiveSpeedTarget;
-        delivery.historyWindow = deliveryHistoryWindow;
-        delivery.lastRecoveryAt = null;
         catchingUp = false;
+        rebuildingBuffer = false;
         delivery.previous = null;
         delivery.gap = 0.5;
+        delivery.gapAt = -deliveryHistoryWindow;
+        delivery.deficit = 0;
+        delivery.recoveryReserve = minimumBuffer;
+        delivery.recoveredAt = 0;
+        delivery.historyWindow = deliveryHistoryWindow;
+        delivery.lastRecoveryAt = null;
+        delivery.observedAt = null;
       }
     },
     sample: (sample, rate, strength): number | null => {
@@ -195,16 +166,22 @@ export function createAdaptiveSpeedPolicy(): {
         catchingUp = false;
         return 1;
       }
-      if (!isBufferSafe(sample.buffer, sample.at)) return 1;
+      if (!hasSafetyBuffer(sample.buffer)) return 1;
       if (progress < 0.001 || elapsed < 0.15) return null;
-      if (sample.latency > 1) catchingUp = true;
-      if (sample.latency <= delivery.target) catchingUp = false;
+      const reserve = bufferReserve(sample.at);
+      if (sample.buffer < reserve) rebuildingBuffer = true;
+      if (rebuildingBuffer && sample.buffer >= reserve + rebuildMargin()) rebuildingBuffer = false;
+      // Native 1x cannot replenish a reserve that exceeds the post-refill buffer.
+      if (rebuildingBuffer) return recoveryRate;
+      // Native latency can still describe the underrun after several seconds of media have refilled.
+      const latency = Math.max(sample.buffer, Math.min(sample.latency, delivery.latency));
+      if (latency > 1) catchingUp = true;
+      if (latency <= adaptiveSpeedTarget) catchingUp = false;
       if (!catchingUp) return 1;
 
       const bufferLimit = bufferRateLimit(sample.buffer, sample.at);
-      if (delivery.latency <= delivery.target + 0.001) delivery.awaitingLatency = sample.latency;
-      const latencyLimit = 1 + Math.max(0, delivery.latency - delivery.target) / Math.max(0.5, elapsed * 2);
-      const desired = Math.min(strength, 1 + (sample.latency - delivery.target + 0.02) / 2, bufferLimit, latencyLimit);
+      const latencyLimit = 1 + Math.max(0, latency - adaptiveSpeedTarget) / Math.max(0.5, elapsed * 2);
+      const desired = Math.min(strength, 1 + (latency - 0.78) / 2, bufferLimit, latencyLimit);
       const ramped = rate + Math.max(-0.35 * elapsed, Math.min(0.12 * elapsed, desired - rate));
       return Math.round(Math.max(1, Math.min(strength, bufferLimit, latencyLimit, ramped)) * 1_000) / 1_000;
     },

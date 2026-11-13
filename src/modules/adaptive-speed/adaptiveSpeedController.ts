@@ -133,6 +133,18 @@ export function createAdaptiveSpeedController(
           matches(observed, expected),
         ),
     );
+  const pendingRateIsUnsafe = (
+    current: RateOwnership,
+    rates: [number, number],
+    observation: AdaptiveSpeedSample,
+  ): boolean => {
+    const fastestRate = Math.max(current.rate, ...rates);
+    return (
+      fastestRate > neutralRate &&
+      !rates.every((observed) => matches(observed, current.rate)) &&
+      !policy.isBufferSafe(observation.buffer, observation.at, fastestRate)
+    );
+  };
 
   const restore = (): void => {
     const current = ownership;
@@ -256,13 +268,14 @@ export function createAdaptiveSpeedController(
         return;
       }
       policy.observe(observation);
-      if (!policy.isBufferSafe(observation.buffer, observation.at)) {
+      if (!policy.hasSafetyBuffer(observation.buffer)) {
         interrupt();
         return;
       }
       const rates = observedRates();
       if (!rates) interrupt();
       else if (externallyChanged(rates, current)) relinquish();
+      else if (pendingRateIsUnsafe(current, rates, observation)) interrupt();
       else if (
         !rates.every((observed) => matches(observed, current.rate)) &&
         pageWindow.performance.now() - current.commandAt > 750
@@ -328,10 +341,14 @@ export function createAdaptiveSpeedController(
         if (!advanced && !current) progress.resumeAt = now + 1_000;
         progress.position = position;
       }
-      const safeBuffer = policy.isBufferSafe(buffer, now);
+      const safeBuffer = policy.hasSafetyBuffer(buffer);
       if (!safeBuffer || (progress.sampleAt && now - progress.sampleAt > 1_000)) {
         interrupt();
         if (!ownership && !safeBuffer && latency <= policy.target) options.onTarget?.();
+        return;
+      }
+      if (current && pendingRateIsUnsafe(current, rates, observation)) {
+        interrupt();
         return;
       }
       if (now < progress.resumeAt || now - progress.sampleAt < 150) return;
