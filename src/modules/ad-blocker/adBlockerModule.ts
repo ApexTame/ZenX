@@ -24,7 +24,7 @@ export const Modules = {
     description: 'Block all ad types. Allowed channels always keep their ads.',
     defaultValue: false,
     enableWarning: warning,
-    effect: refresh,
+    effect: () => controller?.start(),
   }),
   [ids.live]: DefineModule('TOGGLE', {
     category,
@@ -73,6 +73,7 @@ export const Modules = {
     description: 'Allow ads on selected channels.',
     defaultValue: '[]',
     input: AdBlockerWhitelist,
+    effect: refresh,
   }),
   'ad-blocker-stats': DefineModule('EDITOR', {
     category,

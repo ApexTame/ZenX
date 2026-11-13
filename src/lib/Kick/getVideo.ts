@@ -1,21 +1,6 @@
 import { asRecord } from '~/common/objects';
 import type { ReplaySource } from '~/types/playback';
 
-export interface ChannelVideoSource {
-  ids: string[];
-  source: string;
-}
-
-export function isKickMediaUrl(value: unknown): value is string {
-  if (typeof value !== 'string') return false;
-  try {
-    const hostname = new URL(value).hostname;
-    return hostname === 'kick.com' || hostname.endsWith('.kick.com');
-  } catch {
-    return false;
-  }
-}
-
 async function getChannelVideoRecords(
   channelSlug: string,
   request: typeof fetch = fetch,
@@ -31,24 +16,6 @@ async function getChannelVideoRecords(
   const data = asRecord(payload);
   const videos = Array.isArray(payload) ? payload : Array.isArray(data?.data) ? data.data : [];
   return videos.map(asRecord).filter((video) => video !== null);
-}
-
-export async function getChannelVideoSources(
-  channelSlug: string,
-  request: typeof fetch = fetch,
-  signal?: AbortSignal,
-): Promise<ChannelVideoSource[]> {
-  const videos = await getChannelVideoRecords(channelSlug, request, signal);
-  return videos.flatMap((value): ChannelVideoSource[] => {
-    const video = asRecord(value);
-    const source = video?.source;
-    const recording = asRecord(video?.video);
-    const ids = [video?.id, recording?.id, recording?.uuid]
-      .filter((id): id is string | number => typeof id === 'string' || typeof id === 'number')
-      .map(String);
-    if (!ids.length || !isKickMediaUrl(source)) return [];
-    return [{ ids, source }];
-  });
 }
 
 export async function getChannelLastLiveTime(channelSlug: string, signal?: AbortSignal): Promise<number | null> {

@@ -2,7 +2,7 @@ import { keepHighestQualityVariant } from '~/common/hls';
 import { replaceResponseBody } from '~/lib/response';
 import { controlMessage, runPlayerWorkerBridge } from '~/lib/Kick/playerWorkerBridge';
 import type { AdBlockReport, PlayerWorkerSettings } from '~/lib/Kick/playerWorkerBridge';
-import { AdRequestDomains, rewriteVodAds } from '~/modules/ad-blocker/adBlockerVod';
+import { AdRequestDomains, rewriteVodAds } from '~/modules/ad-blocker/adBlockerPlaylist';
 import { getAdBlockerChannel, readAdBlockerPreferences } from '~/modules/ad-blocker/adBlockerState';
 import type { AdBlockerPreferences } from '~/modules/ad-blocker/adBlockerState';
 import { createLiveAdSource } from '~/modules/ad-blocker/adBlockerLive';

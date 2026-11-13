@@ -1,4 +1,4 @@
-import type { BlockedVodSegment } from '~/modules/ad-blocker/adBlockerVod';
+import type { BlockedVodSegment } from '~/modules/ad-blocker/adBlockerPlaylist';
 import type { createLiveAdSource } from '~/modules/ad-blocker/adBlockerLive';
 import type { getChannel } from '~/lib/Kick/getChannel';
 
@@ -92,7 +92,7 @@ export function runPlayerWorkerBridge(
         /(?:^|\.)live-video\.net$/u.test(url.hostname);
       let live = liveAllowed && liveMedia.has(mediaPath(url.href, entry));
       let master = body;
-      if (liveAllowed && body.includes('#EXT-X-STREAM-INF:')) {
+      if (liveAllowed && body.includes('#EXT-X-STREAM-INF:') && /#EXT-X-CUE-OUT|stitched-ad/iu.test(body)) {
         const clean = await liveSource(settings.liveChannel, active);
         // Match the IVS channel path so another player's stream is never substituted.
         if (clean && new URL(clean.address).pathname === url.pathname) {
@@ -116,6 +116,7 @@ export function runPlayerWorkerBridge(
         settings.blockVodAds &&
         !settings.whitelist.includes(settings.channel) &&
         (/^production-kick-vod[.-]/u.test(url.hostname) ||
+          url.hostname === 'stream.kick.com' ||
           (url.hostname === 'web.kick.com' && url.pathname === '/api/v1/stream/manifest.m3u8'));
       const result =
         vod || live
