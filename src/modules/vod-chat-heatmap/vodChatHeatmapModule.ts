@@ -6,7 +6,7 @@ export const ModuleId = 'vod-chat-heatmap';
 export const Module = DefineModule('TOGGLE', {
   category: [Categorys.Video, 'VODs'],
   label: 'VOD Chat Heatmap',
-  description: 'Shows VOD chat activity; click a busy moment to jump.',
+  description: 'Shows chat activity, emotes, and recorded moments above the seek bar.',
   defaultValue: false,
   effect: (enabled): (() => void) | undefined => (enabled ? startVodChatHeatmap() : undefined),
 });

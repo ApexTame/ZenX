@@ -1,17 +1,9 @@
+import { parsePlaybackTime } from '~/common/playbackTime';
 import { getKickRoute } from '~/common/kickRoute';
 import { findFiberParent, watchReactComponents, watchReactHost } from '~/composables/UseReactHook';
 import { getPlayerVideo } from '~/composables/usePlayerHost';
 import { getChannel } from '~/lib/Kick/getChannel';
 import { getVodReplaySource } from '~/lib/Kick/getVideo';
-
-export function parsePlaybackTime(value: string): number | null {
-  const parts = value.trim().split(':').map(Number);
-  if (parts.length < 2 || parts.length > 3 || parts.some((part) => !Number.isFinite(part) || part < 0)) return null;
-
-  const [first = 0, second = 0, third] = parts;
-  if (second >= 60 || (third !== undefined && third >= 60)) return null;
-  return third === undefined ? first * 60 + second : first * 3_600 + second * 60 + third;
-}
 
 export function formatVodLocalTime(
   startedAt: number,
@@ -46,10 +38,10 @@ export function startLocalTime(): () => void {
 
   const write = (label: TimeLabel, text: string): void => {
     const node = label.element.firstChild;
-    if (node instanceof Text && !node.nextSibling) node.data = text;
+    if (node instanceof Text) node.data = text;
   };
   const restore = (label: TimeLabel): void => {
-    if (label.rendered !== null && label.element.textContent === label.rendered) write(label, label.base);
+    if (label.rendered !== null && label.element.firstChild?.textContent === label.rendered) write(label, label.base);
     label.rendered = null;
   };
   const update = (): void => {
@@ -61,7 +53,7 @@ export function startLocalTime(): () => void {
       const localTime = formatVodLocalTime(startedAt, label.kind === 'current' ? video.currentTime : label.seconds);
       const text = label.kind === 'current' ? `${label.base} (${localTime})` : `${label.base} - ${localTime}`;
       label.rendered = text;
-      if (label.element.textContent !== text) write(label, text);
+      if (label.element.firstChild?.textContent !== text) write(label, text);
     });
   };
   const stopVideo = watchReactHost(
@@ -127,7 +119,7 @@ export function startLocalTime(): () => void {
     hook: (_fiber, label) => {
       labels.set(label.element, label);
       const readLabel = (): void => {
-        const text = label.element.textContent ?? '';
+        const text = label.element.firstChild?.textContent ?? '';
         if (text === label.rendered) return;
         const seconds = parsePlaybackTime(text);
         label.base = seconds === null ? '' : text;

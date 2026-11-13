@@ -1,5 +1,6 @@
-# November 7, 2026
+# November 12, 2026
 
+- Improved: VOD heatmap.
 - Improved: Adaptive Speed should be less buffering.
 
 # November 4, 2026

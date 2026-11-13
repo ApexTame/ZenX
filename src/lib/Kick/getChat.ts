@@ -74,11 +74,12 @@ async function getReplayHistoryResponse(
   return (await response.json()) as KickChatHistoryResponse;
 }
 
-export async function getReplayChatTimestamps(
+/** One bounded page for timeline analysis, sharing the background replay request budget. */
+export async function getReplayChatSample(
   channelId: number,
   timestamp: number,
   signal: AbortSignal,
-): Promise<number[]> {
+): Promise<unknown[]> {
   await waitForReplayIdle(signal);
   const history = await getReplayHistoryResponse(
     channelId,
@@ -87,7 +88,7 @@ export async function getReplayChatTimestamps(
     'low',
   );
   const messages = Array.isArray(history.data?.messages) ? history.data.messages : [];
-  return messages.map((message) => Date.parse(message.created_at)).filter(Number.isFinite);
+  return messages.slice(0, 100);
 }
 
 /** Background indexing yields to the chat attached to playback. */

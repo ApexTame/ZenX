@@ -1,16 +1,32 @@
+.zenx-vod-timeline {
+  position: absolute;
+  // Kick places its native seek controls at 202.
+  z-index: 203;
+  height: 0;
+  pointer-events: none;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.zenx-vod-timeline-controls:has(> .zenx-vod-timeline-seekbar:hover) {
+  z-index: 204;
+}
+
 .zenx-vod-chat-heatmap {
   position: absolute;
-  right: 0;
-  left: 0;
-  z-index: 3;
+  z-index: 0;
+  bottom: 2px;
   display: block;
-  height: 40px;
+  width: 100%;
+  height: 28px;
   padding: 0;
-  color: var(--zenx-kick-accent-color);
+  color: var(--zenx-text-secondary);
   background: transparent;
   border: 0;
   cursor: pointer;
-  pointer-events: auto;
+  pointer-events: none;
 
   svg {
     display: block;
@@ -21,20 +37,208 @@
 
   path {
     fill: currentcolor;
-    fill-opacity: 0.25;
+    fill-opacity: 0.3;
     stroke: currentcolor;
-    stroke-width: 1.5px;
+    stroke-opacity: 0.5;
+    stroke-width: 1px;
+  }
+
+  &:hover path,
+  &:focus-visible path {
+    fill-opacity: 0.45;
+    stroke-opacity: 0.75;
   }
 
   &:focus-visible {
-    outline: 1px solid currentcolor;
+    outline: 2px solid var(--zenx-kick-accent-color);
     outline-offset: 2px;
   }
 }
 
-.zenx-vod-chat-heatmap-info {
+.zenx-vod-timeline-status {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  max-width: calc(100% - 8px);
+  overflow: hidden;
+  padding: 2px 5px;
+  color: var(--zenx-text-secondary);
+  background: var(--zenx-player-menu-background);
+  border-radius: var(--zenx-radius);
+  font-size: 11px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.zenx-vod-timeline-marker {
+  position: absolute;
+  z-index: 2;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  text-align: center;
+  min-width: 12px;
+  height: 16px;
+  padding: 3px;
+  align-items: center;
+  justify-content: center;
+  color: var(--zenx-text);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  transform: translate(-50%, 50%);
+  pointer-events: none;
+
+  &::after {
+    width: 3px;
+    height: 9px;
+    flex: none;
+    background: var(--zenx-warning);
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 45%);
+    content: '';
+  }
+
+  &[data-kind='spike']::after {
+    background: var(--zenx-text);
+  }
+
+  &[data-kind='emote'] {
+    pointer-events: auto;
+    width: max-content;
+    height: auto;
+    flex-direction: column;
+    gap: 2px;
+    transform: translateX(-50%);
+
+    &::after {
+      width: 5px;
+      height: 5px;
+      background: var(--zenx-text-secondary);
+      border-radius: 50%;
+    }
+  }
+
+  img {
+    display: block;
+    width: auto;
+    min-width: 16px;
+    max-width: 32px;
+    height: 16px;
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 85%));
+    object-fit: contain;
+    opacity: 0.7;
+    transform-origin: bottom;
+    transition:
+      transform 120ms ease,
+      opacity 120ms ease;
+    pointer-events: none;
+  }
+
+  &:hover img,
+  &[data-selected='true'] img {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+
+  &:hover::after,
+  &[data-selected='true']::after {
+    background: var(--zenx-kick-accent-color);
+  }
+}
+
+.zenx-vod-timeline-marker-label {
+  max-width: 56px;
+  overflow: hidden;
+  color: var(--zenx-text);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 3px #000;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.zenx-vod-timeline-cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--zenx-kick-accent-color);
+  pointer-events: none;
+}
+
+.zenx-vod-timeline-preview {
+  position: fixed;
+  z-index: 100000;
+  width: 204px;
+  max-width: calc(100vw - 16px);
+  padding: 5px;
+  color: var(--zenx-text);
+  background: var(--zenx-player-menu-background);
+  border: 1px solid var(--zenx-border);
+  border-radius: var(--zenx-radius-large);
+  box-shadow: var(--zenx-player-menu-shadow);
+  font-family: var(--zenx-font-family);
+  font-size: 12px;
+  line-height: 20px;
+  text-align: left;
+  pointer-events: none;
+}
+
+.zenx-vod-timeline-preview-time {
+  display: block;
+  padding: 0 3px 2px;
+  color: var(--zenx-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.zenx-vod-timeline-emotes {
+  display: grid;
+  gap: 3px;
+}
+
+.zenx-vod-timeline-emote {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 24px;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 4px;
+  isolation: isolate;
+
+  img {
+    width: auto;
+    max-width: 24px;
+    height: 20px;
+    object-fit: contain;
+  }
+}
+
+.zenx-vod-timeline-emote-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--zenx-accent) 20%, transparent);
+  border-radius: var(--zenx-radius);
+}
+
+.zenx-vod-timeline-emote-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zenx-vod-timeline-emote-count {
+  color: var(--zenx-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zenx-vod-timeline-marker img {
+    transition: none;
+  }
 }
