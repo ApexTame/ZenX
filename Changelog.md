@@ -1,8 +1,8 @@
-# November 12, 2026
+# Unknown date
 
 - Fixed: Adblocker.
+- Fixed: Adaptive Speed buffering and excess delay.
 - Improved: VOD heatmap.
-- Improved: Adaptive Speed should be less buffering.
 
 # November 4, 2026
 
