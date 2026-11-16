@@ -10,7 +10,8 @@ import {
 import { setEditorText } from '~/common/chat/chatEditor';
 import { useChatContext } from '~/app/chat/ChatContext';
 import { getChatHostFiber, getChatHostInput, getChatSuggestionPanel } from '~/common/chat/chatHost';
-import { retainChatItems } from '~/common/chat/chatFeed';
+import { useNuke } from '~/modules/custom-commands/commands/nuke/useNuke';
+import { getNukeSuggestionsEnabled } from '~/modules/custom-commands/commands/nuke/nukeSettings';
 import type { CustomCommand } from '~/modules/custom-commands/types';
 import {
   getNativeCommandRows,
@@ -52,8 +53,13 @@ function suppressNativeEmptyMessage(list: HTMLElement): () => void {
 }
 
 export function useCustomCommandMenu() {
-  const { timeline, state: chatState, settings, moderation, host } = useChatContext();
+  const { timeline, moderation, host } = useChatContext();
   const actionCommand = useChatFeature('actionCommand');
+  const nuke = useNuke(actionCommand);
+  const nukeRef = useRef(nuke);
+  useEffect(() => {
+    nukeRef.current = nuke;
+  }, [nuke]);
   const completeCommand = useCallback(
     (commandName: string): void => setEditorText(`/${commandName} `, getChatHostInput(host)),
     [host],
@@ -211,41 +217,35 @@ export function useCustomCommandMenu() {
       if (event.key !== 'Enter') return;
 
       const match = findCustomCommand(input.textContent ?? '', actionCommand);
-      if (
-        !match ||
-        (!match.argumentsText.trim() && match.command.name !== 'help') ||
-        (match.command.moderatorOnly && !moderationRef.current.access.canModerate)
-      )
-        return;
+      if (!match || (match.command.moderatorOnly && !moderationRef.current.access.canModerate)) return;
 
       stopKeyboardEvent(event);
       const result = match.command.execute(match.argumentsText, {
-        items: chatState.replaySource
-          ? timeline.getItems()
-          : retainChatItems(timeline.getItems(), settings.performance.historyLimit),
+        items: timeline.getItems(),
         moderation: moderationRef.current,
       });
       if (typeof result === 'string') {
         setCommandError(result);
         return;
       }
-      if (result?.help) {
+      if (result && 'help' in result) {
         setCommandHelp(result.help);
         return;
+      }
+      if (result && 'nuke' in result) nukeRef.current.preview(result.nuke);
+      if (result && 'cancelNuke' in result) nukeRef.current.cancel();
+      if (result && 'nukePatterns' in result) {
+        if (!getNukeSuggestionsEnabled()) {
+          setCommandError('Enable Nuke Pattern Suggestions in settings first.');
+          return;
+        }
+        nukeRef.current.findPatterns();
       }
       setEditorText('', getChatHostInput(host));
     };
     window.addEventListener('keydown', execute, true);
     return (): void => window.removeEventListener('keydown', execute, true);
-  }, [
-    actionCommand,
-    completeCommand,
-    host,
-    input,
-    timeline,
-    chatState.replaySource,
-    settings.performance.historyLimit,
-  ]);
+  }, [actionCommand, completeCommand, host, input, timeline]);
 
   return {
     commandMenuOpen,
@@ -258,5 +258,7 @@ export function useCustomCommandMenu() {
     commandError,
     commandHelp,
     completeCommand,
+    nuke,
+    nukeEnabled: actionCommand,
   };
 }

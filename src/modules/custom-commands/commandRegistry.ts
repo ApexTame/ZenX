@@ -1,22 +1,22 @@
-import { ActionCommand } from '~/modules/custom-commands/commands/action/actionCommand';
+import { NukeCommand } from '~/modules/custom-commands/commands/nuke/nukeCommand';
 import type { CustomCommand } from '~/modules/custom-commands/types';
 
 const HelpCommand: CustomCommand = {
   name: 'help',
   usage: 'help [command]',
   description: 'Show help and examples for ZenX commands.',
-  helpText: 'Use /help action for bulk moderation help and examples.',
+  helpText: 'Use /help nuke for bulk moderation help and examples.',
   moderatorOnly: false,
   execute: (argumentsText, { moderation }) => {
     const name = argumentsText.trim().replace(/^\//u, '').toLocaleLowerCase();
     const command = name ? CustomCommands.find((candidate) => candidate.name === name) : HelpCommand;
     if (!command || (command.moderatorOnly && !moderation.access.canModerate))
-      return 'No ZenX command found. Use /help action for bulk moderation help.';
+      return 'No ZenX command found. Use /help nuke for bulk moderation help.';
     return { help: command };
   },
 };
 
-export const CustomCommands: CustomCommand[] = [ActionCommand, HelpCommand];
+export const CustomCommands: CustomCommand[] = [NukeCommand, HelpCommand];
 
 const KickCommandNames: string[] = [
   'ban',
@@ -50,7 +50,7 @@ export interface CommandUsagePart {
 }
 
 function isCommandEnabled(command: CustomCommand, actionCommand: boolean): boolean {
-  return command !== ActionCommand || actionCommand;
+  return command !== NukeCommand || actionCommand;
 }
 
 export function getQuickCommandQuery(value: string, actionCommand: boolean): string | null {

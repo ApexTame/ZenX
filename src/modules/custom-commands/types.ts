@@ -1,5 +1,6 @@
 import type { ModerationController } from '~/composables/useModeration';
 import type { ChatFeedItem } from '~/types/events';
+import type { NukeArguments } from '~/modules/custom-commands/commands/nuke/nukeMatching';
 
 export interface CustomCommandContext {
   items: ChatFeedItem[];
@@ -12,5 +13,9 @@ export interface CustomCommand {
   description: string;
   helpText: string;
   moderatorOnly: boolean;
-  execute: (argumentsText: string, context: CustomCommandContext) => string | { help: CustomCommand } | void;
+  execute: (
+    argumentsText: string,
+    context: CustomCommandContext,
+  ) =>
+    string | { help: CustomCommand } | { nuke: NukeArguments } | { cancelNuke: true } | { nukePatterns: true } | void;
 }

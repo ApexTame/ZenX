@@ -16,14 +16,21 @@ async function readJson(url: string, signal: AbortSignal): Promise<Record<string
   }
 }
 
-async function requestFirst(requests: Array<{ url: string; options: RequestInit }>): Promise<void> {
+async function requestFirst(
+  requests: Array<{ url: string; options: RequestInit }>,
+  signal?: AbortSignal,
+): Promise<void> {
   let lastError: unknown = null;
 
   for (const candidate of requests) {
     try {
-      await request(candidate.url, candidate.options);
+      signal?.throwIfAborted();
+      await request(candidate.url, candidate.options, signal);
       return;
     } catch (error) {
+      // Only a rejected endpoint/schema permits a fallback. Retrying an ambiguous
+      // network failure can apply the same moderation action twice.
+      if (signal?.aborted || !(error instanceof Error) || !/\((?:400|404|405|422)\)/u.test(error.message)) throw error;
       lastError = error;
     }
   }
@@ -53,15 +60,18 @@ export async function getModerationAccess(channelSlug: string, signal: AbortSign
   };
 }
 
-export function deleteMessage(chatroomId: number, messageId: string): Promise<void> {
+export function deleteMessage(chatroomId: number, messageId: string, signal?: AbortSignal): Promise<void> {
   const encodedMessageId = encodeURIComponent(messageId);
-  return requestFirst([
-    {
-      url: `https://kick.com/api/v2/chatrooms/${chatroomId}/messages/${encodedMessageId}`,
-      options: { method: 'DELETE' },
-    },
-    { url: `https://kick.com/api/v2/messages/${encodedMessageId}`, options: { method: 'DELETE' } },
-  ]);
+  return requestFirst(
+    [
+      {
+        url: `https://kick.com/api/v2/chatrooms/${chatroomId}/messages/${encodedMessageId}`,
+        options: { method: 'DELETE' },
+      },
+      { url: `https://kick.com/api/v2/messages/${encodedMessageId}`, options: { method: 'DELETE' } },
+    ],
+    signal,
+  );
 }
 
 export function pinMessage(channelSlug: string, messageId: string, duration = 120): Promise<void> {
@@ -76,38 +86,50 @@ export function pinMessage(channelSlug: string, messageId: string, duration = 12
   ]);
 }
 
-export function timeoutUser(channelSlug: string, userId: number, username: string, minutes = 10): Promise<void> {
+export function timeoutUser(
+  channelSlug: string,
+  userId: number,
+  username: string,
+  minutes = 10,
+  signal?: AbortSignal,
+): Promise<void> {
   const duration = Math.max(1, Math.floor(minutes));
-  return requestFirst([
-    {
-      url: `https://kick.com/api/v2/channels/${encodeURIComponent(channelSlug)}/bans`,
-      options: {
-        method: 'POST',
-        body: JSON.stringify({ banned_username: username, duration, permanent: false, reason: '' }),
+  return requestFirst(
+    [
+      {
+        url: `https://kick.com/api/v2/channels/${encodeURIComponent(channelSlug)}/bans`,
+        options: {
+          method: 'POST',
+          body: JSON.stringify({ banned_username: username, duration, permanent: false, reason: '' }),
+        },
       },
-    },
-    {
-      url: 'https://kick.com/api/v1/moderation/timeout',
-      options: {
-        method: 'POST',
-        body: JSON.stringify({ channel_slug: channelSlug, user_id: userId, duration: duration * 60, reason: '' }),
+      {
+        url: 'https://kick.com/api/v1/moderation/timeout',
+        options: {
+          method: 'POST',
+          body: JSON.stringify({ channel_slug: channelSlug, user_id: userId, duration: duration * 60, reason: '' }),
+        },
       },
-    },
-  ]);
+    ],
+    signal,
+  );
 }
 
-export function banUser(channelSlug: string, userId: number, username: string): Promise<void> {
+export function banUser(channelSlug: string, userId: number, username: string, signal?: AbortSignal): Promise<void> {
   const url = `https://kick.com/api/v2/channels/${encodeURIComponent(channelSlug)}/bans`;
-  return requestFirst([
-    {
-      url,
-      options: { method: 'POST', body: JSON.stringify({ banned_username: username, permanent: true, reason: '' }) },
-    },
-    {
-      url,
-      options: { method: 'POST', body: JSON.stringify({ banned_user_id: userId, permanent: true, reason: '' }) },
-    },
-  ]);
+  return requestFirst(
+    [
+      {
+        url,
+        options: { method: 'POST', body: JSON.stringify({ banned_username: username, permanent: true, reason: '' }) },
+      },
+      {
+        url,
+        options: { method: 'POST', body: JSON.stringify({ banned_user_id: userId, permanent: true, reason: '' }) },
+      },
+    ],
+    signal,
+  );
 }
 
 function wait(milliseconds: number): Promise<void> {

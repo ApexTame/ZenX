@@ -8,8 +8,7 @@
   list-style: none;
 }
 
-.zenx-command-help-title,
-.zenx-action-pattern-label {
+.zenx-command-help-title {
   font-weight: 600;
 }
 
@@ -30,29 +29,7 @@
   }
 }
 
-.zenx-action-pattern-value {
-  user-select: text;
-}
-
-.zenx-action-patterns,
-.zenx-action-pattern {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.zenx-action-pattern {
-  padding: 8px 0;
-  border-bottom: 1px solid var(--zenx-border-subtle);
-}
-
-.zenx-action-pattern-matches {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.zenx-command-helper-button {
+.zenx-nuke-panel button {
   align-self: flex-start;
   padding: 5px 8px;
   border: 1px solid var(--zenx-border-subtle);
@@ -66,7 +43,45 @@
   &:hover {
     background: var(--zenx-settings-hover);
   }
+
+  &:disabled { opacity: 0.45; cursor: default; }
+  &:focus-visible { outline: 2px solid var(--zenx-kick-accent-color, #53fc18); outline-offset: 2px; }
 }
+
+.zenx-nuke-panel {
+  position: absolute;
+  z-index: 220;
+  right: 8px;
+  bottom: 110px;
+  display: flex;
+  width: calc(100% - 16px);
+  max-width: 440px;
+  max-height: min(600px, 65vh);
+  flex-direction: column;
+  gap: 10px;
+  overflow: auto;
+  padding: 14px;
+  border: 1px solid var(--zenx-border-subtle);
+  border-radius: 8px;
+  background: var(--zenx-background, #141517);
+  box-shadow: 0 8px 30px #0006;
+  color: var(--zenx-text, #fff);
+  font: 12px/1.45 var(--zenx-font-family);
+  overflow-wrap: anywhere;
+  user-select: text;
+
+  > * { flex-shrink: 0; }
+  input { accent-color: var(--zenx-kick-accent-color, #53fc18); }
+  progress { width: 100%; accent-color: var(--zenx-kick-accent-color, #53fc18); }
+}
+
+.zenx-nuke-title { font-size: 14px; font-weight: 600; }
+.zenx-nuke-pattern { padding: 8px; border-radius: 4px; background: var(--zenx-background-highlight); font-family: monospace; }
+.zenx-nuke-matches { display: flex; max-height: 220px; flex-direction: column; gap: 8px; overflow: auto; }
+.zenx-nuke-target { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+.zenx-nuke-message { display: block; color: var(--zenx-text-secondary); }
+.zenx-nuke-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.zenx-nuke-suggestion { display: flex; flex-direction: column; gap: 6px; padding-block: 8px; border-bottom: 1px solid var(--zenx-border-subtle); }
 
 .zenx-command-heading {
   display: block;
