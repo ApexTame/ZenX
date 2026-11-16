@@ -12,6 +12,12 @@ import { SeventvEmoteUpdate } from '~/app/chat/events/SeventvEmoteUpdate';
 export function ChatEvent({ event }: { event: ChatEventValue }): React.JSX.Element {
   const { settings } = useChatContext();
   switch (event.kind) {
+    case 'system':
+      return (
+        <div className="zenx-moderation-message-container" role="status">
+          <span>{event.text}</span>
+        </div>
+      );
     case 'sub':
       return <Subscription event={event} />;
     case 'celebration':

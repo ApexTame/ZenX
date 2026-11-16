@@ -54,3 +54,26 @@ export function setNativeCommandIndex(list: HTMLElement, index: number | null): 
     return;
   }
 }
+
+/** Expand Kick's existing panel when local help has no native command match. */
+export function openNativeCommandPanel(list: HTMLElement | null): void {
+  if (!list) return;
+  const owner = findFiberParent(
+    getReactFiber(list),
+    (fiber) => {
+      for (let hook = fiber.memoizedState; hook; hook = hook.next) {
+        const action = hook.memoizedState;
+        if (typeof action === 'function' && /\{\s*expandedPanelId\s*:/u.test(action.toString())) return true;
+      }
+      return false;
+    },
+    12,
+  );
+  for (let hook = owner?.memoizedState; hook; hook = hook.next) {
+    const action = hook.memoizedState;
+    if (typeof action === 'function' && /\{\s*expandedPanelId\s*:/u.test(action.toString())) {
+      action('command_suggestion_list');
+      return;
+    }
+  }
+}

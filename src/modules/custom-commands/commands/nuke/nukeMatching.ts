@@ -16,8 +16,8 @@ export interface NukeArguments extends NukeDefaults {
   normalize: boolean;
 }
 
-export const NUKE_HISTORY_LIMIT = 5000;
-const MAX_PAST_SECONDS = 7 * 24 * 60 * 60;
+export const NUKE_HISTORY_SECONDS = 15 * 60;
+const MAX_TIMEOUT_SECONDS = 7 * 24 * 60 * 60;
 const MAX_WATCH_SECONDS = 10 * 60;
 const MAX_TEXT_LENGTH = 2000;
 const MAX_PATTERN_LENGTH = 256;
@@ -74,7 +74,7 @@ export function parseNukeDuration(value: string): number | null {
 
 function timeoutMinutes(value: string): number {
   const seconds = /^\d+$/u.test(value) ? parseNukeDuration(`${value}m`) : parseNukeDuration(value);
-  if (seconds === null || seconds < 60 || seconds % 60 !== 0 || seconds > MAX_PAST_SECONDS)
+  if (seconds === null || seconds < 60 || seconds % 60 !== 0 || seconds > MAX_TIMEOUT_SECONDS)
     throw new Error('Kick timeouts must be whole minutes from 1m to 7d.');
   return seconds / 60;
 }
@@ -118,9 +118,9 @@ export function parseNukeArguments(value: string, defaults: NukeDefaults): NukeA
       const duration = rest.match(/^(\S+)(?:\s+|$)/u);
       const seconds =
         duration && /^(?:0|0s)$/iu.test(duration[1]) ? 0 : duration ? parseNukeDuration(duration[1]) : null;
-      const maximum = flag === '--watch' ? MAX_WATCH_SECONDS : MAX_PAST_SECONDS;
+      const maximum = flag === '--watch' ? MAX_WATCH_SECONDS : NUKE_HISTORY_SECONDS;
       if (seconds === null || seconds > maximum)
-        throw new Error(`${flag} needs a duration such as 30s or 5m (maximum ${flag === '--watch' ? '10m' : '7d'}).`);
+        throw new Error(`${flag} needs a duration such as 30s or 5m (maximum ${flag === '--watch' ? '10m' : '15m'}).`);
       if (flag === '--past') result.pastSeconds = seconds;
       else result.watchSeconds = seconds;
       rest = rest.slice(duration![0].length).trimStart();
@@ -128,7 +128,7 @@ export function parseNukeArguments(value: string, defaults: NukeDefaults): NukeA
   }
   if (!rest) throw new Error('Enter a phrase or /regex/flags. Use /help nuke for examples.');
   result.pattern = rest;
-  // Validate immediately so an invalid pattern never reaches an execution preview.
+  // Reject invalid patterns before any moderation is queued.
   createNukeMatcher(result);
   return result;
 }
@@ -297,9 +297,9 @@ export function selectNukeMessages(
 ): ChatMessage[] {
   const matches = createNukeMatcher(args);
   const seen = new Set<string>();
-  const cutoff = args.pastSeconds > 0 ? now - args.pastSeconds * 1000 : -Infinity;
+  const cutoff = now - Math.min(args.pastSeconds || NUKE_HISTORY_SECONDS, NUKE_HISTORY_SECONDS) * 1000;
   const result: ChatMessage[] = [];
-  for (const message of messages.slice(-NUKE_HISTORY_LIMIT)) {
+  for (const message of messages) {
     if (seen.has(message.id)) continue;
     seen.add(message.id);
     const timestamp = Date.parse(message.createdAt);

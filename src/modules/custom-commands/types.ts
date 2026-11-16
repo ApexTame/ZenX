@@ -17,5 +17,11 @@ export interface CustomCommand {
     argumentsText: string,
     context: CustomCommandContext,
   ) =>
-    string | { help: CustomCommand } | { nuke: NukeArguments } | { cancelNuke: true } | { nukePatterns: true } | void;
+    | string
+    | { help: CustomCommand }
+    | { nuke: NukeArguments }
+    | { cancelNuke: true }
+    | { undoNuke: true }
+    | { nukePatterns: true }
+    | void;
 }

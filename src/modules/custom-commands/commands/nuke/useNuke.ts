@@ -1,42 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useChatContext } from '~/app/chat/ChatContext';
-import { setMessageModeration, setUserModeration } from '~/common/chat/chatFeed';
+import { appendChatEvent, setMessageModeration, setUserModeration } from '~/common/chat/chatFeed';
 import { createNukeHistory } from './nukeHistory';
 import type { NukeHistory } from './nukeHistory';
-import { isNukeProtectedMessage, selectNukeMessages } from './nukeMatching';
+import { isNukeProtectedMessage } from './nukeMatching';
 import type { NukeArguments } from './nukeMatching';
 import { createNukeRunner } from './nukeRunner';
-import type { NukeSnapshot } from './nukeRunner';
+import { formatNukeResult } from './nukeResult';
 import { getNukePatternSuggestions } from './nukePatterns';
-import type { ChatMessage } from '~/types/chat';
-
-export interface NukeDraft {
-  id: number;
-  args: NukeArguments;
-  messages: ChatMessage[];
-  historyCount: number;
-}
 
 export function useNuke(enabled: boolean) {
   const { timeline, moderation, state } = useChatContext();
-  const [draft, setDraft] = useState<NukeDraft | null>(null);
-  const [snapshot, setSnapshot] = useState<NukeSnapshot | null>(null);
-  const [suggestions, setSuggestions] = useState<ReturnType<typeof getNukePatternSuggestions> | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [previousEnabled, setPreviousEnabled] = useState(enabled);
-  if (enabled !== previousEnabled) {
-    setPreviousEnabled(enabled);
-    setDraft(null);
-    setSnapshot(null);
-    setSuggestions(null);
-    setError(null);
-  }
   const history = useRef<NukeHistory | null>(null);
   const runner = useRef<ReturnType<typeof createNukeRunner> | null>(null);
   const access = useRef(moderation);
-  const excludedUsers = useRef(new Set<number>());
   const activeRun = useRef(false);
-  const nextDraft = useRef(0);
+  const currentArgs = useRef<NukeArguments | null>(null);
 
   useEffect(() => {
     access.current = moderation;
@@ -45,16 +24,26 @@ export function useNuke(enabled: boolean) {
     if (!enabled || state.replaySource || !state.chatroomId) return;
     const collected = createNukeHistory(timeline);
     history.current = collected;
+    let announced = false;
+    let finished = false;
+    const notice = (text: string): void => {
+      timeline.update((items) => appendChatEvent(items, { kind: 'system', id: `nuke-${crypto.randomUUID()}`, text }));
+    };
     const controller = createNukeRunner({
       channelSlug: state.channelSlug,
       chatroomId: state.chatroomId,
       canModerate: (message) => {
         const latest = collected.getMessage(message.id) ?? message;
+        return !latest.moderationState && !isNukeProtectedMessage(latest) && access.current.canModerate(latest);
+      },
+      canUndo: (message, restriction) => {
+        const latest = collected.getMessage(message.id) ?? message;
         return (
-          !latest.moderationState &&
-          !isNukeProtectedMessage(latest) &&
           access.current.canModerate(latest) &&
-          !excludedUsers.current.has(latest.sender.id)
+          !isNukeProtectedMessage(latest) &&
+          latest.moderationActive !== false &&
+          (!(latest.moderationState === 'banned' || latest.moderationState === 'timedout') ||
+            latest.moderationState === restriction.state)
         );
       },
       onModerated: (message, next) => {
@@ -73,87 +62,82 @@ export function useNuke(enabled: boolean) {
             moderator: '',
             message,
           });
-        else
+        else if (next === 'timedout')
           timeline.recordModeration({
             ...base,
             kind: 'timeout',
             username: message.sender.username,
             moderator: '',
-            duration: 0,
+            duration: (currentArgs.current?.timeoutMinutes ?? 0) * 60,
             message,
           });
+        else timeline.recordModeration({ ...base, kind: 'unban', username: message.sender.username, moderator: '' });
       },
       onUpdate: (next) => {
         activeRun.current = next.phase === 'running' || next.phase === 'watching';
-        setSnapshot(next);
+        if (activeRun.current && finished) {
+          announced = false;
+          finished = false;
+        }
+        if (activeRun.current && !announced) {
+          announced = true;
+          notice(
+            next.operation === 'undo'
+              ? 'Undoing the last nuke. Use /nuke cancel to stop.'
+              : `Nuke started: ${next.total} targets.${next.watchUntil ? ' Watching new messages too.' : ''} Use /nuke cancel to stop.`,
+          );
+        }
+        if (
+          !activeRun.current &&
+          next.phase !== 'idle' &&
+          !finished &&
+          (currentArgs.current || next.operation === 'undo')
+        ) {
+          finished = true;
+          notice(formatNukeResult(currentArgs.current, next));
+        }
       },
+    });
+    const stopUndoOwnership = timeline.subscribeModeration((action) => {
+      if (action.kind === 'unban' || action.kind === 'untimeout') controller.forgetUndo(action.username);
     });
     runner.current = controller;
     return () => {
+      stopUndoOwnership();
       controller.dispose();
-      activeRun.current = false;
       collected.dispose();
       history.current = null;
       runner.current = null;
+      activeRun.current = false;
     };
   }, [enabled, timeline, state.channelSlug, state.chatroomId, state.replaySource]);
 
-  const preview = useCallback((args: NukeArguments): void => {
-    if (!history.current || !access.current.access.canModerate) {
-      setError('Nuke is available to moderators in live channel chat.');
-      return;
-    }
-    const messages = history.current.getMessages();
-    const matches = selectNukeMessages(messages, args, Date.now(), access.current.canModerate);
-    setDraft({ id: ++nextDraft.current, args, messages: matches, historyCount: messages.length });
-    setSuggestions(null);
-    setError(null);
-  }, []);
-
-  const confirm = useCallback(
-    (selectedIds: Set<string>): void => {
-      if (!draft || !runner.current) return;
-      if (activeRun.current) {
-        setError('A nuke is already active. Stop it before starting another.');
-        return;
-      }
-      const chosen = draft.messages.flatMap((message) => {
-        const latest = history.current?.getMessage(message.id);
-        return selectedIds.has(message.id) && latest ? [latest] : [];
-      });
-      const selectedUsers = new Set(chosen.map((message) => message.sender.id));
-      excludedUsers.current = new Set(
-        draft.args.action === 'delete'
-          ? []
-          : draft.messages
-              .filter((message) => !selectedUsers.has(message.sender.id))
-              .map((message) => message.sender.id),
-      );
+  const run = useCallback(
+    (args: NukeArguments): string | void => {
+      if (!history.current || !runner.current || !access.current.access.canModerate)
+        return 'Nuke is available to moderators in live channel chat.';
+      if (activeRun.current) return 'A nuke is already running. Use /nuke cancel to stop it.';
+      currentArgs.current = args;
       try {
-        runner.current.run(draft.args, chosen, timeline.subscribeMessages);
-        setDraft(null);
-        setError(null);
+        runner.current.run(args, history.current.getMessages(), timeline.subscribeMessages);
       } catch (error) {
-        setError(error instanceof Error ? error.message : 'Could not start this nuke.');
+        return error instanceof Error ? error.message : 'Could not start this nuke.';
       }
     },
-    [draft, timeline],
+    [timeline],
   );
-
-  const findPatterns = useCallback((): void => {
-    setSuggestions(
-      getNukePatternSuggestions((history.current?.getMessages() ?? []).filter(access.current.canModerate)),
-    );
-    setDraft(null);
-    setError(null);
-  }, []);
-
-  const close = useCallback((): void => {
-    setDraft(null);
-    setSuggestions(null);
-    setError(null);
-    setSnapshot((current) => (current?.phase === 'running' || current?.phase === 'watching' ? current : null));
-  }, []);
   const cancel = useCallback((): void => runner.current?.cancel(), []);
-  return { draft, snapshot, suggestions, error, preview, confirm, findPatterns, close, cancel };
+  const undo = useCallback((): string | void => {
+    if (!runner.current || !access.current.access.canModerate) return 'Moderator access is required.';
+    try {
+      runner.current.undo();
+    } catch (error) {
+      return error instanceof Error ? error.message : 'Could not undo this nuke.';
+    }
+  }, []);
+  const findPatterns = useCallback(
+    () => getNukePatternSuggestions((history.current?.getMessages() ?? []).filter(access.current.canModerate)),
+    [],
+  );
+  return { run, cancel, undo, findPatterns };
 }

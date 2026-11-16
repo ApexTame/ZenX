@@ -202,12 +202,13 @@ export function timeoutUserAcrossChannels(
   );
 }
 
-export function unbanUser(channelSlug: string, userId: number, username: string): Promise<void> {
+export function unbanUser(channelSlug: string, userId: number, username: string, signal?: AbortSignal): Promise<void> {
   const baseUrl = `https://kick.com/api/v2/channels/${encodeURIComponent(channelSlug)}/bans`;
   return requestFirst(
     [username, String(userId)].map((identifier) => ({
       url: `${baseUrl}/${encodeURIComponent(identifier)}`,
       options: { method: 'DELETE' },
     })),
+    signal,
   );
 }

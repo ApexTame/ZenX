@@ -1,5 +1,6 @@
 # Unknown date
 
+- Improved: Completely overhauled `/action` into `/nuke`.
 - Fixed: Adblocker.
 - Fixed: Adaptive Speed buffering and excess delay.
 - Improved: VOD heatmap.

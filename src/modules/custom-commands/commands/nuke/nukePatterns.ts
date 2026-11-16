@@ -2,7 +2,7 @@ import type { ChatMessage } from '~/types/chat';
 import {
   isNukeProtectedMessage,
   normalizeNukeText,
-  NUKE_HISTORY_LIMIT,
+  NUKE_HISTORY_SECONDS,
 } from '~/modules/custom-commands/commands/nuke/nukeMatching';
 
 export interface NukePatternSuggestion {
@@ -40,7 +40,9 @@ export function getNukePatternSuggestions(messages: ChatMessage[]): NukePatternS
     if (candidate.messages.length < 20) candidate.messages.push(message);
   };
 
-  for (const message of messages.slice(-NUKE_HISTORY_LIMIT)) {
+  const now = Date.now();
+  const cutoff = now - NUKE_HISTORY_SECONDS * 1000;
+  for (const message of messages) {
     if (
       seen.has(message.id) ||
       message.moderationState ||
@@ -49,6 +51,8 @@ export function getNukePatternSuggestions(messages: ChatMessage[]): NukePatternS
       message.sender.id <= 0
     )
       continue;
+    const timestamp = Date.parse(message.createdAt);
+    if (!Number.isFinite(timestamp) || timestamp < cutoff || timestamp > now) continue;
     seen.add(message.id);
     const content = normalizeNukeText(message.content);
     if (content.length < 4 || content.length > 250) continue;

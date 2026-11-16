@@ -14,13 +14,11 @@ export const Modules = {
   [ModuleId]: DefineModule('TOGGLE', {
     category,
     label: 'Nuke Command',
-    description:
-      'Take control of coordinated spam with /nuke. Match messages or usernames across up to 5,000 collected messages, review the targets, then delete, time out, or ban. Broad patterns can affect many people; review them carefully.',
+    description: 'Enable /nuke to delete, time out or ban matching spam use carefully. /help nuke',
     defaultValue: false,
     effect: (enabled): (() => void) => {
       const legacy = readModuleSetting('action-command');
       if (readModuleSetting(ModuleId) === undefined && typeof legacy === 'boolean') {
-        // defaultSetting only controls the reset button, so migrate through persistence.
         setChatFeature('actionCommand', legacy);
         void setModuleSetting(ModuleId, legacy);
       } else setChatFeature('actionCommand', enabled);
@@ -30,7 +28,7 @@ export const Modules = {
   [NukeSettingIds.action]: DefineModule('SELECT', {
     category,
     label: 'Default Nuke Action',
-    description: 'Action used when a /nuke command does not specify one. Every run starts with a target review.',
+    description: 'Action used when none is specified.',
     defaultValue: 'timeout',
     disabledIf,
     options: [
@@ -42,26 +40,16 @@ export const Modules = {
   [NukeSettingIds.timeout]: DefineModule('TEXT', {
     category,
     label: 'Nuke Timeout Duration',
-    description: 'Default timeout length, from 1 minute to 10,080 minutes (7 days).',
+    description: 'Default timeout length in minutes. Maximum 7 days.',
     defaultValue: '10',
     unit: 'min',
     placeholder: '10',
     disabledIf,
   }),
-  [NukeSettingIds.past]: DefineModule('TEXT', {
-    category,
-    label: 'Nuke History Window',
-    description:
-      'How far back to match, in seconds (up to 86,400). Use 0 for all collected history, capped at 5,000 messages. History starts when Nuke is enabled; older server messages are not downloaded.',
-    defaultValue: '0',
-    unit: 'sec',
-    placeholder: '0',
-    disabledIf,
-  }),
   [NukeSettingIds.watch]: DefineModule('TEXT', {
     category,
     label: 'Nuke Follow-Up Window',
-    description: 'Continue matching new messages after execution, from 0 to 600 seconds. Use 0 to act on history only.',
+    description: 'Seconds to keep matching new messages. Use 0 to turn off. Maximum 600.',
     defaultValue: '0',
     unit: 'sec',
     placeholder: '0',
@@ -70,16 +58,14 @@ export const Modules = {
   [NukeSettingIds.normalize]: DefineModule('TOGGLE', {
     category,
     label: 'Normalize Nuke Text',
-    description:
-      'Catch literal spam hidden by letter case, invisible characters, full-width text, and common look-alike letters. Regex keeps its own flags.',
+    description: 'Match spam with hidden characters and look-alike letters. Regex uses its own flags.',
     defaultValue: true,
     disabledIf,
   }),
   [NukeSettingIds.suggestions]: DefineModule('TOGGLE', {
     category,
     label: 'Nuke Pattern Suggestions',
-    description:
-      'Offer patterns for repeated messages, changing numbers, and shared links across multiple authors. Suggestions never run automatically.',
+    description: 'Find repeated spam patterns from /help nuke.',
     defaultValue: true,
     disabledIf,
   }),

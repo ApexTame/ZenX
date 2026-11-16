@@ -17,6 +17,7 @@ import {
   getNativeCommandRows,
   isNativeCommandHighlighted,
   setNativeCommandIndex,
+  openNativeCommandPanel,
 } from '~/modules/custom-commands/nativeCommandMenu';
 
 function stopKeyboardEvent(event: KeyboardEvent): void {
@@ -226,20 +227,40 @@ export function useCustomCommandMenu() {
       });
       if (typeof result === 'string') {
         setCommandError(result);
+        openNativeCommandPanel(list);
         return;
       }
       if (result && 'help' in result) {
         setCommandHelp(result.help);
+        openNativeCommandPanel(list);
         return;
       }
-      if (result && 'nuke' in result) nukeRef.current.preview(result.nuke);
+      if (result && 'nuke' in result) {
+        const error = nukeRef.current.run(result.nuke);
+        if (error) {
+          setCommandError(error);
+          openNativeCommandPanel(list);
+          return;
+        }
+      }
       if (result && 'cancelNuke' in result) nukeRef.current.cancel();
+      if (result && 'undoNuke' in result) {
+        const error = nukeRef.current.undo();
+        if (error) {
+          setCommandError(error);
+          openNativeCommandPanel(list);
+          return;
+        }
+      }
       if (result && 'nukePatterns' in result) {
         if (!getNukeSuggestionsEnabled()) {
           setCommandError('Enable Nuke Pattern Suggestions in settings first.');
+          openNativeCommandPanel(list);
           return;
         }
-        nukeRef.current.findPatterns();
+        setCommandHelp(CustomCommands.find((command) => command.name === 'nuke') ?? null);
+        openNativeCommandPanel(list);
+        return;
       }
       setEditorText('', getChatHostInput(host));
     };

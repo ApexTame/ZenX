@@ -5,7 +5,6 @@ export const NukeSettingIds = {
   enabled: 'nuke-command',
   action: 'nuke-default-action',
   timeout: 'nuke-timeout-minutes',
-  past: 'nuke-lookback-seconds',
   watch: 'nuke-watch-seconds',
   normalize: 'nuke-normalize-text',
   suggestions: 'nuke-pattern-suggestions',
@@ -24,7 +23,7 @@ export function getNukeDefaults(): NukeDefaults {
   return {
     action,
     timeoutMinutes: readNumber(NukeSettingIds.timeout, 10, 1, 10_080),
-    pastSeconds: readNumber(NukeSettingIds.past, 0, 0, 86_400),
+    pastSeconds: 15 * 60,
     watchSeconds: readNumber(NukeSettingIds.watch, 0, 0, 600),
   };
 }

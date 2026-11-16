@@ -1,4 +1,4 @@
-import { NukeCommand } from '~/modules/custom-commands/commands/nuke/nukeCommand';
+import { NukeCommand, UndoCommand } from '~/modules/custom-commands/commands/nuke/nukeCommand';
 import type { CustomCommand } from '~/modules/custom-commands/types';
 
 const HelpCommand: CustomCommand = {
@@ -16,7 +16,7 @@ const HelpCommand: CustomCommand = {
   },
 };
 
-export const CustomCommands: CustomCommand[] = [NukeCommand, HelpCommand];
+export const CustomCommands: CustomCommand[] = [NukeCommand, UndoCommand, HelpCommand];
 
 const KickCommandNames: string[] = [
   'ban',
@@ -50,7 +50,7 @@ export interface CommandUsagePart {
 }
 
 function isCommandEnabled(command: CustomCommand, actionCommand: boolean): boolean {
-  return command !== NukeCommand || actionCommand;
+  return (command !== NukeCommand && command !== UndoCommand) || actionCommand;
 }
 
 export function getQuickCommandQuery(value: string, actionCommand: boolean): string | null {
@@ -74,11 +74,32 @@ function getPlaceholderHighlightLength(placeholder: string, argument: string, co
   return argument.length + 1;
 }
 
+function getNukeUsageArguments(argumentsText: string, tokens: string[]): string[] {
+  const first = tokens[0]?.toLocaleLowerCase();
+  if (!first) return ['[action]', '<pattern>'];
+
+  const action = ['delete', 'timeout', 'ban', 'cancel', 'patterns'].find(
+    (candidate) =>
+      candidate.startsWith(first) && (candidate === first || (tokens.length === 1 && !/\s$/u.test(argumentsText))),
+  );
+  if (!action) return ['<pattern>'];
+  if (action === 'cancel' || action === 'patterns') return [action];
+  if (action === 'timeout') {
+    const duration = tokens[1];
+    if (!duration) return [action, '[duration]', '<pattern>'];
+    if (/^\d+(?:m|h|d|s)?$/iu.test(duration)) return [action, duration, '<pattern>'];
+  }
+  return [action, '<pattern>'];
+}
+
 export function getCustomCommandUsageParts(usage: string, value: string): CommandUsagePart[] {
-  const [commandName = '', ...usageArguments] = usage.split(/\s+/u);
+  const [commandName = '', ...defaultArguments] = usage.split(/\s+/u);
   const input = value.trimStart().match(/^\/(\S*)(?:\s+([\s\S]*))?$/u);
   const commandQuery = input?.[1] ?? '';
-  const argumentTokens = (input?.[2] ?? '').trim().split(/\s+/u).filter(Boolean);
+  const argumentsText = input?.[2] ?? '';
+  const argumentTokens = argumentsText.trim().split(/\s+/u).filter(Boolean);
+  const usageArguments =
+    commandName === 'nuke' ? getNukeUsageArguments(argumentsText, argumentTokens) : defaultArguments;
   const matchesCommand = commandName.toLocaleLowerCase().startsWith(commandQuery.toLocaleLowerCase());
   const parts: CommandUsagePart[] = [
     {
@@ -92,7 +113,9 @@ export function getCustomCommandUsageParts(usage: string, value: string): Comman
     parts.push({ text: ' ', highlightLength: 0 });
     const argument = argumentTokens[argumentIndex];
     if (!isUsagePlaceholder(token)) {
-      parts.push({ text: token, highlightLength: 0 });
+      const matched = argument !== undefined && token.toLocaleLowerCase().startsWith(argument.toLocaleLowerCase());
+      parts.push({ text: token, highlightLength: matched ? argument.length : 0 });
+      if (matched) argumentIndex += 1;
       return;
     }
 
@@ -138,8 +161,9 @@ export function getCustomCommandCompletion(
   selectedIndex: number | null,
   value: string,
 ): CustomCommand | null {
+  const query = value.trimStart().match(/^\/(\S*)\s*$/u)?.[1];
+  if (query === undefined) return null;
   if (selectedIndex !== null) return commands[selectedIndex] ?? null;
 
-  const query = value.trimStart().match(/^\/(\S+)/u)?.[1] ?? '';
   return query && commands.length === 1 ? (commands[0] ?? null) : null;
 }
