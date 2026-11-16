@@ -1,7 +1,8 @@
 import { log } from '~/lib/logger';
-import { createAdaptiveSpeedPolicy } from '~/modules/adaptive-speed/adaptiveSpeedPolicy';
-import type { AdaptiveSpeedSample } from '~/modules/adaptive-speed/adaptiveSpeedPolicy';
+import { createAdaptiveSpeedPolicy, adaptiveSpeedTarget } from '~/modules/adaptive-speed/adaptiveSpeedPolicy';
 import type { AdaptiveSpeedPlayer } from '~/modules/adaptive-speed/adaptiveSpeedPlayer';
+import type { AdaptiveSpeedSample } from '~/modules/adaptive-speed/adaptiveSpeedPolicy';
+import { createBufferSafety } from '~/modules/adaptive-speed/bufferSafety';
 
 interface ControllerOptions {
   strength: () => number;
@@ -16,15 +17,17 @@ interface RateOwnership {
   originalPitch: boolean;
   heartbeat: number;
   restoration: {
-    rate: number;
     until: number;
+    settleAfter: number;
+    nextAttemptAt: number;
+    warned: boolean;
     requested: boolean;
     retiringRates: number[];
   } | null;
 }
 
 const matches = (first: number, second: number): boolean => Math.abs(first - second) < 0.003;
-const rateOwners = new WeakMap<HTMLVideoElement, { owner: AbortSignal; pitch: boolean; active: boolean }>();
+const bufferIsSafe = (buffer: number, rate: number): boolean => buffer > 0.35 + Math.max(0, rate - 1) * 0.5;
 
 function readVideoBuffer(video: HTMLVideoElement): number {
   for (let index = 0; index < video.buffered.length; index += 1) {
@@ -43,54 +46,80 @@ export function createAdaptiveSpeedController(
   const pageWindow = video.ownerDocument.defaultView;
   if (!pageWindow) return { interrupt: (): void => undefined, dispose: (): void => undefined };
   const policy = createAdaptiveSpeedPolicy();
+  const bufferSafety = createBufferSafety();
   const lifetime = new AbortController();
-  const neutralRate = /Firefox\/(?:15[7-9]|160)\./.test(pageWindow.navigator?.userAgent ?? '')
-    ? Math.fround(1 + 2 ** -23)
-    : 1;
   const nativeListeners = new Map<string, () => void>();
   let ownership: RateOwnership | null = null;
-  const progress: {
-    sampleAt: number;
-    advancedAt: number;
-    position: number;
-    resumeAt: number;
-    recovery: { end: number; confirm: (arrivedAt: number) => void; startedAt: number; timer: number } | null;
-  } = {
+  let latencyReference: Pick<AdaptiveSpeedSample, 'at' | 'position' | 'latency'> | null = null;
+  const progress = {
     sampleAt: 0,
     advancedAt: 0,
     position: NaN,
     resumeAt: 0,
-    recovery: null,
   };
-  const nativePaused = (): boolean | null => {
-    try {
-      if (typeof player.isPaused !== 'function') return null;
-      const value: unknown = player.isPaused();
-      return typeof value === 'boolean' ? value : null;
-    } catch {
-      return null;
+  let refill: { position: number; until: number; timer: number } | null = null;
+  const stopRefillWatch = (): void => {
+    if (refill) pageWindow.clearInterval(refill.timer);
+    refill = null;
+  };
+  const readSample = (at: number): AdaptiveSpeedSample | null => {
+    const playable = readVideoBuffer(video);
+    const sample = {
+      at,
+      position: player.getPosition(),
+      latency: player.getLiveLatency(),
+      buffer: Math.min(playable, player.getBufferDuration()),
+      // SDK bufferedPosition and liveLatency are worker snapshots. Track arrivals
+      // from the playable HTML range rather than interpreting cache updates as media.
+      bufferEnd: video.currentTime + playable,
+    };
+    if (!Object.values(sample).every((value) => Number.isFinite(value) && value >= 0)) return null;
+    const reference = latencyReference;
+    if (
+      !reference ||
+      sample.latency !== reference.latency ||
+      sample.position < reference.position ||
+      sample.position - reference.position > Math.max(1, ((at - reference.at) / 1_000) * 3)
+    ) {
+      latencyReference = { at, position: sample.position, latency: sample.latency };
+    } else if (bufferSafety.target() > adaptiveSpeedTarget) {
+      // IVS can hold the same latency snapshot for several seconds. Account for
+      // catch-up/refill since that snapshot instead of repeatedly chasing old delay.
+      sample.latency = Math.max(
+        sample.buffer,
+        reference.latency + (at - reference.at) / 1_000 - (sample.position - reference.position),
+      );
     }
+    return sample;
   };
-  const cancelRecovery = (): void => {
-    if (progress.recovery) pageWindow.clearInterval(progress.recovery.timer);
-    progress.recovery = null;
+  const observeRefill = (): void => {
+    if (!refill) return;
+    try {
+      const now = pageWindow.performance.now();
+      if (lifetime.signal.aborted || !stillAttached() || now >= refill.until) {
+        stopRefillWatch();
+        return;
+      }
+      const sample = readSample(now);
+      if (!sample) return;
+      bufferSafety.observe(sample);
+      if (sample.buffer >= 1 || sample.position > refill.position + 0.02) stopRefillWatch();
+    } catch {
+      stopRefillWatch();
+    }
   };
 
   const relinquish = (): void => {
     const current = ownership;
-    const lease = rateOwners.get(video);
     ownership = null;
     if (current) {
       pageWindow.clearInterval(current.heartbeat);
-      if (!lease || lease.owner === lifetime.signal) video.preservesPitch = current.originalPitch;
-    }
-    if (lease?.owner === lifetime.signal) {
-      if (lifetime.signal.aborted || neutralRate === 1 || video.playbackRate !== neutralRate) rateOwners.delete(video);
-      else lease.active = false;
+      video.preservesPitch = current.originalPitch;
     }
     policy.reset(true);
   };
   const stillAttached = (): boolean => {
+    if (!video.isConnected) return false;
     try {
       return player.getHTMLVideoElement() === video;
     } catch {
@@ -104,23 +133,9 @@ export function createAdaptiveSpeedController(
       return null;
     }
   };
-  const readSample = (at: number): AdaptiveSpeedSample | null => {
-    const sample = {
-      at,
-      position: player.getPosition(),
-      latency: player.getLiveLatency(),
-      buffer: Math.min(readVideoBuffer(video), player.getBufferDuration()),
-    };
-    return Object.values(sample).every((value) => Number.isFinite(value) && value >= 0) ? sample : null;
-  };
   const applyPlaybackRate = (rate: number): boolean => {
     try {
-      player.setPlaybackRate(Math.fround(rate === 1 && !lifetime.signal.aborted ? neutralRate : rate));
-      rateOwners.set(video, {
-        owner: lifetime.signal,
-        pitch: ownership?.originalPitch ?? video.preservesPitch,
-        active: ownership !== null,
-      });
+      player.setPlaybackRate(rate);
       return true;
     } catch {
       return false;
@@ -133,45 +148,31 @@ export function createAdaptiveSpeedController(
           matches(observed, expected),
         ),
     );
-  const pendingRateIsUnsafe = (
-    current: RateOwnership,
-    rates: [number, number],
-    observation: AdaptiveSpeedSample,
-  ): boolean => {
-    const fastestRate = Math.max(current.rate, ...rates);
-    return (
-      fastestRate > neutralRate &&
-      !rates.every((observed) => matches(observed, current.rate)) &&
-      !policy.isBufferSafe(observation.buffer, observation.at, fastestRate)
-    );
-  };
 
   const restore = (): void => {
     const current = ownership;
     const restoration = current?.restoration;
     if (!current || !restoration) return;
-    const lease = rateOwners.get(video);
-    if (lease && lease.owner !== lifetime.signal) {
-      relinquish();
-      return;
-    }
     if (!stillAttached()) {
       relinquish();
       return;
     }
     const rates = observedRates();
-    if (restoration.requested && rates?.every((observed) => observed === restoration.rate)) {
-      relinquish();
+    if (restoration.requested && rates?.every((observed) => matches(observed, 1))) {
+      if (pageWindow.performance.now() >= restoration.settleAfter) relinquish();
       return;
     }
     if (rates && externallyChanged(rates, current)) {
       relinquish();
       return;
     }
-    if (applyPlaybackRate(restoration.rate)) restoration.requested = true;
-    if (pageWindow.performance.now() >= restoration.until) {
-      log.warn('Adaptive Speed could not confirm normal playback speed.');
-      relinquish();
+    const now = pageWindow.performance.now();
+    if (now < restoration.nextAttemptAt) return;
+    if (applyPlaybackRate(1)) restoration.requested = true;
+    restoration.nextAttemptAt = now + (now < restoration.until ? 250 : 1_000);
+    if (now >= restoration.until && !restoration.warned) {
+      restoration.warned = true;
+      log.warn('Adaptive Speed is retrying normal playback speed.');
     }
   };
   const interrupt = (): void => {
@@ -181,15 +182,17 @@ export function createAdaptiveSpeedController(
     progress.resumeAt = pageWindow.performance.now() + 1_000;
     const current = ownership;
     if (!current) return;
-    const target = lifetime.signal.aborted ? 1 : neutralRate;
-    if (!current.restoration || current.restoration.rate !== target) {
+    if (!current.restoration) {
+      const rates = observedRates();
+      const pending = !rates?.every((rate) => matches(rate, current.rate));
       current.restoration = {
-        rate: target,
         until: pageWindow.performance.now() + 3_000,
+        // An earlier acceleration can still arrive after a pre-command neutral reading.
+        settleAfter: pageWindow.performance.now() + (pending ? 1_000 : 0),
+        nextAttemptAt: 0,
+        warned: false,
         requested: false,
-        retiringRates: [
-          ...new Set([1, target, current.rate, current.priorRate, ...(current.restoration?.retiringRates ?? [])]),
-        ],
+        retiringRates: [1, current.rate, current.priorRate],
       };
       current.priorRate = current.rate;
       current.rate = 1;
@@ -198,42 +201,24 @@ export function createAdaptiveSpeedController(
   };
   const rebuffer = (): void => {
     try {
-      if (
-        lifetime.signal.aborted ||
-        video.ownerDocument.hidden ||
-        video.seeking ||
-        !options.canRun() ||
-        !stillAttached() ||
-        player.getDuration() !== Infinity
-      ) {
-        cancelRecovery();
-        policy.recover();
-        return;
-      }
-      const paused = nativePaused();
-      if (paused === true) {
-        cancelRecovery();
-        policy.recover();
-        return;
-      }
-      const observation = readSample(pageWindow.performance.now());
-      if (observation) {
-        policy.observe(observation);
-        const confirm = policy.recover(observation.at);
-        if (confirm && !progress.recovery && paused === false) {
-          progress.recovery = {
-            end: video.currentTime + readVideoBuffer(video),
-            confirm,
-            startedAt: observation.at,
-            // Progress events can lag the first media append during native refill.
-            timer: pageWindow.setInterval(delivery, 50),
+      stopRefillWatch();
+      const now = pageWindow.performance.now();
+      const sample = readSample(now);
+      if (sample) {
+        bufferSafety.observe(sample);
+        if (bufferSafety.recover()) {
+          refill = {
+            position: sample.position,
+            until: now + 8_000,
+            timer: pageWindow.setInterval(observeRefill, 100),
           };
         }
-      } else policy.recover();
+      }
     } catch {
-      policy.recover();
+      stopRefillWatch();
     } finally {
       interrupt();
+      policy.recover();
     }
   };
 
@@ -258,55 +243,32 @@ export function createAdaptiveSpeedController(
       return;
     }
     try {
-      if (!eligible() || pageWindow.performance.now() - progress.advancedAt > 750) {
-        interrupt();
-        return;
-      }
-      const observation = readSample(pageWindow.performance.now());
-      if (!observation) {
-        interrupt();
-        return;
-      }
-      policy.observe(observation);
-      if (!policy.hasSafetyBuffer(observation.buffer)) {
-        interrupt();
-        return;
-      }
       const rates = observedRates();
+      if (
+        !eligible() ||
+        pageWindow.performance.now() - progress.advancedAt > 750 ||
+        !bufferIsSafe(
+          Math.min(readVideoBuffer(video), player.getBufferDuration()),
+          Math.max(current.rate, ...(rates ?? [])),
+        )
+      ) {
+        interrupt();
+        return;
+      }
       if (!rates) interrupt();
       else if (externallyChanged(rates, current)) relinquish();
-      else if (pendingRateIsUnsafe(current, rates, observation)) interrupt();
       else if (
         !rates.every((observed) => matches(observed, current.rate)) &&
         pageWindow.performance.now() - current.commandAt > 750
       ) {
         interrupt();
-      } else if (
-        rates.every((observed) => matches(observed, current.rate)) &&
-        !policy.isBufferSafe(observation.buffer, observation.at, Math.max(current.rate, ...rates))
-      ) {
-        sample();
       }
     } catch {
       interrupt();
     }
   };
 
-  const acquire = (): RateOwnership => {
-    const lease = rateOwners.get(video);
-    const current: RateOwnership = {
-      rate: 1,
-      priorRate: 1,
-      commandAt: 0,
-      originalPitch: lease?.active ? lease.pitch : video.preservesPitch,
-      heartbeat: 0,
-      restoration: null,
-    };
-    ownership = current;
-    current.heartbeat = pageWindow.setInterval(checkSafety, 250);
-    return current;
-  };
-  const sample = (fromTimeUpdate = false): void => {
+  const sample = (): void => {
     const now = pageWindow.performance.now();
     try {
       if (!eligible()) {
@@ -328,41 +290,52 @@ export function createAdaptiveSpeedController(
         interrupt();
         return;
       }
-      const { position, latency, buffer } = observation;
-      policy.observe(observation);
+      bufferSafety.observe(observation);
       if (ownership?.restoration) {
         restore();
         return;
       }
-      // Heartbeat samples must not renew the missing-media-event deadline.
-      if (fromTimeUpdate) {
-        const advanced = position > progress.position + 0.001;
-        if (advanced || Number.isNaN(progress.position)) progress.advancedAt = now;
-        if (!advanced && !current) progress.resumeAt = now + 1_000;
-        progress.position = position;
-      }
-      const safeBuffer = policy.hasSafetyBuffer(buffer);
-      if (!safeBuffer || (progress.sampleAt && now - progress.sampleAt > 1_000)) {
-        interrupt();
-        if (!ownership && !safeBuffer && latency <= policy.target) options.onTarget?.();
-        return;
-      }
-      if (current && pendingRateIsUnsafe(current, rates, observation)) {
+      const { position, latency, buffer } = observation;
+      if (position > progress.position + 0.001 || Number.isNaN(progress.position)) progress.advancedAt = now;
+      progress.position = position;
+      if (
+        !bufferIsSafe(buffer, Math.max(current?.rate ?? 1, ...rates)) ||
+        (progress.sampleAt && now - progress.sampleAt > 1_000)
+      ) {
         interrupt();
         return;
       }
       if (now < progress.resumeAt || now - progress.sampleAt < 150) return;
       progress.sampleAt = now;
-      const nextRate = policy.sample(observation, current?.rate ?? 1, options.strength());
+      const nextRate = bufferSafety.limit(
+        policy.sample(observation, current?.rate ?? 1, options.strength(), bufferSafety.target()),
+        buffer,
+      );
       if (nextRate === 1) {
         if (current) interrupt();
-        if (latency <= policy.target) options.onTarget?.();
+        if (latency <= bufferSafety.target()) options.onTarget?.();
         return;
       }
-      if (nextRate === null || (current && !rates.every((observed) => matches(observed, current.rate)))) return;
+      if (nextRate === null) return;
+      if (current && !rates.every((observed) => matches(observed, current.rate))) {
+        // Braking must not wait for an older acceleration command to be acknowledged.
+        if (nextRate < current.rate) interrupt();
+        return;
+      }
       if (Math.abs(nextRate - (current?.rate ?? 1)) < 0.001) return;
-      const active = current ?? acquire();
-      if (!current) video.preservesPitch = true;
+      const active = current ?? {
+        rate: 1,
+        priorRate: 1,
+        commandAt: 0,
+        originalPitch: video.preservesPitch,
+        heartbeat: 0,
+        restoration: null,
+      };
+      if (!current) {
+        video.preservesPitch = true;
+        ownership = active;
+        active.heartbeat = pageWindow.setInterval(checkSafety, 250);
+      }
       active.priorRate = active.rate;
       active.rate = nextRate;
       active.commandAt = now;
@@ -372,71 +345,18 @@ export function createAdaptiveSpeedController(
     }
   };
 
-  const suspend = (): void => {
-    cancelRecovery();
-    interrupt();
-  };
-  const pause = (): void => {
-    if (nativePaused() !== false) cancelRecovery();
-    interrupt();
-  };
-  const delivery = (): void => {
-    const pending = progress.recovery;
-    if (!pending) return;
-    try {
-      if (
-        lifetime.signal.aborted ||
-        video.ownerDocument.hidden ||
-        video.seeking ||
-        !options.canRun() ||
-        !video.isConnected ||
-        video.ended ||
-        video.error ||
-        nativePaused() !== false ||
-        player.getHTMLVideoElement() !== video ||
-        player.getDuration() !== Infinity
-      ) {
-        cancelRecovery();
-        return;
-      }
-      const end = video.currentTime + readVideoBuffer(video);
-      if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && end > pending.end + 0.02) {
-        cancelRecovery();
-        pending.confirm(pageWindow.performance.now());
-      } else if (pageWindow.performance.now() - pending.startedAt >= 15_000) {
-        pageWindow.clearInterval(pending.timer);
-        pending.timer = 0;
-      }
-    } catch {
-      cancelRecovery();
-    }
-  };
-  for (const event of ['canplay', 'progress']) {
-    video.addEventListener(event, delivery, { signal: lifetime.signal, passive: true });
-  }
-  for (const event of ['play', 'playing']) {
-    video.addEventListener(event, cancelRecovery, { signal: lifetime.signal, passive: true });
-  }
-  video.addEventListener('timeupdate', () => sample(true), { signal: lifetime.signal, passive: true });
+  video.addEventListener('timeupdate', sample, { signal: lifetime.signal, passive: true });
   for (const event of ['waiting', 'stalled']) {
     video.addEventListener(event, rebuffer, { signal: lifetime.signal, passive: true });
   }
-  video.addEventListener('pause', pause, { signal: lifetime.signal, passive: true });
-  for (const event of ['seeking', 'emptied', 'loadstart', 'ended', 'error']) {
-    video.addEventListener(event, suspend, { signal: lifetime.signal, passive: true });
+  for (const event of ['pause', 'seeking', 'emptied', 'loadstart', 'ended', 'error']) {
+    video.addEventListener(event, interrupt, { signal: lifetime.signal, passive: true });
   }
-  video.ownerDocument.addEventListener('visibilitychange', suspend, { signal: lifetime.signal });
-  pageWindow.addEventListener('pagehide', suspend, { signal: lifetime.signal });
+  video.ownerDocument.addEventListener('visibilitychange', interrupt, { signal: lifetime.signal });
+  pageWindow.addEventListener('pagehide', interrupt, { signal: lifetime.signal });
   try {
-    for (const [event, listener] of Object.entries({
-      PlayerRebuffering: rebuffer,
-      Seeking: suspend,
-      Paused: pause,
-      Ended: suspend,
-      PlayerError: suspend,
-      Ready: suspend,
-      Playing: cancelRecovery,
-    })) {
+    for (const event of ['PlayerRebuffering', 'Seeking', 'Paused', 'Ended', 'PlayerError', 'Ready']) {
+      const listener = event === 'PlayerRebuffering' ? rebuffer : interrupt;
       player.addEventListener(event, listener);
       nativeListeners.set(event, listener);
     }
@@ -445,14 +365,10 @@ export function createAdaptiveSpeedController(
   }
 
   return {
-    interrupt: suspend,
+    interrupt,
     dispose: (): void => {
-      if (rateOwners.get(video)?.owner === lifetime.signal) {
-        if (!ownership && neutralRate !== 1 && video.playbackRate === neutralRate && stillAttached()) acquire();
-        else if (!ownership) rateOwners.delete(video);
-      }
-      cancelRecovery();
       lifetime.abort();
+      stopRefillWatch();
       for (const [event, listener] of nativeListeners) {
         try {
           player.removeEventListener(event, listener);
