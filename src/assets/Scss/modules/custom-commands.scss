@@ -6,6 +6,7 @@
 
 .zenx-command-group {
   display: flex;
+  order: -1;
   flex-direction: column;
   gap: 2px;
   margin: 0 0 4px;
@@ -49,12 +50,6 @@
   text-transform: uppercase;
 }
 
-.zenx-command-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
 .zenx-command {
   display: flex;
   width: 100%;
@@ -92,7 +87,7 @@
   }
 
   .zenx-command-description {
-    color: inherit;
+    color: var(--color-gray-500, #6b7280);
     font-size: 12px;
     line-height: 1.25;
     white-space: normal;

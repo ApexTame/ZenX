@@ -1,79 +1,73 @@
-import { findFiberParent, getReactFiber } from '~/composables/UseReactHook';
-import type { ReactFiber } from '~/composables/UseReactHook';
+import { findFiberParent, getReactFiber, watchReactHost } from '~/composables/UseReactHook';
+import { getChatHostFiber, getChatSuggestionPanel } from '~/common/chat/chatHost';
 
-interface NativeCommandRow {
-  highlighted?: boolean;
-  empty?: boolean;
-}
-
-function getRowProps(row: HTMLElement): NativeCommandRow | null {
-  const fiber = findFiberParent<NativeCommandRow>(
-    getReactFiber(row),
+function rowState(element: HTMLElement): { empty?: boolean; highlighted?: boolean } | null {
+  const owner = findFiberParent<{ empty?: boolean; highlighted?: boolean }>(
+    getReactFiber(element),
     (fiber) =>
       typeof fiber.type === 'function' &&
       (typeof fiber.memoizedProps?.highlighted === 'boolean' || fiber.memoizedProps?.empty === true),
     2,
   );
-  if (!fiber) return null;
-  let root: ReactFiber = fiber;
+  if (!owner) return null;
+  let root = owner;
   while (root.return) root = root.return;
-  const current = (root.stateNode as { current?: ReactFiber } | null)?.current;
-  return (current && current !== root ? fiber.alternate : fiber)?.memoizedProps ?? fiber.memoizedProps;
+  const active = (root.stateNode as { current?: typeof root } | null)?.current;
+  return (active && active !== root ? owner.alternate : owner)?.memoizedProps ?? owner.memoizedProps;
 }
 
-export function getNativeCommandRows(list: HTMLElement, root: HTMLElement | null): HTMLElement[] {
-  return Array.from(list.children).filter(
-    (element): element is HTMLElement =>
-      element instanceof HTMLElement && element !== root && getRowProps(element)?.empty !== true,
-  );
-}
-
-export function isNativeCommandHighlighted(row: HTMLElement): boolean {
-  return getRowProps(row)?.highlighted === true;
-}
-
-export function setNativeCommandIndex(list: HTMLElement, index: number | null): void {
-  // Kick's command store action is exposed as a selected value in the native panel's hooks.
-  // Match its named state field rather than a hook position or a rendered utility class.
-  const owner = findFiberParent(
-    getReactFiber(list),
-    (fiber) => {
-      if (typeof fiber.type !== 'function') return false;
+/** Kick owns the panel, selection and animation; ZenX contributes only its command rows. */
+export function nativeCommandMenu(list: HTMLElement) {
+  const set = (field: 'expandedPanelId' | 'highlightedCommandIndex', value: string | number): void => {
+    let fiber = getReactFiber(list);
+    for (let depth = 0; fiber && depth < 16; depth += 1, fiber = fiber.return) {
       for (let hook = fiber.memoizedState; hook; hook = hook.next) {
         const action = hook.memoizedState;
-        if (typeof action === 'function' && /\{\s*highlightedCommandIndex\s*:/u.test(action.toString())) return true;
+        if (typeof action === 'function' && new RegExp(`\\{\\s*${field}\\s*:`).test(action.toString())) {
+          action(value);
+          return;
+        }
       }
-      return false;
-    },
-    12,
-  );
-  for (let hook = owner?.memoizedState; hook; hook = hook.next) {
-    const action = hook.memoizedState;
-    if (typeof action !== 'function' || !/\{\s*highlightedCommandIndex\s*:/u.test(action.toString())) continue;
-    action(index ?? -1);
-    return;
-  }
-}
-
-/** Expand Kick's existing panel when local help has no native command match. */
-export function openNativeCommandPanel(list: HTMLElement | null): void {
-  if (!list) return;
-  const owner = findFiberParent(
-    getReactFiber(list),
-    (fiber) => {
-      for (let hook = fiber.memoizedState; hook; hook = hook.next) {
-        const action = hook.memoizedState;
-        if (typeof action === 'function' && /\{\s*expandedPanelId\s*:/u.test(action.toString())) return true;
-      }
-      return false;
-    },
-    12,
-  );
-  for (let hook = owner?.memoizedState; hook; hook = hook.next) {
-    const action = hook.memoizedState;
-    if (typeof action === 'function' && /\{\s*expandedPanelId\s*:/u.test(action.toString())) {
-      action('command_suggestion_list');
-      return;
     }
-  }
+  };
+  return {
+    show: (): void => set('expandedPanelId', 'command_suggestion_list'),
+    select: (index: number): void => set('highlightedCommandIndex', index),
+    rows: (): HTMLElement[] =>
+      [...list.children].filter(
+        (row): row is HTMLElement =>
+          row instanceof HTMLElement && !row.classList.contains('zenx-command-group') && rowState(row)?.empty !== true,
+      ),
+    selected: (row: HTMLElement): boolean => rowState(row)?.highlighted === true,
+  };
+}
+
+export function watchCommandList(host: HTMLElement, attach: (list: HTMLElement) => () => void): () => void {
+  return watchReactHost(
+    (_props, fiber) =>
+      fiber.type === 'ul' && Boolean(getChatHostFiber(host)) && Boolean(getChatSuggestionPanel(fiber, host, 'command')),
+    (list) => {
+      const restoreEmpty = watchReactHost(
+        (_props, fiber) =>
+          fiber.type === 'li' &&
+          fiber.stateNode instanceof HTMLElement &&
+          list.contains(fiber.stateNode) &&
+          rowState(fiber.stateNode)?.empty === true,
+        (row) => {
+          const wasHidden = row.hidden;
+          row.hidden = true;
+          return (): void => {
+            row.hidden = wasHidden;
+          };
+        },
+        host.ownerDocument,
+      );
+      const detach = attach(list);
+      return (): void => {
+        detach();
+        restoreEmpty();
+      };
+    },
+    host.ownerDocument,
+  );
 }

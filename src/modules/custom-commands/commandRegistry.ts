@@ -1,33 +1,52 @@
-import { NukeCommand, UndoCommand } from '~/modules/custom-commands/commands/nuke/nukeCommand';
-import { RegexCommand } from '~/modules/custom-commands/commands/regex/regexCommand';
-import type { CustomCommand } from '~/modules/custom-commands/types';
+import type { ChatCommand, CommandPart } from './types';
+import { isNukeAction, readNukeInput } from './commands/nuke/parse';
+import { getNukeDefaults } from './commands/nuke/settings';
 
-const HelpCommand: CustomCommand = {
-  name: 'help',
-  usage: 'help [command]',
-  description: 'Show command help.',
-  helpText: 'Use /help nuke or /help regex for help and examples.',
-  moderatorOnly: false,
-  execute: (argumentsText, { moderation }) => {
-    const name = argumentsText.trim().replace(/^\//u, '').toLocaleLowerCase();
-    const command = name ? CustomCommands.find((candidate) => hasCommandName(candidate, name)) : HelpCommand;
-    if (!command || (command.moderatorOnly && !moderation.access.canModerate))
-      return 'Unknown command. Try /help nuke or /help regex.';
-    return { help: command };
+export const commands: ChatCommand[] = [
+  {
+    name: 'nuke',
+    description: 'Delete, time out or ban matching spam. /help nuke',
+    usage: 'nuke <action> <pattern> [past:future]',
+    moderatorOnly: true,
+    help: [
+      'Usage: /nuke [action] <phrase or /regex/i> [past:future] [reason]',
+      '/nuke ban unwanted phrase 5m:2m — search 5 minutes back and keep matching for 2 minutes.',
+      '/nuke 10m unwanted phrase 3m — a 10-minute timeout, looking back 3 minutes.',
+      'Actions: delete, ban, timeout or 1m–7d. Omit to use your defaults. History: up to 15m collected; future: up to 10m. Use 0 to disable either window.',
+      'Quote phrases containing time values or when adding a reason. /nuke cancel stops. /undo lifts bans/timeouts; deletions cannot be restored. You, moderators and staff are protected.',
+    ],
   },
-};
+  {
+    name: 'regex',
+    description: 'Generate a format regex and copy it.',
+    usage: 'regex <sample>',
+    moderatorOnly: false,
+    help: [
+      'Usage: /regex <copied spam sample>',
+      '/regex 1903895920 → /^\\d{10}$/u — matches different 10-digit numbers.',
+      'Keeps words and domains, matching changing numbers, IDs and referral codes. Add --loose before the sample for varying lengths.',
+      'Copies the regex to paste wherever you need it. No moderation actions are performed.',
+    ],
+  },
+  {
+    name: 'undo',
+    description: 'Undo the last nuke’s bans and timeouts.',
+    usage: 'undo',
+    moderatorOnly: true,
+    help: [
+      'Use /undo to lift successful bans and timeouts from your last nuke in this channel. Deletions cannot be restored.',
+    ],
+  },
+  {
+    name: 'help',
+    description: 'Show command help.',
+    usage: 'help [command]',
+    moderatorOnly: false,
+    help: ['Use /help nuke, /help regex or /help undo.'],
+  },
+];
 
-export const CustomCommands: CustomCommand[] = [NukeCommand, UndoCommand, RegexCommand, HelpCommand];
-
-function hasCommandName(command: CustomCommand, name: string): boolean {
-  return command.name === name || command.aliases?.includes(name) === true;
-}
-
-function matchesCommandQuery(command: CustomCommand, query: string): boolean {
-  return command.name.startsWith(query) || command.aliases?.some((alias) => alias.startsWith(query)) === true;
-}
-
-const KickCommandNames: string[] = [
+const nativeCommands = [
   'ban',
   'category',
   'clear',
@@ -52,141 +71,86 @@ const KickCommandNames: string[] = [
   'user',
   'vip',
 ];
-
-export interface CommandUsagePart {
-  text: string;
-  highlightLength: number;
+function normalizeCommandName(name: string): string {
+  const lower = name.toLowerCase();
+  return lower === 'regx' ? 'regex' : lower;
 }
 
-function isCommandEnabled(command: CustomCommand, actionCommand: boolean): boolean {
-  return (command !== NukeCommand && command !== UndoCommand) || actionCommand;
+export function findCommand(name: string): ChatCommand | undefined {
+  const normalized = normalizeCommandName(name);
+  return commands.find((command) => command.name === normalized);
 }
 
-export function getQuickCommandQuery(value: string, actionCommand: boolean): string | null {
-  const query = value.match(/^([\w-]{1,40})$/u)?.[1];
-  if (!query) return null;
-
-  const search = query.toLocaleLowerCase();
-  const customCommandMatch = CustomCommands.some(
-    (command) => isCommandEnabled(command, actionCommand) && matchesCommandQuery(command, search),
-  );
-  return customCommandMatch || KickCommandNames.some((command) => command.startsWith(search)) ? query : null;
-}
-
-function isUsagePlaceholder(value: string): boolean {
-  return /^(?:<.+>|\[.+\])$/u.test(value);
-}
-
-function getPlaceholderHighlightLength(placeholder: string, argument: string, completed: boolean): number {
-  if (!argument) return 0;
-  if (completed || argument.length >= placeholder.length - 2) return placeholder.length;
-  return argument.length + 1;
-}
-
-function getNukeUsageArguments(argumentsText: string, tokens: string[]): string[] {
-  const first = tokens[0]?.toLocaleLowerCase();
-  if (!first) return ['[action]', '<pattern>'];
-
-  const action = ['delete', 'timeout', 'ban', 'cancel'].find(
-    (candidate) =>
-      candidate.startsWith(first) && (candidate === first || (tokens.length === 1 && !/\s$/u.test(argumentsText))),
-  );
-  if (!action) return ['<pattern>'];
-  if (action === 'cancel') return [action];
-  if (action === 'timeout') {
-    const duration = tokens[1];
-    if (!duration) return [action, '[duration]', '<pattern>'];
-    if (/^\d+(?:m|h|d|s)?$/iu.test(duration)) return [action, duration, '<pattern>'];
-  }
-  return [action, '<pattern>'];
-}
-
-export function getCustomCommandUsageParts(usage: string, value: string): CommandUsagePart[] {
-  const [baseName = '', ...defaultArguments] = usage.split(/\s+/u);
-  const input = value.trimStart().match(/^\/(\S*)(?:\s+([\s\S]*))?$/u);
-  const commandQuery = input?.[1] ?? '';
-  const argumentsText = input?.[2] ?? '';
-  const argumentTokens = argumentsText.trim().split(/\s+/u).filter(Boolean);
-  const command = CustomCommands.find((candidate) => candidate.name === baseName);
-  const commandName = command?.aliases?.includes(commandQuery.toLocaleLowerCase())
-    ? commandQuery.toLocaleLowerCase()
-    : baseName;
-  const helpTarget =
-    commandName === 'help'
-      ? CustomCommands.find((candidate) =>
-          hasCommandName(candidate, argumentsText.trim().toLocaleLowerCase().replace(/^\//u, '')),
-        )
-      : undefined;
-  const usageArguments =
-    commandName === 'nuke'
-      ? getNukeUsageArguments(argumentsText, argumentTokens)
-      : helpTarget
-        ? argumentTokens
-        : defaultArguments;
-  const matchesCommand = commandName.toLocaleLowerCase().startsWith(commandQuery.toLocaleLowerCase());
-  const parts: CommandUsagePart[] = [
-    {
-      text: commandName,
-      highlightLength: matchesCommand ? Math.min(commandQuery.length, commandName.length) : 0,
-    },
-  ];
-
-  let argumentIndex = 0;
-  usageArguments.forEach((token, index) => {
-    parts.push({ text: ' ', highlightLength: 0 });
-    const argument = argumentTokens[argumentIndex];
-    if (!isUsagePlaceholder(token)) {
-      const matched = argument !== undefined && token.toLocaleLowerCase().startsWith(argument.toLocaleLowerCase());
-      parts.push({ text: token, highlightLength: matched ? argument.length : 0 });
-      if (matched) argumentIndex += 1;
-      return;
-    }
-
-    const lastPlaceholder = !usageArguments.slice(index + 1).some(isUsagePlaceholder);
-    const argumentText = lastPlaceholder ? argumentTokens.slice(argumentIndex).join(' ') : (argument ?? '');
-    const completed = !lastPlaceholder && argumentTokens.length > argumentIndex + 1;
-    parts.push({
-      text: token,
-      highlightLength: getPlaceholderHighlightLength(token, argumentText, completed),
-    });
-    argumentIndex += lastPlaceholder ? argumentTokens.length - argumentIndex : 1;
+export function commandSuggestions(value: string, moderator: boolean, nukeEnabled: boolean): ChatCommand[] {
+  const query = normalizeCommandName(value.trimStart().replace(/^\//u, '').split(/\s/u)[0]);
+  return commands.filter((command) => {
+    if (!command.name.startsWith(query)) return false;
+    if (command.moderatorOnly && !moderator) return false;
+    if (!nukeEnabled && (command.name === 'nuke' || command.name === 'undo')) return false;
+    return true;
   });
+}
 
+export function readCommand(value: string): { name: string; argumentsText: string } | null {
+  const match = value.trimStart().match(/^\/(\S+)(?:\s+([\s\S]*))?$/u);
+  if (!match) return null;
+  return { name: normalizeCommandName(match[1]), argumentsText: match[2] ?? '' };
+}
+
+/** Shared with emote Tab completion; arguments are never treated as a command name. */
+export function getQuickCommandQuery(value: string, nukeEnabled: boolean): string | null {
+  if (!/^[\w-]{1,40}$/u.test(value)) return null;
+  const hasCustomMatch = commandSuggestions('/' + value, true, nukeEnabled).length > 0;
+  const hasNativeMatch = nativeCommands.some((name) => name.startsWith(value.toLowerCase()));
+  return hasCustomMatch || hasNativeMatch ? value : null;
+}
+
+function placeholder(text: string, complete: boolean, partial = 0): CommandPart {
+  return { text, filled: complete ? text.length : Math.min(partial, text.length) };
+}
+
+function nukeArgumentParts(argumentsText: string): CommandPart[] {
+  if (argumentsText.trim().toLowerCase() === 'cancel') {
+    return [placeholder('cancel', true)];
+  }
+
+  const parsed = readNukeInput(argumentsText, getNukeDefaults());
+  const { action, duration, pattern, time } = parsed.entered;
+  const completeAction = isNukeAction(action) || /^\d+[smhd]$/iu.test(action);
+  const actionProgress = action ? action.length + 1 : 0;
+  const parts = [placeholder('<action>', completeAction, actionProgress)];
+
+  if (action === 'timeout') parts.push(placeholder('[duration]', Boolean(duration)));
+  parts.push(placeholder('<pattern>', Boolean(pattern)));
+  parts.push(placeholder('[past:future]', Boolean(time) && !parsed.error));
   return parts;
 }
 
-export function findCustomCommand(
-  value: string,
-  actionCommand: boolean,
-): { command: CustomCommand; argumentsText: string } | null {
-  const match = value.trim().match(/^\/(\S+)(?:\s+([\s\S]*))?$/u);
-  if (!match) return null;
-
-  const name = match[1]?.toLocaleLowerCase();
-  const command = CustomCommands.find(
-    (candidate) => isCommandEnabled(candidate, actionCommand) && hasCommandName(candidate, name),
-  );
-  return command ? { command, argumentsText: match[2] ?? '' } : null;
+function helpArgumentParts(argumentsText: string): CommandPart[] {
+  const target = normalizeCommandName(argumentsText.trim().replace(/^\//u, ''));
+  if (findCommand(target)) return [placeholder(target, true)];
+  return [placeholder('[command]', false, target ? target.length + 1 : 0)];
 }
 
-export function filterCustomCommands(value: string, canModerate: boolean, actionCommand: boolean): CustomCommand[] {
-  const query = value.trimStart().slice(1).split(/\s/u, 1)[0]?.toLocaleLowerCase() ?? '';
-  return CustomCommands.filter(
-    (command) =>
-      isCommandEnabled(command, actionCommand) &&
-      (!command.moderatorOnly || canModerate) &&
-      matchesCommandQuery(command, query),
-  );
-}
+export function commandParts(command: ChatCommand, value: string): CommandPart[] {
+  const input = readCommand(value);
+  const typedName = input?.name ?? value.trimStart().slice(1);
+  const argumentsText = input?.argumentsText ?? '';
+  const parts = [placeholder(command.name, false, typedName.length)];
+  let argumentsParts: CommandPart[] = [];
 
-export function getCustomCommandCompletion(
-  commands: CustomCommand[],
-  selectedIndex: number | null,
-  value: string,
-): CustomCommand | null {
-  const query = value.trimStart().match(/^\/(\S*)\s*$/u)?.[1];
-  if (query === undefined) return null;
-  if (selectedIndex !== null) return commands[selectedIndex] ?? null;
+  switch (command.name) {
+    case 'nuke':
+      argumentsParts = nukeArgumentParts(argumentsText);
+      break;
+    case 'regex':
+      argumentsParts = [placeholder('<sample>', Boolean(argumentsText.trim()))];
+      break;
+    case 'help':
+      argumentsParts = helpArgumentParts(argumentsText);
+      break;
+  }
 
-  return query && commands.length === 1 ? (commands[0] ?? null) : null;
+  for (const part of argumentsParts) parts.push({ text: ' ', filled: 0 }, part);
+  return parts;
 }

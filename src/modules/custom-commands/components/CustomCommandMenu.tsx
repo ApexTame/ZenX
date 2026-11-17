@@ -1,63 +1,50 @@
 import { ComponentPortal } from '~/modules/mountComponent';
-import { getCustomCommandUsageParts } from '~/modules/custom-commands/commandRegistry';
-import { useCustomCommandMenu } from '~/modules/custom-commands/useCustomCommandMenu';
-import { CommandHelp } from '~/modules/custom-commands/components/CommandHelp';
-function renderCommandUsage(usage: string, value: string): React.JSX.Element {
-  return (
-    <>
-      {getCustomCommandUsageParts(usage, value).map((part, index) => (
-        <span key={`${index}-${part.text}`}>
-          {part.highlightLength > 0 && (
-            <span className="zenx-command-match">{part.text.slice(0, part.highlightLength)}</span>
-          )}
-          {part.text.slice(part.highlightLength)}
-        </span>
-      ))}
-    </>
-  );
-}
+import { commandParts } from '../commandRegistry';
+import { nativeCommandMenu } from '../nativeCommandMenu';
+import { useCustomCommands } from '../useCustomCommands';
 
 export function CustomCommandMenu(): React.JSX.Element | null {
-  const {
-    commandMenuOpen,
-    mountPoint,
-    nativeAnchor,
-    mountPointRef,
-    commands,
-    customCommandIndex,
-    value,
-    commandError,
-    commandHelp,
-    completeCommand,
-  } = useCustomCommandMenu();
-  if (!commandMenuOpen || !mountPoint?.isConnected || !commands.length) return null;
+  const menu = useCustomCommands();
+  if (!menu.open || !menu.list?.isConnected) return null;
+  const anchor = nativeCommandMenu(menu.list).rows()[0] ?? null;
   return (
-    <ComponentPortal target={mountPoint} before={nativeAnchor}>
-      <li className="zenx-command-group" ref={mountPointRef}>
+    <ComponentPortal target={menu.list} before={anchor}>
+      <li className="zenx-command-group">
         <div className="zenx-command-heading">ZenX Commands</div>
-        <div className="zenx-command-list">
-          {commands.map((command, index) => (
-            <button
-              key={command.name}
-              className={`zenx-command${customCommandIndex === index ? ' selected' : ''}`}
-              tabIndex={-1}
-              onPointerDownCapture={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-              }}
-              onClickCapture={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                event.nativeEvent.stopImmediatePropagation();
-                completeCommand(command.name);
-              }}
-            >
-              <span className="zenx-command-label">{renderCommandUsage(command.usage, value)}</span>
-              <span className="zenx-command-description">{commandError ?? command.description}</span>
-            </button>
-          ))}
-        </div>
-        {commandHelp && <CommandHelp command={commandHelp} />}
+        {menu.choices.map((command, index) => (
+          <button
+            key={command.name}
+            className={`zenx-command${menu.selected === index ? ' selected' : ''}`}
+            tabIndex={-1}
+            onPointerDown={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+            }}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              menu.complete(command.name);
+            }}
+          >
+            <span className="zenx-command-label">
+              {commandParts(command, menu.value).map((part, partIndex) => (
+                <span key={partIndex}>
+                  {part.filled > 0 && <span className="zenx-command-match">{part.text.slice(0, part.filled)}</span>}
+                  {part.text.slice(part.filled)}
+                </span>
+              ))}
+            </span>
+            <span className="zenx-command-description">{menu.error ?? command.description}</span>
+          </button>
+        ))}
+        {menu.help && (
+          <div className="zenx-command-help">
+            <span className="zenx-command-help-title">/{menu.help.name}</span>
+            {menu.help.help.map((line) => (
+              <div key={line}>{line}</div>
+            ))}
+          </div>
+        )}
       </li>
     </ComponentPortal>
   );

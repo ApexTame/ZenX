@@ -92,6 +92,7 @@ export function timeoutUser(
   username: string,
   minutes = 10,
   signal?: AbortSignal,
+  reason = '',
 ): Promise<void> {
   const duration = Math.max(1, Math.floor(minutes));
   return requestFirst(
@@ -100,14 +101,14 @@ export function timeoutUser(
         url: `https://kick.com/api/v2/channels/${encodeURIComponent(channelSlug)}/bans`,
         options: {
           method: 'POST',
-          body: JSON.stringify({ banned_username: username, duration, permanent: false, reason: '' }),
+          body: JSON.stringify({ banned_username: username, duration, permanent: false, reason }),
         },
       },
       {
         url: 'https://kick.com/api/v1/moderation/timeout',
         options: {
           method: 'POST',
-          body: JSON.stringify({ channel_slug: channelSlug, user_id: userId, duration: duration * 60, reason: '' }),
+          body: JSON.stringify({ channel_slug: channelSlug, user_id: userId, duration: duration * 60, reason }),
         },
       },
     ],
@@ -115,17 +116,23 @@ export function timeoutUser(
   );
 }
 
-export function banUser(channelSlug: string, userId: number, username: string, signal?: AbortSignal): Promise<void> {
+export function banUser(
+  channelSlug: string,
+  userId: number,
+  username: string,
+  signal?: AbortSignal,
+  reason = '',
+): Promise<void> {
   const url = `https://kick.com/api/v2/channels/${encodeURIComponent(channelSlug)}/bans`;
   return requestFirst(
     [
       {
         url,
-        options: { method: 'POST', body: JSON.stringify({ banned_username: username, permanent: true, reason: '' }) },
+        options: { method: 'POST', body: JSON.stringify({ banned_username: username, permanent: true, reason }) },
       },
       {
         url,
-        options: { method: 'POST', body: JSON.stringify({ banned_user_id: userId, permanent: true, reason: '' }) },
+        options: { method: 'POST', body: JSON.stringify({ banned_user_id: userId, permanent: true, reason }) },
       },
     ],
     signal,
