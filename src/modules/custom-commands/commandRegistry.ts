@@ -1,22 +1,31 @@
 import { NukeCommand, UndoCommand } from '~/modules/custom-commands/commands/nuke/nukeCommand';
+import { RegexCommand } from '~/modules/custom-commands/commands/regex/regexCommand';
 import type { CustomCommand } from '~/modules/custom-commands/types';
 
 const HelpCommand: CustomCommand = {
   name: 'help',
   usage: 'help [command]',
-  description: 'Show help and examples for ZenX commands.',
-  helpText: 'Use /help nuke for bulk moderation help and examples.',
+  description: 'Show command help.',
+  helpText: 'Use /help nuke or /help regex for help and examples.',
   moderatorOnly: false,
   execute: (argumentsText, { moderation }) => {
     const name = argumentsText.trim().replace(/^\//u, '').toLocaleLowerCase();
-    const command = name ? CustomCommands.find((candidate) => candidate.name === name) : HelpCommand;
+    const command = name ? CustomCommands.find((candidate) => hasCommandName(candidate, name)) : HelpCommand;
     if (!command || (command.moderatorOnly && !moderation.access.canModerate))
-      return 'No ZenX command found. Use /help nuke for bulk moderation help.';
+      return 'Unknown command. Try /help nuke or /help regex.';
     return { help: command };
   },
 };
 
-export const CustomCommands: CustomCommand[] = [NukeCommand, UndoCommand, HelpCommand];
+export const CustomCommands: CustomCommand[] = [NukeCommand, UndoCommand, RegexCommand, HelpCommand];
+
+function hasCommandName(command: CustomCommand, name: string): boolean {
+  return command.name === name || command.aliases?.includes(name) === true;
+}
+
+function matchesCommandQuery(command: CustomCommand, query: string): boolean {
+  return command.name.startsWith(query) || command.aliases?.some((alias) => alias.startsWith(query)) === true;
+}
 
 const KickCommandNames: string[] = [
   'ban',
@@ -59,7 +68,7 @@ export function getQuickCommandQuery(value: string, actionCommand: boolean): str
 
   const search = query.toLocaleLowerCase();
   const customCommandMatch = CustomCommands.some(
-    (command) => isCommandEnabled(command, actionCommand) && command.name.startsWith(search),
+    (command) => isCommandEnabled(command, actionCommand) && matchesCommandQuery(command, search),
   );
   return customCommandMatch || KickCommandNames.some((command) => command.startsWith(search)) ? query : null;
 }
@@ -78,12 +87,12 @@ function getNukeUsageArguments(argumentsText: string, tokens: string[]): string[
   const first = tokens[0]?.toLocaleLowerCase();
   if (!first) return ['[action]', '<pattern>'];
 
-  const action = ['delete', 'timeout', 'ban', 'cancel', 'patterns'].find(
+  const action = ['delete', 'timeout', 'ban', 'cancel'].find(
     (candidate) =>
       candidate.startsWith(first) && (candidate === first || (tokens.length === 1 && !/\s$/u.test(argumentsText))),
   );
   if (!action) return ['<pattern>'];
-  if (action === 'cancel' || action === 'patterns') return [action];
+  if (action === 'cancel') return [action];
   if (action === 'timeout') {
     const duration = tokens[1];
     if (!duration) return [action, '[duration]', '<pattern>'];
@@ -93,13 +102,27 @@ function getNukeUsageArguments(argumentsText: string, tokens: string[]): string[
 }
 
 export function getCustomCommandUsageParts(usage: string, value: string): CommandUsagePart[] {
-  const [commandName = '', ...defaultArguments] = usage.split(/\s+/u);
+  const [baseName = '', ...defaultArguments] = usage.split(/\s+/u);
   const input = value.trimStart().match(/^\/(\S*)(?:\s+([\s\S]*))?$/u);
   const commandQuery = input?.[1] ?? '';
   const argumentsText = input?.[2] ?? '';
   const argumentTokens = argumentsText.trim().split(/\s+/u).filter(Boolean);
+  const command = CustomCommands.find((candidate) => candidate.name === baseName);
+  const commandName = command?.aliases?.includes(commandQuery.toLocaleLowerCase())
+    ? commandQuery.toLocaleLowerCase()
+    : baseName;
+  const helpTarget =
+    commandName === 'help'
+      ? CustomCommands.find((candidate) =>
+          hasCommandName(candidate, argumentsText.trim().toLocaleLowerCase().replace(/^\//u, '')),
+        )
+      : undefined;
   const usageArguments =
-    commandName === 'nuke' ? getNukeUsageArguments(argumentsText, argumentTokens) : defaultArguments;
+    commandName === 'nuke'
+      ? getNukeUsageArguments(argumentsText, argumentTokens)
+      : helpTarget
+        ? argumentTokens
+        : defaultArguments;
   const matchesCommand = commandName.toLocaleLowerCase().startsWith(commandQuery.toLocaleLowerCase());
   const parts: CommandUsagePart[] = [
     {
@@ -136,12 +159,12 @@ export function findCustomCommand(
   value: string,
   actionCommand: boolean,
 ): { command: CustomCommand; argumentsText: string } | null {
-  const match = value.trim().match(/^\/(\S+)(?:\s+(.*))?$/u);
+  const match = value.trim().match(/^\/(\S+)(?:\s+([\s\S]*))?$/u);
   if (!match) return null;
 
   const name = match[1]?.toLocaleLowerCase();
   const command = CustomCommands.find(
-    (candidate) => isCommandEnabled(candidate, actionCommand) && candidate.name === name,
+    (candidate) => isCommandEnabled(candidate, actionCommand) && hasCommandName(candidate, name),
   );
   return command ? { command, argumentsText: match[2] ?? '' } : null;
 }
@@ -152,7 +175,7 @@ export function filterCustomCommands(value: string, canModerate: boolean, action
     (command) =>
       isCommandEnabled(command, actionCommand) &&
       (!command.moderatorOnly || canModerate) &&
-      command.name.startsWith(query),
+      matchesCommandQuery(command, query),
   );
 }
 

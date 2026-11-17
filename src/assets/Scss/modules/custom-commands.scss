@@ -1,3 +1,9 @@
+#chat-command-suggestion-panel:has(.zenx-command-group) {
+  // Kick's fixed input offset overlaps a composer that has grown to multiple lines.
+  bottom: 100%;
+  translate: none;
+}
+
 .zenx-command-group {
   display: flex;
   flex-direction: column;
@@ -20,8 +26,12 @@
   overflow: auto;
   padding: 10px;
   border-top: 1px solid var(--zenx-border-subtle);
-  color: var(--zenx-text);
-  font: 12px/1.4 var(--zenx-font-family);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+  word-break: normal;
   overflow-wrap: anywhere;
 
   > * {
@@ -37,25 +47,6 @@
   font-weight: 700;
   line-height: 1.2;
   text-transform: uppercase;
-}
-
-.zenx-nuke-patterns,
-.zenx-nuke-pattern {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.zenx-nuke-pattern { padding: 8px 0; border-bottom: 1px solid var(--zenx-border-subtle); }
-.zenx-command-helper-button {
-  align-self: flex-start;
-  padding: 5px 8px;
-  border: 1px solid var(--zenx-border-subtle);
-  border-radius: 4px;
-  background: var(--zenx-background-highlight);
-  color: var(--zenx-text);
-  font: inherit;
-  cursor: pointer;
 }
 
 .zenx-command-list {
@@ -101,8 +92,11 @@
   }
 
   .zenx-command-description {
-    color: #6b7280;
+    color: inherit;
     font-size: 12px;
     line-height: 1.25;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: anywhere;
   }
 }

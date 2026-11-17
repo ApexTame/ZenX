@@ -14,7 +14,7 @@ export const Modules = {
   [ModuleId]: DefineModule('TOGGLE', {
     category,
     label: 'Nuke Command',
-    description: 'Enable /nuke to delete, time out or ban matching spam use carefully. /help nuke',
+    description: 'Delete, time out or ban matching spam. Use carefully. /help nuke',
     defaultValue: false,
     effect: (enabled): (() => void) => {
       const legacy = readModuleSetting('action-command');
@@ -53,20 +53,6 @@ export const Modules = {
     defaultValue: '0',
     unit: 'sec',
     placeholder: '0',
-    disabledIf,
-  }),
-  [NukeSettingIds.normalize]: DefineModule('TOGGLE', {
-    category,
-    label: 'Normalize Nuke Text',
-    description: 'Match spam with hidden characters and look-alike letters. Regex uses its own flags.',
-    defaultValue: true,
-    disabledIf,
-  }),
-  [NukeSettingIds.suggestions]: DefineModule('TOGGLE', {
-    category,
-    label: 'Nuke Pattern Suggestions',
-    description: 'Find repeated spam patterns from /help nuke.',
-    defaultValue: true,
     disabledIf,
   }),
 };

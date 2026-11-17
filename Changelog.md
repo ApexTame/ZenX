@@ -1,8 +1,9 @@
 # Unknown date
 
-- Improved: Completely overhauled `/action` into `/nuke`.
 - Fixed: Adblocker.
 - Fixed: Adaptive Speed buffering and excess delay.
+- Added: `/regex` command to convert text to regex.
+- Improved: Completely overhauled `/action` into `/nuke`.
 - Improved: VOD heatmap.
 
 # November 4, 2026

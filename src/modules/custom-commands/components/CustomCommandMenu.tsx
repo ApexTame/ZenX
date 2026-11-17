@@ -29,7 +29,6 @@ export function CustomCommandMenu(): React.JSX.Element | null {
     commandError,
     commandHelp,
     completeCommand,
-    nuke,
   } = useCustomCommandMenu();
   if (!commandMenuOpen || !mountPoint?.isConnected || !commands.length) return null;
   return (
@@ -58,7 +57,7 @@ export function CustomCommandMenu(): React.JSX.Element | null {
             </button>
           ))}
         </div>
-        {commandHelp && <CommandHelp command={commandHelp} findPatterns={nuke.findPatterns} />}
+        {commandHelp && <CommandHelp command={commandHelp} />}
       </li>
     </ComponentPortal>
   );

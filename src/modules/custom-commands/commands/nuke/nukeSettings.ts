@@ -6,8 +6,6 @@ export const NukeSettingIds = {
   action: 'nuke-default-action',
   timeout: 'nuke-timeout-minutes',
   watch: 'nuke-watch-seconds',
-  normalize: 'nuke-normalize-text',
-  suggestions: 'nuke-pattern-suggestions',
 } as const;
 
 function readNumber(id: string, fallback: number, minimum: number, maximum: number): number {
@@ -26,12 +24,4 @@ export function getNukeDefaults(): NukeDefaults {
     pastSeconds: 15 * 60,
     watchSeconds: readNumber(NukeSettingIds.watch, 0, 0, 600),
   };
-}
-
-export function getNukeNormalize(): boolean {
-  return readModuleSetting(NukeSettingIds.normalize) !== false;
-}
-
-export function getNukeSuggestionsEnabled(): boolean {
-  return readModuleSetting(NukeSettingIds.suggestions) !== false;
 }

@@ -7,7 +7,6 @@ import { isNukeProtectedMessage } from './nukeMatching';
 import type { NukeArguments } from './nukeMatching';
 import { createNukeRunner } from './nukeRunner';
 import { formatNukeResult } from './nukeResult';
-import { getNukePatternSuggestions } from './nukePatterns';
 
 export function useNuke(enabled: boolean) {
   const { timeline, moderation, state } = useChatContext();
@@ -135,9 +134,5 @@ export function useNuke(enabled: boolean) {
       return error instanceof Error ? error.message : 'Could not undo this nuke.';
     }
   }, []);
-  const findPatterns = useCallback(
-    () => getNukePatternSuggestions((history.current?.getMessages() ?? []).filter(access.current.canModerate)),
-    [],
-  );
-  return { run, cancel, undo, findPatterns };
+  return { run, cancel, undo };
 }

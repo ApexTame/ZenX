@@ -1,4 +1,5 @@
 import type { ChatMessage } from '~/types/chat';
+import { isLinearFormatRegex } from '~/modules/custom-commands/commands/regex/regexFormat';
 
 export type NukeAction = 'delete' | 'timeout' | 'ban';
 
@@ -141,8 +142,9 @@ function safeRegex(pattern: string): RegExp {
   if (!/^[gimsu]*$/u.test(flags) || new Set(flags).size !== flags.length)
     throw new Error('Supported regex flags are i, m, s, u and g, each used once.');
 
-  // This subset bounds backtracking: groups cannot repeat and a pattern has at most
-  // one variable repetition. Escapes and character classes are scanned as atoms.
+  // Multiple variable fields are allowed only in anchored formats with disjoint
+  // delimiters. Other patterns retain the single-repetition limit.
+  const linearFormat = isLinearFormatRegex(source, flags);
   let inClass = false;
   let depth = 0;
   let previous = '';
@@ -205,7 +207,8 @@ function safeRegex(pattern: string): RegExp {
         repetitions += 1;
         variableEnd = index;
       }
-      if (repetitions > 1) throw new Error('Use at most one variable repetition per regex to keep chat responsive.');
+      if (repetitions > 1 && !linearFormat)
+        throw new Error('Use separate fields with distinct separators, or at most one variable repetition.');
       previous = 'repetition';
       continue;
     }

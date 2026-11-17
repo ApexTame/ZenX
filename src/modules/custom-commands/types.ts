@@ -9,6 +9,7 @@ export interface CustomCommandContext {
 
 export interface CustomCommand {
   name: string;
+  aliases?: string[];
   usage: string;
   description: string;
   helpText: string;
@@ -22,6 +23,6 @@ export interface CustomCommand {
     | { nuke: NukeArguments }
     | { cancelNuke: true }
     | { undoNuke: true }
-    | { nukePatterns: true }
+    | { copyRegex: string }
     | void;
 }

@@ -8,10 +8,10 @@ import {
   getCustomCommandCompletion,
 } from '~/modules/custom-commands/commandRegistry';
 import { setEditorText } from '~/common/chat/chatEditor';
+import { appendChatEvent } from '~/common/chat/chatFeed';
 import { useChatContext } from '~/app/chat/ChatContext';
 import { getChatHostFiber, getChatHostInput, getChatSuggestionPanel } from '~/common/chat/chatHost';
 import { useNuke } from '~/modules/custom-commands/commands/nuke/useNuke';
-import { getNukeSuggestionsEnabled } from '~/modules/custom-commands/commands/nuke/nukeSettings';
 import type { CustomCommand } from '~/modules/custom-commands/types';
 import {
   getNativeCommandRows,
@@ -54,7 +54,7 @@ function suppressNativeEmptyMessage(list: HTMLElement): () => void {
 }
 
 export function useCustomCommandMenu() {
-  const { timeline, moderation, host } = useChatContext();
+  const { timeline, moderation, host, state } = useChatContext();
   const actionCommand = useChatFeature('actionCommand');
   const nuke = useNuke(actionCommand);
   const nukeRef = useRef(nuke);
@@ -145,6 +145,7 @@ export function useCustomCommandMenu() {
 
   useEffect(() => {
     if (!input) return;
+    let active = true;
     const execute = (event: KeyboardEvent): void => {
       if (!(event.target instanceof Node) || !input.contains(event.target)) return;
 
@@ -252,21 +253,38 @@ export function useCustomCommandMenu() {
           return;
         }
       }
-      if (result && 'nukePatterns' in result) {
-        if (!getNukeSuggestionsEnabled()) {
-          setCommandError('Enable Nuke Pattern Suggestions in settings first.');
+      if (result && 'copyRegex' in result) {
+        const original = input.textContent;
+        const copyFailed = (): void => {
+          if (!active || !input.isConnected || input.textContent !== original) return;
+          setCommandError(`Could not copy automatically. Copy this regex: ${result.copyRegex}`);
           openNativeCommandPanel(list);
+        };
+        if (!navigator.clipboard) {
+          copyFailed();
           return;
         }
-        setCommandHelp(CustomCommands.find((command) => command.name === 'nuke') ?? null);
-        openNativeCommandPanel(list);
+        void navigator.clipboard.writeText(result.copyRegex).then(() => {
+          if (!active || !input.isConnected) return;
+          timeline.update((items) =>
+            appendChatEvent(items, {
+              kind: 'system',
+              id: `regex-${crypto.randomUUID()}`,
+              text: `Regex copied: ${result.copyRegex}`,
+            }),
+          );
+          if (input.textContent === original) setEditorText('', getChatHostInput(host));
+        }, copyFailed);
         return;
       }
       setEditorText('', getChatHostInput(host));
     };
     window.addEventListener('keydown', execute, true);
-    return (): void => window.removeEventListener('keydown', execute, true);
-  }, [actionCommand, completeCommand, host, input, timeline]);
+    return (): void => {
+      active = false;
+      window.removeEventListener('keydown', execute, true);
+    };
+  }, [actionCommand, completeCommand, host, input, timeline, state.channelSlug]);
 
   return {
     commandMenuOpen,
