@@ -1,5 +1,6 @@
-# Unknown date
+# November 17, 2026
 
+- Fixed: Latency placement and button hover styling after the latest Kick update.
 - Fixed: Adblocker.
 - Fixed: Adaptive Speed buffering and excess delay.
 - Added: `/regex` command to convert text to regex.

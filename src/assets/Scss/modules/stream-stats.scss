@@ -1,5 +1,11 @@
 .zenx-stream-stats-button {
   color: var(--zenx-player-control-icon);
+  border-radius: var(--edge-radius-md, var(--zenx-radius));
+
+  &:hover,
+  &:focus-visible {
+    background: var(--edge-color-state-hovered, rgb(255 255 255 / 5%));
+  }
 
   svg {
     fill: none;

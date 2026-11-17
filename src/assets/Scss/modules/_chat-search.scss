@@ -8,7 +8,7 @@
   width: 36px;
   height: 36px;
   transform: translateY(-50%);
-  border-radius: var(--edge-radius-sm, 4px);
+  border-radius: var(--edge-radius-md, var(--zenx-radius));
   outline: 2px solid transparent;
   outline-offset: 2px;
   color: #fff;

@@ -1,5 +1,5 @@
 import { getKickRoute } from '~/common/kickRoute';
-import { findFiberParent, watchReactComponents, watchReactHost } from '~/composables/UseReactHook';
+import { findFiberParent, findReactComponent, watchReactComponents, watchReactHost } from '~/composables/UseReactHook';
 import { getPlayerVideo } from '~/composables/usePlayerHost';
 import { mountComponent } from '~/modules/mountComponent';
 import type { MountedComponent } from '~/modules/mountComponent';
@@ -53,6 +53,15 @@ export function startLatency(placement: LatencyPlacement, pageDocument: Document
         typeof label !== 'string' ||
         label.toLowerCase() !== 'chat' ||
         !findFiberParent<{ id?: string }>(fiber.return, (parent) => parent.memoizedProps?.id === 'channel-chatroom', 60)
+      )
+        return null;
+      const header = findFiberParent(fiber.return, (parent) => typeof parent.type === 'string', 8);
+      if (
+        header?.type !== 'div' ||
+        !findReactComponent<Record<string, unknown>>(
+          (child) => child.type === 'button' && child.memoizedProps?.['aria-label'] === 'Collapse chat',
+          header,
+        )
       )
         return null;
       return { key: route.channelSlug, data: { host: fiber.stateNode, before: null } };

@@ -48,7 +48,7 @@
   gap: 6px;
   min-width: 0;
   padding: 0 8px;
-  border-radius: var(--zenx-radius);
+  border-radius: var(--edge-radius-md, var(--zenx-radius));
   color: var(--color-surface-fg-subtle, var(--zenx-text-secondary));
   transition:
     background-color 140ms ease,
