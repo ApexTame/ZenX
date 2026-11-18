@@ -4,6 +4,7 @@ import type { AdaptiveSpeedSample } from '~/modules/adaptive-speed/adaptiveSpeed
 const minimumBuffer = 0.35;
 const protectedBuffer = 0.6;
 const protectedTarget = 1.05;
+const recurringGapWindow = 75_000;
 
 export function createBufferSafety(): {
   observe: (sample: AdaptiveSpeedSample) => void;
@@ -22,6 +23,8 @@ export function createBufferSafety(): {
   let awaitingRefill = false;
   let rebuilding = false;
   let deficit = 0;
+  let lastLongGap: { at: number; reserve: number } | null = null;
+  let recurringGap: { until: number; reserve: number } | null = null;
   const risks: { at: number; reserve: number }[] = [];
   const remember = (at: number, required: number): void => {
     const bucket = Math.floor(at / 250) * 250;
@@ -46,6 +49,10 @@ export function createBufferSafety(): {
       const progress = before ? sample.position - before.position : 0;
       const nextEnd = sample.bufferEnd ?? sample.position + sample.buffer;
       if (!before || progress < -0.02 || progress > Math.max(1, elapsed * 3) || (elapsed > 1.5 && !awaitingRefill)) {
+        if (progress < -0.02 || progress > Math.max(1, elapsed * 3)) {
+          lastLongGap = null;
+          recurringGap = null;
+        }
         firstPosition = sample.position;
         end = nextEnd;
         arrivedAt = sample.at;
@@ -61,7 +68,20 @@ export function createBufferSafety(): {
       if (nextEnd > end + 0.02) {
         const gap = (sample.at - arrivedAt) / 1_000;
         if (gap > 0.5 && (sample.position > before.position + 0.001 || awaitingRefill)) {
-          remember(sample.at, gap + 0.15);
+          const required = Math.min(4.5, gap + 0.15);
+          remember(sample.at, required);
+          // The short history covers isolated jitter. Hold extra headroom over the
+          // observed interval only when long gaps actually repeat.
+          if (protecting && gap >= protectedTarget) {
+            const interval = lastLongGap ? sample.at - lastLongGap.at : Infinity;
+            if (lastLongGap && interval <= recurringGapWindow) {
+              recurringGap = {
+                until: sample.at + Math.max(15_000, interval * 1.25),
+                reserve: Math.max(required, lastLongGap.reserve),
+              };
+            }
+            lastLongGap = { at: sample.at, reserve: required };
+          }
         }
         end = nextEnd;
         arrivedAt = sample.at;
@@ -77,7 +97,8 @@ export function createBufferSafety(): {
         healthyFor = 0;
       }
       if (protecting && !awaitingRefill && advancing) {
-        const required = recentReserve(sample.at);
+        if (recurringGap && sample.at >= recurringGap.until) recurringGap = null;
+        const required = Math.max(recentReserve(sample.at), recurringGap?.reserve ?? 0);
         reserve = Math.max(protectedBuffer, required, reserve - Math.min(elapsed, 0.5) * 0.12);
         // Judge recovery at the original target: the extra headroom we just built
         // must not make an unchanged delivery pattern look healthy again.
