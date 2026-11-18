@@ -17,6 +17,7 @@ interface RateOwnership {
   originalPitch: boolean;
   heartbeat: number;
   restoration: {
+    rate: number;
     until: number;
     settleAfter: number;
     nextAttemptAt: number;
@@ -45,6 +46,16 @@ export function createAdaptiveSpeedController(
 ): { interrupt: () => void; dispose: () => void } {
   const pageWindow = video.ownerDocument.defaultView;
   if (!pageWindow) return { interrupt: (): void => undefined, dispose: (): void => undefined };
+  // These Gecko versions switch audio processing paths at exactly 1× (Bug 2091071).
+  // Use the next float32 above 1 between corrections. Explicit handoffs still restore 1×.
+  const restingRate =
+    !options.onTarget && /\bFirefox\/(?:15[7-9]|16[0-2])\./u.test(pageWindow.navigator?.userAgent ?? '')
+      ? Math.fround(1 + 2 ** -23)
+      : 1;
+  const matchesCommand = (observed: number, expected: number): boolean =>
+    restingRate !== 1 && (expected === 1 || expected === restingRate || observed === 1 || observed === restingRate)
+      ? observed === expected
+      : matches(observed, expected);
   const policy = createAdaptiveSpeedPolicy();
   const bufferSafety = createBufferSafety();
   const lifetime = new AbortController();
@@ -145,7 +156,7 @@ export function createAdaptiveSpeedController(
     rates.some(
       (observed) =>
         !(current.restoration?.retiringRates ?? [current.rate, current.priorRate]).some((expected) =>
-          matches(observed, expected),
+          matchesCommand(observed, expected),
         ),
     );
 
@@ -158,8 +169,16 @@ export function createAdaptiveSpeedController(
       return;
     }
     const rates = observedRates();
-    if (restoration.requested && rates?.every((observed) => matches(observed, 1))) {
-      if (pageWindow.performance.now() >= restoration.settleAfter) relinquish();
+    if (restoration.requested && rates?.every((observed) => matchesCommand(observed, restoration.rate))) {
+      if (pageWindow.performance.now() < restoration.settleAfter) return;
+      if (restoration.rate === 1) relinquish();
+      else {
+        // Keep pitch and ownership between corrections, with no watchdog while at rest.
+        pageWindow.clearInterval(current.heartbeat);
+        current.heartbeat = 0;
+        current.priorRate = current.rate;
+        current.restoration = null;
+      }
       return;
     }
     if (rates && externallyChanged(rates, current)) {
@@ -168,37 +187,43 @@ export function createAdaptiveSpeedController(
     }
     const now = pageWindow.performance.now();
     if (now < restoration.nextAttemptAt) return;
-    if (applyPlaybackRate(1)) restoration.requested = true;
+    if (applyPlaybackRate(restoration.rate)) restoration.requested = true;
     restoration.nextAttemptAt = now + (now < restoration.until ? 250 : 1_000);
     if (now >= restoration.until && !restoration.warned) {
       restoration.warned = true;
       log.warn('Adaptive Speed is retrying normal playback speed.');
     }
   };
-  const interrupt = (): void => {
+  const stopCorrection = (rate: number): void => {
     policy.reset(true);
     progress.position = NaN;
     progress.sampleAt = 0;
     progress.resumeAt = pageWindow.performance.now() + 1_000;
     const current = ownership;
     if (!current) return;
-    if (!current.restoration) {
+    if (rate !== 1 && current.restoration?.rate === 1) return;
+    if (current.rate === rate && !current.heartbeat) return;
+    if (current.restoration?.rate !== rate) {
       const rates = observedRates();
-      const pending = !rates?.every((rate) => matches(rate, current.rate));
+      const pending = !rates?.every((observed) => matchesCommand(observed, current.rate));
+      const now = pageWindow.performance.now();
       current.restoration = {
-        until: pageWindow.performance.now() + 3_000,
+        rate,
+        until: now + 3_000,
         // An earlier acceleration can still arrive after a pre-command neutral reading.
-        settleAfter: pageWindow.performance.now() + (pending ? 1_000 : 0),
+        settleAfter: now + (pending ? 1_000 : 0),
         nextAttemptAt: 0,
         warned: false,
         requested: false,
-        retiringRates: [1, current.rate, current.priorRate],
+        retiringRates: [rate, current.rate, current.priorRate, ...(current.restoration?.retiringRates ?? [])],
       };
       current.priorRate = current.rate;
-      current.rate = 1;
+      current.rate = rate;
     }
+    if (!current.heartbeat) current.heartbeat = pageWindow.setInterval(checkSafety, 250);
     restore();
   };
+  const interrupt = (): void => stopCorrection(1);
   const rebuffer = (): void => {
     try {
       stopRefillWatch();
@@ -217,12 +242,12 @@ export function createAdaptiveSpeedController(
     } catch {
       stopRefillWatch();
     } finally {
-      interrupt();
+      stopCorrection(restingRate);
       policy.recover();
     }
   };
 
-  const eligible = (): boolean =>
+  const canControl = (): boolean =>
     !lifetime.signal.aborted &&
     options.canRun() &&
     video.isConnected &&
@@ -231,7 +256,6 @@ export function createAdaptiveSpeedController(
     !video.ended &&
     !video.seeking &&
     !video.error &&
-    video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA &&
     player.getHTMLVideoElement() === video &&
     player.getDuration() === Infinity;
 
@@ -244,24 +268,28 @@ export function createAdaptiveSpeedController(
     }
     try {
       const rates = observedRates();
+      if (!canControl()) {
+        interrupt();
+        return;
+      }
       if (
-        !eligible() ||
+        video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA ||
         pageWindow.performance.now() - progress.advancedAt > 750 ||
         !bufferIsSafe(
           Math.min(readVideoBuffer(video), player.getBufferDuration()),
           Math.max(current.rate, ...(rates ?? [])),
         )
       ) {
-        interrupt();
+        stopCorrection(restingRate);
         return;
       }
       if (!rates) interrupt();
       else if (externallyChanged(rates, current)) relinquish();
       else if (
-        !rates.every((observed) => matches(observed, current.rate)) &&
+        !rates.every((observed) => matchesCommand(observed, current.rate)) &&
         pageWindow.performance.now() - current.commandAt > 750
       ) {
-        interrupt();
+        stopCorrection(restingRate);
       }
     } catch {
       interrupt();
@@ -271,8 +299,12 @@ export function createAdaptiveSpeedController(
   const sample = (): void => {
     const now = pageWindow.performance.now();
     try {
-      if (!eligible()) {
+      if (!canControl()) {
         interrupt();
+        return;
+      }
+      if (video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) {
+        stopCorrection(restingRate);
         return;
       }
       const current = ownership;
@@ -302,7 +334,7 @@ export function createAdaptiveSpeedController(
         !bufferIsSafe(buffer, Math.max(current?.rate ?? 1, ...rates)) ||
         (progress.sampleAt && now - progress.sampleAt > 1_000)
       ) {
-        interrupt();
+        stopCorrection(restingRate);
         return;
       }
       if (now < progress.resumeAt || now - progress.sampleAt < 150) return;
@@ -312,14 +344,14 @@ export function createAdaptiveSpeedController(
         buffer,
       );
       if (nextRate === 1) {
-        if (current) interrupt();
+        if (current && current.rate !== restingRate) stopCorrection(restingRate);
         if (latency <= bufferSafety.target()) options.onTarget?.();
         return;
       }
       if (nextRate === null) return;
-      if (current && !rates.every((observed) => matches(observed, current.rate))) {
+      if (current && !rates.every((observed) => matchesCommand(observed, current.rate))) {
         // Braking must not wait for an older acceleration command to be acknowledged.
-        if (nextRate < current.rate) interrupt();
+        if (nextRate < current.rate) stopCorrection(restingRate);
         return;
       }
       if (Math.abs(nextRate - (current?.rate ?? 1)) < 0.001) return;
@@ -334,8 +366,8 @@ export function createAdaptiveSpeedController(
       if (!current) {
         video.preservesPitch = true;
         ownership = active;
-        active.heartbeat = pageWindow.setInterval(checkSafety, 250);
       }
+      if (!active.heartbeat) active.heartbeat = pageWindow.setInterval(checkSafety, 250);
       active.priorRate = active.rate;
       active.rate = nextRate;
       active.commandAt = now;
