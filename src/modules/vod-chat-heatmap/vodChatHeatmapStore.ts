@@ -10,7 +10,6 @@ export interface HeatmapSnapshot {
   videoId: string;
   status: 'loading' | 'ready' | 'error';
   activity: number[];
-  progress: number;
   bins: TimelineBin[];
   markers: TimelineMarker[];
 }
@@ -19,7 +18,6 @@ const emptySnapshot = (): HeatmapSnapshot => ({
   videoId: '',
   status: 'loading',
   activity: [],
-  progress: 0,
   bins: [],
   markers: [],
 });
@@ -73,7 +71,7 @@ export function createVodChatHeatmapStore() {
     const bins = Array.from({ length: count }, (_, index) =>
       createTimelineBin((index / count) * duration, ((index + 1) / count) * duration),
     );
-    publish({ videoId, status: 'loading', bins, markers: [], activity: bins.map(() => 0), progress: 0 });
+    publish({ videoId, status: 'loading', bins, markers: [], activity: bins.map(() => 0) });
 
     void (async (): Promise<void> => {
       const channel = await getChannel(channelSlug, signal);
@@ -85,7 +83,6 @@ export function createVodChatHeatmapStore() {
       const emptyEmotes: EmoteMap = new Map();
       const emotes = () => (getEmoteLoadState().channelSlug === channelSlug ? getLoadedEmotes() : emptyEmotes);
       let next = 0;
-      let completed = 0;
       let lastPublish = 0;
       const state = (status: HeatmapSnapshot['status']): HeatmapSnapshot => ({
         videoId,
@@ -93,7 +90,6 @@ export function createVodChatHeatmapStore() {
         bins: [...bins],
         activity: bins.map((bin) => bin.rate),
         markers: getTimelineMarkers(bins),
-        progress: completed / count,
       });
       const sample = async (): Promise<void> => {
         while (next < count) {
@@ -109,7 +105,6 @@ export function createVodChatHeatmapStore() {
           pages[index] = messages;
           analyzedWith[index] = emotes();
           bins[index] = analyzeTimelineSample(messages, bin, source.startedAt, analyzedWith[index]);
-          completed += 1;
           const now = performance.now();
           if (now - lastPublish >= 200) {
             lastPublish = now;

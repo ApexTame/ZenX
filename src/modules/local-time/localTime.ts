@@ -1,5 +1,6 @@
 import { parsePlaybackTime } from '~/common/playbackTime';
 import { getKickRoute } from '~/common/kickRoute';
+import { clampVodSeekPreview } from '~/composables/clampVodSeekPreview';
 import { findFiberParent, watchReactComponents, watchReactHost } from '~/composables/UseReactHook';
 import { getPlayerVideo } from '~/composables/usePlayerHost';
 import { getChannel } from '~/lib/Kick/getChannel';
@@ -99,7 +100,8 @@ export function startLocalTime(): () => void {
       if (current && Math.abs(durationMs / 1_000 - video.duration) < 0.001) return null;
       if (
         !current &&
-        (!fiber.memoizedProps?.ref ||
+        (fiber.memoizedProps?.role === 'slider' ||
+          !fiber.memoizedProps?.ref ||
           !findFiberParent<Record<string, unknown>>(
             fiber.return,
             (parent) =>
@@ -117,6 +119,7 @@ export function startLocalTime(): () => void {
       };
     },
     hook: (_fiber, label) => {
+      const unclamp = label.kind === 'hover' ? clampVodSeekPreview(label.element) : undefined;
       labels.set(label.element, label);
       const readLabel = (): void => {
         const text = label.element.firstChild?.textContent ?? '';
@@ -133,6 +136,7 @@ export function startLocalTime(): () => void {
       readLabel();
       return (): void => {
         observer.disconnect();
+        unclamp?.();
         restore(label);
         if (labels.get(label.element) === label) labels.delete(label.element);
       };

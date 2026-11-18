@@ -7,8 +7,6 @@ interface VodChatHeatmapProps {
   store: VodChatHeatmapStore;
   video: HTMLVideoElement;
   progress: HTMLElement;
-  host: HTMLElement;
-  controlsVisible: boolean;
   videoId: string;
   channelSlug: string;
   onSeek: (seconds: number) => void;
@@ -20,16 +18,8 @@ interface Selection {
   markerId: string | null;
 }
 
-interface TrackGeometry {
-  left: number;
-  right: number;
-  bottom: number;
-  width: number;
-  edge: number;
-}
-
 function createAreaPath(activity: number[]): string {
-  if (!activity.length) return '';
+  if (!activity.some((rate) => rate > 0)) return '';
   const maximum = Math.max(1, ...activity);
   const points = activity.map((rate, index) => ({
     x: ((index + 0.5) / activity.length) * 1_000,
@@ -45,24 +35,13 @@ function createAreaPath(activity: number[]): string {
   return `${path} Q${last.x} ${last.y} 1000 ${last.y} L1000 40 Z`;
 }
 
-export function VodChatHeatmap({
-  store,
-  video,
-  progress,
-  host,
-  controlsVisible,
-  videoId,
-  channelSlug,
-  onSeek,
-}: VodChatHeatmapProps) {
+export function VodChatHeatmap({ store, video, progress, videoId, channelSlug, onSeek }: VodChatHeatmapProps) {
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const [selection, setSelection] = useState<Selection>({ videoId, index: 0, markerId: null });
   const selectionRef = useRef(selection);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const boundsRef = useRef<DOMRect | null>(null);
-  const [bounds, setBounds] = useState<DOMRect | null>(null);
-  const [geometry, setGeometry] = useState<TrackGeometry | null>(null);
-  const geometryRef = useRef<TrackGeometry | null>(null);
+  const [trackHeight, setTrackHeight] = useState(0);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const previewId = useId();
@@ -71,46 +50,14 @@ export function VodChatHeatmap({
 
   useLayoutEffect(() => {
     const update = (): void => {
-      if (!host.isConnected) return;
-      const hostBox = host.getBoundingClientRect();
-      const track = progress.parentElement;
-      let next = geometryRef.current;
-      if (controlsVisible && progress.isConnected && track?.isConnected) {
-        const trackBox = track.getBoundingClientRect();
-        const lineBox = progress.getBoundingClientRect();
-        if (trackBox.width <= 0) return;
-        const left = trackBox.left - hostBox.left - host.clientLeft;
-        next = {
-          left,
-          right: host.clientWidth - left - trackBox.width,
-          bottom: host.clientHeight - (lineBox.top + lineBox.height / 2 - hostBox.top - host.clientTop),
-          width: trackBox.width,
-          edge: lineBox.height / 2,
-        };
-      } else if (next) {
-        next = { ...next, width: Math.max(0, host.clientWidth - next.left - next.right) };
-      }
-      if (!next) return;
-      geometryRef.current = next;
-      setGeometry(next);
-      const box = new DOMRect(
-        hostBox.left + host.clientLeft + next.left,
-        hostBox.top + host.clientTop + host.clientHeight - next.bottom - next.edge - 28,
-        next.width,
-        28,
-      );
-      boundsRef.current = box;
-      setBounds(box);
+      setTrackHeight(progress.getBoundingClientRect().height);
+      boundsRef.current = buttonRef.current?.getBoundingClientRect() ?? null;
     };
     const observer = new ResizeObserver(update);
-    observer.observe(host);
-    if (controlsVisible && progress.isConnected && progress.parentElement) {
-      observer.observe(progress.parentElement);
-      observer.observe(progress);
-    }
+    observer.observe(progress);
     update();
     return (): void => observer.disconnect();
-  }, [progress, host, controlsVisible, state.videoId]);
+  }, [progress, state.videoId]);
 
   if (state.videoId !== videoId) return null;
   const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
@@ -123,20 +70,12 @@ export function VodChatHeatmap({
   const visible = hovered || focused;
   const fraction = duration ? selectedTime / duration : 0;
   const empty = state.status === 'ready' && !state.activity.some((rate) => rate > 0);
-  const status =
-    state.status === 'error'
-      ? 'Activity unavailable · Retry'
-      : state.status === 'loading'
-        ? `Loading activity · ${Math.round(state.progress * 100)}%`
-        : empty
-          ? 'No chat activity found'
-          : null;
+  const status = state.status === 'error' ? 'Activity unavailable · Retry' : empty ? 'No chat activity found' : null;
 
   const measureBounds = (): void => {
     const box = buttonRef.current?.getBoundingClientRect();
     if (!box?.width) return;
     boundsRef.current = box;
-    setBounds(box);
   };
   const select = (nextIndex: number, markerId: string | null = null): void => {
     const next = { videoId, index: Math.max(0, Math.min(nextIndex, Math.max(0, count - 1))), markerId };
@@ -168,123 +107,103 @@ export function VodChatHeatmap({
   };
 
   return (
-    <>
-      <div
-        className="zenx-vod-timeline"
-        data-status={state.status}
-        hidden={!geometry || (!controlsVisible && !hovered && !focused)}
-        style={{ left: geometry?.left, width: geometry?.width, bottom: geometry?.bottom }}
-        onPointerEnter={(event) => {
-          measureBounds();
-          setHovered(true);
+    <div
+      className="zenx-vod-timeline"
+      data-status={state.status}
+      onPointerEnter={(event) => {
+        measureBounds();
+        setHovered(true);
+        const markerId = markerAt(event.target);
+        select(pick(event.clientX, markerId), markerId);
+      }}
+      onPointerMove={(event) => {
+        if (count) {
           const markerId = markerAt(event.target);
           select(pick(event.clientX, markerId), markerId);
-        }}
-        onPointerMove={(event) => {
-          if (count) {
-            const markerId = markerAt(event.target);
-            select(pick(event.clientX, markerId), markerId);
-          }
-        }}
-        onPointerLeave={() => setHovered(false)}
-        onFocus={() => {
-          measureBounds();
-          setFocused(buttonRef.current?.matches(':focus-visible') ?? false);
-          if (!hovered) select(duration ? Math.floor((video.currentTime / duration) * count) : 0);
-        }}
-        onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
-        }}
-        onPointerDown={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          buttonRef.current?.focus({ preventScroll: true });
-        }}
-        onKeyDown={(event) => {
-          if (!['Enter', ' ', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(event.key))
-            return;
-          event.preventDefault();
-          event.stopPropagation();
-          if (event.key === 'Enter' || event.key === ' ') {
-            const targetMarker = markerAt(event.target);
-            jump(targetMarker ? pick(0, targetMarker) : index, targetMarker ?? marker?.id ?? null);
-          } else if (event.key === 'PageUp' || event.key === 'PageDown') {
-            const next =
-              event.key === 'PageUp'
-                ? state.markers.findLast((entry) => entry.time < selectedTime)
-                : state.markers.find((entry) => entry.time > selectedTime);
-            if (next)
-              select(
-                state.bins.findIndex((entry) => entry.start <= next.time && entry.end > next.time),
-                next.id,
-              );
-          } else {
-            select(
-              event.key === 'Home'
-                ? 0
-                : event.key === 'End'
-                  ? count - 1
-                  : index + (event.key === 'ArrowRight' ? 1 : -1),
-            );
-          }
-        }}
-        onClick={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
+        }
+      }}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={() => {
+        measureBounds();
+        setFocused(buttonRef.current?.matches(':focus-visible') ?? false);
+        if (!hovered) select(duration ? Math.floor((video.currentTime / duration) * count) : 0);
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+      }}
+      onPointerDown={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        buttonRef.current?.focus({ preventScroll: true });
+      }}
+      onKeyDown={(event) => {
+        if (!['Enter', ' ', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(event.key)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.key === 'Enter' || event.key === ' ') {
           const targetMarker = markerAt(event.target);
-          const markerId = targetMarker ?? (event.detail ? null : (marker?.id ?? null));
-          jump(targetMarker || event.detail ? pick(event.clientX, markerId) : index, markerId);
-        }}
+          jump(targetMarker ? pick(0, targetMarker) : index, targetMarker ?? marker?.id ?? null);
+        } else if (event.key === 'PageUp' || event.key === 'PageDown') {
+          const next =
+            event.key === 'PageUp'
+              ? state.markers.findLast((entry) => entry.time < selectedTime)
+              : state.markers.find((entry) => entry.time > selectedTime);
+          if (next)
+            select(
+              state.bins.findIndex((entry) => entry.start <= next.time && entry.end > next.time),
+              next.id,
+            );
+        } else {
+          select(
+            event.key === 'Home' ? 0 : event.key === 'End' ? count - 1 : index + (event.key === 'ArrowRight' ? 1 : -1),
+          );
+        }
+      }}
+      onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const targetMarker = markerAt(event.target);
+        const markerId = targetMarker ?? (event.detail ? null : (marker?.id ?? null));
+        jump(targetMarker || event.detail ? pick(event.clientX, markerId) : index, markerId);
+      }}
+    >
+      <button
+        ref={buttonRef}
+        type="button"
+        className="zenx-vod-chat-heatmap"
+        aria-label="VOD activity timeline. Arrow keys choose a chat window, Page Up and Page Down choose moments, Enter jumps."
+        aria-describedby={visible && (!marker || marker.kind === 'emote') && bin?.emotes.length ? previewId : undefined}
+        style={{ bottom: trackHeight, pointerEvents: state.status === 'error' ? 'auto' : undefined }}
       >
-        <button
-          ref={buttonRef}
-          type="button"
-          className="zenx-vod-chat-heatmap"
-          aria-label="VOD activity timeline. Arrow keys choose a chat window, Page Up and Page Down choose moments, Enter jumps."
-          aria-describedby={
-            visible && (!marker || marker.kind === 'emote') && bin?.emotes.length ? previewId : undefined
+        <svg viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden="true">
+          <path d={path} vectorEffect="non-scaling-stroke" />
+        </svg>
+        {visible && count > 0 && (
+          <span className="zenx-vod-timeline-cursor" style={{ left: `${fraction * 100}%` }} aria-hidden="true" />
+        )}
+        {status && <span className="zenx-vod-timeline-status">{status}</span>}
+      </button>
+      {state.markers.map((entry) => (
+        <VodTimelineMarker
+          key={`${entry.id}:${entry.emote?.imageUrl ?? ''}`}
+          marker={entry}
+          duration={duration}
+          selected={entry.id === marker?.id}
+          height={
+            entry.kind === 'emote'
+              ? Math.sqrt(
+                  (state.bins.find((window) => window.start <= entry.time && window.end > entry.time)?.rate ?? 0) /
+                    peak,
+                ) *
+                  22 +
+                trackHeight
+              : trackHeight / 2
           }
-          style={{ bottom: geometry?.edge, pointerEvents: state.status === 'error' ? 'auto' : undefined }}
-        >
-          <svg viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden="true">
-            <path d={path} vectorEffect="non-scaling-stroke" />
-          </svg>
-          {visible && count > 0 && (
-            <span className="zenx-vod-timeline-cursor" style={{ left: `${fraction * 100}%` }} aria-hidden="true" />
-          )}
-          {status && <span className="zenx-vod-timeline-status">{status}</span>}
-        </button>
-        {state.markers
-          .filter((entry) => controlsVisible || entry.kind === 'emote')
-          .map((entry) => (
-            <VodTimelineMarker
-              key={`${entry.id}:${entry.emote?.imageUrl ?? ''}`}
-              marker={entry}
-              duration={duration}
-              selected={entry.id === marker?.id}
-              height={
-                entry.kind === 'emote'
-                  ? Math.sqrt(
-                      (state.bins.find((window) => window.start <= entry.time && window.end > entry.time)?.rate ?? 0) /
-                        peak,
-                    ) *
-                      22 +
-                    (geometry?.edge ?? 2)
-                  : 0
-              }
-            />
-          ))}
-      </div>
-      {visible && bounds && (!marker || marker.kind === 'emote') && (
-        <VodTimelinePreview
-          id={previewId}
-          bin={bin}
-          marker={marker}
-          bounds={bounds}
-          fraction={fraction}
-          pageDocument={video.ownerDocument}
         />
+      ))}
+      {visible && (!marker || marker.kind === 'emote') && (
+        <VodTimelinePreview id={previewId} bin={bin} marker={marker} fraction={fraction} />
       )}
-    </>
+    </div>
   );
 }

@@ -1,11 +1,10 @@
 import { startNativeVodTimelinePreview } from '~/modules/vod-chat-heatmap/nativeVodTimelinePreview';
 import { getKickRoute } from '~/common/kickRoute';
 import { watchReactHost } from '~/composables/UseReactHook';
-import { getNativePlayer, getPlayerHost, getPlayerVideo } from '~/composables/usePlayerHost';
+import { getNativePlayer, getPlayerVideo } from '~/composables/usePlayerHost';
 import { asRecord } from '~/common/objects';
 import { log } from '~/lib/logger';
 import { mountComponent } from '~/modules/mountComponent';
-import type { MountedComponent } from '~/modules/mountComponent';
 import { createVodChatHeatmapStore } from '~/modules/vod-chat-heatmap/vodChatHeatmapStore';
 import type { VodChatHeatmapStore } from '~/modules/vod-chat-heatmap/vodChatHeatmapStore';
 import { VodChatHeatmap } from '~/modules/vod-chat-heatmap/components/VodChatHeatmap';
@@ -21,14 +20,11 @@ function isSeekPlayer(value: unknown): value is SeekPlayer {
 }
 
 export function startVodChatHeatmap(pageDocument: Document = document): () => void {
-  const players = new Map<
-    HTMLVideoElement,
-    { store: VodChatHeatmapStore; owners: number; component: MountedComponent | null; progress: HTMLElement | null }
-  >();
+  const players = new Map<HTMLVideoElement, { store: VodChatHeatmapStore; owners: number }>();
   const acquire = (video: HTMLVideoElement) => {
     let entry = players.get(video);
     if (!entry) {
-      entry = { store: createVodChatHeatmapStore(), owners: 0, component: null, progress: null };
+      entry = { store: createVodChatHeatmapStore(), owners: 0 };
       players.set(video, entry);
     }
     entry.owners += 1;
@@ -38,7 +34,6 @@ export function startVodChatHeatmap(pageDocument: Document = document): () => vo
       release: (): void => {
         owner.owners -= 1;
         if (owner.owners) return;
-        owner.component?.unmount();
         owner.store.dispose();
         players.delete(video);
       },
@@ -70,24 +65,23 @@ export function startVodChatHeatmap(pageDocument: Document = document): () => vo
         return false;
       if (!(fiber.stateNode instanceof HTMLElement) || !fiber.stateNode.isConnected) return false;
       const video = getPlayerVideo(fiber.stateNode);
-      return video !== null && video.isConnected && getPlayerHost(video)?.isConnected === true;
+      return video?.isConnected === true && fiber.stateNode.parentElement !== null;
     },
     (progress) => {
       const video = getPlayerVideo(progress);
       const route = getKickRoute(pageDocument.location.pathname);
-      if (!video || !progress.parentElement || route.kind !== 'vod') return (): void => {};
-      const host = video.parentElement;
-      if (!host || !getPlayerHost(video)?.contains(host)) return (): void => {};
+      const track = progress.parentElement;
+      if (!video || !track || route.kind !== 'vod') return (): void => {};
       const { entry, release } = acquire(video);
       const { store } = entry;
       store.load(route.channelSlug, route.videoId, video.duration);
-      const content = (controlsVisible: boolean) => (
+      // The native track owns the fade, visibility, and position of the timeline.
+      const mount = mountComponent(
+        track,
         <VodChatHeatmap
           store={store}
           video={video}
           progress={progress}
-          host={host}
-          controlsVisible={controlsVisible}
           videoId={route.videoId}
           channelSlug={route.channelSlug}
           onSeek={(seconds) => {
@@ -100,16 +94,12 @@ export function startVodChatHeatmap(pageDocument: Document = document): () => vo
               log.warn('Could not seek to the VOD timeline moment', error);
             }
           }}
-        />
+        />,
       );
-      // Keep keyboard focus alive when Kick removes its idle controls.
-      const stopPreview = startNativeVodTimelinePreview(video, progress, store);
-      entry.progress = progress;
-      if (entry.component) entry.component.render(content(true));
-      else entry.component = mountComponent(host, content(true));
+      const stopPreview = startNativeVodTimelinePreview(video, track, store);
       return (): void => {
         stopPreview();
-        if (entry.progress === progress) entry.component?.render(content(false));
+        mount.unmount();
         release();
       };
     },
@@ -118,10 +108,7 @@ export function startVodChatHeatmap(pageDocument: Document = document): () => vo
   return (): void => {
     stopTrack();
     stopVideo();
-    players.forEach(({ store, component }) => {
-      component?.unmount();
-      store.dispose();
-    });
+    players.forEach(({ store }) => store.dispose());
     players.clear();
   };
 }

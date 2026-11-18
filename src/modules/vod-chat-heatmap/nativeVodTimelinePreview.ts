@@ -1,17 +1,14 @@
 import { parsePlaybackTime } from '~/common/playbackTime';
+import { clampVodSeekPreview } from '~/composables/clampVodSeekPreview';
 import { findFiberParent, watchReactHost } from '~/composables/UseReactHook';
 import type { VodChatHeatmapStore } from '~/modules/vod-chat-heatmap/vodChatHeatmapStore';
+import type { TimelineMarker } from '~/modules/vod-chat-heatmap/vodChatTimeline';
 
 export function startNativeVodTimelinePreview(
   video: HTMLVideoElement,
-  progress: HTMLElement,
+  track: HTMLElement,
   store: VodChatHeatmapStore,
 ): () => void {
-  const track = progress.parentElement;
-  if (!track) return (): void => {};
-  const controls = track.parentElement;
-  track.classList.add('zenx-vod-timeline-seekbar');
-  controls?.classList.add('zenx-vod-timeline-controls');
   let width = track.clientWidth;
   const updates = new Set<() => void>();
   const update = (): void => updates.forEach((refresh) => refresh());
@@ -38,19 +35,26 @@ export function startNativeVodTimelinePreview(
         ),
       ),
     (label) => {
+      const unclamp = clampVodSeekPreview(label);
+      const preview = label.parentElement;
+      preview?.classList.add('zenx-vod-timeline-native-preview');
       const suffix = label.ownerDocument.createElement('span');
       suffix.className = 'zenx-vod-timeline-native-event';
       const refresh = (): void => {
         const text = label.firstChild;
         const timestamp = text instanceof Text ? text.data.match(/^\d+:\d{2}(?::\d{2})?/)?.[0] : undefined;
         const seconds = timestamp ? parsePlaybackTime(timestamp) : null;
-        const tolerance = width > 0 ? (video.duration / width) * 6 : 0;
-        const marker =
-          seconds === null || !Number.isFinite(tolerance)
-            ? undefined
-            : store
-                .getSnapshot()
-                .markers.find((entry) => entry.kind !== 'emote' && Math.abs(entry.time - seconds) <= tolerance);
+        let distance = width > 0 ? (video.duration / width) * 6 + 0.5 : 0;
+        let marker: TimelineMarker | undefined;
+        if (seconds !== null && Number.isFinite(distance)) {
+          for (const entry of store.getSnapshot().markers) {
+            if (entry.kind === 'emote') continue;
+            const offset = Math.abs(entry.time - seconds);
+            if (offset > distance) continue;
+            distance = offset;
+            marker = entry;
+          }
+        }
         if (!marker) {
           suffix.remove();
           return;
@@ -67,7 +71,9 @@ export function startNativeVodTimelinePreview(
       return (): void => {
         updates.delete(refresh);
         observer.disconnect();
+        unclamp();
         suffix.remove();
+        preview?.classList.remove('zenx-vod-timeline-native-preview');
       };
     },
     video.ownerDocument,
@@ -76,7 +82,5 @@ export function startNativeVodTimelinePreview(
     stopLabel();
     unsubscribe();
     resize.disconnect();
-    track.classList.remove('zenx-vod-timeline-seekbar');
-    controls?.classList.remove('zenx-vod-timeline-controls');
   };
 }

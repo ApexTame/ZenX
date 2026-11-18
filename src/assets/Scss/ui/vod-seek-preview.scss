@@ -1,0 +1,11 @@
+[data-zenx-vod-seek-bound] {
+  translate: var(--zenx-vod-seek-preview-shift, 0px);
+}
+
+span[data-zenx-vod-seek-bound] {
+  width: max-content;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
