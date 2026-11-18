@@ -1,23 +1,22 @@
 import ArrowLeftIcon from '~/assets/Icons/ControlIcons/ArrowLeftIcon';
-import type { SettingsModule } from '~/app/settings/settings';
+import type { SettingsEditorModule } from '~/app/settings/settings';
 
 interface SettingsEditorProps {
-  module: SettingsModule;
+  module: SettingsEditorModule;
   onClose: () => void;
 }
 
 export function SettingsEditor({ module, onClose }: SettingsEditorProps): React.JSX.Element {
-  if (module.control !== 'EDITOR') return <></>;
   const EditorContent = module.editor;
 
   return (
     <div className="zenx-settings-editor">
       <div className="zenx-settings-editor-heading">
-        <button aria-label="Back to settings" onClick={onClose}>
+        <button type="button" aria-label="Back to settings" ref={focusBack} onClick={onClose}>
           <ArrowLeftIcon aria-hidden="true" />
         </button>
         <div>
-          <span className="zenx-settings-editor-title">{module.label}</span>
+          <h2 className="zenx-settings-editor-title">{module.label}</h2>
           <span>{module.description}</span>
         </div>
       </div>
@@ -26,4 +25,8 @@ export function SettingsEditor({ module, onClose }: SettingsEditorProps): React.
       </div>
     </div>
   );
+}
+
+function focusBack(button: HTMLButtonElement | null): void {
+  button?.focus({ preventScroll: true });
 }

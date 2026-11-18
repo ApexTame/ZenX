@@ -38,7 +38,7 @@ export function KeywordRuleForm({
   onCancel,
 }: KeywordRuleFormProps): React.JSX.Element {
   return (
-    <div className="zenx-keyword-form zenx-editor-panel" inert={busy}>
+    <div className="zenx-keyword-form zenx-editor-form zenx-editor-panel" inert={busy}>
       <EditorHeading title="Moderation rule">
         <span className="zenx-keyword-rule-toggle">
           <span>Enabled</span>
@@ -93,7 +93,7 @@ export function KeywordRuleForm({
           />
         </label>
       ) : (
-        <span className="zenx-keyword-description">Uses the moderated channels in your Profile.</span>
+        <span className="zenx-keyword-description">Uses the channels saved in Moderated Channels.</span>
       )}
       <label>
         <span>Note (optional)</span>
@@ -104,9 +104,9 @@ export function KeywordRuleForm({
         />
       </label>
       {status && <div role="status">{status}</div>}
-      <EditorActions className="zenx-keyword-actions">
+      <EditorActions className="zenx-editor-form-actions">
         <button
-          className="zenx-settings-editor-button zenx-keyword-delete"
+          className="zenx-settings-editor-button zenx-editor-delete"
           aria-label="Delete moderation rule"
           onClick={onDelete}
         >

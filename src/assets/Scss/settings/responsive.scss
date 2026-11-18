@@ -1,100 +1,124 @@
 @media (max-width: 680px) {
   .zenx-settings-layer {
     .zenx-settings-menu {
+      --zenx-settings-gutter: 14px;
+
       width: calc(100vw - 20px);
-      height: calc(100vh - 20px);
-      min-height: 0;
+      height: calc(100dvh - 20px);
+      border-radius: 12px;
     }
 
-    .zenx-settings-body {
-      &,
-      &.sidebar-collapsed {
-        grid-template-columns: 1fr;
-        grid-template-rows: auto minmax(0, 1fr);
-      }
+    .zenx-settings-body,
+    .zenx-settings-body.sidebar-collapsed {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+  }
+
+  .zenx-settings-header {
+    padding: 7px 9px 7px 12px;
+  }
+
+  .zenx-settings-sidebar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--zenx-settings-divider);
+
+    .zenx-settings-sidebar-tools {
+      grid-column: 1 / -1;
     }
 
-    .zenx-settings-sidebar {
-      padding: 8px 10px;
-      border-right: 0;
-      border-bottom: 1px solid var(--zenx-border-subtle);
-
-      .zenx-settings-sidebar-toggle {
-        display: none;
-      }
-
-      .zenx-settings-sidebar-search {
-        display: none;
-      }
-
-      .zenx-settings-sidebar-list {
-        flex-direction: row;
-        overflow-x: auto;
-      }
-
-      .zenx-settings-category {
-        flex: 1 0 auto;
-      }
-
-      .zenx-settings-category-button {
-        justify-content: center;
-      }
-
-      .zenx-settings-category-items,
-      .zenx-settings-category-arrow {
-        display: none;
-      }
-
-      .zenx-settings-user {
-        display: none;
-      }
-
-      &.collapsed {
-        padding: 8px 10px;
-      }
-
-      &.collapsed .zenx-settings-category-label {
-        display: flex;
-      }
+    .zenx-settings-sidebar-tools .zenx-settings-sidebar-toggle {
+      display: none;
     }
 
-    .zenx-settings-content {
-      padding: 20px;
+    .zenx-settings-sidebar-list {
+      flex-direction: row;
+      gap: 2px;
+      overflow: auto hidden;
     }
 
-    .zenx-settings-profile {
-      .zenx-settings-profile-actions {
-        align-items: flex-start;
-        flex-direction: column;
+    .zenx-settings-category {
+      flex: 1 0 auto;
+    }
+
+    .zenx-settings-category-button {
+      min-height: 44px;
+      justify-content: center;
+      flex-direction: column;
+      gap: 3px;
+      padding: 4px;
+
+      > svg {
+        width: 15px;
+        height: 15px;
       }
     }
 
-    .zenx-settings-options {
-      .zenx-settings-option {
-        grid-template-columns: minmax(0, 1fr);
-        align-items: flex-start;
-        gap: 10px;
+    .zenx-settings-category-label {
+      gap: 3px;
+      font-size: 11px;
 
-        .zenx-color-picker {
-          justify-self: start;
-        }
+      .zenx-update-dot {
+        width: 5px;
+        height: 5px;
+      }
+    }
 
-        .zenx-select-box {
-          justify-self: start;
-        }
+    .zenx-settings-category-items,
+    .zenx-settings-category-button .zenx-settings-category-arrow,
+    .zenx-settings-user-name,
+    .zenx-settings-user-arrow {
+      display: none;
+    }
 
-        .zenx-slider {
-          justify-self: start;
-        }
+    .zenx-settings-user {
+      width: 40px;
+      min-height: 44px;
+      grid-template-columns: 28px;
+      justify-content: center;
+      padding: 0;
+    }
+  }
+
+  .zenx-settings-content {
+    padding-block: 16px 24px;
+  }
+
+  .zenx-settings-content-title {
+    margin-bottom: 14px;
+    font-size: 22px;
+  }
+}
+
+@media (max-width: 480px) {
+  .zenx-settings-options .zenx-settings-option {
+    gap: 10px;
+    padding-inline: 12px;
+
+    &:not(:has(> .zenx-toggle)) {
+      grid-template-columns: minmax(0, 1fr);
+
+      > :not(.zenx-settings-option-label) {
+        justify-self: start;
       }
     }
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .zenx-settings-layer {
-    .zenx-settings-menu {
-      animation: none;
-    }
+  .zenx-settings-layer .zenx-settings-menu {
+    --zenx-settings-sidebar-motion: 0s;
+  }
+
+  .zenx-settings-layer,
+  .zenx-settings-layer.closing,
+  .zenx-settings-layer .zenx-settings-menu,
+  .zenx-settings-layer.closing .zenx-settings-menu {
+    animation: none;
   }
 }

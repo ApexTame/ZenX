@@ -18,7 +18,8 @@ interface DragState {
 }
 
 interface DraggableOptions {
-  initialPosition: DraggablePosition;
+  initialPosition?: DraggablePosition;
+  keepInViewport?: boolean;
   viewportPadding: number;
   closeOnOutside: boolean;
   onClose: () => void;
@@ -35,6 +36,7 @@ const interactiveSelector = 'button, input, select, textarea, a';
 
 export function useDraggable({
   initialPosition,
+  keepInViewport = false,
   viewportPadding,
   closeOnOutside,
   onClose,
@@ -94,7 +96,7 @@ export function useDraggable({
       drag.current = null;
     };
     const escape = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') close();
+      if (event.key === 'Escape' && !event.defaultPrevented) close();
     };
     const outside = (event: PointerEvent): void => {
       const target = event.target;
@@ -137,12 +139,19 @@ export function useDraggable({
     event.preventDefault();
   };
 
+  const x = position ? `${position.x}px` : '50vw - 50%';
+  const y = position ? `${position.y}px` : '50dvh - 50%';
+  const edge = `${viewportPadding}px`;
+  const transform = keepInViewport
+    ? `translate3d(clamp(${edge}, ${x}, 100vw - 100% - ${edge}), clamp(${edge}, ${y}, 100dvh - 100% - ${edge}), 0)`
+    : `translate3d(calc(${x}), calc(${y}), 0)`;
+
   return {
     element,
     style: {
       left: 0,
       top: 0,
-      transform: `translate3d(${position.x}px, ${position.y}px, 0)`,
+      transform,
     },
     startDragging,
   };

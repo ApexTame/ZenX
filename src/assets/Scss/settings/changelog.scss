@@ -1,8 +1,7 @@
 .zenx-settings-changelog {
-  padding: 14px 16px 28px;
   color: var(--zenx-text-muted);
-  font-size: 13px;
-  line-height: 1.4;
+  font-size: 14px;
+  line-height: 1.5;
   user-select: text;
 
   h3,
@@ -14,12 +13,16 @@
   }
 
   h3 {
-    margin: 18px 0 8px;
-    font-size: 17px;
+    margin: 22px 0 10px;
+    padding-top: 16px;
+    border-top: 1px solid var(--zenx-settings-divider);
+    font-size: 15px;
     font-weight: 650;
 
     &:first-child {
       margin-top: 0;
+      padding-top: 0;
+      border-top: 0;
     }
   }
 
@@ -30,9 +33,9 @@
   }
 
   ul {
-    margin: 0 0 16px;
-    padding-left: 28px;
-    list-style: square;
+    margin: 0 0 12px;
+    padding-left: 20px;
+    list-style: disc;
   }
 
   li {
@@ -41,19 +44,19 @@
     }
 
     &::marker {
-      color: var(--zenx-text-disabled);
-      font-size: 9px;
+      color: var(--zenx-text-muted);
+      font-size: 10px;
     }
   }
 
   p {
-    margin: 0 0 12px 11px;
+    margin: 0 0 12px;
   }
 
   code {
     padding: 1px 4px;
     color: var(--zenx-text);
-    background: var(--zenx-background-elevated);
+    background: var(--zenx-input-background);
     border-radius: var(--zenx-radius);
     font-size: 12px;
   }

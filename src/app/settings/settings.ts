@@ -4,6 +4,8 @@ export type SettingsModule = ModuleDefinition & {
   id: string;
 };
 
+export type SettingsEditorModule = Extract<SettingsModule, { control: 'EDITOR' }>;
+
 export interface SettingsSubcategory {
   id: string;
   name: string;
@@ -27,16 +29,12 @@ export interface SettingsSearchResult {
   module: SettingsModule;
   subcategoryId: string;
   subcategoryName: string;
+  showDescription: boolean;
 }
 
 interface SettingsLocation {
   category: SettingsCategory;
   subcategory: SettingsSubcategory | null;
-}
-
-interface SubcategoryPosition {
-  id: string;
-  top: number;
 }
 
 export const Categorys = {
@@ -81,52 +79,49 @@ export function getModuleAnchorId(moduleId: string): string {
   return `zenx-settings-module-${moduleId}`;
 }
 
+export function getSettingsSearchTerms(query: string): string[] {
+  return query.trim().toLocaleLowerCase().split(/\s+/u).filter(Boolean);
+}
+
 export function getSettingsSearchResults(categories: SettingsCategory[], query: string): SettingsSearchResult[] {
-  const search = query.trim().toLocaleLowerCase();
-  if (!search) return [];
+  const terms = getSettingsSearchTerms(query);
+  if (!terms.length) return [];
+  const phrase = terms.join(' ');
+  const matches = (text: string): boolean => terms.every((term) => text.includes(term));
 
-  return categories.flatMap((category) =>
-    category.subcategories.flatMap((subcategory) =>
-      subcategory.modules.flatMap((module) => {
-        const matches = [category.name, subcategory.name, module.label, module.description].some((value) =>
-          value.toLocaleLowerCase().includes(search),
-        );
+  return categories
+    .flatMap((category) =>
+      category.subcategories.flatMap((subcategory) =>
+        subcategory.modules.flatMap((module) => {
+          const label = module.label.toLocaleLowerCase();
+          const location = `${label} ${category.name} ${subcategory.name}`.toLocaleLowerCase();
+          const showDescription = !matches(location);
+          if (showDescription && !matches(`${location} ${module.description.toLocaleLowerCase()}`)) return [];
 
-        return matches
-          ? [
-              {
+          let rank = 4;
+          if (label === phrase) rank = 0;
+          else if (label.startsWith(phrase)) rank = 1;
+          else if (matches(label)) rank = 2;
+          else if (!showDescription) rank = 3;
+
+          return [
+            {
+              rank,
+              result: {
                 categoryId: category.id,
                 categoryName: category.name,
                 module,
                 subcategoryId: subcategory.id,
                 subcategoryName: subcategory.name,
+                showDescription,
               },
-            ]
-          : [];
-      }),
-    ),
-  );
-}
-
-export function getVisibleSubcategoryId(
-  positions: SubcategoryPosition[],
-  activationLine: number,
-  atEnd: boolean,
-): string | null {
-  if (!positions.length) return null;
-  if (atEnd) return positions.at(-1)?.id ?? null;
-
-  let visibleId = positions[0]?.id ?? null;
-  for (const position of positions) {
-    if (position.top > activationLine) break;
-    visibleId = position.id;
-  }
-  return visibleId;
-}
-
-export function getSubcategoryActivationLine(scrollerTop: number, scrollerHeight: number, scrollTop: number): number {
-  if (scrollTop <= 1) return scrollerTop + 34;
-  return scrollerTop + Math.max(34, scrollerHeight * 0.4);
+            },
+          ];
+        }),
+      ),
+    )
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ result }) => result);
 }
 
 function getSubcategoryId(name: string): string {
@@ -135,10 +130,6 @@ function getSubcategoryId(name: string): string {
     .toLocaleLowerCase()
     .replace(/[^a-z0-9]+/gu, '-')
     .replace(/^-|-$/gu, '');
-}
-
-export function isPrimarySubcategory(categoryName: string, subcategoryName: string): boolean {
-  return getSubcategoryId(categoryName) === getSubcategoryId(subcategoryName);
 }
 
 function createSubcategories(
@@ -161,13 +152,14 @@ function createSubcategories(
     subcategory.modules = arrangeSubcategoryModules(subcategory.modules);
   }
 
+  const primaryId = getSubcategoryId(categoryName);
+  const order = SubcategoryOrder[categoryId] ?? [];
   return [...subcategories.values()].sort((first, second) => {
-    const firstIsPrimary = isPrimarySubcategory(categoryName, first.name);
-    const secondIsPrimary = isPrimarySubcategory(categoryName, second.name);
+    const firstIsPrimary = first.id === primaryId;
+    const secondIsPrimary = second.id === primaryId;
 
     if (firstIsPrimary !== secondIsPrimary) return firstIsPrimary ? -1 : 1;
 
-    const order = SubcategoryOrder[categoryId] ?? [];
     const firstIndex = order.indexOf(first.name);
     const secondIndex = order.indexOf(second.name);
     const firstOrder = firstIndex === -1 ? order.length : firstIndex;

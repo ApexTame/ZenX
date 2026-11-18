@@ -10,11 +10,11 @@ interface SettingsHeaderProps {
 export default function SettingsHeader({ onClose, onPointerDown }: SettingsHeaderProps): React.JSX.Element {
   return (
     <div className="zenx-settings-header" onPointerDown={onPointerDown}>
-      <span className="zenx-settings-header-logo">
-        <ZenXIcon />
-      </span>
-      <button className="zenx-settings-header-close" aria-label="ZenX settings" onClick={onClose}>
-        <CloseIcon />
+      <div className="zenx-settings-header-brand">
+        <ZenXIcon aria-hidden="true" />
+      </div>
+      <button type="button" className="zenx-settings-header-close" aria-label="Close ZenX settings" onClick={onClose}>
+        <CloseIcon aria-hidden="true" />
       </button>
     </div>
   );

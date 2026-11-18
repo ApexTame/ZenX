@@ -44,6 +44,7 @@ export default function ColorPicker({
     >
       <button
         ref={triggerRef}
+        type="button"
         className="zenx-color-picker-trigger"
         aria-label={label}
         aria-haspopup="dialog"
@@ -53,7 +54,9 @@ export default function ColorPicker({
         onClick={() => (isOpen ? close() : openPicker())}
       >
         <span className="zenx-color-picker-preview" style={{ backgroundColor: normalizedValue }} />
-        {!compact && (
+        {compact ? (
+          <span className="zenx-color-picker-hex">{normalizedValue}</span>
+        ) : (
           <>
             <span className="zenx-color-picker-summary">
               <span>{normalizedValue}</span>

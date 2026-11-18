@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { SettingsOption } from '~/app/settings/components/SettingsOption';
-import type { SettingsModule } from '~/app/settings/settings';
+import type { SettingsEditorModule } from '~/app/settings/settings';
 import { useModuleDisabled } from '~/app/settings/useModuleDisabled';
 import type { ModuleDefinition } from '~/modules/moduleDefinition';
 
 interface EditorControlProps {
-  module: Extract<SettingsModule, { control: 'EDITOR' }>;
+  module: SettingsEditorModule;
   definitions: Record<string, ModuleDefinition>;
   notice: boolean;
-  onOpen: (module: SettingsModule) => void;
+  onOpen: (module: SettingsEditorModule) => void;
 }
 
 export function EditorControl({ module, definitions, notice, onOpen }: EditorControlProps): React.JSX.Element {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { useSettings } from '~/composables/useSettings';
 import { Draggable } from '~/UI/Draggable';
 import Changelog from '~/app/settings/components/Changelog';
@@ -16,6 +17,26 @@ import { Categorys } from '~/app/settings/settings';
 
 interface SettingsAppProps {
   modules: Record<string, ModuleDefinition>;
+}
+
+const focusableSettingsControl =
+  'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href]';
+
+function wrapSettingsFocus(event: KeyboardEvent<HTMLDivElement>): void {
+  if (event.key !== 'Tab' || event.defaultPrevented) return;
+  const dialog = event.currentTarget;
+  if (!(event.target instanceof Node) || !dialog.contains(event.target)) return;
+  const controls = Array.from(dialog.querySelectorAll<HTMLElement>(focusableSettingsControl));
+  const isTabStop = (control: HTMLElement): boolean => control.tabIndex >= 0 && control.getClientRects().length > 0;
+  const first = controls.find(isTabStop);
+  const last = controls.findLast(isTabStop);
+  if (event.shiftKey && (event.target === first || event.target === dialog)) {
+    event.preventDefault();
+    last?.focus();
+  } else if (!event.shiftKey && event.target === last) {
+    event.preventDefault();
+    first?.focus();
+  }
 }
 
 function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
@@ -41,16 +62,20 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
   } = useSettingsNavigation(modules, open);
   const [closing, setClosing] = useState(false);
   const closeTimer = useRef(0);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const user = useCurrentUser();
   const { fixes: fixNotice, moduleIds: moduleNoticeIds, markSeen } = useUpdateNotices();
   const profileOpen = panel.kind === 'profile';
   const editorModule = panel.kind === 'editor' ? panel.module : null;
   const isHome = activeCategory.id === Categorys.Home;
-  const contentCategoryName = activeCategory.subcategories[0]?.name ?? activeCategory.name;
   const isSearching = Boolean(searchQuery.trim());
 
   const closeAnimated = (): void => {
     if (closing) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      closeSettings();
+      return;
+    }
     setClosing(true);
     closeTimer.current = window.setTimeout(() => {
       closeSettings();
@@ -60,6 +85,17 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
   };
 
   useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+
+  useEffect(() => {
+    if (!open) return;
+    const previouslyFocused = document.activeElement;
+    dialogRef.current?.focus({ preventScroll: true });
+    return (): void => {
+      if (previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected) {
+        previouslyFocused.focus({ preventScroll: true });
+      }
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open || profileOpen || editorModule || isSearching) return;
@@ -75,28 +111,53 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
     if (visibleModuleIds.length) markSeen(false, visibleModuleIds);
   }, [activeSubcategory, editorModule, fixNotice, isHome, isSearching, markSeen, moduleNoticeIds, open, profileOpen]);
 
-  if (!open) {
-    return <></>;
-  }
+  if (!open) return <></>;
 
-  const viewportInset = window.innerWidth <= 680 ? 10 : 24;
-  const menuWidth = Math.min(960, window.innerWidth - viewportInset * 2);
-  const menuHeight = Math.min(660, window.innerHeight - viewportInset * 2);
-  const initialPosition = {
-    x: Math.max(viewportInset, (window.innerWidth - menuWidth) / 2),
-    y: Math.max(viewportInset, (window.innerHeight - menuHeight) / 2),
-  };
+  let title: string | undefined;
+  let content: ReactNode;
+  if (isSearching) {
+    content = <SettingsSearchResults query={searchQuery} results={searchResults} onSelect={selectSearchResult} />;
+  } else if (editorModule) {
+    content = <SettingsEditor module={editorModule} onClose={closeEditor} />;
+  } else if (profileOpen) {
+    content = <Profile user={user} />;
+  } else if (isHome) {
+    title = 'Changelog';
+    content = <Changelog />;
+  } else {
+    title = activeCategory.name;
+    content = activeCategory.subcategories.length ? (
+      <SettingsControls
+        categoryId={activeCategory.id}
+        categoryName={activeCategory.name}
+        subcategories={activeCategory.subcategories}
+        definitions={modules}
+        moduleNoticeIds={moduleNoticeIds}
+        onVisibleSubcategoryChange={setVisibleSubcategory}
+        onEditorOpen={openEditor}
+      />
+    ) : (
+      <div className="zenx-settings-empty">No modules in this category yet.</div>
+    );
+  }
 
   return (
     <div className={`zenx-settings-layer${closing ? ' closing' : ''}`}>
       <Draggable
         className="zenx-settings-menu"
-        initialPosition={initialPosition}
+        keepInViewport
         outsideSelector=".zenx-settings-button, .zenx-settings-popover, .zenx-settings-warning"
         onClose={closeAnimated}
       >
         {(startDragging) => (
-          <>
+          <div
+            ref={dialogRef}
+            className="zenx-settings-dialog"
+            role="dialog"
+            aria-label="ZenX Settings"
+            tabIndex={-1}
+            onKeyDown={wrapSettingsFocus}
+          >
             <SettingsHeader onClose={closeAnimated} onPointerDown={startDragging} />
             <div className={`zenx-settings-body${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
               <SettingsSidebar
@@ -106,46 +167,29 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
                 activeProfile={profileOpen}
                 fixNotice={fixNotice}
                 moduleNoticeIds={moduleNoticeIds}
+                user={user}
                 query={searchQuery}
                 collapsed={sidebarCollapsed}
-                user={user}
                 onCategorySelect={selectCategory}
                 onSubcategorySelect={selectSubcategory}
                 onProfileSelect={selectProfile}
                 onQueryChange={setSearchQuery}
                 onToggle={toggleSidebar}
+                onOpenFirstResult={() => {
+                  const result = searchResults[0];
+                  if (result) selectSearchResult(result);
+                }}
+                onFocusFirstResult={() =>
+                  contentRef.current?.querySelector<HTMLButtonElement>('.zenx-settings-search-result')?.focus()
+                }
               />
 
               <div ref={contentRef} className="zenx-settings-content">
-                {isSearching ? (
-                  <SettingsSearchResults query={searchQuery} results={searchResults} onSelect={selectSearchResult} />
-                ) : editorModule ? (
-                  <SettingsEditor module={editorModule} onClose={closeEditor} />
-                ) : (
-                  <div className="zenx-settings-group">
-                    <h2>{profileOpen ? 'Profile' : isHome ? 'Changelog' : contentCategoryName}</h2>
-                    {profileOpen ? (
-                      <Profile user={user} />
-                    ) : isHome ? (
-                      <Changelog />
-                    ) : activeCategory.subcategories.length ? (
-                      <SettingsControls
-                        categoryId={activeCategory.id}
-                        categoryName={activeCategory.name}
-                        subcategories={activeCategory.subcategories}
-                        definitions={modules}
-                        moduleNoticeIds={moduleNoticeIds}
-                        onVisibleSubcategoryChange={setVisibleSubcategory}
-                        onEditorOpen={openEditor}
-                      />
-                    ) : (
-                      <div className="zenx-settings-empty">No modules in this category yet.</div>
-                    )}
-                  </div>
-                )}
+                {title && <h2 className="zenx-settings-content-title">{title}</h2>}
+                {content}
               </div>
             </div>
-          </>
+          </div>
         )}
       </Draggable>
     </div>

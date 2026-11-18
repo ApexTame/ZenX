@@ -1,8 +1,16 @@
+.zenx-settings-content:has(> .zenx-settings-profile) {
+  padding-block: 22px;
+
+  @media (max-width: 680px) {
+    padding-block: 16px;
+  }
+}
+
 .zenx-settings-profile {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  padding: 20px;
+  display: grid;
+  min-height: 100%;
+  grid-template-rows: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+  row-gap: 12px;
 
   .zenx-settings-profile-user {
     display: flex;
@@ -41,61 +49,34 @@
 
       .zenx-settings-profile-name {
         color: var(--zenx-text);
-        font-size: 14px;
+        font-size: 16px;
         font-weight: 650;
       }
 
       > span:last-child {
         color: var(--zenx-text-muted);
-        font-size: 11px;
+        font-size: 12px;
       }
-    }
-  }
-
-  .zenx-settings-profile-actions {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 18px;
-    padding: 14px;
-    background: var(--zenx-input-background);
-    border: 1px solid var(--zenx-input-border);
-    border-radius: var(--zenx-radius-large);
-
-    > div:first-child {
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-    }
-
-    > div:first-child .zenx-settings-profile-title {
-      color: var(--zenx-text);
-      font-size: 12px;
-      font-weight: 650;
-    }
-
-    > div:first-child > span:last-child {
-      color: var(--zenx-text-muted);
-      font-size: 11px;
     }
   }
 
   .zenx-settings-profile-buttons {
     display: flex;
-    flex: none;
-    gap: 7px;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
 
     button {
-      min-height: 30px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 0 10px;
+      min-width: 88px;
+      min-height: 40px;
+      display: grid;
+      place-items: center;
+      padding: 0 16px;
       color: var(--zenx-text-secondary);
       background: var(--zenx-input-background);
       border: 1px solid var(--zenx-border);
       border-radius: var(--zenx-radius);
+      text-align: center;
       cursor: pointer;
 
       &:hover,
@@ -108,139 +89,9 @@
   }
 
   .zenx-settings-profile-message {
+    align-self: start;
     color: var(--zenx-accent);
-    font-size: 11px;
-  }
-
-  .zenx-settings-moderated-channels {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 14px;
-    background: var(--zenx-input-background);
-    border: 1px solid var(--zenx-input-border);
-    border-radius: var(--zenx-radius-large);
-
-    .zenx-settings-moderated-heading {
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-
-      .zenx-settings-moderated-title {
-        color: var(--zenx-text);
-        font-size: 12px;
-        font-weight: 650;
-      }
-
-      > span:last-child {
-        color: var(--zenx-text-muted);
-        font-size: 11px;
-      }
-    }
-
-    .zenx-settings-moderated-add {
-      display: flex;
-      gap: 7px;
-
-      input {
-        min-width: 0;
-        min-height: 34px;
-        flex: 1;
-        padding: 0 10px;
-        color: var(--zenx-text);
-        background: var(--zenx-input-background);
-        border: 1px solid var(--zenx-border);
-        border-radius: var(--zenx-radius);
-        outline: 0;
-      }
-
-      input:focus {
-        border-color: var(--zenx-accent);
-      }
-    }
-
-    button {
-      min-height: 32px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 0 10px;
-      color: var(--zenx-text-secondary);
-      background: var(--zenx-input-background);
-      border: 1px solid var(--zenx-border);
-      border-radius: var(--zenx-radius);
-      cursor: pointer;
-
-      &:hover,
-      &:focus-visible {
-        color: var(--zenx-text);
-        background: var(--zenx-settings-hover);
-        border-color: var(--zenx-border);
-      }
-
-      &:disabled {
-        cursor: default;
-        opacity: 0.5;
-      }
-
-      svg {
-        width: 13px;
-        height: 13px;
-      }
-    }
-
-    .zenx-settings-moderated-list {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-
-      > div {
-        width: fit-content;
-        min-height: 32px;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 0 4px 0 10px;
-        background: var(--zenx-input-background);
-        border: 1px solid var(--zenx-border-subtle);
-        border-radius: var(--zenx-radius);
-        transition: background-color 140ms ease;
-      }
-
-      > div:hover {
-        background: var(--zenx-settings-hover);
-      }
-
-      > div > span {
-        max-width: 192px;
-        overflow: hidden;
-        font-size: 12px;
-        font-weight: 600;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-
-      > div button {
-        width: 26px;
-        min-height: 26px;
-        padding: 0;
-        color: var(--zenx-text-muted);
-        background: transparent;
-        border-color: transparent;
-      }
-
-      > div button:hover,
-      > div button:focus-visible {
-        color: var(--zenx-accent);
-        background: var(--zenx-settings-hover);
-        border-color: transparent;
-      }
-
-      > div button svg {
-        width: 10px;
-        height: 10px;
-      }
-    }
+    font-size: 13px;
+    text-align: center;
   }
 }

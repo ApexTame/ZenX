@@ -141,6 +141,18 @@ async function fetchJson(url: string, signal: AbortSignal, authorization?: strin
   }
 }
 
+export async function getPublicUserProfile(username: string, signal: AbortSignal): Promise<CurrentUser | null> {
+  const slug = encodeURIComponent(username.toLocaleLowerCase().replace(/_/gu, '-'));
+  const channelResponse = asRecord(await fetchJson(`https://kick.com/api/v2/channels/${slug}`, signal));
+  const channel = asRecord(channelResponse?.data) ?? channelResponse;
+  const owner = normalizeCurrentUser(channel?.user, channel);
+  const matchingOwner = owner?.username.toLocaleLowerCase() === username.toLocaleLowerCase() ? owner : null;
+  if (matchingOwner?.profileImageUrl) return matchingOwner;
+
+  const response = await fetchJson(`https://kick.com/api/v1/users/${encodeURIComponent(username)}`, signal);
+  return normalizeCurrentUser(response) ?? matchingOwner;
+}
+
 export async function getChannelUser(
   channelSlug: string,
   username: string,

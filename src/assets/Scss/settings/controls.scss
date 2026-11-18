@@ -1,91 +1,95 @@
 .zenx-settings-subcategories {
-  .zenx-settings-subcategory-content {
-    h3 {
-      position: sticky;
-      top: 34px;
-      z-index: 1;
-      min-height: 34px;
-      display: flex;
-      align-items: center;
-      margin: 0;
-      padding: 0 12px;
-      color: var(--zenx-text);
-      background: var(--zenx-background-elevated);
-      border-bottom: 1px solid var(--zenx-border-subtle);
-      font-size: 13px;
-      font-weight: 600;
-      line-height: 1.35;
-    }
+  display: grid;
+  gap: 24px;
+
+  h3 {
+    margin: 0 0 8px;
+    color: var(--zenx-text-secondary);
+    font-size: 14px;
+    font-weight: 650;
+    line-height: 1.35;
   }
 }
 
 .zenx-settings-options {
-  background: transparent;
+  background: var(--zenx-background);
+  border: 0;
+  border-top: 1px solid var(--zenx-settings-divider);
+  border-radius: 0;
 
   .zenx-settings-option {
-    min-height: 58px;
+    min-height: 62px;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(160px, 280px);
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 20px;
-    padding: 10px 12px;
+    gap: 18px;
+    padding: 11px 14px;
     transition: background-color 140ms ease;
 
     &:hover,
     &:focus-within {
-      background: var(--zenx-settings-hover);
+      background: var(--zenx-background-elevated);
+    }
+
+    &:focus {
+      outline: 0;
     }
 
     + .zenx-settings-option {
-      border-top: 1px solid var(--zenx-border-subtle);
+      border-top: 1px solid var(--zenx-settings-divider);
+    }
+
+    > .zenx-text-input {
+      width: 138px;
+      max-width: 100%;
     }
   }
 
   .zenx-settings-option-label {
     min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-
-    .zenx-settings-option-title {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-
-      .zenx-settings-option-name {
-        color: var(--zenx-text);
-        font-size: 13px;
-        font-weight: 700;
-        line-height: 1.35;
-      }
-    }
+    display: grid;
+    gap: 4px;
+    overflow-wrap: anywhere;
 
     > span {
+      max-width: 64ch;
       color: var(--zenx-text-muted);
-      font-size: 12px;
+      font-size: 13px;
       line-height: 1.4;
+    }
+  }
+
+  .zenx-settings-option-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    .zenx-settings-option-name {
+      color: var(--zenx-text);
+      font-size: 14px;
+      font-weight: 650;
+      line-height: 1.35;
     }
   }
 }
 
 .zenx-settings-option-reset {
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
   display: grid;
   flex: none;
   place-items: center;
-  margin-left: -2px;
   padding: 0;
-  color: var(--zenx-accent);
+  color: var(--zenx-text-muted);
   background: transparent;
   border: 0;
   border-radius: var(--zenx-radius);
   cursor: pointer;
-  transition: background-color 120ms ease;
 
-  &:hover,
+  &:hover:not(:disabled),
   &:focus-visible {
-    background: var(--zenx-settings-hover);
+    color: var(--zenx-text);
+    background: var(--zenx-input-background);
   }
 
   &:disabled {

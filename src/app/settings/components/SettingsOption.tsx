@@ -12,7 +12,7 @@ interface SettingsOptionProps {
 
 export function SettingsOption({ module, notice, reset, children }: SettingsOptionProps): React.JSX.Element {
   return (
-    <div id={getModuleAnchorId(module.id)} className="zenx-settings-option">
+    <div id={getModuleAnchorId(module.id)} className="zenx-settings-option" tabIndex={-1}>
       <div className="zenx-settings-option-label">
         <div className="zenx-settings-option-title">
           <span className="zenx-settings-option-name">{module.label}</span>

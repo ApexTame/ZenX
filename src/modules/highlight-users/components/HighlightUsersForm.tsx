@@ -1,98 +1,76 @@
-import { EditorActions } from '~/UI/EditorActions';
-import AddIcon from '~/assets/Icons/ControlIcons/AddIcon';
-import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import { useState } from 'react';
+import DeleteIcon from '~/assets/Icons/ActionIcons/DeleteIcon';
 import ColorPicker from '~/app/settings/components/inputs/color-picker/ColorPicker';
-import { DefaultHighlightColor, normalizeHighlightUsername } from '~/modules/highlight-users/highlightUsers';
-import type { HighlightUsersSettings } from '~/types/highlight';
+import { EditorActions } from '~/UI/EditorActions';
+import { EditorHeading } from '~/UI/EditorHeading';
+import { normalizeHighlightUsername } from '~/modules/highlight-users/highlightUsers';
+import type { HighlightUser } from '~/types/highlight';
 
 interface HighlightUsersFormProps {
-  settings: HighlightUsersSettings;
-  onDone: () => void;
-  onUpdate: (settings: HighlightUsersSettings) => void;
+  user: HighlightUser;
+  users: HighlightUser[];
+  onSave: (user: HighlightUser) => void;
+  onDelete?: () => void;
+  onCancel: () => void;
 }
 
-export function HighlightUsersForm({ settings, onDone, onUpdate }: HighlightUsersFormProps): React.JSX.Element {
-  const [username, setUsername] = useState('');
+function focusUsername(input: HTMLInputElement | null): void {
+  input?.focus({ preventScroll: true });
+}
+
+export function HighlightUsersForm({
+  user,
+  users,
+  onSave,
+  onDelete,
+  onCancel,
+}: HighlightUsersFormProps): React.JSX.Element {
+  const [username, setUsername] = useState(user.username);
+  const [color, setColor] = useState(user.color);
   const normalizedUsername = normalizeHighlightUsername(username);
-  const canAddUsername =
-    normalizedUsername.length > 0 && !settings.users.some((user) => user.username === normalizedUsername);
+  const duplicate = normalizedUsername !== user.username && users.some((item) => item.username === normalizedUsername);
+  const canSave = Boolean(normalizedUsername) && !duplicate;
 
-  const addUsername = (): void => {
-    if (!canAddUsername) return;
-    onUpdate({
-      ...settings,
-      users: [...settings.users, { username: normalizedUsername, color: DefaultHighlightColor }],
-    });
-    setUsername('');
-  };
-
-  const updateUserColor = (usernameValue: string, color: string): void => {
-    onUpdate({
-      ...settings,
-      users: settings.users.map((user) => (user.username === usernameValue ? { ...user, color } : user)),
-    });
+  const save = (): void => {
+    if (canSave) onSave({ username: normalizedUsername, color });
   };
 
   return (
-    <div className="zenx-highlight-form zenx-editor-panel">
-      <div className="zenx-highlight-user-field">
-        <div className="zenx-highlight-user-add">
-          <label>
-            <span>Username</span>
-            <span className="zenx-highlight-description">Add a Kick username to highlight in chat.</span>
-            <input
-              value={username}
-              placeholder="username"
-              onChange={(event) => setUsername(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key !== 'Enter') return;
-                event.preventDefault();
-                addUsername();
-              }}
-            />
-          </label>
-          <button disabled={!canAddUsername} onClick={addUsername}>
-            <AddIcon aria-hidden="true" /> Add user
-          </button>
-        </div>
-
-        <div className="zenx-highlight-users">
-          {settings.users.length ? (
-            settings.users.map((user) => (
-              <div className="zenx-highlight-user" key={user.username}>
-                <span>{user.username}</span>
-                <div className="zenx-highlight-user-actions">
-                  <ColorPicker
-                    value={user.color}
-                    compact
-                    label={`${user.username} highlight color`}
-                    onChange={(color) => updateUserColor(user.username, color)}
-                  />
-                  <button
-                    className="zenx-highlight-user-delete"
-                    aria-label={`Remove ${user.username}`}
-                    onClick={() =>
-                      onUpdate({
-                        ...settings,
-                        users: settings.users.filter((item) => item.username !== user.username),
-                      })
-                    }
-                  >
-                    <CloseIcon />
-                  </button>
-                </div>
-              </div>
-            ))
-          ) : (
-            <span className="zenx-highlight-empty">No highlighted users yet.</span>
-          )}
-        </div>
+    <div className="zenx-editor-form zenx-editor-panel">
+      <EditorHeading title={onDelete ? 'Edit user' : 'Add user'} />
+      <label>
+        <span>Username</span>
+        <input
+          ref={focusUsername}
+          value={username}
+          placeholder="Kick username"
+          autoComplete="off"
+          spellCheck={false}
+          aria-invalid={duplicate || undefined}
+          onChange={(event) => setUsername(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            save();
+          }}
+        />
+      </label>
+      {duplicate && <span role="status">That user is already highlighted.</span>}
+      <div className="zenx-highlight-user-color-field">
+        <span>Highlight color</span>
+        <ColorPicker label="Highlight color" value={color} onChange={setColor} />
       </div>
-
-      <EditorActions className="zenx-highlight-actions">
-        <button className="primary" onClick={onDone}>
-          Done
+      <EditorActions className="zenx-editor-form-actions">
+        {onDelete && (
+          <button className="zenx-settings-editor-button zenx-editor-delete" onClick={onDelete}>
+            <DeleteIcon aria-hidden="true" /> Delete
+          </button>
+        )}
+        <button className="zenx-settings-editor-button" onClick={onCancel}>
+          Cancel
+        </button>
+        <button className="zenx-settings-editor-button primary" disabled={!canSave} onClick={save}>
+          Save user
         </button>
       </EditorActions>
     </div>

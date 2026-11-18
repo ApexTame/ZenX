@@ -1,0 +1,52 @@
+.zenx-settings-moderated-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+
+  button.zenx-settings-editor-button {
+    min-height: 36px;
+  }
+}
+
+.zenx-settings-moderated-field {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  color: var(--zenx-text-muted);
+  font-size: 12px;
+}
+
+.zenx-settings-moderated-list-title {
+  margin: 4px 0 0;
+  color: var(--zenx-text-secondary);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.zenx-editor-list-row.zenx-settings-moderated-channel {
+  padding: 6px 8px 6px 12px;
+  cursor: default;
+
+  a {
+    min-width: 0;
+    border-radius: var(--zenx-radius);
+    overflow-wrap: anywhere;
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+    }
+  }
+}
+
+@media (max-width: 480px) {
+  .zenx-settings-moderated-add {
+    grid-template-columns: minmax(0, 1fr);
+
+    button {
+      justify-self: start;
+    }
+  }
+}

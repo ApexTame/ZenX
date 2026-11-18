@@ -1,6 +1,7 @@
+import { useEffect, useRef } from 'react';
 import { SettingsCategoryItem } from '~/app/settings/components/SettingsCategoryItem';
-import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import ChevronRightIcon from '~/assets/Icons/ControlIcons/ChevronRightIcon';
+import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import SearchIcon from '~/assets/Icons/ControlIcons/SearchIcon';
 import SidebarToggleIcon from '~/assets/Icons/ControlIcons/SidebarToggleIcon';
 import { Categorys } from '~/app/settings/settings';
@@ -15,14 +16,16 @@ interface SettingsSidebarProps {
   activeProfile: boolean;
   fixNotice: boolean;
   moduleNoticeIds: Set<string>;
+  user: CurrentUser | null;
   query: string;
   collapsed: boolean;
-  user: CurrentUser | null;
   onCategorySelect: (categoryId: number) => void;
   onSubcategorySelect: (categoryId: number, subcategoryId: string) => void;
   onProfileSelect: () => void;
   onQueryChange: (query: string) => void;
   onToggle: () => void;
+  onOpenFirstResult: () => void;
+  onFocusFirstResult: () => void;
 }
 
 export default function SettingsSidebar({
@@ -32,47 +35,93 @@ export default function SettingsSidebar({
   activeProfile,
   fixNotice,
   moduleNoticeIds,
+  user,
   query,
   collapsed,
-  user,
   onCategorySelect,
   onSubcategorySelect,
   onProfileSelect,
   onQueryChange,
   onToggle,
+  onOpenFirstResult,
+  onFocusFirstResult,
 }: SettingsSidebarProps): React.JSX.Element {
+  const search = useRef<HTMLInputElement>(null);
+  const focusAfterExpand = useRef(false);
+
+  useEffect(() => {
+    if (collapsed || !focusAfterExpand.current) return;
+    focusAfterExpand.current = false;
+    search.current?.focus();
+  }, [collapsed]);
+
+  const clearSearch = (): void => {
+    onQueryChange('');
+    search.current?.focus();
+  };
+
   return (
-    <div className={`zenx-settings-sidebar${collapsed ? ' collapsed' : ''}`}>
-      <div className="zenx-settings-sidebar-top">
-        <label className="zenx-settings-sidebar-search">
-          <SearchIcon />
+    <div className="zenx-settings-sidebar" role="navigation" aria-label="ZenX settings">
+      <div className="zenx-settings-sidebar-tools">
+        <div className="zenx-settings-sidebar-search">
+          <label htmlFor="zenx-settings-search">
+            <SearchIcon aria-hidden="true" />
+          </label>
           <input
+            id="zenx-settings-search"
+            ref={search}
+            type="search"
             value={query}
-            placeholder="Search"
+            placeholder="Search settings"
             aria-label="Search settings"
             onChange={(event) => onQueryChange(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === 'Escape') onQueryChange('');
+              if (event.nativeEvent.isComposing || !query.trim()) return;
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                clearSearch();
+              } else if (event.key === 'Enter') {
+                event.preventDefault();
+                onOpenFirstResult();
+              } else if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                onFocusFirstResult();
+              }
             }}
           />
           {query && (
-            <button aria-label="Clear settings search" onClick={() => onQueryChange('')}>
-              <CloseIcon />
+            <button type="button" aria-label="Clear settings search" onClick={clearSearch}>
+              <CloseIcon aria-hidden="true" />
             </button>
           )}
-        </label>
+        </div>
         <button
+          type="button"
+          className="zenx-settings-search-reveal"
+          aria-label="Search settings"
+          title="Search settings"
+          onClick={() => {
+            focusAfterExpand.current = true;
+            onToggle();
+          }}
+        >
+          <SearchIcon aria-hidden="true" />
+        </button>
+        <button
+          type="button"
           className="zenx-settings-sidebar-toggle"
           aria-label={collapsed ? 'Expand settings sidebar' : 'Collapse settings sidebar'}
+          aria-controls="zenx-settings-navigation"
           aria-expanded={!collapsed}
           aria-keyshortcuts="Control+B"
-          title={`${collapsed ? 'Expand' : 'Collapse'} sidebar (Ctrl+B)`}
+          title={collapsed ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'}
           onClick={onToggle}
         >
-          <SidebarToggleIcon />
+          <SidebarToggleIcon aria-hidden="true" />
         </button>
       </div>
-      <div className="zenx-settings-sidebar-list">
+      <div id="zenx-settings-navigation" className="zenx-settings-sidebar-list">
         {categories.map((category) => (
           <SettingsCategoryItem
             key={category.id}
@@ -86,7 +135,6 @@ export default function SettingsSidebar({
                 subcategory.modules.some((module) => moduleNoticeIds.has(module.id)),
               )
             }
-            collapsed={collapsed}
             onSelect={onCategorySelect}
             onSubcategorySelect={onSubcategorySelect}
           />
@@ -95,7 +143,8 @@ export default function SettingsSidebar({
       <button
         className={`zenx-settings-user${activeProfile ? ' active' : ''}`}
         aria-current={activeProfile ? 'page' : undefined}
-        title={collapsed ? (user?.username ?? 'Profile') : undefined}
+        aria-label="Profile"
+        title="Profile"
         onClick={onProfileSelect}
       >
         <Avatar
@@ -106,7 +155,7 @@ export default function SettingsSidebar({
           loading={!user}
         />
         <span className="zenx-settings-user-name">{user?.username ?? 'Profile'}</span>
-        <ChevronRightIcon className="zenx-settings-user-arrow" />
+        <ChevronRightIcon className="zenx-settings-user-arrow" aria-hidden="true" />
       </button>
     </div>
   );

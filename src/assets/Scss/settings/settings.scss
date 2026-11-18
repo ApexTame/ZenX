@@ -13,6 +13,7 @@
 @use '../modules/keyword-moderation';
 @use '../modules/highlight-users';
 @use '../modules/highlight-messages';
+@use '../modules/moderated-channels';
 @use '../modules/kicks-appearance';
 @use '../modules/blocked-content';
 @use '../modules/vod-resume';

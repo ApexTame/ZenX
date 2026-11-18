@@ -1,3 +1,29 @@
+.zenx-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--zenx-text);
+
+  button.zenx-settings-editor-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+
+    svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    &.primary {
+      color: var(--zenx-text-contrast);
+      background: var(--zenx-accent);
+      border-color: var(--zenx-accent);
+    }
+  }
+}
+
 .zenx-editor-panel-heading {
   min-height: 56px;
   display: flex;
@@ -35,4 +61,102 @@
 .zenx-editor-actions {
   padding-top: 12px;
   border-top: 1px solid var(--zenx-border-subtle);
+}
+
+.zenx-editor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.zenx-editor-list-row {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  color: var(--zenx-text-muted);
+  background: var(--zenx-input-background);
+  border: 1px solid var(--zenx-border-subtle);
+  border-radius: var(--zenx-radius);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--zenx-settings-hover);
+    border-color: var(--zenx-input-border);
+  }
+
+  > span:first-child {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .zenx-editor-list-title {
+    color: var(--zenx-text);
+    font-size: 13px;
+    font-weight: 600;
+  }
+}
+
+.zenx-editor-list-empty {
+  color: var(--zenx-text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.zenx-editor-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  .zenx-editor-panel-heading {
+    min-height: 36px;
+  }
+
+  label {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    > span {
+      color: var(--zenx-text-muted);
+      font-size: 12px;
+    }
+
+    > input {
+      min-width: 0;
+      min-height: 36px;
+      padding: 7px 10px;
+      color: var(--zenx-text);
+      background: var(--zenx-input-background);
+      border: 1px solid var(--zenx-input-border);
+      border-radius: var(--zenx-radius);
+      font: inherit;
+      outline: 0;
+
+      &:focus {
+        border-color: var(--zenx-border);
+      }
+    }
+  }
+}
+
+.zenx-editor-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  .zenx-editor-delete {
+    margin-inline-end: auto;
+  }
 }

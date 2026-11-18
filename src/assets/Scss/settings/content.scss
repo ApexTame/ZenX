@@ -1,114 +1,104 @@
 .zenx-settings-content {
   min-width: 0;
   min-height: 0;
-  flex: 1;
   overflow: hidden auto;
-  will-change: scroll-position;
   overscroll-behavior: contain;
-  padding: 0 0 32px;
-  scrollbar-color: var(--zenx-border) transparent;
+  padding: 22px var(--zenx-settings-gutter) 28px;
+  scrollbar-color: var(--zenx-settings-divider) transparent;
   scrollbar-width: thin;
+}
 
-  .zenx-settings-group {
+.zenx-settings-content-title {
+  margin: 0 0 18px;
+  color: var(--zenx-text);
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  line-height: 1.2;
+}
+
+.zenx-settings-option-label,
+.zenx-settings-profile {
+  user-select: text;
+}
+
+.zenx-settings-empty,
+.zenx-settings-search-summary,
+.zenx-settings-search-help {
+  color: var(--zenx-text-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.zenx-settings-search-results {
+  .zenx-settings-search-summary {
+    margin: 0 0 12px;
+    font-weight: 500;
+  }
+
+  .zenx-settings-search-help {
+    margin: 0;
+  }
+
+  .zenx-settings-search-card {
     overflow: hidden;
+    background: var(--zenx-settings-card);
+    border: 1px solid var(--zenx-settings-divider);
+    border-radius: var(--zenx-radius-large);
+  }
+
+  .zenx-settings-search-result {
+    width: 100%;
+    min-height: 52px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 2px;
+    padding: 8px 12px;
+    color: var(--zenx-text);
     background: transparent;
     border: 0;
-    border-radius: 0;
+    overflow-wrap: anywhere;
+    text-align: left;
+    cursor: pointer;
 
-    h2 {
-      position: sticky;
-      top: 0;
-      z-index: 2;
-      min-height: 34px;
-      display: flex;
-      align-items: center;
-      margin: 0;
-      padding: 0 12px;
-      color: var(--zenx-text);
-      background: var(--zenx-background-elevated);
-      border-bottom: 1px solid var(--zenx-border-subtle);
-      font-size: 13px;
-      font-weight: 600;
-      line-height: 1.35;
+    &:hover,
+    &:focus-visible {
+      background: var(--zenx-settings-hover);
     }
 
-    .zenx-settings-empty {
-      min-height: 180px;
-      display: grid;
-      place-items: center;
-      padding: 24px;
-      color: var(--zenx-text-muted);
-      font-size: 13px;
-      text-align: center;
+    &:focus-visible {
+      outline: 0;
+
+      .zenx-settings-search-result-label {
+        text-decoration: none;
+      }
+    }
+
+    + .zenx-settings-search-result {
+      border-top: 1px solid var(--zenx-border-subtle);
+    }
+
+    mark {
+      color: inherit;
+      background: transparent;
+      font-weight: 700;
     }
   }
 
-  .zenx-settings-search-results {
-    padding: 14px 20px 32px;
+  .zenx-settings-search-result-label {
+    font-size: 14px;
+    font-weight: 650;
+  }
 
-    .zenx-settings-search-summary {
-      display: block;
-      color: var(--zenx-text-muted);
-      font-size: 12px;
-      line-height: 1.4;
-    }
+  .zenx-settings-search-path,
+  .zenx-settings-search-result-description {
+    color: var(--zenx-text-muted);
+    font-size: 12px;
+  }
 
-    .zenx-settings-search-card {
-      margin-top: 12px;
-      overflow: hidden;
-      background: var(--zenx-background-elevated);
-      border: 1px solid var(--zenx-border-subtle);
-      border-radius: var(--zenx-radius-large);
-
-      .zenx-settings-search-result {
-        width: 100%;
-        min-height: 58px;
-        display: flex;
-        align-items: flex-start;
-        flex-direction: column;
-        gap: 3px;
-        padding: 10px 12px;
-        color: var(--zenx-text);
-        background: transparent;
-        border: 0;
-        text-align: left;
-        cursor: pointer;
-      }
-
-      .zenx-settings-search-result:hover,
-      .zenx-settings-search-result:focus-visible {
-        background: var(--zenx-settings-hover);
-      }
-
-      .zenx-settings-search-result:focus-visible {
-        outline: 1px solid var(--zenx-accent);
-        outline-offset: -1px;
-      }
-
-      .zenx-settings-search-result + .zenx-settings-search-result {
-        border-top: 1px solid var(--zenx-border-subtle);
-      }
-
-      .zenx-settings-search-result > span:not(.zenx-settings-search-path) {
-        font-size: 13px;
-        font-weight: 700;
-        line-height: 1.35;
-      }
-
-      .zenx-settings-search-result > .zenx-settings-search-path {
-        color: var(--zenx-text-muted);
-        font-size: 12px;
-        line-height: 1.4;
-      }
-
-      .zenx-settings-search-empty {
-        min-height: 112px;
-        display: grid;
-        place-items: center;
-        padding: 20px;
-        color: var(--zenx-text-muted);
-        font-size: 13px;
-      }
-    }
+  .zenx-settings-search-result-description {
+    max-width: 70ch;
+    margin-top: 3px;
   }
 }

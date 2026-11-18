@@ -1,3 +1,7 @@
+# Unreleased
+
+- Improved: ZenX UI.
+
 # November 17, 2026
 
 - Fixed: Latency placement and button hover styling after the latest Kick update.

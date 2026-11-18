@@ -1,71 +1,4 @@
 .zenx-keyword-editor {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  color: var(--zenx-text);
-
-  button.zenx-settings-editor-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    white-space: nowrap;
-
-    svg {
-      width: 14px;
-      height: 14px;
-    }
-
-    &.primary {
-      color: var(--zenx-text-contrast);
-      background: var(--zenx-accent);
-      border-color: var(--zenx-accent);
-    }
-  }
-
-  .zenx-keyword-rules {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-
-  .zenx-keyword-rule {
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 12px;
-    color: var(--zenx-text-muted);
-    background: var(--zenx-input-background);
-    border: 1px solid var(--zenx-border-subtle);
-    border-radius: var(--zenx-radius);
-    font: inherit;
-    font-size: 11px;
-    text-align: left;
-    cursor: pointer;
-
-    &:hover,
-    &:focus-visible {
-      background: var(--zenx-settings-hover);
-      border-color: var(--zenx-input-border);
-    }
-
-    > span:first-child {
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      overflow-wrap: anywhere;
-    }
-
-    .zenx-keyword-rule-title {
-      color: var(--zenx-text);
-      font-size: 13px;
-      font-weight: 600;
-    }
-  }
-
   .zenx-keyword-state {
     flex: none;
     font-size: 11px;
@@ -76,14 +9,6 @@
   }
 
   .zenx-keyword-form {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-
-    .zenx-editor-panel-heading {
-      min-height: 36px;
-    }
-
     .zenx-keyword-rule-toggle {
       display: inline-flex;
       align-items: center;
@@ -92,36 +17,8 @@
       font-size: 12px;
     }
 
-    label {
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-
-      > span {
-        color: var(--zenx-text-muted);
-        font-size: 12px;
-      }
-
-      > input {
-        min-width: 0;
-        min-height: 36px;
-        padding: 7px 10px;
-        color: var(--zenx-text);
-        background: var(--zenx-input-background);
-        border: 1px solid var(--zenx-input-border);
-        border-radius: var(--zenx-radius);
-        font: inherit;
-        outline: 0;
-
-        &:focus {
-          border-color: var(--zenx-accent);
-        }
-      }
-
-      .zenx-select-box {
-        width: 100%;
-      }
+    label .zenx-select-box {
+      width: 100%;
     }
 
     .zenx-keyword-phrase {
@@ -149,23 +46,11 @@
       grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       gap: 12px;
     }
-
-    .zenx-keyword-actions {
-      display: flex;
-      justify-content: flex-end;
-      flex-wrap: wrap;
-      gap: 8px;
-
-      .zenx-keyword-delete {
-        margin-right: auto;
-      }
-    }
   }
 
   .zenx-keyword-description,
   .zenx-keyword-pattern-tools > span,
-  .zenx-keyword-test,
-  .zenx-keyword-empty {
+  .zenx-keyword-test {
     color: var(--zenx-text-muted);
     font-size: 12px;
     line-height: 1.4;
