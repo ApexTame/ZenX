@@ -4,7 +4,7 @@ import FolderIcon from '~/assets/Icons/ModuleIcons/FolderIcon';
 import { replaceNativeSidebarChildren } from '~/modules/sidebars/nativeSidebar';
 import type { NativeSidebarElement, NativeSidebarRows } from '~/modules/sidebars/nativeSidebar';
 import { updateSidebarFavorites } from '~/modules/sidebars/sidebar-favorites/sidebarFavorites';
-import type { SidebarFavoritesSettings } from '~/modules/sidebars/sidebar-favorites/sidebarFavorites';
+import type { SidebarFavorite, SidebarFavoritesSettings } from '~/modules/sidebars/sidebar-favorites/sidebarFavorites';
 import type { FollowedChannel } from '~/types/channel';
 import { NativeFavoriteChannels } from '~/modules/sidebars/sidebar-favorites/components/NativeFavoriteChannels';
 
@@ -20,38 +20,45 @@ interface NativeSidebarFavoritesProps {
   view: SidebarFavoritesView;
 }
 
+function toggleGroupCollapsed(groupId: string): void {
+  updateSidebarFavorites((settings) => ({
+    ...settings,
+    groups: settings.groups.map((item) => (item.id === groupId ? { ...item, collapsed: !item.collapsed } : item)),
+  }));
+}
+
 export function NativeSidebarFavorites({ heading, templates, view }: NativeSidebarFavoritesProps) {
-  const { channels } = view;
-  const pinned = new Set(view.settings.channels.map(({ slug }) => slug));
+  const { channels, error, settings } = view;
+  const byGroup = new Map<string, SidebarFavorite[]>();
+  for (const favorite of settings.channels) {
+    const list = byGroup.get(favorite.groupId);
+    if (list) list.push(favorite);
+    else byGroup.set(favorite.groupId, [favorite]);
+  }
+  const ungrouped = byGroup.get('') ?? [];
+
   return [
-    pinned.size > 0
+    settings.channels.length > 0
       ? replaceNativeSidebarChildren(
           { ...heading, key: 'favorites', props: { ...heading.props, Icon: PinIcon } },
-          `Pinned (${pinned.size})`,
+          `Pinned (${settings.channels.length})`,
         )
       : null,
     <NativeFavoriteChannels
       key="favorite-channels"
-      favorites={view.settings.channels.filter((channel) => !channel.groupId)}
+      favorites={ungrouped}
       channels={channels}
       templates={templates}
-      error={view.error}
+      error={error}
     />,
-    ...view.settings.groups.map((group) => (
+    ...settings.groups.map((group) => (
       <div key={group.id} className={`zenx-sidebar-favorite-group${group.collapsed ? ' collapsed' : ''}`}>
         {replaceNativeSidebarChildren(
           { ...heading, props: { ...heading.props, Icon: FolderIcon } },
           <button
             className="zenx-sidebar-favorite-group-heading"
             aria-expanded={!group.collapsed}
-            onClick={() =>
-              updateSidebarFavorites((settings) => ({
-                ...settings,
-                groups: settings.groups.map((item) =>
-                  item.id === group.id ? { ...item, collapsed: !item.collapsed } : item,
-                ),
-              }))
-            }
+            onClick={() => toggleGroupCollapsed(group.id)}
           >
             <FolderIcon className="zenx-sidebar-favorite-folder" aria-hidden="true" />
             <span>{group.name}</span>
@@ -60,10 +67,10 @@ export function NativeSidebarFavorites({ heading, templates, view }: NativeSideb
         )}
         <div className="zenx-sidebar-favorite-group-channels">
           <NativeFavoriteChannels
-            favorites={view.settings.channels.filter((channel) => channel.groupId === group.id)}
+            favorites={byGroup.get(group.id) ?? []}
             channels={channels}
             templates={templates}
-            error={view.error}
+            error={error}
           />
         </div>
       </div>

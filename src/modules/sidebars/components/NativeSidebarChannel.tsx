@@ -17,36 +17,43 @@ interface NativeSidebarChannelProps {
   template: NativeSidebarElement;
 }
 
+const transientTemplateProps = [
+  'ref',
+  'onClick',
+  'gaEventParams',
+  'tooltipContent',
+  'tooltipLabel',
+  'aria-describedby',
+  'data-state',
+  'onBlur',
+  'onFocus',
+  'onMouseLeave',
+  'onPointerDown',
+  'onPointerLeave',
+  'onPointerMove',
+] as const;
+
 export function NativeSidebarChannel(props: NativeSidebarChannelProps): ReactNode {
-  const { template, slug, username, profilePicture, categoryName, title, viewerCount, showViewCount } = props;
+  const { template, slug, username, profilePicture, categoryName, viewerCount, showViewCount } = props;
   const [avatar, information] = nativeSidebarChildren(template.props.children);
   if (!avatar || !information) return null;
   const [name, category] = nativeSidebarChildren(information.props.children);
   const viewers = nativeSidebarChildren(information.props.rightPart)[0];
   if (!name) return null;
+
   const live = typeof viewerCount === 'number';
-  const tooltip = nativeSidebarChildren(template.props.tooltipContent)[0];
+  const isActive = location.pathname === `/${slug}` || location.pathname.startsWith(`/${slug}/`);
   const linkProps = { ...template.props };
-  delete linkProps.ref;
-  delete linkProps.onClick;
-  delete linkProps.gaEventParams;
-  if (!live) delete linkProps.tooltipContent;
+  for (const key of transientTemplateProps) delete linkProps[key];
+
   return {
     ...template,
     key: slug,
     props: {
       ...linkProps,
       href: `/${slug}`,
-      isActive: location.pathname === `/${slug}` || location.pathname.startsWith(`/${slug}/`),
+      isActive,
       'data-testid': `zenx-sidebar-${props.sectionName}-${slug}`,
-      ...(live && template.props.tooltipContent && tooltip
-        ? {
-            tooltipContent: {
-              ...tooltip,
-              props: { ...tooltip.props, username, category: categoryName, title, viewerCount, showViewCount },
-            },
-          }
-        : {}),
       children: [
         { ...avatar, props: { ...avatar.props, src: profilePicture, alt: username, isLive: live } },
         {

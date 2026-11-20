@@ -107,6 +107,10 @@ function readCursor(value: unknown): number | string | null {
   return null;
 }
 
+function readPositiveInteger(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : undefined;
+}
+
 export function readFollowedChannel(value: unknown): FollowedChannel | null {
   const channel = asRecord(value);
   if (!channel) return null;
@@ -117,6 +121,7 @@ export function readFollowedChannel(value: unknown): FollowedChannel | null {
 
   const viewerCount = channel.viewer_count;
   return {
+    channelId: readPositiveInteger(channel.channel_id),
     categoryName: readText(channel.category_name),
     channelSlug,
     isLive: channel.is_live === true,

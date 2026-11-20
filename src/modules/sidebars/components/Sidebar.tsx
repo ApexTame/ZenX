@@ -19,12 +19,14 @@ export function Sidebar(): React.JSX.Element | null {
   const sort = useModuleSetting('sidebar-viewer-sort') === true;
   const autoExpand = useModuleSetting('auto-expand-following') === true;
   const pinned = useModuleSetting('sidebar-favorites') === true;
+  const pinnedSlugs = useMemo(
+    () => (pinned ? new Set(favorites.channels.map(({ slug }) => slug)) : null),
+    [pinned, favorites.channels],
+  );
   const onlineUnavailable =
     tabs &&
     native.complete &&
-    !native.channels.some(
-      (channel) => channel.isLive && (!pinned || !favorites.channels.some(({ slug }) => slug === channel.channelSlug)),
-    );
+    !native.channels.some((channel) => channel.isLive && !pinnedSlugs?.has(channel.channelSlug));
   const { channels: favoriteChannels, error: favoriteError } = useSidebarFavoriteChannels(
     pinned ? favorites.channels : noFavorites,
     native.channels,

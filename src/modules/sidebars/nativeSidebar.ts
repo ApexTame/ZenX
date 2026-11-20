@@ -6,6 +6,12 @@ import type { FollowedChannel } from '~/types/channel';
 
 export type NativeSidebarElement = ReactElement<Record<string, unknown>>;
 
+export interface NativeSidebarRows {
+  online: NativeSidebarElement | null;
+  offline: NativeSidebarElement | null;
+  link: NativeSidebarElement | null;
+}
+
 export interface NativeFollowing {
   fiber: ReactFiber;
   owner: ReactFiber;
@@ -16,15 +22,7 @@ export interface NativeFollowing {
 }
 
 export interface NativeSidebar extends NativeFollowing {
-  onlineLink: NativeSidebarElement | null;
-  offlineLink: NativeSidebarElement | null;
-}
-
-export interface NativeSidebarRows {
-  online: NativeSidebarElement | null;
-  offline: NativeSidebarElement | null;
-  onlineLink: NativeSidebarElement | null;
-  offlineLink: NativeSidebarElement | null;
+  rows: NativeSidebarRows;
 }
 
 interface RowLimitQueue {
@@ -41,14 +39,43 @@ function rowLimitState(owner: ReactFiber): { count: number; queue: RowLimitQueue
   return null;
 }
 
-export function hasNativeSidebarRow(rows: NativeSidebarRows, live: boolean): boolean {
-  return live ? Boolean(rows.online || rows.onlineLink) : Boolean(rows.offline || rows.offlineLink || rows.onlineLink);
+export function isNativeOnlineRow(fiber: ReactFiber<Record<string, unknown>>): boolean {
+  return (
+    typeof fiber.type === 'function' &&
+    typeof fiber.memoizedProps?.slug === 'string' &&
+    typeof fiber.memoizedProps.viewerCount === 'number' &&
+    typeof fiber.memoizedProps.sectionName === 'string'
+  );
+}
+
+export function hasNativeSidebarRow(rows: NativeSidebarRows): boolean {
+  return Boolean(rows.online || rows.offline || rows.link);
+}
+
+export function mergeNativeSidebarRows(
+  current: NativeSidebarRows,
+  incoming: Partial<NativeSidebarRows> | null | undefined,
+): NativeSidebarRows {
+  if (!incoming) return current;
+  return {
+    online: incoming.online ?? current.online,
+    offline: incoming.offline ?? current.offline,
+    link: incoming.link ?? current.link,
+  };
+}
+
+export function hasAllNativeSidebarRows(rows: NativeSidebarRows | null | undefined): boolean {
+  return Boolean(rows?.online && rows.offline && rows.link);
 }
 
 export function readSidebarChannel(props: Record<string, unknown>): FollowedChannel | null {
   if (typeof props.slug !== 'string' || typeof props.username !== 'string') return null;
   if (!props.sectionName && props.gaEvent !== 'click_sidebar_offline_channel') return null;
   return {
+    channelId:
+      typeof props.channelId === 'number' && Number.isSafeInteger(props.channelId) && props.channelId > 0
+        ? props.channelId
+        : undefined,
     channelSlug: props.slug.toLowerCase(),
     username: props.username,
     profilePicture: typeof props.profilePicture === 'string' ? props.profilePicture : '',
@@ -64,6 +91,10 @@ export function readSidebarChannel(props: Record<string, unknown>): FollowedChan
 export function nativeSidebarChildren(value: unknown): NativeSidebarElement[] {
   if (Array.isArray(value)) return value.flatMap(nativeSidebarChildren);
   return isValidElement<Record<string, unknown>>(value) ? [value] : [];
+}
+
+export function replaceNativeSidebarChildren(element: NativeSidebarElement, children: ReactNode): NativeSidebarElement {
+  return { ...element, props: { ...element.props, children } };
 }
 
 export function findNativeFollowing(section: ReactFiber): NativeFollowing | null {
@@ -102,7 +133,7 @@ export function findNativeFollowing(section: ReactFiber): NativeFollowing | null
   };
 }
 
-function linkElement(fiber: ReactFiber | null | undefined): NativeSidebarElement | null {
+function cloneFiberElement(fiber: ReactFiber | null | undefined): NativeSidebarElement | null {
   return fiber?.memoizedProps
     ? (createElement(fiber.elementType as ElementType, fiber.memoizedProps) as NativeSidebarElement)
     : null;
@@ -111,12 +142,7 @@ function linkElement(fiber: ReactFiber | null | undefined): NativeSidebarElement
 export function findNativeSidebar(section: ReactFiber): NativeSidebar | null {
   const following = findNativeFollowing(section);
   if (!following) return null;
-  const online = (fiber: ReactFiber<Record<string, unknown>>): boolean =>
-    typeof fiber.type === 'function' &&
-    typeof fiber.memoizedProps?.slug === 'string' &&
-    typeof fiber.memoizedProps.viewerCount === 'number' &&
-    typeof fiber.memoizedProps.sectionName === 'string';
-  const onlineRow = findReactComponent(online, following.owner) ?? findReactComponent(online);
+  const onlineRow = findReactComponent(isNativeOnlineRow, following.owner) ?? findReactComponent(isNativeOnlineRow);
   const offlineRow = findReactComponent<Record<string, unknown>>(
     (fiber) =>
       typeof fiber.type === 'function' &&
@@ -124,20 +150,17 @@ export function findNativeSidebar(section: ReactFiber): NativeSidebar | null {
       fiber.memoizedProps.gaEvent === 'click_sidebar_offline_channel',
     following.owner,
   );
-  const onlineLink = onlineRow?.child;
-  const offlineLink =
+  const linkFiber =
     offlineRow?.child ??
-    (onlineLink &&
+    (onlineRow?.child &&
       findReactComponent<Record<string, unknown>>(
         (fiber) => typeof fiber.memoizedProps?.href === 'string' && typeof fiber.memoizedProps.isActive === 'boolean',
-        onlineLink.child,
+        onlineRow.child.child,
       ));
-  const live =
-    onlineLink?.memoizedProps && 'tooltipContent' in onlineLink.memoizedProps ? linkElement(onlineLink) : null;
-  const offline = linkElement(offlineLink);
-  return live || offline ? { ...following, onlineLink: live, offlineLink: offline } : null;
-}
-
-export function replaceNativeSidebarChildren(element: NativeSidebarElement, children: ReactNode): NativeSidebarElement {
-  return { ...element, props: { ...element.props, children } };
+  const rows: NativeSidebarRows = {
+    online: cloneFiberElement(onlineRow),
+    offline: cloneFiberElement(offlineRow),
+    link: cloneFiberElement(linkFiber),
+  };
+  return hasNativeSidebarRow(rows) ? { ...following, rows } : null;
 }

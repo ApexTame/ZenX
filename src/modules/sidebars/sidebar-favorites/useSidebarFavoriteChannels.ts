@@ -24,6 +24,7 @@ export function useSidebarFavoriteChannels(favorites: SidebarFavorite[], followe
           const stream = asRecord(channel.livestream);
           const category = Array.isArray(stream?.categories) ? asRecord(stream.categories[0]) : null;
           return {
+            channelId: channel.id,
             channelSlug: favorite.slug,
             username: favorite.username,
             profilePicture: favorite.profilePicture,

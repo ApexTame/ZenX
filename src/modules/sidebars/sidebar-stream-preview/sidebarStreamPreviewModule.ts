@@ -1,8 +1,10 @@
 import { Categorys } from '~/app/settings/settings';
 import { DefineModule } from '~/modules/moduleDefinition';
+import { disableNativeSidebarPreviews } from '~/modules/sidebars/sidebar-stream-preview/disableNativeSidebarPreviews';
 import { mountSidebarStreamPreview } from '~/modules/sidebars/sidebar-stream-preview/mountSidebarStreamPreview';
 import {
   DefaultSidebarPreviewDelay,
+  DisableNativeSidebarPreviewsSettingId,
   SidebarPreviewAudioSettingId,
   SidebarPreviewDelaySettingId,
 } from '~/modules/sidebars/sidebar-stream-preview/sidebarStreamPreview';
@@ -18,6 +20,13 @@ export const Modules = {
     description: 'Preview live channels by hovering over the sidebar.',
     defaultValue: false,
     effect: (enabled): (() => void) | undefined => (enabled ? mountSidebarStreamPreview() : undefined),
+  }),
+  [DisableNativeSidebarPreviewsSettingId]: DefineModule('TOGGLE', {
+    category,
+    label: 'Disable Native Sidebar Previews',
+    description: "Disable native Kick's Sidebar Stream Previews.",
+    defaultValue: true,
+    effect: (enabled): (() => void) | undefined => (enabled ? disableNativeSidebarPreviews() : undefined),
   }),
   [SidebarPreviewAudioSettingId]: DefineModule('TOGGLE', {
     category,

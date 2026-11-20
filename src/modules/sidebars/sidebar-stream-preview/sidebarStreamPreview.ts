@@ -3,6 +3,7 @@ const previewHeight = 214;
 const previewGap = 8;
 const viewportPadding = 8;
 
+export const DisableNativeSidebarPreviewsSettingId = 'disable-native-sidebar-previews';
 export const SidebarPreviewAudioSettingId = 'sidebar-stream-preview-audio';
 export const SidebarPreviewDelaySettingId = 'sidebar-stream-preview-delay';
 export const DefaultSidebarPreviewDelay = 0.25;

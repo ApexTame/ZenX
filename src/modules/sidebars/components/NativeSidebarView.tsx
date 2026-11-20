@@ -2,6 +2,7 @@ import { Component, isValidElement } from 'react';
 import type { ReactNode } from 'react';
 import {
   hasNativeSidebarRow,
+  mergeNativeSidebarRows,
   nativeSidebarChildren,
   replaceNativeSidebarChildren,
 } from '~/modules/sidebars/nativeSidebar';
@@ -14,6 +15,7 @@ import type { SidebarTab } from '~/modules/sidebars/sidebar-following-tools/comp
 import { NativeSidebarSortButton } from '~/modules/sidebars/sidebar-following-tools/components/NativeSidebarSortButton';
 import { sortFollowingChannels } from '~/modules/sidebars/sidebar-following-tools/sortFollowingChannels';
 import type { NativeFollowingSnapshot } from '~/modules/sidebars/sidebar-following-tools/nativeFollowingQuery';
+import type { FollowedChannel } from '~/types/channel';
 
 export interface SidebarView extends NativeFollowingSnapshot {
   template: NativeSidebar | null;
@@ -40,6 +42,42 @@ interface NativeSidebarViewProps {
   onSetLimit: (limit: number) => void;
 }
 
+interface FollowingModel {
+  tabsVisible: boolean;
+  online: FollowedChannel[];
+  offline: FollowedChannel[];
+  sorted: FollowedChannel[];
+}
+
+function buildFollowingModel(view: SidebarView): FollowingModel {
+  const pinned = new Set(view.favorites?.settings.channels.map(({ slug }) => slug));
+  const channels = view.channels.filter((channel) => !pinned.has(channel.channelSlug));
+  const online = channels.filter((channel) => channel.isLive);
+  const offline = channels.filter((channel) => !channel.isLive);
+  const tabsVisible = view.tabs && view.expanded;
+  const selected = tabsVisible ? (view.tab === 'online' ? online : offline) : channels;
+  const sorted = view.sort && view.expanded ? sortFollowingChannels(selected, view.ascending) : selected;
+  return { tabsVisible, online, offline, sorted };
+}
+
+function isSidebarViewReady(view: SidebarView, templates: NativeSidebarRows, visible: FollowedChannel[]): boolean {
+  const hasRowTemplate = hasNativeSidebarRow(templates);
+  const followedSlugs = view.favorites ? new Set(view.channels.map((channel) => channel.channelSlug)) : null;
+  const favoritesReady =
+    !view.favorites ||
+    view.favorites.settings.channels.every(({ slug }) => {
+      const channel = view.favorites?.channels.get(slug);
+      return (
+        (Boolean(channel) || Boolean(view.favorites?.error)) &&
+        (view.error || !followedSlugs?.has(slug) || view.detailed.has(slug)) &&
+        (view.error || hasRowTemplate)
+      );
+    });
+  if (!favoritesReady) return false;
+  if (view.error) return true;
+  return view.complete && visible.every((channel) => view.detailed.has(channel.channelSlug) && hasRowTemplate);
+}
+
 // Kick owns this tree. Keep its updates on its React instance; ZenX hooks supply the view.
 export class NativeSidebarView extends Component<
   NativeSidebarViewProps,
@@ -50,7 +88,7 @@ export class NativeSidebarView extends Component<
   }
 > {
   state = { view: this.props.initialView, limit: this.props.initialLimit, manualLimit: false };
-  private templates: NativeSidebarRows = { online: null, offline: null, onlineLink: null, offlineLink: null };
+  private templates: NativeSidebarRows = { online: null, offline: null, link: null };
 
   componentDidMount(): void {
     this.props.restoreRowLimit();
@@ -74,15 +112,15 @@ export class NativeSidebarView extends Component<
     this.setState({ view: null });
   }
 
+  private resolveLimit(view: SidebarView, count: number): number {
+    return view.autoExpand && !this.state.manualLimit ? Math.max(5, count) : this.state.limit;
+  }
+
   private synchronizeLimit(): void {
     const view = this.state.view;
     if (!view?.complete || !view.autoExpand || this.state.manualLimit) return;
-    const count = view.channels.filter(
-      (channel) =>
-        !view.favorites?.settings.channels.some(({ slug }) => slug === channel.channelSlug) &&
-        (!view.tabs || !view.expanded || channel.isLive === (view.tab === 'online')),
-    ).length;
-    this.props.onSetLimit(Math.max(5, count));
+    const { sorted } = buildFollowingModel(view);
+    this.props.onSetLimit(Math.max(5, sorted.length));
   }
 
   private pagination(children: ReactNode, count: number, limit: number, custom: boolean): ReactNode {
@@ -115,71 +153,47 @@ export class NativeSidebarView extends Component<
       : children;
   }
 
-  private following(children: ReactNode, view: SidebarView, limit: number, custom: boolean): ReactNode {
-    if (Array.isArray(children)) return children.map((child) => this.following(child, view, limit, custom));
+  private following(
+    children: ReactNode,
+    view: SidebarView,
+    model: FollowingModel,
+    limit: number,
+    custom: boolean,
+  ): ReactNode {
+    if (Array.isArray(children)) return children.map((child) => this.following(child, view, model, limit, custom));
     if (!isValidElement<Record<string, unknown>>(children)) return children;
     if (children.type !== this.props.containerType)
       return 'children' in children.props
         ? replaceNativeSidebarChildren(
             children,
-            this.following(children.props.children as ReactNode, view, limit, custom),
+            this.following(children.props.children as ReactNode, view, model, limit, custom),
           )
         : children;
 
     const items = nativeSidebarChildren(children.props.children);
     const heading = items.find((item) => 'Icon' in item.props && typeof item.props.children === 'string');
     if (!heading) return children;
-    const onlineRow = items.find((item) => typeof item.props.viewerCount === 'number');
-    const offlineRow = items.find((item) => item.props.gaEvent === 'click_sidebar_offline_channel');
-    if (onlineRow) this.templates.online = onlineRow;
-    if (offlineRow) this.templates.offline = offlineRow;
-    if (view.template) {
-      this.templates.onlineLink = view.template.onlineLink;
-      this.templates.offlineLink = view.template.offlineLink;
-    }
+    const onlineRow = items.find((item) => typeof item.props.viewerCount === 'number') ?? null;
+    const offlineRow = items.find((item) => item.props.gaEvent === 'click_sidebar_offline_channel') ?? null;
+    this.templates = mergeNativeSidebarRows(this.templates, view.template?.rows);
+    this.templates = mergeNativeSidebarRows(this.templates, { online: onlineRow, offline: offlineRow });
+
     if (!custom)
       return replaceNativeSidebarChildren(children, [
         <span key="ready" hidden data-zenx-sidebar-view-ready="" />,
         ...(view.searching ? [heading] : items),
       ]);
 
-    const pinned = new Set(view.favorites?.settings.channels.map(({ slug }) => slug));
-    const channels = view.channels.filter((channel) => !pinned.has(channel.channelSlug));
-    const online = channels.filter((channel) => channel.isLive);
-    const offline = channels.filter((channel) => !channel.isLive);
-    const tabs = view.tabs && view.expanded;
-    const selected = tabs ? (view.tab === 'online' ? online : offline) : channels;
-    const sorted = view.sort && view.expanded ? sortFollowingChannels(selected, view.ascending) : selected;
-    const favoritesReady =
-      !view.favorites ||
-      view.favorites.settings.channels.every(({ slug }) => {
-        const channel = view.favorites?.channels.get(slug);
-        return (
-          (channel || view.favorites?.error) &&
-          (view.error || !view.channels.some((followed) => followed.channelSlug === slug) || view.detailed.has(slug)) &&
-          (view.error || hasNativeSidebarRow(this.templates, channel?.isLive === true))
-        );
-      });
-    const ready =
-      favoritesReady &&
-      (view.error ||
-        (view.complete &&
-          sorted
-            .slice(0, limit)
-            .every(
-              (channel) =>
-                view.detailed.has(channel.channelSlug) && hasNativeSidebarRow(this.templates, channel.isLive),
-            )));
-    const visible = sorted
-      .slice(0, limit)
-      .map((channel) => (
-        <NativeSidebarChannelRow
-          key={channel.channelSlug}
-          sectionName="following"
-          channel={channel}
-          templates={this.templates}
-        />
-      ));
+    const visibleChannels = model.sorted.slice(0, limit);
+    const ready = isSidebarViewReady(view, this.templates, visibleChannels);
+    const visible = visibleChannels.map((channel) => (
+      <NativeSidebarChannelRow
+        key={channel.channelSlug}
+        sectionName="following"
+        channel={channel}
+        templates={this.templates}
+      />
+    ));
     return replaceNativeSidebarChildren(children, [
       ready ? <span key="ready" hidden data-zenx-sidebar-view-ready="" /> : null,
       view.favorites ? (
@@ -193,15 +207,15 @@ export class NativeSidebarView extends Component<
           className="zenx-sidebar-following-controls"
           aria-busy={!ready}
         >
-          {tabs ? (
+          {model.tabsVisible ? (
             <NativeSidebarTabs
               selected={view.tab}
-              online={view.complete ? online.length : null}
-              offline={view.complete ? offline.length : null}
+              online={view.complete ? model.online.length : null}
+              offline={view.complete ? model.offline.length : null}
               onSelect={this.props.onSelectTab}
             />
           ) : null}
-          {view.sort && (!tabs || view.tab === 'online') ? (
+          {view.sort && (!model.tabsVisible || view.tab === 'online') ? (
             <NativeSidebarSortButton ascending={view.ascending} onToggle={this.props.onToggleSort} />
           ) : null}
         </div>
@@ -215,7 +229,7 @@ export class NativeSidebarView extends Component<
         </span>
       ) : ready && !visible.length && !view.searching ? (
         <span key="status" data-zenx-following-control="" className="zenx-sidebar-tab-status">
-          No {tabs && view.tab === 'offline' ? 'offline' : 'online'} channels.
+          No {model.tabsVisible && view.tab === 'offline' ? 'offline' : 'online'} channels.
         </span>
       ) : null,
     ]);
@@ -225,12 +239,13 @@ export class NativeSidebarView extends Component<
     const { view } = this.state;
     if (!view) return this.props.children;
     const custom = view.tabs || view.sort || Boolean(view.favorites) || view.autoExpand;
-    const count = view.channels.filter(
-      (channel) =>
-        !view.favorites?.settings.channels.some(({ slug }) => slug === channel.channelSlug) &&
-        (!view.tabs || !view.expanded || channel.isLive === (view.tab === 'online')),
-    ).length;
-    const limit = view.autoExpand && !this.state.manualLimit ? Math.max(5, count) : this.state.limit;
-    return this.pagination(this.following(this.props.children, view, limit, custom), count, limit, custom);
+    const model = buildFollowingModel(view);
+    const limit = this.resolveLimit(view, model.sorted.length);
+    return this.pagination(
+      this.following(this.props.children, view, model, limit, custom),
+      model.sorted.length,
+      limit,
+      custom,
+    );
   }
 }

@@ -26,15 +26,16 @@ export function FavoriteChannelInput(): React.JSX.Element {
     try {
       const channel = await getChannel(slug, controller.signal);
       if (controller.signal.aborted) return;
+      const channelSlug = normalizeChannelSlug(channel.slug) || slug;
       const user = asRecord(asRecord(channel)?.user);
       updateSidebarFavorites((settings) => ({
         ...settings,
-        channels: settings.channels.some((favorite) => favorite.slug === channel.slug)
+        channels: settings.channels.some((favorite) => favorite.slug === channelSlug)
           ? settings.channels
           : [
               ...settings.channels,
               {
-                slug: channel.slug,
+                slug: channelSlug,
                 username: typeof user?.username === 'string' ? user.username : channel.slug,
                 profilePicture: typeof user?.profile_pic === 'string' ? user.profile_pic : '',
                 groupId: '',

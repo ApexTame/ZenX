@@ -1,5 +1,6 @@
 # Unreleased
 
+- Added: Disable Native Sidebar Previews setting under Sidebar.
 - Improved: ZenX UI.
 
 # November 17, 2026

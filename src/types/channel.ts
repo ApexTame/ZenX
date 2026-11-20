@@ -22,6 +22,7 @@ export interface KickChannel {
 }
 
 export interface FollowedChannel {
+  channelId?: number;
   categoryName: string;
   channelSlug: string;
   isLive: boolean;
