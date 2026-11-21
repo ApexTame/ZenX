@@ -60,7 +60,8 @@ export function VodChatHeatmap({ store, video, progress, videoId, channelSlug, o
   }, [progress, state.videoId]);
 
   if (state.videoId !== videoId) return null;
-  const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+  const duration =
+    state.duration > 0 ? state.duration : Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
   const count = state.bins.length;
   const index = Math.max(0, Math.min(selection.videoId === videoId ? selection.index : 0, count - 1));
   const bin = state.bins[index];

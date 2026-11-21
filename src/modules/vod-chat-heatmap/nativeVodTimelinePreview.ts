@@ -44,10 +44,12 @@ export function startNativeVodTimelinePreview(
         const text = label.firstChild;
         const timestamp = text instanceof Text ? text.data.match(/^\d+:\d{2}(?::\d{2})?/)?.[0] : undefined;
         const seconds = timestamp ? parsePlaybackTime(timestamp) : null;
-        let distance = width > 0 ? (video.duration / width) * 6 + 0.5 : 0;
+        const snapshot = store.getSnapshot();
+        const duration = snapshot.duration > 0 ? snapshot.duration : video.duration;
+        let distance = width > 0 ? (duration / width) * 6 + 0.5 : 0;
         let marker: TimelineMarker | undefined;
         if (seconds !== null && Number.isFinite(distance)) {
-          for (const entry of store.getSnapshot().markers) {
+          for (const entry of snapshot.markers) {
             if (entry.kind === 'emote') continue;
             const offset = Math.abs(entry.time - seconds);
             if (offset > distance) continue;

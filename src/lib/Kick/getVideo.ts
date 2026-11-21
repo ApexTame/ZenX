@@ -89,10 +89,12 @@ export async function getVodReplaySource(
 
   if (!video || !startedAt) throw new Error(`Kick did not return playback details for VOD ${videoId}.`);
 
+  const duration = Number(video.duration);
   return {
     channelSlug,
     startedAt: parseKickTimestamp(startedAt),
     offsetSeconds: 0,
+    ...(video.is_live === false && Number.isFinite(duration) && duration > 0 ? { durationSeconds: duration } : {}),
   };
 }
 

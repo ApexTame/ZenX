@@ -11,6 +11,7 @@ export interface ReplaySource {
   channelSlug: string;
   startedAt: number;
   offsetSeconds: number;
+  durationSeconds?: number;
 }
 
 export interface ReplayHistoryPage {

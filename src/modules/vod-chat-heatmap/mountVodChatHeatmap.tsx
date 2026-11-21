@@ -51,9 +51,11 @@ export function startVodChatHeatmap(pageDocument: Document = document): () => vo
       const { store } = entry;
       const load = (): void => store.load(route.channelSlug, route.videoId, host.duration);
       host.addEventListener('durationchange', load);
+      host.addEventListener('loadedmetadata', load);
       load();
       return (): void => {
         host.removeEventListener('durationchange', load);
+        host.removeEventListener('loadedmetadata', load);
         release();
       };
     },

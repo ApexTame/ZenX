@@ -54,6 +54,40 @@ export async function getReplayChatHistory(
   }
 }
 
+class ReplayHistoryError extends Error {
+  readonly status: number;
+  readonly retryAfterMs: number | null;
+
+  constructor(status: number, retryAfterMs: number | null) {
+    super(`Could not load VOD chat (${status}).`);
+    this.status = status;
+    this.retryAfterMs = retryAfterMs;
+  }
+}
+
+function parseRetryAfterMs(header: string | null): number | null {
+  if (!header) return null;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.min(10_000, Math.round(seconds * 1_000));
+  const at = Date.parse(header);
+  return Number.isFinite(at) ? Math.min(10_000, Math.max(0, at - Date.now())) : null;
+}
+
+function sleepAbortable(ms: number, signal: AbortSignal): Promise<void> {
+  signal.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const abort = (): void => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', abort);
+      resolve();
+    }, ms);
+    signal.addEventListener('abort', abort, { once: true });
+  });
+}
+
 async function getReplayHistoryResponse(
   channelId: number,
   query: URLSearchParams,
@@ -69,7 +103,9 @@ async function getReplayHistoryResponse(
     signal,
     priority,
   });
-  if (!response.ok) throw new Error(`Could not load VOD chat (${response.status}).`);
+  if (!response.ok) {
+    throw new ReplayHistoryError(response.status, parseRetryAfterMs(response.headers.get('Retry-After')));
+  }
 
   return (await response.json()) as KickChatHistoryResponse;
 }
@@ -80,15 +116,25 @@ export async function getReplayChatSample(
   timestamp: number,
   signal: AbortSignal,
 ): Promise<unknown[]> {
-  await waitForReplayIdle(signal);
-  const history = await getReplayHistoryResponse(
-    channelId,
-    new URLSearchParams({ cursor: String(timestamp * 1_000) }),
-    signal,
-    'low',
-  );
-  const messages = Array.isArray(history.data?.messages) ? history.data.messages : [];
-  return messages.slice(0, 100);
+  const query = new URLSearchParams({ cursor: String(timestamp * 1_000) });
+  for (let attempt = 0; ; attempt += 1) {
+    await waitForReplayIdle(signal);
+    try {
+      const history = await getReplayHistoryResponse(channelId, query, signal, 'low');
+      const messages = Array.isArray(history.data?.messages) ? history.data.messages : [];
+      return messages.slice(0, 100);
+    } catch (error) {
+      if (signal.aborted || attempt >= 2) throw error;
+      const retryable =
+        error instanceof ReplayHistoryError
+          ? error.status === 429 || error.status === 408 || error.status >= 500
+          : error instanceof TypeError;
+      if (!retryable) throw error;
+      const baseDelay =
+        error instanceof ReplayHistoryError && error.retryAfterMs !== null ? error.retryAfterMs : 600 * (attempt + 1);
+      await sleepAbortable(Math.max(400, baseDelay), signal);
+    }
+  }
 }
 
 /** Background indexing yields to the chat attached to playback. */
