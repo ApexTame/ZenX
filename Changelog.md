@@ -1,5 +1,6 @@
 # Unreleased
 
+- Fixed: Adaptive Speed recurring buffering and repeated playback speed changes.
 - Added: Disable Native Sidebar Previews setting under Sidebar.
 - Improved: ZenX UI.
 

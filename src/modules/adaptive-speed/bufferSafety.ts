@@ -2,130 +2,215 @@ import { adaptiveSpeedTarget } from '~/modules/adaptive-speed/adaptiveSpeedPolic
 import type { AdaptiveSpeedSample } from '~/modules/adaptive-speed/adaptiveSpeedPolicy';
 
 const minimumBuffer = 0.35;
-const protectedBuffer = 0.6;
-const protectedTarget = 1.05;
-const recurringGapWindow = 75_000;
+const troughFloor = 0.4;
+const tightTrough = 0.45;
+const gapMargin = 0.1;
+const baseSwing = 0.2;
+const significantGap = 0.7;
+const recentWindowMs = 120_000;
+const recurringWindowMs = 360_000;
+const postRebufferHoldMs = 270_000;
+const maxRecurringHoldMs = 600_000;
+const minIncidentSpacingMs = 5_000;
+const decayPerSecond = 0.025;
+const rebuildDwellSeconds = 1.2;
+const rebuildRate = 0.96;
 
 export function createBufferSafety(): {
   observe: (sample: AdaptiveSpeedSample) => void;
+  interrupt: () => void;
   recover: () => boolean;
   target: () => number;
-  limit: (rate: number | null, buffer: number) => number | null;
+  limit: (rate: number | null, buffer: number, currentRate?: number) => number | null;
 } {
   let previous: AdaptiveSpeedSample | null = null;
   let firstPosition = 0;
-  let end = 0;
-  let arrivedAt = 0;
-  let reserve = minimumBuffer;
-  let protecting = false;
-  let healthyFor = 0;
-  let pressureFor = 0;
+  let shortfall = 0;
+  let cyclePeak = 0;
+  let effectiveSwing = baseSwing;
+  let lowHeadroomFor = 0;
+  let lowBufferFor = 0;
+  let tightUntil = 0;
   let awaitingRefill = false;
   let rebuilding = false;
-  let deficit = 0;
-  let lastLongGap: { at: number; reserve: number } | null = null;
-  let recurringGap: { until: number; reserve: number } | null = null;
-  const risks: { at: number; reserve: number }[] = [];
-  const remember = (at: number, required: number): void => {
-    const bucket = Math.floor(at / 250) * 250;
-    const latest = risks.at(-1);
-    const value = Math.min(4.5, required);
-    if (latest?.at === bucket) latest.reserve = Math.max(latest.reserve, value);
-    else risks.push({ at: bucket, reserve: value });
-    if (risks.length > 64) risks.shift();
-  };
-  const recentReserve = (at: number): number => {
-    while (risks.length && at - risks[0].at > 15_000) risks.shift();
-    return Math.max(minimumBuffer, ...risks.map((risk) => risk.reserve));
+  let interrupted = false;
+  let lastIncident: { at: number; swing: number } | null = null;
+  let heldSwing: { until: number; swing: number } | null = null;
+  const recentSwings: { at: number; swing: number }[] = [];
+
+  const rememberSwing = (at: number, swing: number): void => {
+    const bucket = Math.floor(at / 2_000) * 2_000;
+    const latest = recentSwings.at(-1);
+    const value = Math.min(4, swing);
+    if (latest?.at === bucket) latest.swing = Math.max(latest.swing, value);
+    else recentSwings.push({ at: bucket, swing: value });
+    if (recentSwings.length > 72) recentSwings.shift();
   };
 
+  const recentSwing = (at: number): number => {
+    while (recentSwings.length && at - recentSwings[0].at > recentWindowMs) recentSwings.shift();
+    return Math.max(baseSwing, ...recentSwings.map((entry) => entry.swing));
+  };
+
+  const recordIncident = (at: number, swing: number, forceHold = false): void => {
+    const clamped = Math.min(4, swing);
+    rememberSwing(at, clamped);
+    if (forceHold) {
+      heldSwing = {
+        until: Math.max(heldSwing?.until ?? 0, at + postRebufferHoldMs),
+        swing: Math.max(heldSwing?.swing ?? 0, clamped),
+      };
+    }
+    if (lastIncident) {
+      const interval = at - lastIncident.at;
+      if (interval < minIncidentSpacingMs) {
+        lastIncident.swing = Math.max(lastIncident.swing, clamped);
+        if (heldSwing) heldSwing.swing = Math.max(heldSwing.swing, clamped);
+      } else if (interval <= recurringWindowMs) {
+        const holdFor = Math.min(maxRecurringHoldMs, Math.max(postRebufferHoldMs, interval * 1.5));
+        heldSwing = {
+          until: Math.max(heldSwing?.until ?? 0, at + holdFor),
+          swing: Math.max(heldSwing?.swing ?? 0, clamped, lastIncident.swing),
+        };
+        lastIncident = { at, swing: clamped };
+      } else {
+        lastIncident = { at, swing: clamped };
+      }
+    } else {
+      lastIncident = { at, swing: clamped };
+    }
+  };
+
+  const peakReserve = (): number =>
+    Math.min(4.5, troughFloor + effectiveSwing + (effectiveSwing >= 0.65 ? gapMargin : 0));
+
+  const effectiveBuffer = (buffer: number): number => buffer + Math.min(shortfall, effectiveSwing);
+
+  const isProtected = (): boolean => effectiveSwing >= 0.65 || heldSwing !== null || lowBufferFor >= 1.5;
+
   return {
-    target: (): number => (protecting ? protectedTarget : adaptiveSpeedTarget),
+    target: (): number => Math.max(adaptiveSpeedTarget, Math.round(peakReserve() * 100) / 100),
+    interrupt: (): void => {
+      interrupted = true;
+      rebuilding = false;
+      lowHeadroomFor = 0;
+      lowBufferFor = 0;
+      awaitingRefill = false;
+    },
     observe: (sample): void => {
       const before = previous;
       if (before && sample.at <= before.at) return;
       previous = sample;
       const elapsed = before ? (sample.at - before.at) / 1_000 : 0;
       const progress = before ? sample.position - before.position : 0;
-      const nextEnd = sample.bufferEnd ?? sample.position + sample.buffer;
-      if (!before || progress < -0.02 || progress > Math.max(1, elapsed * 3) || (elapsed > 1.5 && !awaitingRefill)) {
-        if (progress < -0.02 || progress > Math.max(1, elapsed * 3)) {
-          lastLongGap = null;
-          recurringGap = null;
+      const jumped = before !== null && (progress < -0.02 || progress > Math.max(1, elapsed * 3));
+      if (!before || interrupted || jumped || (elapsed > 6 && !awaitingRefill)) {
+        if (jumped) {
+          lastIncident = null;
+          heldSwing = null;
+          recentSwings.length = 0;
+          effectiveSwing = baseSwing;
+          tightUntil = 0;
         }
+        interrupted = false;
         firstPosition = sample.position;
-        end = nextEnd;
-        arrivedAt = sample.at;
+        shortfall = 0;
+        cyclePeak = 0;
         awaitingRefill = false;
-        deficit = 0;
-        pressureFor = 0;
+        lowHeadroomFor = 0;
+        lowBufferFor = 0;
+        rebuilding = false;
         return;
       }
-      const added = Math.max(0, nextEnd - (before.bufferEnd ?? before.position + before.buffer));
-      // Partial appends can be late without any single long gap. Forget loss as delivery recovers.
-      deficit = Math.max(0, deficit * Math.exp(-elapsed / 15) + elapsed - added);
-      if (deficit > 0.15) remember(sample.at, deficit * 1.25 + 0.1);
-      if (nextEnd > end + 0.02) {
-        const gap = (sample.at - arrivedAt) / 1_000;
-        if (gap > 0.5 && (sample.position > before.position + 0.001 || awaitingRefill)) {
-          const required = Math.min(4.5, gap + 0.15);
-          remember(sample.at, required);
-          // The short history covers isolated jitter. Hold extra headroom over the
-          // observed interval only when long gaps actually repeat.
-          if (protecting && gap >= protectedTarget) {
-            const interval = lastLongGap ? sample.at - lastLongGap.at : Infinity;
-            if (lastLongGap && interval <= recurringGapWindow) {
-              recurringGap = {
-                until: sample.at + Math.max(15_000, interval * 1.25),
-                reserve: Math.max(required, lastLongGap.reserve),
-              };
-            }
-            lastLongGap = { at: sample.at, reserve: required };
-          }
-        }
-        end = nextEnd;
-        arrivedAt = sample.at;
-        awaitingRefill = false;
-      }
-      // Learn a tight delivery margin before it becomes a native rebuffer. Pauses and
-      // isolated chunk boundaries must not count as sustained playback pressure.
+
+      const prevEnd = before.bufferEnd ?? before.position + before.buffer;
+      const nextEnd = sample.bufferEnd ?? sample.position + sample.buffer;
+      const added = Math.max(0, nextEnd - prevEnd);
       const advancing = progress > 0.001;
-      const pressure = advancing && sample.buffer < protectedBuffer;
-      pressureFor = pressure ? pressureFor + elapsed : 0;
-      if (pressureFor >= 1.5 || (advancing && sample.buffer <= minimumBuffer && deficit > 0.35)) {
-        protecting = true;
-        healthyFor = 0;
-      }
-      if (protecting && !awaitingRefill && advancing) {
-        if (recurringGap && sample.at >= recurringGap.until) recurringGap = null;
-        const required = Math.max(recentReserve(sample.at), recurringGap?.reserve ?? 0);
-        reserve = Math.max(protectedBuffer, required, reserve - Math.min(elapsed, 0.5) * 0.12);
-        // Judge recovery at the original target: the extra headroom we just built
-        // must not make an unchanged delivery pattern look healthy again.
-        const baseBuffer = sample.buffer - Math.max(0, sample.latency - adaptiveSpeedTarget);
-        healthyFor = baseBuffer < protectedBuffer || required > protectedBuffer ? 0 : healthyFor + elapsed;
-        if (healthyFor >= 30) {
-          protecting = false;
-          rebuilding = false;
-          reserve = minimumBuffer;
+
+      if (advancing || awaitingRefill || sample.buffer <= minimumBuffer) {
+        // Measure the full active gap with no decay while stalled, and bleed off
+        // small cross-cycle GOP length jitter once new media arrives.
+        const carried = added > 0.02 ? shortfall * Math.exp(-elapsed / 12) : shortfall;
+        const preArrival = Math.min(4.5, carried + elapsed);
+        cyclePeak = Math.max(cyclePeak, preArrival);
+        if (preArrival > 0.35) rememberSwing(sample.at, preArrival);
+        shortfall = Math.max(0, preArrival - added);
+
+        if (added > 0.02) {
+          if (cyclePeak >= significantGap && shortfall < 0.25 && sample.position - firstPosition >= 2) {
+            recordIncident(sample.at, cyclePeak);
+            cyclePeak = 0;
+          } else if (shortfall < 0.05) {
+            cyclePeak = 0;
+          }
+          awaitingRefill = false;
+        } else if (cyclePeak >= significantGap && awaitingRefill) {
+          recordIncident(sample.at, cyclePeak, true);
         }
+      }
+
+      if (heldSwing && sample.at >= heldSwing.until) heldSwing = null;
+      const requiredSwing = Math.max(recentSwing(sample.at), heldSwing?.swing ?? 0);
+      effectiveSwing = Math.max(requiredSwing, effectiveSwing - Math.min(elapsed, 0.5) * decayPerSecond);
+
+      if (!advancing || awaitingRefill) return;
+
+      const reserve = peakReserve();
+      const cycleBuffer = effectiveBuffer(sample.buffer);
+      lowBufferFor = sample.buffer < troughFloor ? lowBufferFor + elapsed : Math.max(0, lowBufferFor - elapsed);
+      if (sample.buffer < tightTrough) tightUntil = Math.max(tightUntil, sample.at + 30_000);
+
+      // Only actively slow down when the stream has recently run tight or rebuffered.
+      // A bursty stream whose troughs already stay comfortably above tightTrough needs no slowdown.
+      const needsProtection = isProtected() && sample.at < tightUntil;
+      if (needsProtection) {
+        if (sample.buffer <= minimumBuffer) {
+          lowHeadroomFor = rebuildDwellSeconds;
+        } else if (cycleBuffer < reserve - 0.1) {
+          lowHeadroomFor += elapsed;
+        } else {
+          lowHeadroomFor = Math.max(0, lowHeadroomFor - elapsed * 2);
+        }
+        if (lowHeadroomFor >= rebuildDwellSeconds) rebuilding = true;
+        if (rebuilding && cycleBuffer >= reserve + 0.12 && sample.buffer >= troughFloor + 0.1) {
+          rebuilding = false;
+          lowHeadroomFor = 0;
+        }
+      } else {
+        lowHeadroomFor = 0;
+        rebuilding = false;
       }
     },
     recover: (): boolean => {
-      if (!previous || previous.position - firstPosition < 1) return false;
-      protecting = true;
-      healthyFor = 0;
-      reserve = Math.max(reserve, protectedBuffer, recentReserve(previous.at));
-      awaitingRefill = previous.buffer <= minimumBuffer;
-      return awaitingRefill;
+      if (!previous) return false;
+      const established = previous.position - firstPosition >= 1 || heldSwing !== null;
+      if (!established) return false;
+      const observed = Math.max(1, cyclePeak, shortfall, recentSwing(previous.at));
+      recordIncident(previous.at, observed, true);
+      effectiveSwing = Math.max(effectiveSwing, observed);
+      tightUntil = Math.max(tightUntil, previous.at + 60_000);
+      awaitingRefill = true;
+      rebuilding = true;
+      lowHeadroomFor = rebuildDwellSeconds;
+      return true;
     },
-    limit: (rate, buffer): number | null => {
-      if (!protecting || rate === null) return rate;
-      if (buffer < reserve || (previous && previous.latency < protectedTarget - 0.05)) rebuilding = true;
-      if (buffer >= reserve + 0.1 && previous && previous.latency >= protectedTarget) rebuilding = false;
-      if (rebuilding) return 0.96;
-      const maximumRate = Math.round(Math.max(1, 1 + (buffer - reserve) / 1.25) * 1_000) / 1_000;
-      return Math.min(rate, maximumRate);
+    limit: (rate, buffer, currentRate = 1): number | null => {
+      if (rate === null) return null;
+      if (rebuilding) {
+        // Step through neutral before slowing so playback never jumps straight from >1x to <1x.
+        return currentRate > 1.005 ? 1 : rebuildRate;
+      }
+      // Step through neutral before accelerating after rebuilding finishes.
+      if (currentRate < 0.995) return 1;
+      const reserve = peakReserve();
+      const recentlyTight = previous !== null && previous.at < tightUntil;
+      const catchUpMargin = recentlyTight ? 0.25 : 0.05;
+      const excessPeak = effectiveBuffer(buffer) - (reserve + catchUpMargin);
+      const excessNow = buffer - (troughFloor + (recentlyTight ? 0.12 : 0.05));
+      if (excessPeak <= 0 || excessNow <= 0) return 1;
+      const maximumRate = Math.min(1 + excessPeak / 1.5, 1 + excessNow);
+      return Math.min(rate, Math.round(maximumRate * 1_000) / 1_000);
     },
   };
 }

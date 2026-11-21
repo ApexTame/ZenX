@@ -1,5 +1,5 @@
 import { log } from '~/lib/logger';
-import { createAdaptiveSpeedPolicy, adaptiveSpeedTarget } from '~/modules/adaptive-speed/adaptiveSpeedPolicy';
+import { createAdaptiveSpeedPolicy } from '~/modules/adaptive-speed/adaptiveSpeedPolicy';
 import type { AdaptiveSpeedPlayer } from '~/modules/adaptive-speed/adaptiveSpeedPlayer';
 import type { AdaptiveSpeedSample } from '~/modules/adaptive-speed/adaptiveSpeedPolicy';
 import { createBufferSafety } from '~/modules/adaptive-speed/bufferSafety';
@@ -90,10 +90,11 @@ export function createAdaptiveSpeedController(
       !reference ||
       sample.latency !== reference.latency ||
       sample.position < reference.position ||
+      at - reference.at > 10_000 ||
       sample.position - reference.position > Math.max(1, ((at - reference.at) / 1_000) * 3)
     ) {
       latencyReference = { at, position: sample.position, latency: sample.latency };
-    } else if (bufferSafety.target() > adaptiveSpeedTarget) {
+    } else {
       // IVS can hold the same latency snapshot for several seconds. Account for
       // catch-up/refill since that snapshot instead of repeatedly chasing old delay.
       sample.latency = Math.max(
@@ -223,7 +224,11 @@ export function createAdaptiveSpeedController(
     if (!current.heartbeat) current.heartbeat = pageWindow.setInterval(checkSafety, 250);
     restore();
   };
-  const interrupt = (): void => stopCorrection(1);
+  const interrupt = (): void => {
+    latencyReference = null;
+    bufferSafety.interrupt();
+    stopCorrection(1);
+  };
   const rebuffer = (): void => {
     try {
       stopRefillWatch();
@@ -272,13 +277,11 @@ export function createAdaptiveSpeedController(
         interrupt();
         return;
       }
+      const peakRate = Math.max(current.rate, ...(rates ?? []));
       if (
         video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA ||
         pageWindow.performance.now() - progress.advancedAt > 750 ||
-        !bufferIsSafe(
-          Math.min(readVideoBuffer(video), player.getBufferDuration()),
-          Math.max(current.rate, ...(rates ?? [])),
-        )
+        (peakRate > 1.005 && !bufferIsSafe(Math.min(readVideoBuffer(video), player.getBufferDuration()), peakRate))
       ) {
         stopCorrection(restingRate);
         return;
@@ -330,8 +333,10 @@ export function createAdaptiveSpeedController(
       const { position, latency, buffer } = observation;
       if (position > progress.position + 0.001 || Number.isNaN(progress.position)) progress.advancedAt = now;
       progress.position = position;
+      const activeRate = current && current.rate !== restingRate ? current.rate : 1;
+      const peakRate = Math.max(activeRate, ...rates);
       if (
-        !bufferIsSafe(buffer, Math.max(current?.rate ?? 1, ...rates)) ||
+        (peakRate > 1.005 && !bufferIsSafe(buffer, peakRate)) ||
         (progress.sampleAt && now - progress.sampleAt > 1_000)
       ) {
         stopCorrection(restingRate);
@@ -339,22 +344,27 @@ export function createAdaptiveSpeedController(
       }
       if (now < progress.resumeAt || now - progress.sampleAt < 150) return;
       progress.sampleAt = now;
-      const nextRate = bufferSafety.limit(
-        policy.sample(observation, current?.rate ?? 1, options.strength(), bufferSafety.target()),
+      const rawRate = bufferSafety.limit(
+        policy.sample(observation, activeRate, options.strength(), bufferSafety.target()),
         buffer,
+        activeRate,
       );
+      if (rawRate === null) return;
+      const quantizedRate = rawRate === 1 ? 1 : Math.round(rawRate * 100) / 100;
+      const nextRate = quantizedRate > 1 && quantizedRate < (activeRate > 1 ? 1.015 : 1.025) ? 1 : quantizedRate;
       if (nextRate === 1) {
         if (current && current.rate !== restingRate) stopCorrection(restingRate);
         if (latency <= bufferSafety.target()) options.onTarget?.();
         return;
       }
-      if (nextRate === null) return;
       if (current && !rates.every((observed) => matchesCommand(observed, current.rate))) {
         // Braking must not wait for an older acceleration command to be acknowledged.
         if (nextRate < current.rate) stopCorrection(restingRate);
         return;
       }
-      if (Math.abs(nextRate - (current?.rate ?? 1)) < 0.001) return;
+      const rateDelta = Math.abs(nextRate - activeRate);
+      if (rateDelta < 0.015 && !(nextRate < activeRate && rateDelta >= 0.009) && !(activeRate === 1 && nextRate < 1))
+        return;
       const active = current ?? {
         rate: 1,
         priorRate: 1,
