@@ -5,27 +5,30 @@
   flex: none;
   border-radius: 50%;
   background: var(--zenx-accent);
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--zenx-accent) 55%, transparent);
-  animation: zenx-update-pulse 1.8s ease-out infinite;
 }
 
 .zenx-settings-button {
   position: relative;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   display: grid;
+  flex: none;
   place-items: center;
-  padding: 8px;
-  color: var(--zenx-text);
-  background: transparent;
+  padding: 0;
+  color: var(--edge-color-neutral-fg-default, #fff);
+  background: var(--edge-color-neutral-bg-default, #3a3d43);
   border: 0;
-  border-radius: var(--zenx-radius);
+  border-radius: var(--edge-radius-md, 8px);
   cursor: pointer;
   transition: background-color 120ms ease;
 
   &:hover,
   &:focus-visible {
-    background: var(--zenx-background-highlight);
+    background: var(--edge-color-kick-asphaltBlack-700, #454950);
+  }
+
+  &:active {
+    background: var(--edge-color-kick-asphaltBlack-800, #2e3237);
   }
 
   &:focus-visible {
@@ -33,26 +36,13 @@
   }
 
   svg {
-    width: 20px;
-    height: 20px;
+    width: 16px;
+    height: 16px;
   }
 
   > .zenx-update-dot {
     position: absolute;
-    top: 4px;
-    right: 4px;
-  }
-}
-
-@keyframes zenx-update-pulse {
-  65%,
-  100% {
-    box-shadow: 0 0 0 5px transparent;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .zenx-update-dot {
-    animation: none;
+    top: 3px;
+    right: 3px;
   }
 }
