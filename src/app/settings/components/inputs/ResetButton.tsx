@@ -9,6 +9,7 @@ interface ResetButtonProps {
 export function ResetButton({ label, disabled, onClick }: ResetButtonProps): React.JSX.Element {
   return (
     <button
+      type="button"
       className="zenx-settings-option-reset"
       disabled={disabled}
       aria-label={`Reset ${label} to its default value`}

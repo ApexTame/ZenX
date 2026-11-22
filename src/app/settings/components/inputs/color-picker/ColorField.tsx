@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import type { HsvColor } from '~/common/color';
 import type { KeyboardEvent, PointerEvent } from 'react';
 
@@ -9,20 +10,29 @@ interface ColorFieldProps {
 }
 
 export function ColorField({ color, hueColor, onChange, onCommit }: ColorFieldProps): React.JSX.Element {
+  const boundsRef = useRef<DOMRect | null>(null);
+
   const updateFromPointer = (event: PointerEvent<HTMLDivElement>): void => {
-    const bounds = event.currentTarget.getBoundingClientRect();
+    const bounds = boundsRef.current ?? event.currentTarget.getBoundingClientRect();
     const saturation = ((event.clientX - bounds.left) / bounds.width) * 100;
     const value = (1 - (event.clientY - bounds.top) / bounds.height) * 100;
     onChange({ ...color, saturation, value });
   };
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>): void => {
+    boundsRef.current = event.currentTarget.getBoundingClientRect();
     event.currentTarget.setPointerCapture(event.pointerId);
     updateFromPointer(event);
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>): void => {
     if (event.currentTarget.hasPointerCapture(event.pointerId)) updateFromPointer(event);
+  };
+
+  const handleCommit = (): void => {
+    if (!boundsRef.current) return;
+    boundsRef.current = null;
+    onCommit();
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
@@ -40,7 +50,6 @@ export function ColorField({ color, hueColor, onChange, onCommit }: ColorFieldPr
 
   return (
     <div
-      className="zenx-color-picker-field"
       tabIndex={0}
       aria-label="Color saturation and brightness"
       aria-valuemin={0}
@@ -50,14 +59,12 @@ export function ColorField({ color, hueColor, onChange, onCommit }: ColorFieldPr
       style={{ backgroundColor: hueColor }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
-      onPointerUp={onCommit}
-      onPointerCancel={onCommit}
+      onPointerUp={handleCommit}
+      onPointerCancel={handleCommit}
+      onLostPointerCapture={handleCommit}
       onKeyDown={handleKeyDown}
     >
-      <span
-        className="zenx-color-picker-field-cursor"
-        style={{ left: `${color.saturation}%`, top: `${100 - color.value}%` }}
-      />
+      <span style={{ left: `${color.saturation}%`, top: `${100 - color.value}%` }} />
     </div>
   );
 }

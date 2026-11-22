@@ -13,10 +13,10 @@
   animation: zenx-settings-warning-in 120ms ease-out;
 
   &::backdrop {
-    background: rgba(0, 0, 0, 0.72);
+    background: rgb(0 0 0 / 72%);
   }
 
-  .zenx-settings-warning-heading {
+  > div:first-child {
     display: flex;
     align-items: center;
     gap: 7px;
@@ -36,7 +36,7 @@
     }
   }
 
-  .zenx-settings-warning-content {
+  > div:nth-child(2) {
     display: grid;
     gap: 12px;
     margin-top: 10px;
@@ -47,13 +47,13 @@
       font-size: 12px;
       line-height: 1.5;
 
-      &.note {
+      + p {
         color: var(--zenx-text-muted);
       }
     }
   }
 
-  .zenx-settings-warning-actions {
+  > div:last-child {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;

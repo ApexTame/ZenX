@@ -37,6 +37,24 @@ interface SettingsLocation {
   subcategory: SettingsSubcategory | null;
 }
 
+interface IndexedSearchEntry {
+  categoryId: number;
+  categoryName: string;
+  subcategoryId: string;
+  subcategoryName: string;
+  module: SettingsModule;
+  label: string;
+  location: string;
+  fullText: string;
+}
+
+export interface SettingsIndex {
+  categories: SettingsCategory[];
+  categoryById: Map<number, SettingsCategory>;
+  subcategoriesByCategory: Map<number, Map<string, SettingsSubcategory>>;
+  searchEntries: IndexedSearchEntry[];
+}
+
 export const Categorys = {
   Home: 1,
   Appearance: 2,
@@ -83,47 +101,6 @@ export function getSettingsSearchTerms(query: string): string[] {
   return query.trim().toLocaleLowerCase().split(/\s+/u).filter(Boolean);
 }
 
-export function getSettingsSearchResults(categories: SettingsCategory[], query: string): SettingsSearchResult[] {
-  const terms = getSettingsSearchTerms(query);
-  if (!terms.length) return [];
-  const phrase = terms.join(' ');
-  const matches = (text: string): boolean => terms.every((term) => text.includes(term));
-
-  return categories
-    .flatMap((category) =>
-      category.subcategories.flatMap((subcategory) =>
-        subcategory.modules.flatMap((module) => {
-          const label = module.label.toLocaleLowerCase();
-          const location = `${label} ${category.name} ${subcategory.name}`.toLocaleLowerCase();
-          const showDescription = !matches(location);
-          if (showDescription && !matches(`${location} ${module.description.toLocaleLowerCase()}`)) return [];
-
-          let rank = 4;
-          if (label === phrase) rank = 0;
-          else if (label.startsWith(phrase)) rank = 1;
-          else if (matches(label)) rank = 2;
-          else if (!showDescription) rank = 3;
-
-          return [
-            {
-              rank,
-              result: {
-                categoryId: category.id,
-                categoryName: category.name,
-                module,
-                subcategoryId: subcategory.id,
-                subcategoryName: subcategory.name,
-                showDescription,
-              },
-            },
-          ];
-        }),
-      ),
-    )
-    .sort((a, b) => a.rank - b.rank)
-    .map(({ result }) => result);
-}
-
 function getSubcategoryId(name: string): string {
   return name
     .trim()
@@ -138,9 +115,9 @@ function createSubcategories(
   modules: Record<string, ModuleDefinition>,
 ): SettingsSubcategory[] {
   const subcategories = new Map<string, SettingsSubcategory>();
-  const categoryModules = Object.entries(modules).filter(([, module]) => module.category[0] === categoryId);
 
-  for (const [moduleId, module] of categoryModules) {
+  for (const [moduleId, module] of Object.entries(modules)) {
+    if (module.category[0] !== categoryId) continue;
     const name = module.category[1];
     const id = getSubcategoryId(name);
     const subcategory = subcategories.get(id) ?? { id, name, modules: [] };
@@ -170,29 +147,93 @@ function createSubcategories(
   });
 }
 
-export function createSettingsCategories(modules: Record<string, ModuleDefinition>): SettingsCategory[] {
-  return Object.entries(Categorys).map(([name, id]) => ({
+export function createSettingsIndex(modules: Record<string, ModuleDefinition>): SettingsIndex {
+  const categories = Object.entries(Categorys).map(([name, id]) => ({
     id,
     name,
     subcategories: createSubcategories(id, name, modules),
   }));
+  const categoryById = new Map<number, SettingsCategory>();
+  const subcategoriesByCategory = new Map<number, Map<string, SettingsSubcategory>>();
+  const searchEntries: IndexedSearchEntry[] = [];
+
+  for (const category of categories) {
+    categoryById.set(category.id, category);
+    const subcategoryMap = new Map<string, SettingsSubcategory>();
+    subcategoriesByCategory.set(category.id, subcategoryMap);
+
+    for (const subcategory of category.subcategories) {
+      subcategoryMap.set(subcategory.id, subcategory);
+      for (const module of subcategory.modules) {
+        const label = module.label.toLocaleLowerCase();
+        const location = `${label} ${category.name} ${subcategory.name}`.toLocaleLowerCase();
+        searchEntries.push({
+          categoryId: category.id,
+          categoryName: category.name,
+          subcategoryId: subcategory.id,
+          subcategoryName: subcategory.name,
+          module,
+          label,
+          location,
+          fullText: `${location} ${module.description.toLocaleLowerCase()}`,
+        });
+      }
+    }
+  }
+
+  return { categories, categoryById, subcategoriesByCategory, searchEntries };
 }
 
-export function getDefaultSelection(categories: SettingsCategory[]): SettingsSelection {
-  const category = categories[0];
+export function getDefaultSelection(index: SettingsIndex): SettingsSelection {
+  const category = index.categories[0];
 
   if (!category) throw new Error('Settings must include at least one category.');
 
   return { categoryId: category.id, subcategoryId: category.subcategories[0]?.id ?? null };
 }
 
-export function findSettingsLocation(categories: SettingsCategory[], selection: SettingsSelection): SettingsLocation {
-  const category = categories.find((item) => item.id === selection.categoryId) ?? categories[0];
+export function resolveSettingsLocation(index: SettingsIndex, selection: SettingsSelection): SettingsLocation {
+  const category = index.categoryById.get(selection.categoryId) ?? index.categories[0];
 
   if (!category) throw new Error('Settings must include at least one category.');
 
   const subcategory =
-    category.subcategories.find((item) => item.id === selection.subcategoryId) ?? category.subcategories[0] ?? null;
+    (selection.subcategoryId ? index.subcategoriesByCategory.get(category.id)?.get(selection.subcategoryId) : null) ??
+    category.subcategories[0] ??
+    null;
 
   return { category, subcategory };
+}
+
+export function searchSettings(index: SettingsIndex, query: string): SettingsSearchResult[] {
+  const terms = getSettingsSearchTerms(query);
+  if (!terms.length) return [];
+  const phrase = terms.join(' ');
+  const matches = (text: string): boolean => terms.every((term) => text.includes(term));
+
+  const ranked: Array<{ rank: number; result: SettingsSearchResult }> = [];
+  for (const entry of index.searchEntries) {
+    const showDescription = !matches(entry.location);
+    if (showDescription && !matches(entry.fullText)) continue;
+
+    let rank = 4;
+    if (entry.label === phrase) rank = 0;
+    else if (entry.label.startsWith(phrase)) rank = 1;
+    else if (matches(entry.label)) rank = 2;
+    else if (!showDescription) rank = 3;
+
+    ranked.push({
+      rank,
+      result: {
+        categoryId: entry.categoryId,
+        categoryName: entry.categoryName,
+        module: entry.module,
+        subcategoryId: entry.subcategoryId,
+        subcategoryName: entry.subcategoryName,
+        showDescription,
+      },
+    });
+  }
+
+  return ranked.sort((first, second) => first.rank - second.rank).map(({ result }) => result);
 }

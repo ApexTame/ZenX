@@ -35,7 +35,7 @@ export default function TextInput({
   };
 
   return (
-    <span className="zenx-text-input-wrapper">
+    <span className="zenx-text-input-wrapper" data-unit={unit ? '' : undefined}>
       <input
         key={value}
         className="zenx-text-input"
@@ -48,7 +48,7 @@ export default function TextInput({
         onBlur={persistDraft}
         onKeyDown={handleKeyDown}
       />
-      {unit && <span className="zenx-text-input-unit">{unit}</span>}
+      {unit && <span>{unit}</span>}
     </span>
   );
 }

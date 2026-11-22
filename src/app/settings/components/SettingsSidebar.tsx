@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { SettingsCategoryItem } from '~/app/settings/components/SettingsCategoryItem';
 import ChevronRightIcon from '~/assets/Icons/ControlIcons/ChevronRightIcon';
 import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
@@ -28,7 +28,7 @@ interface SettingsSidebarProps {
   onFocusFirstResult: () => void;
 }
 
-export default function SettingsSidebar({
+const SettingsSidebar = memo(function SettingsSidebar({
   categories,
   activeCategoryId,
   activeSubcategoryId,
@@ -62,8 +62,8 @@ export default function SettingsSidebar({
 
   return (
     <div className="zenx-settings-sidebar" role="navigation" aria-label="ZenX settings">
-      <div className="zenx-settings-sidebar-tools">
-        <div className="zenx-settings-sidebar-search">
+      <div>
+        <div>
           <label htmlFor="zenx-settings-search">
             <SearchIcon aria-hidden="true" />
           </label>
@@ -98,7 +98,6 @@ export default function SettingsSidebar({
         </div>
         <button
           type="button"
-          className="zenx-settings-search-reveal"
           aria-label="Search settings"
           title="Search settings"
           onClick={() => {
@@ -110,7 +109,6 @@ export default function SettingsSidebar({
         </button>
         <button
           type="button"
-          className="zenx-settings-sidebar-toggle"
           aria-label={collapsed ? 'Expand settings sidebar' : 'Collapse settings sidebar'}
           aria-controls="zenx-settings-navigation"
           aria-expanded={!collapsed}
@@ -121,7 +119,7 @@ export default function SettingsSidebar({
           <SidebarToggleIcon aria-hidden="true" />
         </button>
       </div>
-      <div id="zenx-settings-navigation" className="zenx-settings-sidebar-list">
+      <div id="zenx-settings-navigation">
         {categories.map((category) => (
           <SettingsCategoryItem
             key={category.id}
@@ -141,22 +139,23 @@ export default function SettingsSidebar({
         ))}
       </div>
       <button
-        className={`zenx-settings-user${activeProfile ? ' active' : ''}`}
+        type="button"
         aria-current={activeProfile ? 'page' : undefined}
         aria-label="Profile"
         title="Profile"
         onClick={onProfileSelect}
       >
         <Avatar
-          className="zenx-settings-user-avatar"
           userId={user?.id ?? 0}
           username={user?.username ?? 'Profile'}
           profileImageUrl={user?.profileImageUrl ?? null}
           loading={!user}
         />
-        <span className="zenx-settings-user-name">{user?.username ?? 'Profile'}</span>
-        <ChevronRightIcon className="zenx-settings-user-arrow" aria-hidden="true" />
+        <span>{user?.username ?? 'Profile'}</span>
+        <ChevronRightIcon aria-hidden="true" />
       </button>
     </div>
   );
-}
+});
+
+export default SettingsSidebar;

@@ -219,12 +219,22 @@ function createWatcher(pageDocument: Document) {
       schedule();
     }, 300);
   };
+  const isZenxFiber = (initial: ReactFiber | null): boolean => {
+    let fiber = initial;
+    while (fiber?.return) fiber = fiber.return;
+    const container = (fiber?.stateNode as { containerInfo?: Element } | undefined)?.containerInfo;
+    return container?.tagName === 'ZENX-ROOT' || container?.tagName === 'ZENX-CONTAINER';
+  };
+  const isZenxPortalElement = (node: Node): boolean =>
+    node instanceof Element &&
+    (node.localName.startsWith('zenx-') || node.id.startsWith('zenx-') || isZenxFiber(getReactFiber(node)));
   const observer = new MutationObserver((records) => {
     let changed = false;
     for (const record of records) {
       const target = record.target instanceof Element ? record.target : record.target.parentElement;
       if (!target || target.closest('zenx-root, zenx-container')) continue;
       const targetFiber = getReactFiber(target);
+      if (isZenxFiber(targetFiber)) continue;
       const controlContent =
         targetFiber?.type === 'button' &&
         findFiberParent<{ showControls?: boolean }>(
@@ -232,19 +242,24 @@ function createWatcher(pageDocument: Document) {
           (parent) => typeof parent.memoizedProps?.showControls === 'boolean',
           60,
         );
-      let fiber = targetFiber;
-      while (fiber?.return) fiber = fiber.return;
-      const root = fiber?.stateNode as { containerInfo?: Element } | undefined;
-      if (root?.containerInfo?.tagName === 'ZENX-ROOT') continue;
+      if (record.type === 'childList') {
+        const mutatedElements = [...record.addedNodes, ...record.removedNodes].filter(
+          (node): node is Element => node instanceof Element,
+        );
+        if (mutatedElements.length && mutatedElements.every(isZenxPortalElement)) continue;
+        changed = true;
+        if (!controlContent && mutatedElements.length) {
+          schedule();
+          return;
+        }
+        continue;
+      }
       changed = true;
       if (
-        (record.type === 'attributes' &&
-          (record.attributeName === 'id' ||
-            record.attributeName === 'data-testid' ||
-            record.attributeName === 'data-state')) ||
-        (record.type === 'childList' &&
-          !controlContent &&
-          [...record.addedNodes, ...record.removedNodes].some((node) => node instanceof Element))
+        record.type === 'attributes' &&
+        (record.attributeName === 'id' ||
+          record.attributeName === 'data-testid' ||
+          record.attributeName === 'data-state')
       ) {
         schedule();
         return;

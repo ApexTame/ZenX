@@ -39,13 +39,10 @@ export default function ColorPicker({
   } = useColorPicker({ value, onChange, onPreview, disabled });
 
   return (
-    <div
-      className={`zenx-color-picker${compact ? ' compact' : ''}${disabled ? ' disabled' : ''}${isOpen ? ' open' : ''}`}
-    >
+    <div className="zenx-color-picker" data-compact={compact || undefined} data-disabled={disabled || undefined}>
       <button
         ref={triggerRef}
         type="button"
-        className="zenx-color-picker-trigger"
         aria-label={label}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
@@ -53,16 +50,16 @@ export default function ColorPicker({
         disabled={disabled}
         onClick={() => (isOpen ? close() : openPicker())}
       >
-        <span className="zenx-color-picker-preview" style={{ backgroundColor: normalizedValue }} />
+        <span style={{ backgroundColor: normalizedValue }} />
         {compact ? (
-          <span className="zenx-color-picker-hex">{normalizedValue}</span>
+          <span>{normalizedValue}</span>
         ) : (
           <>
-            <span className="zenx-color-picker-summary">
+            <span>
               <span>{normalizedValue}</span>
               <span>Hex color</span>
             </span>
-            <ChevronDownIcon className="zenx-color-picker-indicator" aria-hidden="true" />
+            <ChevronDownIcon aria-hidden="true" />
           </>
         )}
       </button>
@@ -73,7 +70,8 @@ export default function ColorPicker({
           <div
             ref={popoverRef}
             id={pickerId}
-            className={`zenx-settings-popover zenx-color-picker-popover${position.placement === 'top' ? ' top' : ''}`}
+            className="zenx-settings-popover zenx-color-picker-popover"
+            data-top={position.placement === 'top' || undefined}
             aria-label={label}
             style={{ top: position.top, left: position.left }}
           >

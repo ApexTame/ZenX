@@ -11,21 +11,13 @@
   touch-action: none;
   user-select: none;
 
-  .zenx-settings-header-brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 15px;
-    font-weight: 700;
-
-    svg {
-      width: 26px;
-      height: 26px;
-      flex: none;
-    }
+  > svg {
+    width: 26px;
+    height: 26px;
+    flex: none;
   }
 
-  .zenx-settings-header-close {
+  > button {
     width: 36px;
     height: 36px;
     display: grid;

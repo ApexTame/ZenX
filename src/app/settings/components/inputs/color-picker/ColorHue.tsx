@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 
 interface ColorHueProps {
@@ -7,18 +8,27 @@ interface ColorHueProps {
 }
 
 export function ColorHue({ hue, onChange, onCommit }: ColorHueProps): React.JSX.Element {
+  const boundsRef = useRef<DOMRect | null>(null);
+
   const updateFromPointer = (event: PointerEvent<HTMLButtonElement>): void => {
-    const bounds = event.currentTarget.getBoundingClientRect();
+    const bounds = boundsRef.current ?? event.currentTarget.getBoundingClientRect();
     onChange(((event.clientX - bounds.left) / bounds.width) * 359);
   };
 
   const handlePointerDown = (event: PointerEvent<HTMLButtonElement>): void => {
+    boundsRef.current = event.currentTarget.getBoundingClientRect();
     event.currentTarget.setPointerCapture(event.pointerId);
     updateFromPointer(event);
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLButtonElement>): void => {
     if (event.currentTarget.hasPointerCapture(event.pointerId)) updateFromPointer(event);
+  };
+
+  const handleCommit = (): void => {
+    if (!boundsRef.current) return;
+    boundsRef.current = null;
+    onCommit();
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>): void => {
@@ -39,18 +49,19 @@ export function ColorHue({ hue, onChange, onCommit }: ColorHueProps): React.JSX.
 
   return (
     <button
-      className="zenx-color-picker-hue"
+      type="button"
       aria-label="Hue"
       aria-valuemin={0}
       aria-valuemax={359}
       aria-valuenow={Math.round(hue)}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
-      onPointerUp={onCommit}
-      onPointerCancel={onCommit}
+      onPointerUp={handleCommit}
+      onPointerCancel={handleCommit}
+      onLostPointerCapture={handleCommit}
       onKeyDown={handleKeyDown}
     >
-      <span className="zenx-color-picker-hue-thumb" style={{ left: `${(hue / 359) * 100}%` }} />
+      <span style={{ left: `${(hue / 359) * 100}%` }} />
     </button>
   );
 }

@@ -1,15 +1,13 @@
 @media (max-width: 680px) {
-  .zenx-settings-layer {
-    .zenx-settings-menu {
-      --zenx-settings-gutter: 14px;
+  .zenx-settings-layer .zenx-settings-menu {
+    --zenx-settings-gutter: 14px;
 
-      width: calc(100vw - 20px);
-      height: calc(100dvh - 20px);
-      border-radius: 12px;
-    }
+    width: calc(100vw - 20px);
+    height: calc(100dvh - 20px);
+    border-radius: 12px;
 
-    .zenx-settings-body,
-    .zenx-settings-body.sidebar-collapsed {
+    > [role='dialog'] > div:last-child,
+    > [role='dialog'] > div:last-child[data-collapsed] {
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: auto minmax(0, 1fr);
     }
@@ -28,60 +26,66 @@
     border-right: 0;
     border-bottom: 1px solid var(--zenx-settings-divider);
 
-    .zenx-settings-sidebar-tools {
+    > div:first-child {
       grid-column: 1 / -1;
+
+      > button[aria-controls] {
+        display: none;
+      }
     }
 
-    .zenx-settings-sidebar-tools .zenx-settings-sidebar-toggle {
-      display: none;
-    }
-
-    .zenx-settings-sidebar-list {
+    #zenx-settings-navigation {
       flex-direction: row;
       gap: 2px;
       overflow: auto hidden;
-    }
 
-    .zenx-settings-category {
-      flex: 1 0 auto;
-    }
+      > div {
+        flex: 1 0 auto;
 
-    .zenx-settings-category-button {
-      min-height: 44px;
-      justify-content: center;
-      flex-direction: column;
-      gap: 3px;
-      padding: 4px;
+        > button {
+          min-height: 44px;
+          justify-content: center;
+          flex-direction: column;
+          gap: 3px;
+          padding: 4px;
 
-      > svg {
-        width: 15px;
-        height: 15px;
+          > svg {
+            width: 15px;
+            height: 15px;
+          }
+
+          > span {
+            gap: 3px;
+            font-size: 11px;
+
+            .zenx-update-dot {
+              width: 5px;
+              height: 5px;
+            }
+          }
+
+          > svg:last-child {
+            display: none;
+          }
+        }
+
+        > div {
+          display: none;
+        }
       }
     }
 
-    .zenx-settings-category-label {
-      gap: 3px;
-      font-size: 11px;
-
-      .zenx-update-dot {
-        width: 5px;
-        height: 5px;
-      }
-    }
-
-    .zenx-settings-category-items,
-    .zenx-settings-category-button .zenx-settings-category-arrow,
-    .zenx-settings-user-name,
-    .zenx-settings-user-arrow {
-      display: none;
-    }
-
-    .zenx-settings-user {
+    > button {
       width: 40px;
       min-height: 44px;
       grid-template-columns: 28px;
       justify-content: center;
       padding: 0;
+
+      > span:last-of-type,
+      > svg {
+        display: none;
+      }
     }
   }
 
@@ -89,21 +93,22 @@
     padding-block: 16px 24px;
   }
 
-  .zenx-settings-content-title {
+  .zenx-settings-content > h2,
+  .zenx-settings-profile h2 {
     margin-bottom: 14px;
     font-size: 22px;
   }
 }
 
 @media (max-width: 480px) {
-  .zenx-settings-options .zenx-settings-option {
+  .zenx-settings-option {
     gap: 10px;
     padding-inline: 12px;
 
     &:not(:has(> .zenx-toggle)) {
       grid-template-columns: minmax(0, 1fr);
 
-      > :not(.zenx-settings-option-label) {
+      > :not(:first-child) {
         justify-self: start;
       }
     }
@@ -116,9 +121,9 @@
   }
 
   .zenx-settings-layer,
-  .zenx-settings-layer.closing,
+  .zenx-settings-layer[data-closing],
   .zenx-settings-layer .zenx-settings-menu,
-  .zenx-settings-layer.closing .zenx-settings-menu {
+  .zenx-settings-layer[data-closing] .zenx-settings-menu {
     animation: none;
   }
 }

@@ -1,6 +1,28 @@
 .zenx-settings-subcategories {
+  position: relative;
   display: grid;
   gap: 24px;
+
+  > div {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto var(--zenx-subcategory-height, 360px);
+
+    > div {
+      background: var(--zenx-background);
+      border: 0;
+      border-top: 1px solid var(--zenx-settings-divider);
+      border-radius: 0;
+    }
+  }
+
+  > span[aria-hidden='true'] {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 1px;
+    pointer-events: none;
+  }
 
   h3 {
     margin: 0 0 8px;
@@ -11,64 +33,59 @@
   }
 }
 
-.zenx-settings-options {
-  background: var(--zenx-background);
-  border: 0;
-  border-top: 1px solid var(--zenx-settings-divider);
-  border-radius: 0;
+.zenx-settings-option {
+  min-height: 62px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  padding: 11px 14px;
+  contain: layout style;
+  transition: background-color 140ms ease;
 
-  .zenx-settings-option {
-    min-height: 62px;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 18px;
-    padding: 11px 14px;
-    transition: background-color 140ms ease;
-
-    &:hover,
-    &:focus-within {
-      background: var(--zenx-background-elevated);
-    }
-
-    &:focus {
-      outline: 0;
-    }
-
-    + .zenx-settings-option {
-      border-top: 1px solid var(--zenx-settings-divider);
-    }
-
-    > .zenx-text-input {
-      width: 138px;
-      max-width: 100%;
-    }
+  &:hover,
+  &:focus-within {
+    background: var(--zenx-background-elevated);
   }
 
-  .zenx-settings-option-label {
+  &:focus {
+    outline: 0;
+  }
+
+  + .zenx-settings-option {
+    border-top: 1px solid var(--zenx-settings-divider);
+  }
+
+  > .zenx-text-input {
+    width: 138px;
+    max-width: 100%;
+  }
+
+  > div:first-child {
     min-width: 0;
     display: grid;
     gap: 4px;
     overflow-wrap: anywhere;
+    user-select: text;
+
+    > div {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+
+      > span:first-child {
+        color: var(--zenx-text);
+        font-size: 14px;
+        font-weight: 650;
+        line-height: 1.35;
+      }
+    }
 
     > span {
       max-width: 64ch;
       color: var(--zenx-text-muted);
       font-size: 13px;
       line-height: 1.4;
-    }
-  }
-
-  .zenx-settings-option-title {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-
-    .zenx-settings-option-name {
-      color: var(--zenx-text);
-      font-size: 14px;
-      font-weight: 650;
-      line-height: 1.35;
     }
   }
 }

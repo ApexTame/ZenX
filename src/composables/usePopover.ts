@@ -28,14 +28,25 @@ export function usePopoverPosition<Position extends object, Trigger extends HTML
     const schedule = (): void => {
       if (!frame) frame = pageWindow.requestAnimationFrame(update);
     };
+    const handleScroll = (event: Event): void => {
+      const target = event.target;
+      if (
+        target instanceof Node &&
+        target !== pageWindow.document &&
+        trigger.current &&
+        !target.contains(trigger.current)
+      )
+        return;
+      schedule();
+    };
 
     update();
     pageWindow.addEventListener('resize', schedule);
-    pageWindow.addEventListener('scroll', schedule, { capture: true, passive: true });
+    pageWindow.addEventListener('scroll', handleScroll, { capture: true, passive: true });
     return (): void => {
       pageWindow.cancelAnimationFrame(frame);
       pageWindow.removeEventListener('resize', schedule);
-      pageWindow.removeEventListener('scroll', schedule, true);
+      pageWindow.removeEventListener('scroll', handleScroll, true);
     };
   }, [calculate, open, trigger]);
 

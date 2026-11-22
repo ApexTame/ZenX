@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useCallback, useState } from 'react';
 import { ResetButton } from '~/app/settings/components/inputs/ResetButton';
 import ColorPicker from '~/app/settings/components/inputs/color-picker/ColorPicker';
 import SelectBox from '~/app/settings/components/inputs/SelectBox';
@@ -30,7 +30,11 @@ function isValidValue(
   return typeof value === 'string';
 }
 
-export function ModuleControl({ module, definitions, notice }: ModuleControlProps): React.JSX.Element {
+export const ModuleControl = memo(function ModuleControl({
+  module,
+  definitions,
+  notice,
+}: ModuleControlProps): React.JSX.Element {
   const [warningOpen, setWarningOpen] = useState(false);
   const storedValue = useModuleSetting(module.id);
   const storedDefault = useModuleSetting(module.defaultSetting);
@@ -38,18 +42,32 @@ export function ModuleControl({ module, definitions, notice }: ModuleControlProp
   const defaultValue = isValidValue(module.control, storedDefault) ? storedDefault : module.defaultValue;
   const disabled = useModuleDisabled(module, definitions);
   const warning = module.control === 'TOGGLE' ? module.enableWarning : undefined;
+  const sliderOptions = module.control === 'SLIDER' ? module.options : null;
 
-  const updateValue = (nextValue: StoredSettingValue): void => {
-    if (
-      nextValue === true &&
-      warning &&
-      (!warning.acceptedSetting || readModuleSetting(warning.acceptedSetting) !== true)
-    ) {
-      setWarningOpen(true);
-      return;
-    }
-    void setModuleSetting(module.id, nextValue);
-  };
+  const formatSlider = useCallback(
+    (nextValue: number): string => (sliderOptions ? formatSliderValue(sliderOptions, nextValue) : String(nextValue)),
+    [sliderOptions],
+  );
+
+  const previewValue = useCallback(
+    (nextValue: StoredSettingValue): void => previewModuleSetting(module.id, nextValue),
+    [module.id],
+  );
+
+  const updateValue = useCallback(
+    (nextValue: StoredSettingValue): void => {
+      if (
+        nextValue === true &&
+        warning &&
+        (!warning.acceptedSetting || readModuleSetting(warning.acceptedSetting) !== true)
+      ) {
+        setWarningOpen(true);
+        return;
+      }
+      void setModuleSetting(module.id, nextValue);
+    },
+    [module.id, warning],
+  );
 
   const resetValue = (): void => updateValue(defaultValue);
   const changed = !Object.is(value, defaultValue);
@@ -72,8 +90,8 @@ export function ModuleControl({ module, definitions, notice }: ModuleControlProp
           max={module.options.max}
           step={module.options.step}
           disabled={disabled}
-          formatValue={(nextValue): string => formatSliderValue(module.options, nextValue)}
-          onPreview={(nextValue): void => previewModuleSetting(module.id, nextValue)}
+          formatValue={formatSlider}
+          onPreview={previewValue}
           onChange={updateValue}
         />
       )}
@@ -83,7 +101,7 @@ export function ModuleControl({ module, definitions, notice }: ModuleControlProp
           value={String(value)}
           label={module.label}
           disabled={disabled}
-          onPreview={(nextValue): void => previewModuleSetting(module.id, nextValue)}
+          onPreview={previewValue}
           onChange={updateValue}
         />
       )}
@@ -116,6 +134,7 @@ export function ModuleControl({ module, definitions, notice }: ModuleControlProp
             onChange={updateValue}
           />
         ))}
+
       {warningOpen && warning && (
         <ModuleWarning
           warning={warning}
@@ -129,4 +148,4 @@ export function ModuleControl({ module, definitions, notice }: ModuleControlProp
       )}
     </SettingsOption>
   );
-}
+});

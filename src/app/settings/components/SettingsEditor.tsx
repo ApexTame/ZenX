@@ -11,16 +11,16 @@ export function SettingsEditor({ module, onClose }: SettingsEditorProps): React.
 
   return (
     <div className="zenx-settings-editor">
-      <div className="zenx-settings-editor-heading">
+      <div>
         <button type="button" aria-label="Back to settings" ref={focusBack} onClick={onClose}>
           <ArrowLeftIcon aria-hidden="true" />
         </button>
         <div>
-          <h2 className="zenx-settings-editor-title">{module.label}</h2>
+          <h2>{module.label}</h2>
           <span>{module.description}</span>
         </div>
       </div>
-      <div className="zenx-settings-editor-content">
+      <div>
         <EditorContent onClose={onClose} />
       </div>
     </div>

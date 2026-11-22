@@ -10,106 +10,115 @@
   border-right: 1px solid var(--zenx-settings-divider);
   user-select: none;
 
-  .zenx-settings-sidebar-tools,
-  .zenx-settings-sidebar-search {
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .zenx-settings-sidebar-search {
-    height: 36px;
-    flex: 1;
-    padding: 0 4px 0 9px;
-    color: var(--zenx-text-muted);
-    background: transparent;
-    border: 1px solid var(--zenx-input-border);
-    border-radius: var(--zenx-radius);
-
-    &:focus-within {
-      color: var(--zenx-text);
-      background: var(--zenx-background-elevated);
-    }
-
-    label {
-      display: grid;
-      place-items: center;
-      cursor: text;
-    }
-
-    input {
-      min-width: 0;
-      height: 100%;
-      flex: 1;
-      padding: 0;
-      color: var(--zenx-text);
-      background: transparent;
-      border: 0;
-      outline: 0;
-
-      &::placeholder {
-        color: var(--zenx-text-muted);
-      }
-
-      &::-webkit-search-cancel-button {
-        display: none;
-      }
-    }
-  }
-
-  .zenx-settings-sidebar-tools button {
-    width: 32px;
-    height: 36px;
-    display: grid;
-    flex: none;
-    place-items: center;
-    padding: 0;
-    color: var(--zenx-text-muted);
-    background: transparent;
-    border: 0;
-    border-radius: var(--zenx-radius);
-    cursor: pointer;
-
-    &:hover,
-    &:focus-visible {
-      color: var(--zenx-text);
-      background: var(--zenx-settings-hover);
-    }
-  }
-
   button:focus-visible {
     outline-color: var(--zenx-settings-focus);
   }
 
-  .zenx-settings-sidebar-search button:focus-visible,
-  .zenx-settings-sidebar-tools .zenx-settings-search-reveal:focus-visible {
-    outline: 0;
+  > div:first-child {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    > div {
+      min-width: 0;
+      height: 36px;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 4px 0 9px;
+      color: var(--zenx-text-muted);
+      background: transparent;
+      border: 1px solid var(--zenx-input-border);
+      border-radius: var(--zenx-radius);
+
+      &:focus-within {
+        color: var(--zenx-text);
+        background: var(--zenx-background-elevated);
+      }
+
+      label {
+        display: grid;
+        place-items: center;
+        cursor: text;
+      }
+
+      input {
+        min-width: 0;
+        height: 100%;
+        flex: 1;
+        padding: 0;
+        color: var(--zenx-text);
+        background: transparent;
+        border: 0;
+        outline: 0;
+        appearance: none;
+
+        &::placeholder {
+          color: var(--zenx-text-muted);
+        }
+
+        &::-webkit-search-cancel-button {
+          display: none;
+        }
+      }
+
+      button {
+        width: 24px;
+        height: 24px;
+
+        &:focus-visible {
+          outline: 0;
+        }
+      }
+    }
+
+    button {
+      width: 32px;
+      height: 36px;
+      display: grid;
+      flex: none;
+      place-items: center;
+      padding: 0;
+      color: var(--zenx-text-muted);
+      background: transparent;
+      border: 0;
+      border-radius: var(--zenx-radius);
+      cursor: pointer;
+
+      &:hover,
+      &:focus-visible {
+        color: var(--zenx-text);
+        background: var(--zenx-settings-hover);
+      }
+    }
+
+    svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    > button:not([aria-controls]) {
+      display: none;
+
+      &:focus-visible {
+        outline: 0;
+      }
+    }
+
+    > button[aria-controls] {
+      svg {
+        transition: rotate var(--zenx-settings-sidebar-motion);
+      }
+
+      &[aria-expanded='true'] svg {
+        rotate: 180deg;
+      }
+    }
   }
 
-  .zenx-settings-sidebar-tools svg {
-    width: 16px;
-    height: 16px;
-  }
-
-  .zenx-settings-sidebar-search button {
-    width: 24px;
-    height: 24px;
-  }
-
-  .zenx-settings-sidebar-toggle svg {
-    transition: rotate var(--zenx-settings-sidebar-motion);
-  }
-
-  .zenx-settings-sidebar-toggle[aria-expanded='true'] svg {
-    rotate: 180deg;
-  }
-
-  .zenx-settings-sidebar-tools .zenx-settings-search-reveal {
-    display: none;
-  }
-
-  .zenx-settings-sidebar-list {
+  #zenx-settings-navigation {
     min-height: 0;
     display: flex;
     flex: 1;
@@ -117,112 +126,101 @@
     gap: 4px;
     overflow-y: auto;
     overscroll-behavior: contain;
+    background: var(--zenx-settings-chrome);
     scrollbar-color: var(--zenx-settings-divider) transparent;
     scrollbar-width: thin;
-  }
 
-  .zenx-settings-category-button,
-  .zenx-settings-subcategory,
-  .zenx-settings-user {
-    width: 100%;
-    color: var(--zenx-text-muted);
-    background: transparent;
-    border: 0;
-    border-radius: var(--zenx-radius);
-    text-align: left;
-    cursor: pointer;
-
-    &.active {
-      box-shadow: none;
-    }
-
-    &.active,
-    &:hover {
-      color: var(--zenx-text);
-      background: var(--zenx-settings-hover);
-    }
-
-    &:focus-visible {
-      color: var(--zenx-text);
-      background: var(--zenx-settings-hover);
-      outline: 0;
-
-      > span {
-        text-decoration: none;
-      }
-    }
-  }
-
-  .zenx-settings-category-button {
-    position: relative;
-    min-height: 38px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 7px 10px;
-    color: var(--zenx-text-secondary);
-    font-size: 13px;
-    font-weight: 650;
-
-    > svg {
-      width: 17px;
-      height: 17px;
-      flex: none;
-    }
-
-    .zenx-settings-category-arrow {
-      width: 14px;
-      height: 14px;
-      margin-left: auto;
+    button {
+      width: 100%;
       color: var(--zenx-text-muted);
-    }
+      background: transparent;
+      border: 0;
+      border-radius: var(--zenx-radius);
+      text-align: left;
+      cursor: pointer;
 
-    &[aria-expanded='false'] .zenx-settings-category-arrow {
-      rotate: -90deg;
-    }
-  }
+      &[aria-current='page'],
+      &:hover,
+      &:focus-visible {
+        color: var(--zenx-text);
+        background: var(--zenx-settings-hover);
+      }
 
-  .zenx-settings-category > .zenx-settings-category-button > svg:first-child {
-    color: var(--zenx-text);
-  }
+      &:focus-visible {
+        outline: 0;
+      }
 
-  .zenx-settings-category-label,
-  .zenx-settings-subcategory > span {
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 13px;
-  }
-
-  .zenx-settings-category-items {
-    display: grid;
-    grid-template-rows: 1fr;
-    margin: 4px 0 7px 29px;
-  }
-
-  .zenx-settings-category-links {
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    overflow: hidden;
-    white-space: nowrap;
-  }
-
-  .zenx-settings-subcategory {
-    min-height: 32px;
-    padding: 5px 9px;
-    font-size: 13px;
-
-    &.active {
       > span {
-        font-weight: 650;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 13px;
+      }
+    }
+
+    > div > button {
+      position: relative;
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 10px;
+      color: var(--zenx-text-secondary);
+      font-size: 13px;
+      font-weight: 650;
+
+      > svg {
+        width: 17px;
+        height: 17px;
+        flex: none;
+      }
+
+      > svg:first-child {
+        color: var(--zenx-text);
+      }
+
+      > svg:last-child {
+        width: 14px;
+        height: 14px;
+        margin-left: auto;
+        color: var(--zenx-text-muted);
+        transition: rotate var(--zenx-settings-sidebar-motion);
+      }
+
+      &[aria-expanded='false'] > svg:last-child {
+        rotate: -90deg;
+      }
+    }
+
+    > div > div {
+      display: grid;
+      grid-template-rows: 1fr;
+      margin: 4px 0 7px 29px;
+
+      > div {
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        overflow: hidden;
+        white-space: nowrap;
+      }
+
+      button {
+        min-height: 32px;
+        padding: 5px 9px;
+        font-size: 13px;
+
+        &[aria-current='page'] > span {
+          font-weight: 650;
+        }
       }
     }
   }
 
-  .zenx-settings-user {
+  > button {
+    width: 100%;
     min-height: 46px;
     display: grid;
     flex: none;
@@ -233,8 +231,22 @@
     color: var(--zenx-text-secondary);
     background: var(--zenx-settings-card);
     border: 1px solid var(--zenx-settings-divider);
+    border-radius: var(--zenx-radius);
+    text-align: left;
+    cursor: pointer;
 
-    .zenx-settings-user-avatar {
+    &[aria-current='page'],
+    &:hover,
+    &:focus-visible {
+      color: var(--zenx-text);
+      background: var(--zenx-settings-hover);
+    }
+
+    &:focus-visible {
+      outline: 0;
+    }
+
+    > span:first-child {
       width: 28px;
       height: 28px;
       display: grid;
@@ -258,7 +270,7 @@
       }
     }
 
-    .zenx-settings-user-name {
+    > span:last-of-type {
       overflow: hidden;
       font-size: 13px;
       font-weight: 650;
@@ -266,7 +278,7 @@
       white-space: nowrap;
     }
 
-    .zenx-settings-user-arrow {
+    > svg {
       width: 15px;
       height: 15px;
       color: var(--zenx-text-muted);
@@ -276,72 +288,77 @@
 
 @media (width > 680px) {
   .zenx-settings-sidebar {
-    .zenx-settings-sidebar-tools {
+    > div:first-child {
       position: relative;
       height: 36px;
       flex: none;
       transition: height var(--zenx-settings-sidebar-motion);
+
+      > button[aria-controls] {
+        align-self: flex-end;
+        margin-inline-start: auto;
+      }
+
+      > button:not([aria-controls]) {
+        position: absolute;
+        inset: 0 0 auto auto;
+        display: grid;
+        visibility: hidden;
+        opacity: 0;
+        transition: opacity var(--zenx-settings-sidebar-motion);
+      }
     }
 
-    .zenx-settings-sidebar-toggle {
-      align-self: flex-end;
-      margin-inline-start: auto;
-    }
+    #zenx-settings-navigation {
+      > div > button > span {
+        overflow: hidden;
+        white-space: nowrap;
+      }
 
-    .zenx-settings-sidebar-tools .zenx-settings-search-reveal {
-      position: absolute;
-      inset: 0 0 auto auto;
-      display: grid;
-      visibility: hidden;
-      opacity: 0;
-      transition: opacity var(--zenx-settings-sidebar-motion);
-    }
-
-    .zenx-settings-category-label {
-      overflow: hidden;
-      white-space: nowrap;
-    }
-
-    .zenx-settings-category-items {
-      transition:
-        grid-template-rows var(--zenx-settings-sidebar-motion),
-        margin-block var(--zenx-settings-sidebar-motion);
+      > div > div {
+        transition:
+          grid-template-rows var(--zenx-settings-sidebar-motion),
+          margin-block var(--zenx-settings-sidebar-motion);
+      }
     }
   }
 
-  .zenx-settings-body.sidebar-collapsed .zenx-settings-sidebar {
-    .zenx-settings-sidebar-tools {
+  [data-collapsed] > .zenx-settings-sidebar {
+    > div:first-child {
       height: 78px;
+
+      > button:not([aria-controls]) {
+        visibility: visible;
+        opacity: 1;
+      }
+
+      > div {
+        display: none;
+      }
     }
 
-    .zenx-settings-sidebar-tools .zenx-settings-search-reveal {
-      visibility: visible;
-      opacity: 1;
+    #zenx-settings-navigation {
+      > div > button > span,
+      > div > button > svg:last-child {
+        display: none;
+      }
+
+      > div > div {
+        grid-template-rows: 0fr;
+        margin-block: 0;
+        visibility: hidden;
+      }
     }
 
-    .zenx-settings-sidebar-search,
-    .zenx-settings-category-label,
-    .zenx-settings-category-arrow,
-    .zenx-settings-user-name,
-    .zenx-settings-user-arrow {
-      display: none;
-    }
-
-    .zenx-settings-category-items {
-      grid-template-rows: 0fr;
-      margin-block: 0;
-      visibility: hidden;
-    }
-
-    .zenx-settings-category-button {
-      justify-content: flex-start;
-      padding-inline: 10px;
-    }
-
-    .zenx-settings-user {
+    > button {
       grid-template-columns: 28px;
       justify-content: center;
       padding-inline: 0;
+
+      > span:last-of-type,
+      > svg {
+        display: none;
+      }
     }
   }
 }

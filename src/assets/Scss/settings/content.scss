@@ -4,11 +4,30 @@
   overflow: hidden auto;
   overscroll-behavior: contain;
   padding: 22px var(--zenx-settings-gutter) 28px;
+  background: var(--zenx-background);
   scrollbar-color: var(--zenx-settings-divider) transparent;
   scrollbar-width: thin;
+
+  > [hidden] {
+    // Preserve Gecko frame/style state while skipping layout and paint on inactive category panels.
+    display: block;
+    content-visibility: hidden;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  > p {
+    margin: 0;
+    color: var(--zenx-text-muted);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
 }
 
-.zenx-settings-content-title {
+.zenx-settings-content > h2,
+.zenx-settings-profile h2 {
   margin: 0 0 18px;
   color: var(--zenx-text);
   font-size: 25px;
@@ -17,37 +36,31 @@
   line-height: 1.2;
 }
 
-.zenx-settings-option-label,
-.zenx-settings-profile {
-  user-select: text;
-}
-
-.zenx-settings-empty,
-.zenx-settings-search-summary,
-.zenx-settings-search-help {
-  color: var(--zenx-text-muted);
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-
 .zenx-settings-search-results {
-  .zenx-settings-search-summary {
+  > h2,
+  > p {
+    color: var(--zenx-text-muted);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+
+  > h2 {
     margin: 0 0 12px;
     font-weight: 500;
   }
 
-  .zenx-settings-search-help {
+  > p {
     margin: 0;
   }
 
-  .zenx-settings-search-card {
+  > div {
     overflow: hidden;
     background: var(--zenx-settings-card);
     border: 1px solid var(--zenx-settings-divider);
     border-radius: var(--zenx-radius-large);
   }
 
-  .zenx-settings-search-result {
+  button {
     width: 100%;
     min-height: 52px;
     display: grid;
@@ -69,13 +82,9 @@
 
     &:focus-visible {
       outline: 0;
-
-      .zenx-settings-search-result-label {
-        text-decoration: none;
-      }
     }
 
-    + .zenx-settings-search-result {
+    + button {
       border-top: 1px solid var(--zenx-border-subtle);
     }
 
@@ -84,21 +93,21 @@
       background: transparent;
       font-weight: 700;
     }
-  }
 
-  .zenx-settings-search-result-label {
-    font-size: 14px;
-    font-weight: 650;
-  }
+    > span:first-child {
+      font-size: 14px;
+      font-weight: 650;
+    }
 
-  .zenx-settings-search-path,
-  .zenx-settings-search-result-description {
-    color: var(--zenx-text-muted);
-    font-size: 12px;
-  }
+    > span:nth-child(2),
+    > p {
+      color: var(--zenx-text-muted);
+      font-size: 12px;
+    }
 
-  .zenx-settings-search-result-description {
-    max-width: 70ch;
-    margin-top: 3px;
+    > p {
+      max-width: 70ch;
+      margin: 3px 0 0;
+    }
   }
 }

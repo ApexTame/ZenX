@@ -8,13 +8,16 @@ export interface DraggablePosition {
 
 interface DragState {
   moved: boolean;
+  pointerId: number;
+  handle: HTMLElement;
   pointerX: number;
   pointerY: number;
   originX: number;
   originY: number;
+  maximumX: number;
+  maximumY: number;
   x: number;
   y: number;
-  rect: DOMRect;
 }
 
 interface DraggableOptions {
@@ -49,35 +52,35 @@ export function useDraggable({
 
   useEffect(() => {
     let frame = 0;
-    let motion: Animation | null = null;
     const paint = (): void => {
       frame = 0;
       const current = drag.current;
       const card = element.current;
       if (!current || !card) return;
-      const transform = `translate3d(${current.x}px, ${current.y}px, 0)`;
-      const keyframes = { transform: [transform, transform] };
-      // Updating an animation avoids DOM style mutations on every drag frame.
-      if (motion?.effect instanceof KeyframeEffect) {
-        motion.effect.setKeyframes(keyframes);
-      } else {
-        motion = card.animate(keyframes, { duration: 1, fill: 'both' });
-        motion.pause();
-      }
+      card.style.transform = `translate3d(${current.x}px, ${current.y}px, 0)`;
     };
     const move = (event: PointerEvent): void => {
       const current = drag.current;
-      if (!current) return;
+      const card = element.current;
+      if (!current || !card) return;
       if (!current.moved) {
         if (Math.hypot(event.clientX - current.pointerX, event.clientY - current.pointerY) < 3) return;
         current.moved = true;
+        // Promote to a GPU transform layer only while actively dragging so idle text keeps native subpixel rendering.
+        card.style.inset = 'auto';
+        card.style.margin = '0';
+        card.style.left = '0px';
+        card.style.top = '0px';
+        card.style.willChange = 'transform';
+        card.style.transform = `translate3d(${current.x}px, ${current.y}px, 0)`;
       }
       const requestedX = current.originX + event.clientX - current.pointerX;
       const requestedY = current.originY + event.clientY - current.pointerY;
-      const maximumX = window.innerWidth - viewportPadding - current.rect.width;
-      const maximumY = window.innerHeight - viewportPadding - current.rect.height;
-      current.x = Math.min(Math.max(requestedX, viewportPadding), Math.max(viewportPadding, maximumX));
-      current.y = Math.min(Math.max(requestedY, viewportPadding), Math.max(viewportPadding, maximumY));
+      const nextX = Math.round(Math.min(Math.max(requestedX, viewportPadding), current.maximumX));
+      const nextY = Math.round(Math.min(Math.max(requestedY, viewportPadding), current.maximumY));
+      if (nextX === current.x && nextY === current.y) return;
+      current.x = nextX;
+      current.y = nextY;
       if (!frame) frame = requestAnimationFrame(paint);
     };
     const stop = (): void => {
@@ -85,14 +88,25 @@ export function useDraggable({
       if (!current) return;
       cancelAnimationFrame(frame);
       frame = 0;
+      try {
+        if (current.handle.hasPointerCapture(current.pointerId)) {
+          current.handle.releasePointerCapture(current.pointerId);
+        }
+      } catch {
+        // Synthetic pointer events do not hold native pointer capture.
+      }
       if (current.moved) {
         if (element.current) {
-          element.current.style.transform = `translate3d(${current.x}px, ${current.y}px, 0)`;
+          element.current.style.willChange = '';
+          element.current.style.transform = '';
+          element.current.style.inset = '';
+          element.current.style.margin = '';
+          element.current.style.left = `${current.x}px`;
+          element.current.style.top = `${current.y}px`;
         }
-        setPosition({ x: current.x, y: current.y });
+        const nextPosition = { x: current.x, y: current.y };
+        setPosition((prev) => (prev && prev.x === nextPosition.x && prev.y === nextPosition.y ? prev : nextPosition));
       }
-      motion?.cancel();
-      motion = null;
       drag.current = null;
     };
     const escape = (event: KeyboardEvent): void => {
@@ -123,36 +137,56 @@ export function useDraggable({
 
   const startDragging = (event: ReactPointerEvent<HTMLElement>): void => {
     const target = event.target as HTMLElement;
+    const handle = event.currentTarget;
     const card = element.current;
     if (event.button !== 0 || !card || drag.current || target.closest(interactiveSelector)) return;
     const rect = card.getBoundingClientRect();
+    const originX = Math.round(rect.left);
+    const originY = Math.round(rect.top);
     drag.current = {
       moved: false,
+      pointerId: event.pointerId,
+      handle,
       pointerX: event.clientX,
       pointerY: event.clientY,
-      originX: rect.left,
-      originY: rect.top,
-      x: rect.left,
-      y: rect.top,
-      rect,
+      originX,
+      originY,
+      maximumX: Math.max(viewportPadding, window.innerWidth - viewportPadding - rect.width),
+      maximumY: Math.max(viewportPadding, window.innerHeight - viewportPadding - rect.height),
+      x: originX,
+      y: originY,
     };
+    try {
+      handle.setPointerCapture(event.pointerId);
+    } catch {
+      // Synthetic pointer events do not support native pointer capture.
+    }
     event.preventDefault();
   };
 
-  const x = position ? `${position.x}px` : '50vw - 50%';
-  const y = position ? `${position.y}px` : '50dvh - 50%';
-  const edge = `${viewportPadding}px`;
-  const transform = keepInViewport
-    ? `translate3d(clamp(${edge}, ${x}, 100vw - 100% - ${edge}), clamp(${edge}, ${y}, 100dvh - 100% - ${edge}), 0)`
-    : `translate3d(calc(${x}), calc(${y}), 0)`;
+  useEffect(() => {
+    if (!keepInViewport || !position) return;
+    const clampToViewport = (): void => {
+      const card = element.current;
+      if (!card) return;
+      const rect = card.getBoundingClientRect();
+      const maxX = Math.max(viewportPadding, window.innerWidth - viewportPadding - rect.width);
+      const maxY = Math.max(viewportPadding, window.innerHeight - viewportPadding - rect.height);
+      const nextX = Math.round(Math.min(Math.max(position.x, viewportPadding), maxX));
+      const nextY = Math.round(Math.min(Math.max(position.y, viewportPadding), maxY));
+      if (nextX !== position.x || nextY !== position.y) setPosition({ x: nextX, y: nextY });
+    };
+    window.addEventListener('resize', clampToViewport);
+    return (): void => window.removeEventListener('resize', clampToViewport);
+  }, [keepInViewport, position, viewportPadding]);
+
+  const style: CSSProperties = position
+    ? { left: Math.round(position.x), top: Math.round(position.y) }
+    : { inset: 0, margin: 'auto' };
 
   return {
     element,
-    style: {
-      left: 0,
-      top: 0,
-      transform,
-    },
+    style,
     startDragging,
   };
 }

@@ -21,12 +21,12 @@
     height: 100%;
     grid-template-rows: auto auto auto minmax(0, 1fr);
     overflow: hidden;
+    contain: layout style;
     border: 1px solid var(--zenx-border);
     border-radius: var(--zenx-radius-large);
-    background: color-mix(in srgb, var(--zenx-surface-inset) 88%, transparent);
+    background: var(--zenx-surface-inset);
     box-shadow: var(--zenx-shadow-elevated);
     color: var(--zenx-text);
-    backdrop-filter: blur(16px);
   }
 
   button {

@@ -3,6 +3,7 @@
     .zenx-emote-menu-body {
       min-height: 0;
       overflow-y: auto;
+      overscroll-behavior: contain;
       scrollbar-color: var(--zenx-border) transparent;
       scrollbar-width: thin;
 

@@ -15,7 +15,7 @@ const bundledAvatars = new Map([
 ]);
 
 interface AvatarProps {
-  className: string;
+  className?: string;
   userId: number;
   username: string;
   profileImageUrl: string | null;

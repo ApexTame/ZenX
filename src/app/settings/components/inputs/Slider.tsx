@@ -29,6 +29,7 @@ export default function Slider({
     <div className="zenx-slider">
       <button
         ref={sliderRef}
+        type="button"
         aria-label={label}
         aria-valuemin={min}
         aria-valuemax={max}
@@ -42,8 +43,8 @@ export default function Slider({
         onPointerCancel={commitDrag}
         onLostPointerCapture={commitDrag}
       >
-        <span className="zenx-slider-progress" />
-        <span className="zenx-slider-thumb" />
+        <span />
+        <span />
       </button>
       <output ref={outputRef}>{formatValue?.(normalizedValue) ?? normalizedValue}</output>
     </div>

@@ -58,7 +58,7 @@
   border: 1px solid var(--zenx-border);
   border-radius: 6px;
   background: var(--zenx-background);
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--zenx-shadow-elevated);
   color: var(--zenx-text);
   font: 13px/1.5 var(--zenx-font-family);
   animation: zenx-chat-search-window-in 160ms ease-out;

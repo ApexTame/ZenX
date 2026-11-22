@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { useSettings } from '~/composables/useSettings';
 import { Draggable } from '~/UI/Draggable';
@@ -13,10 +13,17 @@ import { useSettingsNavigation } from '~/app/settings/useSettingsNavigation';
 import { useCurrentUser } from '~/composables/useCurrentUser';
 import { useUpdateNotices } from '~/composables/useUpdateNotices';
 import type { ModuleDefinition } from '~/modules/moduleDefinition';
+import type { SettingsSearchResult } from '~/app/settings/settings';
 import { Categorys } from '~/app/settings/settings';
 
 interface SettingsAppProps {
   modules: Record<string, ModuleDefinition>;
+}
+
+interface SettingsModalProps {
+  modules: Record<string, ModuleDefinition>;
+  navigation: ReturnType<typeof useSettingsNavigation>;
+  onCloseSettings: () => void;
 }
 
 const focusableSettingsControl =
@@ -27,7 +34,8 @@ function wrapSettingsFocus(event: KeyboardEvent<HTMLDivElement>): void {
   const dialog = event.currentTarget;
   if (!(event.target instanceof Node) || !dialog.contains(event.target)) return;
   const controls = Array.from(dialog.querySelectorAll<HTMLElement>(focusableSettingsControl));
-  const isTabStop = (control: HTMLElement): boolean => control.tabIndex >= 0 && control.getClientRects().length > 0;
+  const isTabStop = (control: HTMLElement): boolean =>
+    !control.closest('[inert]') && control.tabIndex >= 0 && control.getClientRects().length > 0;
   const first = controls.find(isTabStop);
   const last = controls.findLast(isTabStop);
   if (event.shiftKey && (event.target === first || event.target === dialog)) {
@@ -39,10 +47,10 @@ function wrapSettingsFocus(event: KeyboardEvent<HTMLDivElement>): void {
   }
 }
 
-function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
-  const { open, closeSettings } = useSettings();
+function SettingsModal({ modules, navigation, onCloseSettings }: SettingsModalProps): React.JSX.Element {
   const {
     categories,
+    categoryById,
     panel,
     searchQuery,
     searchResults,
@@ -59,7 +67,7 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
     toggleSidebar,
     openEditor,
     closeEditor,
-  } = useSettingsNavigation(modules, open);
+  } = navigation;
   const [closing, setClosing] = useState(false);
   const closeTimer = useRef(0);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -69,25 +77,72 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
   const editorModule = panel.kind === 'editor' ? panel.module : null;
   const isHome = activeCategory.id === Categorys.Home;
   const isSearching = Boolean(searchQuery.trim());
+  const showingCategoryControls =
+    !isSearching && !editorModule && !profileOpen && !isHome && activeCategory.subcategories.length > 0;
+  // Keep visited category control trees cached while the dialog is open; closing settings releases them.
+  const [mountedCategoryIds, setMountedCategoryIds] = useState<number[]>(() =>
+    showingCategoryControls ? [activeCategory.id] : [],
+  );
 
-  const closeAnimated = (): void => {
+  const rememberCategory = useCallback(
+    (categoryId: number): void => {
+      const category = categoryById.get(categoryId);
+      if (!category || !category.subcategories.length) return;
+      setMountedCategoryIds((current) => (current.includes(categoryId) ? current : [...current, categoryId]));
+    },
+    [categoryById],
+  );
+
+  const handleSelectCategory = useCallback(
+    (categoryId: number): void => {
+      rememberCategory(categoryId);
+      selectCategory(categoryId);
+    },
+    [rememberCategory, selectCategory],
+  );
+
+  const handleSelectSubcategory = useCallback(
+    (categoryId: number, subcategoryId: string): void => {
+      rememberCategory(categoryId);
+      selectSubcategory(categoryId, subcategoryId);
+    },
+    [rememberCategory, selectSubcategory],
+  );
+
+  const handleSelectSearchResult = useCallback(
+    (result: SettingsSearchResult): void => {
+      rememberCategory(result.categoryId);
+      selectSearchResult(result);
+    },
+    [rememberCategory, selectSearchResult],
+  );
+
+  const closeAnimated = useCallback((): void => {
     if (closing) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      closeSettings();
+      onCloseSettings();
       return;
     }
     setClosing(true);
     closeTimer.current = window.setTimeout(() => {
-      closeSettings();
+      onCloseSettings();
       setClosing(false);
       closeTimer.current = 0;
     }, 160);
-  };
+  }, [closing, onCloseSettings]);
+
+  const openFirstSearchResult = useCallback((): void => {
+    const result = searchResults[0];
+    if (result) handleSelectSearchResult(result);
+  }, [handleSelectSearchResult, searchResults]);
+
+  const focusFirstSearchResult = useCallback((): void => {
+    contentRef.current?.querySelector<HTMLButtonElement>('.zenx-settings-search-results button')?.focus();
+  }, [contentRef]);
 
   useEffect(() => () => window.clearTimeout(closeTimer.current), []);
 
   useEffect(() => {
-    if (!open) return;
     const previouslyFocused = document.activeElement;
     dialogRef.current?.focus({ preventScroll: true });
     return (): void => {
@@ -95,10 +150,10 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
         previouslyFocused.focus({ preventScroll: true });
       }
     };
-  }, [open]);
+  }, []);
 
   useEffect(() => {
-    if (!open || profileOpen || editorModule || isSearching) return;
+    if (profileOpen || editorModule || isSearching) return;
 
     if (isHome) {
       if (fixNotice) markSeen(true, []);
@@ -109,14 +164,17 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
       activeSubcategory?.modules.filter((module) => moduleNoticeIds.has(module.id)).map((module) => module.id) ?? [];
 
     if (visibleModuleIds.length) markSeen(false, visibleModuleIds);
-  }, [activeSubcategory, editorModule, fixNotice, isHome, isSearching, markSeen, moduleNoticeIds, open, profileOpen]);
+  }, [activeSubcategory, editorModule, fixNotice, isHome, isSearching, markSeen, moduleNoticeIds, profileOpen]);
 
-  if (!open) return <></>;
+  const renderedCategoryIds =
+    showingCategoryControls && !mountedCategoryIds.includes(activeCategory.id)
+      ? [...mountedCategoryIds, activeCategory.id]
+      : mountedCategoryIds;
 
   let title: string | undefined;
-  let content: ReactNode;
+  let content: ReactNode = null;
   if (isSearching) {
-    content = <SettingsSearchResults query={searchQuery} results={searchResults} onSelect={selectSearchResult} />;
+    content = <SettingsSearchResults query={searchQuery} results={searchResults} onSelect={handleSelectSearchResult} />;
   } else if (editorModule) {
     content = <SettingsEditor module={editorModule} onClose={closeEditor} />;
   } else if (profileOpen) {
@@ -126,23 +184,17 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
     content = <Changelog />;
   } else {
     title = activeCategory.name;
-    content = activeCategory.subcategories.length ? (
-      <SettingsControls
-        categoryId={activeCategory.id}
-        categoryName={activeCategory.name}
-        subcategories={activeCategory.subcategories}
-        definitions={modules}
-        moduleNoticeIds={moduleNoticeIds}
-        onVisibleSubcategoryChange={setVisibleSubcategory}
-        onEditorOpen={openEditor}
-      />
-    ) : (
-      <div className="zenx-settings-empty">No modules in this category yet.</div>
-    );
+    if (!activeCategory.subcategories.length) {
+      content = <p>No modules in this category yet.</p>;
+    }
   }
 
+  const activeSubcategoryIndex = activeSubcategory
+    ? activeCategory.subcategories.findIndex((subcategory) => subcategory.id === activeSubcategory.id)
+    : 0;
+
   return (
-    <div className={`zenx-settings-layer${closing ? ' closing' : ''}`}>
+    <div className="zenx-settings-layer" data-closing={closing || undefined}>
       <Draggable
         className="zenx-settings-menu"
         keepInViewport
@@ -150,16 +202,9 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
         onClose={closeAnimated}
       >
         {(startDragging) => (
-          <div
-            ref={dialogRef}
-            className="zenx-settings-dialog"
-            role="dialog"
-            aria-label="ZenX Settings"
-            tabIndex={-1}
-            onKeyDown={wrapSettingsFocus}
-          >
+          <div ref={dialogRef} role="dialog" aria-label="ZenX Settings" tabIndex={-1} onKeyDown={wrapSettingsFocus}>
             <SettingsHeader onClose={closeAnimated} onPointerDown={startDragging} />
-            <div className={`zenx-settings-body${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
+            <div data-collapsed={sidebarCollapsed || undefined}>
               <SettingsSidebar
                 categories={categories}
                 activeCategoryId={activeCategory.id}
@@ -170,23 +215,38 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
                 user={user}
                 query={searchQuery}
                 collapsed={sidebarCollapsed}
-                onCategorySelect={selectCategory}
-                onSubcategorySelect={selectSubcategory}
+                onCategorySelect={handleSelectCategory}
+                onSubcategorySelect={handleSelectSubcategory}
                 onProfileSelect={selectProfile}
                 onQueryChange={setSearchQuery}
                 onToggle={toggleSidebar}
-                onOpenFirstResult={() => {
-                  const result = searchResults[0];
-                  if (result) selectSearchResult(result);
-                }}
-                onFocusFirstResult={() =>
-                  contentRef.current?.querySelector<HTMLButtonElement>('.zenx-settings-search-result')?.focus()
-                }
+                onOpenFirstResult={openFirstSearchResult}
+                onFocusFirstResult={focusFirstSearchResult}
               />
 
               <div ref={contentRef} className="zenx-settings-content">
-                {title && <h2 className="zenx-settings-content-title">{title}</h2>}
+                {title && <h2>{title}</h2>}
                 {content}
+                {renderedCategoryIds.map((categoryId) => {
+                  const category = categoryById.get(categoryId);
+                  if (!category || !category.subcategories.length) return null;
+                  const isVisible = showingCategoryControls && category.id === activeCategory.id;
+                  return (
+                    <div key={category.id} hidden={!isVisible} inert={!isVisible}>
+                      <SettingsControls
+                        categoryId={category.id}
+                        categoryName={category.name}
+                        subcategories={category.subcategories}
+                        definitions={modules}
+                        moduleNoticeIds={moduleNoticeIds}
+                        active={isVisible}
+                        needsAllSections={isVisible && activeSubcategoryIndex > 1}
+                        onVisibleSubcategoryChange={setVisibleSubcategory}
+                        onEditorOpen={openEditor}
+                      />
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -194,6 +254,14 @@ function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
       </Draggable>
     </div>
   );
+}
+
+function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
+  const { open, closeSettings } = useSettings();
+  const navigation = useSettingsNavigation(modules, open);
+
+  if (!open) return <></>;
+  return <SettingsModal modules={modules} navigation={navigation} onCloseSettings={closeSettings} />;
 }
 
 export default SettingsApp;

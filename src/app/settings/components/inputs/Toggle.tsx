@@ -8,7 +8,8 @@ interface ToggleProps {
 export default function Toggle({ value, label, disabled, onChange }: ToggleProps): React.JSX.Element {
   return (
     <button
-      className={`zenx-toggle${value ? ' active' : ''}`}
+      type="button"
+      className="zenx-toggle"
       aria-label={label}
       aria-pressed={value}
       disabled={disabled}

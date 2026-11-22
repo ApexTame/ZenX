@@ -110,6 +110,7 @@ function createMountOwner(pageDocument: Document) {
   const entries = new Map<number, ReactNode>();
   const placements = new Set<MountBoundary>();
   const observer = new MutationObserver((records) => {
+    if (!placements.size) return;
     const targets = new Set(records.map((record) => record.target));
     placements.forEach((mount) => {
       if (mount.props.target && targets.has(mount.props.target)) mount.place();

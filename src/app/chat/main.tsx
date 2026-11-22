@@ -42,7 +42,7 @@ export function mountChat(chatModules: ChatModule[]): () => void {
     const routeKey = getKickRouteKey(route);
     if (!chatRoot) {
       chatHost = document.createElement('div');
-      chatHost.className = 'zenx-chat-surface';
+      chatHost.className = 'zenx-chat';
       chatRoot = mountComponent(chatHost);
     }
     if (container !== mountedContainer && chatHost) {

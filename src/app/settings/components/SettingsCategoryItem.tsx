@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import ChevronDownIcon from '~/assets/Icons/ControlIcons/ChevronDownIcon';
 import ChatIcon from '~/assets/Icons/SettingsIcons/ChatIcon';
 import AppearanceIcon from '~/assets/Icons/SettingsIcons/AppearanceIcon';
@@ -26,7 +27,7 @@ function CategoryIcon({ categoryId }: { categoryId: number }): React.JSX.Element
   return <VideoIcon />;
 }
 
-export function SettingsCategoryItem({
+export const SettingsCategoryItem = memo(function SettingsCategoryItem({
   category,
   isActive,
   activeSubcategoryId,
@@ -37,9 +38,9 @@ export function SettingsCategoryItem({
 }: SettingsCategoryItemProps): React.JSX.Element {
   const hasSubcategories = category.subcategories.length > 0;
   return (
-    <div className="zenx-settings-category">
+    <div>
       <button
-        className={`zenx-settings-category-button${isActive ? ' active' : ''}`}
+        type="button"
         aria-current={isActive ? 'page' : undefined}
         aria-expanded={hasSubcategories ? isActive : undefined}
         aria-label={category.name}
@@ -47,23 +48,23 @@ export function SettingsCategoryItem({
         onClick={() => onSelect(category.id)}
       >
         <CategoryIcon categoryId={category.id} />
-        <span className="zenx-settings-category-label">
+        <span>
           {category.name}
           {hasCategoryNotice && <UpdateDot />}
         </span>
-        {hasSubcategories && <ChevronDownIcon className="zenx-settings-category-arrow" aria-hidden="true" />}
+        {hasSubcategories && <ChevronDownIcon aria-hidden="true" />}
       </button>
 
       {isActive && hasSubcategories && (
-        <div className="zenx-settings-category-items">
-          <div className="zenx-settings-category-links">
+        <div>
+          <div>
             {category.subcategories.map((subcategory) => {
               const isSubcategoryActive = subcategory.id === activeSubcategoryId;
               const hasSubcategoryNotice = subcategory.modules.some((module) => moduleNoticeIds.has(module.id));
 
               return (
                 <button
-                  className={`zenx-settings-subcategory${isSubcategoryActive ? ' active' : ''}`}
+                  type="button"
                   aria-current={isSubcategoryActive ? 'page' : undefined}
                   key={subcategory.id}
                   onClick={() => onSubcategorySelect(category.id, subcategory.id)}
@@ -80,4 +81,4 @@ export function SettingsCategoryItem({
       )}
     </div>
   );
-}
+});

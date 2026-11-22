@@ -12,23 +12,22 @@ export function Profile({ user }: ProfileProps): React.JSX.Element {
   return (
     <div className="zenx-settings-profile">
       <div>
-        <h2 className="zenx-settings-content-title">Profile</h2>
-        <div className="zenx-settings-profile-user">
+        <h2>Profile</h2>
+        <div>
           <Avatar
-            className="zenx-settings-profile-avatar"
             userId={user?.id ?? 0}
             username={user?.username ?? 'Kick user'}
             profileImageUrl={user?.profileImageUrl ?? null}
             loading={!user}
           />
           <div>
-            <span className="zenx-settings-profile-name">{user?.username ?? 'Kick user'}</span>
+            <span>{user?.username ?? 'Kick user'}</span>
             <span>{user ? `kick.com/${user.slug}` : 'Kick account unavailable'}</span>
           </div>
         </div>
       </div>
 
-      <div className="zenx-settings-profile-buttons">
+      <div>
         <button type="button" onClick={importSettings}>
           Import
         </button>
@@ -36,11 +35,7 @@ export function Profile({ user }: ProfileProps): React.JSX.Element {
           Export
         </button>
       </div>
-      {message && (
-        <span className="zenx-settings-profile-message" role="status">
-          {message}
-        </span>
-      )}
+      {message && <span role="status">{message}</span>}
     </div>
   );
 }

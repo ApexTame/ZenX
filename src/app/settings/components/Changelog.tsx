@@ -10,11 +10,7 @@ function renderInline(value: string, line: number): ReactNode[] {
     }
 
     if (part.startsWith('**') && part.endsWith('**')) {
-      return (
-        <span className="zenx-settings-changelog-bold" key={key}>
-          {part.slice(2, -2)}
-        </span>
-      );
+      return <b key={key}>{part.slice(2, -2)}</b>;
     }
 
     return part;
@@ -74,12 +70,12 @@ function renderChangelog(markdown: string): ReactNode[] {
   return blocks;
 }
 
-export default function Changelog(): React.JSX.Element {
-  const content = renderChangelog(changelog);
+const changelogBlocks = renderChangelog(changelog);
 
+export default function Changelog(): React.JSX.Element {
   return (
     <div className="zenx-settings-changelog">
-      {content.length ? content : <p className="zenx-settings-changelog-empty">No changelog entries yet.</p>}
+      {changelogBlocks.length ? changelogBlocks : <p>No changelog entries yet.</p>}
     </div>
   );
 }

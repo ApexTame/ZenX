@@ -14,6 +14,15 @@ function getMenuPosition(wrapper: HTMLElement): React.CSSProperties {
   };
 }
 
+function samePosition(left: React.CSSProperties, right: React.CSSProperties): boolean {
+  return (
+    left.width === right.width &&
+    left.height === right.height &&
+    left.left === right.left &&
+    left.bottom === right.bottom
+  );
+}
+
 export function useEmoteMenuButton(wrapper: HTMLElement) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<React.CSSProperties>({});
@@ -21,7 +30,21 @@ export function useEmoteMenuButton(wrapper: HTMLElement) {
 
   useEffect(() => {
     if (!open) return;
-    const updatePosition = (): void => setPosition(getMenuPosition(wrapper));
+    let frame = 0;
+    const updatePosition = (): void => {
+      frame = 0;
+      const next = getMenuPosition(wrapper);
+      setPosition((current) => (samePosition(current, next) ? current : next));
+    };
+    const schedulePosition = (): void => {
+      if (!frame) frame = window.requestAnimationFrame(updatePosition);
+    };
+    const handleScroll = (event: Event): void => {
+      const target = event.target;
+      // Ignore scrolling inside unrelated containers (such as the emote grid or live chat).
+      if (target instanceof Node && target !== document && !target.contains(wrapper)) return;
+      schedulePosition();
+    };
     const closeOnEscape = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') close();
     };
@@ -31,21 +54,25 @@ export function useEmoteMenuButton(wrapper: HTMLElement) {
     };
 
     updatePosition();
-    window.addEventListener('resize', updatePosition);
-    window.addEventListener('scroll', updatePosition, true);
+    window.addEventListener('resize', schedulePosition);
+    window.addEventListener('scroll', handleScroll, { capture: true, passive: true });
     document.addEventListener('keydown', closeOnEscape);
     document.addEventListener('pointerdown', closeOutside);
     return (): void => {
-      window.removeEventListener('resize', updatePosition);
-      window.removeEventListener('scroll', updatePosition, true);
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('resize', schedulePosition);
+      window.removeEventListener('scroll', handleScroll, true);
       document.removeEventListener('keydown', closeOnEscape);
       document.removeEventListener('pointerdown', closeOutside);
     };
   }, [close, open, wrapper]);
 
-  const select = (emote: ChatEmote): void => {
-    insertEditorEmote(emote, { input: getEmoteInput(wrapper), restoreCapturedSelection: true });
-  };
+  const select = useCallback(
+    (emote: ChatEmote): void => {
+      insertEditorEmote(emote, { input: getEmoteInput(wrapper), restoreCapturedSelection: true });
+    },
+    [wrapper],
+  );
 
   return {
     open,

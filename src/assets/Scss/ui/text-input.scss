@@ -6,10 +6,13 @@
 
   .zenx-text-input {
     width: 100%;
+  }
+
+  &[data-unit] .zenx-text-input {
     padding-right: 36px;
   }
 
-  .zenx-text-input-unit {
+  > span {
     position: absolute;
     top: 50%;
     right: 12px;

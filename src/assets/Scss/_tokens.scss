@@ -29,10 +29,10 @@
   --zenx-text-muted: rgb(240 240 240 / 50%);
   --zenx-text-disabled: rgb(240 240 240 / 38%);
   --zenx-player-control-icon: #fff;
-  --zenx-font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, blinkmacsystemfont, 'Segoe UI', sans-serif;
+  --zenx-font-family: 'Inter', 'Inter Fallback', system-ui, -apple-system, blinkmacsystemfont, 'Segoe UI', sans-serif;
   --zenx-radius: 4px;
   --zenx-radius-large: 6px;
-  --zenx-shadow-elevated: 0 28px 90px rgb(0 0 0 / 72%), 0 0 0 1px rgb(0 0 0 / 35%);
+  --zenx-shadow-elevated: 0 12px 28px rgb(0 0 0 / 60%), 0 0 0 1px rgb(0 0 0 / 35%);
   --zenx-player-menu-shadow: 0 10px 38px -10px rgb(22 23 24 / 35%), 0 10px 20px -15px rgb(22 23 24 / 20%);
 }
 
@@ -56,14 +56,11 @@
 }
 
 #zenx-root {
-  position: fixed;
-  inset: 0;
-  z-index: 99999;
+  display: contents;
   color: var(--zenx-text);
   font-family: var(--zenx-font-family);
   font-size: 13px;
   line-height: 1.4;
-  pointer-events: none;
 
   *,
   *::before,
@@ -111,7 +108,4 @@
 
 body {
   font-family: var(--zenx-font-family);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
 }

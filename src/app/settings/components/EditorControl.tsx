@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { SettingsOption } from '~/app/settings/components/SettingsOption';
 import type { SettingsEditorModule } from '~/app/settings/settings';
 import { useModuleDisabled } from '~/app/settings/useModuleDisabled';
@@ -11,8 +11,15 @@ interface EditorControlProps {
   onOpen: (module: SettingsEditorModule) => void;
 }
 
-export function EditorControl({ module, definitions, notice, onOpen }: EditorControlProps): React.JSX.Element {
-  const [hasData, setHasData] = useState(false);
+const editorDataCache = new Map<string, boolean>();
+
+export const EditorControl = memo(function EditorControl({
+  module,
+  definitions,
+  notice,
+  onOpen,
+}: EditorControlProps): React.JSX.Element {
+  const [hasData, setHasData] = useState(() => editorDataCache.get(module.id) ?? false);
   const disabled = useModuleDisabled(module, definitions);
 
   useEffect(() => {
@@ -23,6 +30,7 @@ export function EditorControl({ module, definitions, notice, onOpen }: EditorCon
     const update = (): void => {
       const currentRevision = ++revision;
       void readHasData().then((value) => {
+        editorDataCache.set(module.id, value);
         if (active && currentRevision === revision) setHasData(value);
       });
     };
@@ -36,9 +44,9 @@ export function EditorControl({ module, definitions, notice, onOpen }: EditorCon
 
   return (
     <SettingsOption module={module} notice={notice}>
-      <button className="zenx-settings-editor-button" disabled={disabled} onClick={() => onOpen(module)}>
+      <button type="button" className="zenx-settings-editor-button" disabled={disabled} onClick={() => onOpen(module)}>
         {module.buttonLabel ?? (hasData ? 'Edit' : 'Add')}
       </button>
     </SettingsOption>
   );
-}
+});

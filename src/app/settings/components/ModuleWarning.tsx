@@ -37,20 +37,24 @@ export function ModuleWarning({ warning, onCancel, onConfirm }: ModuleWarningPro
         onCancel();
       }}
     >
-      <div className="zenx-settings-warning-heading">
+      <div>
         <AlertIcon aria-hidden="true" />
         <h3 id={titleId}>{warning.title}</h3>
       </div>
 
-      <div id={descriptionId} className="zenx-settings-warning-content">
+      <div id={descriptionId}>
         <p>{warning.description}</p>
 
-        {warning.note ? <p className="note">{warning.note}</p> : null}
+        {warning.note ? <p>{warning.note}</p> : null}
       </div>
 
-      <div className="zenx-settings-warning-actions">
-        <button onClick={onCancel}>Cancel</button>
-        <button onClick={onConfirm}>{warning.confirmLabel ?? 'Enable'}</button>
+      <div>
+        <button type="button" onClick={onCancel}>
+          Cancel
+        </button>
+        <button type="button" onClick={onConfirm}>
+          {warning.confirmLabel ?? 'Enable'}
+        </button>
       </div>
     </dialog>,
     portalTarget,

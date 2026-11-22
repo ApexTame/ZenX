@@ -33,6 +33,7 @@ export function useSlider({
   const valueRef = useRef(normalizeSliderValue(value, min, max, step));
   const pendingValueRef = useRef<number | null>(null);
   const draggingRef = useRef(false);
+  const boundsRef = useRef<DOMRect | null>(null);
   const frameRef = useRef(0);
   const normalizedValue = normalizeSliderValue(value, min, max, step);
 
@@ -71,7 +72,7 @@ export function useSlider({
     pendingValueRef.current = null;
     window.cancelAnimationFrame(frameRef.current);
     frameRef.current = 0;
-    renderValue(normalizedValue);
+    if (!Object.is(valueRef.current, normalizedValue)) renderValue(normalizedValue);
   }, [normalizedValue, renderValue]);
 
   useEffect(
@@ -82,13 +83,14 @@ export function useSlider({
   );
 
   const updateFromPointer = (event: ReactPointerEvent<HTMLButtonElement>): void => {
-    const bounds = event.currentTarget.getBoundingClientRect();
+    const bounds = boundsRef.current ?? event.currentTarget.getBoundingClientRect();
     scheduleValue(getSliderValueAtPosition(event.clientX, bounds.left, bounds.width, min, max, step));
   };
 
   const startDragging = (event: ReactPointerEvent<HTMLButtonElement>): void => {
     if (disabled) return;
     draggingRef.current = true;
+    boundsRef.current = event.currentTarget.getBoundingClientRect();
     event.currentTarget.setPointerCapture(event.pointerId);
     updateFromPointer(event);
   };
@@ -100,6 +102,7 @@ export function useSlider({
   const commitDrag = (): void => {
     if (!draggingRef.current) return;
     draggingRef.current = false;
+    boundsRef.current = null;
     flushFrame(false);
     if (!Object.is(valueRef.current, normalizedValue)) onChange(valueRef.current);
     else onPreview?.(valueRef.current);

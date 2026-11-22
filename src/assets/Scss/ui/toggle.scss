@@ -28,22 +28,24 @@
     transition: transform 0.2s ease;
   }
 
-  &.active {
+  &[aria-pressed='true'],
+  &[aria-pressed='true']:hover:not(:disabled) {
     background: var(--zenx-accent);
     border-color: var(--zenx-accent);
   }
 
-  &.active:hover:not(:disabled) {
-    background: var(--zenx-accent);
-    border-color: var(--zenx-accent);
-  }
-
-  &.active span {
+  &[aria-pressed='true'] span {
     transform: translateX(20px);
   }
 
   &:disabled {
     cursor: not-allowed;
     opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zenx-toggle span {
+    transition: none;
   }
 }

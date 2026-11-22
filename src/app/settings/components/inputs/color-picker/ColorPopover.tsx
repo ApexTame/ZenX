@@ -42,15 +42,11 @@ export function ColorPopover({
 
   return (
     <>
-      <div className="zenx-color-picker-header">
-        <span
-          className="zenx-color-picker-current"
-          style={{ backgroundColor: validDraft ?? currentHex }}
-          aria-hidden="true"
-        />
-        <label className="zenx-color-picker-value" htmlFor={`${pickerId}-hex`}>
+      <div>
+        <span style={{ backgroundColor: validDraft ?? currentHex }} aria-hidden="true" />
+        <label htmlFor={`${pickerId}-hex`}>
           <span>Hex color</span>
-          <span className={`zenx-color-picker-value-input${validDraft ? '' : ' invalid'}`}>
+          <span data-invalid={!validDraft || undefined}>
             <span aria-hidden="true">#</span>
             <input
               ref={focusInput}

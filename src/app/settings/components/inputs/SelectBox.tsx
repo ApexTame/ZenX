@@ -35,6 +35,7 @@ export default function SelectBox<T extends string>({
     <div className={`zenx-select-box${disabled ? ' disabled' : ''}${isOpen ? ' open' : ''}`}>
       <button
         ref={triggerRef}
+        type="button"
         className="zenx-select-box-trigger"
         aria-label={ariaLabel}
         aria-haspopup="listbox"
@@ -69,6 +70,7 @@ export default function SelectBox<T extends string>({
               const optionButton = (
                 <button
                   key={option.value}
+                  type="button"
                   id={`${baseId}-option-${index}`}
                   className={`zenx-select-box-option${index === highlightedIndex ? ' highlighted' : ''}${selected ? ' selected' : ''}`}
                   aria-selected={selected}

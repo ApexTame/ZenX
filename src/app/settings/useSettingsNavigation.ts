@@ -2,16 +2,27 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ModuleDefinition } from '~/modules/moduleDefinition';
 import type { SettingsEditorModule, SettingsSearchResult, SettingsSelection } from '~/app/settings/settings';
 import {
-  createSettingsCategories,
-  findSettingsLocation,
+  createSettingsIndex,
   getDefaultSelection,
   getModuleAnchorId,
-  getSettingsSearchResults,
   getSubcategoryAnchorId,
+  resolveSettingsLocation,
+  searchSettings,
 } from '~/app/settings/settings';
 
 type SettingsPanel = { kind: 'category' } | { kind: 'profile' } | { kind: 'editor'; module: SettingsEditorModule };
+
 const SidebarCollapsedStorageKey = 'zenx-settings-sidebar-collapsed';
+const ScrollMinDurationMs = 280;
+const ScrollMaxDurationMs = 420;
+
+function easeOutCubic(progress: number): number {
+  return 1 - (1 - progress) ** 3;
+}
+
+function getScrollDuration(distance: number): number {
+  return Math.min(ScrollMaxDurationMs, Math.max(ScrollMinDurationMs, 240 + Math.abs(distance) * 0.055));
+}
 
 function readSidebarCollapsed(): boolean {
   try {
@@ -22,81 +33,172 @@ function readSidebarCollapsed(): boolean {
 }
 
 export function useSettingsNavigation(modules: Record<string, ModuleDefinition>, open: boolean) {
-  const categories = useMemo(() => createSettingsCategories(modules), [modules]);
-  const [selection, setSelection] = useState<SettingsSelection>(() => getDefaultSelection(categories));
+  const index = useMemo(() => createSettingsIndex(modules), [modules]);
+  const [selection, setSelection] = useState<SettingsSelection>(() => getDefaultSelection(index));
   const [panel, setPanel] = useState<SettingsPanel>({ kind: 'category' });
   const [searchQuery, setSearchText] = useState('');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
   const contentRef = useRef<HTMLDivElement>(null);
   const scrollingTo = useRef<SettingsSelection | null>(null);
   const scrollFrame = useRef(0);
-  const scrollTimer = useRef(0);
-  const location = findSettingsLocation(categories, selection);
-  const searchResults = useMemo(() => getSettingsSearchResults(categories, searchQuery), [categories, searchQuery]);
+  const scrollAbort = useRef<(() => void) | null>(null);
+
+  const location = resolveSettingsLocation(index, selection);
+  const searchResults = useMemo(() => searchSettings(index, searchQuery), [index, searchQuery]);
 
   const cancelScroll = useCallback((): void => {
     window.cancelAnimationFrame(scrollFrame.current);
-    window.clearTimeout(scrollTimer.current);
+    scrollFrame.current = 0;
+    scrollAbort.current?.();
+    scrollAbort.current = null;
     scrollingTo.current = null;
   }, []);
 
-  const scrollTo = (next: SettingsSelection, anchorId: string | null, center = false): void => {
-    cancelScroll();
-    scrollingTo.current = next.subcategoryId ? next : null;
-    scrollFrame.current = window.requestAnimationFrame(() => {
-      scrollFrame.current = 0;
-      const scroller = contentRef.current;
-      const target = anchorId ? scroller?.querySelector<HTMLElement>(`#${CSS.escape(anchorId)}`) : null;
-      if (!scroller || (anchorId && !target)) {
-        scrollingTo.current = null;
+  const scrollTo = useCallback(
+    (next: SettingsSelection, anchorId: string | null, center = false, sameCategoryMounted = false): void => {
+      cancelScroll();
+      scrollingTo.current = next.subcategoryId ? next : null;
+
+      const runScroll = (): void => {
+        scrollFrame.current = 0;
+        const scroller = contentRef.current;
+        const target = anchorId ? scroller?.querySelector<HTMLElement>(`#${CSS.escape(anchorId)}`) : null;
+        if (!scroller || (anchorId && !target)) {
+          scrollingTo.current = null;
+          return;
+        }
+
+        const getDestination = (): number => {
+          const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+          if (!target) return 0;
+          // Fall back to the containing section when a module sits inside a skipped content-visibility subtree.
+          const measuredTarget =
+            center && target.offsetHeight === 0
+              ? (target.closest<HTMLElement>('.zenx-settings-subcategories > div') ?? target)
+              : target;
+          const offset =
+            measuredTarget.offsetParent === scroller.offsetParent
+              ? measuredTarget.offsetTop - scroller.offsetTop
+              : measuredTarget.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+          const rawTop = offset - (center ? (scroller.clientHeight - measuredTarget.offsetHeight) / 2 : 16);
+          return Math.min(maxScroll, Math.max(0, rawTop));
+        };
+
+        const destination = getDestination();
+        const startTop = scroller.scrollTop;
+        const distance = destination - startTop;
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (center) target?.focus({ preventScroll: true });
+
+        if (reducedMotion || Math.abs(distance) <= 1) {
+          scroller.scrollTop = destination;
+          scrollingTo.current = null;
+          return;
+        }
+
+        const duration = getScrollDuration(distance);
+        const startedAt = performance.now();
+        const abortOnUserInput = (): void => cancelScroll();
+        scroller.addEventListener('wheel', abortOnUserInput, { passive: true, once: true });
+        scroller.addEventListener('pointerdown', abortOnUserInput, { passive: true, once: true });
+        scroller.addEventListener('touchstart', abortOnUserInput, { passive: true, once: true });
+        scrollAbort.current = (): void => {
+          scroller.removeEventListener('wheel', abortOnUserInput);
+          scroller.removeEventListener('pointerdown', abortOnUserInput);
+          scroller.removeEventListener('touchstart', abortOnUserInput);
+        };
+
+        const step = (now: number): void => {
+          const progress = Math.min(1, (now - startedAt) / duration);
+          scroller.scrollTop = startTop + distance * easeOutCubic(progress);
+          if (progress < 1) {
+            scrollFrame.current = window.requestAnimationFrame(step);
+            return;
+          }
+          const finalDestination = getDestination();
+          if (Math.abs(finalDestination - scroller.scrollTop) > 1) scroller.scrollTop = finalDestination;
+          if (center) target?.focus({ preventScroll: true });
+          scrollFrame.current = 0;
+          scrollAbort.current?.();
+          scrollAbort.current = null;
+          scrollingTo.current = null;
+        };
+        scrollFrame.current = window.requestAnimationFrame(step);
+      };
+
+      if (sameCategoryMounted && (!anchorId || contentRef.current?.querySelector(`#${CSS.escape(anchorId)}`))) {
+        runScroll();
+      } else {
+        scrollFrame.current = window.requestAnimationFrame(runScroll);
+      }
+    },
+    [cancelScroll],
+  );
+
+  const selectCategory = useCallback(
+    (categoryId: number): void => {
+      const category = index.categoryById.get(categoryId);
+      if (!category) return;
+      const next: SettingsSelection = { categoryId, subcategoryId: category.subcategories[0]?.id ?? null };
+      const stayingOnCategory = panel.kind === 'category' && !searchQuery.trim() && categoryId === location.category.id;
+
+      setPanel((current) => (current.kind === 'category' ? current : { kind: 'category' }));
+      setSearchText((current) => (current ? '' : current));
+      setSelection((current) =>
+        current.categoryId === next.categoryId && current.subcategoryId === next.subcategoryId ? current : next,
+      );
+
+      if (stayingOnCategory) {
+        scrollTo(next, null, false, true);
         return;
       }
-      const offset = target
-        ? target.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
-        : 0;
-      const top = target ? offset - (center ? (scroller.clientHeight - target.offsetHeight) / 2 : 16) : 0;
-      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      scroller.scrollTo({ top, behavior: reducedMotion ? 'instant' : 'smooth' });
-      if (center) target?.focus({ preventScroll: true });
-      scrollTimer.current = window.setTimeout(() => {
-        scrollingTo.current = null;
-        scrollTimer.current = 0;
-      }, 500);
-    });
-  };
+      cancelScroll();
+      if (contentRef.current) contentRef.current.scrollTop = 0;
+    },
+    [cancelScroll, index, location.category.id, panel.kind, scrollTo, searchQuery],
+  );
 
-  const navigateTo = (next: SettingsSelection, anchorId: string | null, focusModule = false): void => {
-    setPanel({ kind: 'category' });
-    setSearchText('');
-    setSelection(next);
-    scrollTo(next, anchorId, focusModule);
-  };
+  const selectSubcategory = useCallback(
+    (categoryId: number, subcategoryId: string): void => {
+      const next: SettingsSelection = { categoryId, subcategoryId };
+      const sameCategoryMounted =
+        panel.kind === 'category' && !searchQuery.trim() && categoryId === location.category.id;
+      setPanel((current) => (current.kind === 'category' ? current : { kind: 'category' }));
+      setSearchText((current) => (current ? '' : current));
+      setSelection((current) =>
+        current.categoryId === next.categoryId && current.subcategoryId === next.subcategoryId ? current : next,
+      );
+      scrollTo(next, getSubcategoryAnchorId(categoryId, subcategoryId), false, sameCategoryMounted);
+    },
+    [location.category.id, panel.kind, scrollTo, searchQuery],
+  );
 
-  const selectSubcategory = (categoryId: number, subcategoryId: string): void => {
-    navigateTo({ categoryId, subcategoryId }, getSubcategoryAnchorId(categoryId, subcategoryId));
-  };
+  const selectSearchResult = useCallback(
+    (result: SettingsSearchResult): void => {
+      const next: SettingsSelection = { categoryId: result.categoryId, subcategoryId: result.subcategoryId };
+      setPanel((current) => (current.kind === 'category' ? current : { kind: 'category' }));
+      setSearchText((current) => (current ? '' : current));
+      setSelection(next);
+      scrollTo(next, getModuleAnchorId(result.module.id), true, false);
+    },
+    [scrollTo],
+  );
 
-  const selectCategory = (categoryId: number): void => {
-    const category = categories.find((item) => item.id === categoryId);
-    if (category) navigateTo({ categoryId, subcategoryId: category.subcategories[0]?.id ?? null }, null);
-  };
-
-  const selectSearchResult = (result: SettingsSearchResult): void => {
-    const { categoryId, subcategoryId, module } = result;
-    navigateTo({ categoryId, subcategoryId }, getModuleAnchorId(module.id), true);
-  };
-
-  const selectProfile = (): void => {
-    setPanel({ kind: 'profile' });
-    setSearchText('');
-    contentRef.current?.scrollTo({ top: 0, behavior: 'instant' });
-  };
-
-  const setSearchQuery = (query: string): void => {
+  const selectProfile = useCallback((): void => {
     cancelScroll();
-    setSearchText(query);
-    contentRef.current?.scrollTo({ top: 0, behavior: 'instant' });
-  };
+    setPanel((current) => (current.kind === 'profile' ? current : { kind: 'profile' }));
+    setSearchText((current) => (current ? '' : current));
+    if (contentRef.current) contentRef.current.scrollTop = 0;
+  }, [cancelScroll]);
+
+  const setSearchQuery = useCallback(
+    (query: string): void => {
+      cancelScroll();
+      setSearchText(query);
+      if (contentRef.current) contentRef.current.scrollTop = 0;
+    },
+    [cancelScroll],
+  );
 
   const setVisibleSubcategory = useCallback((categoryId: number, subcategoryId: string): void => {
     const target = scrollingTo.current;
@@ -112,6 +214,21 @@ export function useSettingsNavigation(modules: Record<string, ModuleDefinition>,
   const toggleSidebar = useCallback((): void => {
     setSidebarCollapsed((current) => !current);
   }, []);
+
+  const openEditor = useCallback(
+    (module: SettingsEditorModule): void => {
+      cancelScroll();
+      setPanel({ kind: 'editor', module });
+      if (contentRef.current) contentRef.current.scrollTop = 0;
+    },
+    [cancelScroll],
+  );
+
+  const closeEditor = useCallback((): void => {
+    if (panel.kind !== 'editor') return;
+    setPanel({ kind: 'category' });
+    scrollTo(selection, getModuleAnchorId(panel.module.id), true, false);
+  }, [panel, scrollTo, selection]);
 
   useEffect(() => {
     try {
@@ -142,20 +259,9 @@ export function useSettingsNavigation(modules: Record<string, ModuleDefinition>,
 
   useEffect(() => (open ? cancelScroll : undefined), [open, cancelScroll]);
 
-  const openEditor = (module: SettingsEditorModule): void => {
-    setPanel({ kind: 'editor', module });
-    cancelScroll();
-    contentRef.current?.scrollTo({ top: 0, behavior: 'instant' });
-  };
-
-  const closeEditor = (): void => {
-    if (panel.kind !== 'editor') return;
-    setPanel({ kind: 'category' });
-    scrollTo(selection, getModuleAnchorId(panel.module.id), true);
-  };
-
   return {
-    categories,
+    categories: index.categories,
+    categoryById: index.categoryById,
     panel,
     searchQuery,
     searchResults,
