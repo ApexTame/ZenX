@@ -1,21 +1,4 @@
 .zenx-auto-messages-editor {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  color: var(--zenx-text);
-
-  .zenx-settings-editor-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-
-    > svg {
-      width: 12px;
-      height: 12px;
-    }
-  }
-
   button:disabled {
     opacity: 0.4;
     cursor: default;
@@ -69,7 +52,6 @@
 }
 
 .zenx-auto-message-rule-actions,
-.zenx-auto-message-actions,
 .zenx-auto-message-field-heading {
   display: flex;
   align-items: center;
@@ -298,10 +280,6 @@
 
 .zenx-auto-message-rule-actions {
   flex: none;
-}
-
-.zenx-auto-message-actions {
-  justify-content: flex-end;
 }
 
 .zenx-auto-message-delete {

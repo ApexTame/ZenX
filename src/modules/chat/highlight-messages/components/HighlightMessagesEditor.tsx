@@ -1,5 +1,4 @@
-import { EditorHeading } from '~/UI/EditorHeading';
-import { EditorActions } from '~/UI/EditorActions';
+import { EditorPanel } from '~/UI/EditorPanel';
 import Toggle from '~/app/settings/components/inputs/Toggle';
 import { useAutosaveEditor } from '~/composables/useAutosaveEditor';
 import {
@@ -25,36 +24,31 @@ export function HighlightMessagesEditor({ onClose }: ModuleEditorProps): React.J
       : `${selectedRoles} ${selectedRoles === 1 ? 'role' : 'roles'} selected`;
 
   return (
-    <div className="zenx-highlight-message-editor">
-      <div className="zenx-highlight-message-panel zenx-editor-panel">
-        <EditorHeading title="Message roles" description={selectedRolesLabel} />
-
-        <div className="zenx-highlight-message-roles" inert={!ready}>
-          {HighlightMessageRoles.map((role) => (
-            <div className={`zenx-highlight-message-role${settings[role.id] ? ' active' : ''}`} key={role.id}>
-              <div>
-                <span>{role.label}</span>
-                <span className="zenx-highlight-message-description">{role.description}</span>
-              </div>
-              <Toggle
-                value={settings[role.id]}
-                label={`Highlight ${role.label} messages`}
-                disabled={false}
-                onChange={(enabled) => updateValue({ ...settings, [role.id]: enabled })}
-              />
+    <EditorPanel
+      className="zenx-highlight-message-editor"
+      title="Message roles"
+      description={selectedRolesLabel}
+      ready={ready}
+      error={error}
+      onDone={finishEditing}
+      doneTone="primary"
+    >
+      <div className="zenx-highlight-message-roles" inert={!ready}>
+        {HighlightMessageRoles.map((role) => (
+          <div className={`zenx-highlight-message-role${settings[role.id] ? ' active' : ''}`} key={role.id}>
+            <div>
+              <span>{role.label}</span>
+              <span className="zenx-highlight-message-description">{role.description}</span>
             </div>
-          ))}
-        </div>
-
-        {!ready && !error && <span>Loading your settings…</span>}
-        {error && <span>{error}</span>}
-
-        <EditorActions className="zenx-highlight-message-actions">
-          <button className="zenx-settings-editor-button zenx-highlight-message-done" onClick={finishEditing}>
-            Done
-          </button>
-        </EditorActions>
+            <Toggle
+              value={settings[role.id]}
+              label={`Highlight ${role.label} messages`}
+              disabled={false}
+              onChange={(enabled) => updateValue({ ...settings, [role.id]: enabled })}
+            />
+          </div>
+        ))}
       </div>
-    </div>
+    </EditorPanel>
   );
 }

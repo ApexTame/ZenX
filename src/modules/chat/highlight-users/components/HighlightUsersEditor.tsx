@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import AddIcon from '~/assets/Icons/ControlIcons/AddIcon';
-import { EditorActions } from '~/UI/EditorActions';
-import { EditorHeading } from '~/UI/EditorHeading';
-import { EditorStatus } from '~/UI/EditorStatus';
+import { EditorPanel } from '~/UI/EditorPanel';
 import { useAutosaveEditor } from '~/composables/useAutosaveEditor';
 import { getPublicUserProfile } from '~/lib/Kick/getUser';
 import { HighlightUserRow } from '~/modules/chat/highlight-users/components/HighlightUserRow';
@@ -48,8 +46,26 @@ export function HighlightUsersEditor({ onClose }: ModuleEditorProps): React.JSX.
   };
 
   return (
-    <div className="zenx-editor">
-      <EditorStatus ready={ready} error={error} />
+    <EditorPanel
+      variant="plain"
+      title={draft ? undefined : 'Highlighted users'}
+      description={draft ? undefined : 'Choose which Kick users stand out in chat.'}
+      headerAction={
+        draft ? undefined : (
+          <button
+            type="button"
+            className="zenx-settings-editor-button"
+            disabled={!ready}
+            onClick={() => setDraft({ username: '', color: DefaultHighlightColor })}
+          >
+            <AddIcon aria-hidden="true" /> Add user
+          </button>
+        )
+      }
+      ready={ready}
+      error={error}
+      onDone={!draft && (ready || error) ? finishEditing : undefined}
+    >
       {draft ? (
         <HighlightUsersForm
           user={draft}
@@ -62,41 +78,23 @@ export function HighlightUsersEditor({ onClose }: ModuleEditorProps): React.JSX.
           onCancel={() => setDraft(null)}
         />
       ) : (
-        <>
-          <EditorHeading title="Highlighted users" description="Choose which Kick users stand out in chat.">
-            <button
-              className="zenx-settings-editor-button"
-              disabled={!ready}
-              onClick={() => setDraft({ username: '', color: DefaultHighlightColor })}
-            >
-              <AddIcon aria-hidden="true" /> Add user
-            </button>
-          </EditorHeading>
-          {ready &&
-            (value.users.length ? (
-              <div className="zenx-editor-list">
-                {value.users.map((user) => (
-                  <HighlightUserRow
-                    key={user.username}
-                    user={user}
-                    loadProfile={loadProfile}
-                    onEdit={() => setDraft(user)}
-                    onColorChange={(color) => saveUser(user.username, { ...user, color })}
-                  />
-                ))}
-              </div>
-            ) : (
-              <p className="zenx-editor-list-empty">No highlighted users yet.</p>
+        ready &&
+        (value.users.length ? (
+          <div className="zenx-editor-list">
+            {value.users.map((user) => (
+              <HighlightUserRow
+                key={user.username}
+                user={user}
+                loadProfile={loadProfile}
+                onEdit={() => setDraft(user)}
+                onColorChange={(color) => saveUser(user.username, { ...user, color })}
+              />
             ))}
-          {(ready || error) && (
-            <EditorActions className="zenx-editor-form-actions">
-              <button className="zenx-settings-editor-button" onClick={finishEditing}>
-                Done
-              </button>
-            </EditorActions>
-          )}
-        </>
+          </div>
+        ) : (
+          <p className="zenx-editor-list-empty">No highlighted users yet.</p>
+        ))
       )}
-    </div>
+    </EditorPanel>
   );
 }

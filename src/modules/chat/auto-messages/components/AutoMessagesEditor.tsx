@@ -1,5 +1,5 @@
-import { EditorActions } from '~/UI/EditorActions';
 import { EditorHeading } from '~/UI/EditorHeading';
+import { EditorPanel } from '~/UI/EditorPanel';
 import AddIcon from '~/assets/Icons/ControlIcons/AddIcon';
 import { useId, useState } from 'react';
 import { useModuleSetting } from '~/composables/useModuleSetting';
@@ -20,7 +20,7 @@ export function AutoMessagesEditor({ onClose }: ModuleEditorProps): React.JSX.El
   const panelId = useId();
   const enabled = useModuleSetting(AutoMessagesSettingId) === true;
   return (
-    <div className="zenx-auto-messages-editor zenx-editor-panel">
+    <EditorPanel className="zenx-auto-messages-editor" onDone={onClose} doneDisabled={editor.busy}>
       <AutoMessagesTabs selected={tab} onSelect={setTab} panelId={panelId} />
       <div id={panelId} role="tabpanel" aria-label={tab}>
         {tab === 'Info' ? (
@@ -29,6 +29,7 @@ export function AutoMessagesEditor({ onClose }: ModuleEditorProps): React.JSX.El
           <>
             <EditorHeading title="Your messages" description="Sent from your signed-in account.">
               <button
+                type="button"
                 className="zenx-settings-editor-button"
                 disabled={
                   !enabled ||
@@ -85,11 +86,6 @@ export function AutoMessagesEditor({ onClose }: ModuleEditorProps): React.JSX.El
           </>
         )}
       </div>
-      <EditorActions className="zenx-auto-message-actions">
-        <button className="zenx-settings-editor-button" disabled={editor.busy} onClick={onClose}>
-          Done
-        </button>
-      </EditorActions>
-    </div>
+    </EditorPanel>
   );
 }

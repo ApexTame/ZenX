@@ -1,12 +1,5 @@
 .zenx-highlight-message-editor {
-  color: var(--zenx-text);
-
-  .zenx-highlight-message-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    animation: zenx-highlight-message-in 160ms ease-out;
-  }
+  animation: zenx-highlight-message-in 160ms ease-out;
 
   .zenx-highlight-message-roles {
     display: grid;
@@ -55,24 +48,6 @@
       white-space: nowrap;
     }
   }
-
-  .zenx-highlight-message-actions {
-    display: flex;
-    justify-content: flex-end;
-  }
-
-  .zenx-highlight-message-done {
-    color: var(--zenx-text-contrast);
-    background: var(--zenx-accent);
-    border-color: var(--zenx-accent);
-
-    &:hover,
-    &:focus-visible {
-      color: var(--zenx-text-contrast);
-      background: color-mix(in srgb, var(--zenx-accent) 88%, var(--zenx-text-contrast));
-      border-color: color-mix(in srgb, var(--zenx-accent) 88%, var(--zenx-text-contrast));
-    }
-  }
 }
 
 @keyframes zenx-highlight-message-in {
@@ -97,8 +72,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .zenx-highlight-message-editor {
-    .zenx-highlight-message-panel {
-      animation: none;
-    }
+    animation: none;
   }
 }

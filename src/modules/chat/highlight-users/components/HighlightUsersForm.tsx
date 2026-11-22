@@ -60,7 +60,7 @@ export function HighlightUsersForm({
         <span>Highlight color</span>
         <ColorPicker label="Highlight color" value={color} onChange={setColor} />
       </div>
-      <EditorActions className="zenx-editor-form-actions">
+      <EditorActions>
         {onDelete && (
           <button className="zenx-settings-editor-button zenx-editor-delete" onClick={onDelete}>
             <DeleteIcon aria-hidden="true" /> Delete

@@ -107,7 +107,7 @@ export function KeywordRuleForm({
         />
       </label>
       {status && <div role="status">{status}</div>}
-      <EditorActions className="zenx-editor-form-actions">
+      <EditorActions>
         <button
           className="zenx-settings-editor-button zenx-editor-delete"
           aria-label="Delete moderation rule"

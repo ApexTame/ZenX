@@ -4,11 +4,13 @@
   gap: 12px;
   color: var(--zenx-text);
 
-  button.zenx-settings-editor-button {
+  button.zenx-settings-editor-button,
+  a.zenx-settings-editor-button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
+    text-decoration: none;
     white-space: nowrap;
 
     svg {
@@ -20,6 +22,13 @@
       color: var(--zenx-text-contrast);
       background: var(--zenx-accent);
       border-color: var(--zenx-accent);
+
+      &:hover:not(:disabled),
+      &:focus-visible {
+        color: var(--zenx-text-contrast);
+        background: color-mix(in srgb, var(--zenx-accent) 88%, var(--zenx-text-contrast));
+        border-color: color-mix(in srgb, var(--zenx-accent) 88%, var(--zenx-text-contrast));
+      }
     }
   }
 }
@@ -59,8 +68,17 @@
 }
 
 .zenx-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
   padding-top: 12px;
   border-top: 1px solid var(--zenx-border-subtle);
+
+  .zenx-editor-delete {
+    margin-inline-end: auto;
+  }
 }
 
 .zenx-editor-list {
@@ -147,16 +165,5 @@
         border-color: var(--zenx-border);
       }
     }
-  }
-}
-
-.zenx-editor-form-actions {
-  display: flex;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 8px;
-
-  .zenx-editor-delete {
-    margin-inline-end: auto;
   }
 }

@@ -1,7 +1,5 @@
 import { KicksAppearanceChoice } from '~/modules/chat/kicks-appearance/components/KicksAppearanceChoice';
-import { EditorHeading } from '~/UI/EditorHeading';
-import { EditorActions } from '~/UI/EditorActions';
-import { EditorStatus } from '~/UI/EditorStatus';
+import { EditorPanel } from '~/UI/EditorPanel';
 import { useAutosaveEditor } from '~/composables/useAutosaveEditor';
 import type { ModuleEditorProps } from '~/modules/moduleDefinition';
 import {
@@ -19,12 +17,14 @@ export function KicksAppearanceEditor({ onClose }: ModuleEditorProps): React.JSX
   });
 
   return (
-    <div className="zenx-kicks-editor zenx-editor-panel">
-      <EditorHeading
-        title="KICKs gifts"
-        description="Keep gift cards, show compact chat lines, or hide them. Changes save automatically."
-      />
-
+    <EditorPanel
+      className="zenx-kicks-editor"
+      title="KICKs gifts"
+      description="Keep gift cards, show compact chat lines, or hide them. Changes save automatically."
+      ready={ready}
+      error={error}
+      onDone={finishEditing}
+    >
       <div className="zenx-kicks-editor-choices" inert={!ready}>
         <KicksAppearanceChoice
           label="Smaller gifts"
@@ -41,14 +41,6 @@ export function KicksAppearanceEditor({ onClose }: ModuleEditorProps): React.JSX
           onChange={(largeGifts) => updateValue({ ...value, largeGifts })}
         />
       </div>
-
-      <EditorStatus ready={ready} error={error} />
-
-      <EditorActions>
-        <button className="zenx-settings-editor-button" onClick={finishEditing}>
-          Done
-        </button>
-      </EditorActions>
-    </div>
+    </EditorPanel>
   );
 }

@@ -1,10 +1,3 @@
-.zenx-blocked-content-editor {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  color: var(--zenx-text);
-}
-
 .zenx-blocked-content-list {
   display: flex;
   flex-direction: column;
@@ -95,9 +88,4 @@
   color: var(--zenx-text-muted);
   font-size: 11px;
   line-height: 1.4;
-}
-
-.zenx-blocked-content-actions {
-  display: flex;
-  justify-content: flex-end;
 }

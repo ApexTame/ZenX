@@ -1,4 +1,4 @@
-import { EditorHeading } from '~/UI/EditorHeading';
+import { EditorPanel } from '~/UI/EditorPanel';
 import AddIcon from '~/assets/Icons/ControlIcons/AddIcon';
 import { KeywordRuleForm } from '~/modules/chat/keyword-moderation/components/KeywordRuleForm';
 import { useKeywordRulesEditor } from '~/modules/chat/keyword-moderation/useKeywordRulesEditor';
@@ -8,6 +8,7 @@ function KeywordRuleRow({ rule, onEdit }: { rule: KeywordModerationRule; onEdit:
   const action = { delete: 'Delete', timeout: `${rule.timeoutMinutes}m timeout`, ban: 'Ban' }[rule.action];
   return (
     <button
+      type="button"
       className="zenx-editor-list-row"
       onClick={onEdit}
       aria-label={`Edit ${rule.note || rule.phrase}, ${rule.enabled ? 'enabled' : 'disabled'}`}
@@ -28,7 +29,24 @@ function KeywordRuleRow({ rule, onEdit }: { rule: KeywordModerationRule; onEdit:
 export function KeywordRulesEditor(): React.JSX.Element {
   const editor = useKeywordRulesEditor();
   return (
-    <div className="zenx-editor zenx-keyword-editor">
+    <EditorPanel
+      variant="plain"
+      className="zenx-keyword-editor"
+      title={editor.draft ? undefined : 'Moderation phrases'}
+      description={editor.draft ? undefined : 'Delete, time out, or ban when a message matches.'}
+      headerAction={
+        editor.draft ? undefined : (
+          <button
+            type="button"
+            className="zenx-settings-editor-button"
+            disabled={!editor.ready}
+            onClick={() => editor.editRule()}
+          >
+            <AddIcon aria-hidden="true" /> Add rule
+          </button>
+        )
+      }
+    >
       {editor.draft ? (
         <KeywordRuleForm
           key={editor.draft.id}
@@ -42,11 +60,6 @@ export function KeywordRulesEditor(): React.JSX.Element {
         />
       ) : (
         <>
-          <EditorHeading title="Moderation phrases" description="Delete, time out, or ban when a message matches.">
-            <button className="zenx-settings-editor-button" disabled={!editor.ready} onClick={() => editor.editRule()}>
-              <AddIcon aria-hidden="true" /> Add rule
-            </button>
-          </EditorHeading>
           {editor.status && <div role="status">{editor.status}</div>}
           {!editor.ready ? (
             <p>Loading rules…</p>
@@ -61,6 +74,6 @@ export function KeywordRulesEditor(): React.JSX.Element {
           )}
         </>
       )}
-    </div>
+    </EditorPanel>
   );
 }

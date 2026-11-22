@@ -137,7 +137,7 @@ export function AutoMessageRuleForm({
           />
         </div>
       </fieldset>
-      <EditorActions className="zenx-auto-message-actions">
+      <EditorActions>
         <button className="zenx-settings-editor-button" disabled={busy} onClick={onCancel}>
           Cancel
         </button>

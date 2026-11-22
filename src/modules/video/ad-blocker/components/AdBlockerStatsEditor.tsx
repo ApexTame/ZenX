@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { EditorHeading } from '~/UI/EditorHeading';
-import { EditorActions } from '~/UI/EditorActions';
+import { EditorPanel } from '~/UI/EditorPanel';
 import { adBlockerStats, resetAdBlockerStats } from '~/modules/video/ad-blocker/adBlockerState';
 import type { AdBlockerHistoryRecord } from '~/modules/video/ad-blocker/adBlockerState';
 import type { ModuleEditorProps } from '~/modules/moduleDefinition';
@@ -53,11 +52,21 @@ export function AdBlockerStatsEditor({ onClose }: ModuleEditorProps): React.JSX.
   const hasStats = stats.live + stats.vod + stats.endStream + stats.banners > 0;
 
   return (
-    <div className="zenx-editor-panel zenx-ad-stats-editor">
-      <EditorHeading
-        title="Ad blocker activity"
-        description="Saved totals across tabs and refreshes. History keeps the latest 1,000 actions."
-      />
+    <EditorPanel
+      title="Ad blocker activity"
+      description="Saved totals across tabs and refreshes. History keeps the latest 1,000 actions."
+      actions={
+        <button
+          type="button"
+          className="zenx-settings-editor-button"
+          disabled={stats.loading || (!hasStats && stats.history.length === 0)}
+          onClick={resetAdBlockerStats}
+        >
+          Clear saved activity
+        </button>
+      }
+      onDone={onClose}
+    >
       <div className="zenx-ad-summary" role="group" aria-label="Blocking totals">
         <AdBlockerSummaryStat label="Video ad segments blocked" value={(stats.live + stats.vod).toLocaleString()} />
         <AdBlockerSummaryStat label="Video ad time skipped" value={durationLabel(stats.seconds)} />
@@ -87,19 +96,6 @@ export function AdBlockerStatsEditor({ onClose }: ModuleEditorProps): React.JSX.
           ))}
         </div>
       ) : null}
-      <EditorActions className="zenx-ad-stats-actions">
-        <button
-          type="button"
-          className="zenx-settings-editor-button"
-          disabled={stats.loading || (!hasStats && stats.history.length === 0)}
-          onClick={resetAdBlockerStats}
-        >
-          Clear saved activity
-        </button>
-        <button type="button" className="zenx-settings-editor-button" onClick={onClose}>
-          Done
-        </button>
-      </EditorActions>
-    </div>
+    </EditorPanel>
   );
 }
