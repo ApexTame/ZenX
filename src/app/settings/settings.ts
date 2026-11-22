@@ -78,7 +78,7 @@ const SubcategoryOrder: Partial<Record<number, string[]>> = {
   [Categories.Appearance]: ['Colors', 'Chat Style', 'Cosmetics'],
   [Categories.Chat]: ['General', 'Input', 'Emotes', 'Highlights', 'Moderation', 'Performance'],
   [Categories.Video]: ['Player', 'Controls', 'Stream Quality', 'Audio', 'AdBlocker', 'VODs & Clips'],
-  [Categories.Layout]: ['Sidebar', 'Browse', 'Channel', 'Chat', 'Navigation', 'Autoclaim'],
+  [Categories.Layout]: ['Sidebar', 'Browse', 'Channel', 'Chat', 'Navigation', 'Custom', 'Autoclaim'],
 };
 
 const ControlTypeRank: Record<SettingsModule['control'], number> = {
@@ -220,6 +220,9 @@ const ModuleOrder = new Map<string, number>(
     // Layout > Navigation
     'hide-search-bar',
     'hide-kicks-button',
+    // Layout > Custom
+    'custom-hide-elements',
+    'custom-hide-elements-editor',
     // Layout > Autoclaim
     'auto-claim-daily-rewards',
     'auto-claim-drops',
