@@ -1,24 +1,24 @@
+import { asRecord } from '~/common/objects';
 import { patchReactRenderer, watchReactComponents } from '~/composables/UseReactHook';
 import type { ReactFiber } from '~/composables/UseReactHook';
 import { isNativeOnlineRow } from '~/modules/layout/sidebars/nativeSidebar';
 
-interface BooleanStateHook {
+interface PreviewGuardHook {
   value: boolean;
   mediaQuery: string | null;
-  dispatch: (update: boolean) => void;
+  dispatch: (next: boolean) => void;
 }
 
-function findPreviewGuardHook(fiber: ReactFiber): BooleanStateHook | null {
+function readPreviewGuard(fiber: ReactFiber): PreviewGuardHook | null {
   for (let hook = fiber.memoizedState; hook; hook = hook.next) {
-    const queue = Reflect.get(hook, 'queue') as
-      { dispatch?: (update: boolean) => void; lastRenderedState?: unknown } | undefined;
-    if (typeof hook.memoizedState !== 'boolean' || typeof queue?.dispatch !== 'function') continue;
-    const effectDeps = (hook.next?.memoizedState as { deps?: unknown } | null)?.deps;
-    const mediaQuery = Array.isArray(effectDeps) && typeof effectDeps[0] === 'string' ? effectDeps[0] : null;
+    const queue = asRecord(Reflect.get(hook, 'queue'));
+    const dispatch = queue?.dispatch;
+    if (typeof hook.memoizedState !== 'boolean' || typeof dispatch !== 'function') continue;
+    const deps = asRecord(hook.next?.memoizedState)?.deps;
     return {
-      value: typeof queue.lastRenderedState === 'boolean' ? queue.lastRenderedState : hook.memoizedState,
-      mediaQuery,
-      dispatch: queue.dispatch,
+      value: typeof queue?.lastRenderedState === 'boolean' ? queue.lastRenderedState : hook.memoizedState,
+      mediaQuery: Array.isArray(deps) && typeof deps[0] === 'string' ? deps[0] : null,
+      dispatch: dispatch as (next: boolean) => void,
     };
   }
   return null;
@@ -31,33 +31,31 @@ export function disableNativeSidebarPreviews(): () => void {
         ? { key: 'disable-native-preview', data: true }
         : null,
     hook: (fiber) => {
-      let active = true;
-      let restoreFrame = 0;
-      const restore = patchReactRenderer(
+      const restoreRenderer = patchReactRenderer(
         fiber,
         (original) =>
           function (props) {
             return original.call(this, { ...props, channelId: undefined });
           },
       );
-      const guard = findPreviewGuardHook(fiber);
+
+      const guard = readPreviewGuard(fiber);
       if (guard && !guard.value) guard.dispatch(true);
 
       return (): void => {
-        active = false;
-        if (restoreFrame) cancelAnimationFrame(restoreFrame);
-        restore();
-        const current = findPreviewGuardHook(fiber);
+        restoreRenderer();
+        const current = readPreviewGuard(fiber);
         if (!current) return;
-        const target = current.mediaQuery ? window.matchMedia(current.mediaQuery).matches : false;
-        if (current.value !== target) {
-          current.dispatch(target);
+        const expected = current.mediaQuery ? window.matchMedia(current.mediaQuery).matches : false;
+        if (current.value !== expected) {
+          current.dispatch(expected);
           return;
         }
-        // If a resize already synchronized the hook while patched, pulse once so Kick re-renders with channelId.
-        current.dispatch(!target);
-        restoreFrame = requestAnimationFrame(() => {
-          if (!active) current.dispatch(target);
+        // Pulse once so Kick re-renders with channelId restored if a resize already matched the flag.
+        const restoredType = fiber.type;
+        current.dispatch(!expected);
+        requestAnimationFrame(() => {
+          if (fiber.type === restoredType) current.dispatch(expected);
         });
       };
     },
