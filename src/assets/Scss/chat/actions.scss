@@ -8,15 +8,13 @@ zenx-container {
     border: 1px solid var(--zenx-border);
     border-radius: var(--zenx-radius);
     background: var(--zenx-chat-input-background);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 140ms ease;
+    box-shadow: 0 4px 14px rgb(0 0 0 / 40%);
     z-index: 2;
   }
 
   .zenx-message {
-    &:first-child .zenx-chat-message-buttons {
+    &:first-child .zenx-chat-message-buttons,
+    &[data-first-row] .zenx-chat-message-buttons {
       top: 2px;
       bottom: auto;
     }
@@ -37,9 +35,8 @@ zenx-container {
     translate: none;
     scale: none;
     transition:
-      color 140ms ease,
-      background-color 140ms ease,
-      opacity 140ms ease;
+      color 120ms ease,
+      background-color 120ms ease;
 
     svg {
       width: 14px;

@@ -1,28 +1,41 @@
 const timestampFormatters = new Map<TimestampFormat, Intl.DateTimeFormat>();
+const formattedTimestampCache = new Map<string, string>();
+const MaxFormattedTimestampCache = 512;
 
 export function formatChatTimestamp(value: string, format: TimestampFormat, replayStartedAt?: number): string {
+  const cacheKey = replayStartedAt !== undefined ? `${value}|${replayStartedAt}` : `${value}|${format}`;
+  const cached = formattedTimestampCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+
   const timestamp = Date.parse(value);
   if (!Number.isFinite(timestamp)) return '';
 
+  let formatted: string;
   if (replayStartedAt !== undefined) {
     const elapsed = Math.max(0, Math.floor((timestamp - replayStartedAt) / 1_000));
     const hours = Math.floor(elapsed / 3_600);
     const minutes = Math.floor((elapsed % 3_600) / 60);
     const seconds = elapsed % 60;
     const clock = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-    return hours ? `${hours}:${clock}` : clock;
+    formatted = hours ? `${hours}:${clock}` : clock;
+  } else {
+    let formatter = timestampFormatters.get(format);
+    if (!formatter) {
+      formatter = new Intl.DateTimeFormat([], {
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: format === 'system' ? undefined : format === '12-hour',
+      });
+      timestampFormatters.set(format, formatter);
+    }
+    formatted = formatter.format(timestamp);
   }
 
-  let formatter = timestampFormatters.get(format);
-  if (!formatter) {
-    formatter = new Intl.DateTimeFormat([], {
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: format === 'system' ? undefined : format === '12-hour',
-    });
-    timestampFormatters.set(format, formatter);
+  formattedTimestampCache.set(cacheKey, formatted);
+  if (formattedTimestampCache.size > MaxFormattedTimestampCache) {
+    formattedTimestampCache.delete(formattedTimestampCache.keys().next().value!);
   }
-  return formatter.format(timestamp);
+  return formatted;
 }
 
 export type TimestampFormat = 'system' | '12-hour' | '24-hour';

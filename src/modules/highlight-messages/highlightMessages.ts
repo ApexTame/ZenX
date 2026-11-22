@@ -134,10 +134,8 @@ export function getRoleMessageHighlight(
   settings: HighlightMessageSettings,
   currentUsername: string | null,
 ): MessageHighlight | null {
-  if (
-    normalizeChatUsername(message.sender.username) === normalizeChatUsername(currentUsername ?? '') ||
-    !HighlightMessageRoles.some(({ id }) => settings[id])
-  ) {
+  if (!HighlightMessageRoles.some(({ id }) => settings[id])) return null;
+  if (currentUsername && normalizeChatUsername(message.sender.username) === normalizeChatUsername(currentUsername)) {
     return null;
   }
 

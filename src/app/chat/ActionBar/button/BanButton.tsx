@@ -1,4 +1,5 @@
 import BanIcon from '~/assets/Icons/ActionIcons/BanIcon';
+import { useOptionalChatDisplay } from '~/app/chat/ChatContext';
 import { Tooltip } from '~/UI/Tooltip';
 
 interface BanButtonProps {
@@ -7,11 +8,24 @@ interface BanButtonProps {
 }
 
 export function BanButton({ disabled, onClick }: BanButtonProps): React.JSX.Element {
-  return (
+  const delegated = Boolean(useOptionalChatDisplay()?.delegatedTooltips);
+  const button = (
+    <button
+      type="button"
+      className="zenx-button zenx-button-ban"
+      aria-label="Ban user"
+      data-zenx-tip={delegated ? 'Ban' : undefined}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <BanIcon />
+    </button>
+  );
+  return delegated ? (
+    button
+  ) : (
     <Tooltip content="Ban" variant="chat">
-      <button className="zenx-button zenx-button-ban" aria-label="Ban user" disabled={disabled} onClick={onClick}>
-        <BanIcon />
-      </button>
+      {button}
     </Tooltip>
   );
 }

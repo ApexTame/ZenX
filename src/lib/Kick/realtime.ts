@@ -11,6 +11,7 @@ const maximumMessageIds = 2_000;
 const rooms = new Map<string, ChatRoom>();
 const channelRooms = new Map<string, Set<ChatRoom>>();
 const nativeSnapshots = new Map<string, ConfirmedReactChatMessage[]>();
+const seenNativeIds = new Map<string, Set<string>>();
 let connection: PusherConnection | null = null;
 
 interface ChatConnectionOptions {
@@ -130,33 +131,78 @@ function getConnection(): PusherConnection {
   return connection;
 }
 
+function rememberSeenNativeId(channel: string, id: string): Set<string> {
+  let ids = seenNativeIds.get(channel);
+  if (!ids) {
+    ids = new Set();
+    seenNativeIds.set(channel, ids);
+    if (seenNativeIds.size > 20) seenNativeIds.delete(seenNativeIds.keys().next().value!);
+  }
+  ids.add(id);
+  if (ids.size > maximumMessageIds) {
+    const oldest = ids.values().next().value;
+    if (oldest) ids.delete(oldest);
+  }
+  return ids;
+}
+
+function getRawNativeMessageMeta(value: unknown): { channel: string; id: string } | null {
+  const entry = asRecord(value);
+  if (entry?.type !== 'message') return null;
+  const message = asRecord(entry.data);
+  const id = message?.id;
+  if (typeof id !== 'string') return null;
+  const chatroomId = Number(message?.chatroom_id ?? message?.chat_id);
+  if (!Number.isSafeInteger(chatroomId) || chatroomId <= 0) return null;
+  return { channel: `chatrooms.${String(chatroomId)}.v2`, id };
+}
+
+function allSessionsHaveMessage(room: ChatRoom, id: string): boolean {
+  for (const session of room.sessions) {
+    if (!session.messageIds.has(id)) return false;
+  }
+  return room.sessions.size > 0;
+}
+
 /** Confirmed native delivery is useful even while the independent ZenX socket is healthy. */
 export function publishNativeChatMessages(messages: unknown[]): void {
-  const snapshots = new Map<string, ConfirmedReactChatMessage[]>();
+  const touchedChannels = new Set<string>();
+
   for (const message of messages) {
+    const meta = getRawNativeMessageMeta(message);
+    if (!meta) continue;
+    touchedChannels.add(meta.channel);
+
+    // Skip already-processed native entries in O(1) without re-parsing Kick's entire message array.
+    if (seenNativeIds.get(meta.channel)?.has(meta.id)) continue;
+
+    const room = rooms.get(meta.channel);
+    if (room && room.status === 'connected' && allSessionsHaveMessage(room, meta.id)) {
+      rememberSeenNativeId(meta.channel, meta.id);
+      continue;
+    }
+
     const entry = getConfirmedReactChatMessage(message);
     if (!entry) continue;
-    const entries = snapshots.get(entry.channel) ?? [];
-    entries.push(entry);
-    snapshots.set(entry.channel, entries);
-  }
-  snapshots.forEach((entries, channel) => {
-    const previous = nativeSnapshots.get(channel);
-    const previousIds = new Set(previous?.map(({ id }) => id));
-    const current = entries.slice(-maximumMessageIds);
-    nativeSnapshots.delete(channel);
-    nativeSnapshots.set(channel, current);
+    rememberSeenNativeId(entry.channel, entry.id);
+
+    const snapshot = nativeSnapshots.get(entry.channel) ?? [];
+    snapshot.push(entry);
+    if (snapshot.length > maximumMessageIds) snapshot.splice(0, snapshot.length - maximumMessageIds);
+    nativeSnapshots.set(entry.channel, snapshot);
     if (nativeSnapshots.size > 20) nativeSnapshots.delete(nativeSnapshots.keys().next().value!);
+
+    if (room) {
+      deliver(room, entry.channel, { name: 'App\\Events\\ChatMessageEvent', data: entry.message });
+    }
+  }
+
+  for (const channel of touchedChannels) {
     const room = rooms.get(channel);
-    if (!room) return;
-    if (!room.nativeAvailable && navigator.onLine) {
-      room.nativeAvailable = true;
-      if (room.status !== 'connected') notify(room, (session) => session.onConnectionChange('fallback'));
-    }
-    for (const { id, message } of current) {
-      if (!previousIds.has(id)) deliver(room, channel, { name: 'App\\Events\\ChatMessageEvent', data: message });
-    }
-  });
+    if (!room || room.nativeAvailable || !navigator.onLine) continue;
+    room.nativeAvailable = true;
+    if (room.status !== 'connected') notify(room, (session) => session.onConnectionChange('fallback'));
+  }
 }
 
 export function hasChatSession(chatroomId: number): boolean {
@@ -224,6 +270,7 @@ export function connectChatEvents(options: ChatConnectionOptions): () => void {
     window.clearTimeout(room.recoveryTimer);
     rooms.delete(channel);
     nativeSnapshots.delete(channel);
+    seenNativeIds.delete(channel);
     room.channels.forEach((name) => {
       const subscribers = channelRooms.get(name);
       subscribers?.delete(room);
@@ -235,6 +282,7 @@ export function connectChatEvents(options: ChatConnectionOptions): () => void {
       connection?.stop();
       connection = null;
       nativeSnapshots.clear();
+      seenNativeIds.clear();
     }
   };
 }

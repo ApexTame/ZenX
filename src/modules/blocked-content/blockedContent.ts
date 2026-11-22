@@ -74,12 +74,13 @@ export function subscribeBlockedContentSettings(listener: () => void): () => voi
   return subscribeModuleSetting(BlockedContentSettingId, listener);
 }
 
-export function createBlockedContentMatcher(
-  settings: BlockedContentSettings,
-  emotes: EmoteMap,
-): (message: ChatMessage) => boolean {
+export type BlockedContentMatcher = ((message: ChatMessage) => boolean) & { readonly empty?: boolean };
+
+const noopBlockedContentMatcher: BlockedContentMatcher = Object.assign(() => false, { empty: true as const });
+
+export function createBlockedContentMatcher(settings: BlockedContentSettings, emotes: EmoteMap): BlockedContentMatcher {
   if (!settings.users.length && !settings.emotes.length && !settings.phrases.length) {
-    return () => false;
+    return noopBlockedContentMatcher;
   }
   const blockedUsers = new Set(settings.users.map((name) => normalizeBlockedUsername(name).toLocaleLowerCase()));
   const blockedEmotes = new Set(settings.emotes.map((name) => normalizeBlockedContent(name).toLocaleLowerCase()));

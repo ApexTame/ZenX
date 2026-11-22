@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { getSevenTvUserCosmetics } from '~/lib/seventv/SeventvCosmetics';
-import { useChatFeature } from '~/composables/useChatFeature';
+import { getChatFeature } from '~/store/chatFeatures';
 import type { KickChatSender } from '~/types/chat';
 import type { SevenTvPaint, SevenTvUserCosmetics } from '~/types/Seventv';
 
@@ -50,37 +50,82 @@ export function createSevenTvUsernameStyle(
   };
 }
 
+const MaxCosmeticsCacheSize = 4_096;
+const MaxConcurrentCosmeticsRequests = 3;
+const CosmeticsCoalesceDelayMs = 150;
 const cosmeticsCache = new Map<number, SevenTvUserCosmetics | null>();
 type CosmeticsListener = (cosmetics: SevenTvUserCosmetics | null) => void;
 interface CosmeticsRequest {
   controller: AbortController;
   listeners: Set<CosmeticsListener>;
   started: boolean;
+  readyAt: number;
 }
 const pendingCosmetics = new Map<number, CosmeticsRequest>();
 let activeRequests = 0;
+let scheduleTimer = 0;
+let backoffUntil = 0;
+
+function schedulePendingCosmetics(delayMs = 0): void {
+  if (scheduleTimer) {
+    if (delayMs > 0) return;
+    window.clearTimeout(scheduleTimer);
+  }
+  scheduleTimer = window.setTimeout(
+    () => {
+      scheduleTimer = 0;
+      loadPendingCosmetics();
+    },
+    Math.max(0, delayMs),
+  );
+}
 
 function loadPendingCosmetics(): void {
-  for (const [userId, request] of pendingCosmetics) {
-    if (activeRequests >= 4) break;
+  const now = performance.now();
+  if (now < backoffUntil) {
+    if (pendingCosmetics.size) schedulePendingCosmetics(backoffUntil - now);
+    return;
+  }
+
+  let nextReadyIn = Infinity;
+  // Prioritize newest mounted rows (LIFO) so fast-scrolling chats don't fetch users about to leave the viewport.
+  const entries = [...pendingCosmetics.entries()];
+  for (let index = entries.length - 1; index >= 0; index--) {
+    if (activeRequests >= MaxConcurrentCosmeticsRequests) break;
+    const [userId, request] = entries[index]!;
     if (request.started) continue;
+    const wait = request.readyAt - now;
+    if (wait > 0) {
+      if (wait < nextReadyIn) nextReadyIn = wait;
+      continue;
+    }
     request.started = true;
     activeRequests++;
     void getSevenTvUserCosmetics(userId, request.controller.signal)
       .then((cosmetics) => {
         if (request.controller.signal.aborted) return;
         cosmeticsCache.set(userId, cosmetics);
-        if (cosmeticsCache.size > 512) cosmeticsCache.delete(cosmeticsCache.keys().next().value!);
+        if (cosmeticsCache.size > MaxCosmeticsCacheSize) {
+          cosmeticsCache.delete(cosmeticsCache.keys().next().value!);
+        }
         request.listeners.forEach((listener) => listener(cosmetics));
       })
-      .catch(() => {
-        if (!request.controller.signal.aborted) request.listeners.forEach((listener) => listener(null));
+      .catch((error: unknown) => {
+        if (request.controller.signal.aborted) return;
+        if (error instanceof Error && error.message.includes('(429)')) {
+          backoffUntil = performance.now() + 15_000;
+        }
+        request.listeners.forEach((listener) => listener(null));
       })
       .finally(() => {
         if (pendingCosmetics.get(userId) === request) pendingCosmetics.delete(userId);
         activeRequests--;
         loadPendingCosmetics();
       });
+  }
+
+  if (activeRequests < MaxConcurrentCosmeticsRequests && Number.isFinite(nextReadyIn)) {
+    schedulePendingCosmetics(nextReadyIn);
   }
 }
 
@@ -91,9 +136,14 @@ function subscribeCosmetics(userId: number, listener: CosmeticsListener): () => 
   }
   let request = pendingCosmetics.get(userId);
   if (!request) {
-    request = { controller: new AbortController(), listeners: new Set(), started: false };
+    request = {
+      controller: new AbortController(),
+      listeners: new Set(),
+      started: false,
+      readyAt: performance.now() + CosmeticsCoalesceDelayMs,
+    };
     pendingCosmetics.set(userId, request);
-    queueMicrotask(loadPendingCosmetics);
+    schedulePendingCosmetics(CosmeticsCoalesceDelayMs);
   }
   request.listeners.add(listener);
   return (): void => {
@@ -111,18 +161,28 @@ export function useSevenTvCosmetics(userId: number, enabled = true): SevenTvUser
   }));
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || cosmeticsCache.has(userId)) return;
 
-    return subscribeCosmetics(userId, (cosmetics) => setState({ userId, cosmetics }));
+    return subscribeCosmetics(userId, (cosmetics) =>
+      setState((current) =>
+        current.userId === userId && current.cosmetics === cosmetics ? current : { userId, cosmetics },
+      ),
+    );
   }, [enabled, userId]);
 
   if (!enabled) return null;
-  return state.userId === userId ? state.cosmetics : (cosmeticsCache.get(userId) ?? null);
+  if (cosmeticsCache.has(userId)) return cosmeticsCache.get(userId) ?? null;
+  return state.userId === userId ? state.cosmetics : null;
 }
 
-export function useSevenTvUsernameStyle(sender: KickChatSender): CSSProperties {
-  const enabled = useChatFeature('sevenTvUsernamePaints');
-  const cosmetics = useSevenTvCosmetics(sender.id, enabled);
+export function useSevenTvUsernameStyle(
+  sender: KickChatSender,
+  paintsEnabled?: boolean,
+  cosmeticsOverride?: SevenTvUserCosmetics | null,
+): CSSProperties {
+  const enabled = cosmeticsOverride === undefined && (paintsEnabled ?? getChatFeature('sevenTvUsernamePaints'));
+  const fetched = useSevenTvCosmetics(sender.id, enabled);
+  const cosmetics = cosmeticsOverride !== undefined ? cosmeticsOverride : fetched;
   const fallbackColor = sender.identity.color || '#ffffff';
   return useMemo(() => createSevenTvUsernameStyle(fallbackColor, cosmetics), [cosmetics, fallbackColor]);
 }

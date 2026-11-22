@@ -51,8 +51,12 @@ export function connectLiveChat({
   let clearedAt = 0;
   let lastClear: { fingerprint: string; receivedAt: number; id: string } | null = null;
   const clearedMessageIds = new Set<string>();
+  let lastFlushAt = 0;
   let pendingCount = 0;
   let updates: Array<ChatMessage[] | ((items: ChatFeedItem[]) => ChatFeedItem[])> = [];
+
+  // Coalesce rapid bursts to ~15 commits/sec when delay is 0 while keeping idle messages instant on the next frame.
+  const burstCooldownMs = 64;
 
   const flush = (): void => {
     window.clearTimeout(timer);
@@ -62,14 +66,18 @@ export function connectLiveChat({
     const pending = updates;
     updates = [];
     pendingCount = 0;
-    if (!controller.signal.aborted && pending.length) {
-      timeline.update((items) =>
-        pending.reduce(
-          (current, update) => (Array.isArray(update) ? appendChatMessages(current, update) : update(current)),
-          items,
-        ),
-      );
+    if (controller.signal.aborted || !pending.length) return;
+    lastFlushAt = performance.now();
+    if (pending.length === 1 && Array.isArray(pending[0])) {
+      timeline.appendMessages(pending[0]);
+      return;
     }
+    timeline.update((items) =>
+      pending.reduce(
+        (current, update) => (Array.isArray(update) ? appendChatMessages(current, update) : update(current)),
+        items,
+      ),
+    );
   };
   const cancelPending = (): void => {
     window.clearTimeout(timer);
@@ -86,8 +94,14 @@ export function connectLiveChat({
     }
     if (timer || frame) return;
     const delay = getChatPerformanceSettings().messageDelay;
-    if (delay > 0) timer = window.setTimeout(flush, delay);
-    else {
+    if (delay > 0) {
+      timer = window.setTimeout(flush, delay);
+      return;
+    }
+    const remaining = burstCooldownMs - (performance.now() - lastFlushAt);
+    if (remaining > 8) {
+      timer = window.setTimeout(flush, Math.ceil(remaining));
+    } else {
       frame = window.requestAnimationFrame(flush);
       timer = window.setTimeout(flush, 32);
     }

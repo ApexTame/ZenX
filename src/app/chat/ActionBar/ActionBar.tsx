@@ -6,7 +6,8 @@ import { DeleteButton } from '~/app/chat/ActionBar/button/DeleteButton';
 import { PinButton } from '~/app/chat/ActionBar/button/PinButton';
 import { ReplyButton } from '~/app/chat/ActionBar/button/ReplyButton';
 import { TimeoutButton } from '~/app/chat/ActionBar/button/TimeoutButton';
-import { useChatFeature } from '~/composables/useChatFeature';
+import { useOptionalChatDisplay } from '~/app/chat/ChatContext';
+import { getChatFeature } from '~/store/chatFeatures';
 
 interface ActionBarProps {
   message: ChatMessage;
@@ -17,8 +18,9 @@ interface ActionBarProps {
 }
 
 export function ActionBar({ message, moderation, onDelete, onPin, onReply }: ActionBarProps): React.JSX.Element {
+  const display = useOptionalChatDisplay();
   const canModerate = moderation.canModerate(message);
-  const inlineModeration = useChatFeature('inlineModeration');
+  const inlineModeration = display ? display.inlineModeration : getChatFeature('inlineModeration');
   const busy = moderation.isBusy(message.id);
 
   return (

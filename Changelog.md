@@ -1,5 +1,6 @@
 # Unreleased
 
+- Improved: Completely overhauled ZenX Custom Chat.
 - Fixed: VOD heatmap failing to load across the full timeline on first open.
 - Fixed: Adaptive Speed recurring buffering and repeated playback speed changes.
 - Added: Disable Native Sidebar Previews setting under Sidebar.

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { banUser, deleteMessage, getModerationAccess, pinMessage, timeoutUser, unbanUser } from '~/lib/Kick/moderation';
 import { clearModeratedUser, hideModeratedMessage, hideModeratedUser } from '~/db/moderation';
 import type { ChatMessage, ChatModerationState } from '~/types/chat';
@@ -161,14 +161,22 @@ export function useModeration(
     [state.busyMessageIds],
   );
 
-  return {
-    access: { canModerate: state.allowed, broadcaster: state.broadcaster, userId: state.currentUserId },
-    canModerate,
-    isBusy,
-    ban,
-    delete: remove,
-    pin,
-    timeout,
-    unban,
-  };
+  const access = useMemo(
+    () => ({ canModerate: state.allowed, broadcaster: state.broadcaster, userId: state.currentUserId }),
+    [state.allowed, state.broadcaster, state.currentUserId],
+  );
+
+  return useMemo(
+    () => ({
+      access,
+      canModerate,
+      isBusy,
+      ban,
+      delete: remove,
+      pin,
+      timeout,
+      unban,
+    }),
+    [access, ban, canModerate, isBusy, pin, remove, timeout, unban],
+  );
 }

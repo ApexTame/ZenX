@@ -5,9 +5,12 @@ import type { UserCardMessage } from '~/types/user';
 type Listener = () => void;
 type FeedUpdate = (items: ChatFeedItem[]) => ChatFeedItem[];
 
+const maximumFeedItems = 1_000;
+
 /** A session's feed and participant index. React subscribes where the data is used. */
 export function createChatTimeline() {
   let items: ChatFeedItem[] = [];
+  let knownMessageIds = new Set<string>();
   let firstLiveMessageId: string | null = null;
   let participants = new Map<string, KickChatSender>();
   let participantNames = new Map<string, { username: string; color: string }>();
@@ -57,17 +60,20 @@ export function createChatTimeline() {
   const publish = (nextItems: ChatFeedItem[]): void => {
     if (nextItems === items) return;
     items = nextItems;
+    const nextKnownIds = new Set<string>();
     const nextParticipants = new Map<string, KickChatSender>();
     const nextReferences = messageListeners.size ? new Map<string, ChatMessage>() : messageReferences;
     const changedMessages: ChatMessage[] = [];
     for (const item of items) {
       if (item.kind !== 'message') continue;
-      nextParticipants.set(item.message.sender.username.toLocaleLowerCase(), item.message.sender);
+      nextKnownIds.add(item.id);
+      nextParticipants.set(item.message.sender.username.toLowerCase(), item.message.sender);
       if (messageListeners.size) {
         nextReferences.set(item.id, item.message);
         if (messageReferences.get(item.id) !== item.message) changedMessages.push(item.message);
       }
     }
+    knownMessageIds = nextKnownIds;
     messageReferences = nextReferences;
     if (changedMessages.length) messageListeners.forEach((listener) => listener(changedMessages));
     participants = nextParticipants;
@@ -86,6 +92,69 @@ export function createChatTimeline() {
       if (previousNames.get(username) !== participantNames.get(username)) subscribers.forEach((listener) => listener());
     }
     for (const userId of histories.keys()) updateHistory(userId);
+    listeners.forEach((listener) => listener());
+  };
+
+  const appendMessages = (batch: ChatMessage[]): void => {
+    if (!batch.length) return;
+    const additions: ChatFeedItem[] = [];
+    const addedMessages: ChatMessage[] = [];
+    const changedParticipants = participantListeners.size ? new Set<string>() : null;
+    const touchedUsers = histories.size ? new Set<number>() : null;
+
+    for (const message of batch) {
+      if (knownMessageIds.has(message.id)) continue;
+      knownMessageIds.add(message.id);
+      additions.push({ kind: 'message', id: message.id, message });
+      addedMessages.push(message);
+
+      const key = message.sender.username.toLowerCase();
+      participants.set(key, message.sender);
+      const previous = participantNames.get(key);
+      if (
+        !previous ||
+        previous.username !== message.sender.username ||
+        previous.color !== message.sender.identity.color
+      ) {
+        participantNames.set(key, { username: message.sender.username, color: message.sender.identity.color });
+        if (changedParticipants && participantListeners.has(key)) changedParticipants.add(key);
+      }
+      if (messageListeners.size) messageReferences.set(message.id, message);
+      if (touchedUsers && histories.has(message.sender.id)) touchedUsers.add(message.sender.id);
+    }
+
+    if (!additions.length) return;
+
+    const total = items.length + additions.length;
+    if (total > maximumFeedItems) {
+      const overflow = total - maximumFeedItems;
+      const evictedCount = Math.min(overflow, items.length);
+      for (let index = 0; index < evictedCount; index++) {
+        const evicted = items[index];
+        if (evicted?.kind === 'message') {
+          knownMessageIds.delete(evicted.id);
+          if (messageListeners.size) messageReferences.delete(evicted.id);
+          if (touchedUsers && histories.has(evicted.message.sender.id)) touchedUsers.add(evicted.message.sender.id);
+        }
+      }
+      const next =
+        overflow >= items.length ? additions.slice(-maximumFeedItems) : items.slice(overflow).concat(additions);
+      items = next;
+    } else {
+      items = items.concat(additions);
+    }
+
+    if (messageListeners.size && addedMessages.length) {
+      messageListeners.forEach((listener) => listener(addedMessages));
+    }
+    if (changedParticipants) {
+      for (const username of changedParticipants) {
+        participantListeners.get(username)?.forEach((listener) => listener());
+      }
+    }
+    if (touchedUsers) {
+      for (const userId of touchedUsers) updateHistory(userId);
+    }
     listeners.forEach((listener) => listener());
   };
 
@@ -113,8 +182,8 @@ export function createChatTimeline() {
       };
     },
     getFirstLiveMessageId: (): string | null => firstLiveMessageId,
-    getParticipant: (username: string): KickChatSender | undefined => participants.get(username.toLocaleLowerCase()),
-    getParticipantName: (username: string) => participantNames.get(username.toLocaleLowerCase()),
+    getParticipant: (username: string): KickChatSender | undefined => participants.get(username.toLowerCase()),
+    getParticipantName: (username: string) => participantNames.get(username.toLowerCase()),
     getUserMessages: (userId: number): UserCardMessage[] => {
       if (!histories.has(userId)) {
         histories.set(userId, { messages: [], items: [], listeners: new Set() });
@@ -140,7 +209,7 @@ export function createChatTimeline() {
       };
     },
     subscribeParticipant: (username: string, listener: Listener): (() => void) => {
-      const key = username.toLocaleLowerCase();
+      const key = username.toLowerCase();
       const subscribers = participantListeners.get(key) ?? new Set<Listener>();
       subscribers.add(listener);
       participantListeners.set(key, subscribers);
@@ -149,6 +218,7 @@ export function createChatTimeline() {
         if (!subscribers.size) participantListeners.delete(key);
       };
     },
+    appendMessages,
     update: (update: FeedUpdate): void => publish(update(items)),
     markLive: (messageId: string): void => {
       firstLiveMessageId ??= messageId;

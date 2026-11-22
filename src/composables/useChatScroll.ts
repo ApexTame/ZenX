@@ -7,8 +7,7 @@ function getChatItemKey(item: ChatFeedItem): string {
 }
 
 function isChatAtBottom(scroller: HTMLElement, threshold = 32): boolean {
-  const remaining = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
-  return remaining <= threshold;
+  return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= threshold;
 }
 
 function getPausedChat(
@@ -18,7 +17,8 @@ function getPausedChat(
   if (!paused) return { visible: items, pending: 0 };
   const current = new Map(items.map((item) => [getChatItemKey(item), item]));
   const lastPaused = paused.at(-1);
-  const lastIndex = lastPaused ? items.findIndex((item) => getChatItemKey(item) === getChatItemKey(lastPaused)) : -1;
+  const lastPausedKey = lastPaused ? getChatItemKey(lastPaused) : '';
+  const lastIndex = lastPaused ? items.findIndex((item) => getChatItemKey(item) === lastPausedKey) : -1;
   let visible: ChatFeedItem[];
   let pending: number;
   if (lastIndex >= 0) {
@@ -34,24 +34,19 @@ function getPausedChat(
   return { visible: unchanged ? paused : visible, pending };
 }
 
-function getCatchUpScrollTop(start: number, target: number, elapsed: number, duration: number): number {
-  if (duration <= 0) return target;
-
-  const progress = Math.min(1, Math.max(0, elapsed / duration));
-  return start + (target - start) * progress;
+function getScrollBottom(element: HTMLElement): number {
+  return Math.max(0, element.scrollHeight - element.clientHeight);
 }
 
 interface ChatScrollState {
   items: ChatFeedItem[];
   paused: boolean;
+  pauseId: number;
+  pausedScrollTop: number;
   pendingCount: number;
   scroller: React.RefObject<HTMLDivElement | null>;
   onScroll: (event: UIEvent<HTMLDivElement>) => void;
   resume: () => void;
-}
-
-function getScrollBottom(element: HTMLElement): number {
-  return Math.max(0, element.scrollHeight - element.clientHeight);
 }
 
 export function useChatScroll(
@@ -62,6 +57,8 @@ export function useChatScroll(
 ): ChatScrollState {
   const scroller = useRef<HTMLDivElement>(null);
   const scrollAnimation = useRef(0);
+  const resizePinFrame = useRef(0);
+  const lastProgrammaticScrollTop = useRef<number | null>(null);
   const scrollStart = useRef(0);
   const scrollStartedAt = useRef(0);
   const scrollDuration = useRef(0);
@@ -69,23 +66,51 @@ export function useChatScroll(
   const loadingPrevious = useRef(false);
   const seeking = useRef(false);
   const prependAnchor = useRef<{ firstKey: string; height: number; top: number } | null>(null);
-  const [pausedItems, setPausedItems] = useState<ChatFeedItem[] | null>(null);
+  const pauseSequence = useRef(0);
+  const [pausedState, setPausedState] = useState<{ id: number; items: ChatFeedItem[]; scrollTop: number } | null>(null);
+  const pausedItems = pausedState?.items ?? null;
+  const itemsRef = useRef(items);
+  const pausedRef = useRef(pausedItems);
+  const onLoadPreviousRef = useRef(onLoadPrevious);
+
+  useLayoutEffect(() => {
+    itemsRef.current = items;
+    pausedRef.current = pausedItems;
+    onLoadPreviousRef.current = onLoadPrevious;
+  });
+
   const { visible: visibleItems, pending: pendingCount } = useMemo(
     () => getPausedChat(items, pausedItems),
     [items, pausedItems],
   );
 
+  const cancelScrollFrames = useCallback((): void => {
+    if (scrollAnimation.current) {
+      cancelAnimationFrame(scrollAnimation.current);
+      scrollAnimation.current = 0;
+    }
+    if (resizePinFrame.current) {
+      cancelAnimationFrame(resizePinFrame.current);
+      resizePinFrame.current = 0;
+    }
+    scrollStartedAt.current = 0;
+    lastProgrammaticScrollTop.current = null;
+  }, []);
+
   const scrollToBottom = useCallback((duration: number): void => {
     const element = scroller.current;
-    if (!element) return;
+    if (!element || pausedRef.current) return;
 
     const target = getScrollBottom(element);
     scrollDuration.current = duration;
     if (duration <= 0 || Math.abs(target - element.scrollTop) < 1) {
-      cancelAnimationFrame(scrollAnimation.current);
-      scrollAnimation.current = 0;
+      if (scrollAnimation.current) {
+        cancelAnimationFrame(scrollAnimation.current);
+        scrollAnimation.current = 0;
+      }
       scrollStartedAt.current = 0;
-      element.scrollTop = target;
+      lastProgrammaticScrollTop.current = target;
+      if (element.scrollTop !== target) element.scrollTop = target;
       return;
     }
 
@@ -95,17 +120,27 @@ export function useChatScroll(
     scrollStartedAt.current = performance.now();
 
     const animate = (time: number): void => {
+      if (pausedRef.current) {
+        scrollAnimation.current = 0;
+        scrollStartedAt.current = 0;
+        lastProgrammaticScrollTop.current = null;
+        return;
+      }
       const elapsed = time - scrollStartedAt.current;
       const liveTarget = getScrollBottom(element);
-      const nextScrollTop = getCatchUpScrollTop(scrollStart.current, liveTarget, elapsed, scrollDuration.current);
-      element.scrollTop = nextScrollTop;
+      const progress = Math.min(1, Math.max(0, elapsed / scrollDuration.current));
+      const nextTop = scrollStart.current + (liveTarget - scrollStart.current) * progress;
+      lastProgrammaticScrollTop.current = nextTop;
+      element.scrollTop = nextTop;
 
       if (elapsed < scrollDuration.current) {
         scrollAnimation.current = requestAnimationFrame(animate);
         return;
       }
 
-      element.scrollTop = getScrollBottom(element);
+      const finalTarget = getScrollBottom(element);
+      lastProgrammaticScrollTop.current = finalTarget;
+      element.scrollTop = finalTarget;
       scrollAnimation.current = 0;
       scrollStartedAt.current = 0;
     };
@@ -115,42 +150,55 @@ export function useChatScroll(
 
   const resume = useCallback((): void => {
     prependAnchor.current = null;
-    setPausedItems(null);
+    pausedRef.current = null;
+    setPausedState(null);
   }, []);
 
   const onScroll = useCallback(
     (event: UIEvent<HTMLDivElement>): void => {
-      if (
-        scrollAnimation.current ||
-        seeking.current ||
-        !event.currentTarget.isConnected ||
-        !event.currentTarget.clientHeight
-      )
-        return;
+      const element = event.currentTarget;
+      if (seeking.current || !element.isConnected || !element.clientHeight) return;
 
-      if (isChatAtBottom(event.currentTarget)) {
-        if (pausedItems) setPausedItems(null);
+      if (scrollAnimation.current) {
+        const expected = lastProgrammaticScrollTop.current;
+        // Let upward user scrolling interrupt smooth catch-up instead of yanking the user back down.
+        if (expected === null || element.scrollTop >= expected - 8) return;
+        cancelScrollFrames();
+      }
+
+      if (isChatAtBottom(element)) {
+        if (pausedRef.current) {
+          pausedRef.current = null;
+          setPausedState(null);
+        }
         return;
       }
 
-      if (event.currentTarget.scrollTop <= 48 && onLoadPrevious && !loadingPrevious.current) {
+      const loadPrevious = onLoadPreviousRef.current;
+      if (element.scrollTop <= 48 && loadPrevious && !loadingPrevious.current) {
         loadingPrevious.current = true;
-        const first = items[0];
+        const first = itemsRef.current[0];
         prependAnchor.current = first
           ? {
               firstKey: getChatItemKey(first),
-              height: event.currentTarget.scrollHeight,
-              top: event.currentTarget.scrollTop,
+              height: element.scrollHeight,
+              top: element.scrollTop,
             }
           : null;
-        void onLoadPrevious().finally(() => {
+        void loadPrevious().finally(() => {
           loadingPrevious.current = false;
         });
       }
 
-      if (!pausedItems) setPausedItems(items);
+      if (!pausedRef.current) {
+        // Update ref synchronously so a queued ResizeObserver rAF cannot race ahead and unpause chat.
+        cancelScrollFrames();
+        pausedRef.current = itemsRef.current;
+        pauseSequence.current += 1;
+        setPausedState({ id: pauseSequence.current, items: itemsRef.current, scrollTop: element.scrollTop });
+      }
     },
-    [items, onLoadPrevious, pausedItems],
+    [cancelScrollFrames],
   );
 
   useEffect(() => {
@@ -160,7 +208,8 @@ export function useChatScroll(
       seeking.current = event.type === 'seeking';
       prependAnchor.current = null;
       initialized.current = false;
-      setPausedItems(null);
+      pausedRef.current = null;
+      setPausedState(null);
       scrollToBottom(0);
     };
 
@@ -177,10 +226,25 @@ export function useChatScroll(
     const element = scroller.current;
     if (pausedItems || !element) return;
 
-    const observer = new ResizeObserver(() => scrollToBottom(0));
+    // Batch multiple same-frame image/layout resizes into one bottom-pin write.
+    const schedulePin = (): void => {
+      if (resizePinFrame.current || pausedRef.current) return;
+      resizePinFrame.current = requestAnimationFrame(() => {
+        resizePinFrame.current = 0;
+        if (!pausedRef.current) scrollToBottom(0);
+      });
+    };
+
+    const observer = new ResizeObserver(schedulePin);
     observer.observe(element);
     if (element.firstElementChild) observer.observe(element.firstElementChild);
-    return (): void => observer.disconnect();
+    return (): void => {
+      observer.disconnect();
+      if (resizePinFrame.current) {
+        cancelAnimationFrame(resizePinFrame.current);
+        resizePinFrame.current = 0;
+      }
+    };
   }, [pausedItems, scrollToBottom]);
 
   useLayoutEffect(() => {
@@ -188,28 +252,30 @@ export function useChatScroll(
     const first = visibleItems[0];
     if (anchor && first && getChatItemKey(first) !== anchor.firstKey && scroller.current) {
       const containsAnchor = visibleItems.some((item) => getChatItemKey(item) === anchor.firstKey);
-      if (containsAnchor)
+      if (containsAnchor) {
         scroller.current.scrollTop = anchor.top + Math.max(0, scroller.current.scrollHeight - anchor.height);
+      }
       prependAnchor.current = null;
       return;
     }
 
-    if (!pausedItems) {
+    if (!pausedItems && !pausedRef.current) {
+      if (resizePinFrame.current) {
+        cancelAnimationFrame(resizePinFrame.current);
+        resizePinFrame.current = 0;
+      }
       scrollToBottom(initialized.current ? catchUpDuration : 0);
       initialized.current = true;
     }
   }, [catchUpDuration, pausedItems, scrollToBottom, visibleItems]);
 
-  useEffect(
-    () => (): void => {
-      cancelAnimationFrame(scrollAnimation.current);
-    },
-    [],
-  );
+  useEffect(() => cancelScrollFrames, [cancelScrollFrames]);
 
   return {
     items: visibleItems,
-    paused: pausedItems !== null,
+    paused: pausedState !== null,
+    pauseId: pausedState?.id ?? 0,
+    pausedScrollTop: pausedState?.scrollTop ?? 0,
     pendingCount,
     scroller,
     onScroll,

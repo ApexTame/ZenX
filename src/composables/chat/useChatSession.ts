@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { loadChatChannel } from '~/common/chat/chatChannel';
 import type { ChatChannel } from '~/common/chat/chatChannel';
 import { createChatTimeline } from '~/common/chat/chatTimeline';
@@ -95,25 +95,31 @@ export function useChatSession(route: KickRoute) {
       onRecovery: () => setStatus((current) => ({ ...current, error: null })),
     });
   }, [loaded, timeline]);
-  const state = {
-    loading: status.loading,
-    error: status.error,
-    connectionStatus: status.connection,
-    channelSlug,
-    chatroomId: channel?.chatroom.id ?? null,
-    channelId: channel?.id ?? null,
-    historyChannelId: channel?.chatroom.channel_id ?? null,
-    broadcasterId: channel?.user_id ?? null,
-    subscriptionEnabled: channel?.subscription_enabled === true,
-    subscriberBadges: loaded?.subscriberBadges ?? [],
-    replaySource: loaded?.replaySource ?? null,
-  };
-  return {
-    state,
-    timeline,
-    settings,
-    moderation,
-    loadPreviousReplayMessages: replay.loadPrevious,
-    replayVideo: replay.video,
-  };
+  const state = useMemo(
+    () => ({
+      loading: status.loading,
+      error: status.error,
+      connectionStatus: status.connection,
+      channelSlug,
+      chatroomId: channel?.chatroom.id ?? null,
+      channelId: channel?.id ?? null,
+      historyChannelId: channel?.chatroom.channel_id ?? null,
+      broadcasterId: channel?.user_id ?? null,
+      subscriptionEnabled: channel?.subscription_enabled === true,
+      subscriberBadges: loaded?.subscriberBadges ?? [],
+      replaySource: loaded?.replaySource ?? null,
+    }),
+    [channel, channelSlug, loaded, status.connection, status.error, status.loading],
+  );
+  return useMemo(
+    () => ({
+      state,
+      timeline,
+      settings,
+      moderation,
+      loadPreviousReplayMessages: replay.loadPrevious,
+      replayVideo: replay.video,
+    }),
+    [moderation, replay.loadPrevious, replay.video, settings, state, timeline],
+  );
 }

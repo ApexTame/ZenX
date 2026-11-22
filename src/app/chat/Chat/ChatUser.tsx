@@ -1,22 +1,30 @@
+import { memo } from 'react';
 import type { KickChatSender } from '~/types/chat';
 import type { MouseEventHandler } from 'react';
 import { Badges } from '~/app/chat/badges/Badges';
-import { useChatInteractions } from '~/app/chat/ChatContext';
-import { useSevenTvUsernameStyle } from '~/composables/useSeventvCosmetics';
+import { useChatInteractions, useOptionalChatDisplay } from '~/app/chat/ChatContext';
+import { useSevenTvCosmetics, useSevenTvUsernameStyle } from '~/composables/useSeventvCosmetics';
+import { getChatFeature } from '~/store/chatFeatures';
 
 interface ChatUserProps {
   sender: KickChatSender;
   onUsernameContextMenu?: MouseEventHandler<HTMLButtonElement>;
 }
 
-export function ChatUser({ sender, onUsernameContextMenu }: ChatUserProps): React.JSX.Element {
+export const ChatUser = memo(function ChatUser({ sender, onUsernameContextMenu }: ChatUserProps): React.JSX.Element {
   const { onUserClick } = useChatInteractions();
-  const usernameStyle = useSevenTvUsernameStyle(sender);
+  const display = useOptionalChatDisplay();
+  const paintsEnabled = display ? display.sevenTvUsernamePaints : getChatFeature('sevenTvUsernamePaints');
+  const badgesEnabled = display ? display.sevenTvBadges : getChatFeature('sevenTvBadges');
+  const cosmetics = useSevenTvCosmetics(sender.id, paintsEnabled || badgesEnabled);
+  const usernameStyle = useSevenTvUsernameStyle(sender, paintsEnabled, paintsEnabled ? cosmetics : null);
+  const sevenTvBadge = badgesEnabled ? (cosmetics?.badge ?? null) : null;
 
   return (
     <span className="zenx-chat-user">
-      <Badges sender={sender} />
+      <Badges sender={sender} sevenTvBadge={sevenTvBadge} />
       <button
+        type="button"
         className="zenx-chat-user-username"
         style={usernameStyle}
         onContextMenu={onUsernameContextMenu}
@@ -36,4 +44,4 @@ export function ChatUser({ sender, onUsernameContextMenu }: ChatUserProps): Reac
       <span className="zenx-chat-message-separator">:</span>
     </span>
   );
-}
+});

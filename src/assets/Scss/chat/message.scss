@@ -1,79 +1,49 @@
 :is(zenx-container, .zenx-mod-logger, .zenx-chat-search-window) {
   .zenx-chat-message-container {
     position: relative;
-    width: 100%;
-    line-height: 1.5;
-    contain: layout style;
-    overflow-wrap: anywhere;
-  }
-}
-
-.zenx-native-messages {
-  :is(zenx-container, .zenx-mod-logger, .zenx-chat-search-window) {
-    .zenx-chat-message-container {
-      padding-inline: 8px;
-    }
-  }
-}
-
-@media (min-width: 1024px) {
-  .zenx-native-messages {
-    :is(zenx-container, .zenx-mod-logger, .zenx-chat-search-window) {
-      .zenx-chat-message-container {
-        padding-inline: 12px;
-      }
-    }
-  }
-}
-
-:is(zenx-container, .zenx-mod-logger, .zenx-chat-search-window) {
-  .zenx-chat-message-background {
-    position: relative;
     display: block;
     width: 100%;
     min-height: 0;
     padding: 5px 10px;
-    overflow: visible;
-    background: transparent;
-    isolation: isolate;
-
-    &::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      border-radius: inherit;
-      background: var(--zenx-message-background, transparent);
-      pointer-events: none;
-      transition: background-color 140ms ease;
-    }
+    background: var(--zenx-message-background, transparent);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
 
     &:focus-visible {
       outline: 0;
     }
-  }
-}
 
-.zenx-native-messages {
-  :is(zenx-container, .zenx-mod-logger, .zenx-chat-search-window) {
-    .zenx-chat-message-background {
-      padding: var(--chatroom-message-spacing, 4px) 8px;
-      border-radius: 8px;
-    }
-  }
-}
-
-:is(zenx-container, .zenx-mod-logger, .zenx-chat-search-window) {
-  .zenx-chat-message-background {
     &:hover,
     &:focus-within {
       --zenx-message-background: var(--zenx-background-highlight);
     }
 
-    &:hover .zenx-chat-message-buttons,
-    &:focus-within .zenx-chat-message-buttons {
-      opacity: 1;
-      pointer-events: auto;
+    &.user-highlight {
+      padding-top: 18px;
+      margin-bottom: 2px;
+      --zenx-highlight-border-color: color-mix(in srgb, var(--zenx-highlight-color) 80%, white);
+      --zenx-message-background: color-mix(in srgb, var(--zenx-highlight-color) 20%, transparent);
+      border-left: var(--zenx-highlight-border-left, 0px) solid var(--zenx-highlight-border-color);
+      border-right: var(--zenx-highlight-border-right, 0px) solid var(--zenx-highlight-border-color);
+
+      &:hover,
+      &:focus-within {
+        --zenx-message-background: color-mix(in srgb, var(--zenx-highlight-color) 24%, transparent);
+      }
+    }
+
+    &.keyword-match {
+      padding-top: 18px;
+      margin-bottom: 2px;
+      --zenx-highlight-border-color: color-mix(in srgb, rgb(222 170 30) 80%, white);
+      --zenx-message-background: rgb(222 170 30 / 12%);
+      border-left: var(--zenx-highlight-border-left, 0px) solid var(--zenx-highlight-border-color);
+      border-right: var(--zenx-highlight-border-right, 0px) solid var(--zenx-highlight-border-color);
+
+      &:hover,
+      &:focus-within {
+        --zenx-message-background: rgb(222 170 30 / 16%);
+      }
     }
   }
 
@@ -99,58 +69,6 @@
   .zenx-chat-highlight-label {
     color: var(--zenx-highlight-color);
   }
-}
-
-.zenx-alternate-backgrounds {
-  :is(zenx-container, .zenx-mod-logger, .zenx-chat-search-window) {
-    .zenx-message {
-      &:nth-child(even) .zenx-chat-message-background {
-        --zenx-message-background: var(--zenx-chat-alternate-background-color);
-      }
-    }
-  }
-}
-
-:is(zenx-container, .zenx-mod-logger, .zenx-chat-search-window) {
-  .zenx-message {
-    &:nth-child(even) .zenx-chat-message-background:hover,
-    &:nth-child(even) .zenx-chat-message-background:focus-within {
-      --zenx-message-background: var(--zenx-background-highlight);
-    }
-  }
-
-  .zenx-chat-message-container {
-    &.user-highlight .zenx-chat-message-background {
-      padding-top: 18px;
-      --zenx-highlight-border-color: color-mix(in srgb, var(--zenx-highlight-color) 80%, white);
-      --zenx-message-background: color-mix(in srgb, var(--zenx-highlight-color) 20%, transparent);
-    }
-
-    &.user-highlight .zenx-chat-message-background:hover,
-    &.user-highlight .zenx-chat-message-background:focus-within {
-      --zenx-message-background: color-mix(in srgb, var(--zenx-highlight-color) 24%, transparent);
-    }
-
-    &:is(.user-highlight, .keyword-match) {
-      margin-bottom: 2px;
-
-      .zenx-chat-message-background::before {
-        border-left: var(--zenx-highlight-border-left, 0px) solid var(--zenx-highlight-border-color);
-        border-right: var(--zenx-highlight-border-right, 0px) solid var(--zenx-highlight-border-color);
-      }
-    }
-
-    &.keyword-match .zenx-chat-message-background {
-      padding-top: 18px;
-      --zenx-highlight-border-color: color-mix(in srgb, rgb(222 170 30) 80%, white);
-      --zenx-message-background: rgb(222 170 30 / 12%);
-    }
-
-    &.keyword-match .zenx-chat-message-background:hover,
-    &.keyword-match .zenx-chat-message-background:focus-within {
-      --zenx-message-background: rgb(222 170 30 / 16%);
-    }
-  }
 
   .zenx-user-message {
     display: block;
@@ -159,7 +77,6 @@
     padding: 0;
     color: var(--zenx-text);
     line-height: inherit;
-    overflow: visible;
 
     &.deleted .zenx-chat-message-body,
     &.deleted .zenx-chat-message-moderated {
@@ -239,6 +156,9 @@
   .zenx-chat-message-reply {
     display: block;
     width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
     overflow: hidden;
     color: var(--zenx-text-muted);
     font-size: calc(var(--zenx-chat-font-size, var(--chatroom-font-size, 12px)) * 11 / 12);
@@ -246,6 +166,7 @@
     text-align: left;
     text-overflow: ellipsis;
     white-space: nowrap;
+    cursor: pointer;
 
     .zenx-chat-emote {
       height: 16px;
@@ -253,6 +174,53 @@
 
     .zenx-chat-reply-username {
       font-weight: 700;
+    }
+  }
+}
+
+.zenx-native-messages {
+  :is(zenx-container, .zenx-mod-logger, .zenx-chat-search-window) {
+    .zenx-chat-message-container {
+      width: auto;
+      margin-inline: 8px;
+      padding: var(--chatroom-message-spacing, 4px) 8px;
+      border-radius: 8px;
+    }
+  }
+}
+
+@media (min-width: 1024px) {
+  .zenx-native-messages {
+    :is(zenx-container, .zenx-mod-logger, .zenx-chat-search-window) {
+      .zenx-chat-message-container {
+        margin-inline: 12px;
+      }
+    }
+  }
+}
+
+.zenx-alternate-backgrounds {
+  zenx-container {
+    .zenx-message[data-alt] .zenx-chat-message-container {
+      --zenx-message-background: var(--zenx-chat-alternate-background-color);
+
+      &:hover,
+      &:focus-within {
+        --zenx-message-background: var(--zenx-background-highlight);
+      }
+    }
+  }
+
+  :is(.zenx-mod-logger, .zenx-chat-search-window) {
+    .zenx-message {
+      &:nth-child(even) .zenx-chat-message-container {
+        --zenx-message-background: var(--zenx-chat-alternate-background-color);
+
+        &:hover,
+        &:focus-within {
+          --zenx-message-background: var(--zenx-background-highlight);
+        }
+      }
     }
   }
 }

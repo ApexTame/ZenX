@@ -100,6 +100,7 @@ export function createChatSurfaceElement(symbol: symbol, ref: ChatSurfaceRef): R
     props: {
       ref,
       style: {
+        contain: 'strict',
         display: 'flex',
         flexDirection: 'column',
         inset: 0,

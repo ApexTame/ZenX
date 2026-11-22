@@ -2,7 +2,6 @@ import AlertIcon from '~/assets/Icons/ChatIcons/AlertIcon';
 import WifiOffIcon from '~/assets/Icons/ChatIcons/WifiOffIcon';
 import LoadingIcon from '~/assets/Icons/ControlIcons/LoadingIcon';
 import { useEffect, useState } from 'react';
-import { Tooltip } from '~/UI/Tooltip';
 import { getChatStatus } from '~/common/chat/chatConnectionStatus';
 import type { ChatConnectionStatus } from '~/types/chat';
 
@@ -33,10 +32,14 @@ export function ChatStatus({ loading, error, connection }: ChatStatusProps): Rea
   const icon = pending ? <LoadingIcon /> : status.kind === 'offline' ? <WifiOffIcon /> : <AlertIcon />;
 
   return (
-    <Tooltip content={status.label} variant="chat" placement="left">
-      <span className={`zenx-chat-status ${status.kind}`} tabIndex={0} aria-label={status.label}>
-        {icon}
-      </span>
-    </Tooltip>
+    <span
+      className={`zenx-chat-status ${status.kind}`}
+      tabIndex={0}
+      aria-label={status.label}
+      data-zenx-tip={status.label}
+      data-zenx-tip-placement="left"
+    >
+      {icon}
+    </span>
   );
 }

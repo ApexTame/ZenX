@@ -19,52 +19,26 @@ zenx-container {
     width: 100%;
     flex: 1;
     min-height: 0;
-    overflow: hidden scroll;
-    scrollbar-width: none;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--zenx-border) transparent;
 
     &::-webkit-scrollbar {
-      width: 0;
-      height: 0;
-    }
-  }
-
-  .zenx-scrollbar {
-    position: absolute;
-    top: 0;
-    right: 0;
-    width: 8px;
-    height: 100%;
-    padding: 0 2px;
-    cursor: pointer;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.2s linear;
-    z-index: 4;
-
-    &.visible,
-    &.active {
-      opacity: 1;
-      pointer-events: auto;
+      width: 6px;
     }
 
-    &.active {
-      background: var(--zenx-surface-muted);
+    &::-webkit-scrollbar-track {
+      background: transparent;
     }
 
-    &.disabled {
-      display: none;
+    &::-webkit-scrollbar-thumb {
+      border-radius: 999px;
+      background: var(--zenx-border);
     }
-  }
 
-  .zenx-scrollbar-thumb {
-    position: relative;
-    width: 4px;
-    min-height: 8px;
-    border-radius: 4px;
-    background: var(--zenx-border);
-    transition: background-color 150ms ease;
-
-    &:hover {
+    &::-webkit-scrollbar-thumb:hover {
       background: var(--zenx-text-muted);
     }
   }
@@ -91,7 +65,14 @@ zenx-container {
   .zenx-message {
     width: 100%;
     margin: 0;
-    overflow: visible;
+    contain: layout style;
+  }
+
+  .zenx-chat-spacer {
+    width: 100%;
+    flex: none;
+    pointer-events: none;
+    contain: strict;
   }
 
   .zenx-new-messages {
@@ -126,7 +107,7 @@ zenx-container {
     border-radius: 5px;
     background: var(--zenx-background-elevated);
     color: var(--zenx-text);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
     cursor: pointer;
     font-size: 12px;
     font-weight: 600;
@@ -152,9 +133,8 @@ zenx-container {
     border-radius: var(--zenx-radius);
     color: var(--zenx-text);
     background: var(--zenx-surface-raised);
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 6px 18px rgb(0 0 0 / 35%);
     cursor: help;
-    animation: zenx-chat-status-in 220ms ease-out;
     z-index: 3;
 
     svg {
@@ -175,18 +155,6 @@ zenx-container {
   }
 }
 
-@keyframes zenx-chat-status-in {
-  from {
-    opacity: 0;
-    transform: translateX(calc(100% + 12px));
-  }
-
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
 @keyframes zenx-chat-status-spin {
   to {
     transform: rotate(360deg);
@@ -196,9 +164,8 @@ zenx-container {
 :where(zenx-container) {
   :where(button, a) {
     transition:
-      background-color 140ms ease,
-      border-color 140ms ease,
-      color 140ms ease,
-      opacity 140ms ease;
+      background-color 120ms ease,
+      border-color 120ms ease,
+      color 120ms ease;
   }
 }

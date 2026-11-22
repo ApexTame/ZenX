@@ -2,12 +2,12 @@ import { memo } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { ChatMessage as ChatMessageValue } from '~/types/chat';
 import { ActionBar } from '~/app/chat/ActionBar/ActionBar';
-import { ChatMessageHeader } from '~/app/chat/Chat/ChatMessageHeader';
 import { ChatReply } from '~/app/chat/Chat/ChatReply';
+import { ChatUser } from '~/app/chat/Chat/ChatUser';
 import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
-import { useChatContext } from '~/app/chat/ChatContext';
+import { useChatContext, useOptionalChatDisplay } from '~/app/chat/ChatContext';
 import { getVisibleModerationState } from '~/common/chat/moderation';
-import { useChatFeature } from '~/composables/useChatFeature';
+import { formatChatTimestamp } from '~/store/timestamps';
 import { DragToModerate } from '~/modules/drag-to-moderate/components/DragToModerate';
 import { getMessageHighlight } from '~/modules/highlight-users/highlightUsers';
 import { getRoleMessageHighlight } from '~/modules/highlight-messages/highlightMessages';
@@ -16,6 +16,7 @@ import { InlineModeration } from '~/modules/inline-moderation/components/InlineM
 
 interface ChatMessageProps {
   message: ChatMessageValue;
+  active?: boolean;
   showModerationState: boolean;
   messageId?: string | null;
   children?: ReactNode;
@@ -34,14 +35,16 @@ function getModerationLabel(state: ChatMessageValue['moderationState']): string 
 
 export const ChatMessage = memo(function ChatMessage({
   message,
+  active = false,
   showModerationState,
   messageId = message.id,
   children,
 }: ChatMessageProps): React.JSX.Element {
   const { moderation, settings, chatActions, isVod } = useChatContext();
-  const inlineAutoModEnabled = useChatFeature('inlineAutoMod');
-  const clipPreviewsEnabled = useChatFeature('clipPreviews');
-  const dragToModerateEnabled = useChatFeature('dragToModerate');
+  const display = useOptionalChatDisplay();
+  const inlineAutoModEnabled = Boolean(display?.inlineAutoMod);
+  const clipPreviewsEnabled = Boolean(display?.clipPreviews);
+  const dragToModerateEnabled = Boolean(display?.dragToModerate);
   const showAutoModeration = Boolean(message.autoModeration) && (moderation.access.canModerate || inlineAutoModEnabled);
   const moderationState = getVisibleModerationState(
     message.moderationState,
@@ -53,6 +56,7 @@ export const ChatMessage = memo(function ChatMessage({
   const highlight =
     getMessageHighlight(message, settings.highlights, currentUsername, settings.accentColor) ??
     getRoleMessageHighlight(message, settings.messageHighlights, currentUsername);
+
   const messageClassName = [
     'zenx-user-message',
     highlight ? 'user-highlight' : '',
@@ -72,14 +76,22 @@ export const ChatMessage = memo(function ChatMessage({
     : undefined;
   const canDragToModerate = dragToModerateEnabled && moderation.canModerate(message);
   const onDelete = messageId ? () => moderation.delete(message) : undefined;
-  const messageContent = (
-    <div className="zenx-chat-message-background" tabIndex={0}>
+  const timestamps = display?.timestamps;
+  const formattedTime = timestamps?.enabled
+    ? formatChatTimestamp(message.createdAt, timestamps.format, display?.replayStartedAt)
+    : '';
+
+  const row = (
+    <div className={containerClassName} style={containerStyle} tabIndex={0}>
       {message.keywordMatch && <span className="zenx-chat-keyword-label">Phrase Matched</span>}
       {!message.keywordMatch && highlight && <span className="zenx-chat-highlight-label">{highlight.label}</span>}
       <span className={messageClassName}>
-        <ChatReply message={message} />
-        <InlineModeration message={message} moderation={moderation} onDelete={onDelete} />
-        <ChatMessageHeader message={message} />
+        {message.reply && <ChatReply message={message} />}
+        {display?.inlineModeration && (
+          <InlineModeration message={message} moderation={moderation} onDelete={onDelete} />
+        )}
+        {formattedTime && <span className="zenx-chat-message-timestamp">{formattedTime}</span>}
+        <ChatUser sender={message.sender} />
         <span className="zenx-chat-message-body">
           {children ?? (
             <MessageTokens
@@ -97,6 +109,8 @@ export const ChatMessage = memo(function ChatMessage({
           </>
         )}
         {showAutoModeration && message.autoModeration && <InlineAutoMod moderation={message.autoModeration} />}
+      </span>
+      {active && (
         <ActionBar
           message={message}
           moderation={moderation}
@@ -104,26 +118,22 @@ export const ChatMessage = memo(function ChatMessage({
           onPin={messageId ? () => moderation.pin(message) : undefined}
           onReply={!isVod && messageId ? () => chatActions.replyTo(message) : undefined}
         />
-      </span>
+      )}
     </div>
   );
 
+  if (!canDragToModerate) return row;
+
   return (
-    <div className={containerClassName} style={containerStyle}>
-      {canDragToModerate ? (
-        <DragToModerate
-          busy={moderation.isBusy(message.id)}
-          banned={message.moderationState === 'banned' && message.moderationActive !== false}
-          onBan={() => moderation.ban(message)}
-          onDelete={onDelete}
-          onTimeout={(minutes) => moderation.timeout(message, minutes)}
-          onUnban={() => moderation.unban(message)}
-        >
-          {messageContent}
-        </DragToModerate>
-      ) : (
-        messageContent
-      )}
-    </div>
+    <DragToModerate
+      busy={moderation.isBusy(message.id)}
+      banned={message.moderationState === 'banned' && message.moderationActive !== false}
+      onBan={() => moderation.ban(message)}
+      onDelete={onDelete}
+      onTimeout={(minutes) => moderation.timeout(message, minutes)}
+      onUnban={() => moderation.unban(message)}
+    >
+      {row}
+    </DragToModerate>
   );
 });

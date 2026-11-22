@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { getKeywordRules, subscribeKeywordRules } from '~/db/chatData';
 import { getHighlightUsersSettings, subscribeHighlightUsersSettings } from '~/modules/highlight-users/highlightUsers';
 import { getChatPerformanceSettings, subscribeChatPerformance } from '~/store/chatPerformance';
@@ -67,5 +67,8 @@ export function useChatSettings(): ChatSettings {
     };
   }, []);
 
-  return { accentColor, currentUser, emotes, highlights, keywordRules, messageHighlights, performance };
+  return useMemo(
+    () => ({ accentColor, currentUser, emotes, highlights, keywordRules, messageHighlights, performance }),
+    [accentColor, currentUser, emotes, highlights, keywordRules, messageHighlights, performance],
+  );
 }

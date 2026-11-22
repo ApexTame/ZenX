@@ -111,9 +111,17 @@ function findNativeReplyController(firstFiber: ReactFiber): NativeReplyControlle
 }
 
 export function createKickChatMessageBridge(onMessages: (messages: unknown[]) => void): KickChatMessageBridge {
-  const messages = new Map<string, NativeMessage>();
+  let latestEntries: unknown[] = [];
   let chatRoot: ReactFiber | null = null;
   let threadBridge: NativeThreadBridgeHandle | null = null;
+
+  const findLatestNativeMessage = (id: string): NativeMessage | null => {
+    for (let index = latestEntries.length - 1; index >= 0; index--) {
+      const nativeMessage = getNativeMessage(latestEntries[index]);
+      if (nativeMessage?.id === id) return nativeMessage;
+    }
+    return null;
+  };
 
   const actions: KickChatActions = {
     openThread: (message): boolean => {
@@ -123,14 +131,14 @@ export function createKickChatMessageBridge(onMessages: (messages: unknown[]) =>
         open({ thread_parent_id: threadId, scroll_target_id: messageId });
         return true;
       }
-      const entry = messages.get(message.id)?.entry;
+      const entry = findLatestNativeMessage(message.id)?.entry;
       if (!entry || !threadBridge) return false;
       threadBridge.open(entry);
       return true;
     },
     replyTo: (message): boolean => {
       // HTTP/Pusher can confirm a message before Kick's native message list catches up.
-      const nativeMessage = messages.get(message.id)?.message ?? {
+      const nativeMessage = findLatestNativeMessage(message.id)?.message ?? {
         id: message.id,
         content: message.content,
         created_at: message.createdAt,
@@ -149,16 +157,13 @@ export function createKickChatMessageBridge(onMessages: (messages: unknown[]) =>
   return {
     actions,
     clear: (): void => {
-      messages.clear();
+      latestEntries = [];
       chatRoot = null;
       threadBridge = null;
     },
     publish: (entries): void => {
-      messages.clear();
-      for (const entry of entries) {
-        const nativeMessage = getNativeMessage(entry);
-        if (nativeMessage) messages.set(nativeMessage.id, nativeMessage);
-      }
+      if (entries === latestEntries) return;
+      latestEntries = entries;
       onMessages(entries);
     },
     setChatFiber: (fiber): void => {

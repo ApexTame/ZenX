@@ -1,5 +1,6 @@
+import { useOptionalChatDisplay } from '~/app/chat/ChatContext';
+import { getChatFeature } from '~/store/chatFeatures';
 import { Tooltip } from '~/UI/Tooltip';
-import { useChatFeature } from '~/composables/useChatFeature';
 
 interface EmoteTokenProps {
   id: string;
@@ -18,8 +19,24 @@ export function EmoteToken({
   provider = 'Kick',
   setName,
 }: EmoteTokenProps): React.JSX.Element {
-  const showImage = useChatFeature('emoteTooltipImages');
+  const display = useOptionalChatDisplay();
   const source = imageUrl ?? `https://files.kick.com/emotes/${id}/fullsize`;
+
+  if (display?.delegatedTooltips) {
+    return (
+      <span
+        className={`zenx-chat-emote-wrap${zeroWidth ? ' zero-width' : ''}`}
+        data-zenx-tip={name}
+        data-zenx-emote-src={source}
+        data-zenx-emote-provider={provider}
+        data-zenx-emote-set={setName}
+      >
+        <img className="zenx-chat-emote" src={source} alt={name} decoding="async" />
+      </span>
+    );
+  }
+
+  const showImage = display ? display.emoteTooltipImages : getChatFeature('emoteTooltipImages');
 
   return (
     <Tooltip
@@ -38,7 +55,7 @@ export function EmoteToken({
       }
     >
       <span className={`zenx-chat-emote-wrap${zeroWidth ? ' zero-width' : ''}`}>
-        <img className="zenx-chat-emote" src={source} alt={name} />
+        <img className="zenx-chat-emote" src={source} alt={name} decoding="async" />
       </span>
     </Tooltip>
   );

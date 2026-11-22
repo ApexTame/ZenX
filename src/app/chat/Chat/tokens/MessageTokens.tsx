@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react';
 import { tokenizeChatMessage } from '~/common/chat/tokenizeChatMessage';
 import { MentionToken } from '~/app/chat/Chat/tokens/MentionToken';
 import type { EmoteMap } from '~/types/emotes';
@@ -11,13 +12,13 @@ interface MessageTokensProps {
   interactiveMentions?: boolean;
 }
 
-export function MessageTokens({
+export const MessageTokens = memo(function MessageTokens({
   content,
   emotes,
   showClipPreviews = false,
   interactiveMentions = false,
 }: MessageTokensProps): React.JSX.Element {
-  const tokens = tokenizeChatMessage(content, emotes);
+  const tokens = useMemo(() => tokenizeChatMessage(content, emotes), [content, emotes]);
 
   return (
     <>
@@ -65,4 +66,4 @@ export function MessageTokens({
       })}
     </>
   );
-}
+});

@@ -25,34 +25,30 @@
 }
 
 zenx-container {
+  contain: strict;
   color: var(--zenx-text);
   font-family: var(--zenx-font-family);
   font-size: var(--zenx-chat-font-size, var(--chatroom-font-size));
   line-height: 1.4;
   background: transparent;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
 
   *,
   *::before,
   *::after {
     box-sizing: border-box;
-    font-family: var(--zenx-font-family) !important;
   }
 
   button,
   input,
   select,
   textarea {
+    font-family: inherit;
     font-size: inherit;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :where(zenx-container, .zenx-user-card, .zenx-emote-menu-container, .zenx-favorite-quick-emotes)
-    :where(button, a, .zenx-chat-message-background, .zenx-chat-message-buttons),
-  :where(zenx-container) .zenx-chat-message-background::before {
+  :where(zenx-container, .zenx-user-card, .zenx-emote-menu-container, .zenx-favorite-quick-emotes) :where(button, a) {
     transition-duration: 0s !important;
   }
 }
