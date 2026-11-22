@@ -19,6 +19,7 @@ interface ModuleControlProps {
   module: Exclude<SettingsModule, { control: 'EDITOR' }>;
   definitions: Record<string, ModuleDefinition>;
   notice: boolean;
+  parentDisabled?: boolean;
 }
 
 function isValidValue(
@@ -34,13 +35,15 @@ export const ModuleControl = memo(function ModuleControl({
   module,
   definitions,
   notice,
+  parentDisabled = false,
 }: ModuleControlProps): React.JSX.Element {
   const [warningOpen, setWarningOpen] = useState(false);
   const storedValue = useModuleSetting(module.id);
   const storedDefault = useModuleSetting(module.defaultSetting);
   const value = isValidValue(module.control, storedValue) ? storedValue : module.defaultValue;
   const defaultValue = isValidValue(module.control, storedDefault) ? storedDefault : module.defaultValue;
-  const disabled = useModuleDisabled(module, definitions);
+  const conditionDisabled = useModuleDisabled(module, definitions);
+  const disabled = parentDisabled || conditionDisabled;
   const warning = module.control === 'TOGGLE' ? module.enableWarning : undefined;
   const sliderOptions = module.control === 'SLIDER' ? module.options : null;
 

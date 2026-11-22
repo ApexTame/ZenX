@@ -113,6 +113,17 @@
       }
     }
   }
+
+  .zenx-settings-submodules {
+    > div > div {
+      margin-left: 12px;
+      padding-left: 6px;
+    }
+
+    .zenx-settings-option {
+      padding-inline: 10px 12px;
+    }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -125,5 +136,12 @@
   .zenx-settings-layer .zenx-settings-menu,
   .zenx-settings-layer[data-closing] .zenx-settings-menu {
     animation: none;
+  }
+
+  .zenx-settings-submodules,
+  .zenx-settings-submodules > div > div,
+  .zenx-settings-group[data-expanded] > .zenx-settings-submodules,
+  .zenx-settings-group[data-expanded] > .zenx-settings-submodules > div > div {
+    transition: none;
   }
 }

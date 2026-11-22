@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { getKeywordRules, subscribeKeywordRules } from '~/db/chatData';
-import { getHighlightUsersSettings, subscribeHighlightUsersSettings } from '~/modules/highlight-users/highlightUsers';
+import {
+  getHighlightUsersSettings,
+  subscribeHighlightUsersSettings,
+} from '~/modules/chat/highlight-users/highlightUsers';
 import { getChatPerformanceSettings, subscribeChatPerformance } from '~/store/chatPerformance';
 import type { ChatPerformanceSettings } from '~/store/chatPerformance';
 import type { EmoteMap } from '~/types/emotes';

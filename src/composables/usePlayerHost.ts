@@ -1,5 +1,24 @@
+import { asRecord } from '~/common/objects';
 import { findFiberParent, findReactComponent, getReactFiber, getReactRoot } from '~/composables/UseReactHook';
 import type { ReactFiber } from '~/composables/UseReactHook';
+
+export function createObjectId(): (value: object) => number {
+  const identities = new WeakMap<object, number>();
+  let sequence = 0;
+  return (value: object): number => {
+    let id = identities.get(value);
+    if (id === undefined) {
+      id = ++sequence;
+      identities.set(value, id);
+    }
+    return id;
+  };
+}
+
+export function hasMethods<Target>(value: unknown, methods: readonly (keyof Target & string)[]): value is Target {
+  const record = asRecord(value);
+  return record !== null && methods.every((method) => typeof record[method] === 'function');
+}
 
 function getNativeVideo(player?: { getHTMLVideoElement?: () => HTMLVideoElement }): HTMLVideoElement | null {
   try {

@@ -8,7 +8,7 @@ import type {
   AdBlockerHistoryRecord,
   AdBlockerSegmentReceipt,
   AdBlockerTotalsRecord,
-} from '~/modules/ad-blocker/adBlockerState';
+} from '~/modules/video/ad-blocker/adBlockerState';
 import { definePageDatabaseVersions } from '~/db/versions.idb';
 
 export interface ModuleSettingRecord {

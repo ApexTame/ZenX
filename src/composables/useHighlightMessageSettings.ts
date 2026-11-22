@@ -3,7 +3,7 @@ import {
   DefaultHighlightMessageSettings,
   getHighlightMessageSettings,
   subscribeHighlightMessageSettings,
-} from '~/modules/highlight-messages/highlightMessages';
+} from '~/modules/chat/highlight-messages/highlightMessages';
 import type { HighlightMessageSettings } from '~/types/highlight';
 
 export function useHighlightMessageSettings(): HighlightMessageSettings {

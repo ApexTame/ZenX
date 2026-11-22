@@ -44,7 +44,7 @@ export function SettingsSearchResults({ query, results, onSelect }: SettingsSear
             <button type="button" key={result.module.id} onClick={() => onSelect(result)} onKeyDown={moveResultFocus}>
               <span>{highlight(result.module.label)}</span>
               <span>
-                {highlight(result.categoryName)} / {highlight(result.subcategoryName)}
+                {highlight([result.categoryName, result.subcategoryName, ...result.parentLabels].join(' / '))}
               </span>
               {result.showDescription && <p>{highlight(result.module.description)}</p>}
             </button>

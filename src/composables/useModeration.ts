@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { banUser, deleteMessage, getModerationAccess, pinMessage, timeoutUser, unbanUser } from '~/lib/Kick/moderation';
 import { clearModeratedUser, hideModeratedMessage, hideModeratedUser } from '~/db/moderation';
 import type { ChatMessage, ChatModerationState } from '~/types/chat';
-import { getDefaultTimeoutMinutes } from '~/modules/default-timeout/defaultTimeoutModule';
+import { getDefaultTimeoutMinutes } from '~/modules/chat/default-timeout/defaultTimeoutModule';
 
 export interface ModerationController {
   access: {

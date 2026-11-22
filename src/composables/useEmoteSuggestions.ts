@@ -4,9 +4,9 @@ import {
   getEmoteInput,
   insertEditorEmote,
   prefixEditorQuery,
-} from '~/modules/emote-button/emoteEditor';
+} from '~/modules/chat/emote-button/emoteEditor';
 import { getMatchingEmotes, getQuickEmoteQuery, getSuggestionIndex } from '~/common/chat/emoteMenuModel';
-import { getQuickCommandQuery } from '~/modules/custom-commands/commandRegistry';
+import { getQuickCommandQuery } from '~/modules/chat/custom-commands/commandRegistry';
 import type { SuggestionArrow } from '~/common/chat/emoteMenuModel';
 import type { ChatEmote } from '~/types/emotes';
 

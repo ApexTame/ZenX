@@ -8,11 +8,11 @@ import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
 import { useChatContext, useOptionalChatDisplay } from '~/app/chat/ChatContext';
 import { getVisibleModerationState } from '~/common/chat/moderation';
 import { formatChatTimestamp } from '~/store/timestamps';
-import { DragToModerate } from '~/modules/drag-to-moderate/components/DragToModerate';
-import { getMessageHighlight } from '~/modules/highlight-users/highlightUsers';
-import { getRoleMessageHighlight } from '~/modules/highlight-messages/highlightMessages';
-import { InlineAutoMod } from '~/modules/inline-auto-mod/components/InlineAutoMod';
-import { InlineModeration } from '~/modules/inline-moderation/components/InlineModeration';
+import { DragToModerate } from '~/modules/chat/drag-to-moderate/components/DragToModerate';
+import { getMessageHighlight } from '~/modules/chat/highlight-users/highlightUsers';
+import { getRoleMessageHighlight } from '~/modules/chat/highlight-messages/highlightMessages';
+import { InlineAutoMod } from '~/modules/chat/inline-auto-mod/components/InlineAutoMod';
+import { InlineModeration } from '~/modules/chat/inline-moderation/components/InlineModeration';
 
 interface ChatMessageProps {
   message: ChatMessageValue;

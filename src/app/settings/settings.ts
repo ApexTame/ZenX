@@ -6,10 +6,16 @@ export type SettingsModule = ModuleDefinition & {
 
 export type SettingsEditorModule = Extract<SettingsModule, { control: 'EDITOR' }>;
 
+export interface SettingsModuleGroup {
+  module: SettingsModule;
+  children: SettingsModuleGroup[];
+}
+
 export interface SettingsSubcategory {
   id: string;
   name: string;
   modules: SettingsModule[];
+  groups: SettingsModuleGroup[];
 }
 
 export interface SettingsCategory {
@@ -29,6 +35,8 @@ export interface SettingsSearchResult {
   module: SettingsModule;
   subcategoryId: string;
   subcategoryName: string;
+  parentIds: string[];
+  parentLabels: string[];
   showDescription: boolean;
 }
 
@@ -42,6 +50,8 @@ interface IndexedSearchEntry {
   categoryName: string;
   subcategoryId: string;
   subcategoryName: string;
+  parentIds: string[];
+  parentLabels: string[];
   module: SettingsModule;
   label: string;
   location: string;
@@ -52,41 +62,244 @@ export interface SettingsIndex {
   categories: SettingsCategory[];
   categoryById: Map<number, SettingsCategory>;
   subcategoriesByCategory: Map<number, Map<string, SettingsSubcategory>>;
+  parentIdsByModule: Map<string, string[]>;
   searchEntries: IndexedSearchEntry[];
 }
 
-export const Categorys = {
+export const Categories = {
   Home: 1,
   Appearance: 2,
   Chat: 3,
   Video: 4,
   Layout: 5,
-};
+} as const;
 
 const SubcategoryOrder: Partial<Record<number, string[]>> = {
-  [Categorys.Appearance]: ['Colors'],
-  [Categorys.Chat]: [
-    'Experience',
-    'Appearance',
-    'Cosmetics',
-    'Input',
-    'Emotes',
-    'KICKs',
-    'Highlights',
-    'Moderation',
-    'Performance',
-  ],
-  [Categorys.Video]: ['Player', 'Stream Quality', 'Audio', 'VODs', 'Clips', 'Raids'],
-  [Categorys.Layout]: ['Chat', 'Channel', 'Nav', 'Autoclaim', 'Sidebar', 'Browse', 'Video Player'],
+  [Categories.Appearance]: ['Colors', 'Chat Style', 'Cosmetics'],
+  [Categories.Chat]: ['General', 'Input', 'Emotes', 'Highlights', 'Moderation', 'Performance'],
+  [Categories.Video]: ['Player', 'Controls', 'Stream Quality', 'Audio', 'AdBlocker', 'VODs & Clips'],
+  [Categories.Layout]: ['Sidebar', 'Browse', 'Channel', 'Chat', 'Navigation', 'Autoclaim'],
 };
+
+const ControlTypeRank: Record<SettingsModule['control'], number> = {
+  TOGGLE: 0,
+  SELECT: 1,
+  SLIDER: 2,
+  TEXT: 3,
+  COLOR: 4,
+  EDITOR: 5,
+};
+
+const ModuleOrder = new Map<string, number>(
+  [
+    // Appearance > Colors
+    'zenx-accent-color',
+    'kick-accent-color',
+    'kick-background-color',
+    'kick-sub-ui-color',
+    // Appearance > Chat Style
+    'message-style',
+    'timestamp-format',
+    'alternate-backgrounds',
+    'badge-display',
+    'custom-chat-font-size',
+    // Appearance > Cosmetics
+    'seven-tv-badges',
+    'username-paints',
+    'kicks-appearance',
+    // Chat > General
+    'chat-left-side',
+    'vod-chat-resize',
+    'fullscreen-chat',
+    'chat-search',
+    'clip-previews',
+    'auto-messages',
+    'blocked-content',
+    // Chat > Input
+    'allow-duplicate-messages',
+    'quick-send-message',
+    'sent-message-history',
+    'quick-copy',
+    // Chat > Emotes
+    'emote-suggestions',
+    'favorite-quick-emotes',
+    'emote-tooltips',
+    'emote-button-placement',
+    'typed-emote-images',
+    'emote-size',
+    'emote-spacing',
+    // Chat > Highlights
+    'highlight-replies',
+    'highlight-yourself',
+    'mention-alerts',
+    'highlight-style',
+    'highlight-messages',
+    'highlight-users',
+    // Chat > Moderation
+    'inline-moderation',
+    'drag-to-moderate',
+    'inline-auto-mod',
+    'moderation-events',
+    'ignore-clear-chat',
+    'mod-logger',
+    'nuke-command',
+    'default-timeout',
+    'keyword-moderation-rules',
+    'moderated-channels',
+    // Chat > Performance
+    'chat-catch-up',
+    'new-message-delay',
+    'chat-history-size',
+    // Video > Player
+    'refresh-stream',
+    'auto-restart-player',
+    'adaptive-speed',
+    'stream-stats',
+    'auto-theatre-mode',
+    'skip-mature-warning',
+    'auto-leave-raids',
+    'latency',
+    'screenshot-button',
+    // Video > Controls
+    'volume-on-mouse-wheel',
+    'action-on-click',
+    // Video > Stream Quality
+    'auto-max-quality',
+    'remember-stream-quality',
+    // Video > Audio
+    'remember-volume',
+    'audio-compressor',
+    // Video > AdBlocker
+    'ad-blocker',
+    'ad-blocker-live',
+    'ad-blocker-vod',
+    'ad-blocker-end-stream',
+    'ad-blocker-banners',
+    'ad-blocker-notice',
+    'ad-blocker-whitelist',
+    'ad-blocker-stats',
+    // Video > VODs & Clips
+    'vod-resume',
+    'vod-bookmarks',
+    'vod-chat-heatmap',
+    'vod-hold-to-speed',
+    'local-time',
+    'vod-downloader',
+    'clean-clips',
+    'custom-seek-times',
+    // Layout > Sidebar
+    'compact-sidebar',
+    'auto-expand-following',
+    'sidebar-following-tools',
+    'sidebar-online-offline',
+    'sidebar-viewer-sort',
+    'show-hidden-viewer-count',
+    'sidebar-last-live',
+    'sidebar-favorites',
+    'sidebar-stream-preview',
+    'disable-native-sidebar-previews',
+    'hide-left-sidebar',
+    'hide-recommended-channels',
+    // Layout > Browse
+    'stream-card-uptime',
+    'hide-featured-stream',
+    'hide-top-categories',
+    'hide-floating-player',
+    // Layout > Channel
+    'hide-follow-button',
+    'hide-channel-notifications',
+    'hide-subscribe-button',
+    'hide-gift-subs-button',
+    // Layout > Chat
+    'hide-chat-panel',
+    'hide-chat-input',
+    'hide-chat-Button',
+    'hide-channel-points',
+    'hide-gift-shop',
+    'hide-pinned-kicks',
+    // Layout > Navigation
+    'hide-search-bar',
+    'hide-kicks-button',
+    // Layout > Autoclaim
+    'auto-claim-daily-rewards',
+    'auto-claim-drops',
+    'auto-claim-drops-editor',
+  ].map((id, index) => [id, index]),
+);
 
 function getModulePlacement(module: SettingsModule): number {
   if (module.control !== 'EDITOR' || module.placement === 'inline') return 0;
   return module.placement === 'start' ? -1 : 1;
 }
 
-function arrangeSubcategoryModules(modules: SettingsModule[]): SettingsModule[] {
-  return [...modules].sort((first, second) => getModulePlacement(first) - getModulePlacement(second));
+function compareRootModules(first: SettingsModule, second: SettingsModule): number {
+  const placementDiff = getModulePlacement(first) - getModulePlacement(second);
+  if (placementDiff !== 0) return placementDiff;
+
+  const firstOrder = ModuleOrder.get(first.id);
+  const secondOrder = ModuleOrder.get(second.id);
+  if (firstOrder !== undefined || secondOrder !== undefined) {
+    return (firstOrder ?? Number.MAX_SAFE_INTEGER) - (secondOrder ?? Number.MAX_SAFE_INTEGER);
+  }
+
+  const controlDiff = ControlTypeRank[first.control] - ControlTypeRank[second.control];
+  if (controlDiff !== 0) return controlDiff;
+  return first.label.localeCompare(second.label);
+}
+
+function getParentModuleId(module: SettingsModule, byId: Map<string, SettingsModule>): string | null {
+  const condition = module.disabledIf;
+  if (!condition || condition.equals !== false || condition.setting === module.id) return null;
+
+  const parent = byId.get(condition.setting);
+  if (!parent || parent.control !== 'TOGGLE') return null;
+
+  // Guard against accidental cycles in parent chains.
+  const visited = new Set<string>([module.id]);
+  let current: SettingsModule | undefined = parent;
+  while (current) {
+    if (visited.has(current.id)) return null;
+    visited.add(current.id);
+    const nextCondition = current.disabledIf;
+    if (!nextCondition || nextCondition.equals !== false) break;
+    const nextParent = byId.get(nextCondition.setting);
+    if (!nextParent || nextParent.control !== 'TOGGLE') break;
+    current = nextParent;
+  }
+
+  return parent.id;
+}
+
+function flattenModuleGroups(groups: SettingsModuleGroup[]): SettingsModule[] {
+  const result: SettingsModule[] = [];
+  const visit = (items: SettingsModuleGroup[]): void => {
+    for (const item of items) {
+      result.push(item.module);
+      if (item.children.length) visit(item.children);
+    }
+  };
+  visit(groups);
+  return result;
+}
+
+function buildSubcategoryGroups(modules: SettingsModule[]): SettingsModuleGroup[] {
+  const byId = new Map<string, SettingsModule>();
+  const nodes = new Map<string, SettingsModuleGroup>();
+  for (const module of modules) {
+    byId.set(module.id, module);
+    nodes.set(module.id, { module, children: [] });
+  }
+
+  const roots: SettingsModuleGroup[] = [];
+  for (const module of modules) {
+    const node = nodes.get(module.id)!;
+    const parentId = getParentModuleId(module, byId);
+    const parentNode = parentId ? nodes.get(parentId) : undefined;
+    if (parentNode) parentNode.children.push(node);
+    else roots.push(node);
+  }
+
+  return roots.sort((first, second) => compareRootModules(first.module, second.module));
 }
 
 export function getSubcategoryAnchorId(categoryId: number, subcategoryId: string): string {
@@ -117,16 +330,17 @@ function createSubcategories(
   const subcategories = new Map<string, SettingsSubcategory>();
 
   for (const [moduleId, module] of Object.entries(modules)) {
-    if (module.category[0] !== categoryId) continue;
+    if (module.category[0] !== categoryName) continue;
     const name = module.category[1];
     const id = getSubcategoryId(name);
-    const subcategory = subcategories.get(id) ?? { id, name, modules: [] };
+    const subcategory = subcategories.get(id) ?? { id, name, modules: [], groups: [] };
     subcategory.modules.push({ id: moduleId, ...module });
     subcategories.set(id, subcategory);
   }
 
   for (const subcategory of subcategories.values()) {
-    subcategory.modules = arrangeSubcategoryModules(subcategory.modules);
+    subcategory.groups = buildSubcategoryGroups(subcategory.modules);
+    subcategory.modules = flattenModuleGroups(subcategory.groups);
   }
 
   const primaryId = getSubcategoryId(categoryName);
@@ -148,13 +362,14 @@ function createSubcategories(
 }
 
 export function createSettingsIndex(modules: Record<string, ModuleDefinition>): SettingsIndex {
-  const categories = Object.entries(Categorys).map(([name, id]) => ({
+  const categories = Object.entries(Categories).map(([name, id]) => ({
     id,
     name,
     subcategories: createSubcategories(id, name, modules),
   }));
   const categoryById = new Map<number, SettingsCategory>();
   const subcategoriesByCategory = new Map<number, Map<string, SettingsSubcategory>>();
+  const parentIdsByModule = new Map<string, string[]>();
   const searchEntries: IndexedSearchEntry[] = [];
 
   for (const category of categories) {
@@ -164,24 +379,36 @@ export function createSettingsIndex(modules: Record<string, ModuleDefinition>): 
 
     for (const subcategory of category.subcategories) {
       subcategoryMap.set(subcategory.id, subcategory);
-      for (const module of subcategory.modules) {
+      const indexGroup = (group: SettingsModuleGroup, parentIds: string[], parentLabels: string[]): void => {
+        const { module } = group;
+        if (parentIds.length) parentIdsByModule.set(module.id, parentIds);
         const label = module.label.toLocaleLowerCase();
-        const location = `${label} ${category.name} ${subcategory.name}`.toLocaleLowerCase();
+        const location =
+          `${label} ${category.name} ${subcategory.name}${parentLabels.length ? ` ${parentLabels.join(' ')}` : ''}`.toLocaleLowerCase();
         searchEntries.push({
           categoryId: category.id,
           categoryName: category.name,
           subcategoryId: subcategory.id,
           subcategoryName: subcategory.name,
+          parentIds,
+          parentLabels,
           module,
           label,
           location,
           fullText: `${location} ${module.description.toLocaleLowerCase()}`,
         });
-      }
+
+        if (!group.children.length) return;
+        const nextParentIds = [...parentIds, module.id];
+        const nextParentLabels = [...parentLabels, module.label];
+        for (const child of group.children) indexGroup(child, nextParentIds, nextParentLabels);
+      };
+
+      for (const group of subcategory.groups) indexGroup(group, [], []);
     }
   }
 
-  return { categories, categoryById, subcategoriesByCategory, searchEntries };
+  return { categories, categoryById, subcategoriesByCategory, parentIdsByModule, searchEntries };
 }
 
 export function getDefaultSelection(index: SettingsIndex): SettingsSelection {
@@ -230,6 +457,8 @@ export function searchSettings(index: SettingsIndex, query: string): SettingsSea
         module: entry.module,
         subcategoryId: entry.subcategoryId,
         subcategoryName: entry.subcategoryName,
+        parentIds: entry.parentIds,
+        parentLabels: entry.parentLabels,
         showDescription,
       },
     });

@@ -4,7 +4,7 @@ import ChevronRightIcon from '~/assets/Icons/ControlIcons/ChevronRightIcon';
 import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import SearchIcon from '~/assets/Icons/ControlIcons/SearchIcon';
 import SidebarToggleIcon from '~/assets/Icons/ControlIcons/SidebarToggleIcon';
-import { Categorys } from '~/app/settings/settings';
+import { Categories } from '~/app/settings/settings';
 import type { SettingsCategory } from '~/app/settings/settings';
 import type { CurrentUser } from '~/types/user';
 import { Avatar } from '~/UI/Avatar';
@@ -128,7 +128,7 @@ const SettingsSidebar = memo(function SettingsSidebar({
             activeSubcategoryId={activeSubcategoryId}
             moduleNoticeIds={moduleNoticeIds}
             hasCategoryNotice={
-              (category.id === Categorys.Home && fixNotice) ||
+              (category.id === Categories.Home && fixNotice) ||
               category.subcategories.some((subcategory) =>
                 subcategory.modules.some((module) => moduleNoticeIds.has(module.id)),
               )

@@ -8,6 +8,7 @@ interface EditorControlProps {
   module: SettingsEditorModule;
   definitions: Record<string, ModuleDefinition>;
   notice: boolean;
+  parentDisabled?: boolean;
   onOpen: (module: SettingsEditorModule) => void;
 }
 
@@ -17,10 +18,12 @@ export const EditorControl = memo(function EditorControl({
   module,
   definitions,
   notice,
+  parentDisabled = false,
   onOpen,
 }: EditorControlProps): React.JSX.Element {
   const [hasData, setHasData] = useState(() => editorDataCache.get(module.id) ?? false);
-  const disabled = useModuleDisabled(module, definitions);
+  const conditionDisabled = useModuleDisabled(module, definitions);
+  const disabled = parentDisabled || conditionDisabled;
 
   useEffect(() => {
     const readHasData = module.hasData;

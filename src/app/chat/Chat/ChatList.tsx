@@ -4,7 +4,7 @@ import { ChatRow } from '~/app/chat/Chat/ChatRow';
 import type { ChatFeedItem } from '~/types/events';
 import { useChatContext, useFirstLiveMessageId, useOptionalChatDisplay } from '~/app/chat/ChatContext';
 import { getVisibleChatFeed } from '~/common/chat/chatFeed';
-import { useBlockedContent } from '~/modules/blocked-content/useBlockedContent';
+import { useBlockedContent } from '~/modules/chat/blocked-content/useBlockedContent';
 
 interface ChatListProps {
   items: ChatFeedItem[];

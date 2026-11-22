@@ -6,7 +6,7 @@ import { ChatMessage } from '~/app/chat/Chat/ChatMessage';
 import { useChatContext } from '~/app/chat/ChatContext';
 import { useChatSender } from '~/composables/chat/useChatSender';
 import { useChatFeature } from '~/composables/useChatFeature';
-import { useBlockedContent } from '~/modules/blocked-content/useBlockedContent';
+import { useBlockedContent } from '~/modules/chat/blocked-content/useBlockedContent';
 import type { ChatMessage as ChatMessageValue } from '~/types/chat';
 import type { ChatEvent } from '~/types/events';
 import type { EmoteMap } from '~/types/emotes';
@@ -15,7 +15,7 @@ import {
   getKicksDisplay,
   KicksLargeGiftsSettingId,
   KicksSmallGiftsSettingId,
-} from '~/modules/kicks-appearance/kicksAppearance';
+} from '~/modules/chat/kicks-appearance/kicksAppearance';
 
 interface KicksEventProps {
   event: Extract<ChatEvent, { kind: 'kicks' }>;

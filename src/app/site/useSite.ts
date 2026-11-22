@@ -4,7 +4,7 @@ import { loadModuleSettings, waitForModuleSettingsHydration } from '~/db/moduleS
 import { log } from '~/lib/logger';
 import { chatModules, modules } from '~/modules/moduleRegistry';
 import { startModules } from '~/modules/moduleRunner';
-import { mountSettingsButton } from '~/modules/settingsButton/components/SettingsButton';
+import { mountSettingsButton } from '~/modules/settings-button/components/SettingsButton';
 import { configureUpdateNotices } from '~/store/updateNotices';
 
 export function useSite(): boolean {

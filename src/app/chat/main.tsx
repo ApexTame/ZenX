@@ -9,7 +9,7 @@ import { getKickRoute, getKickRouteKey } from '~/common/kickRoute';
 import { publishNativeChatMessages } from '~/lib/Kick/realtime';
 import { interceptChatSender } from '~/lib/Kick/chatSender';
 import { applyRootAppearance } from '~/store/rootAppearance';
-import { mountFullscreenChat } from '~/modules/fullscreen-chat/fullscreenChat';
+import { mountFullscreenChat } from '~/modules/chat/fullscreen-chat/fullscreenChat';
 
 export function mountChat(chatModules: ChatModule[]): () => void {
   const stopSender = interceptChatSender();

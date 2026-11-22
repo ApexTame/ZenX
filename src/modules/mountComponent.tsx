@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { asRecord } from '~/common/objects';
+import { createObjectId } from '~/composables/usePlayerHost';
 import { log } from '~/lib/logger';
 import type { ReactFiber } from '~/composables/UseReactHook';
 import { watchReactComponents } from '~/composables/UseReactHook';
@@ -216,8 +217,7 @@ const controls = new WeakMap<Document, Map<ControlOptions['target'], ReturnType<
 function createControlGroup(pageDocument: Document, target: ControlOptions['target']) {
   const entries = new Map<string, ControlOptions>();
   const mounts = new Map<MountedComponent, HTMLElement>();
-  const identities = new WeakMap<object, number>();
-  let nextIdentity = 0;
+  const identify = createObjectId();
   const render = (host: HTMLElement): ReactNode =>
     [...entries.values()]
       .filter((entry) => entry.visible?.() !== false)
@@ -234,9 +234,8 @@ function createControlGroup(pageDocument: Document, target: ControlOptions['targ
         const video = fiber.type === 'video' && fiber.memoizedProps?.id === 'video-player';
         const source = video ? fiber.stateNode : player;
         if (source && typeof source === 'object' && (video || typeof player?.getHTMLVideoElement === 'function')) {
-          if (!identities.has(source)) identities.set(source, ++nextIdentity);
           return {
-            key: `${pageDocument.location.pathname}:${identities.get(source)}`,
+            key: `${pageDocument.location.pathname}:${identify(source)}`,
             data: video && source instanceof HTMLVideoElement ? source : null,
           };
         }

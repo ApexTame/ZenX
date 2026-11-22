@@ -5,7 +5,7 @@
   flex: none;
   place-items: center;
   padding: 0;
-  color: #fff;
+  color: var(--zenx-player-control-icon);
   background: transparent;
   border: 0;
   border-radius: var(--zenx-radius);
@@ -24,12 +24,12 @@
     transform: scale(0.9);
   }
 
-  &.zenx-vod-bookmark-saved {
+  &[data-saved] {
     color: var(--zenx-kick-accent-color);
-  }
 
-  &.zenx-vod-bookmark-saved svg {
-    fill: currentcolor;
+    svg {
+      fill: currentcolor;
+    }
   }
 
   svg {
@@ -39,42 +39,164 @@
   }
 }
 
-.zenx-vod-bookmark-track {
+.zenx-vod-bookmark-timeline {
   position: absolute;
-  inset: 0;
-  z-index: 4;
-  display: block;
+  inset: auto 0 0;
+  height: 0;
   pointer-events: none;
+}
 
-  .zenx-vod-bookmark-marker {
-    position: absolute;
-    top: 0;
-    width: 3px;
-    height: 100%;
-    padding: 0;
-    transform: translateX(-1.5px);
-    background: var(--zenx-kick-accent-color);
-    border: 0;
-    border-radius: 0;
-    box-shadow: 0 0 3px rgba(0, 0, 0, 0.5);
-    cursor: pointer;
-    pointer-events: auto;
+.zenx-vod-bookmark-native-preview {
+  z-index: 3;
+  translate: 0 -32px;
+}
+
+.zenx-vod-bookmark-cursor {
+  position: absolute;
+  z-index: 4;
+  width: 1px;
+  height: 28px;
+  background: var(--zenx-kick-accent-color);
+  pointer-events: none;
+}
+
+.zenx-vod-bookmark-marker {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  width: max-content;
+  min-width: 16px;
+  height: auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 3px;
+  color: var(--zenx-warning);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  transform: translateX(-50%);
+  pointer-events: auto;
+
+  &::after {
+    width: 5px;
+    height: 5px;
+    flex: none;
+    background: var(--zenx-warning);
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 55%);
+    content: '';
+    transition: background-color 120ms ease;
+  }
+
+  svg {
+    display: block;
+    width: 14px;
+    height: 14px;
+    fill: currentcolor;
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 85%));
+    opacity: 0.85;
+    transform-origin: bottom;
     transition:
-      width 120ms ease,
-      transform 120ms ease;
+      transform 120ms ease,
+      opacity 120ms ease,
+      color 120ms ease;
+    pointer-events: none;
+  }
 
-    &:hover,
-    &:focus-visible {
-      width: 5px;
-      transform: translateX(-2.5px);
-      outline: 0;
+  &:hover,
+  &:focus-visible,
+  &[data-selected] {
+    color: var(--zenx-kick-accent-color);
+    outline: 0;
+
+    svg {
+      opacity: 1;
+      transform: scale(1.2);
+    }
+
+    &::after {
+      background: var(--zenx-kick-accent-color);
     }
   }
 }
 
+.zenx-vod-bookmark-preview {
+  position: absolute;
+  bottom: 62px;
+  z-index: 6;
+  width: min(204px, 100%);
+  padding: 5px;
+  color: var(--zenx-text);
+  background: var(--zenx-player-menu-background);
+  border: 1px solid var(--zenx-border);
+  border-radius: var(--zenx-radius-large);
+  box-shadow: var(--zenx-player-menu-shadow);
+  font-family: var(--zenx-font-family);
+  font-size: 12px;
+  line-height: 20px;
+  text-align: left;
+  pointer-events: none;
+}
+
+.zenx-vod-bookmark-preview-time {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 3px 2px;
+  color: var(--zenx-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.zenx-vod-bookmark-preview-row {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 24px;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  padding: 2px 5px;
+  isolation: isolate;
+
+  svg {
+    width: 14px;
+    height: 14px;
+    color: var(--zenx-warning);
+    fill: currentcolor;
+  }
+}
+
+.zenx-vod-bookmark-preview-fill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--zenx-warning) 18%, transparent);
+  border-radius: var(--zenx-radius);
+}
+
+.zenx-vod-bookmark-preview-label {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zenx-vod-bookmark-preview-hint {
+  display: block;
+  padding: 3px 3px 0;
+  color: var(--zenx-text-muted);
+  font-size: 11px;
+  line-height: 15px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .zenx-vod-bookmark-button,
-  .zenx-vod-bookmark-track .zenx-vod-bookmark-marker {
+  .zenx-vod-bookmark-button svg,
+  .zenx-vod-bookmark-marker::after,
+  .zenx-vod-bookmark-marker svg {
     transition: none;
   }
 }

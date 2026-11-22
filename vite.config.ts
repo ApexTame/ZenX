@@ -115,7 +115,7 @@ function getSourceChunkName(moduleId: string, context: ChunkingContext): string 
   const app = sourcePath.match(/^app\/(chat|settings)\//u);
   if (app) return app[1] === 'chat' ? 'chat' : 'settings-ui';
 
-  const feature = sourcePath.match(/^modules\/(?:sidebars\/)?([^/]+)\//u);
+  const feature = sourcePath.match(/^modules\/(?:(?:appearance|chat|video|layout)\/)?(?:sidebars\/)?([^/]+)\//u);
   if (feature) return `feature-${feature[1]}`;
 
   return 'shared';

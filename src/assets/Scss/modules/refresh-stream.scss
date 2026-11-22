@@ -5,18 +5,19 @@
   flex: none;
   place-items: center;
   padding: 0;
-  color: #fff;
+  color: var(--zenx-player-control-icon);
   background: transparent;
   border: 0;
   border-radius: var(--edge-radius-md, var(--zenx-radius));
   cursor: pointer;
-
-  &:hover:not(:disabled) {
-    color: var(--zenx-player-control-icon);
-  }
+  transition:
+    color 120ms ease,
+    background-color 120ms ease,
+    opacity 120ms ease;
 
   &:hover:not(:disabled),
   &:focus-visible {
+    color: var(--zenx-kick-accent-color);
     background: var(--edge-color-state-hovered, rgb(255 255 255 / 5%));
   }
 
@@ -26,12 +27,30 @@
   }
 
   &:disabled {
-    opacity: 0.5;
+    opacity: 0.65;
     cursor: wait;
   }
 
   svg {
     width: 18px;
     height: 18px;
+  }
+
+  &[data-restarting] svg {
+    animation: zenx-restart-spin 800ms linear infinite;
+  }
+}
+
+@keyframes zenx-restart-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zenx-refresh-stream-button,
+  .zenx-refresh-stream-button[data-restarting] svg {
+    transition: none;
+    animation: none;
   }
 }

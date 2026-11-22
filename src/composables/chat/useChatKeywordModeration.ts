@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { applyKeywordRuleAction } from '~/modules/keyword-moderation/keywordModeration';
-import { createKeywordRuleMatcher } from '~/modules/keyword-moderation/keywordRules';
+import { applyKeywordRuleAction } from '~/modules/chat/keyword-moderation/keywordModeration';
+import { createKeywordRuleMatcher } from '~/modules/chat/keyword-moderation/keywordRules';
 import type { ModerationController } from '~/composables/useModeration';
 import type { ChatMessage } from '~/types/chat';
 import type { KeywordModerationRule } from '~/types/moderation';

@@ -1,7 +1,6 @@
 import type { CSSProperties } from 'react';
 import { memo, startTransition, useEffect, useRef, useState } from 'react';
-import { ModuleControl } from '~/app/settings/components/ModuleControl';
-import { EditorControl } from '~/app/settings/components/EditorControl';
+import { ModuleGroup } from '~/app/settings/components/ModuleGroup';
 import type { SettingsEditorModule, SettingsSubcategory } from '~/app/settings/settings';
 import { getSubcategoryAnchorId } from '~/app/settings/settings';
 import type { ModuleDefinition } from '~/modules/moduleDefinition';
@@ -133,30 +132,21 @@ const SettingsControls = memo(function SettingsControls({
     <div ref={containerRef} className="zenx-settings-subcategories">
       {renderedSubcategories.map((subcategory) => {
         const subcategoryStyle: SubcategoryStyle = {
-          '--zenx-subcategory-height': `${24 + subcategory.modules.length * 66}px`,
+          '--zenx-subcategory-height': `${24 + subcategory.groups.length * 66}px`,
         };
         return (
           <div id={getSubcategoryAnchorId(categoryId, subcategory.id)} style={subcategoryStyle} key={subcategory.id}>
             {subcategory.name !== categoryName && <h3>{subcategory.name}</h3>}
             <div>
-              {subcategory.modules.map((module) =>
-                module.control === 'EDITOR' ? (
-                  <EditorControl
-                    key={module.id}
-                    module={module}
-                    definitions={definitions}
-                    notice={moduleNoticeIds.has(module.id)}
-                    onOpen={onEditorOpen}
-                  />
-                ) : (
-                  <ModuleControl
-                    key={module.id}
-                    module={module}
-                    definitions={definitions}
-                    notice={moduleNoticeIds.has(module.id)}
-                  />
-                ),
-              )}
+              {subcategory.groups.map((group) => (
+                <ModuleGroup
+                  key={group.module.id}
+                  group={group}
+                  definitions={definitions}
+                  moduleNoticeIds={moduleNoticeIds}
+                  onEditorOpen={onEditorOpen}
+                />
+              ))}
             </div>
           </div>
         );

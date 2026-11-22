@@ -5,7 +5,7 @@ import AppearanceIcon from '~/assets/Icons/SettingsIcons/AppearanceIcon';
 import HomeIcon from '~/assets/Icons/SettingsIcons/HomeIcon';
 import LayoutIcon from '~/assets/Icons/SettingsIcons/LayoutIcon';
 import VideoIcon from '~/assets/Icons/SettingsIcons/VideoIcon';
-import { Categorys } from '~/app/settings/settings';
+import { Categories } from '~/app/settings/settings';
 import type { SettingsCategory } from '~/app/settings/settings';
 import { UpdateDot } from '~/app/settings/components/UpdateDot';
 
@@ -20,10 +20,10 @@ interface SettingsCategoryItemProps {
 }
 
 function CategoryIcon({ categoryId }: { categoryId: number }): React.JSX.Element {
-  if (categoryId === Categorys.Home) return <HomeIcon />;
-  if (categoryId === Categorys.Appearance) return <AppearanceIcon />;
-  if (categoryId === Categorys.Chat) return <ChatIcon />;
-  if (categoryId === Categorys.Layout) return <LayoutIcon />;
+  if (categoryId === Categories.Home) return <HomeIcon />;
+  if (categoryId === Categories.Appearance) return <AppearanceIcon />;
+  if (categoryId === Categories.Chat) return <ChatIcon />;
+  if (categoryId === Categories.Layout) return <LayoutIcon />;
   return <VideoIcon />;
 }
 

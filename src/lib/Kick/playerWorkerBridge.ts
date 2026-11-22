@@ -1,5 +1,5 @@
-import type { BlockedVodSegment } from '~/modules/ad-blocker/adBlockerPlaylist';
-import type { createLiveAdSource } from '~/modules/ad-blocker/adBlockerLive';
+import type { BlockedVodSegment } from '~/modules/video/ad-blocker/adBlockerPlaylist';
+import type { createLiveAdSource } from '~/modules/video/ad-blocker/adBlockerLive';
 import type { getChannel } from '~/lib/Kick/getChannel';
 
 export const controlMessage = '__zenx_player_worker__';

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { readModuleSetting } from '~/db/moduleSettings';
 import type { ModuleDefinition } from '~/modules/moduleDefinition';
 import type { SettingsEditorModule, SettingsSearchResult, SettingsSelection } from '~/app/settings/settings';
 import {
@@ -30,6 +31,21 @@ function readSidebarCollapsed(): boolean {
   } catch {
     return false;
   }
+}
+
+function getVisibleModuleAnchorId(
+  moduleId: string,
+  parentIds: string[] | undefined,
+  definitions: Record<string, ModuleDefinition>,
+): string {
+  if (parentIds?.length) {
+    for (const parentId of parentIds) {
+      const stored = readModuleSetting(parentId);
+      const enabled = typeof stored === 'boolean' ? stored : Boolean(definitions[parentId]?.defaultValue);
+      if (!enabled) return getModuleAnchorId(parentId);
+    }
+  }
+  return getModuleAnchorId(moduleId);
 }
 
 export function useSettingsNavigation(modules: Record<string, ModuleDefinition>, open: boolean) {
@@ -179,9 +195,9 @@ export function useSettingsNavigation(modules: Record<string, ModuleDefinition>,
       setPanel((current) => (current.kind === 'category' ? current : { kind: 'category' }));
       setSearchText((current) => (current ? '' : current));
       setSelection(next);
-      scrollTo(next, getModuleAnchorId(result.module.id), true, false);
+      scrollTo(next, getVisibleModuleAnchorId(result.module.id, result.parentIds, modules), true, false);
     },
-    [scrollTo],
+    [modules, scrollTo],
   );
 
   const selectProfile = useCallback((): void => {
@@ -227,8 +243,13 @@ export function useSettingsNavigation(modules: Record<string, ModuleDefinition>,
   const closeEditor = useCallback((): void => {
     if (panel.kind !== 'editor') return;
     setPanel({ kind: 'category' });
-    scrollTo(selection, getModuleAnchorId(panel.module.id), true, false);
-  }, [panel, scrollTo, selection]);
+    scrollTo(
+      selection,
+      getVisibleModuleAnchorId(panel.module.id, index.parentIdsByModule.get(panel.module.id), modules),
+      true,
+      false,
+    );
+  }, [index.parentIdsByModule, modules, panel, scrollTo, selection]);
 
   useEffect(() => {
     try {

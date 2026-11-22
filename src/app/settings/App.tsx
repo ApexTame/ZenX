@@ -14,7 +14,7 @@ import { useCurrentUser } from '~/composables/useCurrentUser';
 import { useUpdateNotices } from '~/composables/useUpdateNotices';
 import type { ModuleDefinition } from '~/modules/moduleDefinition';
 import type { SettingsSearchResult } from '~/app/settings/settings';
-import { Categorys } from '~/app/settings/settings';
+import { Categories } from '~/app/settings/settings';
 
 interface SettingsAppProps {
   modules: Record<string, ModuleDefinition>;
@@ -75,7 +75,7 @@ function SettingsModal({ modules, navigation, onCloseSettings }: SettingsModalPr
   const { fixes: fixNotice, moduleIds: moduleNoticeIds, markSeen } = useUpdateNotices();
   const profileOpen = panel.kind === 'profile';
   const editorModule = panel.kind === 'editor' ? panel.module : null;
-  const isHome = activeCategory.id === Categorys.Home;
+  const isHome = activeCategory.id === Categories.Home;
   const isSearching = Boolean(searchQuery.trim());
   const showingCategoryControls =
     !isSearching && !editorModule && !profileOpen && !isHome && activeCategory.subcategories.length > 0;
