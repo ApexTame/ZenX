@@ -1,11 +1,12 @@
 # Unreleased
 
-- Improved: Performance for ZenX overall.
-- Improved: ZenX Settings button to match Kick's native header buttons.
-- Improved: Completely overhauled ZenX Custom Chat.
+- Fixed: 7TV channel emote sets now use the Kick channel's profile picture.
 - Fixed: VOD heatmap failing to load across the full timeline on first open.
 - Fixed: Adaptive Speed recurring buffering and repeated playback speed changes.
 - Added: Disable Native Sidebar Previews setting under Sidebar.
+- Improved: Performance for ZenX overall.
+- Improved: ZenX Settings button to match Kick's native header buttons.
+- Improved: Completely overhauled ZenX Custom Chat.
 - Improved: ZenX UI.
 
 # November 17, 2026

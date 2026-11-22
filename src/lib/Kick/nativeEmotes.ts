@@ -46,7 +46,7 @@ export function watchNativeEmotes(
   host: HTMLElement,
   channelSlug: string,
   onEmotes: (emotes: ChatEmote[]) => void,
-  onChannel: (userId: number) => void,
+  onChannel: (userId: number, avatarUrl?: string) => void,
   onUnavailable: () => void,
 ): { refresh: () => Promise<boolean>; stop: () => void } {
   const ids = new WeakMap<object, number>();
@@ -88,7 +88,9 @@ export function watchNativeEmotes(
         const channel = asRecord(rawChannel);
         const user = asRecord(channel?.user);
         const userId = channel?.user_id ?? user?.id;
-        if (typeof userId === 'number') onChannel(userId);
+        const avatarUrl =
+          typeof user?.profile_pic === 'string' && user.profile_pic.trim() ? user.profile_pic.trim() : undefined;
+        if (typeof userId === 'number') onChannel(userId, avatarUrl);
         if (!Array.isArray(rawEmotes)) return;
         const access = asRecord(rawAccess);
         onEmotes(
@@ -101,7 +103,7 @@ export function watchNativeEmotes(
               asRecord(access?.channel_roles)?.is_broadcaster === true,
             ...(typeof channel?.id === 'number' ? { channelId: channel.id } : {}),
             ...(typeof userId === 'number' ? { channelUserId: userId } : {}),
-            ...(typeof user?.profile_pic === 'string' ? { fallbackAvatarUrl: user.profile_pic } : {}),
+            ...(avatarUrl ? { fallbackAvatarUrl: avatarUrl } : {}),
           }),
         );
       };

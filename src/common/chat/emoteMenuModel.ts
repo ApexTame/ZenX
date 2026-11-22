@@ -31,12 +31,19 @@ function getMenuIndex(emotes: ChatEmote[]): EmoteMenuIndex {
     group.entries.push(entry);
   }
   const sets = [...groups.values()];
+  const kickChannelAvatar = sets.find(
+    ({ set, entries }) =>
+      entries[0]?.emote.provider === 'kick' && entries[0]?.emote.scope === 'channel' && set.avatarUrl,
+  )?.set.avatarUrl;
   for (const group of sets) {
     group.entries.sort((first, second) => {
       const accessDifference = Number(Boolean(first.emote.locked)) - Number(Boolean(second.emote.locked));
       return accessDifference || first.emote.name.localeCompare(second.emote.name);
     });
     group.set.emotes = group.entries.map(({ emote }) => emote);
+    if (kickChannelAvatar && group.set.emotes[0]?.provider === 'seventv' && group.set.emotes[0]?.scope === 'channel') {
+      group.set.avatarUrl = kickChannelAvatar;
+    }
   }
   sets.sort((first, second) => getSetOrder(first.set) - getSetOrder(second.set));
   const index = {

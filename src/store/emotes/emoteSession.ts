@@ -14,6 +14,14 @@ const requestTimeout = 12_000;
 type Source = 'kick-global' | 'kick-channel' | 'seventv-global' | 'seventv-channel';
 const sourceOrder: Source[] = ['kick-global', 'kick-channel', 'seventv-global', 'seventv-channel'];
 
+function resolveAvatarUrl(value: string | null | undefined): string | undefined {
+  const trimmed = typeof value === 'string' ? value.trim() : '';
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith('//')) return `https:${trimmed}`;
+  if (trimmed.startsWith('/')) return `https://kick.com${trimmed}`;
+  return trimmed;
+}
+
 interface Resource {
   key: string;
   data?: EmoteLoadResult;
@@ -41,6 +49,7 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
     ]),
   );
   let userId = initialUserId;
+  let channelAvatarUrl: string | undefined;
   let nativeLoaded = false;
   let nativeRevision = 0;
   let kickRequest: Promise<void> | undefined;
@@ -52,9 +61,30 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
   let stopSocket: (() => void) | undefined;
   let liveChanges: SeventvEmoteUpdate[] | null = null;
 
+  const getKickChannelAvatar = (): string | undefined =>
+    channelAvatarUrl ??
+    resources.get('kick-channel')!.data?.emotes.find((emote) => emote.scope === 'channel' && emote.avatarUrl)
+      ?.avatarUrl;
+
+  const setChannelAvatar = (value: string | null | undefined): void => {
+    const resolved = resolveAvatarUrl(value);
+    if (!resolved || resolved === channelAvatarUrl) return;
+    channelAvatarUrl = resolved;
+    publish();
+  };
+
   const publish = (): void => {
     if (signal.aborted) return;
-    const emotes = mergeEmotes(...sourceOrder.map((source) => resources.get(source)!.data?.emotes ?? []));
+    const kickAvatar = getKickChannelAvatar();
+    const emotes = mergeEmotes(
+      ...sourceOrder.map((source) => {
+        const list = resources.get(source)!.data?.emotes ?? [];
+        if (source !== 'seventv-channel' || !kickAvatar) return list;
+        return list.map((emote) =>
+          emote.scope === 'channel' && emote.avatarUrl !== kickAvatar ? { ...emote, avatarUrl: kickAvatar } : emote,
+        );
+      }),
+    );
     setLoadedEmotes(channelSlug, emotes, !emotes.length && (!initialized || pending > 0));
   };
   const cache = (source: Source): void => {
@@ -97,11 +127,12 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
     socketSetId = setId;
     if (!setId) return;
     const emote = data?.emotes[0];
+    const avatarUrl = getKickChannelAvatar() ?? emote?.avatarUrl;
     stopSocket = connectSeventvEmoteUpdates({
       channelSlug,
       setId,
       setName: emote?.setName ?? `${channelSlug} 7TV Emotes`,
-      ...(emote?.avatarUrl ? { avatarUrl: emote.avatarUrl } : {}),
+      ...(avatarUrl ? { avatarUrl } : {}),
       onUpdates: (updates) => {
         if (signal.aborted || socketSetId !== setId) return;
         const resource = resources.get('seventv-channel')!;
@@ -166,13 +197,15 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
     return resource.request;
   };
   const resolveChannel = (): void => {
-    if (userId || channelRequest || signal.aborted) return;
+    if ((userId && getKickChannelAvatar()) || channelRequest || signal.aborted) return;
     const resource = resources.get('seventv-channel')!;
     if (resource.retryAt > Date.now()) return;
     pending++;
     channelRequest = getChannel(channelSlug, AbortSignal.any([signal, AbortSignal.timeout(requestTimeout)]))
       .then((channel) => {
-        if (!signal.aborted) setUserId(channel.user_id);
+        if (signal.aborted) return;
+        setChannelAvatar(channel.user?.profile_pic);
+        setUserId(channel.user_id);
       })
       .catch((error: unknown) => fail(resource, error))
       .finally(() => {
@@ -213,7 +246,8 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
         schedule();
       });
   };
-  const setUserId = (next: number | null): void => {
+  const setUserId = (next: number | null, avatarUrl?: string): void => {
+    if (avatarUrl && !signal.aborted) setChannelAvatar(avatarUrl);
     if (!next || signal.aborted) return;
     userId = next;
     void requestSevenTv('seventv-channel');

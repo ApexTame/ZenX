@@ -16,6 +16,9 @@ export interface KickChannel {
   playback_url?: string | null;
   subscription_enabled?: boolean;
   chatroom: KickChatroom;
+  user?: {
+    profile_pic?: string | null;
+  } | null;
   livestream?: {
     session_title?: string;
   } | null;
