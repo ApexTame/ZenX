@@ -58,7 +58,7 @@ export function createManifest(target: BrowserTarget, development = false): Exte
   const manifest: ExtensionManifest = {
     manifest_version: 3,
     name: 'ZenX',
-    description: 'A Kick extension that provides a better experience.',
+    description: 'Improve your viewing experience on Kick with 7TV emotes, chat, moderation, and performance.',
     version: packageJson.version,
     icons,
     action: {
