@@ -55,13 +55,12 @@ export function startAdaptiveSpeed(pageDocument: Document = document): () => voi
               nextVideo.id !== 'video-player'
             )
               return;
-            const mountedVideo = nextVideo;
-            video = mountedVideo;
-            controller = createAdaptiveSpeedController(mountedVideo, player, {
+            video = nextVideo;
+            controller = createAdaptiveSpeedController(nextVideo, player, {
               strength: () => strength,
-              canRun: () => getKickRouteKey(route()) === routeKey && !isRestartingPlayer(mountedVideo),
+              canRun: () => getKickRouteKey(route()) === routeKey && !isRestartingPlayer(nextVideo),
             });
-            mountedVideo.addEventListener(playerRestartEvent, controller.interrupt);
+            nextVideo.addEventListener(playerRestartEvent, controller.interrupt);
           } catch {
             release();
           }
@@ -90,12 +89,11 @@ export function startAdaptiveSpeed(pageDocument: Document = document): () => voi
         };
         bindings.set(bindingKey, binding);
       }
-      const mounted = binding;
-      mounted.owners += 1;
+      binding.owners += 1;
       return (): void => {
-        mounted.owners -= 1;
-        if (mounted.owners) return;
-        mounted.dispose();
+        binding.owners -= 1;
+        if (binding.owners) return;
+        binding.dispose();
         bindings.delete(bindingKey);
       };
     },
