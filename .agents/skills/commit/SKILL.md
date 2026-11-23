@@ -1,43 +1,59 @@
 ---
 name: commit
-description: Prepare focused ZenX commit messages and create commits when requested, preserving unrelated work and reporting relevant validation.
+description: Draft ZenX commit messages that explain the change and its benefit. Document bug reproduction and the fix, and create commits when requested.
 ---
 
 # Commit
 
-Base the message on the final diff and the behavior it changes. Writing a message or editing this skill does not authorize a Git commit.
+Base the message on the final diff and the evidence from the task. Create a Git commit only when the user asks for one.
 
-## Message Style
+Follow the user's requested wording, format, and level of detail. Use the guidance below for choices the user leaves open.
 
-Use `<type>(<optional scope>): <change>` for the title. Choose the type that describes the main purpose: `feat`, `fix`, `ref`, `docs`, `chore`, `perf`, `style`, `test`, `build`, or `ci`. Add a scope only when it helps identify the affected part of ZenX.
+## Subject
 
-Keep the title brief and concrete. Name the result, such as fixing a clipped composer border or resuming adaptive catch-up. Avoid vague titles like "update stuff" and lists of implementation details.
+Use `<type>(<scope>): <change>` or `<type>: <change>`. Choose the type that describes the main purpose (`feat`, `fix`, `ref`, `docs`, `chore`, `perf`, `style`, `test`, `build`, or `ci`). Add a scope when it helps identify the affected part of ZenX. Keep the subject brief and name the outcome.
 
-Add a body when the reason, a trade-off, or verification needs explanation. A simple change can use only a title; a larger change should explain the problem and resulting behavior in a short paragraph, followed by relevant checks or limitations. Use measured performance numbers only when they were actually recorded.
+## Body
 
-Examples:
+Give substantive changes a body that a maintainer can understand without the task conversation. Open with the change or the problem in a plain sentence. Use short paragraphs and add bullets or numbered steps when useful. Keep the rationale in the prose and omit canned labels such as `Why:`. A subject alone is enough for trivial edits.
+
+- Describe the prior behavior, limitation, or requirement and who or what it affected.
+- Explain the implementation decisions that produce the new behavior. Name the relevant module, setting, or lifecycle boundary when it helps a reader locate or understand the change. Group related changes and explain consequential trade-offs.
+- Connect each important change to a concrete benefit. For a feature, describe what users can now do. For a refactor, explain the duplication, ownership problem, or failure path removed. For performance work, explain the mechanism and use comparable before-and-after measurements when available.
+
+Include verification details in the commit message only when requested. Keep any requested changelog entry user-facing and concise.
+
+### Bug fixes
+
+- **Reproduction** — Give the shortest repeatable sequence on the affected version. Include the browser, surface, settings, data, and timing when they matter. State what happened, what should have happened, and whether it was intermittent if known. Label reported symptoms, inferred triggers, and controlled reproductions accurately. If the bug could not be reproduced, say so and identify the evidence used to diagnose it.
+- **Root cause and fix** — Trace the trigger to the code or state that caused the symptom. Explain what the patch changes and why it prevents the failure. Describe edge cases or fallbacks that shaped the fix. Mark an inferred cause as such.
+
+For a bug fix, this detail can carry the motivation, implementation, and benefit. Repeat a point only if the second mention adds evidence or context.
+
+### Example with a simulated VOD chat regression
 
 ```text
-fix(chat): Preserve the input outline when hovering emotes
+fix(chat): Keep stale VOD responses out of the active feed
 
-fix(adaptive-speed): Resume catch-up after player interruptions
+The issue was reproduced with a controlled VOD chat fixture.
 
-Catch-up resumes when the native player returns to normal playback,
-without requiring another change to the strength setting.
+1. Open VOD A and hold its first chat response.
+2. Navigate to VOD B and let its chat load.
+3. Release A's response. The old messages replace B's chat. B should
+   keep showing its own messages.
 
-Validated with npm run check and a connected Helium session
+The response callback writes to the shared feed after its VOD session has
+been disposed. Scope each callback to its originating session and check
+that session before publishing the response. The active session keeps
+accepting its own results while replies from disposed sessions are ignored.
 ```
-
-Examples illustrate the format; report only validation actually performed for the current change.
 
 ## Workflow
 
-1. Confirm the directory is a Git worktree with `git rev-parse --show-toplevel`. If it is not, explain that a commit cannot be created yet; do not initialize a repository unless requested.
-2. Inspect `git status --short`, `git diff --stat`, `git diff`, and the staged diff. Identify the requested scope and preserve unrelated edits and staged work.
-3. Run the applicable checks from the root `AGENTS.md`. Fix failures affecting the requested change; disclose unrelated failures. Do not run the production build.
-4. When a commit is requested, stage only the intended files or hunks. Do not use `git add .`, include credentials or test profiles, or discard another person's changes. If unrelated work is already staged, resolve the commit scope with the user before committing it.
-5. Review `git diff --cached --check`, the staged summary, and the staged patch. Derive the subject and optional body from that final diff.
-6. Use a temporary message file outside the worktree with `git commit --file <path>` when creating a commit. Preserve real newlines and literal text. Do not amend existing commits unless requested.
-7. Report the commit hash, subject, and relevant validation. Push or open a PR only when explicitly requested.
-
-For a message-only request, return the message without staging or committing. Use a structured response only when the caller requests one.
+1. Confirm the checkout with `git rev-parse --show-toplevel` and inspect `git status --short`, the unstaged diff, and the staged diff. Identify the requested change and preserve unrelated edits and staged work. If there is no Git worktree, explain the blocker for a commit. Initialize a repository only when requested.
+2. For a message-only request, draft from the relevant diff and known behavior. Return the message without staging or committing. Use a structured response only when requested.
+3. For an authorized commit, run the applicable checks in the root `AGENTS.md`, fix failures caused by the requested change, and report unrelated failures.
+4. Stage only the intended files or hunks. Keep credentials, test profiles, and unrelated changes out of the commit. If the existing index prevents a scoped commit while preserving someone else's staging, resolve the scope with the user before proceeding.
+5. Run `git diff --cached --check` and review the staged summary and patch. Write the message from that final diff and the known behavior.
+6. Create the commit with `git commit --file <path>` using a temporary message file outside the worktree. Preserve real newlines and literal text, then remove the temporary file. Amend, push, or open a PR only when authorized.
+7. Check the resulting commit and working tree status. Report the commit hash, subject, relevant validation, and any outstanding changes that affect the handoff.
