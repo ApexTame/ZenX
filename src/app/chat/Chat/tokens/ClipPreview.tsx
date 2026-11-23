@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useToggleSetting } from '~/composables/useModuleSetting';
 import { getKickClipId, getKickClipPreview } from '~/lib/Kick/getClips';
 import type { KickClipPreview as KickClipPreviewValue } from '~/types/clips';
 
@@ -12,7 +13,8 @@ interface LoadedClipPreview {
 }
 
 export function ClipPreview({ url }: ClipPreviewProps): React.JSX.Element | null {
-  const clipId = getKickClipId(url);
+  const enabled = useToggleSetting('clip-previews');
+  const clipId = enabled ? getKickClipId(url) : null;
   const [loadedPreview, setLoadedPreview] = useState<LoadedClipPreview | null>(null);
   const preview = loadedPreview?.clipId === clipId ? loadedPreview.preview : null;
 

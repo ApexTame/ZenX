@@ -169,6 +169,11 @@ export function readModuleSetting(id: string): StoredSettingValue | undefined {
   return settingValues.get(id);
 }
 
+export function readToggleSetting(id: string, defaultValue = false): boolean {
+  const value = settingValues.get(id);
+  return typeof value === 'boolean' ? value : defaultValue;
+}
+
 export async function setModuleSetting(id: string, value: StoredSettingValue): Promise<void> {
   await loadModuleSettings();
   applySetting(id, value);

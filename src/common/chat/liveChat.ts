@@ -17,7 +17,7 @@ import { clearModeratedUser, hideModeratedMessage, hideModeratedUser } from '~/d
 import { getChatHistory } from '~/lib/Kick/getChat';
 import { connectChatEvents } from '~/lib/Kick/realtime';
 import { log } from '~/lib/logger';
-import { getChatFeature } from '~/store/chatFeatures';
+import { readToggleSetting } from '~/db/moduleSettings';
 import { getChatPerformanceSettings } from '~/store/chatPerformance';
 import { subscribeToEmoteUpdates } from '~/store/emotes/emoteStore';
 import type { ChatConnectionStatus, ChatMessage } from '~/types/chat';
@@ -154,7 +154,7 @@ export function connectLiveChat({
             ? lastClear.id
             : `clear-${receivedAt}`;
       lastClear = { fingerprint, receivedAt, id };
-      const prevented = getChatFeature('ignoreClearChat');
+      const prevented = readToggleSetting('ignore-clear-chat');
       timeline.recordModeration({ kind: 'clear', id, receivedAt, prevented });
       if (prevented)
         queue((items) => appendChatEvent(items, { kind: 'clear-prevented', id: `clear-prevented-${Date.now()}` }));

@@ -18,9 +18,8 @@ import type { SubscriberBadge } from '~/types/channel';
 import type { KickChatSender } from '~/types/chat';
 import type { SevenTvBadge } from '~/types/Seventv';
 import { ChatBadge } from '~/app/chat/badges/ChatBadge';
-import { useOptionalChatDisplay } from '~/app/chat/ChatContext';
+import { useToggleSetting } from '~/composables/useModuleSetting';
 import { useSevenTvCosmetics } from '~/composables/useSeventvCosmetics';
-import { getChatFeature } from '~/store/chatFeatures';
 
 interface BadgeFile {
   Badge?: ComponentType<BadgeComponentProps>;
@@ -64,10 +63,9 @@ export const Badges = memo(function Badges({
   sevenTvBadge: sevenTvBadgeProp,
 }: BadgesProps): React.JSX.Element | null {
   const subscriberBadges = useContext(SubscriberBadges);
-  const display = useOptionalChatDisplay();
-  const showAllBadges = display ? display.allBadges : getChatFeature('allBadges');
-  const showSevenTvBadges =
-    sevenTvBadgeProp === undefined && (display ? display.sevenTvBadges : getChatFeature('sevenTvBadges'));
+  const showAllBadges = useToggleSetting('badge-display');
+  const sevenTvBadgesEnabled = useToggleSetting(sevenTvBadgeProp === undefined ? 'seven-tv-badges' : undefined, true);
+  const showSevenTvBadges = sevenTvBadgeProp === undefined && sevenTvBadgesEnabled;
   const badgesV2 = sender.identity.badges_v2;
   const textBadgeList = sender.identity.badges;
 

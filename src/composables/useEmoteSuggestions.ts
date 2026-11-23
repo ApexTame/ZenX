@@ -11,7 +11,8 @@ import type { SuggestionArrow } from '~/common/chat/emoteMenuModel';
 import type { ChatEmote } from '~/types/emotes';
 
 import { watchReactHost } from '~/composables/UseReactHook';
-import { useChatFeature } from '~/composables/useChatFeature';
+import { useToggleSetting } from '~/composables/useModuleSetting';
+import { NUKE_ENABLED } from '~/modules/chat/custom-commands/commands/nuke/settings';
 import { getChatHostFiber, getChatSuggestionPanel } from '~/common/chat/chatHost';
 import type { KickEditorElement } from '~/types/editor';
 interface SuggestionQuery {
@@ -62,8 +63,8 @@ function getPosition(editor: HTMLElement, wrapper: HTMLElement): React.CSSProper
 }
 
 export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapper: HTMLElement) {
-  const emoteTabCompletion = useChatFeature('emoteTabCompletion');
-  const actionCommand = useChatFeature('actionCommand');
+  const emoteTabCompletion = useToggleSetting('emote-tab-completion', true);
+  const actionCommand = useToggleSetting(NUKE_ENABLED);
   const [editor, setEditor] = useState<KickEditorElement | null>(null);
   const [query, setQuery] = useState<SuggestionQuery | null>(null);
   const [selected, setSelected] = useState(0);

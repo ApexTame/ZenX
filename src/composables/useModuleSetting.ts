@@ -16,3 +16,8 @@ export function useModuleSetting(id: string | undefined): StoredSettingValue | u
 
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
+
+export function useToggleSetting(id: string | undefined, defaultValue = false): boolean {
+  const value = useModuleSetting(id);
+  return typeof value === 'boolean' ? value : defaultValue;
+}

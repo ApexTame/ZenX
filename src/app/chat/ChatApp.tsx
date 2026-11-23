@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { useChannelEmotes } from '~/composables/useEmotes';
 import { useChatSession } from '~/composables/chat/useChatSession';
 import { useChatUserCard } from '~/composables/chat/useChatUserCard';
-import { useChatFeature } from '~/composables/useChatFeature';
 import { useTimestampSettings } from '~/composables/useTimestampSettings';
 import { SubscriberBadgeProvider } from '~/app/chat/badges/Badges';
 import { ChatContext, ChatDisplayContext, ChatInteractionsContext } from '~/app/chat/ChatContext';
@@ -32,53 +31,17 @@ export function ChatApp({ route, chatModules, chatActions, host }: ChatAppProps)
     canModerate: moderation.access.canModerate,
   });
 
-  // Read feed-wide display flags once at the root instead of subscribing inside every chat row.
   const timestamps = useTimestampSettings();
-  const allBadges = useChatFeature('allBadges');
-  const sevenTvBadges = useChatFeature('sevenTvBadges');
-  const sevenTvUsernamePaints = useChatFeature('sevenTvUsernamePaints');
-  const emoteTooltipImages = useChatFeature('emoteTooltipImages');
-  const inlineAutoMod = useChatFeature('inlineAutoMod');
-  const inlineModeration = useChatFeature('inlineModeration');
-  const clipPreviews = useChatFeature('clipPreviews');
-  const dragToModerate = useChatFeature('dragToModerate');
-  const moderationEvents = useChatFeature('moderationEvents');
-
+  const replayStartedAt = state.replaySource?.startedAt;
+  const display = useMemo(
+    () => ({ timestamps, replayStartedAt, delegatedTooltips: false }),
+    [replayStartedAt, timestamps],
+  );
   const isVod = route.kind === 'vod';
   const context = useMemo(() => ({ ...session, host, chatActions, isVod }), [chatActions, host, isVod, session]);
   const interactions = useMemo(
     () => ({ onUserClick: userCard.setUserCard, onMentionClick: userCard.openUserCard }),
     [userCard.openUserCard, userCard.setUserCard],
-  );
-  const replayStartedAt = state.replaySource?.startedAt;
-  const display = useMemo(
-    () => ({
-      timestamps,
-      replayStartedAt,
-      allBadges,
-      sevenTvBadges,
-      sevenTvUsernamePaints,
-      emoteTooltipImages,
-      inlineAutoMod,
-      inlineModeration,
-      clipPreviews,
-      dragToModerate,
-      moderationEvents,
-      delegatedTooltips: false,
-    }),
-    [
-      allBadges,
-      clipPreviews,
-      dragToModerate,
-      emoteTooltipImages,
-      inlineAutoMod,
-      inlineModeration,
-      moderationEvents,
-      replayStartedAt,
-      sevenTvBadges,
-      sevenTvUsernamePaints,
-      timestamps,
-    ],
   );
 
   return (

@@ -1,6 +1,5 @@
 import { mountTypedEmotes } from '~/modules/chat/emote-button/typedEmotes';
 import { color, defineModules, select, slider, text, toggle } from '~/modules/moduleDefinition';
-import { setChatFeature } from '~/store/chatFeatures';
 import {
   getChatPerformanceSettings,
   setChatCatchUpDuration,
@@ -97,13 +96,11 @@ export default defineModules({
     label: 'Emote Suggestions',
     description: 'Shows emote suggestions while typing.',
     defaultValue: true,
-    effect: (enabled) => setChatFeature('emoteSuggestions', enabled),
     children: {
       'emote-tab-completion': toggle({
         label: 'Emote Tab Completion',
         description: 'Press Tab after an emote name to open suggestions.',
         defaultValue: true,
-        effect: (enabled) => setChatFeature('emoteTabCompletion', enabled),
       }),
     },
   }),
@@ -131,20 +128,17 @@ export default defineModules({
     category: ['Appearance', 'Chat Style'],
     label: 'Badge Display',
     description: 'Shows all chat badges instead of selected badges.',
-    effect: (enabled) => setChatFeature('allBadges', enabled),
   }),
   'emote-tooltips': toggle({
     category: ['Chat', 'Emotes'],
     label: 'Emote Tooltip Images',
     description: 'Shows emote images and details in tooltips.',
     defaultValue: true,
-    effect: (enabled) => setChatFeature('emoteTooltipImages', enabled),
   }),
   'clip-previews': toggle({
     category: ['Chat', 'General'],
     label: 'Clip Previews',
     description: 'Shows a thumbnail and details under Kick clip links.',
-    effect: (enabled) => setChatFeature('clipPreviews', enabled),
   }),
   'chat-catch-up': slider({
     category: ['Chat', 'Performance'],
@@ -194,12 +188,10 @@ export default defineModules({
     category: ['Chat', 'Moderation'],
     label: 'Moderation Events',
     description: 'Shows moderation events to non-moderators.',
-    effect: (enabled) => setChatFeature('moderationEvents', enabled),
   }),
   'ignore-clear-chat': toggle({
     category: ['Chat', 'Moderation'],
     label: 'Ignore Clear Chat',
     description: 'Keeps messages when the channel clears chat.',
-    effect: (enabled) => setChatFeature('ignoreClearChat', enabled),
   }),
 });

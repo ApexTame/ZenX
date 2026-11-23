@@ -7,6 +7,7 @@ import { ChatUser } from '~/app/chat/Chat/ChatUser';
 import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
 import { useChatContext, useOptionalChatDisplay } from '~/app/chat/ChatContext';
 import { getVisibleModerationState } from '~/common/chat/moderation';
+import { useToggleSetting } from '~/composables/useModuleSetting';
 import { formatChatTimestamp } from '~/store/timestamps';
 import { DragToModerate } from '~/modules/chat/drag-to-moderate/components/DragToModerate';
 import { getMessageHighlight } from '~/modules/chat/highlight-users/highlightUsers';
@@ -42,10 +43,8 @@ export const ChatMessage = memo(function ChatMessage({
 }: ChatMessageProps): React.JSX.Element {
   const { moderation, settings, chatActions, isVod } = useChatContext();
   const display = useOptionalChatDisplay();
-  const inlineAutoModEnabled = Boolean(display?.inlineAutoMod);
-  const clipPreviewsEnabled = Boolean(display?.clipPreviews);
-  const dragToModerateEnabled = Boolean(display?.dragToModerate);
-  const showAutoModeration = Boolean(message.autoModeration) && (moderation.access.canModerate || inlineAutoModEnabled);
+  const canModerateMessage = moderation.canModerate(message);
+  const canDragToModerate = useToggleSetting(canModerateMessage ? 'drag-to-moderate' : undefined) && canModerateMessage;
   const moderationState = getVisibleModerationState(
     message.moderationState,
     message.autoModeration,
@@ -74,7 +73,6 @@ export const ChatMessage = memo(function ChatMessage({
   const containerStyle: HighlightStyle | undefined = highlight
     ? { '--zenx-highlight-color': highlight.color }
     : undefined;
-  const canDragToModerate = dragToModerateEnabled && moderation.canModerate(message);
   const onDelete = messageId ? () => moderation.delete(message) : undefined;
   const timestamps = display?.timestamps;
   const formattedTime = timestamps?.enabled
@@ -87,19 +85,12 @@ export const ChatMessage = memo(function ChatMessage({
       {!message.keywordMatch && highlight && <span className="zenx-chat-highlight-label">{highlight.label}</span>}
       <span className={messageClassName}>
         {message.reply && <ChatReply message={message} />}
-        {display?.inlineModeration && (
-          <InlineModeration message={message} moderation={moderation} onDelete={onDelete} />
-        )}
+        {canModerateMessage && <InlineModeration message={message} moderation={moderation} onDelete={onDelete} />}
         {formattedTime && <span className="zenx-chat-message-timestamp">{formattedTime}</span>}
         <ChatUser sender={message.sender} />
         <span className="zenx-chat-message-body">
           {children ?? (
-            <MessageTokens
-              interactiveMentions
-              content={message.content}
-              emotes={settings.emotes}
-              showClipPreviews={clipPreviewsEnabled}
-            />
+            <MessageTokens interactiveMentions showClipPreviews content={message.content} emotes={settings.emotes} />
           )}
         </span>
         {moderationLabel && (
@@ -108,7 +99,9 @@ export const ChatMessage = memo(function ChatMessage({
             <span className="zenx-chat-message-moderated">{moderationLabel}</span>
           </>
         )}
-        {showAutoModeration && message.autoModeration && <InlineAutoMod moderation={message.autoModeration} />}
+        {message.autoModeration && (
+          <InlineAutoMod moderation={message.autoModeration} canModerate={moderation.access.canModerate} />
+        )}
       </span>
       {active && (
         <ActionBar

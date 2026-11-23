@@ -4,14 +4,14 @@ import { EmoteSuggestions } from '~/app/chat/emote-menu/EmoteSuggestions';
 import { Tooltip } from '~/UI/Tooltip';
 import ZenXIcon from '~/assets/Icons/BrandIcons/ZenXIcon';
 import { useEmoteLoadState, useLoadedEmoteList } from '~/composables/useEmotes';
-import { useChatFeature } from '~/composables/useChatFeature';
+import { useToggleSetting } from '~/composables/useModuleSetting';
 import { useEmoteMenuButton } from '~/modules/chat/emote-button/useEmoteMenuButton';
 
 export function EmoteButton({ wrapper, order }: { wrapper: HTMLElement; order?: number }): React.JSX.Element {
   const { open, position, close, select, toggle, captureSelection } = useEmoteMenuButton(wrapper);
   const emotes = useLoadedEmoteList();
   const { loading } = useEmoteLoadState();
-  const suggestionsEnabled = useChatFeature('emoteSuggestions');
+  const suggestionsEnabled = useToggleSetting('emote-suggestions', true);
   return (
     <>
       <Tooltip content="ZenX emotes">

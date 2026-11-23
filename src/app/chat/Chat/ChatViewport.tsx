@@ -6,11 +6,13 @@ import { ChatScrollButton } from '~/app/chat/Chat/ChatScrollButton';
 import { ChatStatus } from '~/app/chat/Chat/ChatStatus';
 import { ChatDisplayContext, useChatContext, useChatItems, useOptionalChatDisplay } from '~/app/chat/ChatContext';
 import { retainChatItems } from '~/common/chat/chatFeed';
+import { useToggleSetting } from '~/composables/useModuleSetting';
 import { useChatScroll } from '~/composables/useChatScroll';
 
 export const ChatViewport = memo(function ChatViewport(): React.JSX.Element {
   const { state, timeline, settings, loadPreviousReplayMessages, replayVideo } = useChatContext();
   const baseDisplay = useOptionalChatDisplay();
+  const showEmoteTooltipImages = useToggleSetting('emote-tooltips', true);
   const items = useChatItems(timeline);
   const contentRef = useRef<HTMLDivElement>(null);
   const [activeRowKey, setActiveRowKey] = useState<string | null>(null);
@@ -102,7 +104,7 @@ export const ChatViewport = memo(function ChatViewport(): React.JSX.Element {
       </div>
       <ChatStatus loading={state.loading} error={state.error} connection={state.connectionStatus} />
       <ChatScrollButton pendingCount={pendingCount} visible={paused} onResume={resume} />
-      <ChatHoverTooltip containerRef={contentRef} showEmoteImages={baseDisplay?.emoteTooltipImages !== false} />
+      <ChatHoverTooltip containerRef={contentRef} showEmoteImages={showEmoteTooltipImages} />
     </div>
   );
 

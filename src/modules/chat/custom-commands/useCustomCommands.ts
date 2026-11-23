@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useChatContext } from '~/app/chat/ChatContext';
-import { useChatFeature } from '~/composables/useChatFeature';
+import { useToggleSetting } from '~/composables/useModuleSetting';
 import { watchReactHost } from '~/composables/UseReactHook';
 import { getChatHostInput } from '~/common/chat/chatHost';
 import { setEditorText } from '~/common/chat/chatEditor';
@@ -10,7 +10,7 @@ import type { ChatCommand } from './types';
 import { nativeCommandMenu, watchCommandList } from './nativeCommandMenu';
 import { useNuke } from './commands/nuke/useNuke';
 import { readNukeInput } from './commands/nuke/parse';
-import { getNukeDefaults } from './commands/nuke/settings';
+import { getNukeDefaults, NUKE_ENABLED } from './commands/nuke/settings';
 import { generateRegex } from './commands/regex/regexCommand';
 
 interface MenuSelection {
@@ -31,7 +31,7 @@ function isCommandNameOnly(text: string): boolean {
 export function useCustomCommands() {
   const context = useChatContext();
   const { host, moderation, timeline } = context;
-  const enabled = useChatFeature('actionCommand');
+  const enabled = useToggleSetting(NUKE_ENABLED);
   const nuke = useNuke(enabled);
   const [input, setInput] = useState<HTMLElement | null>(null);
   const [list, setList] = useState<HTMLElement | null>(null);

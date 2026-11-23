@@ -5,12 +5,11 @@ import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
 import { ChatMessage } from '~/app/chat/Chat/ChatMessage';
 import { useChatContext } from '~/app/chat/ChatContext';
 import { useChatSender } from '~/composables/chat/useChatSender';
-import { useChatFeature } from '~/composables/useChatFeature';
 import { useBlockedContent } from '~/modules/chat/blocked-content/useBlockedContent';
 import type { ChatMessage as ChatMessageValue } from '~/types/chat';
 import type { ChatEvent } from '~/types/events';
 import type { EmoteMap } from '~/types/emotes';
-import { useModuleSetting } from '~/composables/useModuleSetting';
+import { useModuleSetting, useToggleSetting } from '~/composables/useModuleSetting';
 import {
   getKicksDisplay,
   KicksLargeGiftsSettingId,
@@ -66,9 +65,8 @@ function InlineKicksEvent({
   children: ReactNode;
 }): React.JSX.Element | null {
   const { moderation, settings } = useChatContext();
+  const moderationEvents = useToggleSetting('moderation-events');
   const sender = useChatSender(event.username, event.sender);
-  const viewerModerationEvents = useChatFeature('moderationEvents');
-  const clipPreviews = useChatFeature('clipPreviews');
   const isBlocked = useBlockedContent(settings.emotes);
   const message = useMemo<ChatMessageValue>(
     () => ({
@@ -97,18 +95,13 @@ function InlineKicksEvent({
     <ChatMessage
       message={message}
       messageId={event.messageId ?? null}
-      showModerationState={moderation.access.canModerate || viewerModerationEvents}
+      showModerationState={moderation.access.canModerate || moderationEvents}
     >
       {children}
       {event.message && (
         <>
           {' — '}
-          <MessageTokens
-            interactiveMentions
-            content={event.message}
-            emotes={settings.emotes}
-            showClipPreviews={clipPreviews}
-          />
+          <MessageTokens interactiveMentions showClipPreviews content={event.message} emotes={settings.emotes} />
         </>
       )}
     </ChatMessage>

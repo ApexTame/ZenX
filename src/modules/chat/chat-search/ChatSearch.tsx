@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import { useChatFeature } from '~/composables/useChatFeature';
+import { useToggleSetting } from '~/composables/useModuleSetting';
 import { ComponentPortal } from '~/modules/mountComponent';
 import { Tooltip } from '~/UI/Tooltip';
 import SearchIcon from '~/assets/Icons/ControlIcons/SearchIcon';
@@ -31,6 +31,6 @@ function ActiveChatSearch(): React.JSX.Element {
 }
 
 export function ChatSearch(): React.JSX.Element | null {
-  const enabled = useChatFeature('chatSearch');
+  const enabled = useToggleSetting('chat-search');
   return enabled ? <ActiveChatSearch /> : null;
 }

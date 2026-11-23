@@ -20,15 +20,6 @@ export interface ChatInteractions {
 export interface ChatDisplayConfig {
   timestamps: TimestampSettings;
   replayStartedAt?: number;
-  allBadges: boolean;
-  sevenTvBadges: boolean;
-  sevenTvUsernamePaints: boolean;
-  emoteTooltipImages: boolean;
-  inlineAutoMod: boolean;
-  inlineModeration: boolean;
-  clipPreviews: boolean;
-  dragToModerate: boolean;
-  moderationEvents: boolean;
   delegatedTooltips: boolean;
 }
 

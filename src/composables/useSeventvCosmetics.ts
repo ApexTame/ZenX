@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { getSevenTvUserCosmetics } from '~/lib/seventv/SeventvCosmetics';
-import { getChatFeature } from '~/store/chatFeatures';
+import { readToggleSetting } from '~/db/moduleSettings';
 import type { KickChatSender } from '~/types/chat';
 import type { SevenTvPaint, SevenTvUserCosmetics } from '~/types/Seventv';
 
@@ -180,7 +180,7 @@ export function useSevenTvUsernameStyle(
   paintsEnabled?: boolean,
   cosmeticsOverride?: SevenTvUserCosmetics | null,
 ): CSSProperties {
-  const enabled = cosmeticsOverride === undefined && (paintsEnabled ?? getChatFeature('sevenTvUsernamePaints'));
+  const enabled = cosmeticsOverride === undefined && (paintsEnabled ?? readToggleSetting('username-paints', true));
   const fetched = useSevenTvCosmetics(sender.id, enabled);
   const cosmetics = cosmeticsOverride !== undefined ? cosmeticsOverride : fetched;
   const fallbackColor = sender.identity.color || '#ffffff';

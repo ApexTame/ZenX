@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { getKickRoute, getKickRouteKey } from '~/common/kickRoute';
 import { messageMentionsUsername, normalizeChatUsername } from '~/common/chat/mentions';
-import { useChatFeature } from '~/composables/useChatFeature';
+import { useToggleSetting } from '~/composables/useModuleSetting';
 import { createMentionTitleFlasher } from '~/modules/chat/mention-alerts/mentionTitleFlasher';
 import type { MentionTitleFlasher } from '~/modules/chat/mention-alerts/mentionTitleFlasher';
 import { useChatContext, useChatItems, useFirstLiveMessageId } from '~/app/chat/ChatContext';
@@ -21,7 +21,7 @@ export default function MentionAlerts(): null {
   const items = useChatItems(timeline);
   const currentUsername = settings.currentUser?.username ?? null;
   const firstLiveMessageId = useFirstLiveMessageId(timeline);
-  const enabled = useChatFeature('mentionAlerts');
+  const enabled = useToggleSetting('mention-alerts', true);
   const flasher = useRef<MentionTitleFlasher | null>(null);
   const contextKey = useRef('');
   const liveStartedAt = useRef<number | null>(null);

@@ -2,9 +2,9 @@ import { memo } from 'react';
 import type { KickChatSender } from '~/types/chat';
 import type { MouseEventHandler } from 'react';
 import { Badges } from '~/app/chat/badges/Badges';
-import { useChatInteractions, useOptionalChatDisplay } from '~/app/chat/ChatContext';
+import { useChatInteractions } from '~/app/chat/ChatContext';
+import { useToggleSetting } from '~/composables/useModuleSetting';
 import { useSevenTvCosmetics, useSevenTvUsernameStyle } from '~/composables/useSeventvCosmetics';
-import { getChatFeature } from '~/store/chatFeatures';
 
 interface ChatUserProps {
   sender: KickChatSender;
@@ -13,9 +13,8 @@ interface ChatUserProps {
 
 export const ChatUser = memo(function ChatUser({ sender, onUsernameContextMenu }: ChatUserProps): React.JSX.Element {
   const { onUserClick } = useChatInteractions();
-  const display = useOptionalChatDisplay();
-  const paintsEnabled = display ? display.sevenTvUsernamePaints : getChatFeature('sevenTvUsernamePaints');
-  const badgesEnabled = display ? display.sevenTvBadges : getChatFeature('sevenTvBadges');
+  const paintsEnabled = useToggleSetting('username-paints', true);
+  const badgesEnabled = useToggleSetting('seven-tv-badges', true);
   const cosmetics = useSevenTvCosmetics(sender.id, paintsEnabled || badgesEnabled);
   const usernameStyle = useSevenTvUsernameStyle(sender, paintsEnabled, paintsEnabled ? cosmetics : null);
   const sevenTvBadge = badgesEnabled ? (cosmetics?.badge ?? null) : null;

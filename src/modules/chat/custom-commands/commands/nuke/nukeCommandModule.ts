@@ -1,6 +1,5 @@
 import { readModuleSetting, setModuleSetting } from '~/db/moduleSettings';
 import { defineModule, select, text } from '~/modules/moduleDefinition';
-import { setChatFeature } from '~/store/chatFeatures';
 import { CustomCommandMenu } from '../../components/CustomCommandMenu';
 import { NUKE_ACTION, NUKE_ENABLED, NUKE_FUTURE, NUKE_TIMEOUT } from './settings';
 
@@ -10,11 +9,7 @@ export default defineModule(NUKE_ENABLED, ['Chat', 'Moderation'], {
   effect: (enabled) => {
     const legacyEnabled = readModuleSetting('action-command');
     const needsMigration = readModuleSetting(NUKE_ENABLED) === undefined && typeof legacyEnabled === 'boolean';
-    const nukeEnabled = needsMigration ? legacyEnabled : enabled;
-
-    setChatFeature('actionCommand', nukeEnabled);
-    if (nukeEnabled !== enabled) void setModuleSetting(NUKE_ENABLED, nukeEnabled);
-    return (): void => setChatFeature('actionCommand', false);
+    if (needsMigration && legacyEnabled !== enabled) void setModuleSetting(NUKE_ENABLED, legacyEnabled);
   },
   chat: CustomCommandMenu,
   children: {

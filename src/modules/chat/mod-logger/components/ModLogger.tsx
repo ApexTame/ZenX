@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { useChatFeature } from '~/composables/useChatFeature';
+import { useToggleSetting } from '~/composables/useModuleSetting';
 import { ComponentPortal } from '~/modules/mountComponent';
 import { useModLogger } from '~/modules/chat/mod-logger/useModLogger';
 import { ModLogToolbar } from '~/modules/chat/mod-logger/components/ModLogToolbar';
@@ -40,6 +40,6 @@ function ActiveModLogger(): React.JSX.Element | null {
 }
 
 export function ModLogger(): React.JSX.Element | null {
-  const enabled = useChatFeature('moderationLogs');
+  const enabled = useToggleSetting('mod-logger');
   return enabled ? <ActiveModLogger /> : null;
 }

@@ -2,8 +2,9 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'rea
 import type { RefObject } from 'react';
 import { ChatRow } from '~/app/chat/Chat/ChatRow';
 import type { ChatFeedItem } from '~/types/events';
-import { useChatContext, useFirstLiveMessageId, useOptionalChatDisplay } from '~/app/chat/ChatContext';
+import { useChatContext, useFirstLiveMessageId } from '~/app/chat/ChatContext';
 import { getVisibleChatFeed } from '~/common/chat/chatFeed';
+import { useToggleSetting } from '~/composables/useModuleSetting';
 import { useBlockedContent } from '~/modules/chat/blocked-content/useBlockedContent';
 
 interface ChatListProps {
@@ -58,9 +59,9 @@ export const ChatList = memo(function ChatList({
   pausedScrollTop,
 }: ChatListProps): React.JSX.Element {
   const { moderation, timeline, isVod, settings } = useChatContext();
-  const display = useOptionalChatDisplay();
+  const moderationEvents = useToggleSetting('moderation-events');
   const isBlocked = useBlockedContent(settings.emotes);
-  const showModerationState = moderation.access.canModerate || Boolean(display?.moderationEvents);
+  const showModerationState = moderation.access.canModerate || moderationEvents;
   const firstLiveMessageId = useFirstLiveMessageId(timeline);
   const listRef = useRef<HTMLDivElement>(null);
   const [clientHeight, setClientHeight] = useState(FallbackViewportHeight);
