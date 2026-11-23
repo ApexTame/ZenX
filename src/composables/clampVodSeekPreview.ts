@@ -1,3 +1,5 @@
+import { parsePlaybackTime } from '~/common/playbackTime';
+import { findFiberParent, watchReactHost } from '~/composables/UseReactHook';
 import '~/assets/Scss/ui/vod-seek-preview.scss';
 
 const captions = new WeakMap<HTMLElement, { users: number; dispose: () => void }>();
@@ -54,5 +56,81 @@ export function clampVodSeekPreview(label: HTMLElement): () => void {
   return (): void => {
     owner.users -= 1;
     if (!owner.users) owner.dispose();
+  };
+}
+
+export function watchNativeVodSeekLabel(
+  video: HTMLVideoElement,
+  track: HTMLElement,
+  previewClass: string,
+  formatSuffix: (seconds: number, trackWidth: number) => string | null,
+): { refresh: () => void; stop: () => void } {
+  let width = track.clientWidth;
+  const updates = new Set<() => void>();
+  const refresh = (): void => updates.forEach((run) => run());
+  const resize = new ResizeObserver(() => {
+    width = track.clientWidth;
+    refresh();
+  });
+  resize.observe(track);
+
+  const stopLabel = watchReactHost(
+    (props, fiber) =>
+      fiber.type === 'span' &&
+      props.role !== 'slider' &&
+      Boolean(props.ref) &&
+      fiber.stateNode instanceof HTMLElement &&
+      track.contains(fiber.stateNode) &&
+      Boolean(
+        findFiberParent<Record<string, unknown>>(
+          fiber.return,
+          (parent) =>
+            typeof parent.memoizedProps?.durationInMs === 'number' &&
+            typeof parent.memoizedProps.handleSeekbarClick === 'function',
+          8,
+        ),
+      ),
+    (label) => {
+      const unclamp = clampVodSeekPreview(label);
+      const preview = label.parentElement;
+      preview?.classList.add(previewClass);
+      const suffix = label.ownerDocument.createElement('span');
+
+      const sync = (): void => {
+        const text = label.firstChild;
+        const timestamp = text instanceof Text ? text.data.match(/^\d+:\d{2}(?::\d{2})?/)?.[0] : undefined;
+        const seconds = timestamp ? parsePlaybackTime(timestamp) : null;
+        const value = seconds !== null ? formatSuffix(seconds, width) : null;
+        if (!value) {
+          suffix.remove();
+          return;
+        }
+        if (suffix.textContent !== value) suffix.textContent = value;
+        if (suffix.parentNode !== label) label.append(suffix);
+      };
+
+      // Kick replaces this label's text through its seek-preview ref.
+      const observer = new MutationObserver(sync);
+      observer.observe(label, { childList: true, characterData: true, subtree: true });
+      updates.add(sync);
+      sync();
+
+      return (): void => {
+        updates.delete(sync);
+        observer.disconnect();
+        unclamp();
+        suffix.remove();
+        preview?.classList.remove(previewClass);
+      };
+    },
+    video.ownerDocument,
+  );
+
+  return {
+    refresh,
+    stop: (): void => {
+      stopLabel();
+      resize.disconnect();
+    },
   };
 }

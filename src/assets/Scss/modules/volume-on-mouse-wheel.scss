@@ -7,7 +7,7 @@
   padding: 12px;
   color: var(--zenx-text);
   font-family: var(--zenx-font-family);
-  background: rgba(10, 10, 10, 0.92);
+  background: rgb(10 10 10 / 92%);
   border: 1px solid var(--zenx-border);
   border-radius: var(--zenx-radius-large);
   box-shadow: var(--zenx-player-menu-shadow);
@@ -42,7 +42,7 @@
     height: 4px;
     overflow: hidden;
     background: var(--zenx-surface-active);
-    border-radius: 15984px;
+    border-radius: 999px;
   }
 
   .zenx-volume-popup-fill {

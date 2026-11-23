@@ -21,19 +21,11 @@ function getConsoleMethod(level: LogLevel): ConsoleMethod {
   return globalThis.console.error.bind(globalThis.console);
 }
 
-export function getLogColor(level: LogLevel): string {
-  return levelColors[level];
-}
-
-export function getLogPrefix(level: LogLevel): string {
-  return `[ZenX] [${level.toUpperCase()}]`;
-}
-
 function write(level: LogLevel, message: string, arguments_: unknown[]): void {
   getConsoleMethod(level)(
     '%c[ZenX]%c [%s]%c %s',
     'color: #4F69FF; font-weight: 700;',
-    `color: ${getLogColor(level)}; font-weight: 700;`,
+    `color: ${levelColors[level]}; font-weight: 700;`,
     level.toUpperCase(),
     'color: #D4D4D4;',
     message,

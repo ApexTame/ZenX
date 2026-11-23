@@ -1,10 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import BookmarkIcon from '~/assets/Icons/ModuleIcons/BookmarkIcon';
-import { parsePlaybackTime } from '~/common/playbackTime';
-import { clampVodSeekPreview } from '~/composables/clampVodSeekPreview';
-import { findFiberParent, watchReactHost } from '~/composables/UseReactHook';
+import { watchNativeVodSeekLabel } from '~/composables/clampVodSeekPreview';
 import { formatVodTime, resolveVodBookmarks } from '~/modules/video/vod-bookmarks/bookmarks';
-import type { ResolvedVodBookmark, VodBookmarkStore } from '~/modules/video/vod-bookmarks/bookmarks';
+import type { VodBookmarkStore } from '~/modules/video/vod-bookmarks/bookmarks';
 
 interface VodBookmarkTimelineProps {
   store: VodBookmarkStore;
@@ -61,82 +59,11 @@ export function VodBookmarkTimeline({
 
   useEffect(() => {
     if (!markers.length) return;
-    let width = track.clientWidth;
-    const updates = new Set<() => void>();
-    const refreshAll = (): void => updates.forEach((refresh) => refresh());
-    const resize = new ResizeObserver(() => {
-      width = track.clientWidth;
-      refreshAll();
-    });
-    resize.observe(track);
-
-    const stopLabel = watchReactHost(
-      (props, fiber) =>
-        fiber.type === 'span' &&
-        props.role !== 'slider' &&
-        Boolean(props.ref) &&
-        fiber.stateNode instanceof HTMLElement &&
-        track.contains(fiber.stateNode) &&
-        Boolean(
-          findFiberParent<Record<string, unknown>>(
-            fiber.return,
-            (parent) =>
-              typeof parent.memoizedProps?.durationInMs === 'number' &&
-              typeof parent.memoizedProps.handleSeekbarClick === 'function',
-            8,
-          ),
-        ),
-      (label) => {
-        const unclamp = clampVodSeekPreview(label);
-        const preview = label.parentElement;
-        preview?.classList.add('zenx-vod-bookmark-native-preview');
-        const suffix = label.ownerDocument.createElement('span');
-        suffix.className = 'zenx-vod-bookmark-native-event';
-
-        const refresh = (): void => {
-          const text = label.firstChild;
-          const timestamp = text instanceof Text ? text.data.match(/^\d+:\d{2}(?::\d{2})?/)?.[0] : undefined;
-          const seconds = timestamp ? parsePlaybackTime(timestamp) : null;
-          const maxDistance = width > 0 && Number.isFinite(duration) && duration > 0 ? (duration / width) * 8 + 0.5 : 0;
-          let match: ResolvedVodBookmark | undefined;
-          let best = maxDistance;
-          if (seconds !== null && Number.isFinite(best)) {
-            for (const entry of markers) {
-              const offset = Math.abs(entry.seconds - seconds);
-              if (offset > best) continue;
-              best = offset;
-              match = entry;
-            }
-          }
-          if (!match) {
-            suffix.remove();
-            return;
-          }
-          const value = ' \u00b7 Bookmark';
-          if (suffix.textContent !== value) suffix.textContent = value;
-          if (suffix.parentNode !== label) label.append(suffix);
-        };
-
-        const observer = new MutationObserver(refresh);
-        observer.observe(label, { childList: true, characterData: true, subtree: true });
-        updates.add(refresh);
-        refresh();
-
-        return (): void => {
-          updates.delete(refresh);
-          observer.disconnect();
-          unclamp();
-          suffix.remove();
-          preview?.classList.remove('zenx-vod-bookmark-native-preview');
-        };
-      },
-      video.ownerDocument,
-    );
-
-    return (): void => {
-      stopLabel();
-      resize.disconnect();
-    };
+    return watchNativeVodSeekLabel(video, track, 'zenx-vod-bookmark-native-preview', (seconds, width) => {
+      const maxDistance = width > 0 && Number.isFinite(duration) && duration > 0 ? (duration / width) * 8 + 0.5 : 0;
+      if (!Number.isFinite(maxDistance)) return null;
+      return markers.some((entry) => Math.abs(entry.seconds - seconds) <= maxDistance) ? ' \u00b7 Bookmark' : null;
+    }).stop;
   }, [duration, markers, track, video]);
 
   if (!markers.length) return null;

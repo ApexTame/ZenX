@@ -1,42 +1,38 @@
-.zenx-emote-menu-container {
-  .zenx-emote-menu {
-    .zenx-emote-menu-tabs {
-      display: flex;
-      min-height: 39px;
-      gap: 5px;
-      padding: 0 10px 8px;
-      overflow-x: auto;
-      scrollbar-width: none;
+.zenx-emote-menu-container .zenx-emote-menu .zenx-emote-menu-tabs {
+  display: flex;
+  min-height: 39px;
+  gap: 5px;
+  padding: 0 10px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
 
-      &::-webkit-scrollbar {
-        display: none;
-      }
+  &::-webkit-scrollbar {
+    display: none;
+  }
 
-      button {
-        min-width: max-content;
-        height: 30px;
-        flex: none;
-        padding: 0 11px;
-        border: 0;
-        border-radius: 7px;
-        background: var(--zenx-surface-muted);
-        color: var(--zenx-text-secondary);
-        font-weight: 650;
-        white-space: nowrap;
-        cursor: pointer;
-      }
+  button {
+    min-width: max-content;
+    height: 30px;
+    flex: none;
+    padding: 0 11px;
+    border: 0;
+    border-radius: 7px;
+    background: var(--zenx-surface-muted);
+    color: var(--zenx-text-secondary);
+    font-weight: 650;
+    white-space: nowrap;
+    cursor: pointer;
 
-      button:hover,
-      button:focus-visible {
-        background: var(--zenx-background-highlight);
-        color: var(--zenx-text);
-        outline: 0;
-      }
+    &:hover,
+    &:focus-visible {
+      background: var(--zenx-background-highlight);
+      color: var(--zenx-text);
+      outline: 0;
+    }
 
-      button.active {
-        background: var(--zenx-accent);
-        color: var(--zenx-text);
-      }
+    &.active {
+      background: var(--zenx-accent);
+      color: var(--zenx-text);
     }
   }
 }

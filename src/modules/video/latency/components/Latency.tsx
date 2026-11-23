@@ -23,7 +23,7 @@ export function Latency({ video, host, placement }: LatencyProps): React.JSX.Ele
   const text = `Latency: ${formatLatency(seconds)}`;
   return (
     <span
-      className={`zenx-latency zenx-latency-${placement} zenx-latency-${getLatencyTone(seconds)}`}
+      className={`zenx-latency${placement === 'player' ? ' zenx-latency-player' : ''} zenx-latency-${getLatencyTone(seconds)}`}
       title={`${text} behind the live stream`}
     >
       <span>{text}</span>

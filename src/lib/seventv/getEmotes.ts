@@ -1,17 +1,6 @@
-import { asRecord } from '~/common/objects';
+import { resolveEmoteImageUrl } from '~/common/emotes';
+import { asRecord, readString } from '~/common/objects';
 import type { ChatEmote, EmoteScope, EmoteLoadResult } from '~/types/emotes';
-
-function getString(value: unknown, key: string): string | null {
-  const property = asRecord(value)?.[key];
-  return typeof property === 'string' && property.trim() ? property.trim() : null;
-}
-
-function resolveImageUrl(value: string | null): string | undefined {
-  if (!value) return undefined;
-  if (value.startsWith('//')) return `https:${value}`;
-  if (value.startsWith('/')) return `https://kick.com${value}`;
-  return value;
-}
 
 async function fetchJson(url: string, signal: AbortSignal, allowMissing = false): Promise<unknown> {
   const response = await fetch(url, { headers: { Accept: 'application/json' }, signal });
@@ -24,9 +13,9 @@ function parseSevenTvSet(value: unknown, scope: EmoteScope, fallbackName: string
   const resource = asRecord(value);
   const rawSet = scope === 'channel' ? asRecord(resource?.emote_set) : resource;
   if (!rawSet || !Array.isArray(rawSet.emotes)) return [];
-  const channelName = getString(resource, 'username') ?? fallbackName;
+  const channelName = readString(resource, 'username') ?? fallbackName;
   const profile = asRecord(resource?.user);
-  const avatarUrl = scope === 'channel' ? resolveImageUrl(getString(profile, 'avatar_url')) : undefined;
+  const avatarUrl = scope === 'channel' ? resolveEmoteImageUrl(readString(profile, 'avatar_url')) : undefined;
   const setName = formatSevenTvSetName(channelName, scope);
   const emotes: ChatEmote[] = [];
 
@@ -75,6 +64,6 @@ export async function getSevenTvChannelEmotes(
   if (set && !Array.isArray(set.emotes)) throw new Error('Invalid 7TV channel emote set.');
   return {
     emotes: parseSevenTvSet(channel, 'channel', channelSlug),
-    seventvSetId: getString(asRecord(channel)?.emote_set, 'id'),
+    seventvSetId: readString(asRecord(channel)?.emote_set, 'id'),
   };
 }

@@ -34,132 +34,131 @@
         font-weight: 400;
         line-height: 1.5;
         transition: background 100ms ease;
-      }
 
-      .zenx-user-card-message:hover {
-        background: var(--zenx-background-highlight);
-      }
+        &:hover {
+          background: var(--zenx-background-highlight);
+        }
 
-      .zenx-user-card-message.deleted .zenx-user-card-message-body,
-      .zenx-user-card-message.deleted .zenx-user-card-message-moderated {
-        color: var(--zenx-text-muted);
-        text-decoration: line-through;
-      }
+        &.deleted {
+          .zenx-user-card-message-body,
+          .zenx-user-card-message-moderated {
+            color: var(--zenx-text-muted);
+            text-decoration: line-through;
+          }
+        }
 
-      .zenx-user-card-message .zenx-user-card-message-time {
-        display: inline-block;
-        width: 48px;
-        margin-right: 4px;
-        color: var(--zenx-text-muted);
-        font-size: 10px;
-        font-variant-numeric: tabular-nums;
-        user-select: none;
-        vertical-align: baseline;
-        white-space: nowrap;
-      }
+        .zenx-user-card-message-time {
+          display: inline-block;
+          width: 48px;
+          margin-right: 4px;
+          color: var(--zenx-text-muted);
+          font-size: 10px;
+          font-variant-numeric: tabular-nums;
+          user-select: none;
+          vertical-align: baseline;
+          white-space: nowrap;
+        }
 
-      .zenx-user-card-message .zenx-user-card-message-line,
-      .zenx-user-card-message .zenx-user-card-message-body {
-        min-width: 0;
-        color: var(--zenx-text);
-        overflow-wrap: anywhere;
-        word-break: break-word;
-      }
+        .zenx-user-card-message-line,
+        .zenx-user-card-message-body {
+          display: inline;
+          min-width: 0;
+          color: var(--zenx-text);
+          overflow-wrap: anywhere;
+          word-break: break-word;
+        }
 
-      .zenx-user-card-message .zenx-user-card-message-line {
-        display: inline;
-      }
+        .zenx-user-card-message-line {
+          .zenx-chat-user {
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+            line-height: 18px;
+            vertical-align: middle;
+          }
 
-      .zenx-user-card-message .zenx-user-card-message-line .zenx-chat-user {
-        display: inline-flex;
-        align-items: center;
-        gap: 2px;
-        line-height: 18px;
-        vertical-align: middle;
-      }
+          .zenx-chat-user-badge-list {
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+            margin-top: -1px;
+            margin-right: 3px;
+            user-select: none;
+          }
 
-      .zenx-user-card-message .zenx-user-card-message-line .zenx-chat-user-badge-list {
-        display: inline-flex;
-        align-items: center;
-        gap: 2px;
-        margin-top: -1px;
-        margin-right: 3px;
-        user-select: none;
-      }
+          .zenx-chat-badge {
+            display: inline-flex;
+            width: 14px;
+            height: 14px;
+            flex: 0 0 14px;
+            align-items: center;
+            justify-content: center;
 
-      .zenx-user-card-message .zenx-user-card-message-line .zenx-chat-badge {
-        display: inline-flex;
-        width: 14px;
-        height: 14px;
-        flex: 0 0 14px;
-        align-items: center;
-        justify-content: center;
-      }
+            svg,
+            .zenx-chat-badge-image,
+            .zenx-chat-badge-text {
+              width: 100%;
+              height: 100%;
+            }
 
-      .zenx-user-card-message .zenx-user-card-message-line .zenx-chat-badge svg,
-      .zenx-user-card-message .zenx-user-card-message-line .zenx-chat-badge .zenx-chat-badge-image,
-      .zenx-user-card-message .zenx-user-card-message-line .zenx-chat-badge .zenx-chat-badge-text {
-        width: 100%;
-        height: 100%;
-      }
+            svg,
+            .zenx-chat-badge-image {
+              display: block;
+            }
 
-      .zenx-user-card-message .zenx-user-card-message-line .zenx-chat-badge svg,
-      .zenx-user-card-message .zenx-user-card-message-line .zenx-chat-badge .zenx-chat-badge-image {
-        display: block;
-      }
+            .zenx-chat-badge-image {
+              object-fit: contain;
+            }
 
-      .zenx-user-card-message .zenx-user-card-message-line .zenx-chat-badge .zenx-chat-badge-image {
-        object-fit: contain;
-      }
+            .zenx-chat-badge-text {
+              display: inline-flex;
+              align-items: center;
+              justify-content: center;
+              border-radius: 2px;
+              background: var(--zenx-background-highlight);
+              color: var(--zenx-text-secondary);
+              font-size: 8px;
+              font-weight: 700;
+            }
+          }
 
-      .zenx-user-card-message .zenx-user-card-message-line .zenx-chat-badge .zenx-chat-badge-text {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 2px;
-        background: var(--zenx-background-highlight);
-        color: var(--zenx-text-secondary);
-        font-size: 8px;
-        font-weight: 700;
-      }
+          .zenx-chat-user-username {
+            font-size: 13px;
+            font-weight: 650;
+            line-height: 1.2;
+            white-space: nowrap;
+          }
 
-      .zenx-user-card-message .zenx-user-card-message-line .zenx-chat-user-username {
-        font-size: 13px;
-        font-weight: 650;
-        line-height: 1.2;
-        white-space: nowrap;
-      }
+          .zenx-user-card-message-separator {
+            margin-right: 3px;
+            color: var(--zenx-text-muted);
+          }
+        }
 
-      .zenx-user-card-message .zenx-user-card-message-line .zenx-user-card-message-separator {
-        margin-right: 3px;
-        color: var(--zenx-text-muted);
-      }
+        .zenx-user-card-message-body {
+          .zenx-chat-text,
+          .zenx-chat-message-link,
+          .zenx-chat-message-mention {
+            display: inline;
+          }
 
-      .zenx-user-card-message .zenx-user-card-message-body {
-        display: inline;
-      }
+          .zenx-chat-emote {
+            display: inline-block;
+            width: auto;
+            height: 24px;
+            margin: -5px 2px;
+            object-fit: contain;
+            vertical-align: middle;
+          }
+        }
 
-      .zenx-user-card-message .zenx-user-card-message-body .zenx-chat-text,
-      .zenx-user-card-message .zenx-user-card-message-body .zenx-chat-message-link,
-      .zenx-user-card-message .zenx-user-card-message-body .zenx-chat-message-mention {
-        display: inline;
-      }
-
-      .zenx-user-card-message .zenx-user-card-message-body .zenx-chat-emote {
-        display: inline-block;
-        width: auto;
-        height: 24px;
-        margin: -5px 2px;
-        object-fit: contain;
-        vertical-align: middle;
-      }
-
-      .zenx-user-card-message .zenx-user-card-message-moderated {
-        display: inline-block;
-        color: var(--zenx-text-muted);
-        font-weight: 500;
-        vertical-align: middle;
-        white-space: nowrap;
+        .zenx-user-card-message-moderated {
+          display: inline-block;
+          color: var(--zenx-text-muted);
+          font-weight: 500;
+          vertical-align: middle;
+          white-space: nowrap;
+        }
       }
 
       .zenx-user-card-date-boundary {
@@ -172,29 +171,29 @@
         font-size: 10px;
         font-weight: 400;
         text-transform: uppercase;
-      }
 
-      .zenx-user-card-date-boundary::after {
-        grid-column: 1;
-        grid-row: 1;
-        height: 1px;
-        background: var(--zenx-border);
-        content: '';
-      }
+        &::after {
+          grid-column: 1;
+          grid-row: 1;
+          height: 1px;
+          background: var(--zenx-border);
+          content: '';
+        }
 
-      .zenx-user-card-date-boundary > span {
-        grid-column: 2;
-        grid-row: 1;
-      }
+        > span {
+          grid-column: 2;
+          grid-row: 1;
+        }
 
-      .zenx-user-card-date-boundary.live {
-        color: #ff3038;
-        font-size: 11px;
-        font-weight: 700;
-      }
+        &.live {
+          color: #ff3038;
+          font-size: 11px;
+          font-weight: 700;
 
-      .zenx-user-card-date-boundary.live::after {
-        background: #ff3038;
+          &::after {
+            background: #ff3038;
+          }
+        }
       }
     }
 
@@ -210,7 +209,7 @@
       border: 1px solid var(--zenx-border);
       border-radius: 50%;
       background: var(--zenx-background-elevated);
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 6px 18px rgb(0 0 0 / 45%);
       color: var(--zenx-text-secondary);
       pointer-events: none;
       transform: translateX(-50%);

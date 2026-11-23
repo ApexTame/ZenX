@@ -163,7 +163,6 @@ html.zenx-element-picking .zenx-element-picker-hud button:not(:disabled) * {
 .zenx-element-picker-box {
   position: fixed;
   pointer-events: none;
-  background: rgb(255 49 49 / 14%);
   background: color-mix(in srgb, var(--zenx-accent) 14%, transparent);
   border: 2px solid var(--zenx-accent);
   border-radius: var(--zenx-radius);

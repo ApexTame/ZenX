@@ -48,7 +48,7 @@ export function AutoMessageInput({ draft, busy, onUpdate }: AutoMessageInputProp
   };
 
   return (
-    <div className="zenx-auto-message-input">
+    <div>
       <label htmlFor={inputId}>
         <span className="zenx-auto-message-field-heading">
           <span>{draft.trigger === 'interval' ? 'Message' : 'Response'}</span>

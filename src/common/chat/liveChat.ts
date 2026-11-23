@@ -17,8 +17,7 @@ import { clearModeratedUser, hideModeratedMessage, hideModeratedUser } from '~/d
 import { getChatHistory } from '~/lib/Kick/getChat';
 import { connectChatEvents } from '~/lib/Kick/realtime';
 import { log } from '~/lib/logger';
-import { readToggleSetting } from '~/db/moduleSettings';
-import { getChatPerformanceSettings } from '~/store/chatPerformance';
+import { readNumberSetting, readToggleSetting } from '~/db/moduleSettings';
 import { subscribeToEmoteUpdates } from '~/store/emotes/emoteStore';
 import type { ChatConnectionStatus, ChatMessage } from '~/types/chat';
 import type { ChatFeedItem, RealtimeEvent } from '~/types/events';
@@ -93,7 +92,7 @@ export function connectLiveChat({
       return;
     }
     if (timer || frame) return;
-    const delay = getChatPerformanceSettings().messageDelay;
+    const delay = readNumberSetting('new-message-delay', 0, 0, 1_000);
     if (delay > 0) {
       timer = window.setTimeout(flush, delay);
       return;

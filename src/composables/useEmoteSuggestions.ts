@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import {
   captureEditorSelection,
   getEmoteInput,
@@ -9,12 +9,12 @@ import { getMatchingEmotes, getQuickEmoteQuery, getSuggestionIndex } from '~/com
 import { getQuickCommandQuery } from '~/modules/chat/custom-commands/commandRegistry';
 import type { SuggestionArrow } from '~/common/chat/emoteMenuModel';
 import type { ChatEmote } from '~/types/emotes';
-
 import { watchReactHost } from '~/composables/UseReactHook';
 import { useToggleSetting } from '~/composables/useModuleSetting';
 import { NUKE_ENABLED } from '~/modules/chat/custom-commands/commands/nuke/settings';
 import { getChatHostFiber, getChatSuggestionPanel } from '~/common/chat/chatHost';
 import type { KickEditorElement } from '~/types/editor';
+
 interface SuggestionQuery {
   text: string;
   length: number;
@@ -51,10 +51,9 @@ function readQuery(editor: HTMLElement): SuggestionQuery | null {
 }
 
 function getPosition(editor: HTMLElement, wrapper: HTMLElement): React.CSSProperties {
-  const input = wrapper;
   const host = getChatHostFiber(editor)?.stateNode;
-  const chat = host instanceof HTMLElement ? host : input;
-  const inputBounds = input.getBoundingClientRect();
+  const chat = host instanceof HTMLElement ? host : wrapper;
+  const inputBounds = wrapper.getBoundingClientRect();
   const chatBounds = chat.getBoundingClientRect();
   const left = Math.max(6, chatBounds.left + 6);
   const right = Math.min(window.innerWidth - 6, chatBounds.right - 6);
@@ -71,12 +70,16 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
   const [position, setPosition] = useState<React.CSSProperties>({});
   const queryRef = useRef<SuggestionQuery | null>(null);
 
+  const updateQuery = useCallback((next: SuggestionQuery | null): void => {
+    queryRef.current = next;
+    setQuery(next);
+  }, []);
+
   const refresh = useCallback(
     (target: HTMLElement): void => {
       const next = enabled ? readQuery(target) : null;
       if (next?.text !== queryRef.current?.text || next?.length !== queryRef.current?.length) {
-        queryRef.current = next;
-        setQuery(next);
+        updateQuery(next);
         setSelected(0);
       }
       if (next) {
@@ -88,13 +91,19 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
         );
       }
     },
-    [enabled, wrapper],
+    [enabled, updateQuery, wrapper],
   );
 
-  const suggestions = useMemo(() => {
-    if (!query) return [];
-    return getMatchingEmotes(emotes, query.text);
-  }, [emotes, query]);
+  const suggestions = useMemo(() => (query ? getMatchingEmotes(emotes, query.text) : []), [emotes, query]);
+
+  const select = useCallback(
+    (emote: ChatEmote, restoreCapturedSelection = false): void => {
+      if (!query) return;
+      insertEditorEmote(emote, { input: editor, replaceBefore: query.length, restoreCapturedSelection });
+      updateQuery(null);
+    },
+    [editor, query, updateQuery],
+  );
 
   useEffect(
     () =>
@@ -108,6 +117,7 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
       ),
     [wrapper],
   );
+
   useEffect(() => {
     if (!editor) return;
     const update = (): void => refresh(editor);
@@ -139,74 +149,62 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
       wrapper.ownerDocument,
     );
   }, [queryActive, wrapper]);
-  const select = useCallback(
-    (emote: ChatEmote, restoreCapturedSelection = false): void => {
-      if (!query) return;
-      insertEditorEmote(emote, { input: editor, replaceBefore: query.length, restoreCapturedSelection });
-      queryRef.current = null;
-      setQuery(null);
-    },
-    [editor, query],
-  );
 
-  useEffect(() => {
-    if (!editor || !enabled) return;
-    const openWithTab = (event: KeyboardEvent): void => {
-      if (
-        event.key !== 'Tab' ||
-        event.shiftKey ||
-        event.ctrlKey ||
-        event.altKey ||
-        event.metaKey ||
-        event.isComposing ||
-        queryRef.current
-      ) {
-        return;
-      }
-      if (!(event.target instanceof Node) || (event.target !== editor && !editor.contains(event.target))) return;
+  const handleKeyDown = useEffectEvent((event: KeyboardEvent): void => {
+    if (!editor || !(event.target instanceof Node) || (event.target !== editor && !editor.contains(event.target))) {
+      return;
+    }
 
-      const text = editor.textContent ?? '';
-      const beforeCaret = text.slice(0, getCaretOffset(editor));
-      const quickQuery = emoteTabCompletion ? getQuickEmoteQuery(beforeCaret) : null;
-      if (quickQuery && getMatchingEmotes(emotes, quickQuery).length) {
-        if (!prefixEditorQuery(quickQuery, ':', editor)) return;
-        consumeKeyboardEvent(event);
-        const next = { text: quickQuery, length: quickQuery.length + 1 };
-        queryRef.current = next;
-        setQuery(next);
-        setSelected(0);
-        setPosition(getPosition(editor, wrapper));
-        return;
-      }
-
-      const commandQuery = getQuickCommandQuery(beforeCaret, actionCommand);
-      if (!commandQuery || !prefixEditorQuery(commandQuery, '/', editor)) return;
-      consumeKeyboardEvent(event);
-    };
-    window.addEventListener('keydown', openWithTab, true);
-    return (): void => window.removeEventListener('keydown', openWithTab, true);
-  }, [actionCommand, editor, emotes, enabled, emoteTabCompletion, wrapper]);
-
-  useEffect(() => {
-    if (!editor || !query || !suggestions.length) return;
-    const handleKey = (event: KeyboardEvent): void => {
-      if (!(event.target instanceof Node) || (event.target !== editor && !editor.contains(event.target))) return;
+    if (query && suggestions.length) {
       if (isSuggestionArrow(event.key)) {
-        const key = event.key;
         consumeKeyboardEvent(event);
+        const key = event.key;
         setSelected((index) => getSuggestionIndex(index, suggestions.length, key));
       } else if (event.key === 'Enter' || event.key === 'Tab') {
         consumeKeyboardEvent(event);
         select(suggestions[selected] ?? suggestions[0]);
       } else if (event.key === 'Escape') {
         event.preventDefault();
-        queryRef.current = null;
-        setQuery(null);
+        updateQuery(null);
       }
-    };
-    window.addEventListener('keydown', handleKey, true);
-    return (): void => window.removeEventListener('keydown', handleKey, true);
-  }, [editor, query, select, selected, suggestions]);
+      return;
+    }
+
+    if (
+      !enabled ||
+      event.key !== 'Tab' ||
+      event.shiftKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.metaKey ||
+      event.isComposing ||
+      query
+    ) {
+      return;
+    }
+
+    const text = editor.textContent ?? '';
+    const beforeCaret = text.slice(0, getCaretOffset(editor));
+    const quickQuery = emoteTabCompletion ? getQuickEmoteQuery(beforeCaret) : null;
+    if (quickQuery && getMatchingEmotes(emotes, quickQuery).length) {
+      if (!prefixEditorQuery(quickQuery, ':', editor)) return;
+      consumeKeyboardEvent(event);
+      updateQuery({ text: quickQuery, length: quickQuery.length + 1 });
+      setSelected(0);
+      setPosition(getPosition(editor, wrapper));
+      return;
+    }
+
+    const commandQuery = getQuickCommandQuery(beforeCaret, actionCommand);
+    if (!commandQuery || !prefixEditorQuery(commandQuery, '/', editor)) return;
+    consumeKeyboardEvent(event);
+  });
+
+  useEffect(() => {
+    if (!editor) return;
+    window.addEventListener('keydown', handleKeyDown, true);
+    return (): void => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [editor]);
 
   return {
     query,

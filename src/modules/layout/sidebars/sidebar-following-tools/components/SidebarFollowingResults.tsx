@@ -1,4 +1,4 @@
-import { useModuleSetting } from '~/composables/useModuleSetting';
+import { useToggleSetting } from '~/composables/useModuleSetting';
 import { useSidebarFavorites } from '~/modules/layout/sidebars/sidebar-favorites/useSidebarFavorites';
 import { SidebarPin } from '~/modules/layout/sidebars/sidebar-favorites/components/SidebarPin';
 import { matchesFollowedChannel } from '~/modules/layout/sidebars/sidebar-following-tools/followedChannelSearch';
@@ -18,7 +18,7 @@ export function SidebarFollowingResults({
   isLoading,
   query,
 }: SidebarFollowingResultsProps): React.JSX.Element | null {
-  const favoritesEnabled = useModuleSetting('sidebar-favorites') === true;
+  const favoritesEnabled = useToggleSetting('sidebar-favorites');
   const favorites = useSidebarFavorites();
 
   if (!query) return null;

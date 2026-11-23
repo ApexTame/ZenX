@@ -1,23 +1,8 @@
-import { asRecord } from '~/common/objects';
+import { asRecord, readHttpsUrl, readString } from '~/common/objects';
 import type { TwitchClipPreview } from '~/types/clips';
 
 const ClipPreviewCacheLimit = 100;
 const clipPreviewCache = new Map<string, Promise<TwitchClipPreview | null>>();
-
-function getString(record: Record<string, unknown> | null, key: string): string | null {
-  const value = record?.[key];
-  return typeof value === 'string' && value.trim() ? value.trim() : null;
-}
-
-function getHttpsUrl(value: string | null): string | null {
-  if (!value) return null;
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === 'https:' ? parsed.toString() : null;
-  } catch {
-    return null;
-  }
-}
 
 function isValidClipSlug(slug: string | null | undefined): slug is string {
   return typeof slug === 'string' && /^[A-Za-z0-9_-]{4,128}$/u.test(slug);
@@ -54,17 +39,17 @@ export function normalizeTwitchClipPreview(value: unknown, slug: string): Twitch
   const clip = asRecord(asRecord(payload?.data)?.clip);
   if (!clip) return null;
 
-  const title = getString(clip, 'title');
-  const thumbnailUrl = getHttpsUrl(getString(clip, 'thumbnailURL'));
+  const title = readString(clip, 'title');
+  const thumbnailUrl = readHttpsUrl(clip, 'thumbnailURL');
   if (!title || !thumbnailUrl) return null;
 
   const broadcaster = asRecord(clip.broadcaster);
   const curator = asRecord(clip.curator);
   return {
-    slug: getString(clip, 'slug') ?? slug,
+    slug: readString(clip, 'slug') ?? slug,
     title,
-    broadcaster: getString(broadcaster, 'displayName') ?? getString(broadcaster, 'login'),
-    creator: getString(curator, 'displayName') ?? getString(curator, 'login'),
+    broadcaster: readString(broadcaster, 'displayName') ?? readString(broadcaster, 'login'),
+    creator: readString(curator, 'displayName') ?? readString(curator, 'login'),
     thumbnailUrl,
   };
 }

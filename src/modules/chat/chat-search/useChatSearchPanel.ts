@@ -1,29 +1,11 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useChatContext } from '~/app/chat/ChatContext';
-import { asRecord } from '~/common/objects';
-import { getNativePlayer } from '~/composables/usePlayerHost';
+import { seekPlayerVideo } from '~/composables/usePlayerHost';
 import type { ChatMessage } from '~/types/chat';
 import { formatSearchTime } from '~/modules/chat/chat-search/chatSearchTime';
 import { useChatSearchTimeRange } from '~/modules/chat/chat-search/useChatSearchTimeRange';
 import type { ChatSearchStore } from '~/modules/chat/chat-search/chatSearchStore';
 import type { SearchQuery } from '~/modules/chat/chat-search/chatSearchIndex';
-
-interface SeekPlayer {
-  seekTo: (seconds: number) => void;
-  getHTMLVideoElement: () => HTMLVideoElement;
-}
-
-function isSeekPlayer(value: unknown): value is SeekPlayer {
-  const player = asRecord(value);
-  return typeof player?.seekTo === 'function' && typeof player.getHTMLVideoElement === 'function';
-}
-
-function seekVideo(video: HTMLVideoElement, seconds: number): void {
-  const time = Math.max(0, Math.min(video.duration, seconds));
-  const player = getNativePlayer(video, isSeekPlayer);
-  if (player) player.seekTo(time);
-  else video.currentTime = time;
-}
 
 export interface SearchMessage {
   message: ChatMessage;
@@ -95,7 +77,7 @@ export function useChatSearchPanel(store: ChatSearchStore) {
     setTab('search');
   };
   const seek = (seconds: number): void => {
-    if (replayVideo && Number.isFinite(seconds)) seekVideo(replayVideo, seconds);
+    if (replayVideo) seekPlayerVideo(replayVideo, seconds);
   };
   const copy = (value: string, x: number, y: number): void => {
     const position = {
@@ -107,17 +89,22 @@ export function useChatSearchPanel(store: ChatSearchStore) {
       () => setCopyNotice({ ...position, text: 'Could not copy' }),
     );
   };
-  const getMessages = (ids: string[]): SearchMessage[] =>
-    ids.flatMap((id) => {
-      const message = store.getMessage(id);
-      if (!message) return [];
-      const seconds = source ? (Date.parse(message.createdAt) - offset) / 1_000 : null;
-      const time =
-        seconds === null || timeRange.mode === 'local'
-          ? timestampFormatter.format(new Date(message.createdAt))
-          : formatSearchTime(seconds);
-      return [{ message, time, seconds }];
-    });
+  const getMessages = useCallback(
+    (ids: string[]): SearchMessage[] =>
+      ids.flatMap((id) => {
+        const message = store.getMessage(id);
+        if (!message) return [];
+        const seconds = source ? (Date.parse(message.createdAt) - offset) / 1_000 : null;
+        const time =
+          seconds === null || timeRange.mode === 'local'
+            ? timestampFormatter.format(new Date(message.createdAt))
+            : formatSearchTime(seconds);
+        return [{ message, time, seconds }];
+      }),
+    [offset, source, store, timeRange.mode, timestampFormatter],
+  );
+  const messages = useMemo(() => getMessages(snapshot.results.ids), [getMessages, snapshot.results.ids]);
+  const context = useMemo(() => getMessages(snapshot.results.contextIds), [getMessages, snapshot.results.contextIds]);
   const retry = (): void => {
     if (rangeValid && source && state.historyChannelId) void store.loadVod(state.historyChannelId, source, from, to);
   };
@@ -128,8 +115,8 @@ export function useChatSearchPanel(store: ChatSearchStore) {
     tab,
     channel: state.channelSlug,
     emotes: settings.emotes,
-    messages: getMessages(snapshot.results.ids),
-    context: getMessages(snapshot.results.contextIds),
+    messages,
+    context,
     copyNotice,
     pageDocument: host.ownerDocument,
     isVod,

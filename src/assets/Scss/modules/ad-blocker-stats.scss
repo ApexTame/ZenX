@@ -1,10 +1,3 @@
-.zenx-ad-whitelist {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  color: var(--zenx-text);
-}
-
 .zenx-ad-summary {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -45,10 +38,13 @@
 }
 
 .zenx-ad-whitelist {
+  display: flex;
   width: 220px;
   min-width: 0;
   max-width: 100%;
+  flex-direction: column;
   gap: 6px;
+  color: var(--zenx-text);
 }
 
 .zenx-ad-channel-chip {

@@ -21,3 +21,9 @@ export function useToggleSetting(id: string | undefined, defaultValue = false): 
   const value = useModuleSetting(id);
   return typeof value === 'boolean' ? value : defaultValue;
 }
+
+export function useNumberSetting(id: string | undefined, defaultValue: number, min: number, max: number): number {
+  const value = useModuleSetting(id);
+  if (typeof value !== 'number' || !Number.isFinite(value)) return defaultValue;
+  return Math.min(max, Math.max(min, value));
+}

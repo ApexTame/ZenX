@@ -256,11 +256,11 @@ function SettingsModal({ modules, navigation, onCloseSettings }: SettingsModalPr
   );
 }
 
-function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element {
+function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element | null {
   const { open, closeSettings } = useSettings();
   const navigation = useSettingsNavigation(modules, open);
 
-  if (!open) return <></>;
+  if (!open) return null;
   return <SettingsModal modules={modules} navigation={navigation} onCloseSettings={closeSettings} />;
 }
 

@@ -2,7 +2,7 @@ import { EditorHeading } from '~/UI/EditorHeading';
 import { EditorPanel } from '~/UI/EditorPanel';
 import AddIcon from '~/assets/Icons/ControlIcons/AddIcon';
 import { useId, useState } from 'react';
-import { useModuleSetting } from '~/composables/useModuleSetting';
+import { useToggleSetting } from '~/composables/useModuleSetting';
 import { AutoMessageLimit, AutoMessagesSettingId } from '~/modules/chat/auto-messages/autoMessageRules';
 import { AutoMessageRuleForm } from '~/modules/chat/auto-messages/components/AutoMessageRuleForm';
 import { AutoMessageRuleRow } from '~/modules/chat/auto-messages/components/AutoMessageRuleRow';
@@ -18,7 +18,7 @@ export function AutoMessagesEditor({ onClose }: ModuleEditorProps): React.JSX.El
   const editor = useAutoMessagesEditor();
   const [tab, setTab] = useState<AutoMessagesTab>('Messages');
   const panelId = useId();
-  const enabled = useModuleSetting(AutoMessagesSettingId) === true;
+  const enabled = useToggleSetting(AutoMessagesSettingId);
   return (
     <EditorPanel className="zenx-auto-messages-editor" onDone={onClose} doneDisabled={editor.busy}>
       <AutoMessagesTabs selected={tab} onSelect={setTab} panelId={panelId} />

@@ -2,7 +2,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--zenx-text-primary, #fff);
+  color: var(--zenx-player-control-icon);
   font-size: 14px;
   font-weight: 600;
   line-height: 20px;
@@ -20,19 +20,15 @@
   }
 
   &.zenx-latency-good {
-    --zenx-latency-color: var(--zenx-kick-accent-color, #53fc18);
+    --zenx-latency-color: var(--zenx-kick-accent-color, var(--zenx-kick-green));
   }
 
   &.zenx-latency-bad {
-    --zenx-latency-color: #ff3131;
+    --zenx-latency-color: var(--zenx-accent);
   }
 
   &.zenx-latency-player {
     margin-inline: 6px;
-  }
-
-  &.zenx-latency-chat {
-    font-size: 14px;
   }
 }
 

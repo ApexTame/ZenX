@@ -1,31 +1,29 @@
-.zenx-tooltip {
-  &.chat {
-    --zenx-tooltip-surface: var(--zenx-background-highlight);
-    --zenx-tooltip-border: var(--zenx-border);
-  }
+.zenx-tooltip.chat {
+  --zenx-tooltip-surface: var(--zenx-background-highlight);
+  --zenx-tooltip-border: var(--zenx-border);
 
-  &.chat .zenx-tooltip-content {
+  .zenx-tooltip-content {
     padding: 4px 9px;
     color: var(--zenx-text);
     background: var(--zenx-tooltip-surface);
     border: 1px solid var(--zenx-tooltip-border);
     border-radius: 5px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 4px 12px rgb(0 0 0 / 50%);
     font: 600 10px/1.4 var(--zenx-font-family);
-  }
 
-  &.chat .zenx-tooltip-content .zenx-chat-reply-tooltip {
-    display: block;
-    max-width: min(320px, 100vw - 32px);
-    overflow-wrap: anywhere;
-    white-space: normal;
-  }
+    .zenx-chat-reply-tooltip {
+      display: block;
+      max-width: min(320px, 100vw - 32px);
+      overflow-wrap: anywhere;
+      white-space: normal;
 
-  &.chat .zenx-tooltip-content .zenx-chat-reply-tooltip .zenx-chat-reply-tooltip-username {
-    font-weight: 700;
-  }
+      .zenx-chat-reply-tooltip-username {
+        font-weight: 700;
+      }
 
-  &.chat .zenx-tooltip-content .zenx-chat-reply-tooltip .zenx-chat-emote {
-    height: 16px;
+      .zenx-chat-emote {
+        height: 16px;
+      }
+    }
   }
 }

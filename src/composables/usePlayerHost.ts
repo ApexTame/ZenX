@@ -94,3 +94,23 @@ export function getNativePlayer<Player>(
   const player = fiber?.memoizedProps?.videoPlayer;
   return matches(player) ? player : null;
 }
+
+interface SeekPlayer {
+  getHTMLVideoElement: () => HTMLVideoElement;
+  seekTo: (seconds: number) => void;
+}
+
+export function seekPlayerVideo(video: HTMLVideoElement, seconds: number, fallbackToVideo = true): boolean {
+  if (!Number.isFinite(seconds) || !Number.isFinite(video.duration) || video.duration <= 0) return false;
+  const target = Math.max(0, Math.min(seconds, video.duration));
+  const player = getNativePlayer<SeekPlayer>(video, (value): value is SeekPlayer =>
+    hasMethods<SeekPlayer>(value, ['getHTMLVideoElement', 'seekTo']),
+  );
+  if (player) {
+    player.seekTo(target);
+    return true;
+  }
+  if (!fallbackToVideo) return false;
+  video.currentTime = target;
+  return true;
+}

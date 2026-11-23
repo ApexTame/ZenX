@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useChatContext } from '~/app/chat/ChatContext';
 import { useToggleSetting } from '~/composables/useModuleSetting';
 import { watchReactHost } from '~/composables/UseReactHook';
@@ -13,11 +13,6 @@ import { readNukeInput } from './commands/nuke/parse';
 import { getNukeDefaults, NUKE_ENABLED } from './commands/nuke/settings';
 import { generateRegex } from './commands/regex/regexCommand';
 
-interface MenuSelection {
-  choices: ChatCommand[];
-  selected: number | null;
-}
-
 function claimKey(event: KeyboardEvent): void {
   event.preventDefault();
   event.stopPropagation();
@@ -29,8 +24,7 @@ function isCommandNameOnly(text: string): boolean {
 }
 
 export function useCustomCommands() {
-  const context = useChatContext();
-  const { host, moderation, timeline } = context;
+  const { host, moderation, timeline } = useChatContext();
   const enabled = useToggleSetting(NUKE_ENABLED);
   const nuke = useNuke(enabled);
   const [input, setInput] = useState<HTMLElement | null>(null);
@@ -40,12 +34,7 @@ export function useCustomCommands() {
   const [help, setHelp] = useState<ChatCommand | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [dismissed, setDismissed] = useState(false);
-  const menuSelection = useRef<MenuSelection>({ choices: [], selected: null });
-  const latestContext = useRef({ context, enabled });
-
-  useEffect(() => {
-    latestContext.current = { context, enabled };
-  }, [context, enabled]);
+  const mountedRef = useRef(true);
 
   const typedCommand = readCommand(value);
   const knownCommand = findCommand(typedCommand?.name ?? '');
@@ -56,8 +45,11 @@ export function useCustomCommands() {
   }, [enabled, error, knownCommand, moderation.access.canModerate, value]);
 
   useEffect(() => {
-    menuSelection.current = { choices, selected };
-  }, [choices, selected]);
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     return watchReactHost(
@@ -83,7 +75,6 @@ export function useCustomCommands() {
       setHelp(null);
       setSelected(null);
       setDismissed(false);
-      menuSelection.current.selected = null;
     }
 
     input.addEventListener('input', onInputChange);
@@ -115,67 +106,107 @@ export function useCustomCommands() {
     list.parentElement?.scrollTo(0, 0);
   }, [list, open, value, error, help]);
 
-  useEffect(() => {
-    if (!input) return;
-    const chatInput = input;
-    let mounted = true;
+  const onKeyDown = useEffectEvent((event: KeyboardEvent): void => {
+    if (!input || !(event.target instanceof Node) || !input.contains(event.target) || event.isComposing) return;
+    const text = input.textContent ?? '';
+    const menu = list ? nativeCommandMenu(list) : null;
+    const nameOnly = isCommandNameOnly(text);
 
-    function showError(message: string): void {
+    const showError = (message: string): void => {
       setError(message);
       setDismissed(false);
-      if (list) nativeCommandMenu(list).show();
+      menu?.show();
+    };
+
+    const completeCommand = (command: ChatCommand): void => {
+      setEditorText('/' + command.name + ' ', getChatHostInput(host));
+      setSelected(null);
+    };
+
+    if (event.key === 'Escape') {
+      setDismissed(true);
+      return;
+    }
+    if (event.key === 'Tab' && nameOnly && choices.length && (selected !== null || choices.length === 1)) {
+      claimKey(event);
+      completeCommand(choices[selected ?? 0]);
+      return;
+    }
+    if (menu && choices.length && event.key === 'ArrowUp') {
+      const rows = menu.rows();
+      const atFirstNativeRow = rows.length > 0 && menu.selected(rows[0]);
+      const nativeHasSelection = rows.some(menu.selected);
+      if (selected !== null || !nativeHasSelection || atFirstNativeRow) {
+        claimKey(event);
+        setSelected(selected === null ? choices.length - 1 : Math.max(0, selected - 1));
+        menu.select(-1);
+        return;
+      }
+    }
+    if (menu && event.key === 'ArrowDown' && selected !== null) {
+      claimKey(event);
+      if (selected + 1 < choices.length) {
+        setSelected(selected + 1);
+      } else {
+        setSelected(null);
+        menu.select(0);
+      }
+      return;
     }
 
-    function showHelp(command: ChatCommand, argumentsText: string): void {
-      let target: ChatCommand | undefined = command;
-      if (command.name === 'help' && argumentsText.trim()) {
-        target = findCommand(argumentsText.trim().replace(/^\//u, ''));
-      }
-
-      const canModerate = latestContext.current.context.moderation.access.canModerate;
-      if (!target || (target.moderatorOnly && !canModerate)) {
-        throw new Error('Unknown command. Use /help nuke or /help regex.');
-      }
-
-      setHelp(target);
-      setError(null);
-      setDismissed(false);
-      if (list) nativeCommandMenu(list).show();
+    const plainEnter = event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
+    if (!plainEnter) return;
+    if (selected !== null && nameOnly && choices[selected]) {
+      claimKey(event);
+      completeCommand(choices[selected]);
+      return;
     }
 
-    function copyRegex(argumentsText: string, submittedText: string): void {
-      const pattern = generateRegex(argumentsText);
-      if (!navigator.clipboard) throw new Error('Clipboard is unavailable. Regex: ' + pattern);
+    const parsed = readCommand(text);
+    const command = findCommand(parsed?.name ?? '');
+    if (!parsed || !command) return;
 
-      void navigator.clipboard.writeText(pattern).then(
-        () => {
-          if (!mounted || !chatInput.isConnected) return;
-          const text = 'Regex copied: ' + pattern;
-          timeline.update((items) => appendChatEvent(items, { kind: 'system', id: crypto.randomUUID(), text }));
-          if (chatInput.textContent === submittedText) setEditorText('', getChatHostInput(host));
-        },
-        () => {
-          if (mounted && chatInput.textContent === submittedText) showError('Could not copy. Regex: ' + pattern);
-        },
-      );
-    }
-
-    function executeCommand(command: ChatCommand, argumentsText: string, submittedText: string): void {
-      const current = latestContext.current;
-      if (command.moderatorOnly && !current.context.moderation.access.canModerate) {
-        throw new Error('Moderator access is required.');
-      }
-      if ((command.name === 'nuke' || command.name === 'undo') && !current.enabled) {
+    claimKey(event);
+    try {
+      const canModerate = moderation.access.canModerate;
+      if (command.moderatorOnly && !canModerate) throw new Error('Moderator access is required.');
+      if ((command.name === 'nuke' || command.name === 'undo') && !enabled) {
         throw new Error('Enable the Nuke command in settings first.');
       }
 
-      const needsHelp = command.name === 'help' || (!argumentsText.trim() && command.name !== 'undo');
-      if (needsHelp) {
-        showHelp(command, argumentsText);
+      const { argumentsText } = parsed;
+      if (command.name === 'help' || (!argumentsText.trim() && command.name !== 'undo')) {
+        const target =
+          command.name === 'help' && argumentsText.trim()
+            ? findCommand(argumentsText.trim().replace(/^\//u, ''))
+            : command;
+        if (!target || (target.moderatorOnly && !canModerate)) {
+          throw new Error('Unknown command. Use /help nuke or /help regex.');
+        }
+        setHelp(target);
+        setError(null);
+        setDismissed(false);
+        menu?.show();
         return;
       }
+
       if (command.name === 'regex') {
-        copyRegex(argumentsText, submittedText);
+        const pattern = generateRegex(argumentsText);
+        if (!navigator.clipboard) throw new Error('Clipboard is unavailable. Regex: ' + pattern);
+        const chatInput = input;
+        void navigator.clipboard.writeText(pattern).then(
+          () => {
+            if (!mountedRef.current || !chatInput.isConnected) return;
+            const message = 'Regex copied: ' + pattern;
+            timeline.update((items) =>
+              appendChatEvent(items, { kind: 'system', id: crypto.randomUUID(), text: message }),
+            );
+            if (chatInput.textContent === text) setEditorText('', getChatHostInput(host));
+          },
+          () => {
+            if (mountedRef.current && chatInput.textContent === text) showError('Could not copy. Regex: ' + pattern);
+          },
+        );
         return;
       }
 
@@ -187,92 +218,22 @@ export function useCustomCommands() {
       } else if (argumentsText.trim().toLowerCase() === 'cancel') {
         controller.cancel();
       } else {
-        const parsed = readNukeInput(argumentsText, getNukeDefaults());
-        if (parsed.error) throw new Error(parsed.error);
-        controller.run(parsed.request);
+        const nukeInput = readNukeInput(argumentsText, getNukeDefaults());
+        if (nukeInput.error) throw new Error(nukeInput.error);
+        controller.run(nukeInput.request);
       }
       setEditorText('', getChatHostInput(host));
+    } catch (problem) {
+      showError(problem instanceof Error ? problem.message : 'Could not run this command.');
     }
+  });
 
-    function selectCommand(index: number | null): void {
-      menuSelection.current.selected = index;
-      setSelected(index);
-    }
-
-    function completeCommand(command: ChatCommand): void {
-      setEditorText('/' + command.name + ' ', getChatHostInput(host));
-      selectCommand(null);
-    }
-
-    function handleMenuKey(event: KeyboardEvent, text: string): boolean {
-      const { choices: suggestions, selected: index } = menuSelection.current;
-      const menu = list ? nativeCommandMenu(list) : null;
-      const nameOnly = isCommandNameOnly(text);
-
-      if (event.key === 'Escape') {
-        setDismissed(true);
-        return true;
-      }
-      if (event.key === 'Tab' && nameOnly && suggestions.length && (index !== null || suggestions.length === 1)) {
-        claimKey(event);
-        completeCommand(suggestions[index ?? 0]);
-        return true;
-      }
-      if (menu && suggestions.length && event.key === 'ArrowUp') {
-        const rows = menu.rows();
-        const atFirstNativeRow = rows.length > 0 && menu.selected(rows[0]);
-        const nativeHasSelection = rows.some(menu.selected);
-        if (index !== null || !nativeHasSelection || atFirstNativeRow) {
-          claimKey(event);
-          selectCommand(index === null ? suggestions.length - 1 : Math.max(0, index - 1));
-          menu.select(-1);
-          return true;
-        }
-      }
-      if (menu && event.key === 'ArrowDown' && index !== null) {
-        claimKey(event);
-        if (index + 1 < suggestions.length) {
-          selectCommand(index + 1);
-        } else {
-          selectCommand(null);
-          menu.select(0);
-        }
-        return true;
-      }
-      const plainEnter = event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
-      if (plainEnter && index !== null && nameOnly && suggestions[index]) {
-        claimKey(event);
-        completeCommand(suggestions[index]);
-        return true;
-      }
-      return false;
-    }
-
-    function onKeyDown(event: KeyboardEvent): void {
-      if (!(event.target instanceof Node) || !chatInput.contains(event.target) || event.isComposing) return;
-      const text = chatInput.textContent ?? '';
-      if (handleMenuKey(event, text)) return;
-      if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
-
-      const parsed = readCommand(text);
-      const command = findCommand(parsed?.name ?? '');
-      if (!parsed || !command) return;
-
-      claimKey(event);
-      try {
-        executeCommand(command, parsed.argumentsText, text);
-      } catch (problem) {
-        showError(problem instanceof Error ? problem.message : 'Could not run this command.');
-      }
-    }
-
+  useEffect(() => {
+    if (!input) return;
     const ownerWindow = input.ownerDocument.defaultView;
     ownerWindow?.addEventListener('keydown', onKeyDown, true);
-    return () => {
-      mounted = false;
-      ownerWindow?.removeEventListener('keydown', onKeyDown, true);
-    };
-  }, [host, input, list, nuke, timeline, context.state.channelSlug]);
+    return () => ownerWindow?.removeEventListener('keydown', onKeyDown, true);
+  }, [input]);
 
   function complete(name: string): void {
     if (isCommandNameOnly(input?.textContent ?? '')) {

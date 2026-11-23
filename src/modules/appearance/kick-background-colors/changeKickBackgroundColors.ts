@@ -35,14 +35,6 @@ function normalizeSurfaceColor(value: unknown, fallback: string): string {
   return typeof value === 'string' ? (normalizeHexColor(value) ?? fallback) : fallback;
 }
 
-export function normalizeKickBackgroundColor(value: unknown): string {
-  return normalizeSurfaceColor(value, DefaultKickBackgroundColor);
-}
-
-export function normalizeKickSubUiColor(value: unknown): string {
-  return normalizeSurfaceColor(value, DefaultKickSubUiColor);
-}
-
 function applyKickSurfaceColor(
   pageDocument: Document,
   value: string,

@@ -59,7 +59,7 @@ function upgradeExtensionDatabase(request: IDBOpenDBRequest): void {
   };
 }
 
-export function openExtensionDatabase(): Promise<IDBDatabase> {
+function openExtensionDatabase(): Promise<IDBDatabase> {
   if (extensionDatabasePromise) return extensionDatabasePromise;
 
   const opening = new Promise<IDBDatabase>((resolve, reject): void => {
@@ -120,34 +120,6 @@ export async function readExtensionSettings(): Promise<Record<string, SettingVal
       );
       resolve(Object.fromEntries(records.filter(({ id }) => !id.startsWith('__')).map(({ id, value }) => [id, value])));
     };
-  });
-}
-
-export async function readExtensionSetting(id: string): Promise<SettingValue | undefined> {
-  const database = await openExtensionDatabase();
-  return new Promise((resolve, reject): void => {
-    const request = database.transaction(moduleSettingsStore, 'readonly').objectStore(moduleSettingsStore).get(id);
-    request.onsuccess = (): void => {
-      const record = asRecord(request.result);
-      resolve(isSettingValue(record?.value) ? record.value : undefined);
-    };
-    request.onerror = (): void => reject(request.error);
-  });
-}
-
-export async function consumeExtensionSetting(id: string): Promise<SettingValue | undefined> {
-  const database = await openExtensionDatabase();
-  return new Promise((resolve, reject): void => {
-    const transaction = database.transaction(moduleSettingsStore, 'readwrite');
-    const store = transaction.objectStore(moduleSettingsStore);
-    const request = store.get(id);
-    store.delete(id);
-    transaction.oncomplete = (): void => {
-      const record = asRecord(request.result);
-      resolve(isSettingValue(record?.value) ? record.value : undefined);
-    };
-    transaction.onerror = (): void => reject(transaction.error);
-    transaction.onabort = (): void => reject(transaction.error);
   });
 }
 

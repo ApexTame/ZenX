@@ -28,12 +28,12 @@
   }
 
   &:hover {
-    background: var(--edge-color-state-hovered, rgba(255, 255, 255, 0.05));
+    background: var(--edge-color-state-hovered, rgb(255 255 255 / 5%));
   }
 
   &:active {
     scale: 0.95;
-    background: var(--edge-color-state-pressed, rgba(255, 255, 255, 0.1));
+    background: var(--edge-color-state-pressed, rgb(255 255 255 / 10%));
   }
 
   &:focus-visible {
@@ -70,7 +70,7 @@
 
   &.transparent {
     --zenx-chat-search-surface-background: transparent;
-    background: rgba(10, 10, 10, 0.88);
+    background: rgb(10 10 10 / 88%);
   }
 
   button {
@@ -108,6 +108,14 @@
     &:focus {
       outline: 0;
       border-color: var(--zenx-accent);
+    }
+  }
+
+  .zenx-chat-search-sidebar button {
+    &:hover:not(:disabled),
+    &.active {
+      background: var(--edge-color-state-hovered, rgb(255 255 255 / 5%));
+      color: #fff;
     }
   }
 
@@ -196,18 +204,6 @@
     height: 36px;
     color: #fff;
     font-size: 10px;
-  }
-}
-
-.zenx-chat-search-window {
-  .zenx-chat-search-sidebar {
-    button {
-      &:hover:not(:disabled),
-      &.active {
-        background: var(--edge-color-state-hovered, rgba(255, 255, 255, 0.05));
-        color: #fff;
-      }
-    }
   }
 }
 
@@ -400,7 +396,7 @@
 }
 
 .zenx-chat-search-filters .zenx-select-box-trigger:focus,
-.zenx-select-box.open .zenx-chat-search-filters .zenx-select-box-trigger {
+.zenx-chat-search-filters .zenx-select-box.open .zenx-select-box-trigger {
   outline: 0;
   border-color: var(--zenx-accent);
 }
@@ -562,7 +558,7 @@
   border: 1px solid var(--zenx-border);
   border-radius: 4px;
   background: var(--zenx-background-elevated);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 30%);
   pointer-events: none;
   color: var(--zenx-text);
   font: 13px/1.5 var(--zenx-font-family);
@@ -688,6 +684,20 @@
   grid-template-columns: 1fr 1fr;
   gap: 20px;
   padding: 10px 14px;
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 5px 6px;
+    text-align: left;
+
+    > span:last-child {
+      margin-left: auto;
+      color: var(--zenx-text-secondary);
+    }
+  }
 }
 
 .zenx-chat-search-stats-title {
@@ -701,22 +711,6 @@
     color: var(--zenx-text-muted);
     font-size: 10px;
     font-weight: 400;
-  }
-}
-
-.zenx-chat-search-stats {
-  button {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    padding: 5px 6px;
-    text-align: left;
-
-    > span:last-child {
-      margin-left: auto;
-      color: var(--zenx-text-secondary);
-    }
   }
 }
 

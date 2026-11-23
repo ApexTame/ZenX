@@ -90,7 +90,7 @@ export function AdBlockerStatsEditor({ onClose }: ModuleEditorProps): React.JSX.
       ) : null}
       {stats.history.length > 0 ? (
         <div className="zenx-ad-history">
-          <span className="zenx-settings-option-name">Recent activity</span>
+          <span>Recent activity</span>
           {stats.history.map((event) => (
             <AdBlockerHistoryRow key={event.id} event={event} />
           ))}

@@ -174,6 +174,12 @@ export function readToggleSetting(id: string, defaultValue = false): boolean {
   return typeof value === 'boolean' ? value : defaultValue;
 }
 
+export function readNumberSetting(id: string, defaultValue: number, min: number, max: number): number {
+  const value = settingValues.get(id);
+  if (typeof value !== 'number' || !Number.isFinite(value)) return defaultValue;
+  return Math.min(max, Math.max(min, value));
+}
+
 export async function setModuleSetting(id: string, value: StoredSettingValue): Promise<void> {
   await loadModuleSettings();
   applySetting(id, value);

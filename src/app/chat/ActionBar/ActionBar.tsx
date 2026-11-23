@@ -1,11 +1,9 @@
+import PinIcon from '~/assets/Icons/ActionIcons/PinIcon';
+import ReplyIcon from '~/assets/Icons/ActionIcons/ReplyIcon';
 import type { ModerationController } from '~/composables/useModeration';
 import type { ChatMessage } from '~/types/chat';
-import { BanButton } from '~/app/chat/ActionBar/button/BanButton';
-import { CopyButton } from '~/app/chat/ActionBar/button/CopyButton';
-import { DeleteButton } from '~/app/chat/ActionBar/button/DeleteButton';
-import { PinButton } from '~/app/chat/ActionBar/button/PinButton';
-import { ReplyButton } from '~/app/chat/ActionBar/button/ReplyButton';
-import { TimeoutButton } from '~/app/chat/ActionBar/button/TimeoutButton';
+import { ActionButton, ModerationButtons } from '~/app/chat/ActionBar/ActionButton';
+import { CopyButton } from '~/app/chat/ActionBar/CopyButton';
 import { useToggleSetting } from '~/composables/useModuleSetting';
 
 interface ActionBarProps {
@@ -24,15 +22,19 @@ export function ActionBar({ message, moderation, onDelete, onPin, onReply }: Act
   return (
     <span className="zenx-chat-message-buttons">
       {canModerate && !inlineModeration && (
-        <>
-          {onDelete && <DeleteButton disabled={busy} onClick={onDelete} />}
-          <TimeoutButton disabled={busy} onClick={() => moderation.timeout(message)} />
-          <BanButton disabled={busy} onClick={() => moderation.ban(message)} />
-        </>
+        <ModerationButtons message={message} moderation={moderation} onDelete={onDelete} />
       )}
-      {canModerate && onPin && <PinButton disabled={busy} onClick={onPin} />}
+      {canModerate && onPin && (
+        <ActionButton className="zenx-button-pin" label="Pin message" tooltip="Pin" disabled={busy} onClick={onPin}>
+          <PinIcon />
+        </ActionButton>
+      )}
       <CopyButton content={message.content} />
-      {onReply && <ReplyButton onClick={onReply} />}
+      {onReply && (
+        <ActionButton label="Reply to message" tooltip="Reply" onClick={onReply}>
+          <ReplyIcon />
+        </ActionButton>
+      )}
     </span>
   );
 }

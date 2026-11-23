@@ -29,6 +29,13 @@ export function createEmoteMap(emotes: ChatEmote[]): EmoteMap {
   return result;
 }
 
+export function resolveEmoteImageUrl(value: string | null): string | undefined {
+  if (!value) return undefined;
+  if (value.startsWith('//')) return `https:${value}`;
+  if (value.startsWith('/')) return `https://kick.com${value}`;
+  return value;
+}
+
 export function getNativeKickEmote(emotes: EmoteMap, id: string): ChatEmote | undefined {
   return kickEmoteIndexes.get(emotes)?.get(id);
 }

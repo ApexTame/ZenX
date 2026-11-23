@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { useChatContext } from '~/app/chat/ChatContext';
 import { appendChatEvent, setMessageModeration, setUserModeration } from '~/common/chat/chatFeed';
 import type { ChatTimeline } from '~/common/chat/chatTimeline';
@@ -35,14 +35,11 @@ function updateChatModeration(
 }
 
 export function useNuke(enabled: boolean) {
-  const context = useChatContext();
-  const latestContext = useRef(context);
+  const { moderation, settings, state, timeline } = useChatContext();
   const controller = useRef<ReturnType<typeof createNukeController> | null>(null);
-  const { timeline, state } = context;
-
-  useEffect(() => {
-    latestContext.current = context;
-  }, [context]);
+  const canRun = useEffectEvent(() => moderation.access.canModerate);
+  const canModerate = useEffectEvent((message: ChatMessage) => moderation.canModerate(message));
+  const getModerator = useEffectEvent(() => settings.currentUser?.username ?? '');
 
   useEffect(() => {
     if (!enabled || !state.chatroomId || state.replaySource) return;
@@ -51,9 +48,9 @@ export function useNuke(enabled: boolean) {
       channel: state.channelSlug,
       chatroomId: state.chatroomId,
       timeline,
-      canRun: () => latestContext.current.moderation.access.canModerate,
-      canModerate: (message) => latestContext.current.moderation.canModerate(message),
-      moderator: () => latestContext.current.settings.currentUser?.username ?? '',
+      canRun,
+      canModerate,
+      moderator: getModerator,
       notice: (text) => {
         timeline.update((items) => appendChatEvent(items, { kind: 'system', id: crypto.randomUUID(), text }));
       },

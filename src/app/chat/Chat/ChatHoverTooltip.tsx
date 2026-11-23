@@ -1,5 +1,5 @@
 import type { CSSProperties, RefObject } from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getTooltipPosition } from '~/UI/tooltipPosition';
 import type { TooltipPlacement, TooltipPosition } from '~/UI/tooltipPosition';
@@ -44,11 +44,6 @@ export function ChatHoverTooltip({
   const [active, setActive] = useState<ActiveTooltip | null>(null);
   const [position, setPosition] = useState<TooltipPosition>({ top: 0, left: 0, arrowOffset: 0, placement: 'top' });
   const tooltipRef = useRef<HTMLDivElement | null>(null);
-  const activeAnchorRef = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    activeAnchorRef.current = active?.anchor ?? null;
-  }, [active]);
 
   const updatePosition = useCallback((tooltip: HTMLDivElement, current: ActiveTooltip): void => {
     if (!current.anchor.isConnected) return;
@@ -73,38 +68,36 @@ export function ChatHoverTooltip({
     [active, updatePosition],
   );
 
+  const showForTarget = useEffectEvent((container: HTMLElement, target: EventTarget | null): void => {
+    if (!(target instanceof Element)) return;
+    const trigger = target.closest<HTMLElement>(TooltipSelector);
+    if (!trigger || !container.contains(trigger)) {
+      if (active) setActive(null);
+      return;
+    }
+    if (trigger === active?.anchor) return;
+    setActive(readTooltip(trigger));
+  });
+
+  const hideIfOutside = useEffectEvent((relatedTarget: EventTarget | null): void => {
+    const current = active?.anchor;
+    if (!current) return;
+    if (relatedTarget instanceof Node && current.contains(relatedTarget)) return;
+    setActive(null);
+  });
+
+  const hide = useEffectEvent((): void => {
+    if (active) setActive(null);
+  });
+
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
-    const showForTarget = (target: EventTarget | null): void => {
-      if (!(target instanceof Element)) return;
-      const trigger = target.closest<HTMLElement>(TooltipSelector);
-      if (!trigger || !container.contains(trigger)) {
-        if (activeAnchorRef.current) setActive(null);
-        return;
-      }
-      if (trigger === activeAnchorRef.current) return;
-      setActive(readTooltip(trigger));
-    };
-
-    const onPointerOver = (event: PointerEvent): void => showForTarget(event.target);
-    const onPointerOut = (event: PointerEvent): void => {
-      const current = activeAnchorRef.current;
-      if (!current) return;
-      if (event.relatedTarget instanceof Node && current.contains(event.relatedTarget)) return;
-      setActive(null);
-    };
-    const onFocusIn = (event: FocusEvent): void => showForTarget(event.target);
-    const onFocusOut = (event: FocusEvent): void => {
-      const current = activeAnchorRef.current;
-      if (!current) return;
-      if (event.relatedTarget instanceof Node && current.contains(event.relatedTarget)) return;
-      setActive(null);
-    };
-    const hide = (): void => {
-      if (activeAnchorRef.current) setActive(null);
-    };
+    const onPointerOver = (event: PointerEvent): void => showForTarget(container, event.target);
+    const onFocusIn = (event: FocusEvent): void => showForTarget(container, event.target);
+    const onPointerOut = (event: PointerEvent): void => hideIfOutside(event.relatedTarget);
+    const onFocusOut = (event: FocusEvent): void => hideIfOutside(event.relatedTarget);
 
     container.addEventListener('pointerover', onPointerOver);
     container.addEventListener('pointerout', onPointerOut);

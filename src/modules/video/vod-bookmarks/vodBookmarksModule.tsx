@@ -1,6 +1,6 @@
 import { getKickRoute } from '~/common/kickRoute';
 import { watchReactHost } from '~/composables/UseReactHook';
-import { getNativePlayer, getPlayerVideo, hasMethods } from '~/composables/usePlayerHost';
+import { getPlayerVideo, seekPlayerVideo } from '~/composables/usePlayerHost';
 import { getChannel } from '~/lib/Kick/getChannel';
 import { getVodReplaySource } from '~/lib/Kick/getVideo';
 import { log } from '~/lib/logger';
@@ -10,28 +10,15 @@ import { createVodBookmarkStore } from '~/modules/video/vod-bookmarks/bookmarks'
 import { VodBookmarkButton } from '~/modules/video/vod-bookmarks/components/VodBookmarkButton';
 import { VodBookmarkTimeline } from '~/modules/video/vod-bookmarks/components/VodBookmarkTimeline';
 
-interface SeekPlayer {
-  getHTMLVideoElement: () => HTMLVideoElement;
-  seekTo: (seconds: number) => void;
-}
-
-const seekPlayerMethods = ['getHTMLVideoElement', 'seekTo'] as const;
-
 function seekVod(video: HTMLVideoElement, seconds: number): void {
-  if (!Number.isFinite(seconds) || !Number.isFinite(video.duration) || video.duration <= 0) return;
-  const target = Math.max(0, Math.min(seconds, video.duration));
   try {
-    const player = getNativePlayer<SeekPlayer>(video, (value): value is SeekPlayer =>
-      hasMethods<SeekPlayer>(value, seekPlayerMethods),
-    );
-    if (player) {
-      player.seekTo(target);
-      return;
-    }
+    seekPlayerVideo(video, seconds);
   } catch (error: unknown) {
     log.warn('Could not seek to the VOD bookmark', error);
+    if (Number.isFinite(seconds) && Number.isFinite(video.duration) && video.duration > 0) {
+      video.currentTime = Math.max(0, Math.min(seconds, video.duration));
+    }
   }
-  video.currentTime = target;
 }
 
 function startVodBookmarks(pageDocument: Document = document): () => void {

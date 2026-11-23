@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { ChatEmote } from '~/types/emotes';
 import { useEmoteMenu } from '~/app/chat/emote-menu/useEmoteMenu';
 import { EmoteMenuHeader } from '~/app/chat/emote-menu/EmoteMenuHeader';
@@ -65,12 +65,20 @@ export function EmoteMenu({ emotes, loading, onClose, onSelect }: EmoteMenuProps
     };
   }, []);
 
-  useEffect(() => {
-    const body = bodyRef.current;
-    if (!body) return;
-    body.scrollTop = 0;
+  const resetScroll = (): void => {
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
     setScrollRow(0);
-  }, [filter, query]);
+  };
+
+  const handleQueryChange = (nextQuery: string): void => {
+    resetScroll();
+    setQuery(nextQuery);
+  };
+
+  const handleFilterChange = (nextFilter: typeof filter): void => {
+    resetScroll();
+    setFilter(nextFilter);
+  };
 
   const scrollTop = scrollRow * ROW_STRIDE;
   const overscanPx = OVERSCAN_ROWS * ROW_STRIDE;
@@ -93,8 +101,8 @@ export function EmoteMenu({ emotes, loading, onClose, onSelect }: EmoteMenuProps
 
   return (
     <div className="zenx-emote-menu" aria-label="ZenX emote menu">
-      <EmoteMenuHeader query={query} searchInput={searchInput} onQueryChange={setQuery} onClose={onClose} />
-      <EmoteMenuTabs selected={filter} onSelect={setFilter} />
+      <EmoteMenuHeader query={query} searchInput={searchInput} onQueryChange={handleQueryChange} onClose={onClose} />
+      <EmoteMenuTabs selected={filter} onSelect={handleFilterChange} />
       <div ref={bodyRef} className="zenx-emote-menu-body">
         {loading && <div className="zenx-emote-menu-empty">Loading emotes…</div>}
         {!loading && !sets.length && <div className="zenx-emote-menu-empty">No emotes found.</div>}

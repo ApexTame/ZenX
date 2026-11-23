@@ -1,18 +1,7 @@
-import { asRecord } from '~/common/objects';
+import { resolveEmoteImageUrl } from '~/common/emotes';
+import { asRecord, readString } from '~/common/objects';
 import { waitForKickAuthorization } from '~/lib/Kick/request';
 import type { ChatEmote, EmoteScope } from '~/types/emotes';
-
-function getString(value: unknown, key: string): string | null {
-  const property = asRecord(value)?.[key];
-  return typeof property === 'string' && property.trim() ? property.trim() : null;
-}
-
-function resolveImageUrl(value: string | null): string | undefined {
-  if (!value) return undefined;
-  if (value.startsWith('//')) return `https:${value}`;
-  if (value.startsWith('/')) return `https://kick.com${value}`;
-  return value;
-}
 
 export interface KickSetContext {
   fallbackScope: EmoteScope;
@@ -30,7 +19,7 @@ function isCurrentKickSet(
   context: KickSetContext,
 ): boolean {
   if (context.fallbackScope !== 'channel') return false;
-  if (getString(set, 'slug')?.toLocaleLowerCase() === context.channelSlug.toLocaleLowerCase()) return true;
+  if (readString(set, 'slug')?.toLocaleLowerCase() === context.channelSlug.toLocaleLowerCase()) return true;
   if (channelName.toLocaleLowerCase() === context.channelSlug.toLocaleLowerCase()) return true;
 
   const matchesChannelId =
@@ -78,11 +67,11 @@ export function parseKickSets(value: unknown, context: KickSetContext): ChatEmot
     const set = asRecord(rawSet);
     if (!set || !Array.isArray(set.emotes)) continue;
     const setId = String(set.id ?? '').toLocaleLowerCase();
-    const sourceName = getString(set, 'name');
+    const sourceName = readString(set, 'name');
     const identity = `${setId} ${sourceName ?? ''}`.toLocaleLowerCase();
     const user = asRecord(set.user);
     const sourceChannelName = sourceName?.replace(/\s+emotes$/iu, '').trim() ?? '';
-    const channelName = getString(user, 'username') ?? getString(set, 'slug') ?? sourceChannelName;
+    const channelName = readString(user, 'username') ?? readString(set, 'slug') ?? sourceChannelName;
     const isGlobal = /global|emoji|collectible/u.test(identity);
     const scope: EmoteScope = isGlobal
       ? 'global'
@@ -93,7 +82,9 @@ export function parseKickSets(value: unknown, context: KickSetContext): ChatEmot
           : context.fallbackScope;
     const displayChannelName = channelName || context.channelSlug;
     const avatarUrl =
-      scope === 'global' ? undefined : (resolveImageUrl(getString(user, 'profile_pic')) ?? context.fallbackAvatarUrl);
+      scope === 'global'
+        ? undefined
+        : (resolveEmoteImageUrl(readString(user, 'profile_pic')) ?? context.fallbackAvatarUrl);
     const setName = formatKickSetName(setId, sourceName, displayChannelName, scope);
     const canUseSubscriberOnly = scope !== 'channel' || context.canUseSubscriberOnly;
 

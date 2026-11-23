@@ -1,11 +1,5 @@
 import { mountTypedEmotes } from '~/modules/chat/emote-button/typedEmotes';
 import { color, defineModules, select, slider, text, toggle } from '~/modules/moduleDefinition';
-import {
-  getChatPerformanceSettings,
-  setChatCatchUpDuration,
-  setChatHistoryLimit,
-  setChatMessageDelay,
-} from '~/store/chatPerformance';
 import { removeRootAppearanceVariable, setRootAppearanceVariable, toggleRootAppearance } from '~/store/rootAppearance';
 
 const FontSizePattern = /^(?:\d+(?:\.\d+)?|\.\d+)$/u;
@@ -144,11 +138,6 @@ export default defineModules({
     max: 1_000,
     step: 50,
     unit: ' ms',
-    effect: (duration) => {
-      const previousDuration = getChatPerformanceSettings().catchUpDuration;
-      setChatCatchUpDuration(duration);
-      return (): void => setChatCatchUpDuration(previousDuration);
-    },
   }),
   'new-message-delay': slider({
     category: ['Chat', 'Performance'],
@@ -159,11 +148,6 @@ export default defineModules({
     max: 1_000,
     step: 25,
     unit: ' ms',
-    effect: (delay) => {
-      const previousDelay = getChatPerformanceSettings().messageDelay;
-      setChatMessageDelay(delay);
-      return (): void => setChatMessageDelay(previousDelay);
-    },
   }),
   'chat-history-size': slider({
     category: ['Chat', 'Performance'],
@@ -173,11 +157,6 @@ export default defineModules({
     min: 50,
     max: 1_000,
     step: 25,
-    effect: (limit) => {
-      const previousLimit = getChatPerformanceSettings().historyLimit;
-      setChatHistoryLimit(limit);
-      return (): void => setChatHistoryLimit(previousLimit);
-    },
   }),
   'moderation-events': toggle({
     category: ['Chat', 'Moderation'],

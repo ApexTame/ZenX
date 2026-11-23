@@ -91,48 +91,48 @@
         display: flex;
         min-height: 13px;
         align-items: center;
-      }
 
-      .zenx-user-card-badges:empty {
-        display: none;
-      }
+        &:empty {
+          display: none;
+        }
 
-      .zenx-user-card-badges .zenx-chat-user-badge-list {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 3px;
-      }
+        .zenx-chat-user-badge-list {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 3px;
 
-      .zenx-user-card-badges .zenx-chat-user-badge-list .zenx-chat-badge,
-      .zenx-user-card-badges .zenx-chat-user-badge-list .zenx-chat-badge-image {
-        width: 13px;
-        height: 13px;
-      }
+          .zenx-chat-badge,
+          .zenx-chat-badge-image {
+            width: 13px;
+            height: 13px;
+          }
 
-      .zenx-user-card-badges .zenx-chat-user-badge-list .zenx-chat-badge {
-        display: inline-flex;
-        flex: 0 0 13px;
-        align-items: center;
-        justify-content: center;
-      }
+          .zenx-chat-badge {
+            display: inline-flex;
+            flex: 0 0 13px;
+            align-items: center;
+            justify-content: center;
+          }
 
-      .zenx-user-card-badges .zenx-chat-user-badge-list .zenx-chat-badge-image {
-        display: block;
-        object-fit: contain;
-      }
+          .zenx-chat-badge-image {
+            display: block;
+            object-fit: contain;
+          }
 
-      .zenx-user-card-badges .zenx-chat-user-badge-list .zenx-chat-badge-text {
-        display: inline-flex;
-        width: 100%;
-        height: 100%;
-        align-items: center;
-        justify-content: center;
-        border-radius: 2px;
-        background: var(--zenx-background-highlight);
-        color: var(--zenx-text-secondary);
-        font-size: 8px;
-        font-weight: 700;
+          .zenx-chat-badge-text {
+            display: inline-flex;
+            width: 100%;
+            height: 100%;
+            align-items: center;
+            justify-content: center;
+            border-radius: 2px;
+            background: var(--zenx-background-highlight);
+            color: var(--zenx-text-secondary);
+            font-size: 8px;
+            font-weight: 700;
+          }
+        }
       }
     }
   }

@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import { useModuleSetting } from '~/composables/useModuleSetting';
+import { useModuleSetting, useToggleSetting } from '~/composables/useModuleSetting';
 import {
   formatLastLive,
   SidebarLastLiveFormatSettingId,
@@ -30,7 +30,7 @@ export function LastLiveLabel({
 }
 
 export function SidebarLastLive({ channelSlug }: { channelSlug: string }): React.JSX.Element | null {
-  const enabled = useModuleSetting(SidebarLastLiveSettingId) === true;
+  const enabled = useToggleSetting(SidebarLastLiveSettingId);
   const timestamp = useLastLiveTime(enabled ? channelSlug : undefined);
   return <LastLiveLabel timestamp={timestamp} className="zenx-sidebar-last-live" />;
 }

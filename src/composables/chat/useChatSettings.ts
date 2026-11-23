@@ -1,19 +1,28 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { getKeywordRules, subscribeKeywordRules } from '~/db/chatData';
+import { normalizeZenXAccentColor } from '~/modules/appearance/zenx-accent-color/zenxAccentColor';
+import {
+  DefaultHighlightMessageSettings,
+  HighlightMessagesSettingId,
+  parseHighlightMessageSettings,
+} from '~/modules/chat/highlight-messages/highlightMessages';
 import {
   getHighlightUsersSettings,
   subscribeHighlightUsersSettings,
 } from '~/modules/chat/highlight-users/highlightUsers';
-import { getChatPerformanceSettings, subscribeChatPerformance } from '~/store/chatPerformance';
-import type { ChatPerformanceSettings } from '~/store/chatPerformance';
 import type { EmoteMap } from '~/types/emotes';
 import type { HighlightMessageSettings, HighlightUsersSettings } from '~/types/highlight';
 import type { KeywordModerationRule } from '~/types/moderation';
 import type { CurrentUser } from '~/types/user';
 import { useCurrentUser } from '~/composables/useCurrentUser';
 import { useLoadedEmotes } from '~/composables/useEmotes';
-import { useZenXAccentColor } from '~/composables/useZenXAccentColor';
-import { useHighlightMessageSettings } from '~/composables/useHighlightMessageSettings';
+import { useModuleSetting, useNumberSetting } from '~/composables/useModuleSetting';
+
+export interface ChatPerformanceSettings {
+  catchUpDuration: number;
+  messageDelay: number;
+  historyLimit: number;
+}
 
 export interface ChatSettings {
   accentColor: string;
@@ -26,17 +35,23 @@ export interface ChatSettings {
 }
 
 export function useChatSettings(): ChatSettings {
-  const performance = useSyncExternalStore(
-    subscribeChatPerformance,
-    getChatPerformanceSettings,
-    getChatPerformanceSettings,
-  );
+  const catchUpDuration = useNumberSetting('chat-catch-up', 0, 0, 1_000);
+  const messageDelay = useNumberSetting('new-message-delay', 0, 0, 1_000);
+  const historyLimit = Math.round(useNumberSetting('chat-history-size', 250, 50, 1_000));
   const [highlights, setHighlights] = useState<HighlightUsersSettings | null>(null);
   const [keywordRules, setKeywordRules] = useState<KeywordModerationRule[]>([]);
   const currentUser = useCurrentUser();
   const emotes = useLoadedEmotes();
-  const accentColor = useZenXAccentColor();
-  const messageHighlights = useHighlightMessageSettings();
+  const accentColor = normalizeZenXAccentColor(useModuleSetting('zenx-accent-color'));
+  const storedMessageHighlights = useModuleSetting(HighlightMessagesSettingId);
+  const messageHighlights = useMemo(
+    () => parseHighlightMessageSettings(storedMessageHighlights) ?? DefaultHighlightMessageSettings,
+    [storedMessageHighlights],
+  );
+  const performance = useMemo(
+    () => ({ catchUpDuration, messageDelay, historyLimit }),
+    [catchUpDuration, historyLimit, messageDelay],
+  );
 
   useEffect(() => {
     let active = true;

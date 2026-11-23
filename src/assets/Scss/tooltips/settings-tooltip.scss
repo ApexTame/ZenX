@@ -1,16 +1,14 @@
-.zenx-tooltip {
-  &.settings {
-    --zenx-tooltip-surface: var(--zenx-settings-hover);
-  }
+.zenx-tooltip.settings {
+  --zenx-tooltip-surface: var(--zenx-settings-hover);
 
-  &.settings .zenx-tooltip-content {
+  .zenx-tooltip-content {
     width: 272px;
     padding: 10px 12px;
     color: var(--zenx-text-secondary);
     background: var(--zenx-tooltip-surface);
     border: 1px solid var(--zenx-border);
     border-radius: var(--zenx-radius);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 4px 12px rgb(0 0 0 / 50%);
     font: 550 13px/1.4 var(--zenx-font-family);
     white-space: normal;
   }

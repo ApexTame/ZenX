@@ -1,13 +1,8 @@
-import { asRecord } from '~/common/objects';
+import { asRecord, readString } from '~/common/objects';
 import type { KickClipPreview, KickClipSource } from '~/types/clips';
 
 const ClipPreviewCacheLimit = 100;
 const clipPreviewCache = new Map<string, Promise<KickClipPreview>>();
-
-function getString(record: Record<string, unknown> | null, key: string): string | null {
-  const value = record?.[key];
-  return typeof value === 'string' && value.trim() ? value.trim() : null;
-}
 
 export function getKickClipId(value: string): string | null {
   try {
@@ -23,10 +18,10 @@ export function normalizeKickClipPreview(value: unknown): KickClipPreview | null
   const payload = asRecord(value);
   const clip = asRecord(payload?.clip) ?? payload;
   const creator = asRecord(clip?.creator);
-  const id = getString(clip, 'id');
-  const title = getString(clip, 'title');
-  const creatorName = getString(creator, 'username');
-  const thumbnailUrl = getString(clip, 'thumbnail_url');
+  const id = readString(clip, 'id');
+  const title = readString(clip, 'title');
+  const creatorName = readString(creator, 'username');
+  const thumbnailUrl = readString(clip, 'thumbnail_url');
 
   return id && title && creatorName && thumbnailUrl ? { id, title, creator: creatorName, thumbnailUrl } : null;
 }
@@ -51,11 +46,11 @@ async function requestKickClip(clipId: string, signal?: AbortSignal): Promise<un
 export async function getKickClipSource(clipId: string, signal?: AbortSignal): Promise<KickClipSource> {
   const payload = asRecord(await requestKickClip(clipId, signal));
   const clip = asRecord(payload?.clip) ?? payload;
-  const title = getString(clip, 'title');
-  const url = getString(clip, 'video_url') ?? getString(clip, 'clip_url');
+  const title = readString(clip, 'title');
+  const url = readString(clip, 'video_url') ?? readString(clip, 'clip_url');
   const duration = clip?.duration;
   const channel = asRecord(clip?.channel);
-  const channelName = getString(channel, 'username') ?? getString(channel, 'slug') ?? 'Kick';
+  const channelName = readString(channel, 'username') ?? readString(channel, 'slug') ?? 'Kick';
   if (!title || !url || new URL(url).protocol !== 'https:') throw new Error('Kick returned no downloadable clip.');
   if (typeof duration !== 'number' || !Number.isFinite(duration) || duration <= 0)
     throw new Error('Kick returned no valid clip duration.');

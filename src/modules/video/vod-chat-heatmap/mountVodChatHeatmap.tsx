@@ -1,23 +1,12 @@
 import { startNativeVodTimelinePreview } from '~/modules/video/vod-chat-heatmap/nativeVodTimelinePreview';
 import { getKickRoute } from '~/common/kickRoute';
 import { watchReactHost } from '~/composables/UseReactHook';
-import { getNativePlayer, getPlayerVideo, hasMethods } from '~/composables/usePlayerHost';
+import { getPlayerVideo, seekPlayerVideo } from '~/composables/usePlayerHost';
 import { log } from '~/lib/logger';
 import { mountComponent } from '~/modules/mountComponent';
 import { createVodChatHeatmapStore } from '~/modules/video/vod-chat-heatmap/vodChatHeatmapStore';
 import type { VodChatHeatmapStore } from '~/modules/video/vod-chat-heatmap/vodChatHeatmapStore';
 import { VodChatHeatmap } from '~/modules/video/vod-chat-heatmap/components/VodChatHeatmap';
-
-interface SeekPlayer {
-  getHTMLVideoElement: () => HTMLVideoElement;
-  seekTo: (seconds: number) => void;
-}
-
-const seekPlayerMethods = ['getHTMLVideoElement', 'seekTo'] as const;
-
-function isSeekPlayer(value: unknown): value is SeekPlayer {
-  return hasMethods<SeekPlayer>(value, seekPlayerMethods);
-}
 
 export function startVodChatHeatmap(pageDocument: Document = document): () => void {
   const players = new Map<HTMLVideoElement, { store: VodChatHeatmapStore; owners: number }>();
@@ -87,11 +76,9 @@ export function startVodChatHeatmap(pageDocument: Document = document): () => vo
           videoId={route.videoId}
           channelSlug={route.channelSlug}
           onSeek={(seconds) => {
-            if (!Number.isFinite(seconds) || !Number.isFinite(video.duration)) return;
             // Kick may replace its IVS player while keeping the seek track mounted.
             try {
-              const player = getNativePlayer(video, isSeekPlayer);
-              player?.seekTo(Math.max(0, Math.min(seconds, video.duration)));
+              seekPlayerVideo(video, seconds, false);
             } catch (error) {
               log.warn('Could not seek to the VOD timeline moment', error);
             }

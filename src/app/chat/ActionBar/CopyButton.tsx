@@ -31,7 +31,7 @@ export function CopyButton({ content }: CopyButtonProps): React.JSX.Element {
 
   return (
     <Tooltip content={copied ? 'Copied' : 'Copy'} variant="chat">
-      <button className="zenx-button zenx-button-copy" aria-label="Copy message" onClick={copyMessage}>
+      <button type="button" className="zenx-button" aria-label="Copy message" onClick={copyMessage}>
         {copied ? <CheckIcon /> : <CopyIcon />}
       </button>
     </Tooltip>

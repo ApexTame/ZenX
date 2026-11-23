@@ -50,7 +50,7 @@ export function UserCardHistory(): React.JSX.Element {
         {loading && !messages.length && <span className="zenx-user-card-empty">Loading message history…</span>}
         {!loading && !messages.length && <span className="zenx-user-card-empty">No messages found.</span>}
         {groups.map((group) => (
-          <div key={group.key} className="zenx-user-card-message-group">
+          <div key={group.key}>
             <div className={group.live ? 'zenx-user-card-date-boundary live' : 'zenx-user-card-date-boundary'}>
               <span>{group.label}</span>
             </div>

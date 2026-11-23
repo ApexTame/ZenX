@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 import {
   dragToModerateMaximum,
@@ -7,6 +7,7 @@ import {
   getTrackpadDragDelta,
   type DragToModerateAction,
 } from '~/modules/chat/drag-to-moderate/dragModeration';
+
 interface DragModerationOptions {
   busy: boolean;
   banned: boolean;
@@ -14,14 +15,6 @@ interface DragModerationOptions {
   onDelete?: () => void;
   onTimeout: (minutes: number) => void;
   onUnban: () => void;
-}
-
-interface TrackpadWheelEvent {
-  deltaX: number;
-  deltaY: number;
-  shiftKey: boolean;
-  preventDefault: () => void;
-  stopPropagation: () => void;
 }
 
 export function useDragToModerate({ busy, banned, onBan, onDelete, onTimeout, onUnban }: DragModerationOptions) {
@@ -36,7 +29,6 @@ export function useDragToModerate({ busy, banned, onBan, onDelete, onTimeout, on
   const startX = useRef(0);
   const dragging = useRef(false);
   const trackpadTimeout = useRef<number | null>(null);
-  const trackpadHandler = useRef<(event: TrackpadWheelEvent) => void>(() => undefined);
   const currentAction = useRef<DragToModerateAction>(getDragToModerateAction(0, options));
 
   const updatePosition = useCallback(
@@ -66,9 +58,29 @@ export function useDragToModerate({ busy, banned, onBan, onDelete, onTimeout, on
 
   useEffect(() => clearTrackpadTimeout, [clearTrackpadTimeout]);
 
+  const handleWheel = useEffectEvent((event: WheelEvent): void => {
+    if (busy || !event.shiftKey || dragging.current) return;
+    const delta = getTrackpadDragDelta(event.deltaX, event.deltaY);
+    if (delta === 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    updatePosition(positionRef.current + delta);
+    clearTrackpadTimeout();
+    trackpadTimeout.current = window.setTimeout(() => {
+      trackpadTimeout.current = null;
+      executeAction();
+    }, 220);
+  });
+
+  useEffect(() => {
+    const element = containerRef.current;
+    if (!element) return;
+    element.addEventListener('wheel', handleWheel, { passive: false });
+    return (): void => element.removeEventListener('wheel', handleWheel);
+  }, []);
+
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>): void => {
-    const mouseGesture = event.button === 1;
-    if (busy || !mouseGesture) return;
+    if (busy || event.button !== 1) return;
     clearTrackpadTimeout();
     event.preventDefault();
     event.stopPropagation();
@@ -76,35 +88,6 @@ export function useDragToModerate({ busy, banned, onBan, onDelete, onTimeout, on
     dragging.current = true;
     event.currentTarget.setPointerCapture(event.pointerId);
   };
-
-  const handleTrackpadWheel = useCallback(
-    (event: TrackpadWheelEvent): void => {
-      if (busy || !event.shiftKey || dragging.current) return;
-      const delta = getTrackpadDragDelta(event.deltaX, event.deltaY);
-      if (delta === 0) return;
-      event.preventDefault();
-      event.stopPropagation();
-      updatePosition(positionRef.current + delta);
-      clearTrackpadTimeout();
-      trackpadTimeout.current = window.setTimeout(() => {
-        trackpadTimeout.current = null;
-        executeAction();
-      }, 220);
-    },
-    [busy, clearTrackpadTimeout, executeAction, updatePosition],
-  );
-
-  useEffect(() => {
-    trackpadHandler.current = handleTrackpadWheel;
-  }, [handleTrackpadWheel]);
-
-  useEffect(() => {
-    const element = containerRef.current;
-    if (!element) return;
-    const handleWheel = (event: globalThis.WheelEvent): void => trackpadHandler.current(event);
-    element.addEventListener('wheel', handleWheel, { passive: false });
-    return (): void => element.removeEventListener('wheel', handleWheel);
-  }, []);
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>): void => {
     if (!dragging.current) return;
@@ -115,8 +98,9 @@ export function useDragToModerate({ busy, banned, onBan, onDelete, onTimeout, on
   const handlePointerEnd = (event: PointerEvent<HTMLDivElement>, execute: boolean): void => {
     if (!dragging.current) return;
     dragging.current = false;
-    if (event.currentTarget.hasPointerCapture(event.pointerId))
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
+    }
     if (execute) executeAction();
     else updatePosition(0);
   };

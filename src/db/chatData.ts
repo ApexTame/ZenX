@@ -1,6 +1,6 @@
 import { database } from '~/db/idb';
 import { FavoriteEmotesSettingId, parseFavoriteEmotes } from '~/common/settings';
-import { getModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
+import { getModuleSetting, setModuleSetting } from '~/db/moduleSettings';
 import type { KeywordModerationRule } from '~/types/moderation';
 
 const keywordRuleListeners = new Set<() => void>();
@@ -10,7 +10,7 @@ function notifyKeywordRules(): void {
   keywordRuleListeners.forEach((listener) => listener());
 }
 
-export async function getFavoriteEmotes(): Promise<Set<string>> {
+async function getFavoriteEmotes(): Promise<Set<string>> {
   return new Set(parseFavoriteEmotes(await getModuleSetting(FavoriteEmotesSettingId)));
 }
 
@@ -24,10 +24,6 @@ export function setFavoriteEmote(key: string, favorite: boolean): Promise<void> 
   });
   favoriteUpdates = update.catch(() => undefined);
   return update;
-}
-
-export function subscribeFavoriteEmotes(listener: () => void): () => void {
-  return subscribeModuleSetting(FavoriteEmotesSettingId, listener);
 }
 
 export function subscribeKeywordRules(listener: () => void): () => void {

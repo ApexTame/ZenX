@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { log } from '~/lib/logger';
 
 interface AutosaveEditorOptions<Value> {
@@ -26,11 +26,7 @@ export function useAutosaveEditor<Value>({
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const actions = useRef<Pick<AutosaveEditorState<Value>, 'updateValue' | 'finishEditing'> | null>(null);
-  const close = useRef(onClose);
-
-  useEffect(() => {
-    close.current = onClose;
-  }, [onClose]);
+  const closeEditor = useEffectEvent(onClose);
 
   useEffect(() => {
     let active = true;
@@ -101,7 +97,7 @@ export function useAutosaveEditor<Value>({
         finishing = true;
         void (async (): Promise<void> => {
           if (!loaded && !(await loading)) loading = hydrate();
-          if ((await flush()) && active) close.current();
+          if ((await flush()) && active) closeEditor();
           finishing = false;
         })();
       },

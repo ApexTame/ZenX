@@ -63,7 +63,7 @@ export function NativeSidebarFavorites({ heading, templates, view }: NativeSideb
             aria-expanded={!group.collapsed}
             onClick={() => toggleGroupCollapsed(group.id)}
           >
-            <FolderIcon className="zenx-sidebar-favorite-folder" aria-hidden="true" />
+            <FolderIcon aria-hidden="true" />
             <span>{group.name}</span>
             <ChevronDownIcon className="zenx-sidebar-favorite-chevron" aria-hidden="true" />
           </button>,

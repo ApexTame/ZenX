@@ -1,23 +1,8 @@
-import { asRecord } from '~/common/objects';
+import { asRecord, readHttpsUrl, readString } from '~/common/objects';
 import type { YouTubePreview, YouTubePreviewTarget } from '~/types/youtube';
 
 const PreviewCacheLimit = 100;
 const previewCache = new Map<string, Promise<YouTubePreview | null>>();
-
-function getString(record: Record<string, unknown> | null, key: string): string | null {
-  const value = record?.[key];
-  return typeof value === 'string' && value.trim() ? value.trim() : null;
-}
-
-function getHttpsUrl(value: string | null): string | null {
-  if (!value) return null;
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === 'https:' ? parsed.toString() : null;
-  } catch {
-    return null;
-  }
-}
 
 function isYouTubeHost(hostname: string): boolean {
   return (
@@ -82,9 +67,9 @@ export function getYouTubePreviewTarget(value: string): YouTubePreviewTarget | n
 
 export function normalizeYouTubePreview(value: unknown, target: YouTubePreviewTarget): YouTubePreview | null {
   const payload = asRecord(value);
-  const title = getString(payload, 'title');
-  const author = getString(payload, 'author_name');
-  const thumbnailUrl = getHttpsUrl(getString(payload, 'thumbnail_url'));
+  const title = readString(payload, 'title');
+  const author = readString(payload, 'author_name');
+  const thumbnailUrl = readHttpsUrl(payload, 'thumbnail_url');
 
   return title && author && thumbnailUrl ? { id: target.id, kind: target.kind, title, author, thumbnailUrl } : null;
 }

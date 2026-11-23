@@ -51,7 +51,7 @@ export function FavoriteChannelInput(): React.JSX.Element {
   };
 
   return (
-    <div className="zenx-favorite-editor-input">
+    <div>
       <div className="zenx-favorite-editor-add">
         <input
           aria-label="Add a favorite channel"

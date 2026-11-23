@@ -11,10 +11,6 @@ const maximumFeedItems = 1_000;
 
 const moderationEventKinds = new Set(['ban', 'timeout', 'unban', 'untimeout']);
 
-export function createChatFeed(messages: ChatMessage[]): ChatFeedItem[] {
-  return messages.map((message) => ({ kind: 'message', id: message.id, message }));
-}
-
 export function mergeChatHistory(messages: ChatMessage[], liveItems: ChatFeedItem[]): ChatFeedItem[] {
   const deletions = new Map(
     messages.filter((message) => message.moderationState === 'deleted').map((message) => [message.id, message]),

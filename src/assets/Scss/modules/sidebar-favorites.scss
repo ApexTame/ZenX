@@ -1,9 +1,18 @@
 #sidebar-wrapper {
-  span {
-    &:has(> .zenx-sidebar-pin) {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
+  span:has(> .zenx-sidebar-pin) {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  a:has(.zenx-sidebar-favorite.offline) {
+    > div {
+      opacity: 0.55;
+    }
+
+    &:hover > div,
+    &:focus-within > div {
+      opacity: 1;
     }
   }
 }
@@ -21,7 +30,7 @@
   &:hover,
   &:focus-visible {
     color: #fff;
-    background: var(--edge-color-state-hovered, rgba(255, 255, 255, 0.05));
+    background: var(--edge-color-state-hovered, rgb(255 255 255 / 5%));
   }
 
   svg {
@@ -32,6 +41,10 @@
 
 .zenx-sidebar-favorite-group {
   container-type: inline-size;
+
+  &.collapsed .zenx-sidebar-favorite-chevron {
+    transform: rotate(-90deg);
+  }
 }
 
 .zenx-sidebar-favorite-group-channels {
@@ -64,36 +77,15 @@
   }
 }
 
-.zenx-sidebar-favorite-group {
-  &.collapsed .zenx-sidebar-favorite-chevron {
-    transform: rotate(-90deg);
-  }
-}
-
 @container (min-width: 100px) {
   .zenx-sidebar-favorite-group-channels {
     margin-left: 12px;
     padding-left: 6px;
-    border-left: 1px solid rgba(255, 255, 255, 0.1);
+    border-left: 1px solid rgb(255 255 255 / 10%);
   }
 
-  .zenx-sidebar-favorite-group {
-    &.collapsed .zenx-sidebar-favorite-group-channels {
-      display: none;
-    }
-  }
-}
-
-#sidebar-wrapper {
-  a {
-    &:has(.zenx-sidebar-favorite.offline) > div {
-      opacity: 0.55;
-    }
-
-    &:has(.zenx-sidebar-favorite.offline):hover > div,
-    &:has(.zenx-sidebar-favorite.offline):focus-within > div {
-      opacity: 1;
-    }
+  .zenx-sidebar-favorite-group.collapsed .zenx-sidebar-favorite-group-channels {
+    display: none;
   }
 }
 
@@ -145,6 +137,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  font-weight: 700;
 
   > input,
   > span {
@@ -178,10 +171,6 @@
     color: var(--zenx-text-muted);
     font-size: smaller;
   }
-}
-
-.zenx-favorite-editor-group-heading {
-  font-weight: 700;
 }
 
 .zenx-favorite-editor-channel {

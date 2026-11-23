@@ -1,14 +1,17 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { createEmoteSets } from '~/common/chat/emoteMenuModel';
 import { getEmoteKey } from '~/common/emotes';
-import { getFavoriteEmotes, setFavoriteEmote } from '~/db/chatData';
+import { FavoriteEmotesSettingId, parseFavoriteEmotes } from '~/common/settings';
+import { useModuleSetting } from '~/composables/useModuleSetting';
+import { setFavoriteEmote } from '~/db/chatData';
 import type { ChatEmote, EmoteFilter } from '~/types/emotes';
 
 export function useEmoteMenu(emotes: ChatEmote[]) {
   const [filter, setFilter] = useState<EmoteFilter>('all');
   const [query, setQuery] = useState('');
   const [collapsedSets, setCollapsedSets] = useState<Set<string>>(() => new Set());
-  const [favorites, setFavorites] = useState<Set<string>>(() => new Set());
+  const storedFavorites = useModuleSetting(FavoriteEmotesSettingId);
+  const favorites = useMemo(() => new Set(parseFavoriteEmotes(storedFavorites)), [storedFavorites]);
   const searchInput = useRef<HTMLInputElement>(null);
   const deferredQuery = useDeferredValue(query);
   const sets = useMemo(() => {
@@ -30,16 +33,6 @@ export function useEmoteMenu(emotes: ChatEmote[]) {
 
   useEffect(() => searchInput.current?.focus(), []);
 
-  useEffect(() => {
-    let active = true;
-    void getFavoriteEmotes().then((storedFavorites) => {
-      if (active) setFavorites(storedFavorites);
-    });
-    return (): void => {
-      active = false;
-    };
-  }, []);
-
   const toggleSet = useCallback((key: string): void => {
     setCollapsedSets((current) => {
       const next = new Set(current);
@@ -49,17 +42,13 @@ export function useEmoteMenu(emotes: ChatEmote[]) {
     });
   }, []);
 
-  const toggleFavorite = useCallback((emote: ChatEmote): void => {
-    const key = getEmoteKey(emote);
-    setFavorites((current) => {
-      const next = new Set(current);
-      const favorite = !next.has(key);
-      if (favorite) next.add(key);
-      else next.delete(key);
-      void setFavoriteEmote(key, favorite);
-      return next;
-    });
-  }, []);
+  const toggleFavorite = useCallback(
+    (emote: ChatEmote): void => {
+      const key = getEmoteKey(emote);
+      void setFavoriteEmote(key, !favorites.has(key));
+    },
+    [favorites],
+  );
 
   return { filter, query, collapsedSets, favorites, searchInput, sets, setFilter, setQuery, toggleSet, toggleFavorite };
 }
