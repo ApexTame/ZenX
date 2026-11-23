@@ -1,18 +1,18 @@
-import { ClipPreview } from '~/app/chat/Chat/tokens/ClipPreview';
+import { UrlPreview } from '~/modules/chat/clip-previews/components/UrlPreview';
 
 interface LinkTokenProps {
   url: string;
   content: string;
-  showClipPreview?: boolean;
+  showUrlPreview?: boolean;
 }
 
-export function LinkToken({ url, content, showClipPreview = false }: LinkTokenProps): React.JSX.Element {
+export function LinkToken({ url, content, showUrlPreview = false }: LinkTokenProps): React.JSX.Element {
   return (
     <>
       <a className="zenx-chat-message-link" href={url} target="_blank" rel="noopener noreferrer">
         {content}
       </a>
-      {showClipPreview && <ClipPreview url={url} />}
+      {showUrlPreview && <UrlPreview url={url} />}
     </>
   );
 }

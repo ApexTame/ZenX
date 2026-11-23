@@ -101,7 +101,7 @@ function InlineKicksEvent({
       {event.message && (
         <>
           {' — '}
-          <MessageTokens interactiveMentions showClipPreviews content={event.message} emotes={settings.emotes} />
+          <MessageTokens interactiveMentions showUrlPreviews content={event.message} emotes={settings.emotes} />
         </>
       )}
     </ChatMessage>

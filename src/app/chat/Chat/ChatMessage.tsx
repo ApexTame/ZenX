@@ -90,7 +90,7 @@ export const ChatMessage = memo(function ChatMessage({
         <ChatUser sender={message.sender} />
         <span className="zenx-chat-message-body">
           {children ?? (
-            <MessageTokens interactiveMentions showClipPreviews content={message.content} emotes={settings.emotes} />
+            <MessageTokens interactiveMentions showUrlPreviews content={message.content} emotes={settings.emotes} />
           )}
         </span>
         {moderationLabel && (

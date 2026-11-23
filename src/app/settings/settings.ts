@@ -76,7 +76,7 @@ export const Categories = {
 
 const SubcategoryOrder: Partial<Record<number, string[]>> = {
   [Categories.Appearance]: ['Colors', 'Chat Style', 'Cosmetics'],
-  [Categories.Chat]: ['General', 'Input', 'Emotes', 'Highlights', 'Moderation', 'Performance'],
+  [Categories.Chat]: ['General', 'URL Previews', 'Input', 'Emotes', 'Highlights', 'Moderation', 'Performance'],
   [Categories.Video]: ['Player', 'Controls', 'Stream Quality', 'Audio', 'AdBlocker', 'VODs & Clips'],
   [Categories.Layout]: ['Sidebar', 'Browse', 'Channel', 'Chat', 'Navigation', 'Custom', 'Autoclaim'],
 };
@@ -112,9 +112,12 @@ const ModuleOrder = new Map<string, number>(
     'vod-chat-resize',
     'fullscreen-chat',
     'chat-search',
-    'clip-previews',
     'auto-messages',
     'blocked-content',
+    // Chat > URL Previews
+    'clip-previews',
+    'twitch-clip-previews',
+    'youtube-url-previews',
     // Chat > Input
     'allow-duplicate-messages',
     'quick-send-message',

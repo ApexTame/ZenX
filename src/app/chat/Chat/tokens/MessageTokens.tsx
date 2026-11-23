@@ -8,14 +8,14 @@ import { LinkToken } from '~/app/chat/Chat/tokens/LinkToken';
 interface MessageTokensProps {
   content: string;
   emotes: EmoteMap;
-  showClipPreviews?: boolean;
+  showUrlPreviews?: boolean;
   interactiveMentions?: boolean;
 }
 
 export const MessageTokens = memo(function MessageTokens({
   content,
   emotes,
-  showClipPreviews = false,
+  showUrlPreviews = false,
   interactiveMentions = false,
 }: MessageTokensProps): React.JSX.Element {
   const tokens = useMemo(() => tokenizeChatMessage(content, emotes), [content, emotes]);
@@ -39,12 +39,7 @@ export const MessageTokens = memo(function MessageTokens({
 
         if (token.kind === 'link') {
           return (
-            <LinkToken
-              key={`link-${index}`}
-              url={token.url}
-              content={token.content}
-              showClipPreview={showClipPreviews}
-            />
+            <LinkToken key={`link-${index}`} url={token.url} content={token.content} showUrlPreview={showUrlPreviews} />
           );
         }
 

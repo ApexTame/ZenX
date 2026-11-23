@@ -135,11 +135,6 @@ export default defineModules({
     description: 'Shows emote images and details in tooltips.',
     defaultValue: true,
   }),
-  'clip-previews': toggle({
-    category: ['Chat', 'General'],
-    label: 'Clip Previews',
-    description: 'Shows a thumbnail and details under Kick clip links.',
-  }),
   'chat-catch-up': slider({
     category: ['Chat', 'Performance'],
     label: 'Smooth Chat Catch-up',
