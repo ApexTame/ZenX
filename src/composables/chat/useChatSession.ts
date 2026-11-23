@@ -37,7 +37,16 @@ export function useChatSession(route: KickRoute) {
   const moderation = useModeration(channelSlug, channel?.chatroom.id ?? null, channel?.user_id ?? null, markModerated);
   const prepareMessage = useChatKeywordModeration(channelSlug, settings.keywordRules, moderation);
   const handleMessage = useEffectEvent(prepareMessage);
-  const handleReplayMessages = useCallback(
+  const handleReplayAppend = useCallback(
+    (messages: ChatMessage[], limit: number): void => {
+      timeline.appendMessages(messages, limit);
+      setStatus((current) =>
+        current.loading || current.error ? { ...current, loading: false, error: null } : current,
+      );
+    },
+    [timeline],
+  );
+  const handleReplayReplace = useCallback(
     (messages: ChatMessage[]): void => {
       timeline.replaceMessages(messages);
       setStatus((current) =>
@@ -46,14 +55,24 @@ export function useChatSession(route: KickRoute) {
     },
     [timeline],
   );
+  const handleReplayLoading = useCallback((loading: boolean): void => {
+    setStatus((current) =>
+      current.loading === loading && (loading ? current.error === null : true)
+        ? current
+        : { ...current, loading, ...(loading ? { error: null } : {}) },
+    );
+  }, []);
   const handleReplayError = useCallback((error: string): void => {
     setStatus((current) => ({ ...current, loading: false, error }));
   }, []);
   const replay = useReplayChat({
+    enabled: sessionRoute.kind === 'vod' || sessionRoute.kind === 'clip',
     source: loaded?.replaySource ?? null,
     channelId: channel?.chatroom.channel_id ?? null,
     historyLimit: settings.performance.historyLimit,
-    onMessages: handleReplayMessages,
+    onAppend: handleReplayAppend,
+    onReplace: handleReplayReplace,
+    onLoadingChange: handleReplayLoading,
     onError: handleReplayError,
   });
   useEffect(() => {

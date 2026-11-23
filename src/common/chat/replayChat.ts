@@ -1,289 +1,429 @@
-import { getReplayChatHistory } from '~/lib/Kick/getChat';
+import { getReplayChatHistory, getReplayRetryDelayMs, isRetryableReplayError } from '~/lib/Kick/getChat';
+import { createReplayBuffer, parseReplayTime, upperBoundDisplayAt } from '~/common/chat/replayTimeline';
+import type { ReplaySegment } from '~/common/chat/replayTimeline';
 import type { ChatMessage } from '~/types/chat';
 import type { ReplaySource } from '~/types/playback';
 
-const historyWindowMs = 180_000;
-const minimumHistoryMessages = 40;
-
-interface ReplayWindow {
-  start: number;
-  end: number;
-  messages: ChatMessage[];
-  cursor: string | null;
-}
-
-interface ReplayRequest {
-  target: number;
-  controller: AbortController;
-}
-
-interface ReplayOptions {
+interface ReplayChatOptions {
   source: ReplaySource;
   channelId: number;
   historyLimit: number;
-  onMessages: (messages: ChatMessage[]) => void;
+  onAppend: (messages: ChatMessage[], limit: number) => void;
+  onReplace: (messages: ChatMessage[]) => void;
+  onLoadingChange: (loading: boolean) => void;
   onError: (message: string) => void;
 }
 
-function messageTime(message: ChatMessage): number {
-  return Date.parse(message.createdAt);
+interface PublishedWindow {
+  start: number;
+  end: number;
+  count: number;
+  firstId: string | null;
+  lastId: string | null;
 }
 
-function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
-  const messages = new Map(current.map((message) => [message.id, message]));
-  for (const message of incoming) {
-    if (!messages.has(message.id)) messages.set(message.id, message);
-  }
-  return [...messages.values()].sort(
-    (first, second) => messageTime(first) - messageTime(second) || first.id.localeCompare(second.id),
-  );
+type TimerKey = 'scrub' | 'loading' | 'retry';
+
+function toCursorUs(ms: number): string {
+  return String(BigInt(Math.max(0, Math.floor(ms))) * 1_000n);
 }
 
-/** Owns the replay timeline. Requests build a window before changing the visible feed. */
-export class ReplayChat {
-  private windows: ReplayWindow[] = [];
-  private current: ReplayWindow | null = null;
-  private request: ReplayRequest | null = null;
-  private playhead = 0;
-  private visible: ChatMessage[] | null = null;
-  private limit: number;
-  private retryAfter = 0;
-  private disposed = false;
-  private options: ReplayOptions;
+function nextCursor(raw: string | null, current: bigint): string | null {
+  if (!raw || !/^\d+$/u.test(raw)) return null;
+  // Kick excludes the exact cursor microsecond; +1 keeps boundary ties without repeating pages.
+  const next = BigInt(raw) + 1n;
+  return next < current ? String(next) : null;
+}
 
-  constructor(options: ReplayOptions) {
-    this.options = options;
-    this.limit = options.historyLimit;
+function pageOldestMs(messages: readonly ChatMessage[], cursorUs: string | null): number | null {
+  // Prefer Kick's exact microsecond cursor because message.createdAt is truncated to whole seconds.
+  if (cursorUs && /^\d+$/u.test(cursorUs)) return Number(BigInt(cursorUs) / 1_000n);
+  let oldest: number | null = null;
+  for (const message of messages) {
+    const time = parseReplayTime(message.createdAt);
+    if (oldest === null || time < oldest) oldest = time;
   }
+  return oldest;
+}
 
-  update(seconds: number, seeking = false): void {
-    if (this.disposed || !Number.isFinite(seconds)) return;
-    this.playhead = this.options.source.startedAt + Math.max(0, seconds + this.options.source.offsetSeconds) * 1_000;
-    if (seeking) {
-      this.limit = this.options.historyLimit;
-      this.retryAfter = 0;
-      // Repeated arrow presses share nearby work instead of cancelling every response.
-      if (this.request && Math.abs(this.request.target - this.playhead) > historyWindowMs) this.cancelRequest();
+function clampLimit(limit: number): number {
+  return Math.max(1, Math.min(1_000, Math.floor(limit)));
+}
+
+/** Coordinates VOD and clip chat replay with merged interval caching, sub-second pacing, and O(k) appends. */
+export function createReplayChat(options: ReplayChatOptions) {
+  const vodStart = options.source.startedAt;
+  const buffer = createReplayBuffer(vodStart);
+  const timers: Partial<Record<TimerKey, ReturnType<typeof setTimeout>>> = {};
+  const playback = {
+    playhead: vodStart + Math.max(0, options.source.offsetSeconds) * 1_000,
+    rate: 1,
+    vodEnd: options.source.durationSeconds
+      ? vodStart + (options.source.offsetSeconds + options.source.durationSeconds) * 1_000
+      : null,
+  };
+  const limits = { base: clampLimit(options.historyLimit), active: clampLimit(options.historyLimit) };
+  const retry = { attempts: 0, after: 0 };
+
+  let segment: ReplaySegment | null = null;
+  let request: { kind: 'seek' | 'prefetch' | 'previous'; target: number; controller: AbortController } | null = null;
+  let published: PublishedWindow | null = null;
+  let rateEstimate = 2;
+  let loading = true;
+  let disposed = false;
+
+  const clearTimer = (key?: TimerKey): void => {
+    const keys: TimerKey[] = key ? [key] : ['scrub', 'loading', 'retry'];
+    for (const name of keys) {
+      if (!timers[name]) continue;
+      clearTimeout(timers[name]);
+      delete timers[name];
     }
-    const cached = this.windows.find((window) => window.start <= this.playhead && window.end >= this.playhead);
-    if (cached) this.current = cached;
-    this.publish();
-    this.synchronize();
-  }
+  };
 
-  async loadPrevious(): Promise<void> {
-    const current = this.current;
+  const setLoading = (next: boolean): void => {
+    if (loading === next) return;
+    loading = next;
+    options.onLoadingChange(next);
+  };
+
+  const cancelRequest = (): void => {
+    request?.controller.abort();
+    request = null;
+  };
+
+  const updateMeta = (seconds: number, rate: number, durationSeconds?: number): void => {
+    playback.playhead = vodStart + Math.max(0, seconds + options.source.offsetSeconds) * 1_000;
+    if (Number.isFinite(rate) && rate > 0) playback.rate = rate;
     if (
-      this.disposed ||
-      this.request ||
-      !current ||
-      this.limit >= 1_000 ||
-      current.start <= this.options.source.startedAt ||
-      !this.coversPlayhead(current)
-    )
-      return;
-    const controller = new AbortController();
-    const request: ReplayRequest = { target: this.playhead, controller };
-    this.request = request;
-    this.limit = Math.min(1_000, this.limit + 150);
-    try {
-      let window = current;
-      for (let pageIndex = 0; pageIndex < 3; pageIndex += 1) {
-        const page = await getReplayChatHistory(
-          this.options.channelId,
-          window.cursor ? null : new Date(window.start).toISOString(),
-          window.cursor,
-          controller.signal,
-        );
-        controller.signal.throwIfAborted();
-        const messages = mergeMessages(window.messages, page.messages)
-          .filter((message) => messageTime(message) >= this.options.source.startedAt)
-          .slice(-(this.limit + 100));
-        const exhausted =
-          !page.cursor ||
-          page.cursor === window.cursor ||
-          page.messages.some((message) => messageTime(message) <= this.options.source.startedAt);
-        window = {
-          ...window,
-          messages,
-          start: exhausted ? this.options.source.startedAt : messages[0] ? messageTime(messages[0]) : window.start,
-          cursor: exhausted ? null : page.cursor,
-        };
-        if (exhausted) break;
-      }
-      window = this.remember(window, current);
-      this.current = window;
-      this.publish();
-    } catch (error) {
-      this.reportError(error, controller.signal);
-    } finally {
-      if (this.request === request) {
-        this.request = null;
-        this.synchronize();
-      }
+      playback.vodEnd === null &&
+      durationSeconds !== undefined &&
+      Number.isFinite(durationSeconds) &&
+      durationSeconds > 0
+    ) {
+      playback.vodEnd = vodStart + (options.source.offsetSeconds + durationSeconds) * 1_000;
     }
-  }
+  };
 
-  dispose(): void {
-    this.disposed = true;
-    this.cancelRequest();
-    this.windows = [];
-    this.current = null;
-    this.visible = null;
-  }
+  const currentSegment = (): ReplaySegment | null =>
+    segment && segment.start <= playback.playhead && playback.playhead <= segment.end
+      ? segment
+      : buffer.findCovering(playback.playhead);
 
-  private cancelRequest(): void {
-    this.request?.controller.abort();
-    this.request = null;
-  }
+  const publish = (target: ReplaySegment, forceReplace: boolean): void => {
+    const entries = target.entries;
+    const end = upperBoundDisplayAt(entries, playback.playhead);
+    const start = Math.max(0, end - limits.active);
+    const count = end - start;
+    const firstId = count > 0 ? entries[start]!.message.id : null;
+    const lastId = count > 0 ? entries[end - 1]!.message.id : null;
 
-  private coversPlayhead(window: ReplayWindow): boolean {
-    return window.start <= this.playhead && window.end >= this.playhead;
-  }
+    if (published && published.count === count && published.firstId === firstId && published.lastId === lastId) return;
 
-  private hasHistory(window: ReplayWindow, count = minimumHistoryMessages): boolean {
-    if (window.start <= Math.max(this.options.source.startedAt, this.playhead - historyWindowMs)) return true;
-    return (
-      window.messages.filter((message) => messageTime(message) <= this.playhead).length >= Math.min(count, this.limit)
-    );
-  }
+    const canAppend =
+      !forceReplace &&
+      published !== null &&
+      published.count > 0 &&
+      end > published.end &&
+      start >= published.start &&
+      entries[published.end - 1]?.message.id === published.lastId &&
+      (start > published.start || entries[published.start]?.message.id === published.firstId);
 
-  private publish(): void {
-    const window = this.current;
-    if (
-      !window ||
-      this.playhead < window.start ||
-      this.playhead > window.end + historyWindowMs ||
-      !this.hasHistory(window)
-    )
-      return;
-    const messages = window.messages.filter((message) => messageTime(message) <= this.playhead).slice(-this.limit);
-    if (
-      this.visible &&
-      messages.length === this.visible.length &&
-      messages.every((message, index) => message.id === this.visible?.[index].id)
-    )
-      return;
-    this.visible = messages;
-    this.options.onMessages(messages);
-  }
+    const prevEnd = published?.end ?? 0;
+    published = { start, end, count, firstId, lastId };
 
-  private synchronize(): void {
-    if (this.disposed || this.request || Date.now() < this.retryAfter) return;
-    const current = this.current;
-    const historyReady = current && this.hasHistory(current, this.limit);
-    const covered = current && this.coversPlayhead(current) && historyReady;
-    if (covered && current.end - this.playhead >= 6_000) return;
-    const target = this.playhead + (covered ? 15_000 : 0);
-    const adjacent = current && historyReady && target >= current.start && target <= current.end + historyWindowMs;
-    const base = adjacent ? current : null;
-    const controller = new AbortController();
-    const request: ReplayRequest = { target, controller };
-    this.request = request;
-    void this.loadWindow(target, base, controller.signal)
-      .catch((error: unknown) => this.reportError(error, controller.signal))
-      .finally(() => {
-        if (this.request !== request) return;
-        this.request = null;
-        this.synchronize();
-      });
-  }
-
-  private async loadWindow(target: number, base: ReplayWindow | null, signal: AbortSignal): Promise<void> {
-    const start = base?.end ?? Math.max(this.options.source.startedAt, target - historyWindowMs);
-    let messages: ChatMessage[] = [];
-    let cursor: string | null = null;
-    let presented = false;
-    const cursors = new Set<string>();
-    // Cursor pages run backwards. Nothing from another destination enters this window.
-    for (let pageIndex = 0; pageIndex < 50; pageIndex += 1) {
-      const page = await getReplayChatHistory(
-        this.options.channelId,
-        cursor ? null : new Date(target).toISOString(),
-        cursor,
-        signal,
+    if (canAppend) {
+      options.onAppend(
+        entries.slice(prevEnd, end).map((entry) => entry.message),
+        limits.active,
       );
-      signal.throwIfAborted();
-      messages = mergeMessages(messages, page.messages);
-      cursor = page.cursor;
-      const past = messages.filter((message) => messageTime(message) <= target);
-      const oldest = past[0] ? messageTime(past[0]) : target;
-      const enoughHistory = base !== null || past.length >= Math.min(minimumHistoryMessages, this.limit);
-      const covered =
-        (past.length > 0 && (oldest <= this.options.source.startedAt || (oldest <= start && enoughHistory))) || !cursor;
-      const complete = covered || (!base && past.length >= this.limit) || cursors.has(cursor ?? '');
-      let window = this.createWindow(target, start, messages, cursor, base, covered);
-      // Fill the viewport once; further history is prepended above it without changing its rows.
-      if (complete || (!base && !presented && past.length >= minimumHistoryMessages)) {
-        window = this.remember(window, base);
-        if (Math.abs(target - this.playhead) <= historyWindowMs) {
-          this.current = window;
-          this.publish();
-        }
-        presented = true;
-      }
-      if (complete) return;
-      if (cursor) cursors.add(cursor);
+      return;
     }
-    throw new Error('Could not finish loading this replay window. Seek again to retry.');
-  }
 
-  private createWindow(
-    target: number,
+    options.onReplace(entries.slice(start, end).map((entry) => entry.message));
+  };
+
+  const handleError = (error: unknown, signal: AbortSignal): void => {
+    if (signal.aborted || disposed) return;
+    const delay = getReplayRetryDelayMs(error, retry.attempts);
+    retry.attempts += 1;
+    retry.after = Date.now() + delay;
+
+    if (isRetryableReplayError(error) && retry.attempts <= 3) {
+      clearTimer('retry');
+      timers.retry = setTimeout(() => {
+        delete timers.retry;
+        if (!disposed) sync(false);
+      }, delay);
+      return;
+    }
+
+    clearTimer('loading');
+    setLoading(false);
+    options.onError(error instanceof Error ? error.message : 'Could not synchronize replay chat.');
+  };
+
+  const commitWindow = (
     start: number,
-    incoming: ChatMessage[],
+    end: number,
+    messages: ChatMessage[],
     cursor: string | null,
-    base: ReplayWindow | null,
-    complete: boolean,
-  ): ReplayWindow {
-    const messages = mergeMessages(base?.messages ?? [], incoming).filter(
-      (message) => messageTime(message) >= (base?.start ?? this.options.source.startedAt),
+    exhausted: boolean,
+    forceReplace: boolean,
+    updateRate: boolean,
+  ): void => {
+    const merged = buffer.merge(
+      { start, end, messages, nextCursor: exhausted ? null : cursor, exhausted },
+      playback.playhead,
     );
-    const visibleEnd = Math.min(target, this.playhead);
-    const past = messages.filter((message) => messageTime(message) <= visibleEnd);
-    // Quiet chats need the last available messages, even beyond the usual three-minute window.
-    const oldestHistory = past.at(-Math.min(minimumHistoryMessages, this.limit)) ?? past[0];
-    const historyStart =
-      base?.start ??
-      (cursor ? Math.min(start, oldestHistory ? messageTime(oldestHistory) : start) : this.options.source.startedAt);
-    const history = past.filter((message) => messageTime(message) >= historyStart);
-    const retained = history.slice(-this.limit);
-    const truncated = retained.length < past.length;
-    return {
-      start: (history.length > this.limit || !complete) && retained[0] ? messageTime(retained[0]) : historyStart,
-      end: target,
-      messages: [...retained, ...messages.filter((message) => messageTime(message) > visibleEnd)],
-      cursor: truncated ? null : base ? base.cursor : cursor,
-    };
-  }
-
-  private remember(window: ReplayWindow, base: ReplayWindow | null): ReplayWindow {
-    const current = this.current;
-    const overlaps = current && current.start <= window.end && window.start <= current.end;
-    if (overlaps) {
-      // A slower history response must not discard messages already loaded ahead of it.
-      const messages = mergeMessages(current.messages, window.messages);
-      const past = messages.filter((message) => messageTime(message) <= this.playhead);
-      const retained = past.slice(-this.limit);
-      const truncated = retained.length < past.length;
-      const oldest = current.start < window.start ? current : window;
-      window = {
-        start: truncated && retained[0] ? messageTime(retained[0]) : oldest.start,
-        end: Math.max(current.end, window.end),
-        messages: [...retained, ...messages.filter((message) => messageTime(message) > this.playhead)],
-        cursor: truncated ? null : oldest.cursor,
-      };
+    if (updateRate) {
+      const span = end - Math.max(vodStart, start);
+      if (span >= 1_000) rateEstimate = rateEstimate * 0.65 + (messages.length / (span / 1_000)) * 0.35;
+      retry.attempts = 0;
     }
-    this.windows = [window, ...this.windows.filter((cached) => cached !== base && cached.end !== window.end)].slice(
-      0,
-      4,
-    );
-    return window;
-  }
+    if (merged.start <= playback.playhead && playback.playhead <= merged.end) {
+      segment = merged;
+      clearTimer('loading');
+      setLoading(false);
+      publish(merged, forceReplace);
+    }
+  };
 
-  private reportError(error: unknown, signal: AbortSignal): void {
-    if (signal.aborted || this.disposed) return;
-    this.retryAfter = Date.now() + 2_000;
-    this.options.onError(error instanceof Error ? error.message : 'Could not synchronize replay chat.');
-  }
+  const runFetch = (kind: 'seek' | 'prefetch', target: number, stopAt: number, base: ReplaySegment | null): void => {
+    const controller = new AbortController();
+    const active = { kind, target, controller };
+    request = active;
+
+    void (async () => {
+      const collected: ChatMessage[] = [];
+      let cursor: string | null = toCursorUs(target);
+      let oldest = target;
+      let exhausted = false;
+      let painted = base !== null;
+      let countAtPlayhead = 0;
+
+      for (let pageIndex = 0; pageIndex < 24; pageIndex += 1) {
+        if (!cursor) {
+          exhausted = true;
+          break;
+        }
+        const currentCursor = BigInt(cursor);
+        const page = await getReplayChatHistory(options.channelId, cursor, controller.signal);
+        controller.signal.throwIfAborted();
+
+        collected.push(...page.messages);
+        for (const message of page.messages) {
+          const time = parseReplayTime(message.createdAt);
+          if (time >= vodStart && time <= playback.playhead) countAtPlayhead += 1;
+        }
+
+        const rawOldest = pageOldestMs(page.messages, page.cursor);
+        if (rawOldest !== null && rawOldest < oldest) oldest = rawOldest;
+
+        const next = nextCursor(page.cursor, currentCursor);
+        if (!next || page.messages.length === 0 || (rawOldest !== null && rawOldest <= vodStart)) {
+          exhausted = true;
+          cursor = null;
+        } else {
+          cursor = next;
+        }
+
+        const enough = base !== null || countAtPlayhead >= Math.min(limits.active, 40);
+        const done = exhausted || (oldest <= stopAt && enough) || (base === null && countAtPlayhead >= limits.active);
+        const earlyPaint =
+          !done && !painted && oldest <= playback.playhead && countAtPlayhead >= Math.min(40, limits.active);
+
+        if (done || earlyPaint) {
+          const start = exhausted ? vodStart : Math.max(vodStart, done ? Math.min(oldest, stopAt) : oldest);
+          commitWindow(start, target, collected, cursor, exhausted, kind === 'seek' || !painted, done);
+          painted = true;
+        }
+        if (done) return;
+      }
+
+      // Reached page budget (e.g., mega-raid): commit what loaded instead of failing chat.
+      commitWindow(exhausted ? vodStart : Math.max(vodStart, oldest), target, collected, cursor, exhausted, true, true);
+    })()
+      .catch((error: unknown) => handleError(error, controller.signal))
+      .finally(() => {
+        if (request !== active) return;
+        request = null;
+        if (!disposed && !timers.scrub) sync(false);
+      });
+  };
+
+  const sync = (forceSeek: boolean): void => {
+    if (disposed || request || Date.now() < retry.after) return;
+
+    const current = currentSegment();
+    const covered =
+      current !== null && buffer.hasHistoryAt(current, playback.playhead, Math.min(40, limits.active), 180_000);
+
+    if (covered) {
+      if (forceSeek || (playback.vodEnd !== null && current.end >= playback.vodEnd)) return;
+      const horizon = Math.round(Math.min(90_000, Math.max(12_000, (120 / Math.max(0.05, rateEstimate)) * 1_000)));
+      const threshold = Math.min(
+        horizon * 0.75,
+        Math.max(8_000, Math.min(horizon * 0.45, 25_000) * Math.max(1, playback.rate)),
+      );
+      if (current.end - playback.playhead >= threshold) return;
+
+      const target = Math.min(
+        playback.vodEnd ?? Infinity,
+        Math.max(current.end + horizon, playback.playhead + horizon),
+      );
+      if (target <= current.end) return;
+
+      // Overlap 1 full second into the existing segment so whole-second ties at the boundary are never skipped.
+      runFetch('prefetch', target, Math.max(vodStart, current.end - 1_000), current);
+      return;
+    }
+
+    // Start seek fetches just ahead of playhead so page 1 reaches the current second immediately.
+    const target = Math.min(playback.vodEnd ?? Infinity, playback.playhead + 1_000);
+    runFetch('seek', target, Math.max(vodStart, playback.playhead - 180_000), null);
+  };
+
+  return {
+    tick(seconds: number, rate = 1, durationSeconds?: number): void {
+      if (disposed || !Number.isFinite(seconds)) return;
+      updateMeta(seconds, rate, durationSeconds);
+      const current = currentSegment();
+      if (current) {
+        segment = current;
+        publish(current, false);
+      }
+      if (!timers.scrub) sync(false);
+    },
+
+    seek(seconds: number, dragging: boolean, durationSeconds?: number): void {
+      if (disposed || !Number.isFinite(seconds)) return;
+      updateMeta(seconds, playback.rate, durationSeconds);
+      limits.active = limits.base;
+      retry.attempts = 0;
+      retry.after = 0;
+      clearTimer('retry');
+
+      const cached = buffer.findCovering(playback.playhead);
+      if (cached && buffer.hasHistoryAt(cached, playback.playhead, Math.min(40, limits.active), 180_000)) {
+        clearTimer('scrub');
+        clearTimer('loading');
+        if (request?.kind === 'seek') cancelRequest();
+        segment = cached;
+        setLoading(false);
+        publish(cached, true);
+        sync(false);
+        return;
+      }
+
+      if (request && Math.abs(request.target - playback.playhead) > 180_000) cancelRequest();
+
+      // Keep existing messages visible while loading so seeking swaps cleanly instead of wiping chat blank.
+      if (!loading && !timers.loading) {
+        timers.loading = setTimeout(() => {
+          delete timers.loading;
+          if (!disposed && !buffer.findCovering(playback.playhead)) setLoading(true);
+        }, 150);
+      }
+
+      clearTimer('scrub');
+      if (dragging) {
+        timers.scrub = setTimeout(() => {
+          delete timers.scrub;
+          if (!disposed) sync(true);
+        }, 120);
+        return;
+      }
+      sync(true);
+    },
+
+    setHistoryLimit(nextLimit: number): void {
+      const normalized = clampLimit(nextLimit);
+      if (normalized === limits.base) return;
+      limits.base = normalized;
+      limits.active = normalized;
+      if (segment && segment.start <= playback.playhead && playback.playhead <= segment.end) {
+        publish(segment, true);
+        if (!buffer.hasHistoryAt(segment, playback.playhead, limits.active, 180_000)) sync(false);
+      }
+    },
+
+    async loadPrevious(): Promise<void> {
+      if (disposed || limits.active >= 1_000) return;
+      const current = currentSegment();
+      if (!current) return;
+
+      const nextLimit = Math.min(1_000, limits.active + 150);
+      if (
+        upperBoundDisplayAt(current.entries, playback.playhead) >= nextLimit ||
+        current.exhausted ||
+        current.start <= vodStart
+      ) {
+        if (nextLimit !== limits.active) {
+          limits.active = nextLimit;
+          publish(current, true);
+        }
+        return;
+      }
+
+      if (request) {
+        if (request.kind !== 'prefetch') return;
+        cancelRequest();
+      }
+
+      limits.active = nextLimit;
+      const controller = new AbortController();
+      const active = { kind: 'previous' as const, target: current.start, controller };
+      request = active;
+
+      try {
+        let cursor: string | null = current.nextCursor ?? toCursorUs(current.start);
+        const collected: ChatMessage[] = [];
+        let oldest = current.start;
+        let exhausted = false;
+
+        for (let pageIndex = 0; pageIndex < 4; pageIndex += 1) {
+          if (!cursor) {
+            exhausted = true;
+            break;
+          }
+          const currentCursor = BigInt(cursor);
+          const page = await getReplayChatHistory(options.channelId, cursor, controller.signal);
+          controller.signal.throwIfAborted();
+          collected.push(...page.messages);
+
+          const rawOldest = pageOldestMs(page.messages, page.cursor);
+          if (rawOldest !== null && rawOldest < oldest) oldest = rawOldest;
+
+          const next = nextCursor(page.cursor, currentCursor);
+          if (!next || page.messages.length === 0 || (rawOldest !== null && rawOldest <= vodStart)) {
+            exhausted = true;
+            cursor = null;
+            break;
+          }
+          cursor = next;
+        }
+
+        commitWindow(exhausted ? vodStart : oldest, current.end, collected, cursor, exhausted, true, false);
+      } catch (error) {
+        handleError(error, controller.signal);
+      } finally {
+        if (request === active) {
+          request = null;
+          sync(false);
+        }
+      }
+    },
+
+    dispose(): void {
+      disposed = true;
+      cancelRequest();
+      clearTimer();
+      buffer.clear();
+      segment = null;
+      published = null;
+    },
+  };
 }
+
+export type ReplayChat = ReturnType<typeof createReplayChat>;

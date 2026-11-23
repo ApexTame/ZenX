@@ -1,25 +1,45 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ReplayChat } from '~/common/chat/replayChat';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { createReplayChat } from '~/common/chat/replayChat';
+import type { ReplayChat } from '~/common/chat/replayChat';
 import { watchReactHost } from '~/composables/UseReactHook';
 import type { ChatMessage } from '~/types/chat';
 import type { ReplaySource } from '~/types/playback';
 
-interface ReplayChatOptions {
+interface ReplayChatHookOptions {
+  enabled: boolean;
   source: ReplaySource | null;
   channelId: number | null;
   historyLimit: number;
-  onMessages: (messages: ChatMessage[]) => void;
+  onAppend: (messages: ChatMessage[], limit: number) => void;
+  onReplace: (messages: ChatMessage[]) => void;
+  onLoadingChange: (loading: boolean) => void;
   onError: (message: string) => void;
 }
 
-export function useReplayChat({ source, channelId, historyLimit, onMessages, onError }: ReplayChatOptions) {
+export function useReplayChat({
+  enabled,
+  source,
+  channelId,
+  historyLimit,
+  onAppend,
+  onReplace,
+  onLoadingChange,
+  onError,
+}: ReplayChatHookOptions) {
   const replayRef = useRef<ReplayChat | null>(null);
+  const initialLimitRef = useRef(historyLimit);
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
+
+  const handleAppend = useEffectEvent(onAppend);
+  const handleReplace = useEffectEvent(onReplace);
+  const handleLoadingChange = useEffectEvent(onLoadingChange);
+  const handleError = useEffectEvent(onError);
+
   const loadPrevious = useCallback(async (): Promise<void> => {
     await replayRef.current?.loadPrevious();
   }, []);
-  const enabled = Boolean(source && channelId);
 
+  // Discover the player immediately on VOD/clip routes in parallel with channel loading.
   useEffect(() => {
     if (!enabled) return;
     return watchReactHost(
@@ -33,22 +53,92 @@ export function useReplayChat({ source, channelId, historyLimit, onMessages, onE
   }, [enabled]);
 
   useEffect(() => {
+    initialLimitRef.current = historyLimit;
+    replayRef.current?.setHistoryLimit(historyLimit);
+  }, [historyLimit]);
+
+  useEffect(() => {
     if (!source || !channelId || !video) return;
-    const replay = new ReplayChat({ source, channelId, historyLimit, onMessages, onError });
+
+    const replay = createReplayChat({
+      source,
+      channelId,
+      historyLimit: initialLimitRef.current,
+      onAppend: handleAppend,
+      onReplace: handleReplace,
+      onLoadingChange: handleLoadingChange,
+      onError: handleError,
+    });
     replayRef.current = replay;
-    const update = (event?: Event): void =>
-      replay.update(video.currentTime, event?.type === 'seeking' || event?.type === 'seeked');
-    video.addEventListener('seeking', update, { passive: true });
-    video.addEventListener('seeked', update, { passive: true });
-    video.addEventListener('timeupdate', update, { passive: true });
-    replay.update(video.currentTime, true);
+
+    let frame = 0;
+    const stopLoop = (): void => {
+      if (!frame) return;
+      window.cancelAnimationFrame(frame);
+      frame = 0;
+    };
+
+    const shouldRunLoop = (): boolean => !video.paused && !video.ended && document.visibilityState === 'visible';
+
+    const step = (): void => {
+      frame = 0;
+      if (!shouldRunLoop()) return;
+      replay.tick(video.currentTime, video.playbackRate, video.duration);
+      frame = window.requestAnimationFrame(step);
+    };
+
+    const syncLoop = (): void => {
+      if (shouldRunLoop()) {
+        if (!frame) frame = window.requestAnimationFrame(step);
+      } else {
+        stopLoop();
+      }
+    };
+
+    const handleSeeking = (): void => replay.seek(video.currentTime, true, video.duration);
+    const handleSeeked = (): void => {
+      replay.seek(video.currentTime, false, video.duration);
+      syncLoop();
+    };
+    const handleTick = (): void => {
+      replay.tick(video.currentTime, video.playbackRate, video.duration);
+      syncLoop();
+    };
+    const handleVisibility = (): void => {
+      if (document.visibilityState === 'visible') replay.tick(video.currentTime, video.playbackRate, video.duration);
+      syncLoop();
+    };
+
+    video.addEventListener('seeking', handleSeeking, { passive: true });
+    video.addEventListener('seeked', handleSeeked, { passive: true });
+    video.addEventListener('timeupdate', handleTick, { passive: true });
+    video.addEventListener('play', handleTick, { passive: true });
+    video.addEventListener('playing', handleTick, { passive: true });
+    video.addEventListener('pause', syncLoop, { passive: true });
+    video.addEventListener('ended', syncLoop, { passive: true });
+    video.addEventListener('ratechange', handleTick, { passive: true });
+    video.addEventListener('loadedmetadata', handleTick, { passive: true });
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    replay.seek(video.currentTime, false, video.duration);
+    syncLoop();
+
     return (): void => {
+      stopLoop();
       replayRef.current = null;
       replay.dispose();
-      video.removeEventListener('seeking', update);
-      video.removeEventListener('seeked', update);
-      video.removeEventListener('timeupdate', update);
+      video.removeEventListener('seeking', handleSeeking);
+      video.removeEventListener('seeked', handleSeeked);
+      video.removeEventListener('timeupdate', handleTick);
+      video.removeEventListener('play', handleTick);
+      video.removeEventListener('playing', handleTick);
+      video.removeEventListener('pause', syncLoop);
+      video.removeEventListener('ended', syncLoop);
+      video.removeEventListener('ratechange', handleTick);
+      video.removeEventListener('loadedmetadata', handleTick);
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [channelId, historyLimit, onError, onMessages, source, video]);
+  }, [channelId, source, video]);
+
   return { loadPrevious, video };
 }

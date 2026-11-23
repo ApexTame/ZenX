@@ -7,6 +7,7 @@
 - Added: Hide Custom Elements picker and manager under Layout > Custom.
 - Added: Sidebar Stream Preview Size setting under Sidebar.
 - Added: Disable Native Sidebar Previews setting under Sidebar.
+- Improved: VOD and clip chat for smoother experience.
 - Improved: Performance for ZenX overall.
 - Improved: ZenX Settings button to match Kick's native header buttons.
 - Improved: Completely overhauled ZenX Custom Chat.

@@ -26,22 +26,18 @@ export async function getChatHistory(channelId: number, signal?: AbortSignal): P
 
 export async function getReplayChatHistory(
   channelId: number,
-  startTime: string | null,
-  cursor: string | null,
+  cursorUs: string,
   signal?: AbortSignal,
 ): Promise<ReplayHistoryPage> {
-  if (!startTime && !cursor) throw new Error('Replay chat requires a start time or cursor.');
+  if (!cursorUs) throw new Error('Replay chat requires a microsecond cursor.');
 
-  // Kick's cursor is a Unix timestamp in microseconds. Starting here returns preceding
-  // messages even when start_time would return an empty page without a cursor.
-  const query = new URLSearchParams({ cursor: cursor ?? String(Date.parse(startTime ?? '') * 1_000) });
+  const query = new URLSearchParams({ cursor: cursorUs });
   replayRequests += 1;
   try {
     const history = await getReplayHistoryResponse(channelId, query, signal);
     const messages = Array.isArray(history.data?.messages) ? history.data.messages : [];
     log.debug('VOD chat history response', {
-      startTime,
-      paginated: Boolean(cursor),
+      cursor: cursorUs,
       messages: messages.length,
       firstTimestamp: messages[0]?.created_at ?? null,
       lastTimestamp: messages.at(-1)?.created_at ?? null,
@@ -63,6 +59,18 @@ class ReplayHistoryError extends Error {
     this.status = status;
     this.retryAfterMs = retryAfterMs;
   }
+}
+
+export function isRetryableReplayError(error: unknown): boolean {
+  return error instanceof ReplayHistoryError
+    ? error.status === 429 || error.status === 408 || error.status >= 500
+    : error instanceof TypeError;
+}
+
+export function getReplayRetryDelayMs(error: unknown, attempt: number): number {
+  const retryAfter = error instanceof ReplayHistoryError ? error.retryAfterMs : null;
+  const backoff = Math.min(10_000, 600 * 2 ** Math.min(attempt, 4));
+  return Math.max(400, retryAfter ?? backoff);
 }
 
 function parseRetryAfterMs(header: string | null): number | null {
@@ -124,15 +132,8 @@ export async function getReplayChatSample(
       const messages = Array.isArray(history.data?.messages) ? history.data.messages : [];
       return messages.slice(0, 100);
     } catch (error) {
-      if (signal.aborted || attempt >= 2) throw error;
-      const retryable =
-        error instanceof ReplayHistoryError
-          ? error.status === 429 || error.status === 408 || error.status >= 500
-          : error instanceof TypeError;
-      if (!retryable) throw error;
-      const baseDelay =
-        error instanceof ReplayHistoryError && error.retryAfterMs !== null ? error.retryAfterMs : 600 * (attempt + 1);
-      await sleepAbortable(Math.max(400, baseDelay), signal);
+      if (signal.aborted || attempt >= 2 || !isRetryableReplayError(error)) throw error;
+      await sleepAbortable(getReplayRetryDelayMs(error, attempt), signal);
     }
   }
 }

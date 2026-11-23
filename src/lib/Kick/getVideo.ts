@@ -62,19 +62,59 @@ function getOffsetSeconds(value: unknown): number {
   return Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
 }
 
+const channelVideosCacheTtlMs = 30_000;
+const channelVideosCache = new Map<number, { expiresAt: number; promise: Promise<Record<string, unknown>[]> }>();
+
+function withAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  signal.throwIfAborted();
+  return new Promise<T>((resolve, reject) => {
+    const abort = (): void => reject(signal.reason);
+    signal.addEventListener('abort', abort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener('abort', abort);
+        resolve(value);
+      },
+      (error: unknown) => {
+        signal.removeEventListener('abort', abort);
+        reject(error);
+      },
+    );
+  });
+}
+
 async function getChannelVideos(channelId: number, signal?: AbortSignal): Promise<Record<string, unknown>[]> {
-  const response = await fetch(`https://web.kick.com/api/v1/channels/${channelId}/videos`, {
+  signal?.throwIfAborted();
+  const now = Date.now();
+  const cached = channelVideosCache.get(channelId);
+  if (cached && cached.expiresAt > now) return withAbort(cached.promise, signal);
+
+  // Multiple VOD modules resolve playback metadata on navigation; share one request without cross-aborting callers.
+  const request = fetch(`https://web.kick.com/api/v1/channels/${channelId}/videos`, {
     credentials: 'include',
     headers: {
       Accept: 'application/json',
       'X-App-Platform': 'web',
     },
-    signal,
-  });
-  if (!response.ok) throw new Error(`Could not load the channel VODs (${response.status}).`);
+  })
+    .then(async (response) => {
+      if (!response.ok) throw new Error(`Could not load the channel VODs (${response.status}).`);
+      const payload = asRecord(await response.json());
+      return Array.isArray(payload?.data) ? payload.data.map(asRecord).filter((video) => video !== null) : [];
+    })
+    .catch((error: unknown) => {
+      if (channelVideosCache.get(channelId)?.promise === request) channelVideosCache.delete(channelId);
+      throw error;
+    });
 
-  const payload = asRecord(await response.json());
-  return Array.isArray(payload?.data) ? payload.data.map(asRecord).filter((video) => video !== null) : [];
+  channelVideosCache.set(channelId, { expiresAt: now + channelVideosCacheTtlMs, promise: request });
+  if (channelVideosCache.size > 16) {
+    for (const [key, entry] of channelVideosCache) {
+      if (entry.expiresAt <= now || channelVideosCache.size > 16) channelVideosCache.delete(key);
+    }
+  }
+  return withAbort(request, signal);
 }
 
 export async function getVodReplaySource(

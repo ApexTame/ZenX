@@ -33,7 +33,7 @@ export const ChatViewport = memo(function ChatViewport(): React.JSX.Element {
   } = useChatScroll(
     rollingItems,
     state.replaySource ? loadPreviousReplayMessages : undefined,
-    state.replaySource ? 0 : settings.performance.catchUpDuration,
+    settings.performance.catchUpDuration,
     replayVideo,
   );
 
@@ -90,7 +90,7 @@ export const ChatViewport = memo(function ChatViewport(): React.JSX.Element {
         onBlur={handleBlur}
       >
         <div id="zenx-message-container" className="zenx-message-container">
-          {!state.loading && state.chatroomId && (
+          {state.chatroomId && (
             <ChatList
               items={visibleItems}
               activeRowKey={activeRowKey}

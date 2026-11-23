@@ -95,8 +95,9 @@ export function createChatTimeline() {
     listeners.forEach((listener) => listener());
   };
 
-  const appendMessages = (batch: ChatMessage[]): void => {
+  const appendMessages = (batch: ChatMessage[], limit = maximumFeedItems): void => {
     if (!batch.length) return;
+    const cap = Math.max(1, Math.min(maximumFeedItems, Math.floor(limit)));
     const additions: ChatFeedItem[] = [];
     const addedMessages: ChatMessage[] = [];
     const changedParticipants = participantListeners.size ? new Set<string>() : null;
@@ -126,8 +127,8 @@ export function createChatTimeline() {
     if (!additions.length) return;
 
     const total = items.length + additions.length;
-    if (total > maximumFeedItems) {
-      const overflow = total - maximumFeedItems;
+    if (total > cap) {
+      const overflow = total - cap;
       const evictedCount = Math.min(overflow, items.length);
       for (let index = 0; index < evictedCount; index++) {
         const evicted = items[index];
@@ -137,8 +138,7 @@ export function createChatTimeline() {
           if (touchedUsers && histories.has(evicted.message.sender.id)) touchedUsers.add(evicted.message.sender.id);
         }
       }
-      const next =
-        overflow >= items.length ? additions.slice(-maximumFeedItems) : items.slice(overflow).concat(additions);
+      const next = overflow >= items.length ? additions.slice(-cap) : items.slice(overflow).concat(additions);
       items = next;
     } else {
       items = items.concat(additions);
