@@ -6,6 +6,7 @@ import type { CustomHiddenCandidate } from '~/modules/layout/hide-elements/custo
 interface ElementPickerOverlayProps {
   candidate: CustomHiddenCandidate | null;
   rect: Pick<DOMRect, 'left' | 'top' | 'width' | 'height'> | null;
+  locked: boolean;
   dockTop: boolean;
   canStepParent: boolean;
   canStepChild: boolean;
@@ -18,6 +19,7 @@ interface ElementPickerOverlayProps {
 export function ElementPickerOverlay({
   candidate,
   rect,
+  locked,
   dockTop,
   canStepParent,
   canStepChild,
@@ -27,10 +29,11 @@ export function ElementPickerOverlay({
   onCancel,
 }: ElementPickerOverlayProps): React.JSX.Element {
   return (
-    <div className="zenx-picker" data-dock={dockTop ? 'top' : 'bottom'}>
+    <div className="zenx-picker" data-dock={dockTop ? 'top' : 'bottom'} data-locked={locked || undefined}>
       {rect ? (
         <div
           className="zenx-picker-box"
+          data-locked={locked || undefined}
           style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }}
         />
       ) : null}
@@ -50,8 +53,10 @@ export function ElementPickerOverlay({
             </>
           ) : (
             <>
-              <span className="zenx-picker-label">Hover over a Kick element to hide</span>
-              <span className="zenx-picker-hint">Click to hide · Scroll or ↑/↓ to adjust · Esc to cancel</span>
+              <span className="zenx-picker-label">Click a Kick element to select it</span>
+              <span className="zenx-picker-hint">
+                Click to select · Double-click to hide · Scroll or ↑/↓ to adjust · Esc to cancel
+              </span>
             </>
           )}
         </div>

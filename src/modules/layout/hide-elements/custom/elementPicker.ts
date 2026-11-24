@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import type { ReactFiber } from '~/composables/UseReactHook';
-import { mountComponent } from '~/modules/mountComponent';
+import { ElementPickerOverlay } from '~/modules/layout/hide-elements/custom/components/ElementPickerOverlay';
 import {
   collectKickHostFibers,
   extractCustomHiddenCandidate,
@@ -9,15 +9,22 @@ import {
   resolvePickableElement,
 } from '~/modules/layout/hide-elements/custom/customHiddenElements';
 import type { CustomHiddenCandidate } from '~/modules/layout/hide-elements/custom/customHiddenElements';
-import { ElementPickerOverlay } from '~/modules/layout/hide-elements/custom/components/ElementPickerOverlay';
+import { mountComponent } from '~/modules/mountComponent';
 
-const HudDockThresholdPx = 128;
+const HudDockMarginPx = 112;
 const HostCacheTtlMs = 500;
+const DoubleClickThresholdMs = 400;
 
 let stopActivePicker: (() => void) | undefined;
 
+function getTargetElement(target: EventTarget | null): Element | null {
+  if (target instanceof Element) return target;
+  if (target instanceof Node) return target.parentElement;
+  return null;
+}
+
 function isInsideHud(target: EventTarget | null): boolean {
-  return target instanceof Element && Boolean(target.closest('.zenx-picker-hud'));
+  return Boolean(getTargetElement(target)?.closest('.zenx-picker-hud'));
 }
 
 function blockEvent(event: Event): void {
@@ -38,8 +45,10 @@ export function startElementPicker(onFinish: (candidate: CustomHiddenCandidate |
 
   let frame = 0;
   let currentCandidate: CustomHiddenCandidate | null = null;
-  let lastPointerY = 0;
-  let lastDockTop = false;
+  let locked = false;
+  let dockTop = false;
+  let lastClickedElement: HTMLElement | null = null;
+  let lastClickAt = 0;
   let cachedHosts: ReactFiber[] | null = null;
   let cachedHostsAt = 0;
 
@@ -52,23 +61,27 @@ export function startElementPicker(onFinish: (candidate: CustomHiddenCandidate |
     return cachedHosts;
   };
 
-  const shouldDockTop = (rect?: DOMRect): boolean => {
-    const dockThreshold = window.innerHeight - HudDockThresholdPx;
-    return (
-      lastPointerY > dockThreshold || Boolean(rect && rect.bottom > dockThreshold && rect.top > HudDockThresholdPx)
-    );
+  // Only dock at the top when the highlighted element overlaps the bottom HUD without covering the top.
+  const computeDockTop = (rect?: DOMRect): boolean => {
+    if (!rect) return false;
+    const bottomEdge = window.innerHeight - HudDockMarginPx;
+    return rect.bottom > bottomEdge && rect.top > HudDockMarginPx;
   };
 
   const renderOverlay = (): void => {
-    if (currentCandidate && !currentCandidate.element.isConnected) currentCandidate = null;
+    if (currentCandidate && !currentCandidate.element.isConnected) {
+      currentCandidate = null;
+      locked = false;
+    }
     const element = currentCandidate?.element;
     const rect = element?.getBoundingClientRect();
-    const dockTop = shouldDockTop(rect);
-    lastDockTop = dockTop;
+    if (!locked) dockTop = computeDockTop(rect);
+
     mount.render(
       createElement(ElementPickerOverlay, {
         candidate: currentCandidate,
         rect: rect && (rect.width > 0 || rect.height > 0) ? rect : null,
+        locked,
         dockTop,
         canStepParent: Boolean(element && getPickableParentElement(element)),
         canStepChild: childTrail.length > 0,
@@ -88,7 +101,7 @@ export function startElementPicker(onFinish: (candidate: CustomHiddenCandidate |
     });
   };
 
-  const selectAtPoint = (x: number, y: number): void => {
+  const selectAtPoint = (x: number, y: number, forceRender = false): void => {
     const target = document.elementsFromPoint(x, y).find((element) => !isZenxOwnedElement(element));
     const element = resolvePickableElement(target ?? null);
     if (element !== currentCandidate?.element) {
@@ -97,7 +110,9 @@ export function startElementPicker(onFinish: (candidate: CustomHiddenCandidate |
       scheduleRender();
       return;
     }
-    if (shouldDockTop(currentCandidate?.element.getBoundingClientRect()) !== lastDockTop) scheduleRender();
+    if (forceRender || (!locked && computeDockTop(currentCandidate?.element.getBoundingClientRect()) !== dockTop)) {
+      scheduleRender();
+    }
   };
 
   const stepParent = (): void => {
@@ -143,32 +158,61 @@ export function startElementPicker(onFinish: (candidate: CustomHiddenCandidate |
   };
 
   const capture = { capture: true, signal };
+
   window.addEventListener(
     'pointermove',
     (event) => {
-      if (isInsideHud(event.target)) return;
-      lastPointerY = event.clientY;
+      if (locked || isInsideHud(event.target)) return;
       selectAtPoint(event.clientX, event.clientY);
     },
     { ...capture, passive: true },
   );
-  const blockPageClick = (event: Event): void => {
+
+  const blockPagePointer = (event: Event): void => {
     if (!isInsideHud(event.target)) blockEvent(event);
   };
-  for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'contextmenu']) {
-    window.addEventListener(type, blockPageClick, capture);
+  for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'dblclick', 'contextmenu']) {
+    window.addEventListener(type, blockPagePointer, capture);
   }
+
   window.addEventListener(
     'click',
     (event) => {
       if (isInsideHud(event.target)) return;
       blockEvent(event);
       if (event.button !== 0) return;
-      if (!currentCandidate?.element.isConnected) selectAtPoint(event.clientX, event.clientY);
-      confirm();
+
+      const previousElement = currentCandidate?.element ?? null;
+      selectAtPoint(event.clientX, event.clientY, true);
+      const selectedElement = currentCandidate?.element ?? null;
+      if (!selectedElement?.isConnected) return;
+
+      const now = performance.now();
+      const isDoubleClick =
+        locked &&
+        selectedElement === previousElement &&
+        selectedElement === lastClickedElement &&
+        (event.detail >= 2 || now - lastClickAt <= DoubleClickThresholdMs);
+
+      if (isDoubleClick) {
+        // Swallow the trailing dblclick that fires right after the second click unmounts the picker.
+        const swallowDblClick = (dblEvent: Event): void => blockEvent(dblEvent);
+        window.addEventListener('dblclick', swallowDblClick, { capture: true, once: true });
+        window.setTimeout(() => window.removeEventListener('dblclick', swallowDblClick, true), 100);
+        confirm();
+        return;
+      }
+
+      // First click locks the target so the user can use HUD controls; double-clicking hides immediately.
+      locked = true;
+      lastClickedElement = selectedElement;
+      lastClickAt = now;
+      dockTop = computeDockTop(selectedElement.getBoundingClientRect());
+      renderOverlay();
     },
     capture,
   );
+
   window.addEventListener(
     'wheel',
     (event) => {
@@ -179,6 +223,7 @@ export function startElementPicker(onFinish: (candidate: CustomHiddenCandidate |
     },
     { ...capture, passive: false },
   );
+
   window.addEventListener(
     'keydown',
     (event) => {
@@ -198,6 +243,7 @@ export function startElementPicker(onFinish: (candidate: CustomHiddenCandidate |
     },
     capture,
   );
+
   const refreshSelection = (): void => {
     if (currentCandidate) scheduleRender();
   };

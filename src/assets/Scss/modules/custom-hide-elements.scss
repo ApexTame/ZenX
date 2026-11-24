@@ -172,6 +172,13 @@ html.zenx-picking .zenx-picker-hud button:not(:disabled) * {
     top 40ms linear,
     width 40ms linear,
     height 40ms linear;
+
+  &[data-locked] {
+    background: color-mix(in srgb, var(--zenx-accent) 22%, transparent);
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 55%),
+      0 0 0 4px color-mix(in srgb, var(--zenx-accent) 28%, transparent);
+  }
 }
 
 .zenx-picker-hud {
