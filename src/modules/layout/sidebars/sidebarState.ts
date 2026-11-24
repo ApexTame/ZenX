@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type { SidebarTab } from '~/modules/layout/sidebars/sidebar-following-tools/components/NativeSidebarTabs';
 
 const listeners = new Set<() => void>();
-let preferences = { tab: 'online' as SidebarTab, ascending: false, searching: false };
+let preferences = { tab: 'online' as SidebarTab, ascending: false, searchQuery: '' };
 
 function update(next: Partial<typeof preferences>): void {
   if (Object.entries(next).every(([key, value]) => preferences[key as keyof typeof preferences] === value)) return;
@@ -18,8 +18,8 @@ export function toggleSidebarSort(): void {
   update({ ascending: !preferences.ascending });
 }
 
-export function setSidebarSearchActive(searching: boolean): void {
-  update({ searching });
+export function setSidebarSearchQuery(searchQuery: string): void {
+  update({ searchQuery });
 }
 
 function subscribe(listener: () => void): () => void {

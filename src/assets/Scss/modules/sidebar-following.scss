@@ -115,10 +115,3 @@
     cursor: pointer;
   }
 }
-
-#sidebar-wrapper section:has(.zenx-sidebar-following-results, .zenx-sidebar-following-status) {
-  .zenx-sidebar-following-controls,
-  .zenx-sidebar-tab-status {
-    display: none;
-  }
-}

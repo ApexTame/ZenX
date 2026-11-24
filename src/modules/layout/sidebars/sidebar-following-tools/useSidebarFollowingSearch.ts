@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { findFiberParent, getReactHost, watchReactHost } from '~/composables/UseReactHook';
-import { setSidebarSearchActive } from '~/modules/layout/sidebars/sidebarState';
+import { setSidebarSearchQuery } from '~/modules/layout/sidebars/sidebarState';
 import { useNativeSidebar } from '~/modules/layout/sidebars/useNativeSidebar';
 
 interface SearchHost {
@@ -12,9 +12,9 @@ export function useSidebarFollowingSearch() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [searchHost, setSearchHost] = useState<SearchHost | null>(null);
-  const { followingHost, channels, complete, error, expanded, load } = useNativeSidebar();
-  const visible = Boolean(searchHost && followingHost && expanded);
-  const searching = visible && Boolean(query.trim());
+  const { following, expanded, load } = useNativeSidebar();
+  const visible = Boolean(searchHost && following && expanded);
+  const activeQuery = visible ? query.trim() : '';
 
   useEffect(
     () =>
@@ -35,9 +35,9 @@ export function useSidebarFollowingSearch() {
   );
 
   useLayoutEffect(() => {
-    setSidebarSearchActive(searching);
-    return (): void => setSidebarSearchActive(false);
-  }, [searching]);
+    setSidebarSearchQuery(activeQuery);
+    return (): void => setSidebarSearchQuery('');
+  }, [activeQuery]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -69,15 +69,8 @@ export function useSidebarFollowingSearch() {
   return {
     inputRef,
     query,
-    channels,
-    hasError: error,
-    isLoading: !complete && !error,
-    hosts: {
-      search: searchHost?.target ?? null,
-      before: searchHost?.before ?? null,
-      results: followingHost,
-      visible,
-    },
+    host: searchHost,
+    visible,
     updateQuery,
   };
 }

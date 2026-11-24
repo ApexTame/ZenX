@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { findReactComponent, getReactHost, watchReactComponents } from '~/composables/UseReactHook';
+import { findReactComponent, watchReactComponents } from '~/composables/UseReactHook';
 import {
   findNativeFollowing,
   findNativeSidebar,
@@ -20,7 +20,6 @@ import type { NativeSidebarStore } from '~/modules/layout/sidebars/sidebar-follo
 
 interface SidebarSnapshot extends NativeFollowingSnapshot {
   following: NativeFollowing | null;
-  followingHost: HTMLElement | null;
   template: NativeSidebar | null;
   expanded: boolean;
   load: () => void;
@@ -29,7 +28,6 @@ interface SidebarSnapshot extends NativeFollowingSnapshot {
 const listeners = new Set<() => void>();
 const empty: SidebarSnapshot = {
   following: null,
-  followingHost: null,
   template: null,
   channels: [],
   detailed: new Set(),
@@ -61,7 +59,6 @@ function watchSidebar(): () => void {
     { enabled?: boolean },
     {
       following: NativeFollowing;
-      host: HTMLElement;
       observer: NativeFollowingQuery;
       store: NativeSidebarStore;
       template: NativeSidebar | null;
@@ -74,31 +71,22 @@ function watchSidebar(): () => void {
       if (!following || (following.owner !== fiber && following.owner.alternate !== fiber)) return null;
       const observer = findNativeFollowingQuery(fiber);
       const store = findNativeSidebarStore(fiber);
-      const host = getReactHost(section!);
-      if (!observer || !store || !host) return null;
+      if (!observer || !store) return null;
       const sameOwner = current && (current.owner === fiber || current.owner.alternate === fiber);
       const template =
         sameOwner && hasAllNativeSidebarRows(snapshot.template?.rows) ? snapshot.template : findNativeSidebar(section!);
-      if (sameOwner) {
-        const improved = template && hasNewTemplateSlot(snapshot.template?.rows, template.rows);
-        if (snapshot.followingHost !== host || improved) {
-          const mergedTemplate =
-            improved && template
-              ? {
-                  ...template,
-                  rows: snapshot.template
-                    ? mergeNativeSidebarRows(snapshot.template.rows, template.rows)
-                    : template.rows,
-                }
-              : snapshot.template;
-          publish({ followingHost: host, template: mergedTemplate });
-        }
+      if (sameOwner && template && hasNewTemplateSlot(snapshot.template?.rows, template.rows)) {
+        const mergedTemplate = {
+          ...template,
+          rows: snapshot.template ? mergeNativeSidebarRows(snapshot.template.rows, template.rows) : template.rows,
+        };
+        publish({ template: mergedTemplate });
       }
-      return { key: 'following', data: { following, host, observer, store, template } };
+      return { key: 'following', data: { following, observer, store, template } };
     },
-    hook: (_fiber, { following, host, observer, store, template }) => {
+    hook: (_fiber, { following, observer, store, template }) => {
       current = following;
-      publish({ ...empty, following, followingHost: host, template, expanded: store.getState().state === 'open' });
+      publish({ ...empty, following, template, expanded: store.getState().state === 'open' });
       const query = watchNativeFollowingQuery(observer, (result) => {
         if (current === following) publish(result);
       });

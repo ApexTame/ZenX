@@ -13,6 +13,7 @@ import type { SidebarFavoritesView } from '~/modules/layout/sidebars/sidebar-fav
 import { NativeSidebarTabs } from '~/modules/layout/sidebars/sidebar-following-tools/components/NativeSidebarTabs';
 import type { SidebarTab } from '~/modules/layout/sidebars/sidebar-following-tools/components/NativeSidebarTabs';
 import { NativeSidebarSortButton } from '~/modules/layout/sidebars/sidebar-following-tools/components/NativeSidebarSortButton';
+import { matchesFollowedChannel } from '~/modules/layout/sidebars/sidebar-following-tools/followedChannelSearch';
 import { sortFollowingChannels } from '~/modules/layout/sidebars/sidebar-following-tools/sortFollowingChannels';
 import type { NativeFollowingSnapshot } from '~/modules/layout/sidebars/sidebar-following-tools/nativeFollowingQuery';
 import type { FollowedChannel } from '~/types/channel';
@@ -23,7 +24,7 @@ export interface SidebarView extends NativeFollowingSnapshot {
   tabs: boolean;
   sort: boolean;
   autoExpand: boolean;
-  searching: boolean;
+  searchQuery: string;
   tab: SidebarTab;
   ascending: boolean;
   favorites: SidebarFavoritesView | null;
@@ -52,6 +53,12 @@ interface FollowingModel {
 function buildFollowingModel(view: SidebarView): FollowingModel {
   const pinned = new Set(view.favorites?.settings.channels.map(({ slug }) => slug));
   const channels = view.channels.filter((channel) => !pinned.has(channel.channelSlug));
+  if (view.searchQuery) {
+    const matched = channels.filter((channel) =>
+      matchesFollowedChannel(channel.username, channel.channelSlug, view.searchQuery),
+    );
+    return { tabsVisible: false, online: [], offline: [], sorted: matched };
+  }
   const online = channels.filter((channel) => channel.isLive);
   const offline = channels.filter((channel) => !channel.isLive);
   const tabsVisible = view.tabs && view.expanded;
@@ -128,7 +135,7 @@ export class NativeSidebarView extends Component<
     if (!isValidElement<Record<string, unknown>>(children)) return children;
     const id = children.props['data-testid'];
     if (id === 'sidebar-show-more-following' || id === 'sidebar-show-less-following') {
-      if (this.state.view?.searching) return null;
+      if (this.state.view?.searchQuery) return null;
       if (custom) {
         const more = id === 'sidebar-show-more-following';
         if (more ? count <= limit : limit <= 5) return null;
@@ -178,10 +185,11 @@ export class NativeSidebarView extends Component<
     this.templates = mergeNativeSidebarRows(this.templates, view.template?.rows);
     this.templates = mergeNativeSidebarRows(this.templates, { online: onlineRow, offline: offlineRow });
 
+    const searching = Boolean(view.searchQuery);
     if (!custom)
       return replaceNativeSidebarChildren(children, [
         <span key="ready" hidden data-zenx-sidebar-view-ready="" />,
-        ...(view.searching ? [heading] : items),
+        ...items,
       ]);
 
     const visibleChannels = model.sorted.slice(0, limit);
@@ -194,13 +202,14 @@ export class NativeSidebarView extends Component<
         templates={this.templates}
       />
     ));
+    const searchLoading = searching && !view.complete && !view.error;
     return replaceNativeSidebarChildren(children, [
       ready ? <span key="ready" hidden data-zenx-sidebar-view-ready="" /> : null,
       view.favorites ? (
         <NativeSidebarFavorites key="favorites" heading={heading} templates={this.templates} view={view.favorites} />
       ) : null,
       heading,
-      view.expanded && !view.searching && (view.tabs || view.sort) ? (
+      view.expanded && !searching && (view.tabs || view.sort) ? (
         <div
           key="controls"
           data-zenx-following-control=""
@@ -220,14 +229,22 @@ export class NativeSidebarView extends Component<
           ) : null}
         </div>
       ) : null,
-      view.searching ? null : visible,
-      view.error ? (
+      searchLoading ? null : visible,
+      searchLoading ? (
+        <span key="status" data-zenx-following-control="" className="zenx-sidebar-tab-status">
+          Loading followed channels...
+        </span>
+      ) : view.error ? (
         <span key="status" data-zenx-following-control="" className="zenx-sidebar-tab-status">
           <button type="button" onClick={this.props.onRetry}>
             Could not load all channels. Retry
           </button>
         </span>
-      ) : ready && !visible.length && !view.searching ? (
+      ) : searching && !visible.length ? (
+        <span key="status" data-zenx-following-control="" className="zenx-sidebar-tab-status">
+          No followed channels found.
+        </span>
+      ) : ready && !visible.length && !searching ? (
         <span key="status" data-zenx-following-control="" className="zenx-sidebar-tab-status">
           No {model.tabsVisible && view.tab === 'offline' ? 'offline' : 'online'} channels.
         </span>
@@ -238,9 +255,10 @@ export class NativeSidebarView extends Component<
   render(): ReactNode {
     const { view } = this.state;
     if (!view) return this.props.children;
-    const custom = view.tabs || view.sort || Boolean(view.favorites) || view.autoExpand;
+    const searching = Boolean(view.searchQuery);
+    const custom = view.tabs || view.sort || Boolean(view.favorites) || view.autoExpand || searching;
     const model = buildFollowingModel(view);
-    const limit = this.resolveLimit(view, model.sorted.length);
+    const limit = searching ? model.sorted.length : this.resolveLimit(view, model.sorted.length);
     return this.pagination(
       this.following(this.props.children, view, model, limit, custom),
       model.sorted.length,

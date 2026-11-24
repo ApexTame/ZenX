@@ -32,7 +32,7 @@ export function Sidebar(): React.JSX.Element | null {
     native.channels,
     native.complete || native.error,
   );
-  const loadAll = tabs || sort || autoExpand || pinned || preferences.searching;
+  const loadAll = tabs || sort || autoExpand || pinned || Boolean(preferences.searchQuery);
   const { load } = native;
 
   useEffect(() => {
