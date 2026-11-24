@@ -22,6 +22,14 @@
     right: 12px;
   }
 
+  &:has(~ .zenx-settings-button[data-popout]) {
+    right: 86px;
+
+    &.replay {
+      right: 48px;
+    }
+  }
+
   svg {
     width: 16px;
     height: 16px;

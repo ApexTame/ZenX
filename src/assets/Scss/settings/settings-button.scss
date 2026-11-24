@@ -35,6 +35,20 @@
     outline: none;
   }
 
+  &[data-popout] {
+    margin-left: auto;
+    background: transparent;
+
+    &:hover,
+    &:focus-visible {
+      background: var(--edge-color-state-hovered, rgb(255 255 255 / 5%));
+    }
+
+    &:active {
+      background: var(--edge-color-state-pressed, rgb(255 255 255 / 10%));
+    }
+  }
+
   svg {
     width: 16px;
     height: 16px;
@@ -45,4 +59,8 @@
     top: 3px;
     right: 3px;
   }
+}
+
+.ml-auto ~ .zenx-settings-button[data-popout] {
+  margin-left: 6px;
 }

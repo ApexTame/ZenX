@@ -7,14 +7,15 @@ import { UpdateDot } from '~/app/settings/components/UpdateDot';
 import { useUpdateNotices } from '~/composables/useUpdateNotices';
 import { openSettings } from '~/store/settings';
 
-function SettingsButton({ order }: { order?: number }): React.JSX.Element {
+function SettingsButton({ popout = false }: { popout?: boolean }): React.JSX.Element {
   const updates = useUpdateNotices();
 
   return (
     <Tooltip content="ZenX" placement="bottom">
       <button
+        type="button"
         className="zenx-settings-button"
-        style={order === undefined ? undefined : { order }}
+        data-popout={popout || undefined}
         onClick={openSettings}
         aria-label={updates.hasUnread ? 'Open ZenX settings, new updates available' : 'Open ZenX settings'}
       >
@@ -43,11 +44,7 @@ export function mountSettingsButton(): () => void {
       else actions = anchor.parentElement?.parentElement?.previousElementSibling as HTMLElement | null;
       if (!actions) return (): void => undefined;
       const popout = anchor.id === 'chatroom-messages' && window.location.pathname.startsWith('/popout/');
-      return mountComponent(
-        actions,
-        <SettingsButton order={popout ? -1 : undefined} />,
-        popout ? null : actions.firstChild,
-      ).unmount;
+      return mountComponent(actions, <SettingsButton popout={popout} />, popout ? null : actions.firstChild).unmount;
     },
   );
 }
