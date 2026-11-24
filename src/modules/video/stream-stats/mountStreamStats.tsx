@@ -1,25 +1,76 @@
-import { getKickRoute } from '~/common/kickRoute';
-import { findReactComponent, watchReactHost } from '~/composables/UseReactHook';
-import { mountComponent } from '~/modules/mountComponent';
-import { StreamStatsButton } from '~/modules/video/stream-stats/components/StreamStatsButton';
+import { watchReactHost } from '~/composables/UseReactHook';
+import { getPlayerVideo } from '~/composables/usePlayerHost';
+import { mountComponent, mountControl } from '~/modules/mountComponent';
+import { StreamStatsControl } from '~/modules/video/stream-stats/components/StreamStatsControl';
+import { StreamStatsOverlayHost } from '~/modules/video/stream-stats/components/StreamStatsOverlay';
 import '~/assets/Scss/modules/stream-stats.scss';
 
-export function mountStreamStats(pageDocument: Document = document): () => void {
-  return watchReactHost(
-    (_props, fiber) => {
-      if (fiber.type !== 'button') return false;
-      if (getKickRoute(pageDocument.location.pathname, pageDocument.location.search).kind !== 'channel') return false;
-      return Boolean(
-        findReactComponent<Record<string, unknown>>(
-          (child) => child.type === 'svg' && child.memoizedProps?.['data-ds-icon'] === 'Share',
-          fiber,
-        ),
-      );
+export interface StreamStatsState {
+  isOpen: () => boolean;
+  subscribe: (listener: () => void) => () => void;
+  toggle: () => void;
+  close: () => void;
+}
+
+function createStreamStatsState(): StreamStatsState {
+  let open = false;
+  const listeners = new Set<() => void>();
+  const setOpen = (next: boolean): void => {
+    if (open === next) return;
+    open = next;
+    listeners.forEach((listener) => listener());
+  };
+  return {
+    isOpen: () => open,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return (): void => {
+        listeners.delete(listener);
+      };
     },
-    (anchor) => {
-      if (!(anchor instanceof HTMLButtonElement) || !anchor.parentElement) return (): void => undefined;
-      return mountComponent(anchor.parentElement, <StreamStatsButton anchor={anchor} />, anchor, 1).unmount;
+    toggle: () => setOpen(!open),
+    close: () => setOpen(false),
+  };
+}
+
+export function mountStreamStats(pageDocument: Document = document): () => void {
+  const states = new WeakMap<HTMLVideoElement, StreamStatsState>();
+  const getState = (video: HTMLVideoElement): StreamStatsState => {
+    let state = states.get(video);
+    if (!state) {
+      state = createStreamStatsState();
+      states.set(video, state);
+    }
+    return state;
+  };
+
+  // Mount the overlay against the video host so auto-hiding Kick's controls does not close it.
+  const stopVideos = watchReactHost(
+    (props, fiber) => fiber.type === 'video' && props.id === 'video-player',
+    (host) => {
+      if (!(host instanceof HTMLVideoElement)) return (): void => undefined;
+      const state = getState(host);
+      const mount = mountComponent(pageDocument.body, <StreamStatsOverlayHost video={host} state={state} />);
+      return (): void => {
+        state.close();
+        mount.unmount();
+      };
     },
     pageDocument,
   );
+
+  const stopControls = mountControl(pageDocument, {
+    id: 'stream-stats',
+    target: 'player',
+    order: 30,
+    content: (host) => {
+      const video = getPlayerVideo(host);
+      return video ? <StreamStatsControl state={getState(video)} /> : null;
+    },
+  });
+
+  return (): void => {
+    stopControls();
+    stopVideos();
+  };
 }

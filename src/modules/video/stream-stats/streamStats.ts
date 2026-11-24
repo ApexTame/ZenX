@@ -1,3 +1,4 @@
+import { getKickRoute } from '~/common/kickRoute';
 import { asRecord } from '~/common/objects';
 
 export interface StreamStatsPlayer {
@@ -27,6 +28,13 @@ export interface StreamStatsGroup {
   rows: StreamStat[];
 }
 
+export type StreamPlaybackTone = 'playing' | 'warning' | 'idle';
+
+export interface StreamStatsSnapshot {
+  tone: StreamPlaybackTone;
+  groups: StreamStatsGroup[];
+}
+
 export function isStreamStatsPlayer(value: unknown): value is StreamStatsPlayer {
   return typeof asRecord(value)?.getHTMLVideoElement === 'function';
 }
@@ -35,7 +43,7 @@ function read<Value>(getter: (() => Value) | undefined, owner: unknown): Value |
   try {
     return getter?.call(owner) ?? null;
   } catch {
-    // Kick can release a player while its stats menu remains open.
+    // Kick can release a player while its stats overlay remains open.
     return null;
   }
 }
@@ -50,7 +58,33 @@ function formatMetric(value: number | null, unit: string, digits = 2): string {
 }
 
 function formatBitrate(value: number | null): string {
-  return formatMetric(value === null ? null : value / 1_000_000, ' Mbps');
+  if (value === null) return 'Unavailable';
+  return value >= 1_000_000 ? `${(value / 1_000_000).toFixed(2)} Mbps` : `${Math.round(value / 1_000)} kbps`;
+}
+
+function formatFps(playbackFps: number | null, sourceFps: number | null): string {
+  if (playbackFps !== null && sourceFps !== null) {
+    return `${Math.round(playbackFps)} / ${Math.round(sourceFps)} fps`;
+  }
+  const value = playbackFps ?? sourceFps;
+  return value === null ? 'Unavailable' : `${Math.round(value)} fps`;
+}
+
+function formatFrames(dropped: number | null, decoded: number | null): string {
+  if (dropped === null && decoded === null) return 'Unavailable';
+  if (dropped === null) return `${decoded!.toLocaleString()} decoded`;
+  if (decoded === null) return `${dropped.toLocaleString()} dropped`;
+  const total = decoded + dropped;
+  if (dropped > 0 && total > 0) {
+    const percent = ((dropped / total) * 100).toFixed(1);
+    return `${dropped.toLocaleString()} dropped / ${total.toLocaleString()} (${percent}%)`;
+  }
+  return `${dropped.toLocaleString()} dropped / ${total.toLocaleString()}`;
+}
+
+function formatPlaybackRate(rate: number): string | null {
+  if (!Number.isFinite(rate) || rate <= 0 || Math.abs(rate - 1) < 0.005) return null;
+  return `${Number(rate.toFixed(2))}×`;
 }
 
 function getBufferDuration(video: HTMLVideoElement): number | null {
@@ -62,80 +96,103 @@ function getBufferDuration(video: HTMLVideoElement): number | null {
   return video.readyState >= 1 ? 0 : null;
 }
 
-function getPlaybackState(video: HTMLVideoElement, player: StreamStatsPlayer | null): string {
-  if (video.ended) return 'Ended';
-  if (video.paused) return 'Paused';
-  return read(player?.getState, player) ?? (video.readyState < 3 ? 'Buffering' : 'Playing');
+function getPlaybackStatus(
+  video: HTMLVideoElement,
+  player: StreamStatsPlayer | null,
+): { label: string; tone: StreamPlaybackTone } {
+  if (video.ended) return { label: 'Ended', tone: 'idle' };
+  if (video.paused) return { label: 'Paused', tone: 'idle' };
+  const state = read(player?.getState, player) ?? (video.readyState < 3 ? 'Buffering' : 'Playing');
+  const lower = state.toLowerCase();
+  if (lower.includes('play')) return { label: state, tone: 'playing' };
+  if (lower.includes('buffer') || lower.includes('stall') || lower.includes('load')) {
+    return { label: state, tone: 'warning' };
+  }
+  return { label: state, tone: 'idle' };
 }
 
-export function readStreamStats(video: HTMLVideoElement, player: StreamStatsPlayer | null): StreamStatsGroup[] {
+export function readStreamStats(video: HTMLVideoElement, player: StreamStatsPlayer | null): StreamStatsSnapshot {
+  const route = getKickRoute(
+    video.ownerDocument.location.pathname,
+    video.ownerDocument.location.search,
+    video.ownerDocument.location.hostname,
+  );
+  const liveLatency = validNumber(read(player?.getLiveLatency, player), true);
+  // Firefox MSE reports live streams with a huge finite duration (~9.2e12 s) instead of Infinity.
+  const isLive =
+    route.kind !== 'vod' &&
+    route.kind !== 'clip' &&
+    (!Number.isFinite(video.duration) || video.duration > 1_000_000_000 || liveLatency !== null);
   const quality = asRecord(read(player?.getQuality, player));
   const autoQuality = read(player?.isAutoQualityMode, player);
+  const sourceFps = validNumber(quality?.framerate, true);
   const playbackFps = video.paused || video.ended ? 0 : validNumber(read(player?.getVideoFrameRate, player));
   const frames = read(video.getVideoPlaybackQuality, video);
+  const droppedFrames = validNumber(read(player?.getDroppedFrames, player)) ?? validNumber(frames?.droppedVideoFrames);
   const decodedFrames =
     validNumber(read(player?.getDecodedFrames, player)) ??
     (frames ? validNumber(Math.max(0, frames.totalVideoFrames - frames.droppedVideoFrames)) : null);
-  const droppedFrames = validNumber(read(player?.getDroppedFrames, player)) ?? validNumber(frames?.droppedVideoFrames);
+  const width = video.videoWidth || validNumber(quality?.width, true);
+  const height = video.videoHeight || validNumber(quality?.height, true);
   const lowLatency = read(player?.isLiveLowLatency, player);
+  const status = getPlaybackStatus(video, player);
+  const rateSuffix = formatPlaybackRate(video.playbackRate);
+  const version = read(player?.getVersion, player);
 
-  return [
+  const playbackRows: StreamStat[] = [
+    { label: 'State', value: rateSuffix ? `${status.label} · ${rateSuffix}` : status.label },
+    ...(isLive ? [{ label: 'Live delay', value: formatMetric(liveLatency, ' s') }] : []),
     {
-      title: 'Video',
-      rows: [
-        {
-          label: 'Quality',
-          value: typeof quality?.name === 'string' ? `${quality.name}${autoQuality ? ' · Auto' : ''}` : 'Unavailable',
-        },
-        {
-          label: 'Resolution',
-          value: video.videoWidth && video.videoHeight ? `${video.videoWidth} × ${video.videoHeight}` : 'Unavailable',
-        },
-        { label: 'Source FPS', value: formatMetric(validNumber(quality?.framerate, true), ' fps', 0) },
-        { label: 'Playback FPS', value: formatMetric(playbackFps, ' fps', 0) },
-        {
-          label: 'Bitrate',
-          value: formatBitrate(
-            validNumber(read(player?.getVideoBitRate, player), true) ?? validNumber(quality?.bitrate, true),
-          ),
-        },
-        {
-          label: 'Bandwidth estimate',
-          value: formatBitrate(validNumber(read(player?.getBandwidthEstimate, player), true)),
-        },
-        {
-          label: 'Codecs',
-          value: typeof quality?.codecs === 'string' ? quality.codecs.split(',').join(', ') : 'Unavailable',
-        },
-      ],
+      label: 'Buffer',
+      value: formatMetric(validNumber(read(player?.getBufferDuration, player)) ?? getBufferDuration(video), ' s'),
     },
-    {
-      title: 'Playback',
-      rows: [
-        { label: 'State', value: getPlaybackState(video, player) },
-        {
-          label: 'Live delay',
-          value: Number.isFinite(video.duration)
-            ? 'Not live'
-            : formatMetric(validNumber(read(player?.getLiveLatency, player)), ' s'),
-        },
-        {
-          label: 'Buffer',
-          value: formatMetric(validNumber(read(player?.getBufferDuration, player)) ?? getBufferDuration(video), ' s'),
-        },
-        { label: 'Playback speed', value: formatMetric(validNumber(video.playbackRate, true), '×') },
-        { label: 'Decoded frames', value: decodedFrames?.toLocaleString() ?? 'Unavailable' },
-        { label: 'Dropped frames', value: droppedFrames?.toLocaleString() ?? 'Unavailable' },
-      ],
-    },
-    {
-      title: 'Player',
-      rows: [
-        { label: 'Display size', value: `${video.clientWidth} × ${video.clientHeight}` },
-        { label: 'Low latency', value: lowLatency === null ? 'Unavailable' : lowLatency ? 'On' : 'Off' },
-        { label: 'Protocol', value: read(player?.getProtocol, player) ?? 'Unavailable' },
-        { label: 'Player version', value: read(player?.getVersion, player) ?? 'Unavailable' },
-      ],
-    },
+    { label: 'Frames', value: formatFrames(droppedFrames, decodedFrames) },
   ];
+
+  const playerRows: StreamStat[] = [
+    ...(isLive && lowLatency !== null ? [{ label: 'Low latency', value: lowLatency ? 'Enabled' : 'Disabled' }] : []),
+    { label: 'Protocol', value: read(player?.getProtocol, player) ?? 'Unavailable' },
+    { label: 'IVS Player', value: version ? (version.startsWith('v') ? version : `v${version}`) : 'Unavailable' },
+  ];
+
+  return {
+    tone: status.tone,
+    groups: [
+      {
+        title: 'Video',
+        rows: [
+          {
+            label: 'Quality',
+            value: typeof quality?.name === 'string' ? `${quality.name}${autoQuality ? ' · Auto' : ''}` : 'Unavailable',
+          },
+          { label: 'Resolution', value: width && height ? `${width} × ${height}` : 'Unavailable' },
+          {
+            label: 'Viewport',
+            value:
+              video.clientWidth && video.clientHeight ? `${video.clientWidth} × ${video.clientHeight}` : 'Unavailable',
+          },
+          { label: 'FPS', value: formatFps(playbackFps, sourceFps) },
+          {
+            label: 'Bitrate',
+            value: formatBitrate(
+              validNumber(read(player?.getVideoBitRate, player), true) ?? validNumber(quality?.bitrate, true),
+            ),
+          },
+          { label: 'Bandwidth', value: formatBitrate(validNumber(read(player?.getBandwidthEstimate, player), true)) },
+          {
+            label: 'Codecs',
+            value: typeof quality?.codecs === 'string' ? quality.codecs.split(',').join(', ') : 'Unavailable',
+          },
+        ],
+      },
+      { title: 'Playback', rows: playbackRows },
+      { title: 'Player', rows: playerRows },
+    ],
+  };
+}
+
+export function formatStreamStatsText(groups: StreamStatsGroup[]): string {
+  return groups
+    .map((group) => `${group.title}\n${group.rows.map((row) => `  ${row.label}: ${row.value}`).join('\n')}`)
+    .join('\n\n');
 }

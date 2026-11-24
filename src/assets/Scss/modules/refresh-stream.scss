@@ -17,7 +17,6 @@
 
   &:hover:not(:disabled),
   &:focus-visible {
-    color: var(--zenx-kick-accent-color);
     background: var(--edge-color-state-hovered, rgb(255 255 255 / 5%));
   }
 

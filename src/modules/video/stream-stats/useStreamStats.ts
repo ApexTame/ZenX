@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { getNativePlayer } from '~/composables/usePlayerHost';
 import { isStreamStatsPlayer, readStreamStats } from '~/modules/video/stream-stats/streamStats';
-import type { StreamStatsGroup } from '~/modules/video/stream-stats/streamStats';
+import type { StreamStatsSnapshot } from '~/modules/video/stream-stats/streamStats';
 
-function sampleStreamStats(video: HTMLVideoElement): StreamStatsGroup[] {
+function sampleStreamStats(video: HTMLVideoElement): StreamStatsSnapshot {
   try {
     return readStreamStats(video, getNativePlayer(video, isStreamStatsPlayer));
   } catch {
@@ -12,22 +12,26 @@ function sampleStreamStats(video: HTMLVideoElement): StreamStatsGroup[] {
   }
 }
 
-export function useStreamStats(video: HTMLVideoElement): StreamStatsGroup[] {
+export function useStreamStats(video: HTMLVideoElement): StreamStatsSnapshot {
   const [stats, setStats] = useState(() => sampleStreamStats(video));
+
   useEffect(() => {
     const pageDocument = video.ownerDocument;
     const pageWindow = pageDocument.defaultView;
     if (!pageWindow) return;
+
     const sample = (): void => {
       if (!pageDocument.hidden) setStats(sampleStreamStats(video));
     };
+
     sample();
-    const timer = pageWindow.setInterval(sample, 1000);
+    const timer = pageWindow.setInterval(sample, 1_000);
     pageDocument.addEventListener('visibilitychange', sample);
     return (): void => {
       pageWindow.clearInterval(timer);
       pageDocument.removeEventListener('visibilitychange', sample);
     };
   }, [video]);
+
   return stats;
 }
