@@ -1,4 +1,4 @@
-#sidebar-wrapper > .no-scrollbar:not([data-zenx-sidebar-ready]) {
+html[data-zenx-sidebar-pending] #sidebar-wrapper > .no-scrollbar:not([data-zenx-sidebar-ready]) {
   visibility: hidden;
 }
 

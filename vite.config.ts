@@ -143,7 +143,6 @@ export default defineConfig(({ mode }): UserConfig => {
         exclude: [
           /[\\/]node_modules[\\/]|\0rolldown[\\/]runtime\.js/u,
           /[\\/]src[\\/]assets[\\/]Icons[\\/]/u,
-          /[\\/]sidebar-(?:favorites|following-tools)[\\/]components[\\/]Native[^\\/]*\.tsx$/u,
           /[\\/]sidebars[\\/]components[\\/]Native[^\\/]*\.tsx$/u,
         ],
       }),
