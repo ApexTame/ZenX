@@ -3,6 +3,7 @@
 - Fixed: 7TV channel emote sets now use the Kick channel's profile picture.
 - Fixed: VOD heatmap failing to load across the full timeline on first open.
 - Fixed: Adaptive Speed recurring buffering and repeated playback speed changes.
+- Fixed: Chat Search filtering for @-prefixed usernames and native Kick emote icons in Chat Stats.
 - Added: YouTube URL Previews and Twitch Clip Previews under Chat > URL Previews.
 - Added: Hide Custom Elements picker and manager under Layout > Custom.
 - Added: Sidebar Stream Preview Size setting under Sidebar.
@@ -10,7 +11,6 @@
 - Added: Disable Native Sidebar Previews setting under Sidebar.
 - Improved: Chat Search speed, stats cards, and local follow date and time in user profiles.
 - Improved: VOD and clip chat for smoother experience.
-- Fixed: Chat Search filtering for @-prefixed usernames and native Kick emote icons in Chat Stats.
 - Improved: Performance for ZenX overall.
 - Improved: ZenX Settings button to match Kick's native header buttons.
 - Improved: Completely overhauled ZenX Custom Chat.
