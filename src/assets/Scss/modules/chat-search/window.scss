@@ -1,0 +1,335 @@
+.zenx-search-button {
+  position: absolute;
+  top: 50%;
+  right: 52px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  transform: translateY(-50%);
+  border-radius: var(--edge-radius-md, var(--zenx-radius));
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  color: #fff;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color 150ms cubic-bezier(0.4, 0, 0.2, 1),
+    scale 150ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  &[data-replay] {
+    right: 12px;
+  }
+
+  &:has(~ .zenx-settings-button[data-popout]) {
+    right: 86px;
+
+    &[data-replay] {
+      right: 48px;
+    }
+  }
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  &:hover {
+    background: var(--edge-color-state-hovered, rgb(255 255 255 / 5%));
+  }
+
+  &:active {
+    scale: 0.95;
+    background: var(--edge-color-state-pressed, rgb(255 255 255 / 10%));
+  }
+
+  &:focus-visible {
+    outline-color: var(--edge-focusRing-outline-color-default, #fff);
+  }
+}
+
+.zenx-search {
+  --zenx-search-surface: var(--zenx-background-elevated);
+  position: fixed;
+  z-index: 99998;
+  display: flex;
+  flex-direction: column;
+  width: 780px;
+  height: 560px;
+  min-width: min(420px, 100vw - 16px);
+  min-height: min(320px, 100vh - 16px);
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow: hidden;
+  resize: both;
+  border: 1px solid var(--zenx-border);
+  border-radius: 8px;
+  background: var(--zenx-background);
+  box-shadow: var(--zenx-shadow-elevated);
+  color: var(--zenx-text);
+  font: 13px/1.5 var(--zenx-font-family);
+  animation: zenx-search-fade-in 160ms ease-out;
+
+  &[data-closing] {
+    pointer-events: none;
+    animation: zenx-search-fade-out 160ms ease-in forwards;
+  }
+
+  &[data-transparent] {
+    --zenx-search-surface: rgb(255 255 255 / 4%);
+    background: rgb(10 10 10 / 88%);
+  }
+
+  button {
+    border-radius: 4px;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+
+    &:hover:not(:disabled) {
+      background: var(--zenx-background-highlight);
+    }
+
+    &:focus-visible {
+      outline: 1px solid var(--zenx-accent);
+      outline-offset: 2px;
+    }
+  }
+
+  input {
+    min-width: 0;
+    padding: 6px 10px;
+    border: 1px solid var(--zenx-border-subtle);
+    border-radius: 4px;
+    background: var(--zenx-search-surface);
+    color: var(--zenx-text);
+    font: inherit;
+
+    &::placeholder {
+      color: var(--zenx-text-muted);
+    }
+
+    &:focus {
+      outline: 0;
+      border-color: var(--zenx-accent);
+    }
+  }
+
+  svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+  }
+
+  .muted-text {
+    color: var(--zenx-text-muted);
+  }
+}
+
+.zenx-search-header {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--zenx-border-subtle);
+  cursor: move;
+  user-select: none;
+
+  > svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .title {
+    flex: 1;
+    font-weight: 600;
+  }
+
+  > button {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    color: var(--zenx-text-secondary);
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+
+    &:hover:not(:disabled),
+    &[data-active] {
+      color: var(--zenx-text);
+    }
+
+    &[data-active] {
+      background: var(--zenx-background-highlight);
+    }
+  }
+}
+
+.zenx-search-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.zenx-search-sidebar {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 4px;
+  width: 52px;
+  padding: 10px 6px;
+  border-right: 1px solid var(--zenx-border-subtle);
+
+  .spacer {
+    flex: 1;
+  }
+
+  button {
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: 36px;
+    border-radius: 6px;
+    color: var(--zenx-text-muted);
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+
+    &:hover:not(:disabled) {
+      background: var(--edge-color-state-hovered, rgb(255 255 255 / 5%));
+      color: var(--zenx-text);
+    }
+
+    &[data-active] {
+      background: var(--zenx-background-highlight);
+      color: var(--zenx-text);
+
+      &::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 8px;
+        bottom: 8px;
+        width: 2px;
+        border-radius: 2px;
+        background: var(--zenx-accent);
+      }
+    }
+  }
+}
+
+.zenx-search-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.zenx-search-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  gap: 10px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--zenx-border-subtle);
+  color: var(--zenx-text-muted);
+  font-size: 11px;
+
+  .channel-info {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .footer-meta {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 8px;
+  }
+
+  .result-count {
+    font-variant-numeric: tabular-nums;
+  }
+
+  button {
+    padding: 3px 8px;
+    border: 1px solid var(--zenx-border-subtle);
+    color: var(--zenx-text-secondary);
+    font-size: 11px;
+
+    &:hover:not(:disabled) {
+      color: var(--zenx-text);
+    }
+  }
+}
+
+.zenx-search-toast {
+  position: fixed;
+  z-index: 100000;
+  padding: 6px 12px;
+  border: 1px solid var(--zenx-border);
+  border-radius: 6px;
+  background: var(--zenx-background-elevated);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 30%);
+  pointer-events: none;
+  color: var(--zenx-text);
+  font: 12px/1.4 var(--zenx-font-family);
+}
+
+@keyframes zenx-search-fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes zenx-search-fade-out {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zenx-search {
+    animation: none;
+
+    &[data-closing] {
+      opacity: 0;
+      animation: none;
+    }
+  }
+
+  .zenx-search-button {
+    transition: none;
+  }
+}
+
+@media (width <= 600px) {
+  .zenx-search-sidebar {
+    width: 44px;
+    padding-inline: 4px;
+  }
+
+  .zenx-search-footer {
+    flex-wrap: wrap;
+  }
+}

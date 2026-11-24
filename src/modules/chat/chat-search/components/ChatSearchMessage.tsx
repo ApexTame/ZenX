@@ -1,9 +1,10 @@
+import { memo } from 'react';
 import type { AnimationEvent, KeyboardEvent, MouseEvent } from 'react';
 import { ChatUser } from '~/app/chat/Chat/ChatUser';
 import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
-import { Tooltip } from '~/UI/Tooltip';
-import type { SearchMessage } from '~/modules/chat/chat-search/useChatSearchPanel';
+import type { SearchMessage } from '~/modules/chat/chat-search/core/searchTypes';
 import type { EmoteMap } from '~/types/emotes';
+import { Tooltip } from '~/UI/Tooltip';
 
 interface MessageActions {
   onSeek: (seconds: number) => void;
@@ -17,7 +18,7 @@ interface ChatSearchMessageProps extends MessageActions {
   onContext?: (id: string | null) => void;
 }
 
-export function ChatSearchMessage({
+export const ChatSearchMessage = memo(function ChatSearchMessage({
   entry,
   emotes,
   selected,
@@ -34,11 +35,13 @@ export function ChatSearchMessage({
     if (window.getSelection()?.toString()) return;
     toggleContext();
   };
+
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
     event.preventDefault();
     toggleContext();
   };
+
   const handleCopy = (event: MouseEvent<HTMLElement>, value = message.content): void => {
     event.preventDefault();
     event.stopPropagation();
@@ -47,7 +50,7 @@ export function ChatSearchMessage({
 
   return (
     <div
-      className="zenx-chat-search-message"
+      className="zenx-search-message"
       data-context={!onContext || undefined}
       data-selected={selected || undefined}
       onClick={onContext ? handleClick : undefined}
@@ -58,12 +61,14 @@ export function ChatSearchMessage({
     >
       <Tooltip variant="chat" content={timestampTooltip}>
         {seconds === null ? (
-          <span className="zenx-chat-search-time" onContextMenu={(event) => handleCopy(event, time)}>
+          <span className="timestamp" onContextMenu={(event) => handleCopy(event, time)}>
             {time}
           </span>
         ) : (
           <button
-            className="zenx-chat-search-time"
+            type="button"
+            className="timestamp"
+            data-seekable=""
             onClick={() => onSeek(seconds)}
             onContextMenu={(event) => handleCopy(event, time)}
           >
@@ -71,9 +76,9 @@ export function ChatSearchMessage({
           </button>
         )}
       </Tooltip>
-      <div className="zenx-chat-search-message-content">
+      <div className="message-body">
         {message.reply && (
-          <div className="zenx-chat-search-reply">
+          <div className="reply-preview">
             <span>Replying to {message.reply.username}: </span>
             <MessageTokens content={message.reply.content} emotes={emotes} />
           </div>
@@ -85,11 +90,11 @@ export function ChatSearchMessage({
         <span>
           <MessageTokens content={message.content} emotes={emotes} />
         </span>
-        {message.moderationState && <span className="zenx-chat-search-muted"> ({message.moderationState})</span>}
+        {message.moderationState && <span className="muted-text"> ({message.moderationState})</span>}
       </div>
     </div>
   );
-}
+});
 
 interface ChatSearchContextProps extends MessageActions {
   messages: SearchMessage[];
@@ -120,16 +125,18 @@ export function ChatSearchContext({
 }: ChatSearchContextProps): React.JSX.Element {
   return (
     <div
-      className="zenx-chat-search-context-reveal"
+      className="zenx-search-context-reveal"
       ref={revealWithoutAnimation}
       onAnimationEnd={closing ? undefined : revealAfterAnimation}
       inert={closing}
     >
       <div>
-        <div className="zenx-chat-search-context">
-          <div className="zenx-chat-search-context-title">
+        <div className="zenx-search-context">
+          <div className="context-header">
             <span>Surrounding messages</span>
-            <button onClick={onClose}>Close</button>
+            <button type="button" onClick={onClose}>
+              Close
+            </button>
           </div>
           {messages.map((entry) => (
             <ChatSearchMessage

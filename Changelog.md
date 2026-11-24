@@ -6,8 +6,11 @@
 - Added: YouTube URL Previews and Twitch Clip Previews under Chat > URL Previews.
 - Added: Hide Custom Elements picker and manager under Layout > Custom.
 - Added: Sidebar Stream Preview Size setting under Sidebar.
+- Added: All Channels scope in Chat Search User Lookup to inspect any user in any channel.
 - Added: Disable Native Sidebar Previews setting under Sidebar.
+- Improved: Chat Search speed, stats cards, and local follow date and time in user profiles.
 - Improved: VOD and clip chat for smoother experience.
+- Fixed: Chat Search filtering for @-prefixed usernames and native Kick emote icons in Chat Stats.
 - Improved: Performance for ZenX overall.
 - Improved: ZenX Settings button to match Kick's native header buttons.
 - Improved: Completely overhauled ZenX Custom Chat.

@@ -1,17 +1,20 @@
-import SelectBox from '~/app/settings/components/inputs/SelectBox';
 import { useId } from 'react';
-import type { ChatSearchTimeRange as TimeRange } from '~/modules/chat/chat-search/useChatSearchTimeRange';
+import SelectBox from '~/app/settings/components/inputs/SelectBox';
+import type { SelectOption } from '~/app/settings/components/inputs/SelectBox';
+import type { SearchTimeMode } from '~/modules/chat/chat-search/core/searchTypes';
+import type { TimeRangeInput as TimeRange } from '~/modules/chat/chat-search/hooks/useTimeRange';
 
-const timeModes = [
+const timeModes: SelectOption<SearchTimeMode>[] = [
   { value: 'vod', label: 'VOD timestamp' },
   { value: 'local', label: 'Local time' },
-] as const;
+];
 
 function ChatSearchTimeInput({ field, range }: { field: 'from' | 'to'; range: TimeRange }): React.JSX.Element {
   const inputId = useId();
   const from = field === 'from';
+
   return (
-    <div className="zenx-chat-search-time-field">
+    <div className="time-field">
       <div>
         <label htmlFor={inputId}>{from ? 'From' : 'To'}</label>
         <button
@@ -39,11 +42,11 @@ function ChatSearchTimeInput({ field, range }: { field: 'from' | 'to'; range: Ti
 
 export function ChatSearchTimeRange({ range }: { range: TimeRange }): React.JSX.Element {
   return (
-    <div className="zenx-chat-search-time-range">
-      <div className="zenx-chat-search-time-mode">
+    <div className="time-range">
+      <div className="time-mode">
         <SelectBox
           ariaLabel="Search time mode"
-          options={[...timeModes]}
+          options={timeModes}
           value={range.mode}
           disabled={!range.available}
           onChange={range.setMode}
@@ -53,7 +56,7 @@ export function ChatSearchTimeRange({ range }: { range: TimeRange }): React.JSX.
         </button>
       </div>
       <form
-        className="zenx-chat-search-vod"
+        className="time-inputs"
         onSubmit={(event) => {
           event.preventDefault();
           range.apply();
@@ -61,15 +64,12 @@ export function ChatSearchTimeRange({ range }: { range: TimeRange }): React.JSX.
       >
         <ChatSearchTimeInput field="from" range={range} />
         <ChatSearchTimeInput field="to" range={range} />
-        <button className="zenx-chat-search-user-submit" disabled={!range.canApply} type="submit">
+        <button className="search-submit" disabled={!range.canApply} type="submit">
           Apply
         </button>
       </form>
       {(range.error || range.mode === 'vod') && (
-        <span
-          className={range.error ? 'zenx-chat-search-time-error' : 'zenx-chat-search-time-hint'}
-          role={range.error ? 'status' : undefined}
-        >
+        <span className="time-hint" data-error={range.error ? '' : undefined} role={range.error ? 'status' : undefined}>
           {range.error ?? 'VOD timestamps use hh:mm:ss, mm:ss, or seconds.'}
         </span>
       )}

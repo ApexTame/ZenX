@@ -17,13 +17,45 @@ export function hasActiveUserModeration(messages: UserCardMessage[]): boolean {
   );
 }
 
+const userCardDateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+const userCardDateTimeFormat = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+});
+const userCardFullDateTimeFormat = new Intl.DateTimeFormat(undefined, {
+  dateStyle: 'medium',
+  timeStyle: 'medium',
+});
+
+function parseUserCardTimestamp(value: string): { date: Date; hasTime: boolean } | null {
+  const dateOnly = value.match(/^(\d{4})-(\d{2})-(\d{2})$/u);
+  if (dateOnly) {
+    const date = new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]));
+    return Number.isNaN(date.getTime()) ? null : { date, hasTime: false };
+  }
+  const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/u.test(value) ? `${value.replace(' ', 'T')}Z` : value;
+  const date = new Date(normalized);
+  return Number.isNaN(date.getTime()) ? null : { date, hasTime: true };
+}
+
 export function formatUserCardDate(value: string): string {
-  const dateParts = value.match(/^(\d{4})-(\d{2})-(\d{2})$/u);
-  const date = dateParts
-    ? new Date(Number(dateParts[1]), Number(dateParts[2]) - 1, Number(dateParts[3]))
-    : new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).format(date);
+  const parsed = parseUserCardTimestamp(value);
+  return parsed ? userCardDateFormat.format(parsed.date) : '';
+}
+
+export function formatUserCardDateTime(value: string): string {
+  const parsed = parseUserCardTimestamp(value);
+  if (!parsed) return '';
+  return parsed.hasTime ? userCardDateTimeFormat.format(parsed.date) : userCardDateFormat.format(parsed.date);
+}
+
+export function formatUserCardFullDateTime(value: string): string | undefined {
+  const parsed = parseUserCardTimestamp(value);
+  if (!parsed) return undefined;
+  return parsed.hasTime ? userCardFullDateTimeFormat.format(parsed.date) : userCardDateFormat.format(parsed.date);
 }
 
 export function getSubscriptionText(profile: UserCardProfile): string | null {

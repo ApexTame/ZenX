@@ -1,4 +1,4 @@
-:is(zenx-container, .zenx-mod-logger, .zenx-chat-search-window) {
+:is(zenx-container, .zenx-mod-logger, .zenx-search) {
   .zenx-chat-message-container {
     position: relative;
     display: block;
@@ -179,7 +179,7 @@
 }
 
 .zenx-native-messages {
-  :is(zenx-container, .zenx-mod-logger, .zenx-chat-search-window) {
+  :is(zenx-container, .zenx-mod-logger, .zenx-search) {
     .zenx-chat-message-container {
       width: auto;
       margin-inline: 8px;
@@ -191,7 +191,7 @@
 
 @media (min-width: 1024px) {
   .zenx-native-messages {
-    :is(zenx-container, .zenx-mod-logger, .zenx-chat-search-window) {
+    :is(zenx-container, .zenx-mod-logger, .zenx-search) {
       .zenx-chat-message-container {
         margin-inline: 12px;
       }
@@ -211,7 +211,7 @@
     }
   }
 
-  :is(.zenx-mod-logger, .zenx-chat-search-window) {
+  :is(.zenx-mod-logger, .zenx-search) {
     .zenx-message {
       &:nth-child(even) .zenx-chat-message-container {
         --zenx-message-background: var(--zenx-chat-alternate-background-color);

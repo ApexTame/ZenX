@@ -1,32 +1,90 @@
+import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useChatContext } from '~/app/chat/ChatContext';
+import SearchIcon from '~/assets/Icons/ControlIcons/SearchIcon';
+import { getChatHostFiber } from '~/common/chat/chatHost';
 import { useToggleSetting } from '~/composables/useModuleSetting';
+import { watchReactHost } from '~/composables/UseReactHook';
+import ChatSearchPanel from '~/modules/chat/chat-search/components/ChatSearchPanel';
+import { createChatSearchSession } from '~/modules/chat/chat-search/core/searchSession';
 import { ComponentPortal } from '~/modules/mountComponent';
 import { Tooltip } from '~/UI/Tooltip';
-import SearchIcon from '~/assets/Icons/ControlIcons/SearchIcon';
-import { useChatSearch } from '~/modules/chat/chat-search/useChatSearch';
-import ChatSearchPanel from '~/modules/chat/chat-search/components/ChatSearchPanel';
 
 function ActiveChatSearch(): React.JSX.Element {
-  const { store, anchor, open, closing, isReplay, pageDocument, close, toggle } = useChatSearch();
+  const { timeline, host, settings } = useChatContext();
+  const [session] = useState(createChatSearchSession);
+  const [anchor, setAnchor] = useState<{ element: HTMLElement; replay: boolean } | null>(null);
+  const [open, setOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
+
+  const close = useCallback((): void => {
+    setOpen(false);
+    setClosing(true);
+  }, []);
+
+  const toggle = useCallback((): void => {
+    if (open) {
+      close();
+      return;
+    }
+    setClosing(false);
+    setOpen(true);
+  }, [close, open]);
+
+  useEffect(() => {
+    if (!closing) return;
+    const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 160;
+    const timer = window.setTimeout(() => setClosing(false), delay);
+    return (): void => window.clearTimeout(timer);
+  }, [closing]);
+
+  useEffect(() => session.attach(timeline), [session, timeline]);
+
+  useEffect(() => {
+    session.setActive(open);
+    return (): void => session.setActive(false);
+  }, [open, session]);
+
+  useEffect(() => {
+    if (!open) return;
+    session.setEmotes([...settings.emotes.keys()]);
+  }, [open, session, settings.emotes]);
+
+  useEffect(
+    () =>
+      watchReactHost(
+        (props, fiber) =>
+          (props['aria-label'] === 'Show active chatters' || props.children === 'Chat Replay') &&
+          fiber.stateNode instanceof Node &&
+          (getChatHostFiber(host)?.stateNode as HTMLElement | null)?.contains(fiber.stateNode) === true,
+        (element) => {
+          setAnchor({ element, replay: element.textContent === 'Chat Replay' });
+          return (): void => setAnchor((current) => (current?.element === element ? null : current));
+        },
+      ),
+    [host],
+  );
+
   return (
     <>
-      {anchor?.parentElement && (
-        <ComponentPortal target={anchor.parentElement} before={anchor}>
+      {anchor?.element.parentElement && (
+        <ComponentPortal target={anchor.element.parentElement} before={anchor.element}>
           <Tooltip content="Search chat" offset={16}>
             <button
-              className="zenx-chat-search-button"
-              data-replay={isReplay || undefined}
+              type="button"
+              className="zenx-search-button"
+              data-replay={anchor.replay || undefined}
               aria-label="Search chat"
               aria-expanded={open}
               onClick={toggle}
             >
-              <SearchIcon />
+              <SearchIcon aria-hidden="true" />
             </button>
           </Tooltip>
         </ComponentPortal>
       )}
       {(open || closing) &&
-        createPortal(<ChatSearchPanel store={store} closing={closing} onClose={close} />, pageDocument.body)}
+        createPortal(<ChatSearchPanel session={session} closing={closing} onClose={close} />, host.ownerDocument.body)}
     </>
   );
 }

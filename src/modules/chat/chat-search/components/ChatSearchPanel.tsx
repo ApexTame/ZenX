@@ -1,31 +1,44 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useDraggable } from '~/composables/useDraggable';
-import type { SearchResults } from '~/modules/chat/chat-search/chatSearchIndex';
-import type { ChatSearchStore } from '~/modules/chat/chat-search/chatSearchStore';
 import { ChatSearchControls } from '~/modules/chat/chat-search/components/ChatSearchControls';
 import { ChatSearchHeader } from '~/modules/chat/chat-search/components/ChatSearchHeader';
 import { ChatSearchLoading } from '~/modules/chat/chat-search/components/ChatSearchLoading';
 import { ChatSearchResults } from '~/modules/chat/chat-search/components/ChatSearchResults';
 import { ChatSearchSidebar } from '~/modules/chat/chat-search/components/ChatSearchSidebar';
 import { ChatSearchStats } from '~/modules/chat/chat-search/components/ChatSearchStats';
-import { ChatSearchUsers } from '~/modules/chat/chat-search/components/ChatSearchUsers';
 import { ChatSearchCopyNotice, ChatSearchFooter } from '~/modules/chat/chat-search/components/ChatSearchStatus';
-import { useChatSearchPanel } from '~/modules/chat/chat-search/useChatSearchPanel';
+import { ChatSearchUsers } from '~/modules/chat/chat-search/components/ChatSearchUsers';
+import type { ChatSearchSession } from '~/modules/chat/chat-search/core/searchSession';
+import type { SearchResults } from '~/modules/chat/chat-search/core/searchTypes';
+import { useSearchPanel } from '~/modules/chat/chat-search/hooks/useSearchPanel';
 
 interface ChatSearchPanelProps {
-  store: ChatSearchStore;
+  session: ChatSearchSession;
   closing: boolean;
   onClose: () => void;
 }
 
-function getEmptyText(results: SearchResults, isVod: boolean): string | null {
+function getEmptyState(results: SearchResults, isVod: boolean): { title: string; description: string } | null {
   if (results.total || results.error) return null;
-  if (results.indexed) return 'No matching messages.';
-  return isVod ? 'No messages loaded in this range.' : 'Waiting for chat messages…';
+  if (results.indexed) {
+    return {
+      title: 'No matching messages',
+      description: 'Try a different phrase, username, or emote name.',
+    };
+  }
+  return isVod
+    ? {
+        title: 'No messages in this range',
+        description: 'Adjust the VOD time range to search another part of the broadcast.',
+      }
+    : {
+        title: 'Waiting for chat messages…',
+        description: 'New messages in this channel will appear here as they arrive.',
+      };
 }
 
-export default function ChatSearchPanel({ store, closing, onClose }: ChatSearchPanelProps): React.JSX.Element {
-  const search = useChatSearchPanel(store);
+export default function ChatSearchPanel({ session, closing, onClose }: ChatSearchPanelProps): React.JSX.Element {
+  const search = useSearchPanel(session);
   const [transparent, setTransparent] = useState(false);
   const { element, style, startDragging } = useDraggable({
     initialPosition: { x: Math.max(8, (window.innerWidth - 780) / 2), y: Math.max(8, (window.innerHeight - 560) / 2) },
@@ -33,18 +46,76 @@ export default function ChatSearchPanel({ store, closing, onClose }: ChatSearchP
     closeOnOutside: false,
     onClose,
   });
+
+  const toggleTransparency = useCallback((): void => {
+    setTransparent((current) => !current);
+  }, []);
+
   const { snapshot, query, range } = search;
   const { results } = snapshot;
   const canExport = search.ready && results.total > 0 && !results.error;
-  const emptyText = getEmptyText(results, search.isVod);
-  const resultsKey = JSON.stringify([query.text, query.username, query.newestFirst, range.from, range.to]);
-  const toggleTransparency = (): void => setTransparent((current) => !current);
+  const hasFilter = Boolean(query.text || query.username.trim());
+  const emptyState = getEmptyState(results, search.isVod);
+  const resultsKey = `${query.text}\0${query.username}\0${query.newestFirst ? 1 : 0}\0${range.from}\0${range.to}`;
+
+  const renderMainContent = (): React.JSX.Element => {
+    if (search.tab === 'users') {
+      return <ChatSearchUsers channel={search.channel} onCopy={search.copy} onSeek={search.seek} />;
+    }
+
+    if (search.tab === 'stats') {
+      if (!search.ready) {
+        return (
+          <ChatSearchLoading
+            progress={snapshot.progress}
+            indexed={results.indexed}
+            error={snapshot.error ?? results.error}
+          />
+        );
+      }
+      return (
+        <div className="zenx-search-timeline">
+          <ChatSearchStats results={results} emotes={search.emotes} onSelect={search.filterStat} />
+        </div>
+      );
+    }
+
+    return (
+      <>
+        <ChatSearchControls query={query} vod={search.vod} onChange={search.changeQuery} />
+        {!range.valid && <span className="zenx-search-hint">Loading VOD timestamps…</span>}
+        {results.error && <div className="zenx-search-error">{results.error}</div>}
+        {search.ready ? (
+          <ChatSearchResults
+            key={resultsKey}
+            total={results.total}
+            start={results.start}
+            messages={search.messages}
+            context={search.context}
+            selectedId={query.contextId}
+            emotes={search.emotes}
+            emptyState={emptyState}
+            onWindow={session.setWindow}
+            onContext={search.selectContext}
+            onSeek={search.seek}
+            onCopy={search.copy}
+          />
+        ) : (
+          <ChatSearchLoading
+            progress={snapshot.progress}
+            indexed={results.indexed}
+            error={snapshot.error ?? results.error}
+          />
+        )}
+      </>
+    );
+  };
 
   return (
     <div
       ref={element}
       style={style}
-      className="zenx-chat-search-window"
+      className="zenx-search"
       data-transparent={transparent || undefined}
       data-closing={closing || undefined}
     >
@@ -54,48 +125,21 @@ export default function ChatSearchPanel({ store, closing, onClose }: ChatSearchP
         onToggleTransparency={toggleTransparency}
         onClose={onClose}
       />
-      <div className="zenx-chat-search-layout">
-        <ChatSearchSidebar tab={search.tab} canExport={canExport} onTabChange={search.setTab} onExport={store.export} />
-        <div className="zenx-chat-search-main">
-          {search.tab === 'users' ? (
-            <ChatSearchUsers channel={search.channel} onCopy={search.copy} onSeek={search.seek} />
-          ) : (
-            <>
-              <ChatSearchControls query={query} vod={search.vod} onChange={search.changeQuery} />
-              {!range.valid && <span className="zenx-chat-search-time-hint">Loading VOD timestamps…</span>}
-              {results.error && <div className="zenx-chat-search-error">{results.error}</div>}
-              {!search.ready ? (
-                <ChatSearchLoading
-                  progress={snapshot.progress}
-                  indexed={results.indexed}
-                  error={snapshot.error ?? results.error}
-                />
-              ) : search.tab === 'search' ? (
-                <ChatSearchResults
-                  key={resultsKey}
-                  total={results.total}
-                  start={results.start}
-                  messages={search.messages}
-                  context={search.context}
-                  selectedId={query.contextId}
-                  emotes={search.emotes}
-                  emptyText={emptyText}
-                  onWindow={store.setWindow}
-                  onContext={search.selectContext}
-                  onSeek={search.seek}
-                  onCopy={search.copy}
-                />
-              ) : (
-                <div className="zenx-chat-search-scroll">
-                  <ChatSearchStats results={results} emotes={search.emotes} onSelect={search.filterStat} />
-                </div>
-              )}
-            </>
-          )}
+      <div className="zenx-search-body">
+        <ChatSearchSidebar
+          tab={search.tab}
+          canExport={canExport}
+          onTabChange={search.setTab}
+          onExport={session.export}
+        />
+        <div className="zenx-search-content">
+          {renderMainContent()}
           <ChatSearchFooter
             channel={search.channel}
             isVod={search.isVod}
             wholeVod={search.wholeVod}
+            tab={search.tab}
+            hasFilter={hasFilter}
             snapshot={snapshot}
             onRetry={search.retry}
           />

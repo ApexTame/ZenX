@@ -1,0 +1,120 @@
+.zenx-search-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 14px;
+
+  .stats-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--zenx-border-subtle);
+    border-radius: 8px;
+    background: var(--zenx-search-surface);
+  }
+
+  .stats-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--zenx-border-subtle);
+  }
+
+  .stats-title {
+    color: var(--zenx-text);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .stats-subtitle {
+    color: var(--zenx-text-muted);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stats-list {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .stats-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 5px 8px;
+    overflow: hidden;
+    border-radius: 4px;
+    text-align: left;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: var(--zenx-stat-share, 0%);
+      background: color-mix(in srgb, var(--zenx-accent) 10%, transparent);
+      pointer-events: none;
+    }
+
+    > span {
+      position: relative;
+    }
+  }
+
+  .rank {
+    width: 20px;
+    flex-shrink: 0;
+    color: var(--zenx-text-muted);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .label {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    gap: 6px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    .zenx-chat-emote {
+      max-height: 20px;
+    }
+  }
+
+  .emote-name {
+    overflow: hidden;
+    color: var(--zenx-text-secondary);
+    font-size: 12px;
+    text-overflow: ellipsis;
+  }
+
+  .count {
+    flex-shrink: 0;
+    color: var(--zenx-text-secondary);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stats-empty {
+    padding: 12px 0;
+    color: var(--zenx-text-muted);
+    font-size: 12px;
+    text-align: center;
+  }
+}
+
+@media (width <= 600px) {
+  .zenx-search-stats {
+    grid-template-columns: 1fr;
+  }
+}
