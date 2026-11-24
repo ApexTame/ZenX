@@ -2,6 +2,8 @@
 
 ZenX adds custom chat, 7TV emotes, moderation tools, and player controls to Kick. It runs on Chromium and Firefox.
 
+ZenX is inspired by [7TV](https://github.com/SevenTV/Extension).
+
 ## Features
 
 - **Chat** — History, replies, badges, highlights, and user cards. Chat replay follows playback on VODs and clips.
