@@ -32,7 +32,7 @@ export default function SelectBox<T extends string>({
   } = useSelectBox({ value, options, onChange, disabled });
 
   return (
-    <div className={`zenx-select-box${disabled ? ' disabled' : ''}${isOpen ? ' open' : ''}`}>
+    <div className="zenx-select-box" data-disabled={disabled || undefined} data-open={isOpen || undefined}>
       <button
         ref={triggerRef}
         type="button"
@@ -56,7 +56,9 @@ export default function SelectBox<T extends string>({
           <div
             ref={menuRef}
             id={menuId}
-            className={`zenx-settings-popover zenx-select-box-menu${position.placement === 'top' ? ' top' : ''}`}
+            className="zenx-select-box-menu"
+            data-zenx-settings-popover=""
+            data-top={position.placement === 'top' || undefined}
             aria-label={ariaLabel}
             style={{
               top: position.top,
@@ -72,7 +74,9 @@ export default function SelectBox<T extends string>({
                   key={option.value}
                   type="button"
                   id={`${baseId}-option-${index}`}
-                  className={`zenx-select-box-option${index === highlightedIndex ? ' highlighted' : ''}${selected ? ' selected' : ''}`}
+                  className="zenx-select-box-option"
+                  data-highlighted={index === highlightedIndex || undefined}
+                  data-selected={selected || undefined}
                   aria-selected={selected}
                   onPointerMove={() => setHighlightedIndex(index)}
                   onClick={() => selectOption(index)}

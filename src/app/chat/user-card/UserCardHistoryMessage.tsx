@@ -30,11 +30,12 @@ export function UserCardHistoryMessage({ message, sender, emotes }: UserCardHist
   const identity = message.sender ?? sender;
   const usernameStyle = useSevenTvUsernameStyle(identity);
   const moderationLabel = getModerationLabel(message);
-  const className = message.moderationState
-    ? `zenx-user-card-message deleted ${message.moderationState}`
-    : 'zenx-user-card-message';
   return (
-    <div className={className}>
+    <div
+      className="zenx-user-card-message"
+      data-deleted={message.moderationState ? '' : undefined}
+      data-moderation={message.moderationState ?? undefined}
+    >
       <time className="zenx-user-card-message-time">{formatTime(message.createdAt)}</time>
       <span className="zenx-user-card-message-line">
         <span className="zenx-chat-user">
@@ -48,7 +49,10 @@ export function UserCardHistoryMessage({ message, sender, emotes }: UserCardHist
           <MessageTokens interactiveMentions content={message.content} emotes={emotes} />
         </span>
         {moderationLabel && (
-          <span className={`zenx-user-card-message-moderated ${message.moderationState}`}> {moderationLabel}</span>
+          <span className="zenx-user-card-message-moderated" data-moderation={message.moderationState}>
+            {' '}
+            {moderationLabel}
+          </span>
         )}
       </span>
     </div>

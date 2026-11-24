@@ -22,7 +22,7 @@ export function ModLogRow({ entry, emotes }: { entry: ModerationLogEntry; emotes
       role="listitem"
       title={`Received ${receivedAt.toLocaleString()}`}
     >
-      <span className={`zenx-user-message${message ? ' deleted' : ''}`}>
+      <span className="zenx-user-message" data-deleted={message ? '' : undefined}>
         <ChatTimestamp createdAt={receivedAt.toISOString()} />
         {message ? (
           <ChatUser sender={message.sender} />

@@ -1,4 +1,4 @@
-.zenx-tooltip.settings {
+.zenx-tooltip[data-variant='settings'] {
   --zenx-tooltip-surface: var(--zenx-settings-hover);
 
   .zenx-tooltip-content {

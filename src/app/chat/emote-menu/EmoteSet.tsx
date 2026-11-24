@@ -61,7 +61,7 @@ export const EmoteSet = memo(function EmoteSet({
     <div className="zenx-emote-set">
       <button className="zenx-emote-set-header" aria-expanded={!collapsed} onClick={() => onToggle(set.key)}>
         <ChevronDownIcon className={collapsed ? 'collapsed' : ''} />
-        <span className={`zenx-emote-set-avatar ${set.key === 'favorites' ? 'favorite' : provider}`}>
+        <span className="zenx-emote-set-avatar" data-provider={set.key === 'favorites' ? 'favorite' : provider}>
           <SetAvatar set={set} />
         </span>
         <span className="zenx-emote-set-name">{set.name}</span>
@@ -75,7 +75,8 @@ export const EmoteSet = memo(function EmoteSet({
               return (
                 <div key={`${emote.provider}:${emote.id}:${emote.name}`} className="zenx-emote-container">
                   <button
-                    className={emote.locked ? 'zenx-emote locked' : 'zenx-emote'}
+                    className="zenx-emote"
+                    data-locked={emote.locked || undefined}
                     title={
                       emote.locked
                         ? `${emote.name} · Subscribe to use this emote`
@@ -94,7 +95,8 @@ export const EmoteSet = memo(function EmoteSet({
                   </button>
                   {!emote.locked && (
                     <button
-                      className={favorite ? 'zenx-emote-favorite active' : 'zenx-emote-favorite'}
+                      className="zenx-emote-favorite"
+                      data-active={favorite || undefined}
                       aria-label={`${favorite ? 'Remove' : 'Add'} ${emote.name} ${favorite ? 'from' : 'to'} favorites`}
                       onClick={() => onToggleFavorite(emote)}
                     >

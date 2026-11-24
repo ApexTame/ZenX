@@ -35,7 +35,7 @@ export function HighlightMessagesEditor({ onClose }: ModuleEditorProps): React.J
     >
       <div className="zenx-highlight-message-roles" inert={!ready}>
         {HighlightMessageRoles.map((role) => (
-          <div className={`zenx-highlight-message-role${settings[role.id] ? ' active' : ''}`} key={role.id}>
+          <div className="zenx-highlight-message-role" data-active={settings[role.id] || undefined} key={role.id}>
             <div>
               <span>{role.label}</span>
               <span className="zenx-highlight-message-description">{role.description}</span>

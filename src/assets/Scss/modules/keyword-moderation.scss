@@ -3,7 +3,7 @@
     flex: none;
     font-size: 11px;
 
-    &.enabled {
+    &[data-enabled] {
       color: var(--zenx-accent);
     }
   }

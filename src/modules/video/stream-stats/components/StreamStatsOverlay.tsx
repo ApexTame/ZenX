@@ -56,7 +56,7 @@ export function StreamStatsOverlay({ video, onClose }: StreamStatsOverlayProps):
     >
       <div className="zenx-stream-stats-heading">
         <span className="zenx-stream-stats-title">
-          <span className={`zenx-stream-stats-dot ${tone}`} aria-hidden="true" />
+          <span className="zenx-stream-stats-dot" data-tone={tone} aria-hidden="true" />
           Stream stats
         </span>
         <div className="zenx-stream-stats-actions">

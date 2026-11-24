@@ -85,12 +85,12 @@
         outline: 0;
       }
 
-      &.ban,
-      &.cross-ban {
+      &[data-action='ban'],
+      &[data-action='cross-ban'] {
         color: #ff3038;
       }
 
-      &.unban {
+      &[data-action='unban'] {
         grid-column: 3;
         grid-row: 1;
         color: var(--zenx-kick-green);

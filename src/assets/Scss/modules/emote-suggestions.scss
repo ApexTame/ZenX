@@ -99,7 +99,7 @@
         line-height: 1.2;
       }
 
-      .zenx-emote-suggestion-provider.seventv {
+      .zenx-emote-suggestion-provider[data-provider='seventv'] {
         color: var(--zenx-provider-seventv);
       }
     }

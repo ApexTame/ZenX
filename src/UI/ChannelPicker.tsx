@@ -198,7 +198,7 @@ export function ChannelPicker({
       {expanded &&
         position &&
         createPortal(
-          <div ref={menu} className="zenx-settings-popover zenx-channel-dropdown" style={position}>
+          <div ref={menu} className="zenx-channel-dropdown" data-zenx-settings-popover="" style={position}>
             <div role="listbox" aria-label="Kick channels" id={listId} aria-busy={loading}>
               {suggestions.map((channel, index) => (
                 <ChannelSuggestion

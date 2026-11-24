@@ -35,23 +35,23 @@ zenx-container {
         height: 11px;
       }
 
-      &.selected {
+      &[data-selected] {
         color: #fff;
 
-        &.timeout {
+        &[data-action='timeout'] {
           background: var(--zenx-warning);
           color: var(--zenx-text-contrast);
         }
 
-        &.delete {
+        &[data-action='delete'] {
           background: #4b4e54;
         }
 
-        &.ban {
+        &[data-action='ban'] {
           background: #e9113c;
         }
 
-        &.unban {
+        &[data-action='unban'] {
           background: var(--zenx-kick-green);
         }
       }

@@ -52,7 +52,7 @@ export function GiftedSubscriptions({ event }: GiftedSubscriptionsProps): React.
         </div>
       </div>
       {event.recipients.map((recipient, index) => (
-        <div key={`${event.id}-${recipient}-${index}`} className="zenx-sub-message-container zenx-gift-recipient">
+        <div key={`${event.id}-${recipient}-${index}`} className="zenx-sub-message-container" data-gift-recipient="">
           <div className="sub-part">
             <span className="sub-message-icon">
               <GiftIcon width={18} height={18} />

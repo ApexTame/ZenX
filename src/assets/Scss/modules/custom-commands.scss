@@ -72,7 +72,7 @@
     outline: none;
   }
 
-  &.selected {
+  &[data-selected] {
     background: rgb(42 45 50 / 67%);
   }
 

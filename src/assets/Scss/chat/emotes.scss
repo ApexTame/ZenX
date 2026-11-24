@@ -4,13 +4,13 @@
     display: inline-block;
     vertical-align: middle;
 
-    &.zero-width {
+    &[data-zero-width] {
       z-index: 1;
       width: 0;
       height: var(--zenx-chat-emote-height);
     }
 
-    &.zero-width .zenx-chat-emote {
+    &[data-zero-width] .zenx-chat-emote {
       position: absolute;
       top: 50%;
       right: var(--zenx-chat-emote-spacing);
@@ -29,13 +29,13 @@
     vertical-align: middle;
   }
 
-  .zenx-user-message.deleted .zenx-chat-emote-wrap,
-  .zenx-user-card-message.deleted .zenx-chat-emote-wrap {
+  .zenx-user-message[data-deleted] .zenx-chat-emote-wrap,
+  .zenx-user-card-message[data-deleted] .zenx-chat-emote-wrap {
     opacity: 0.55;
   }
 
-  .zenx-user-message.deleted .zenx-chat-emote-wrap::after,
-  .zenx-user-card-message.deleted .zenx-chat-emote-wrap::after {
+  .zenx-user-message[data-deleted] .zenx-chat-emote-wrap::after,
+  .zenx-user-card-message[data-deleted] .zenx-chat-emote-wrap::after {
     position: absolute;
     top: 50%;
     right: 0;

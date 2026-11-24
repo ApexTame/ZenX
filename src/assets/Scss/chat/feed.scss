@@ -57,7 +57,7 @@ zenx-container {
     flex-direction: column;
     padding: 4px 0 8px;
 
-    &.vod {
+    &[data-vod] {
       flex: 1;
     }
   }
@@ -142,14 +142,14 @@ zenx-container {
       height: 17px;
     }
 
-    &.loading svg,
-    &.connecting svg,
-    &.reconnecting svg {
+    &[data-status='loading'] svg,
+    &[data-status='connecting'] svg,
+    &[data-status='reconnecting'] svg {
       animation: zenx-chat-status-spin 800ms linear infinite;
     }
 
-    &.offline,
-    &.error {
+    &[data-status='offline'],
+    &[data-status='error'] {
       color: var(--zenx-accent);
     }
   }

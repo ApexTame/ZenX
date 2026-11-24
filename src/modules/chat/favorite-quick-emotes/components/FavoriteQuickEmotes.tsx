@@ -5,7 +5,7 @@ import { FavoriteQuickEmote } from '~/modules/chat/favorite-quick-emotes/compone
 export function FavoriteQuickEmotes({ channelSlug }: { channelSlug: string }): React.JSX.Element {
   const { favoriteEmotes, sendEmote } = useFavoriteQuickEmotes(channelSlug);
   return (
-    <div className={`zenx-favorite-quick-emotes${favoriteEmotes.length ? '' : ' empty'}`}>
+    <div className="zenx-favorite-quick-emotes" data-empty={!favoriteEmotes.length || undefined}>
       {favoriteEmotes.map((emote) => (
         <FavoriteQuickEmote key={getEmoteKey(emote)} emote={emote} onSend={sendEmote} />
       ))}

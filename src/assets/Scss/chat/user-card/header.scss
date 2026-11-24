@@ -48,11 +48,11 @@
         transform: scale(1.25);
       }
 
-      &.live {
+      &[data-live] {
         border: 2px solid var(--zenx-kick-accent-color, #53fc18);
       }
 
-      &.live .zenx-user-card-live {
+      &[data-live] .zenx-user-card-live {
         position: absolute;
         right: 50%;
         bottom: -7px;

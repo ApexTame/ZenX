@@ -198,7 +198,7 @@ function SettingsModal({ modules, navigation, onCloseSettings }: SettingsModalPr
       <Draggable
         className="zenx-settings-menu"
         keepInViewport
-        outsideSelector=".zenx-settings-button, .zenx-settings-popover, .zenx-settings-warning"
+        outsideSelector=".zenx-settings-button, [data-zenx-settings-popover], .zenx-settings-warning"
         onClose={closeAnimated}
       >
         {(startDragging) => (

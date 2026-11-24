@@ -62,7 +62,7 @@
         white-space: nowrap;
       }
 
-      &.locked {
+      &[data-locked] {
         color: var(--zenx-text-disabled);
         cursor: not-allowed;
 
@@ -119,14 +119,14 @@
 
       &:hover,
       &:focus-visible,
-      &.active {
+      &[data-active] {
         background: var(--zenx-background-highlight);
         color: var(--zenx-favorite);
         outline: 0;
         opacity: 1;
       }
 
-      &.active svg {
+      &[data-active] svg {
         fill: currentColor;
       }
     }

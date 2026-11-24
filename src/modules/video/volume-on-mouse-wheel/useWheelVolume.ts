@@ -114,9 +114,9 @@ export function useWheelVolume(host: HTMLElement, player: VolumePlayer) {
         label.textContent = `${percentage}%`;
         fill.style.transform = `translateX(${percentage - 100}%)`;
       }
-      popup.classList.add('visible');
+      popup.dataset.visible = '';
       pageWindow.clearTimeout(hideTimer);
-      hideTimer = pageWindow.setTimeout(() => popup.classList.remove('visible'), 900);
+      hideTimer = pageWindow.setTimeout(() => delete popup.dataset.visible, 900);
     };
 
     const onWheel = (event: WheelEvent): void => {

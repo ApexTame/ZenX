@@ -5,7 +5,7 @@
     gap: 4px;
   }
 
-  a:has(.zenx-sidebar-favorite.offline) {
+  a:has(.zenx-sidebar-favorite[data-offline]) {
     > div {
       opacity: 0.55;
     }
@@ -42,7 +42,7 @@
 .zenx-sidebar-favorite-group {
   container-type: inline-size;
 
-  &.collapsed .zenx-sidebar-favorite-chevron {
+  &[data-collapsed] .zenx-sidebar-favorite-chevron {
     transform: rotate(-90deg);
   }
 }
@@ -84,7 +84,7 @@
     border-left: 1px solid rgb(255 255 255 / 10%);
   }
 
-  .zenx-sidebar-favorite-group.collapsed .zenx-sidebar-favorite-group-channels {
+  .zenx-sidebar-favorite-group[data-collapsed] .zenx-sidebar-favorite-group-channels {
     display: none;
   }
 }
@@ -225,7 +225,7 @@
   font-size: 12px;
   white-space: nowrap;
 
-  &.live {
+  &[data-live] {
     color: var(--zenx-text);
   }
 }

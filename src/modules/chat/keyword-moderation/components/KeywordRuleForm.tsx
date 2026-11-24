@@ -119,7 +119,8 @@ export function KeywordRuleForm({
           Cancel
         </button>
         <button
-          className="zenx-settings-editor-button primary"
+          className="zenx-settings-editor-button"
+          data-primary=""
           disabled={Boolean(getKeywordPhraseError(draft)) || busy}
           onClick={onSave}
         >

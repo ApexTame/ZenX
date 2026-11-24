@@ -36,7 +36,8 @@ export function UserCardModeration({
         <div className="zenx-user-card-ban-actions">
           <Tooltip content="Ban" variant="chat" placement="bottom">
             <button
-              className="zenx-user-card-mod-button ban"
+              className="zenx-user-card-mod-button"
+              data-action="ban"
               aria-label={`Ban ${sender.username}`}
               disabled={busy || banned}
               onClick={() => void moderate('ban')}
@@ -46,7 +47,8 @@ export function UserCardModeration({
           </Tooltip>
           <Tooltip content={`Cross Ban ${sender.username}`} variant="chat" placement="bottom">
             <button
-              className="zenx-user-card-mod-button cross-ban"
+              className="zenx-user-card-mod-button"
+              data-action="cross-ban"
               aria-label={`Ban ${sender.username} in all moderated channels`}
               disabled={busy || banned}
               onClick={() => void moderate('cross-ban')}
@@ -66,7 +68,8 @@ export function UserCardModeration({
         </div>
         <Tooltip content="Unban" variant="chat" placement="bottom">
           <button
-            className="zenx-user-card-mod-button unban"
+            className="zenx-user-card-mod-button"
+            data-action="unban"
             aria-label={`Unban ${sender.username}`}
             disabled={busy || !banned}
             onClick={() => void moderate('unban')}

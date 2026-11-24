@@ -18,12 +18,12 @@
     opacity 160ms ease,
     transform 160ms ease;
 
-  &.visible {
+  &[data-visible] {
     opacity: 1;
     transform: translate(-50%, 0);
   }
 
-  &.visible .zenx-volume-popup-fill {
+  &[data-visible] .zenx-volume-popup-fill {
     will-change: transform;
   }
 

@@ -7,7 +7,7 @@ zenx-container {
     border-left: 5px solid var(--zenx-kick-green);
     background: var(--zenx-surface-muted);
 
-    &.zenx-gift-recipient {
+    &[data-gift-recipient] {
       margin-top: 3px;
     }
 

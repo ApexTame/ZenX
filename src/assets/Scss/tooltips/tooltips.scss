@@ -25,14 +25,14 @@
     }
   }
 
-  &.top .zenx-tooltip-content::after,
-  &.bottom .zenx-tooltip-content::after {
+  &[data-placement='top'] .zenx-tooltip-content::after,
+  &[data-placement='bottom'] .zenx-tooltip-content::after {
     left: var(--zenx-tooltip-arrow);
     transform: translateX(-50%);
   }
 
-  &.left .zenx-tooltip-content::after,
-  &.right .zenx-tooltip-content::after {
+  &[data-placement='left'] .zenx-tooltip-content::after,
+  &[data-placement='right'] .zenx-tooltip-content::after {
     top: var(--zenx-tooltip-arrow);
     transform: translateY(-50%);
   }

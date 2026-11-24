@@ -14,7 +14,8 @@ export function CustomCommandMenu(): React.JSX.Element | null {
         {menu.choices.map((command, index) => (
           <button
             key={command.name}
-            className={`zenx-command${menu.selected === index ? ' selected' : ''}`}
+            className="zenx-command"
+            data-selected={menu.selected === index || undefined}
             tabIndex={-1}
             onPointerDown={(event) => {
               event.preventDefault();

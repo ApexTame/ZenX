@@ -27,7 +27,6 @@ export function ChatSearchMessage({
 }: ChatSearchMessageProps): React.JSX.Element {
   const { message, time, seconds } = entry;
   const timestampTooltip = seconds === null ? new Date(message.createdAt).toLocaleString() : 'Jump to this moment';
-  const className = `zenx-chat-search-message${onContext ? '' : ' context'}${selected ? ' selected' : ''}`;
   const toggleContext = (): void => onContext?.(selected ? null : message.id);
 
   const handleClick = (event: MouseEvent<HTMLDivElement>): void => {
@@ -48,7 +47,9 @@ export function ChatSearchMessage({
 
   return (
     <div
-      className={className}
+      className="zenx-chat-search-message"
+      data-context={!onContext || undefined}
+      data-selected={selected || undefined}
       onClick={onContext ? handleClick : undefined}
       onContextMenu={handleCopy}
       tabIndex={onContext ? 0 : undefined}

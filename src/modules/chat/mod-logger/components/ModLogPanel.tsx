@@ -46,7 +46,7 @@ export function ModLogPanel({
 }: ModLogPanelProps): React.JSX.Element {
   const searchInput = useRef<HTMLInputElement>(null);
   return (
-    <div id={id} className={`zenx-mod-log-drawer${open ? ' open' : ''}`} aria-hidden={!open} inert={!open}>
+    <div id={id} className="zenx-mod-log-drawer" data-open={open || undefined} aria-hidden={!open} inert={!open}>
       <div className="zenx-mod-log-drawer-clip">
         <div className="zenx-mod-log-panel" role="region" aria-labelledby={`${id}-title`}>
           <div className="zenx-mod-log-header">

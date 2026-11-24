@@ -19,15 +19,15 @@
     background: var(--zenx-latency-color);
   }
 
-  &.zenx-latency-good {
+  &[data-tone='good'] {
     --zenx-latency-color: var(--zenx-kick-accent-color, var(--zenx-kick-green));
   }
 
-  &.zenx-latency-bad {
+  &[data-tone='bad'] {
     --zenx-latency-color: var(--zenx-accent);
   }
 
-  &.zenx-latency-player {
+  &[data-placement='player'] {
     margin-inline: 6px;
   }
 }

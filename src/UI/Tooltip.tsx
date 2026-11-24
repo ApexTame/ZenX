@@ -137,7 +137,9 @@ export function Tooltip({
           <div
             ref={setTooltip}
             role="tooltip"
-            className={`zenx-tooltip ${variant} ${position.placement}`}
+            className="zenx-tooltip"
+            data-variant={variant}
+            data-placement={position.placement}
             style={style}
           >
             <div className="zenx-tooltip-content">{content}</div>

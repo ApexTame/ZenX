@@ -18,7 +18,7 @@
       height: 14px;
     }
 
-    &.primary {
+    &[data-primary] {
       color: var(--zenx-text-contrast);
       background: var(--zenx-accent);
       border-color: var(--zenx-accent);

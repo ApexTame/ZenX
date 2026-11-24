@@ -61,7 +61,8 @@ export function EditorPanel({
           {onDone ? (
             <button
               type="button"
-              className={`zenx-settings-editor-button${doneTone === 'primary' ? ' primary' : ''}`}
+              className="zenx-settings-editor-button"
+              data-primary={doneTone === 'primary' || undefined}
               disabled={doneDisabled}
               onClick={onDone}
             >

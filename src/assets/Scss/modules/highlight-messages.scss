@@ -22,7 +22,7 @@
       background-color 140ms ease,
       border-color 140ms ease;
 
-    &.active {
+    &[data-active] {
       background: color-mix(in srgb, var(--zenx-accent) 8%, var(--zenx-background-elevated));
       border-color: color-mix(in srgb, var(--zenx-accent) 42%, var(--zenx-border-subtle));
     }

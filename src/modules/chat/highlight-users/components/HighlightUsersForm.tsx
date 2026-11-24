@@ -69,7 +69,7 @@ export function HighlightUsersForm({
         <button className="zenx-settings-editor-button" onClick={onCancel}>
           Cancel
         </button>
-        <button className="zenx-settings-editor-button primary" disabled={!canSave} onClick={save}>
+        <button className="zenx-settings-editor-button" data-primary="" disabled={!canSave} onClick={save}>
           Save user
         </button>
       </EditorActions>

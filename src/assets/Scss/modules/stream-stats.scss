@@ -79,11 +79,11 @@
   border-radius: 50%;
   background: var(--zenx-text-muted);
 
-  &.playing {
+  &[data-tone='playing'] {
     background: var(--zenx-kick-accent-color);
   }
 
-  &.warning {
+  &[data-tone='warning'] {
     background: var(--zenx-warning);
   }
 }

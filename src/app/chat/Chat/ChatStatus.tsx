@@ -33,7 +33,8 @@ export function ChatStatus({ loading, error, connection }: ChatStatusProps): Rea
 
   return (
     <span
-      className={`zenx-chat-status ${status.kind}`}
+      className="zenx-chat-status"
+      data-status={status.kind}
       tabIndex={0}
       aria-label={status.label}
       data-zenx-tip={status.label}

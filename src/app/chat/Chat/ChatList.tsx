@@ -208,7 +208,7 @@ export const ChatList = memo(function ChatList({
   const renderedItems = visibleItems.slice(windowLayout.startIndex, windowLayout.endIndex);
 
   return (
-    <div ref={listRef} className={`zenx-chat-list${isVod ? ' vod' : ''}`}>
+    <div ref={listRef} className="zenx-chat-list" data-vod={isVod || undefined}>
       {windowLayout.topSpacer > 0 && (
         <div className="zenx-chat-spacer" style={{ height: windowLayout.topSpacer }} aria-hidden="true" />
       )}

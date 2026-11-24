@@ -65,7 +65,9 @@ export function UserCardActions({
           return (
             <Tooltip key={role} content={label} variant="chat" placement="bottom">
               <button
-                className={active ? 'zenx-user-card-button role active' : 'zenx-user-card-button role'}
+                className="zenx-user-card-button"
+                data-role=""
+                data-active={active || undefined}
                 aria-label={label}
                 disabled={busyRole !== null}
                 onClick={() => onToggleRole(role)}
@@ -75,7 +77,7 @@ export function UserCardActions({
             </Tooltip>
           );
         })}
-      <button className="zenx-user-card-button close" aria-label="Close user card" onClick={onClose}>
+      <button className="zenx-user-card-button" data-close="" aria-label="Close user card" onClick={onClose}>
         <CloseIcon />
       </button>
     </div>

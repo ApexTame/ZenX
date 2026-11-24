@@ -52,15 +52,15 @@
       object-fit: cover;
     }
 
-    &.kick {
+    &[data-provider='kick'] {
       color: var(--zenx-kick-accent-color);
     }
 
-    &.seventv {
+    &[data-provider='seventv'] {
       color: #70b8ff;
     }
 
-    &.favorite {
+    &[data-provider='favorite'] {
       color: var(--zenx-favorite);
 
       svg {

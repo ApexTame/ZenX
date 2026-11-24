@@ -20,12 +20,12 @@
     font-weight: 700;
     vertical-align: baseline;
 
-    &.clickable {
+    &[data-clickable] {
       cursor: pointer;
     }
 
-    &.clickable:hover,
-    &.clickable:focus-visible {
+    &[data-clickable]:hover,
+    &[data-clickable]:focus-visible {
       text-decoration: underline;
     }
   }

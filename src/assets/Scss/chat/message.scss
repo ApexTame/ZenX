@@ -18,7 +18,7 @@
       --zenx-message-background: var(--zenx-background-highlight);
     }
 
-    &.user-highlight {
+    &[data-user-highlight] {
       padding-top: 18px;
       margin-bottom: 2px;
       --zenx-highlight-border-color: color-mix(in srgb, var(--zenx-highlight-color) 80%, white);
@@ -32,7 +32,7 @@
       }
     }
 
-    &.keyword-match {
+    &[data-keyword-match] {
       padding-top: 18px;
       margin-bottom: 2px;
       --zenx-highlight-border-color: color-mix(in srgb, rgb(222 170 30) 80%, white);
@@ -78,8 +78,8 @@
     color: var(--zenx-text);
     line-height: inherit;
 
-    &.deleted .zenx-chat-message-body,
-    &.deleted .zenx-chat-message-moderated {
+    &[data-deleted] .zenx-chat-message-body,
+    &[data-deleted] .zenx-chat-message-moderated {
       color: var(--zenx-text-muted);
       text-decoration: line-through;
     }

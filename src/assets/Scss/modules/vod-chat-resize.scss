@@ -15,7 +15,7 @@
 
   &:hover,
   &:focus-visible,
-  &.zenx-vod-chat-resize-active {
+  &[data-active] {
     opacity: 1;
   }
 }

@@ -44,7 +44,9 @@ export default function ChatSearchPanel({ store, closing, onClose }: ChatSearchP
     <div
       ref={element}
       style={style}
-      className={`zenx-chat-search-window${transparent ? ' transparent' : ''}${closing ? ' closing' : ''}`}
+      className="zenx-chat-search-window"
+      data-transparent={transparent || undefined}
+      data-closing={closing || undefined}
     >
       <ChatSearchHeader
         transparent={transparent}

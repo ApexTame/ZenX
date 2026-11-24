@@ -91,15 +91,15 @@ zenx-container {
       }
     }
 
-    &.collapsed .seventv-update-title > svg {
+    &[data-collapsed] .seventv-update-title > svg {
       transform: rotate(-90deg);
     }
 
-    &.collapsed .seventv-update-content {
+    &[data-collapsed] .seventv-update-content {
       grid-template-rows: 0fr;
     }
 
-    &.collapsed .seventv-update-content > div {
+    &[data-collapsed] .seventv-update-content > div {
       padding-block: 0;
     }
   }

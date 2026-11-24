@@ -139,7 +139,14 @@ export function ChatHoverTooltip({
   };
 
   return createPortal(
-    <div ref={setTooltip} role="tooltip" className={`zenx-tooltip chat ${position.placement}`} style={style}>
+    <div
+      ref={setTooltip}
+      role="tooltip"
+      className="zenx-tooltip"
+      data-variant="chat"
+      data-placement={position.placement}
+      style={style}
+    >
       <div className="zenx-tooltip-content">
         {active.emoteSrc && showEmoteImages ? (
           <div className="zenx-emote-tooltip">

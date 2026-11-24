@@ -79,7 +79,8 @@ export function ElementPickerOverlay({
           </button>
           <button
             type="button"
-            className="zenx-element-picker-button primary"
+            className="zenx-element-picker-button"
+            data-primary=""
             disabled={!candidate}
             onClick={onConfirm}
           >

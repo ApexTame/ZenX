@@ -4,11 +4,11 @@
   max-width: 100%;
   justify-self: end;
 
-  &.disabled {
+  &[data-disabled] {
     opacity: 0.5;
   }
 
-  &.open .zenx-select-box-trigger {
+  &[data-open] .zenx-select-box-trigger {
     background: var(--zenx-settings-hover);
     border-color: var(--zenx-accent);
 
@@ -84,7 +84,7 @@
   transform-origin: top center;
   animation: zenx-settings-popover-in 120ms ease-out;
 
-  &.top {
+  &[data-top] {
     transform-origin: bottom center;
   }
 }
@@ -117,12 +117,12 @@
     color: var(--zenx-accent);
   }
 
-  &.highlighted {
+  &[data-highlighted] {
     color: var(--zenx-text);
     background: var(--zenx-settings-hover);
   }
 
-  &.selected {
+  &[data-selected] {
     color: var(--zenx-text);
     font-weight: 650;
   }

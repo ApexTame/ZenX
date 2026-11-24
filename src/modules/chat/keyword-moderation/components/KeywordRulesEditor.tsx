@@ -19,7 +19,7 @@ function KeywordRuleRow({ rule, onEdit }: { rule: KeywordModerationRule; onEdit:
           {action} · {rule.scope === 'shared' ? 'All moderated channels' : rule.channelSlug}
         </span>
       </span>
-      <span className={`zenx-keyword-state${rule.enabled ? ' enabled' : ''}`}>
+      <span className="zenx-keyword-state" data-enabled={rule.enabled || undefined}>
         {rule.enabled ? 'Enabled' : 'Disabled'}
       </span>
     </button>

@@ -56,20 +56,6 @@ export const ChatMessage = memo(function ChatMessage({
     getMessageHighlight(message, settings.highlights, currentUsername, settings.accentColor) ??
     getRoleMessageHighlight(message, settings.messageHighlights, currentUsername);
 
-  const messageClassName = [
-    'zenx-user-message',
-    highlight ? 'user-highlight' : '',
-    moderationState ? `deleted ${moderationState}` : '',
-  ]
-    .filter(Boolean)
-    .join(' ');
-  const containerClassName = [
-    'zenx-chat-message-container',
-    highlight ? 'user-highlight' : '',
-    message.keywordMatch ? 'keyword-match' : '',
-  ]
-    .filter(Boolean)
-    .join(' ');
   const containerStyle: HighlightStyle | undefined = highlight
     ? { '--zenx-highlight-color': highlight.color }
     : undefined;
@@ -80,10 +66,21 @@ export const ChatMessage = memo(function ChatMessage({
     : '';
 
   const row = (
-    <div className={containerClassName} style={containerStyle} tabIndex={0}>
+    <div
+      className="zenx-chat-message-container"
+      data-user-highlight={highlight ? '' : undefined}
+      data-keyword-match={message.keywordMatch || undefined}
+      style={containerStyle}
+      tabIndex={0}
+    >
       {message.keywordMatch && <span className="zenx-chat-keyword-label">Phrase Matched</span>}
       {!message.keywordMatch && highlight && <span className="zenx-chat-highlight-label">{highlight.label}</span>}
-      <span className={messageClassName}>
+      <span
+        className="zenx-user-message"
+        data-user-highlight={highlight ? '' : undefined}
+        data-deleted={moderationState ? '' : undefined}
+        data-moderation={moderationState ?? undefined}
+      >
         {message.reply && <ChatReply message={message} />}
         {canModerateMessage && <InlineModeration message={message} moderation={moderation} onDelete={onDelete} />}
         {formattedTime && <span className="zenx-chat-message-timestamp">{formattedTime}</span>}

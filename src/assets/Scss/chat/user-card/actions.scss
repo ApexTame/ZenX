@@ -33,24 +33,24 @@
         outline: 0;
       }
 
-      &.role:not(.active) {
+      &[data-role]:not([data-active]) {
         opacity: 0.45;
       }
 
-      &.role:not(.active):hover:not(:disabled),
-      &.role:not(.active):focus-visible {
+      &[data-role]:not([data-active]):hover:not(:disabled),
+      &[data-role]:not([data-active]):focus-visible {
         opacity: 1;
       }
 
-      &.close {
+      &[data-close] {
         color: var(--zenx-text);
       }
 
-      &.active {
+      &[data-active] {
         opacity: 1;
       }
 
-      &.close svg {
+      &[data-close] svg {
         width: 18px;
         height: 18px;
       }

@@ -19,7 +19,7 @@ export function FavoriteFollowedChannel({ channel }: { channel: FollowedChannel 
           <FavoriteLastLive channelSlug={channel.channelSlug.toLowerCase()} />
         )}
       </FavoriteChannelIdentity>
-      <span className={`zenx-favorite-channel-status${channel.isLive ? ' live' : ''}`}>
+      <span className="zenx-favorite-channel-status" data-live={channel.isLive || undefined}>
         {channel.isLive ? (
           <>
             <span className="zenx-favorite-live-dot" />

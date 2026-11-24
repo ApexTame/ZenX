@@ -70,7 +70,8 @@ export default function ColorPicker({
           <div
             ref={popoverRef}
             id={pickerId}
-            className="zenx-settings-popover zenx-color-picker-popover"
+            className="zenx-color-picker-popover"
+            data-zenx-settings-popover=""
             data-top={position.placement === 'top' || undefined}
             aria-label={label}
             style={{ top: position.top, left: position.left }}

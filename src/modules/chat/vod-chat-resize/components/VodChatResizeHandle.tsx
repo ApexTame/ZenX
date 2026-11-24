@@ -13,7 +13,8 @@ export function VodChatResizeHandle({ chat, width, onWidthCommit }: VodChatResiz
   return (
     <>
       <div
-        className={`zenx-vod-chat-resize-handle${tooltip ? ' zenx-vod-chat-resize-active' : ''}`}
+        className="zenx-vod-chat-resize-handle"
+        data-active={tooltip ? '' : undefined}
         role="separator"
         aria-orientation="vertical"
         aria-label="Resize chatroom"
@@ -27,7 +28,9 @@ export function VodChatResizeHandle({ chat, width, onWidthCommit }: VodChatResiz
       {tooltip &&
         createPortal(
           <div
-            className="zenx-tooltip kick left zenx-vod-chat-resize-tooltip"
+            className="zenx-tooltip zenx-vod-chat-resize-tooltip"
+            data-variant="kick"
+            data-placement="left"
             style={{ left: tooltip.x, top: tooltip.y }}
           >
             <div className="zenx-tooltip-content">{tooltip.width}px</div>

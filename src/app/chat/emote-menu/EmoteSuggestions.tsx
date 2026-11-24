@@ -33,7 +33,7 @@ export function EmoteSuggestions({ emotes, enabled, wrapper }: EmoteSuggestionsP
           >
             <img src={emote.imageUrl} alt="" />
             <span className="zenx-emote-suggestion-name">{emote.name}</span>
-            <span className={`zenx-emote-suggestion-provider ${emote.provider}`}>
+            <span className="zenx-emote-suggestion-provider" data-provider={emote.provider}>
               {emote.provider === 'seventv' ? '7TV' : 'Kick'}
             </span>
           </button>

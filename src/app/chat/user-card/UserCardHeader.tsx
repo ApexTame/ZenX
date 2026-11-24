@@ -25,7 +25,8 @@ export function UserCardHeader({ identity, onDragStart }: UserCardHeaderProps): 
   return (
     <div className="zenx-user-card-identity" onPointerDown={onDragStart}>
       <Avatar
-        className={isLive ? 'zenx-user-card-avatar live' : 'zenx-user-card-avatar'}
+        className="zenx-user-card-avatar"
+        live={isLive}
         userId={sender.id}
         username={sender.username}
         profileImageUrl={profileImageUrl}

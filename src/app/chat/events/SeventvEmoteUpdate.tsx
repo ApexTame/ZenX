@@ -13,7 +13,7 @@ export function SeventvEmoteUpdate({ event }: SeventvEmoteUpdateProps): React.JS
   const destination = event.action === 'added' ? 'to' : 'from';
 
   return (
-    <div className={`zenx-seventv-update ${expanded ? '' : 'collapsed'}`}>
+    <div className="zenx-seventv-update" data-collapsed={!expanded || undefined}>
       <button
         className="seventv-update-title"
         aria-expanded={expanded}

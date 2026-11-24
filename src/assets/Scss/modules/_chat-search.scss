@@ -18,14 +18,14 @@
     background-color 150ms cubic-bezier(0.4, 0, 0.2, 1),
     scale 150ms cubic-bezier(0.4, 0, 0.2, 1);
 
-  &.replay {
+  &[data-replay] {
     right: 12px;
   }
 
   &:has(~ .zenx-settings-button[data-popout]) {
     right: 86px;
 
-    &.replay {
+    &[data-replay] {
       right: 48px;
     }
   }
@@ -71,12 +71,12 @@
   font: 13px/1.5 var(--zenx-font-family);
   animation: zenx-chat-search-window-in 160ms ease-out;
 
-  &.closing {
+  &[data-closing] {
     pointer-events: none;
     animation: zenx-chat-search-window-out 160ms ease-in forwards;
   }
 
-  &.transparent {
+  &[data-transparent] {
     --zenx-chat-search-surface-background: transparent;
     background: rgb(10 10 10 / 88%);
   }
@@ -404,7 +404,7 @@
 }
 
 .zenx-chat-search-filters .zenx-select-box-trigger:focus,
-.zenx-chat-search-filters .zenx-select-box.open .zenx-select-box-trigger {
+.zenx-chat-search-filters .zenx-select-box[data-open] .zenx-select-box-trigger {
   outline: 0;
   border-color: var(--zenx-accent);
 }
@@ -519,11 +519,11 @@
     background: var(--zenx-chat-search-surface-background);
   }
 
-  &.selected {
+  &[data-selected] {
     background: var(--zenx-background-highlight);
   }
 
-  &.context {
+  &[data-context] {
     padding-top: 5px;
     padding-bottom: 5px;
     border-bottom: 0;
@@ -625,7 +625,7 @@
   .zenx-chat-search-window {
     animation: none;
 
-    &.closing {
+    &[data-closing] {
       opacity: 0;
       animation: none;
     }

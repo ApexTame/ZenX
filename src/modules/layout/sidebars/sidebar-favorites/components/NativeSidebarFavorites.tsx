@@ -55,7 +55,7 @@ export function NativeSidebarFavorites({ heading, templates, view }: NativeSideb
       error={error}
     />,
     ...settings.groups.map((group) => (
-      <div key={group.id} className={`zenx-sidebar-favorite-group${group.collapsed ? ' collapsed' : ''}`}>
+      <div key={group.id} className="zenx-sidebar-favorite-group" data-collapsed={group.collapsed || undefined}>
         {replaceNativeSidebarChildren(
           { ...heading, props: { ...heading.props, Icon: FolderIcon } },
           <button

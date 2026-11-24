@@ -1,10 +1,10 @@
 .zenx-tooltip {
-  &.player {
+  &[data-variant='player'] {
     --zenx-tooltip-surface: #fff;
     --zenx-tooltip-border: var(--zenx-tooltip-surface);
   }
 
-  &.player .zenx-tooltip-content {
+  &[data-variant='player'] .zenx-tooltip-content {
     padding: 5px;
     color: #000;
     background: var(--zenx-tooltip-surface);

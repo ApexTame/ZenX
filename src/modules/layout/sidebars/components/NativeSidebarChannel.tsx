@@ -71,7 +71,11 @@ export function NativeSidebarChannel(props: NativeSidebarChannelProps): ReactNod
                 ...name,
                 props: {
                   ...name.props,
-                  children: <span className={`zenx-sidebar-favorite${live ? '' : ' offline'}`}>{username}</span>,
+                  children: (
+                    <span className="zenx-sidebar-favorite" data-offline={!live || undefined}>
+                      {username}
+                    </span>
+                  ),
                 },
               },
               live && category ? { ...category, props: { ...category.props, children: categoryName } } : null,

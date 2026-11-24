@@ -16,6 +16,7 @@ const bundledAvatars = new Map([
 
 interface AvatarProps {
   className?: string;
+  live?: boolean;
   userId: number;
   username: string;
   profileImageUrl: string | null;
@@ -34,6 +35,7 @@ function getAvatarImages(profileImageUrl: string | null, userId: number): string
 
 export function Avatar({
   className,
+  live = false,
   userId,
   username,
   profileImageUrl,
@@ -46,7 +48,7 @@ export function Avatar({
     : getAvatarImages(profileImageUrl, userId).find((url) => !failedImages.includes(url));
 
   return (
-    <span className={className}>
+    <span className={className} data-live={live || undefined}>
       {avatarUrl ? (
         <img
           className={defaultAvatars.includes(avatarUrl) ? 'bundled' : undefined}

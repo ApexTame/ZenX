@@ -289,7 +289,7 @@ html.zenx-element-picking .zenx-element-picker-hud button:not(:disabled) * {
     opacity: 0.4;
   }
 
-  &.primary {
+  &[data-primary] {
     color: var(--zenx-text-contrast);
     background: var(--zenx-accent);
     border-color: var(--zenx-accent);

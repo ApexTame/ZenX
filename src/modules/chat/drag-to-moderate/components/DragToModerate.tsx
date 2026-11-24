@@ -37,7 +37,11 @@ export function DragToModerate({ children, ...actions }: DragToModerateProps): R
       <div className="zenx-drag-to-moderate-background" style={{ width: position }} aria-hidden="true">
         <div className="zenx-drag-to-moderate-options">
           {options.map((option) => (
-            <span className={`${option.kind}${isSelectedOption(option, action) ? ' selected' : ''}`} key={option.label}>
+            <span
+              data-action={option.kind}
+              data-selected={isSelectedOption(option, action) || undefined}
+              key={option.label}
+            >
               {option.kind === 'delete' ? <DeleteIcon /> : option.label}
             </span>
           ))}
