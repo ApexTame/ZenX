@@ -17,9 +17,9 @@ export function InlineAutoMod({ moderation, canModerate = false }: InlineAutoMod
   const rules = [...new Set(moderation.rules.map(formatRule).filter(Boolean))];
 
   return (
-    <span className="zenx-auto-mod">
-      <span className="zenx-auto-mod-badge">AI Mod</span>
-      <span className="zenx-auto-mod-reasons">
+    <span className="zenx-automod">
+      <span className="zenx-automod-badge">AI Mod</span>
+      <span className="zenx-automod-reasons">
         {rules.length ? rules.map((rule) => <span key={rule}>[{rule}]</span>) : <span>[unknown]</span>}
       </span>
     </span>

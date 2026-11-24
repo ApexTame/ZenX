@@ -36,7 +36,7 @@ export function SettingsSearchResults({ query, results, onSelect }: SettingsSear
     pattern ? text.split(pattern).map((part, index) => (index % 2 ? <mark key={index}>{part}</mark> : part)) : text;
 
   return (
-    <div className="zenx-settings-search-results">
+    <div className="zenx-options-results">
       <h2 role="status">{summary}</h2>
       {results.length ? (
         <div>

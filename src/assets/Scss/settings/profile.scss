@@ -1,4 +1,4 @@
-.zenx-settings-content:has(> .zenx-settings-profile) {
+.zenx-options-content:has(> .zenx-options-profile) {
   padding-block: 22px;
 
   @media (max-width: 680px) {
@@ -6,7 +6,7 @@
   }
 }
 
-.zenx-settings-profile {
+.zenx-options-profile {
   display: grid;
   min-height: 100%;
   grid-template-rows: minmax(max-content, 1fr) auto minmax(max-content, 1fr);

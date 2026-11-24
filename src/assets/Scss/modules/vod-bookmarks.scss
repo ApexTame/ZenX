@@ -1,4 +1,4 @@
-.zenx-vod-bookmark-button {
+.zenx-bookmarks-button {
   width: 44px;
   height: 44px;
   display: grid;
@@ -39,19 +39,19 @@
   }
 }
 
-.zenx-vod-bookmark-timeline {
+.zenx-bookmarks-timeline {
   position: absolute;
   inset: auto 0 0;
   height: 0;
   pointer-events: none;
 }
 
-.zenx-vod-bookmark-native-preview {
+.zenx-bookmarks-native-preview {
   z-index: 3;
   translate: 0 -32px;
 }
 
-.zenx-vod-bookmark-cursor {
+.zenx-bookmarks-cursor {
   position: absolute;
   z-index: 4;
   width: 1px;
@@ -60,7 +60,7 @@
   pointer-events: none;
 }
 
-.zenx-vod-bookmark-marker {
+.zenx-bookmarks-marker {
   position: absolute;
   z-index: 5;
   display: flex;
@@ -122,7 +122,7 @@
   }
 }
 
-.zenx-vod-bookmark-preview {
+.zenx-bookmarks-preview {
   position: absolute;
   bottom: 62px;
   z-index: 6;
@@ -140,7 +140,7 @@
   pointer-events: none;
 }
 
-.zenx-vod-bookmark-preview-time {
+.zenx-bookmarks-time {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -150,7 +150,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.zenx-vod-bookmark-preview-row {
+.zenx-bookmarks-row {
   position: relative;
   display: grid;
   min-width: 0;
@@ -169,7 +169,7 @@
   }
 }
 
-.zenx-vod-bookmark-preview-fill {
+.zenx-bookmarks-fill {
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -177,14 +177,14 @@
   border-radius: var(--zenx-radius);
 }
 
-.zenx-vod-bookmark-preview-label {
+.zenx-bookmarks-label {
   overflow: hidden;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.zenx-vod-bookmark-preview-hint {
+.zenx-bookmarks-hint {
   display: block;
   padding: 3px 3px 0;
   color: var(--zenx-text-muted);
@@ -193,10 +193,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .zenx-vod-bookmark-button,
-  .zenx-vod-bookmark-button svg,
-  .zenx-vod-bookmark-marker::after,
-  .zenx-vod-bookmark-marker svg {
+  .zenx-bookmarks-button,
+  .zenx-bookmarks-button svg,
+  .zenx-bookmarks-marker::after,
+  .zenx-bookmarks-marker svg {
     transition: none;
   }
 }

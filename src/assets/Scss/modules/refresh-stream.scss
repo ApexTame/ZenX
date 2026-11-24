@@ -1,4 +1,4 @@
-.zenx-refresh-stream-button {
+.zenx-refresh-button {
   width: 44px;
   height: 44px;
   display: grid;
@@ -47,8 +47,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .zenx-refresh-stream-button,
-  .zenx-refresh-stream-button[data-restarting] svg {
+  .zenx-refresh-button,
+  .zenx-refresh-button[data-restarting] svg {
     transition: none;
     animation: none;
   }

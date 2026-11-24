@@ -20,16 +20,16 @@ export function DropRewardRow({ reward, claiming, needsConnection, error }: Drop
           ? 'Ready to claim'
           : `${percentage}%`;
   return (
-    <div className="zenx-drop-reward">
+    <div className="zenx-drops-reward">
       {reward.imageUrl ? <img src={reward.imageUrl} alt="" loading="lazy" /> : null}
-      <div className="zenx-drop-reward-details">
-        <div className="zenx-drop-reward-name">
+      <div className="zenx-drops-details">
+        <div className="zenx-drops-name">
           <span>{reward.name}</span>
           <span data-claimed={reward.claimed}>{status}</span>
         </div>
-        <span className="zenx-drop-watch-time">Watch {formatDropWatchTime(reward.requiredMinutes)}</span>
+        <span className="zenx-drops-time">Watch {formatDropWatchTime(reward.requiredMinutes)}</span>
         <div
-          className="zenx-drop-progress"
+          className="zenx-drops-progress"
           role="progressbar"
           aria-label={`${reward.name} progress`}
           aria-valuemin={0}

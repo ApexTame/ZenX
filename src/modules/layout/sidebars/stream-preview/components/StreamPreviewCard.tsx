@@ -37,24 +37,24 @@ export function StreamPreviewCard({
   return (
     <div
       ref={cardRef}
-      className="zenx-sidebar-stream-preview"
+      className="zenx-stream-preview"
       style={style}
       onPointerEnter={onPointerEnter}
       onPointerLeave={(event) => onPointerLeave(event.relatedTarget)}
     >
-      <div className="zenx-sidebar-stream-preview-media">
+      <div className="zenx-stream-preview-media">
         {profilePicture ? <img src={profilePicture} alt="" draggable={false} /> : null}
         <iframe src={previewUrl} title={`${username} live preview`} allow="autoplay" tabIndex={-1} />
         <span>LIVE</span>
       </div>
-      <div className="zenx-sidebar-stream-preview-details">
+      <div className="zenx-stream-preview-details">
         {profilePicture ? <img src={profilePicture} alt="" draggable={false} /> : null}
-        <div className="zenx-sidebar-stream-preview-info">
+        <div className="zenx-stream-preview-info">
           <span>{username}</span>
-          <span className="zenx-sidebar-stream-preview-title">{sessionTitle || 'Live now'}</span>
+          <span className="zenx-stream-preview-title">{sessionTitle || 'Live now'}</span>
         </div>
         {showViewerCount ? (
-          <div className="zenx-sidebar-stream-preview-viewers">
+          <div className="zenx-stream-preview-viewers">
             <span />
             {CompactViewerFormat.format(viewerCount)}
           </div>

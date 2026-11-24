@@ -31,7 +31,7 @@
   }
 }
 
-.zenx-stream-stats-overlay {
+.zenx-stream-stats {
   position: absolute;
   top: 12px;
   left: 12px;
@@ -54,7 +54,7 @@
   user-select: text;
 }
 
-.zenx-stream-stats-heading {
+.zenx-stream-stats-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -134,7 +134,7 @@
   }
 }
 
-.zenx-stream-stats-group-title {
+.zenx-stream-stats-subtitle {
   margin-bottom: 1px;
   color: var(--zenx-text-muted);
   font-size: 10px;

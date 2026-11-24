@@ -15,7 +15,7 @@ function AllowedChannel({
   onRemove: () => void;
 }): React.JSX.Element {
   return (
-    <span className="zenx-ad-channel-chip">
+    <span className="zenx-ad-stats-chip">
       <span>{name}</span>
       <button type="button" aria-label={`Remove ${name} from allowed channels`} disabled={disabled} onClick={onRemove}>
         <CloseIcon aria-hidden="true" />
@@ -29,7 +29,7 @@ export function AdBlockerWhitelist(props: ModuleTextInputProps): React.JSX.Eleme
   const whitelist = useAdBlockerWhitelist(input, props);
 
   return (
-    <div className="zenx-ad-whitelist">
+    <div className="zenx-ad-stats-whitelist">
       <ChannelPicker
         label={props.label}
         placeholder="Whitelist Channels"
@@ -56,7 +56,7 @@ export function AdBlockerWhitelist(props: ModuleTextInputProps): React.JSX.Eleme
         ))}
       </ChannelPicker>
       {whitelist.error && (
-        <span id={whitelist.statusId} className="zenx-ad-whitelist-error" role="alert">
+        <span id={whitelist.statusId} className="zenx-ad-stats-error" role="alert">
           {whitelist.error}
         </span>
       )}

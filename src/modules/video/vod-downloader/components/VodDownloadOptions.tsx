@@ -18,10 +18,10 @@ export function VodDownloadOptions({
   onCurrentTime,
 }: VodDownloadOptionsProps): React.JSX.Element {
   return (
-    <div className="zenx-vod-downloader-options">
-      <div className="zenx-vod-downloader-group">
+    <div className="zenx-downloader-options">
+      <div className="zenx-downloader-group">
         <span>Format</span>
-        <div className="zenx-vod-downloader-formats">
+        <div className="zenx-downloader-formats">
           {formats.map((item) => (
             <button
               key={item}
@@ -35,9 +35,9 @@ export function VodDownloadOptions({
           ))}
         </div>
       </div>
-      <div className="zenx-vod-downloader-group">
+      <div className="zenx-downloader-group">
         <span>Duration preset</span>
-        <div className="zenx-vod-downloader-presets">
+        <div className="zenx-downloader-presets">
           <button disabled={disabled} onClick={onFullVod}>
             Full VOD
           </button>

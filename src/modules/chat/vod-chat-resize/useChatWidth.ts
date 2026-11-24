@@ -57,8 +57,8 @@ export function useChatWidth(resizeEnabled: boolean) {
 
     const restoreChat = (mounted: MountedChat): void => {
       const { chat, parent, previousWidth, previousWidthPriority } = mounted;
-      chat.classList.remove('zenx-vod-chat-resizing');
-      document.body.classList.remove('zenx-vod-chat-resizing');
+      chat.classList.remove('zenx-vod-resizing');
+      document.body.classList.remove('zenx-vod-resizing');
       if (previousWidth) parent.style.setProperty('--chat-width', previousWidth, previousWidthPriority);
       else parent.style.removeProperty('--chat-width');
     };

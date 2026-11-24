@@ -41,9 +41,9 @@ export function KeywordRuleForm({
   onCancel,
 }: KeywordRuleFormProps): React.JSX.Element {
   return (
-    <div className="zenx-keyword-form zenx-editor-form zenx-editor-panel" inert={busy}>
+    <div className="zenx-keywords-form zenx-editor-form zenx-editor-panel" inert={busy}>
       <EditorHeading title="Moderation rule">
-        <span className="zenx-keyword-rule-toggle">
+        <span className="zenx-keywords-toggle">
           <span>Enabled</span>
           <Toggle
             value={draft.enabled}
@@ -54,7 +54,7 @@ export function KeywordRuleForm({
         </span>
       </EditorHeading>
       <KeywordPhraseInput rule={draft} onChange={onChange} />
-      <div className="zenx-keyword-form-row">
+      <div className="zenx-keywords-row">
         <label>
           <span>Action</span>
           <SelectBox
@@ -96,7 +96,7 @@ export function KeywordRuleForm({
           />
         </label>
       ) : (
-        <span className="zenx-keyword-description">Uses the channels saved in Moderated Channels.</span>
+        <span className="zenx-keywords-desc">Uses the channels saved in Moderated Channels.</span>
       )}
       <label>
         <span>Note (optional)</span>
@@ -109,17 +109,17 @@ export function KeywordRuleForm({
       {status && <div role="status">{status}</div>}
       <EditorActions>
         <button
-          className="zenx-settings-editor-button zenx-editor-delete"
+          className="zenx-editor-button zenx-editor-delete"
           aria-label="Delete moderation rule"
           onClick={onDelete}
         >
           <DeleteIcon aria-hidden="true" /> Delete
         </button>
-        <button className="zenx-settings-editor-button" onClick={onCancel}>
+        <button className="zenx-editor-button" onClick={onCancel}>
           Cancel
         </button>
         <button
-          className="zenx-settings-editor-button"
+          className="zenx-editor-button"
           data-primary=""
           disabled={Boolean(getKeywordPhraseError(draft)) || busy}
           onClick={onSave}

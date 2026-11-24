@@ -34,11 +34,11 @@ function CustomHiddenRuleRow({ rule }: { rule: CustomHiddenRule }): React.JSX.El
   };
 
   return (
-    <div className="zenx-custom-hide-row" data-enabled={rule.enabled}>
-      <div className="zenx-custom-hide-details">
+    <div className="zenx-hidden-row" data-enabled={rule.enabled}>
+      <div className="zenx-hidden-details">
         <input
           key={rule.label}
-          className="zenx-custom-hide-name"
+          className="zenx-hidden-name"
           defaultValue={rule.label}
           aria-label={`Label for ${rule.label}`}
           maxLength={CustomHide.labelLimit}
@@ -46,15 +46,15 @@ function CustomHiddenRuleRow({ rule }: { rule: CustomHiddenRule }): React.JSX.El
           onBlur={commitRename}
           onKeyDown={handleKeyDown}
         />
-        <div className="zenx-custom-hide-meta">
-          <span className="zenx-custom-hide-tag">{rule.tag}</span>
-          <code className="zenx-custom-hide-id" title={reactId}>
+        <div className="zenx-hidden-meta">
+          <span className="zenx-hidden-tag">{rule.tag}</span>
+          <code className="zenx-hidden-id" title={reactId}>
             {reactId}
           </code>
         </div>
       </div>
 
-      <div className="zenx-custom-hide-row-actions">
+      <div className="zenx-hidden-actions">
         <Toggle
           value={rule.enabled}
           label={`Hide ${rule.label}`}
@@ -63,7 +63,7 @@ function CustomHiddenRuleRow({ rule }: { rule: CustomHiddenRule }): React.JSX.El
         />
         <button
           type="button"
-          className="zenx-custom-hide-delete"
+          className="zenx-hidden-delete"
           aria-label={`Remove ${rule.label}`}
           title="Remove hidden element"
           onClick={() => removeCustomHiddenRule(rule.id)}
@@ -84,12 +84,12 @@ export function CustomHideElementsEditor({ onClose }: ModuleEditorProps): React.
       description="Rename, temporarily unhide, or remove your custom hidden elements."
       onDone={onClose}
     >
-      <div className="zenx-custom-hide-list">
+      <div className="zenx-hidden-list">
         {rules.map((rule) => (
           <CustomHiddenRuleRow key={rule.id} rule={rule} />
         ))}
         {!rules.length ? (
-          <span className="zenx-custom-hide-empty">
+          <span className="zenx-hidden-empty">
             No custom hidden elements yet. Use Pick element in Layout settings to hide an element on Kick.
           </span>
         ) : null}

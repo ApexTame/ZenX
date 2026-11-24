@@ -35,10 +35,10 @@ export default function TextInput({
   };
 
   return (
-    <span className="zenx-text-input-wrapper" data-unit={unit ? '' : undefined}>
+    <span className="zenx-input-box" data-unit={unit ? '' : undefined}>
       <input
         key={value}
-        className="zenx-text-input"
+        className="zenx-input"
         defaultValue={value}
         aria-label={label}
         inputMode="decimal"

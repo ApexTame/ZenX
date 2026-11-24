@@ -1,5 +1,5 @@
-.zenx-keyword-editor {
-  .zenx-keyword-state {
+.zenx-keywords {
+  .zenx-keywords-state {
     flex: none;
     font-size: 11px;
 
@@ -8,8 +8,8 @@
     }
   }
 
-  .zenx-keyword-form {
-    .zenx-keyword-rule-toggle {
+  .zenx-keywords-form {
+    .zenx-keywords-toggle {
       display: inline-flex;
       align-items: center;
       gap: 8px;
@@ -17,17 +17,17 @@
       font-size: 12px;
     }
 
-    label .zenx-select-box {
+    label .zenx-select {
       width: 100%;
     }
 
-    .zenx-keyword-phrase {
+    .zenx-keywords-phrase {
       display: flex;
       flex-direction: column;
       gap: 8px;
     }
 
-    .zenx-keyword-pattern-tools {
+    .zenx-keywords-tools {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -35,22 +35,22 @@
       gap: 8px;
     }
 
-    .zenx-keyword-pattern-input {
+    .zenx-keywords-pattern {
       display: grid;
       grid-template-columns: 140px minmax(0, 1fr);
       gap: 12px;
     }
 
-    .zenx-keyword-form-row {
+    .zenx-keywords-row {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       gap: 12px;
     }
   }
 
-  .zenx-keyword-description,
-  .zenx-keyword-pattern-tools > span,
-  .zenx-keyword-test {
+  .zenx-keywords-desc,
+  .zenx-keywords-tools > span,
+  .zenx-keywords-test {
     color: var(--zenx-text-muted);
     font-size: 12px;
     line-height: 1.4;

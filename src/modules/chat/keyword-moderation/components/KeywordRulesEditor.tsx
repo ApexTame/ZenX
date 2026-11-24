@@ -9,17 +9,17 @@ function KeywordRuleRow({ rule, onEdit }: { rule: KeywordModerationRule; onEdit:
   return (
     <button
       type="button"
-      className="zenx-editor-list-row"
+      className="zenx-editor-row"
       onClick={onEdit}
       aria-label={`Edit ${rule.note || rule.phrase}, ${rule.enabled ? 'enabled' : 'disabled'}`}
     >
       <span>
-        <span className="zenx-editor-list-title">{rule.note || rule.phrase}</span>
+        <span className="zenx-editor-row-title">{rule.note || rule.phrase}</span>
         <span>
           {action} · {rule.scope === 'shared' ? 'All moderated channels' : rule.channelSlug}
         </span>
       </span>
-      <span className="zenx-keyword-state" data-enabled={rule.enabled || undefined}>
+      <span className="zenx-keywords-state" data-enabled={rule.enabled || undefined}>
         {rule.enabled ? 'Enabled' : 'Disabled'}
       </span>
     </button>
@@ -31,14 +31,14 @@ export function KeywordRulesEditor(): React.JSX.Element {
   return (
     <EditorPanel
       variant="plain"
-      className="zenx-keyword-editor"
+      className="zenx-keywords"
       title={editor.draft ? undefined : 'Moderation phrases'}
       description={editor.draft ? undefined : 'Delete, time out, or ban when a message matches.'}
       headerAction={
         editor.draft ? undefined : (
           <button
             type="button"
-            className="zenx-settings-editor-button"
+            className="zenx-editor-button"
             disabled={!editor.ready}
             onClick={() => editor.editRule()}
           >
@@ -70,7 +70,7 @@ export function KeywordRulesEditor(): React.JSX.Element {
               ))}
             </div>
           ) : (
-            <p className="zenx-editor-list-empty">No moderation rules yet.</p>
+            <p className="zenx-editor-empty">No moderation rules yet.</p>
           )}
         </>
       )}

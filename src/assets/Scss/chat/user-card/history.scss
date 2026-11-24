@@ -1,5 +1,5 @@
 .zenx-user-card {
-  .zenx-user-card-history {
+  .zenx-user-card-timeline {
     position: relative;
     display: flex;
     min-height: 0;
@@ -7,7 +7,7 @@
     flex-direction: column;
     background: var(--zenx-background);
 
-    .zenx-user-card-messages {
+    .zenx-user-card-timeline-list {
       min-height: 96px;
       height: auto;
       max-height: 256px;
@@ -17,7 +17,7 @@
       scrollbar-color: var(--zenx-border) transparent;
       scrollbar-width: thin;
 
-      .zenx-user-card-empty {
+      .zenx-user-card-timeline-empty {
         display: grid;
         min-height: 96px;
         place-items: center;
@@ -40,14 +40,14 @@
         }
 
         &[data-deleted] {
-          .zenx-user-card-message-body,
+          .zenx-user-card-message-content,
           .zenx-user-card-message-moderated {
             color: var(--zenx-text-muted);
             text-decoration: line-through;
           }
         }
 
-        .zenx-user-card-message-time {
+        .zenx-user-card-message-timestamp {
           display: inline-block;
           width: 48px;
           margin-right: 4px;
@@ -60,7 +60,7 @@
         }
 
         .zenx-user-card-message-line,
-        .zenx-user-card-message-body {
+        .zenx-user-card-message-content {
           display: inline;
           min-width: 0;
           color: var(--zenx-text);
@@ -135,10 +135,10 @@
           }
         }
 
-        .zenx-user-card-message-body {
-          .zenx-chat-text,
-          .zenx-chat-message-link,
-          .zenx-chat-message-mention {
+        .zenx-user-card-message-content {
+          .zenx-text-token,
+          .zenx-link-token,
+          .zenx-mention-token {
             display: inline;
           }
 
@@ -161,7 +161,7 @@
         }
       }
 
-      .zenx-user-card-date-boundary {
+      .zenx-user-card-timeline-date {
         display: grid;
         grid-template-columns: minmax(12px, 1fr) auto;
         align-items: center;
@@ -197,7 +197,7 @@
       }
     }
 
-    .zenx-user-card-history-loader {
+    .zenx-user-card-timeline-loader {
       position: absolute;
       z-index: 2;
       top: 7px;

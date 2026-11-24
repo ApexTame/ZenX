@@ -43,7 +43,7 @@ zenx-container {
     }
   }
 
-  .zenx-message-container {
+  .zenx-chat-message-wrapper {
     width: 100%;
     display: flex;
     min-height: 100%;
@@ -75,7 +75,7 @@ zenx-container {
     contain: strict;
   }
 
-  .zenx-new-messages {
+  .zenx-chat-new-messages {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -98,7 +98,7 @@ zenx-container {
     }
   }
 
-  .zenx-chat-scroll-btn {
+  .zenx-chat-scroll-button {
     position: absolute;
     bottom: 10px;
     left: 50%;

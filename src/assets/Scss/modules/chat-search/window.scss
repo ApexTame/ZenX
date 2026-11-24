@@ -22,7 +22,7 @@
     right: 12px;
   }
 
-  &:has(~ .zenx-settings-button[data-popout]) {
+  &:has(~ .zenx-options-button[data-popout]) {
     right: 86px;
 
     &[data-replay] {

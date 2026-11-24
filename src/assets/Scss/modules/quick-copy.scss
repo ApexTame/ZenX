@@ -1,5 +1,5 @@
 html {
-  &.zenx-quick-copy-enabled zenx-container .zenx-chat-message-body {
+  &.zenx-quick-copy zenx-container .zenx-chat-message-body {
     cursor: default;
   }
 
@@ -7,7 +7,7 @@ html {
     cursor: pointer;
   }
 
-  &.zenx-quick-copy-emote-only zenx-container .zenx-chat-text {
+  &.zenx-quick-copy-emote-only zenx-container .zenx-text-token {
     cursor: text;
   }
 
@@ -15,7 +15,7 @@ html {
     cursor: pointer;
   }
 
-  &.zenx-quick-copy-text-only zenx-container .zenx-chat-message-body .zenx-chat-text {
+  &.zenx-quick-copy-text-only zenx-container .zenx-chat-message-body .zenx-text-token {
     cursor: pointer;
   }
 }

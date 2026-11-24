@@ -125,7 +125,7 @@ export function mountQuickCopy(value: string): () => void {
   const mode = value;
   const modeClass = `zenx-quick-copy-${mode}`;
 
-  toggleRootAppearance('zenx-quick-copy-enabled', true);
+  toggleRootAppearance('zenx-quick-copy', true);
   toggleRootAppearance(modeClass, true);
 
   const stopInputs = watchChatInputs(({ input, host }) => {
@@ -145,7 +145,7 @@ export function mountQuickCopy(value: string): () => void {
 
       if (mode === 'emote-only') return;
       if (mode === 'text-only') {
-        if (!event.target.closest('.zenx-chat-text')) return;
+        if (!event.target.closest('.zenx-text-token')) return;
         insertText([{ kind: 'text', value: readMessageText(event.target) }], input);
         return;
       }
@@ -158,7 +158,7 @@ export function mountQuickCopy(value: string): () => void {
 
   return (): void => {
     stopInputs();
-    toggleRootAppearance('zenx-quick-copy-enabled', false);
+    toggleRootAppearance('zenx-quick-copy', false);
     toggleRootAppearance(modeClass, false);
   };
 }

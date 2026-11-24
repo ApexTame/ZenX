@@ -9,7 +9,7 @@ export function Subscription({ event }: SubscriptionProps): React.JSX.Element {
   const isFirstSubscription = event.months <= 1;
 
   return (
-    <div className="zenx-sub-message-container">
+    <div className="zenx-event-sub">
       <div className="sub-part">
         <span className="sub-message-icon">
           <SubscriptionIcon width={18} height={18} />

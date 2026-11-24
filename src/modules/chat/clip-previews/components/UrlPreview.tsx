@@ -48,24 +48,18 @@ export function UrlPreview({ url }: UrlPreviewProps): React.JSX.Element | null {
   if (!preview) return null;
 
   return (
-    <a
-      className="zenx-chat-clip-preview"
-      href={url}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={preview.ariaLabel}
-    >
+    <a className="zenx-clip-embed" href={url} target="_blank" rel="noopener noreferrer" aria-label={preview.ariaLabel}>
       <img
-        className="zenx-chat-clip-thumbnail"
+        className="zenx-clip-embed-thumb"
         src={preview.thumbnailUrl}
         alt=""
         loading="lazy"
         decoding="async"
         referrerPolicy="no-referrer"
       />
-      <span className="zenx-chat-clip-details">
-        <span className="zenx-chat-clip-title">{preview.title}</span>
-        <span className="zenx-chat-clip-creator">{preview.subtitle}</span>
+      <span className="zenx-clip-embed-info">
+        <span className="zenx-clip-embed-title">{preview.title}</span>
+        <span className="zenx-clip-embed-author">{preview.subtitle}</span>
       </span>
     </a>
   );

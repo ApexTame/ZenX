@@ -10,8 +10,8 @@ interface DropCampaignCardProps {
 export function DropCampaignCard({ campaign, claimingId, claimErrors }: DropCampaignCardProps): React.JSX.Element {
   const needsConnection = Boolean(campaign.connectUrl && !campaign.connected);
   return (
-    <div className="zenx-drop-campaign">
-      <div className="zenx-drop-campaign-heading">
+    <div className="zenx-drops-campaign">
+      <div className="zenx-drops-heading">
         <div>
           <span>{campaign.name}</span>
           <span>
@@ -19,7 +19,7 @@ export function DropCampaignCard({ campaign, claimingId, claimErrors }: DropCamp
           </span>
         </div>
         <a
-          className="zenx-settings-editor-button"
+          className="zenx-editor-button"
           href={needsConnection ? campaign.connectUrl : campaign.watchUrl}
           target="_blank"
           rel="noopener noreferrer"

@@ -89,7 +89,7 @@ export const ChatViewport = memo(function ChatViewport(): React.JSX.Element {
         onFocus={handleFocus}
         onBlur={handleBlur}
       >
-        <div id="zenx-message-container" className="zenx-message-container">
+        <div id="zenx-chat-message-wrapper" className="zenx-chat-message-wrapper">
           {state.chatroomId && (
             <ChatList
               items={visibleItems}

@@ -14,7 +14,7 @@ export function CustomCommandMenu(): React.JSX.Element | null {
         {menu.choices.map((command, index) => (
           <button
             key={command.name}
-            className="zenx-command"
+            className="zenx-command-item"
             data-selected={menu.selected === index || undefined}
             tabIndex={-1}
             onPointerDown={(event) => {
@@ -27,7 +27,7 @@ export function CustomCommandMenu(): React.JSX.Element | null {
               menu.complete(command.name);
             }}
           >
-            <span className="zenx-command-label">
+            <span className="zenx-command-name">
               {commandParts(command, menu.value).map((part, partIndex) => (
                 <span key={partIndex}>
                   {part.filled > 0 && <span className="zenx-command-match">{part.text.slice(0, part.filled)}</span>}
@@ -35,12 +35,12 @@ export function CustomCommandMenu(): React.JSX.Element | null {
                 </span>
               ))}
             </span>
-            <span className="zenx-command-description">{menu.error ?? command.description}</span>
+            <span className="zenx-command-desc">{menu.error ?? command.description}</span>
           </button>
         ))}
         {menu.help && (
-          <div className="zenx-command-help">
-            <span className="zenx-command-help-title">/{menu.help.name}</span>
+          <div className="zenx-command-menu">
+            <span className="zenx-command-menu-title">/{menu.help.name}</span>
             {menu.help.help.map((line) => (
               <div key={line}>{line}</div>
             ))}

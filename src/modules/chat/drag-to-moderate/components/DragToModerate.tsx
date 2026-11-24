@@ -24,7 +24,7 @@ export function DragToModerate({ children, ...actions }: DragToModerateProps): R
   return (
     <div
       ref={containerRef}
-      className="zenx-drag-to-moderate"
+      className="zenx-drag-mod"
       style={{ transform: `translateX(${position}px)` }}
       onAuxClick={(event) => {
         if (event.button === 1) event.preventDefault();
@@ -34,8 +34,8 @@ export function DragToModerate({ children, ...actions }: DragToModerateProps): R
       onPointerMove={handlePointerMove}
       onPointerUp={(event) => handlePointerEnd(event, true)}
     >
-      <div className="zenx-drag-to-moderate-background" style={{ width: position }} aria-hidden="true">
-        <div className="zenx-drag-to-moderate-options">
+      <div className="zenx-drag-mod-backdrop" style={{ width: position }} aria-hidden="true">
+        <div className="zenx-drag-mod-options">
           {options.map((option) => (
             <span
               data-action={option.kind}

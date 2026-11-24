@@ -1,5 +1,5 @@
 :is(zenx-container, .zenx-user-card, .zenx-mod-logger, .zenx-search) {
-  .zenx-chat-emote-wrap {
+  .zenx-emote-box {
     position: relative;
     display: inline-block;
     vertical-align: middle;
@@ -29,13 +29,13 @@
     vertical-align: middle;
   }
 
-  .zenx-user-message[data-deleted] .zenx-chat-emote-wrap,
-  .zenx-user-card-message[data-deleted] .zenx-chat-emote-wrap {
+  .zenx-user-message[data-deleted] .zenx-emote-box,
+  .zenx-user-card-message[data-deleted] .zenx-emote-box {
     opacity: 0.55;
   }
 
-  .zenx-user-message[data-deleted] .zenx-chat-emote-wrap::after,
-  .zenx-user-card-message[data-deleted] .zenx-chat-emote-wrap::after {
+  .zenx-user-message[data-deleted] .zenx-emote-box::after,
+  .zenx-user-card-message[data-deleted] .zenx-emote-box::after {
     position: absolute;
     top: 50%;
     right: 0;

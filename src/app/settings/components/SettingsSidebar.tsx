@@ -61,7 +61,7 @@ const SettingsSidebar = memo(function SettingsSidebar({
   };
 
   return (
-    <div className="zenx-settings-sidebar" role="navigation" aria-label="ZenX settings">
+    <div className="zenx-options-sidebar" role="navigation" aria-label="ZenX settings">
       <div>
         <div>
           <label htmlFor="zenx-settings-search">

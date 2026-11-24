@@ -9,7 +9,7 @@ interface ModerationEventProps {
 
 export function ModerationEvent({ event }: ModerationEventProps): React.JSX.Element {
   return (
-    <div className="zenx-moderation-message-container">
+    <div className="zenx-event-moderation">
       <span>{formatModerationEvent(event)}</span>
     </div>
   );

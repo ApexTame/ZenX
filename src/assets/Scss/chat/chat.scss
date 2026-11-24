@@ -48,7 +48,7 @@ zenx-container {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :where(zenx-container, .zenx-user-card, .zenx-emote-menu-container, .zenx-favorite-quick-emotes) :where(button, a) {
+  :where(zenx-container, .zenx-user-card, .zenx-emote-menu-float, .zenx-quick-emotes) :where(button, a) {
     transition-duration: 0s !important;
   }
 }

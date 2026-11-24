@@ -1,19 +1,19 @@
-.zenx-drop-campaign-heading,
-.zenx-drop-reward-name {
+.zenx-drops-heading,
+.zenx-drops-name {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 
-.zenx-drop-campaign {
+.zenx-drops-campaign {
   overflow: hidden;
   background: var(--zenx-background-elevated);
   border: 1px solid var(--zenx-border-subtle);
   border-radius: var(--zenx-radius);
 }
 
-.zenx-drop-campaign-heading {
+.zenx-drops-heading {
   padding: 12px;
   border-bottom: 1px solid var(--zenx-border-subtle);
 
@@ -34,13 +34,13 @@
   }
 }
 
-.zenx-drop-reward {
+.zenx-drops-reward {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 12px;
 
-  + .zenx-drop-reward {
+  + .zenx-drops-reward {
     border-top: 1px solid var(--zenx-border-subtle);
   }
 
@@ -54,7 +54,7 @@
   }
 }
 
-.zenx-drop-reward-details {
+.zenx-drops-details {
   min-width: 0;
   display: flex;
   flex: 1;
@@ -62,7 +62,7 @@
   gap: 5px;
 }
 
-.zenx-drop-reward-name {
+.zenx-drops-name {
   align-items: baseline;
 
   > span:first-child {
@@ -81,13 +81,13 @@
   }
 }
 
-.zenx-drop-watch-time,
+.zenx-drops-time,
 .zenx-drops-empty {
   color: var(--zenx-text-muted);
   font-size: 11px;
 }
 
-.zenx-drop-progress {
+.zenx-drops-progress {
   height: 3px;
   overflow: hidden;
   background: var(--zenx-border);
@@ -106,7 +106,7 @@
 }
 
 @media (max-width: 680px) {
-  .zenx-drop-reward-name {
+  .zenx-drops-name {
     flex-wrap: wrap;
     gap: 4px;
   }

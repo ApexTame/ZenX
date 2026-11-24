@@ -14,7 +14,7 @@ export function ChatEvent({ event }: { event: ChatEventValue }): React.JSX.Eleme
   switch (event.kind) {
     case 'system':
       return (
-        <div className="zenx-moderation-message-container" role="status">
+        <div className="zenx-event-moderation" role="status">
           <span>{event.text}</span>
         </div>
       );

@@ -1,17 +1,17 @@
-.zenx-auto-messages-editor {
+.zenx-automessage {
   button:disabled {
     opacity: 0.4;
     cursor: default;
   }
 }
 
-.zenx-auto-message-rules {
+.zenx-automessage-rules {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.zenx-auto-message-rule {
+.zenx-automessage-rule {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -20,12 +20,12 @@
   border: 1px solid var(--zenx-border-subtle);
   border-radius: var(--zenx-radius);
 
-  &[data-enabled='false'] .zenx-auto-message-rule-details {
+  &[data-enabled='false'] .zenx-automessage-rule-meta {
     opacity: 0.55;
   }
 }
 
-.zenx-auto-message-rule-details {
+.zenx-automessage-rule-meta {
   min-width: 0;
   display: flex;
   flex: 1;
@@ -33,7 +33,7 @@
   gap: 3px;
 }
 
-.zenx-auto-message-rule-name {
+.zenx-automessage-rule-title {
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -43,7 +43,7 @@
   font-weight: 650;
 }
 
-.zenx-auto-message-rule-preview {
+.zenx-automessage-rule-text {
   overflow: hidden;
   color: var(--zenx-text-secondary);
   font-size: 12px;
@@ -51,15 +51,15 @@
   white-space: nowrap;
 }
 
-.zenx-auto-message-rule-actions,
-.zenx-auto-message-field-heading {
+.zenx-automessage-rule-actions,
+.zenx-automessage-label {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
 }
 
-.zenx-auto-message-tabs {
+.zenx-automessage-tabs {
   display: flex;
   gap: 20px;
   border-bottom: 1px solid var(--zenx-border-subtle);
@@ -83,13 +83,13 @@
   }
 }
 
-.zenx-auto-messages-editor > [role='tabpanel'] {
+.zenx-automessage > [role='tabpanel'] {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.zenx-auto-message-input-tools {
+.zenx-automessage-tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -97,7 +97,7 @@
   margin-top: 8px;
 }
 
-.zenx-auto-message-more {
+.zenx-automessage-more {
   font-size: 12px;
 
   > summary {
@@ -110,13 +110,13 @@
     margin-top: 8px;
   }
 
-  > .zenx-auto-message-hint {
+  > .zenx-automessage-hint {
     display: block;
     margin-top: 10px;
   }
 }
 
-.zenx-auto-message-compose {
+.zenx-automessage-compose {
   margin-top: 6px;
   overflow: hidden;
   border: 1px solid var(--zenx-input-border);
@@ -128,7 +128,7 @@
   }
 }
 
-.zenx-auto-message-compose-tabs {
+.zenx-automessage-subtabs {
   display: flex;
   gap: 4px;
   padding: 4px;
@@ -150,16 +150,16 @@
   }
 }
 
-.zenx-auto-message-form .zenx-auto-message-compose > textarea {
+.zenx-automessage-form .zenx-automessage-compose > textarea {
   border: 0;
   border-radius: 0;
 }
 
-.zenx-auto-message-emotes {
+.zenx-automessage-emotes {
   padding: 8px;
 }
 
-.zenx-auto-message-emote-search {
+.zenx-automessage-emotes-search {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -170,17 +170,17 @@
     min-width: 140px;
   }
 
-  > .zenx-select-box {
+  > .zenx-select {
     width: 220px;
   }
 
-  .zenx-select-box-trigger > span {
+  .zenx-select-trigger > span {
     white-space: normal;
     overflow-wrap: anywhere;
   }
 }
 
-.zenx-auto-message-emote-results {
+.zenx-automessage-emotes-list {
   height: 176px;
   overflow-y: auto;
   scrollbar-width: thin;
@@ -193,7 +193,7 @@
   }
 }
 
-.zenx-auto-message-emote-grid {
+.zenx-automessage-emotes-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
   gap: 4px;
@@ -218,7 +218,7 @@
   }
 }
 
-.zenx-auto-message-emote-more {
+.zenx-automessage-emotes-more {
   width: 100%;
   margin-top: 8px;
   padding: 6px;
@@ -233,7 +233,7 @@
   }
 }
 
-.zenx-auto-message-info {
+.zenx-automessage-info {
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -253,7 +253,7 @@
   }
 }
 
-.zenx-auto-message-variable-guide {
+.zenx-automessage-guide {
   > div {
     display: grid;
     grid-template-columns: 100px minmax(0, 1fr);
@@ -267,7 +267,7 @@
   }
 }
 
-.zenx-auto-message-example {
+.zenx-automessage-example {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -278,11 +278,11 @@
   overflow-wrap: anywhere;
 }
 
-.zenx-auto-message-rule-actions {
+.zenx-automessage-rule-actions {
   flex: none;
 }
 
-.zenx-auto-message-delete {
+.zenx-automessage-delete {
   width: 30px;
   height: 30px;
   display: grid;
@@ -303,7 +303,7 @@
   }
 }
 
-.zenx-auto-message-form {
+.zenx-automessage-form {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -321,7 +321,7 @@
   }
 
   label,
-  .zenx-auto-message-field {
+  .zenx-automessage-field {
     min-width: 0;
     display: flex;
     flex-direction: column;
@@ -352,43 +352,43 @@
   }
 }
 
-.zenx-auto-message-fields {
+.zenx-automessage-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: 12px;
 }
 
-.zenx-auto-message-hint,
-.zenx-auto-message-empty {
+.zenx-automessage-hint,
+.zenx-automessage-empty {
   color: var(--zenx-text-muted);
   font-size: 11px;
   line-height: 1.4;
 }
 
-.zenx-auto-message-empty {
+.zenx-automessage-empty {
   padding: 12px 0;
 }
 
-.zenx-auto-message-error {
+.zenx-automessage-error {
   color: var(--zenx-accent);
   font-size: 12px;
 }
 
 @media (max-width: 580px) {
-  .zenx-auto-message-fields {
+  .zenx-automessage-fields {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .zenx-auto-message-rule {
+  .zenx-automessage-rule {
     flex-wrap: wrap;
   }
 
-  .zenx-auto-message-rule-details {
+  .zenx-automessage-rule-meta {
     flex-basis: 100%;
   }
 
-  .zenx-auto-message-rule-actions {
+  .zenx-automessage-rule-actions {
     width: 100%;
     justify-content: flex-end;
   }

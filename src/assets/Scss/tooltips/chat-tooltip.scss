@@ -11,13 +11,13 @@
     box-shadow: 0 4px 12px rgb(0 0 0 / 50%);
     font: 600 10px/1.4 var(--zenx-font-family);
 
-    .zenx-chat-reply-tooltip {
+    .zenx-reply-tooltip {
       display: block;
       max-width: min(320px, 100vw - 32px);
       overflow-wrap: anywhere;
       white-space: normal;
 
-      .zenx-chat-reply-tooltip-username {
+      .zenx-reply-tooltip-username {
         font-weight: 700;
       }
 

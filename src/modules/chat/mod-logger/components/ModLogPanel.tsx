@@ -46,12 +46,12 @@ export function ModLogPanel({
 }: ModLogPanelProps): React.JSX.Element {
   const searchInput = useRef<HTMLInputElement>(null);
   return (
-    <div id={id} className="zenx-mod-log-drawer" data-open={open || undefined} aria-hidden={!open} inert={!open}>
-      <div className="zenx-mod-log-drawer-clip">
-        <div className="zenx-mod-log-panel" role="region" aria-labelledby={`${id}-title`}>
-          <div className="zenx-mod-log-header">
+    <div id={id} className="zenx-mod-logger-drawer" data-open={open || undefined} aria-hidden={!open} inert={!open}>
+      <div className="zenx-mod-logger-clip">
+        <div className="zenx-mod-logger-panel" role="region" aria-labelledby={`${id}-title`}>
+          <div className="zenx-mod-logger-header">
             <span id={`${id}-title`}>{titles[tab]}</span>
-            <div className="zenx-mod-log-tools">
+            <div className="zenx-mod-logger-tools">
               <Tooltip content="Clear recorded history" placement="bottom">
                 <button
                   type="button"
@@ -70,7 +70,7 @@ export function ModLogPanel({
               </button>
             </div>
           </div>
-          <div className="zenx-mod-log-search">
+          <div className="zenx-mod-logger-search">
             <SearchIcon aria-hidden="true" />
             <input
               ref={searchInput}
@@ -82,12 +82,12 @@ export function ModLogPanel({
               onChange={(event) => onQueryChange(event.currentTarget.value)}
             />
           </div>
-          <div key={tab} className="zenx-mod-log-list" role="list" aria-label={titles[tab]}>
+          <div key={tab} className="zenx-mod-logger-list" role="list" aria-label={titles[tab]}>
             {open &&
               (entries.length ? (
                 entries.map((entry) => <ModLogRow key={entry.id} entry={entry} emotes={emotes} />)
               ) : (
-                <div className="zenx-mod-log-empty">
+                <div className="zenx-mod-logger-empty">
                   <span>{query.trim() ? 'No matching actions' : emptyMessages[tab]}</span>
                   <span>
                     {query.trim() ? 'Try another user or message.' : 'New actions will appear here as they happen.'}
@@ -95,7 +95,7 @@ export function ModLogPanel({
                 </div>
               ))}
           </div>
-          <div className="zenx-mod-log-footer">
+          <div className="zenx-mod-logger-footer">
             <span>
               {entries.length} of {total} recorded
             </span>

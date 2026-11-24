@@ -6,7 +6,7 @@ import { mountComponent } from '~/modules/mountComponent';
 import { interceptVodPlayback } from '~/store/vodPlayback';
 
 const ZenxClickUi =
-  '#zenx-root, .zenx-settings-button, [data-zenx-settings-popover], .zenx-settings-warning, .zenx-search, .zenx-emote-menu, .zenx-user-card';
+  '#zenx-root, .zenx-options-button, [data-zenx-settings-popover], .zenx-options-warning, .zenx-search, .zenx-emote-menu, .zenx-user-card';
 
 // Keep document/window third-party click trackers off ZenX UI while leaving document.body portals to React.
 function isolateZenxClicks(): () => void {

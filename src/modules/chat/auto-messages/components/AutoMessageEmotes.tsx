@@ -10,8 +10,8 @@ interface AutoMessageEmotesProps {
 export function AutoMessageEmotes({ channel, onSelect }: AutoMessageEmotesProps): React.JSX.Element {
   const emotes = useAutoMessageEmoteSearch(channel);
   return (
-    <div className="zenx-auto-message-emotes">
-      <div className="zenx-auto-message-emote-search">
+    <div className="zenx-automessage-emotes">
+      <div className="zenx-automessage-emotes-search">
         <input
           aria-label="Search emotes"
           placeholder="Search emotes…"
@@ -25,13 +25,13 @@ export function AutoMessageEmotes({ channel, onSelect }: AutoMessageEmotesProps)
           onChange={emotes.setFilter}
         />
       </div>
-      <div className="zenx-auto-message-emote-results" aria-label="Available emotes" aria-busy={emotes.loading}>
+      <div className="zenx-automessage-emotes-list" aria-label="Available emotes" aria-busy={emotes.loading}>
         {!emotes.emotes.length ? (
-          <span className="zenx-auto-message-hint" role="status">
+          <span className="zenx-automessage-hint" role="status">
             {emotes.loading ? 'Loading emotes…' : emotes.error || 'No matching emotes.'}
           </span>
         ) : (
-          <div className="zenx-auto-message-emote-grid">
+          <div className="zenx-automessage-emotes-grid">
             {emotes.emotes.map((emote) => (
               <button
                 key={`${emote.provider}:${emote.id}:${emote.name}`}
@@ -45,7 +45,7 @@ export function AutoMessageEmotes({ channel, onSelect }: AutoMessageEmotesProps)
           </div>
         )}
         {emotes.hasMore ? (
-          <button className="zenx-auto-message-emote-more" onClick={emotes.showMore}>
+          <button className="zenx-automessage-emotes-more" onClick={emotes.showMore}>
             Show more emotes
           </button>
         ) : null}

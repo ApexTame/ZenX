@@ -35,7 +35,7 @@ const ModuleParentGroup = memo(function ModuleParentGroup({
   const notice = moduleNoticeIds.has(module.id) || (!expanded && hasDescendantNotice(children, moduleNoticeIds));
 
   return (
-    <div className="zenx-settings-group" data-expanded={expanded || undefined}>
+    <div className="zenx-options-group" data-expanded={expanded || undefined}>
       {module.control === 'EDITOR' ? (
         <EditorControl
           module={module}
@@ -49,7 +49,7 @@ const ModuleParentGroup = memo(function ModuleParentGroup({
       )}
 
       <div
-        className="zenx-settings-submodules"
+        className="zenx-options-submodules"
         role="group"
         aria-label={`${module.label} options`}
         aria-hidden={!expanded}

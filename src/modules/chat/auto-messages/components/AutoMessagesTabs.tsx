@@ -12,7 +12,7 @@ interface AutoMessagesTabsProps {
 export function AutoMessagesTabs({ selected, onSelect, panelId }: AutoMessagesTabsProps): React.JSX.Element {
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
   return (
-    <div className="zenx-auto-message-tabs" role="tablist" aria-label="Saved Messages">
+    <div className="zenx-automessage-tabs" role="tablist" aria-label="Saved Messages">
       {tabs.map((tab, index) => (
         <button
           key={tab}

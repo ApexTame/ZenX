@@ -46,7 +46,7 @@ export function StreamStatsOverlay({ video, onClose }: StreamStatsOverlayProps):
   return (
     <div
       ref={panelRef}
-      className="zenx-stream-stats-overlay"
+      className="zenx-stream-stats"
       role="dialog"
       aria-label="Stream stats"
       tabIndex={-1}
@@ -54,7 +54,7 @@ export function StreamStatsOverlay({ video, onClose }: StreamStatsOverlayProps):
       onPointerDown={stopPropagation}
       onDoubleClick={stopPropagation}
     >
-      <div className="zenx-stream-stats-heading">
+      <div className="zenx-stream-stats-header">
         <span className="zenx-stream-stats-title">
           <span className="zenx-stream-stats-dot" data-tone={tone} aria-hidden="true" />
           Stream stats
@@ -75,7 +75,7 @@ export function StreamStatsOverlay({ video, onClose }: StreamStatsOverlayProps):
       </div>
       {groups.map((group) => (
         <div key={group.title} className="zenx-stream-stats-group" role="group" aria-label={group.title}>
-          <span className="zenx-stream-stats-group-title">{group.title}</span>
+          <span className="zenx-stream-stats-subtitle">{group.title}</span>
           {group.rows.map((row) => (
             <div key={row.label} className="zenx-stream-stats-row">
               <span>{row.label}</span>

@@ -11,7 +11,7 @@ export function GiftedSubscriptions({ event }: GiftedSubscriptionsProps): React.
 
   if (event.count <= 1) {
     return (
-      <div className="zenx-sub-message-container">
+      <div className="zenx-event-sub">
         <div className="sub-part">
           <span className="sub-message-icon">
             <GiftIcon width={18} height={18} />
@@ -31,7 +31,7 @@ export function GiftedSubscriptions({ event }: GiftedSubscriptionsProps): React.
 
   return (
     <>
-      <div className="zenx-sub-message-container">
+      <div className="zenx-event-sub">
         <div className="sub-part">
           <span className="sub-message-icon">
             <GiftIcon width={18} height={18} />
@@ -52,7 +52,7 @@ export function GiftedSubscriptions({ event }: GiftedSubscriptionsProps): React.
         </div>
       </div>
       {event.recipients.map((recipient, index) => (
-        <div key={`${event.id}-${recipient}-${index}`} className="zenx-sub-message-container" data-gift-recipient="">
+        <div key={`${event.id}-${recipient}-${index}`} className="zenx-event-sub" data-gift-recipient="">
           <div className="sub-part">
             <span className="sub-message-icon">
               <GiftIcon width={18} height={18} />

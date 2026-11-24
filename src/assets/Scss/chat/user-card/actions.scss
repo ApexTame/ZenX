@@ -1,5 +1,5 @@
 .zenx-user-card {
-  .zenx-user-card-button-container {
+  .zenx-user-card-actions {
     position: relative;
     z-index: 2;
     display: flex;
@@ -8,7 +8,7 @@
     justify-self: end;
     gap: 4px;
 
-    .zenx-user-card-button {
+    .zenx-user-card-action {
       display: grid;
       width: 25px;
       height: 25px;
@@ -67,8 +67,8 @@
     }
   }
 
-  &:hover .zenx-user-card-button,
-  &:focus-within .zenx-user-card-button {
+  &:hover .zenx-user-card-action,
+  &:focus-within .zenx-user-card-action {
     opacity: 1;
   }
 

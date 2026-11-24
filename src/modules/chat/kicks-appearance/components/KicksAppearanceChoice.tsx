@@ -19,13 +19,13 @@ export function KicksAppearanceChoice({
   onChange,
 }: KicksAppearanceChoiceProps): React.JSX.Element {
   return (
-    <div className="zenx-kicks-editor-choice">
+    <div className="zenx-kicks-choice">
       <div>
-        <div className="zenx-kicks-editor-choice-title">
+        <div className="zenx-kicks-choice-title">
           <span>{label}</span>
           {value !== defaultValue && <ResetButton label={label} onClick={() => onChange(defaultValue)} />}
         </div>
-        <span className="zenx-kicks-editor-description">{description}</span>
+        <span className="zenx-kicks-desc">{description}</span>
       </div>
       <SelectBox value={value} options={KicksDisplayOptions} ariaLabel={`${label} display`} onChange={onChange} />
     </div>

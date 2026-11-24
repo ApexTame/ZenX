@@ -37,22 +37,22 @@ export default function VodDownloaderPanel({ playback, host, onClose }: VodDownl
     cancelDownload,
   } = useVodDownloader(playback, host);
   return (
-    <div className="zenx-vod-downloader-panel" aria-label="VOD downloader">
-      <div className="zenx-vod-downloader-heading">
+    <div className="zenx-downloader" aria-label="VOD downloader">
+      <div className="zenx-downloader-header">
         <div>
           <span>Download VOD</span>
-          <span className="zenx-vod-downloader-channel">{playback.channelName}</span>
+          <span className="zenx-downloader-channel">{playback.channelName}</span>
         </div>
         <button aria-label="Close VOD downloader" disabled={state === 'downloading'} onClick={onClose}>
           <CloseIcon />
         </button>
       </div>
 
-      <div className="zenx-vod-downloader-title" title={playback.title}>
+      <div className="zenx-downloader-title" title={playback.title}>
         {playback.title}
       </div>
 
-      <label className="zenx-vod-downloader-field">
+      <label className="zenx-downloader-field">
         <span>File name</span>
         <input value={fileName} maxLength={120} onChange={(event) => setFileName(event.target.value)} />
       </label>
@@ -72,7 +72,7 @@ export default function VodDownloaderPanel({ playback, host, onClose }: VodDownl
         onCurrentTime={selectCurrentTime}
       />
 
-      <div className="zenx-vod-downloader-group">
+      <div className="zenx-downloader-group">
         <span>Duration</span>
         <VodDurationSlider
           duration={playback.duration}
@@ -85,10 +85,10 @@ export default function VodDownloaderPanel({ playback, host, onClose }: VodDownl
         />
       </div>
 
-      {!validRange && <div className="zenx-vod-downloader-error">Use a valid range within this VOD.</div>}
-      {error && <div className="zenx-vod-downloader-error">{error}</div>}
+      {!validRange && <div className="zenx-downloader-error">Use a valid range within this VOD.</div>}
+      {error && <div className="zenx-downloader-error">{error}</div>}
 
-      <div className="zenx-vod-downloader-summary">
+      <div className="zenx-downloader-summary">
         <span>{selectedVariant ? `${estimatedSize} estimated` : 'Reading VOD source…'}</span>
         <span>{format === 'mp4' ? 'Player-friendly MP4 · source-segment range' : 'Audio-only MP3 · 192 kbps'}</span>
       </div>

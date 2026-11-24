@@ -143,8 +143,8 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
       (props, fiber) =>
         props.id === 'chat-emote-suggestion-panel' && Boolean(getChatSuggestionPanel(fiber, wrapper, 'emote')),
       (panel) => {
-        panel.classList.add('zenx-native-suggestions-hidden');
-        return (): void => panel.classList.remove('zenx-native-suggestions-hidden');
+        panel.classList.add('zenx-autocomplete-hide-native');
+        return (): void => panel.classList.remove('zenx-autocomplete-hide-native');
       },
       wrapper.ownerDocument,
     );

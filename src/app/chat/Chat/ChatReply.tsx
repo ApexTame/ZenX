@@ -12,7 +12,7 @@ export function ChatReply({ message }: { message: ChatMessage }): React.JSX.Elem
   const canOpenThread = !isVod || Boolean(reply.threadId && reply.messageId);
   const preview = (
     <>
-      Replying to <span className="zenx-chat-reply-username">{reply.username}</span>:{' '}
+      Replying to <span className="zenx-reply-username">{reply.username}</span>:{' '}
       <MessageTokens interactiveMentions content={reply.content} emotes={settings.emotes} />
     </>
   );
@@ -21,7 +21,7 @@ export function ChatReply({ message }: { message: ChatMessage }): React.JSX.Elem
     return (
       <button
         type="button"
-        className="zenx-chat-message-reply"
+        className="zenx-reply-part"
         data-zenx-tip="View thread"
         onClick={() => chatActions.openThread(message)}
       >
@@ -33,8 +33,8 @@ export function ChatReply({ message }: { message: ChatMessage }): React.JSX.Elem
   const tooltip = canOpenThread ? (
     'View thread'
   ) : (
-    <span className="zenx-chat-reply-tooltip">
-      <span className="zenx-chat-reply-tooltip-username">{reply.username}</span>:{' '}
+    <span className="zenx-reply-tooltip">
+      <span className="zenx-reply-tooltip-username">{reply.username}</span>:{' '}
       <MessageTokens interactiveMentions content={reply.content} emotes={settings.emotes} />
     </span>
   );
@@ -42,11 +42,11 @@ export function ChatReply({ message }: { message: ChatMessage }): React.JSX.Elem
   return (
     <Tooltip content={tooltip} variant="chat">
       {canOpenThread ? (
-        <button type="button" className="zenx-chat-message-reply" onClick={() => chatActions.openThread(message)}>
+        <button type="button" className="zenx-reply-part" onClick={() => chatActions.openThread(message)}>
           {preview}
         </button>
       ) : (
-        <span className="zenx-chat-message-reply" tabIndex={0}>
+        <span className="zenx-reply-part" tabIndex={0}>
           {preview}
         </span>
       )}

@@ -21,7 +21,7 @@ zenx-container[data-zenx-fullscreen-chat] {
     min-width: 0;
   }
 
-  .zenx-new-messages {
+  .zenx-chat-new-messages {
     max-width: 100%;
     font-size: 12px;
 
@@ -32,7 +32,7 @@ zenx-container[data-zenx-fullscreen-chat] {
     }
   }
 
-  .zenx-chat-scroll-btn {
+  .zenx-chat-scroll-button {
     max-width: calc(100% - 20px);
     overflow-wrap: anywhere;
     white-space: normal;

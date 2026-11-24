@@ -33,7 +33,7 @@ function DimensionInput({ axis, value, label, disabled, onCommit }: DimensionInp
 
   return (
     <>
-      <span className="zenx-sidebar-preview-size-axis" aria-hidden="true">
+      <span className="zenx-preview-size-axis" aria-hidden="true">
         {axis === 'width' ? 'W' : 'H'}
       </span>
       <input
@@ -60,13 +60,13 @@ export function PreviewSizeInput({ value, label, disabled, onChange }: ModuleTex
   };
 
   return (
-    <div className="zenx-sidebar-preview-size" role="group" aria-label={label} data-disabled={disabled || undefined}>
+    <div className="zenx-preview-size" role="group" aria-label={label} data-disabled={disabled || undefined}>
       <DimensionInput axis="width" value={size.width} label={label} disabled={disabled} onCommit={commit} />
-      <span className="zenx-sidebar-preview-size-sep" aria-hidden="true">
+      <span className="zenx-preview-size-sep" aria-hidden="true">
         ×
       </span>
       <DimensionInput axis="height" value={size.height} label={label} disabled={disabled} onCommit={commit} />
-      <span className="zenx-sidebar-preview-size-unit" aria-hidden="true">
+      <span className="zenx-preview-size-unit" aria-hidden="true">
         px
       </span>
     </div>

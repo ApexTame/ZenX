@@ -1,4 +1,4 @@
-.zenx-ad-blocker-notice {
+.zenx-ad-notice {
   position: absolute;
   inset-block-start: 16px;
   inset-inline-end: 16px;
@@ -39,8 +39,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .zenx-ad-blocker-notice,
-  .zenx-ad-blocker-notice[inert] {
+  .zenx-ad-notice,
+  .zenx-ad-notice[inert] {
     animation: none;
   }
 }

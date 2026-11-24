@@ -74,7 +74,7 @@ const changelogBlocks = renderChangelog(changelog);
 
 export default function Changelog(): React.JSX.Element {
   return (
-    <div className="zenx-settings-changelog">
+    <div className="zenx-options-changelog">
       {changelogBlocks.length ? changelogBlocks : <p>No changelog entries yet.</p>}
     </div>
   );

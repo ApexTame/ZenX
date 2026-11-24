@@ -1,7 +1,7 @@
-a:has(> .zenx-vod-progress-time) {
+a:has(> .zenx-vod-resume-time) {
   position: relative;
 
-  .zenx-vod-progress-time {
+  .zenx-vod-resume-time {
     position: absolute;
     bottom: 8px;
     right: 6px;
@@ -18,7 +18,7 @@ a:has(> .zenx-vod-progress-time) {
     pointer-events: none;
   }
 
-  .zenx-vod-progress-bar {
+  .zenx-vod-resume-bar {
     position: absolute;
     right: 0;
     bottom: 0;

@@ -109,7 +109,7 @@ export function VodChatHeatmap({ store, video, progress, videoId, channelSlug, o
 
   return (
     <div
-      className="zenx-vod-timeline"
+      className="zenx-heatmap-timeline"
       data-status={state.status}
       onPointerEnter={(event) => {
         measureBounds();
@@ -171,7 +171,7 @@ export function VodChatHeatmap({ store, video, progress, videoId, channelSlug, o
       <button
         ref={buttonRef}
         type="button"
-        className="zenx-vod-chat-heatmap"
+        className="zenx-heatmap"
         aria-label="VOD activity timeline. Arrow keys choose a chat window, Page Up and Page Down choose moments, Enter jumps."
         aria-describedby={visible && (!marker || marker.kind === 'emote') && bin?.emotes.length ? previewId : undefined}
         style={{ bottom: trackHeight, pointerEvents: state.status === 'error' ? 'auto' : undefined }}
@@ -180,9 +180,9 @@ export function VodChatHeatmap({ store, video, progress, videoId, channelSlug, o
           <path d={path} vectorEffect="non-scaling-stroke" />
         </svg>
         {visible && count > 0 && (
-          <span className="zenx-vod-timeline-cursor" style={{ left: `${fraction * 100}%` }} aria-hidden="true" />
+          <span className="zenx-heatmap-cursor" style={{ left: `${fraction * 100}%` }} aria-hidden="true" />
         )}
-        {status && <span className="zenx-vod-timeline-status">{status}</span>}
+        {status && <span className="zenx-heatmap-status">{status}</span>}
       </button>
       {state.markers.map((entry) => (
         <VodTimelineMarker

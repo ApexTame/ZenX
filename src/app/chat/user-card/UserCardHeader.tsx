@@ -34,7 +34,7 @@ export function UserCardHeader({ identity, onDragStart }: UserCardHeaderProps): 
       >
         {isLive && <span className="zenx-user-card-live">LIVE</span>}
       </Avatar>
-      <div className="zenx-user-card-user">
+      <div className="zenx-user-card-usertag">
         <a
           href={`https://kick.com/${encodeURIComponent(sender.slug || sender.username)}`}
           target="_blank"

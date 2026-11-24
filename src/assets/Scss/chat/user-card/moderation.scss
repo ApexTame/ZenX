@@ -1,5 +1,5 @@
 .zenx-user-card {
-  .zenx-user-card-moderation {
+  .zenx-user-card-mod {
     flex: none;
     padding: 5px 10px;
     border-bottom: 1px solid var(--zenx-border-subtle);
@@ -13,7 +13,7 @@
       gap: 3px;
     }
 
-    .zenx-user-card-ban-actions {
+    .zenx-user-card-mod-actions {
       display: flex;
       grid-column: 1;
       grid-row: 1;
@@ -21,7 +21,7 @@
       gap: 3px;
     }
 
-    .zenx-user-card-timeouts {
+    .zenx-user-card-mod-timeouts {
       display: grid;
       grid-column: 2;
       grid-row: 1;
@@ -107,7 +107,7 @@
       }
     }
 
-    .zenx-user-card-error {
+    .zenx-user-card-mod-error {
       display: block;
       margin-top: 6px;
       color: #ff6b76;

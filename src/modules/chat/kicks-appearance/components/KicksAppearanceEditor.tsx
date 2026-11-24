@@ -25,7 +25,7 @@ export function KicksAppearanceEditor({ onClose }: ModuleEditorProps): React.JSX
       error={error}
       onDone={finishEditing}
     >
-      <div className="zenx-kicks-editor-choices" inert={!ready}>
+      <div className="zenx-kicks-choices" inert={!ready}>
         <KicksAppearanceChoice
           label="Smaller gifts"
           description="Under 500 KICKs"

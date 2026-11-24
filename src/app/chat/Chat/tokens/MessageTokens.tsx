@@ -47,14 +47,14 @@ export const MessageTokens = memo(function MessageTokens({
           return interactiveMentions ? (
             <MentionToken key={`mention-${index}`} username={token.username} content={token.content} />
           ) : (
-            <span key={`mention-${index}`} className="zenx-chat-message-mention" title={`@${token.username}`}>
+            <span key={`mention-${index}`} className="zenx-mention-token" title={`@${token.username}`}>
               {token.content}
             </span>
           );
         }
 
         return (
-          <span key={`text-${index}`} className="zenx-chat-text">
+          <span key={`text-${index}`} className="zenx-text-token">
             {token.content}
           </span>
         );

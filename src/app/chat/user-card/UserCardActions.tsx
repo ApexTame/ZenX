@@ -50,10 +50,10 @@ export function UserCardActions({
   onClose,
 }: UserCardActionsProps): React.JSX.Element {
   return (
-    <div className="zenx-user-card-button-container">
+    <div className="zenx-user-card-actions">
       {canGift && (
         <Tooltip content={giftLabel} variant="chat" placement="bottom">
-          <button className="zenx-user-card-button" aria-label={giftLabel} onClick={onGift}>
+          <button className="zenx-user-card-action" aria-label={giftLabel} onClick={onGift}>
             <GiftIcon />
           </button>
         </Tooltip>
@@ -65,7 +65,7 @@ export function UserCardActions({
           return (
             <Tooltip key={role} content={label} variant="chat" placement="bottom">
               <button
-                className="zenx-user-card-button"
+                className="zenx-user-card-action"
                 data-role=""
                 data-active={active || undefined}
                 aria-label={label}
@@ -77,7 +77,7 @@ export function UserCardActions({
             </Tooltip>
           );
         })}
-      <button className="zenx-user-card-button" data-close="" aria-label="Close user card" onClick={onClose}>
+      <button className="zenx-user-card-action" data-close="" aria-label="Close user card" onClick={onClose}>
         <CloseIcon />
       </button>
     </div>

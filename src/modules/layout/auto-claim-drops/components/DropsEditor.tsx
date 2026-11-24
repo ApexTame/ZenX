@@ -14,7 +14,7 @@ export function DropsEditor({ onClose }: ModuleEditorProps): React.JSX.Element {
       headerAction={
         <button
           type="button"
-          className="zenx-settings-editor-button"
+          className="zenx-editor-button"
           disabled={drops.loading}
           onClick={() => void refreshDrops(true)}
         >
@@ -23,7 +23,7 @@ export function DropsEditor({ onClose }: ModuleEditorProps): React.JSX.Element {
       }
       actions={
         <a
-          className="zenx-settings-editor-button"
+          className="zenx-editor-button"
           href="https://kick.com/drops/campaigns"
           target="_blank"
           rel="noopener noreferrer"

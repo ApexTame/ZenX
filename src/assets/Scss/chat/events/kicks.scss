@@ -1,5 +1,5 @@
 zenx-container {
-  .zenx-kicks-inline {
+  .zenx-event-kicks-inline {
     .kicks-inline-gift {
       display: inline-flex;
       align-items: center;
@@ -20,7 +20,7 @@ zenx-container {
     }
   }
 
-  .zenx-kicks-container {
+  .zenx-event-kicks {
     --zenx-kicks-accent: var(--zenx-kick-green);
     --zenx-kicks-background: color-mix(in srgb, var(--zenx-kicks-accent) 35%, #0b0b0c);
     --zenx-kicks-username: var(--zenx-text);
@@ -155,7 +155,7 @@ zenx-container {
 }
 
 @media (max-width: 280px) {
-  zenx-container .zenx-kicks-container .kicks-art {
+  zenx-container .zenx-event-kicks .kicks-art {
     opacity: 0.32;
 
     + .kicks-part {
@@ -166,7 +166,7 @@ zenx-container {
 
 @media (prefers-reduced-motion: reduce) {
   zenx-container {
-    .zenx-kicks-container {
+    .zenx-event-kicks {
       &,
       &::before,
       .kicks-art img,

@@ -4,8 +4,8 @@
   gap: 12px;
   color: var(--zenx-text);
 
-  button.zenx-settings-editor-button,
-  a.zenx-settings-editor-button {
+  button.zenx-editor-button,
+  a.zenx-editor-button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -33,7 +33,7 @@
   }
 }
 
-.zenx-editor-panel-heading {
+.zenx-editor-heading {
   min-height: 56px;
   display: flex;
   align-items: center;
@@ -47,13 +47,13 @@
     gap: 3px;
   }
 
-  .zenx-editor-panel-title {
+  .zenx-editor-title {
     color: var(--zenx-text);
     font-size: 13px;
     font-weight: 700;
   }
 
-  .zenx-editor-panel-description {
+  .zenx-editor-description {
     color: var(--zenx-text-muted);
     font-size: 11px;
     line-height: 1.4;
@@ -87,7 +87,7 @@
   gap: 6px;
 }
 
-.zenx-editor-list-row {
+.zenx-editor-row {
   min-width: 0;
   display: flex;
   align-items: center;
@@ -117,14 +117,14 @@
     overflow-wrap: anywhere;
   }
 
-  .zenx-editor-list-title {
+  .zenx-editor-row-title {
     color: var(--zenx-text);
     font-size: 13px;
     font-weight: 600;
   }
 }
 
-.zenx-editor-list-empty {
+.zenx-editor-empty {
   color: var(--zenx-text-muted);
   font-size: 12px;
   line-height: 1.4;
@@ -135,7 +135,7 @@
   flex-direction: column;
   gap: 10px;
 
-  .zenx-editor-panel-heading {
+  .zenx-editor-heading {
     min-height: 36px;
   }
 

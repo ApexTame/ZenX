@@ -1,10 +1,10 @@
 zenx-container {
-  .zenx-drag-to-moderate {
+  .zenx-drag-mod {
     position: relative;
     width: 100%;
   }
 
-  .zenx-drag-to-moderate-background {
+  .zenx-drag-mod-backdrop {
     position: absolute;
     top: 0;
     right: 100%;
@@ -13,7 +13,7 @@ zenx-container {
     background: var(--zenx-chat-input-background);
   }
 
-  .zenx-drag-to-moderate-options {
+  .zenx-drag-mod-options {
     display: grid;
     width: 300px;
     height: 100%;

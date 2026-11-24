@@ -1,4 +1,4 @@
-.zenx-settings-content {
+.zenx-options-content {
   min-width: 0;
   min-height: 0;
   overflow: hidden auto;
@@ -26,8 +26,8 @@
   }
 }
 
-.zenx-settings-content > h2,
-.zenx-settings-profile h2 {
+.zenx-options-content > h2,
+.zenx-options-profile h2 {
   margin: 0 0 18px;
   color: var(--zenx-text);
   font-size: 25px;
@@ -36,7 +36,7 @@
   line-height: 1.2;
 }
 
-.zenx-settings-search-results {
+.zenx-options-results {
   > h2,
   > p {
     color: var(--zenx-text-muted);

@@ -1,8 +1,8 @@
-.zenx-native-suggestions-hidden {
+.zenx-autocomplete-hide-native {
   display: none !important;
 }
 
-.zenx-emote-suggestions {
+.zenx-autocomplete {
   position: fixed;
   z-index: 2147483190;
   overflow: hidden;
@@ -21,7 +21,7 @@
     box-sizing: border-box;
   }
 
-  .zenx-emote-suggestions-title {
+  .zenx-autocomplete-header {
     display: flex;
     min-height: 32px;
     align-items: center;
@@ -34,7 +34,7 @@
     white-space: nowrap;
   }
 
-  .zenx-emote-suggestions-list {
+  .zenx-autocomplete-list {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 4px;
@@ -85,21 +85,21 @@
         white-space: nowrap;
       }
 
-      .zenx-emote-suggestion-name {
+      .zenx-autocomplete-name {
         align-self: end;
         font-size: 12px;
         font-weight: 700;
         line-height: 1.2;
       }
 
-      .zenx-emote-suggestion-provider {
+      .zenx-autocomplete-provider {
         align-self: start;
         color: var(--zenx-text-muted);
         font-size: 10px;
         line-height: 1.2;
       }
 
-      .zenx-emote-suggestion-provider[data-provider='seventv'] {
+      .zenx-autocomplete-provider[data-provider='seventv'] {
         color: var(--zenx-provider-seventv);
       }
     }

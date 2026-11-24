@@ -15,9 +15,7 @@ function measureScrollDestination(scroller: HTMLDivElement, target: HTMLElement 
 
   // Fall back to the containing section when a module sits inside a skipped content-visibility subtree.
   const measuredTarget =
-    center && target.offsetHeight === 0
-      ? (target.closest<HTMLElement>('.zenx-settings-subcategories > div') ?? target)
-      : target;
+    center && target.offsetHeight === 0 ? (target.closest<HTMLElement>('.zenx-options-tabs > div') ?? target) : target;
   const offset =
     measuredTarget.offsetParent === scroller.offsetParent
       ? measuredTarget.offsetTop - scroller.offsetTop

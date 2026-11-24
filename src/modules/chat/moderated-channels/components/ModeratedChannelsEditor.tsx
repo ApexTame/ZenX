@@ -82,8 +82,8 @@ export function ModeratedChannelsEditor(): React.JSX.Element {
           void addChannel();
         }}
       >
-        <div className="zenx-settings-moderated-add">
-          <div className="zenx-settings-moderated-field">
+        <div className="zenx-moderated-add">
+          <div className="zenx-moderated-field">
             <label htmlFor={searchId}>Channel name or Kick URL</label>
             <ChannelPicker
               id={searchId}
@@ -97,25 +97,25 @@ export function ModeratedChannelsEditor(): React.JSX.Element {
               onSelect={(channel) => changeChannel(channel.slug)}
             />
           </div>
-          <button type="submit" className="zenx-settings-editor-button" disabled={!canAdd}>
+          <button type="submit" className="zenx-editor-button" disabled={!canAdd}>
             <AddIcon aria-hidden="true" /> {checking ? 'Checking…' : 'Add channel'}
           </button>
         </div>
         {(checking || duplicate || message) && (
-          <span className="zenx-editor-list-empty" role="status">
+          <span className="zenx-editor-empty" role="status">
             {checking ? 'Checking moderator access…' : duplicate ? 'This channel is already saved.' : message}
           </span>
         )}
       </form>
-      <h3 className="zenx-settings-moderated-list-title">Saved channels</h3>
+      <h3 className="zenx-moderated-title">Saved channels</h3>
       {channels === null ? (
-        <span className="zenx-editor-list-empty">Loading channels…</span>
+        <span className="zenx-editor-empty">Loading channels…</span>
       ) : channels.length ? (
         <div className="zenx-editor-list">
           {channels.map((channel) => (
-            <div className="zenx-editor-list-row zenx-settings-moderated-channel" key={channel}>
+            <div className="zenx-editor-row zenx-moderated-channel" key={channel}>
               <a
-                className="zenx-editor-list-title"
+                className="zenx-editor-row-title"
                 href={`https://kick.com/${encodeURIComponent(channel)}`}
                 target="_blank"
                 rel="noreferrer"
@@ -124,7 +124,7 @@ export function ModeratedChannelsEditor(): React.JSX.Element {
               </a>
               <button
                 type="button"
-                className="zenx-settings-editor-button"
+                className="zenx-editor-button"
                 aria-label={`Remove ${channel}`}
                 onClick={() =>
                   void deleteModeratedChannel(channel).catch(() =>
@@ -138,7 +138,7 @@ export function ModeratedChannelsEditor(): React.JSX.Element {
           ))}
         </div>
       ) : (
-        <p className="zenx-editor-list-empty">No moderated channels saved.</p>
+        <p className="zenx-editor-empty">No moderated channels saved.</p>
       )}
     </div>
   );

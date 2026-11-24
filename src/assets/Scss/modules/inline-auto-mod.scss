@@ -1,5 +1,5 @@
 zenx-container {
-  .zenx-auto-mod {
+  .zenx-automod {
     display: inline;
     margin-left: 4px;
     font-style: normal;
@@ -7,7 +7,7 @@ zenx-container {
     line-height: inherit;
     text-decoration: none;
 
-    .zenx-auto-mod-badge {
+    .zenx-automod-badge {
       display: inline-flex;
       height: 16px;
       align-items: center;
@@ -22,7 +22,7 @@ zenx-container {
       white-space: nowrap;
     }
 
-    .zenx-auto-mod-reasons {
+    .zenx-automod-reasons {
       display: inline;
       margin-left: 4px;
       color: var(--zenx-text);

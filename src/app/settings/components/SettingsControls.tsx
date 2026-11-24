@@ -54,7 +54,7 @@ const SettingsControls = memo(function SettingsControls({
   useEffect(() => {
     if (!active) return;
     const container = containerRef.current;
-    const scroller = container?.closest<HTMLElement>('.zenx-settings-content');
+    const scroller = container?.closest<HTMLElement>('.zenx-options-content');
     if (!container || !scroller) return;
 
     const orderedIds: string[] = [];
@@ -129,7 +129,7 @@ const SettingsControls = memo(function SettingsControls({
   }, [active, allRendered, categoryId, onVisibleSubcategoryChange, renderedSubcategories]);
 
   return (
-    <div ref={containerRef} className="zenx-settings-subcategories">
+    <div ref={containerRef} className="zenx-options-tabs">
       {renderedSubcategories.map((subcategory) => {
         const subcategoryStyle: SubcategoryStyle = {
           '--zenx-subcategory-height': `${24 + subcategory.groups.length * 66}px`,

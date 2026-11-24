@@ -1,4 +1,4 @@
-.zenx-settings-warning {
+.zenx-options-warning {
   width: min(336px, 100vw - 32px);
   margin: auto;
   padding: 16px;
@@ -103,7 +103,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .zenx-settings-warning {
+  .zenx-options-warning {
     animation: none;
   }
 }

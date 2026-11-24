@@ -39,7 +39,7 @@ function suggestionsOpen(input: HTMLElement, host: HTMLElement): boolean {
     (fiber) => fiber.memoizedProps?.id === 'chat-emote-suggestion-panel',
     getChatHostFiber(host),
   )?.stateNode;
-  const custom = host.querySelector<HTMLElement>('.zenx-emote-suggestions');
+  const custom = host.querySelector<HTMLElement>('.zenx-autocomplete');
   return [native, custom].some((panel) => panel instanceof HTMLElement && panel.getBoundingClientRect().height > 0);
 }
 

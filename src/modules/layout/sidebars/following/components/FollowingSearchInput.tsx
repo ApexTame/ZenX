@@ -72,7 +72,7 @@ export function FollowingSearchInput(): React.JSX.Element | null {
 
   return (
     <ComponentPortal target={host.target} before={host.before}>
-      <li className="zenx-sidebar-following-search">
+      <li className="zenx-sidebar-search">
         <SearchIcon />
         <input
           ref={inputRef}

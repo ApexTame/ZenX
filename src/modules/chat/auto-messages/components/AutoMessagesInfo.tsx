@@ -3,7 +3,7 @@ import { autoMessageVariables } from '~/modules/chat/auto-messages/autoMessageRu
 
 export function AutoMessagesInfo(): React.JSX.Element {
   return (
-    <div className="zenx-auto-message-info">
+    <div className="zenx-automessage-info">
       <EditorHeading title="How it works" description="Messages are sent from your signed-in account." />
       <ol>
         <li>Choose a channel and trigger.</li>
@@ -16,7 +16,7 @@ export function AutoMessagesInfo(): React.JSX.Element {
         title="Variables"
         description="Insert variable shows what works with your trigger. You can also type these yourself."
       />
-      <dl className="zenx-auto-message-variable-guide">
+      <dl className="zenx-automessage-guide">
         {autoMessageVariables.map(({ value, description }) => (
           <div key={value}>
             <dt>
@@ -30,7 +30,7 @@ export function AutoMessagesInfo(): React.JSX.Element {
         Timers support {'{channel}'} only. Chat matches support {'{user}'}, {'{channel}'}, and {'{message}'}. Gifted
         subscriptions and raids also support {'{count}'} instead of {'{message}'}.
       </span>
-      <div className="zenx-auto-message-example">
+      <div className="zenx-automessage-example">
         <span>Example: a subscription for 3 months</span>
         <code>{'Thanks {user} for {count} months in {channel}!'}</code>
         <span>Thanks Alex for 3 months in apex-tame!</span>

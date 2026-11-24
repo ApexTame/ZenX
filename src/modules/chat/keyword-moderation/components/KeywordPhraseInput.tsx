@@ -34,8 +34,8 @@ export function KeywordPhraseInput({ rule, onChange }: KeywordPhraseInputProps):
     }
   };
   return (
-    <div className="zenx-keyword-phrase">
-      <div className="zenx-keyword-pattern-input">
+    <div className="zenx-keywords-phrase">
+      <div className="zenx-keywords-pattern">
         <label>
           <span>Match</span>
           <SelectBox
@@ -58,11 +58,11 @@ export function KeywordPhraseInput({ rule, onChange }: KeywordPhraseInputProps):
           />
         </label>
       </div>
-      <div className="zenx-keyword-pattern-tools">
+      <div className="zenx-keywords-tools">
         {regex ? (
           <>
             <span>Case insensitive. Enter the pattern without /slashes/.</span>
-            <button className="zenx-settings-editor-button" disabled={Boolean(error)} onClick={() => void copyRegex()}>
+            <button className="zenx-editor-button" disabled={Boolean(error)} onClick={() => void copyRegex()}>
               Copy regex
             </button>
           </>
@@ -70,7 +70,7 @@ export function KeywordPhraseInput({ rule, onChange }: KeywordPhraseInputProps):
           <>
             <span>{rule.matchMode === 'exact' ? 'Matches the whole message.' : 'Matches anywhere in a message.'}</span>
             <button
-              className="zenx-settings-editor-button"
+              className="zenx-editor-button"
               disabled={Boolean(error)}
               onClick={() =>
                 onChange({
@@ -95,7 +95,7 @@ export function KeywordPhraseInput({ rule, onChange }: KeywordPhraseInputProps):
         />
       </label>
       {testMessage && (
-        <div className="zenx-keyword-test" role="status">
+        <div className="zenx-keywords-test" role="status">
           {error ? 'Fix the phrase or regex first.' : matches ? 'Matches this rule.' : 'Does not match.'}
         </div>
       )}

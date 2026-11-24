@@ -20,9 +20,9 @@ export function VodDownloadQualities({
   onSelect,
 }: VodDownloadQualitiesProps): React.JSX.Element {
   return (
-    <div className="zenx-vod-downloader-group">
+    <div className="zenx-downloader-group">
       <span>Quality</span>
-      <div className="zenx-vod-downloader-qualities">
+      <div className="zenx-downloader-qualities">
         {variants.length ? (
           variants.map((variant) => (
             <button
@@ -33,11 +33,11 @@ export function VodDownloadQualities({
               onClick={() => onSelect(variant.id)}
             >
               <span>{variant.label}</span>
-              <span className="zenx-vod-downloader-quality-detail">{getVariantDetail(variant)}</span>
+              <span className="zenx-downloader-quality-info">{getVariantDetail(variant)}</span>
             </button>
           ))
         ) : (
-          <div className="zenx-vod-downloader-loading">Loading source qualities…</div>
+          <div className="zenx-downloader-loading">Loading source qualities…</div>
         )}
       </div>
     </div>

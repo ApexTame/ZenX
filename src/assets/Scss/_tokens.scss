@@ -99,7 +99,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   #zenx-root {
-    :where(button, input, select, textarea, .zenx-settings-option) {
+    :where(button, input, select, textarea, .zenx-options-item) {
       transition-duration: 0s !important;
     }
   }

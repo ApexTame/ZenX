@@ -1,10 +1,10 @@
-.zenx-emote-menu-container .zenx-emote-menu-body .zenx-emote-set-grid {
+.zenx-emote-menu-float .zenx-emote-menu-body .zenx-emote-grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 4px;
   padding: 8px;
 
-  .zenx-emote-container {
+  .zenx-emote-item {
     position: relative;
     min-width: 0;
     height: 73px;
@@ -134,7 +134,7 @@
 }
 
 @media (max-width: 390px) {
-  .zenx-emote-menu-container .zenx-emote-menu-body .zenx-emote-set-grid {
+  .zenx-emote-menu-float .zenx-emote-menu-body .zenx-emote-grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }

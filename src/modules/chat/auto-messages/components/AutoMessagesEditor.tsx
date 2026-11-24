@@ -20,7 +20,7 @@ export function AutoMessagesEditor({ onClose }: ModuleEditorProps): React.JSX.El
   const panelId = useId();
   const enabled = useToggleSetting(AutoMessagesSettingId);
   return (
-    <EditorPanel className="zenx-auto-messages-editor" onDone={onClose} doneDisabled={editor.busy}>
+    <EditorPanel className="zenx-automessage" onDone={onClose} doneDisabled={editor.busy}>
       <AutoMessagesTabs selected={tab} onSelect={setTab} panelId={panelId} />
       <div id={panelId} role="tabpanel" aria-label={tab}>
         {tab === 'Info' ? (
@@ -30,7 +30,7 @@ export function AutoMessagesEditor({ onClose }: ModuleEditorProps): React.JSX.El
             <EditorHeading title="Your messages" description="Sent from your signed-in account.">
               <button
                 type="button"
-                className="zenx-settings-editor-button"
+                className="zenx-editor-button"
                 disabled={
                   !enabled ||
                   editor.loading ||
@@ -45,11 +45,11 @@ export function AutoMessagesEditor({ onClose }: ModuleEditorProps): React.JSX.El
             </EditorHeading>
             {enabled ? <AutoMessagesStatus /> : null}
             {editor.loading ? (
-              <span className="zenx-auto-message-hint" role="status">
+              <span className="zenx-automessage-hint" role="status">
                 Loading messages…
               </span>
             ) : (
-              <div className="zenx-auto-message-rules">
+              <div className="zenx-automessage-rules">
                 {editor.rules.map((rule) => (
                   <AutoMessageRuleRow
                     key={rule.id}
@@ -61,12 +61,12 @@ export function AutoMessagesEditor({ onClose }: ModuleEditorProps): React.JSX.El
                   />
                 ))}
                 {!editor.rules.length && !editor.draft ? (
-                  <span className="zenx-auto-message-empty">No messages yet. Add one to get started.</span>
+                  <span className="zenx-automessage-empty">No messages yet. Add one to get started.</span>
                 ) : null}
               </div>
             )}
             {editor.rules.length >= AutoMessageLimit ? (
-              <span className="zenx-auto-message-hint">You can save up to {AutoMessageLimit} messages.</span>
+              <span className="zenx-automessage-hint">You can save up to {AutoMessageLimit} messages.</span>
             ) : null}
             {editor.draft ? (
               <AutoMessageRuleForm
@@ -79,7 +79,7 @@ export function AutoMessagesEditor({ onClose }: ModuleEditorProps): React.JSX.El
               />
             ) : null}
             {editor.error ? (
-              <span className="zenx-auto-message-error" role="alert">
+              <span className="zenx-automessage-error" role="alert">
                 {editor.error}
               </span>
             ) : null}

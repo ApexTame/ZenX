@@ -1,13 +1,13 @@
-.zenx-highlight-message-editor {
+.zenx-highlight-editor {
   animation: zenx-highlight-message-in 160ms ease-out;
 
-  .zenx-highlight-message-roles {
+  .zenx-highlight-roles {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
 
-  .zenx-highlight-message-role {
+  .zenx-highlight-role {
     min-width: 0;
     min-height: 58px;
     display: flex;
@@ -34,12 +34,12 @@
       gap: 2px;
     }
 
-    > div > span:not(.zenx-highlight-message-description) {
+    > div > span:not(.zenx-highlight-desc) {
       font-size: 12px;
       font-weight: 700;
     }
 
-    > div > .zenx-highlight-message-description {
+    > div > .zenx-highlight-desc {
       overflow: hidden;
       color: var(--zenx-text-muted);
       font-size: 10px;
@@ -63,15 +63,15 @@
 }
 
 @media (max-width: 680px) {
-  .zenx-highlight-message-editor {
-    .zenx-highlight-message-roles {
+  .zenx-highlight-editor {
+    .zenx-highlight-roles {
       grid-template-columns: 1fr;
     }
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .zenx-highlight-message-editor {
+  .zenx-highlight-editor {
     animation: none;
   }
 }

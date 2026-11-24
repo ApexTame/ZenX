@@ -17,11 +17,11 @@ export default function AudioCompressorButton({ video }: { video: HTMLVideoEleme
   const setGain = (value: number): void => player.setGain(value / 100);
 
   return (
-    <div className="zenx-audio-compressor-control">
+    <div className="zenx-compressor">
       <Tooltip variant="player" content={tooltip} placement="top">
         <button
           type="button"
-          className="zenx-audio-compressor-button"
+          className="zenx-compressor-button"
           aria-label={label}
           aria-pressed={snapshot.active}
           disabled={!snapshot.available}
@@ -32,7 +32,7 @@ export default function AudioCompressorButton({ video }: { video: HTMLVideoEleme
       </Tooltip>
       {snapshot.active && snapshot.gainEnabled && snapshot.minGain < snapshot.maxGain ? (
         <Tooltip variant="player" content="Gain Control" placement="top">
-          <div className="zenx-audio-compressor-gain">
+          <div className="zenx-compressor-gain">
             <Slider
               value={snapshot.gain * 100}
               label="Compressor Gain"

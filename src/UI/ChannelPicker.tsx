@@ -198,7 +198,7 @@ export function ChannelPicker({
       {expanded &&
         position &&
         createPortal(
-          <div ref={menu} className="zenx-channel-dropdown" data-zenx-settings-popover="" style={position}>
+          <div ref={menu} className="zenx-channel-menu" data-zenx-settings-popover="" style={position}>
             <div role="listbox" aria-label="Kick channels" id={listId} aria-busy={loading}>
               {suggestions.map((channel, index) => (
                 <ChannelSuggestion
@@ -213,7 +213,7 @@ export function ChannelPicker({
               ))}
             </div>
             {!suggestions.length && (
-              <span className="zenx-channel-search-status" role="status">
+              <span className="zenx-channel-empty" role="status">
                 {loading ? 'Searching channels…' : searchMessage}
                 {!loading && manualEntryHint && ` ${manualEntryHint}`}
               </span>

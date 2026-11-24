@@ -1,17 +1,17 @@
-.zenx-vod-timeline {
+.zenx-heatmap-timeline {
   position: absolute;
   inset: auto 0 0;
   height: 0;
   pointer-events: none;
 }
 
-.zenx-vod-timeline-native-preview {
+.zenx-heatmap-native-preview {
   z-index: 3;
   // Clear the tallest emote marker even when Kick's caption is transparent.
   translate: 0 -32px;
 }
 
-.zenx-vod-chat-heatmap {
+.zenx-heatmap {
   position: absolute;
   z-index: 0;
   display: block;
@@ -51,7 +51,7 @@
   }
 }
 
-.zenx-vod-timeline-status {
+.zenx-heatmap-status {
   position: absolute;
   top: 2px;
   left: 4px;
@@ -68,7 +68,7 @@
   pointer-events: none;
 }
 
-.zenx-vod-timeline-marker {
+.zenx-heatmap-marker {
   position: absolute;
   z-index: 2;
   display: flex;
@@ -146,7 +146,7 @@
   }
 }
 
-.zenx-vod-timeline-marker-label {
+.zenx-heatmap-marker-label {
   max-width: 56px;
   overflow: hidden;
   color: var(--zenx-text);
@@ -159,7 +159,7 @@
   pointer-events: none;
 }
 
-.zenx-vod-timeline-cursor {
+.zenx-heatmap-cursor {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -168,7 +168,7 @@
   pointer-events: none;
 }
 
-.zenx-vod-timeline-preview {
+.zenx-heatmap-preview {
   position: absolute;
   bottom: 62px;
   z-index: 2;
@@ -186,19 +186,19 @@
   pointer-events: none;
 }
 
-.zenx-vod-timeline-preview-time {
+.zenx-heatmap-time {
   display: block;
   padding: 0 3px 2px;
   color: var(--zenx-text-muted);
   font-variant-numeric: tabular-nums;
 }
 
-.zenx-vod-timeline-emotes {
+.zenx-heatmap-emotes {
   display: grid;
   gap: 3px;
 }
 
-.zenx-vod-timeline-emote {
+.zenx-heatmap-emote {
   position: relative;
   display: grid;
   min-width: 0;
@@ -217,7 +217,7 @@
   }
 }
 
-.zenx-vod-timeline-emote-fill {
+.zenx-heatmap-emote-fill {
   position: absolute;
   inset: 0 auto 0 0;
   z-index: -1;
@@ -225,20 +225,20 @@
   border-radius: var(--zenx-radius);
 }
 
-.zenx-vod-timeline-emote-name {
+.zenx-heatmap-emote-name {
   overflow: hidden;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.zenx-vod-timeline-emote-count {
+.zenx-heatmap-emote-count {
   color: var(--zenx-text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .zenx-vod-timeline-marker img {
+  .zenx-heatmap-marker img {
     transition: none;
   }
 }

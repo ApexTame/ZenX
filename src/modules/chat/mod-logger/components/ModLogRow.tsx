@@ -17,7 +17,7 @@ export function ModLogRow({ entry, emotes }: { entry: ModerationLogEntry; emotes
 
   return (
     <div
-      className="zenx-mod-log-row"
+      className="zenx-mod-logger-row"
       data-kind={entry.kind}
       role="listitem"
       title={`Received ${receivedAt.toLocaleString()}`}

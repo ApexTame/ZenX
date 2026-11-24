@@ -29,7 +29,7 @@ export function VodBookmarkButton({ onBookmark }: VodBookmarkButtonProps): React
     <Tooltip variant="player" content={label} placement="top">
       <button
         type="button"
-        className="zenx-vod-bookmark-button"
+        className="zenx-bookmarks-button"
         data-saved={saved || undefined}
         aria-label={label}
         onClick={handleClick}

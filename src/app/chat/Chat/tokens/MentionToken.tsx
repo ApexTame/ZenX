@@ -13,7 +13,7 @@ export function MentionToken({ username, content }: { username: string; content:
   const style = participant?.color ? { color: participant.color } : undefined;
   return (
     <button
-      className="zenx-chat-message-mention"
+      className="zenx-mention-token"
       data-clickable=""
       style={style}
       aria-label={`Open ${name} user card`}

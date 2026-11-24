@@ -56,20 +56,20 @@ export function HighlightUsersForm({
         />
       </label>
       {duplicate && <span role="status">That user is already highlighted.</span>}
-      <div className="zenx-highlight-user-color-field">
+      <div className="zenx-highlight-color">
         <span>Highlight color</span>
         <ColorPicker label="Highlight color" value={color} onChange={setColor} />
       </div>
       <EditorActions>
         {onDelete && (
-          <button className="zenx-settings-editor-button zenx-editor-delete" onClick={onDelete}>
+          <button className="zenx-editor-button zenx-editor-delete" onClick={onDelete}>
             <DeleteIcon aria-hidden="true" /> Delete
           </button>
         )}
-        <button className="zenx-settings-editor-button" onClick={onCancel}>
+        <button className="zenx-editor-button" onClick={onCancel}>
           Cancel
         </button>
-        <button className="zenx-settings-editor-button" data-primary="" disabled={!canSave} onClick={save}>
+        <button className="zenx-editor-button" data-primary="" disabled={!canSave} onClick={save}>
           Save user
         </button>
       </EditorActions>

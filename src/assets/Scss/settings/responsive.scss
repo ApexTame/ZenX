@@ -1,5 +1,5 @@
 @media (max-width: 680px) {
-  .zenx-settings-layer .zenx-settings-menu {
+  .zenx-options-layer .zenx-options {
     --zenx-settings-gutter: 14px;
 
     width: calc(100vw - 20px);
@@ -13,11 +13,11 @@
     }
   }
 
-  .zenx-settings-header {
+  .zenx-options-header {
     padding: 7px 9px 7px 12px;
   }
 
-  .zenx-settings-sidebar {
+  .zenx-options-sidebar {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
@@ -89,19 +89,19 @@
     }
   }
 
-  .zenx-settings-content {
+  .zenx-options-content {
     padding-block: 16px 24px;
   }
 
-  .zenx-settings-content > h2,
-  .zenx-settings-profile h2 {
+  .zenx-options-content > h2,
+  .zenx-options-profile h2 {
     margin-bottom: 14px;
     font-size: 22px;
   }
 }
 
 @media (max-width: 480px) {
-  .zenx-settings-option {
+  .zenx-options-item {
     gap: 10px;
     padding-inline: 12px;
 
@@ -114,34 +114,34 @@
     }
   }
 
-  .zenx-settings-submodules {
+  .zenx-options-submodules {
     > div > div {
       margin-left: 12px;
       padding-left: 6px;
     }
 
-    .zenx-settings-option {
+    .zenx-options-item {
       padding-inline: 10px 12px;
     }
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .zenx-settings-layer .zenx-settings-menu {
+  .zenx-options-layer .zenx-options {
     --zenx-settings-sidebar-motion: 0s;
   }
 
-  .zenx-settings-layer,
-  .zenx-settings-layer[data-closing],
-  .zenx-settings-layer .zenx-settings-menu,
-  .zenx-settings-layer[data-closing] .zenx-settings-menu {
+  .zenx-options-layer,
+  .zenx-options-layer[data-closing],
+  .zenx-options-layer .zenx-options,
+  .zenx-options-layer[data-closing] .zenx-options {
     animation: none;
   }
 
-  .zenx-settings-submodules,
-  .zenx-settings-submodules > div > div,
-  .zenx-settings-group[data-expanded] > .zenx-settings-submodules,
-  .zenx-settings-group[data-expanded] > .zenx-settings-submodules > div > div {
+  .zenx-options-submodules,
+  .zenx-options-submodules > div > div,
+  .zenx-options-group[data-expanded] > .zenx-options-submodules,
+  .zenx-options-group[data-expanded] > .zenx-options-submodules > div > div {
     transition: none;
   }
 }

@@ -137,7 +137,7 @@ function SettingsModal({ modules, navigation, onCloseSettings }: SettingsModalPr
   }, [handleSelectSearchResult, searchResults]);
 
   const focusFirstSearchResult = useCallback((): void => {
-    contentRef.current?.querySelector<HTMLButtonElement>('.zenx-settings-search-results button')?.focus();
+    contentRef.current?.querySelector<HTMLButtonElement>('.zenx-options-results button')?.focus();
   }, [contentRef]);
 
   useEffect(() => () => window.clearTimeout(closeTimer.current), []);
@@ -194,11 +194,11 @@ function SettingsModal({ modules, navigation, onCloseSettings }: SettingsModalPr
     : 0;
 
   return (
-    <div className="zenx-settings-layer" data-closing={closing || undefined}>
+    <div className="zenx-options-layer" data-closing={closing || undefined}>
       <Draggable
-        className="zenx-settings-menu"
+        className="zenx-options"
         keepInViewport
-        outsideSelector=".zenx-settings-button, [data-zenx-settings-popover], .zenx-settings-warning"
+        outsideSelector=".zenx-options-button, [data-zenx-settings-popover], .zenx-options-warning"
         onClose={closeAnimated}
       >
         {(startDragging) => (
@@ -224,7 +224,7 @@ function SettingsModal({ modules, navigation, onCloseSettings }: SettingsModalPr
                 onFocusFirstResult={focusFirstSearchResult}
               />
 
-              <div ref={contentRef} className="zenx-settings-content">
+              <div ref={contentRef} className="zenx-options-content">
                 {title && <h2>{title}</h2>}
                 {content}
                 {renderedCategoryIds.map((categoryId) => {

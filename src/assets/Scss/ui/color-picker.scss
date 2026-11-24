@@ -115,7 +115,7 @@
   }
 }
 
-.zenx-color-picker-popover {
+.zenx-color-popover {
   position: fixed;
   z-index: 100001;
   width: 288px;
@@ -251,7 +251,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .zenx-color-picker-popover {
+  .zenx-color-popover {
     animation: none;
   }
 

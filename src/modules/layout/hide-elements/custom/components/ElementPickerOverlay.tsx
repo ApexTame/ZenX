@@ -27,49 +27,49 @@ export function ElementPickerOverlay({
   onCancel,
 }: ElementPickerOverlayProps): React.JSX.Element {
   return (
-    <div className="zenx-element-picker" data-dock={dockTop ? 'top' : 'bottom'}>
+    <div className="zenx-picker" data-dock={dockTop ? 'top' : 'bottom'}>
       {rect ? (
         <div
-          className="zenx-element-picker-box"
+          className="zenx-picker-box"
           style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }}
         />
       ) : null}
 
-      <div className="zenx-element-picker-hud" role="dialog" aria-label="Pick an element to hide">
-        <div className="zenx-element-picker-info">
+      <div className="zenx-picker-hud" role="dialog" aria-label="Pick an element to hide">
+        <div className="zenx-picker-info">
           {candidate ? (
             <>
-              <div className="zenx-element-picker-title-row">
-                <span className="zenx-element-picker-label">{candidate.rule.label}</span>
-                <span className="zenx-element-picker-tag">{candidate.rule.tag}</span>
-                <span className="zenx-element-picker-matches">
+              <div className="zenx-picker-header">
+                <span className="zenx-picker-label">{candidate.rule.label}</span>
+                <span className="zenx-picker-tag">{candidate.rule.tag}</span>
+                <span className="zenx-picker-matches">
                   {candidate.matchCount === 1 ? '1 match' : `${candidate.matchCount} matches`}
                 </span>
               </div>
-              <code className="zenx-element-picker-id">{candidate.reactId}</code>
+              <code className="zenx-picker-id">{candidate.reactId}</code>
             </>
           ) : (
             <>
-              <span className="zenx-element-picker-label">Hover over a Kick element to hide</span>
-              <span className="zenx-element-picker-hint">Click to hide · Scroll or ↑/↓ to adjust · Esc to cancel</span>
+              <span className="zenx-picker-label">Hover over a Kick element to hide</span>
+              <span className="zenx-picker-hint">Click to hide · Scroll or ↑/↓ to adjust · Esc to cancel</span>
             </>
           )}
         </div>
 
-        <div className="zenx-element-picker-actions">
+        <div className="zenx-picker-actions">
           <button
             type="button"
-            className="zenx-element-picker-button"
+            className="zenx-picker-button"
             title="Select parent element (Scroll Up / ↑)"
             disabled={!canStepParent}
             onClick={onStepParent}
           >
-            <ChevronDownIcon aria-hidden="true" className="zenx-element-picker-up" />
+            <ChevronDownIcon aria-hidden="true" className="zenx-picker-up" />
             <span>Parent</span>
           </button>
           <button
             type="button"
-            className="zenx-element-picker-button"
+            className="zenx-picker-button"
             title="Select child element (Scroll Down / ↓)"
             disabled={!canStepChild}
             onClick={onStepChild}
@@ -79,7 +79,7 @@ export function ElementPickerOverlay({
           </button>
           <button
             type="button"
-            className="zenx-element-picker-button"
+            className="zenx-picker-button"
             data-primary=""
             disabled={!candidate}
             onClick={onConfirm}
@@ -87,7 +87,7 @@ export function ElementPickerOverlay({
             <EyeSlashIcon aria-hidden="true" />
             <span>Hide</span>
           </button>
-          <button type="button" className="zenx-element-picker-button" title="Cancel (Esc)" onClick={onCancel}>
+          <button type="button" className="zenx-picker-button" title="Cancel (Esc)" onClick={onCancel}>
             <CloseIcon aria-hidden="true" />
             <span>Cancel</span>
           </button>

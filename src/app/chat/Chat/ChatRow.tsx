@@ -30,7 +30,7 @@ export const ChatRow = memo(function ChatRow({
       data-first-row={firstRow ? '' : undefined}
     >
       {firstLive && (
-        <div className="zenx-new-messages">
+        <div className="zenx-chat-new-messages">
           <span>New messages</span>
         </div>
       )}

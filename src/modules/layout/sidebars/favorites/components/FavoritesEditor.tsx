@@ -57,7 +57,7 @@ function AddChannelForm(): React.JSX.Element {
 
   return (
     <div>
-      <div className="zenx-favorite-editor-add">
+      <div className="zenx-favorites-add">
         <input
           aria-label="Add a favorite channel"
           placeholder="Channel name or Kick link"
@@ -73,14 +73,14 @@ function AddChannelForm(): React.JSX.Element {
         />
         <button
           type="button"
-          className="zenx-settings-editor-button"
+          className="zenx-editor-button"
           disabled={!value.trim() || loading}
           onClick={() => void add()}
         >
           {loading ? 'Adding…' : 'Add channel'}
         </button>
       </div>
-      {error ? <span className="zenx-favorite-editor-error">{error}</span> : null}
+      {error ? <span className="zenx-favorites-error">{error}</span> : null}
     </div>
   );
 }
@@ -107,13 +107,13 @@ export function FavoritesEditor({ onClose }: ModuleEditorProps): React.JSX.Eleme
 
   return (
     <EditorPanel
-      className="zenx-sidebar-favorites-editor"
+      className="zenx-favorites-editor"
       title="Your sidebar"
       description="Pin your followed channels or add a channel by name. Choose groups and order below. Changes save automatically."
       onDone={onClose}
     >
       <AddChannelForm />
-      <div className="zenx-favorite-editor-add">
+      <div className="zenx-favorites-add">
         <input
           aria-label="New sidebar group"
           placeholder="Group name"
@@ -127,11 +127,11 @@ export function FavoritesEditor({ onClose }: ModuleEditorProps): React.JSX.Eleme
             if (event.key === 'Enter') addGroup();
           }}
         />
-        <button type="button" className="zenx-settings-editor-button" disabled={!groupName.trim()} onClick={addGroup}>
+        <button type="button" className="zenx-editor-button" disabled={!groupName.trim()} onClick={addGroup}>
           Add group
         </button>
       </div>
-      {groupError ? <span className="zenx-favorite-editor-error">{groupError}</span> : null}
+      {groupError ? <span className="zenx-favorites-error">{groupError}</span> : null}
       <FavoriteGroupSection group={{ id: '', name: 'Favorites', collapsed: false }} settings={settings} />
       {settings.groups.map((group) => (
         <FavoriteGroupSection key={`${group.id}:${group.name}`} group={group} settings={settings} />

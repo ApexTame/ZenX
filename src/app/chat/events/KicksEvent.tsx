@@ -124,7 +124,7 @@ export function KicksEvent({ event, emotes }: KicksEventProps): React.JSX.Elemen
 
   if (display === 'inline') {
     return (
-      <div className="zenx-kicks-inline" style={style}>
+      <div className="zenx-event-kicks-inline" style={style}>
         <InlineKicksEvent event={event}>
           <span>sent</span>{' '}
           <span className="kicks-inline-gift" title={event.giftName}>
@@ -141,7 +141,7 @@ export function KicksEvent({ event, emotes }: KicksEventProps): React.JSX.Elemen
   }
 
   return (
-    <div className="zenx-kicks-container" style={style}>
+    <div className="zenx-event-kicks" style={style}>
       {imageUrl && showArtwork && (
         <div className="kicks-art">
           <img src={imageUrl} alt={`${event.giftName} gift`} loading="lazy" onError={() => setShowArtwork(false)} />

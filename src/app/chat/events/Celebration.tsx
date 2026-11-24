@@ -13,7 +13,7 @@ interface CelebrationEventProps {
 export function CelebrationEvent({ event, emotes }: CelebrationEventProps): React.JSX.Element {
   const usernameStyle = useSevenTvUsernameStyle(event.sender);
   return (
-    <div className="zenx-celebration-message-container">
+    <div className="zenx-event-celebration">
       <div className="celebration-part">
         <span className="celebration-icon">
           <SubscriptionIcon width={18} height={18} />

@@ -10,7 +10,7 @@ interface RewardEventProps {
 
 export function RewardEvent({ event }: RewardEventProps): React.JSX.Element {
   return (
-    <div className="zenx-reward-message-container" style={{ borderLeftColor: event.color }}>
+    <div className="zenx-event-reward" style={{ borderLeftColor: event.color }}>
       <div className="reward-content">
         <div className="reward-username" style={{ color: event.color }}>
           {event.username}

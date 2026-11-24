@@ -24,11 +24,11 @@ export function FavoriteChannelIdentity({
   children,
 }: FavoriteChannelIdentityProps): React.JSX.Element {
   return (
-    <div className="zenx-favorite-channel-identity">
-      <span className="zenx-favorite-channel-avatar">
+    <div className="zenx-favorites-identity">
+      <span className="zenx-favorites-avatar">
         {profilePicture ? <img src={profilePicture} alt="" loading="lazy" /> : username.slice(0, 1).toUpperCase()}
       </span>
-      <div className="zenx-favorite-channel-details">
+      <div className="zenx-favorites-details">
         <span>{username}</span>
         {children}
       </div>
@@ -45,7 +45,7 @@ interface OrderButtonsProps {
 
 function OrderButtons({ label, first, last, onMove }: OrderButtonsProps): React.JSX.Element {
   return (
-    <div className="zenx-favorite-order-buttons">
+    <div className="zenx-favorites-order">
       <button type="button" aria-label={`Move ${label} up`} disabled={first} onClick={() => onMove(-1)}>
         <ChevronDownIcon className="up" />
       </button>
@@ -92,8 +92,8 @@ export function FavoriteGroupSection({ group, settings }: FavoriteGroupSectionPr
   };
 
   return (
-    <div className="zenx-favorite-editor-group">
-      <div className="zenx-favorite-editor-group-heading">
+    <div className="zenx-favorites-group">
+      <div className="zenx-favorites-heading">
         {group.id ? (
           <>
             <FolderIcon aria-hidden="true" />
@@ -134,10 +134,10 @@ export function FavoriteGroupSection({ group, settings }: FavoriteGroupSectionPr
       </div>
 
       {!members.length ? (
-        <span className="zenx-favorite-editor-empty">No pinned channels in this group.</span>
+        <span className="zenx-favorites-empty">No pinned channels in this group.</span>
       ) : (
         members.map((favorite, position) => (
-          <div className="zenx-favorite-editor-channel" key={favorite.slug}>
+          <div className="zenx-favorites-channel" key={favorite.slug}>
             <FavoriteChannelIdentity username={favorite.username} profilePicture={favorite.profilePicture} />
             <SelectBox
               ariaLabel={`Group for ${favorite.username}`}

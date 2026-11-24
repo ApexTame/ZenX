@@ -47,7 +47,7 @@ export const EditorControl = memo(function EditorControl({
 
   return (
     <SettingsOption module={module} notice={notice}>
-      <button type="button" className="zenx-settings-editor-button" disabled={disabled} onClick={() => onOpen(module)}>
+      <button type="button" className="zenx-editor-button" disabled={disabled} onClick={() => onOpen(module)}>
         {module.buttonLabel ?? (hasData ? 'Edit' : 'Add')}
       </button>
     </SettingsOption>

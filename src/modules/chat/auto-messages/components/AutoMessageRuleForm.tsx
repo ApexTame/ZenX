@@ -36,10 +36,10 @@ export function AutoMessageRuleForm({
   onCancel,
 }: AutoMessageRuleFormProps): React.JSX.Element {
   return (
-    <div className="zenx-auto-message-form">
+    <div className="zenx-automessage-form">
       <EditorHeading title={editing ? 'Edit message' : 'New message'} />
       <fieldset disabled={busy}>
-        <div className="zenx-auto-message-fields">
+        <div className="zenx-automessage-fields">
           <label>
             <span>Channel</span>
             <input
@@ -48,7 +48,7 @@ export function AutoMessageRuleForm({
               onChange={(event) => onUpdate('channel', event.currentTarget.value)}
             />
           </label>
-          <div className="zenx-auto-message-field">
+          <div className="zenx-automessage-field">
             <span>Trigger</span>
             <SelectBox
               value={draft.trigger}
@@ -69,7 +69,7 @@ export function AutoMessageRuleForm({
               value={Number.isFinite(draft.intervalMinutes) ? draft.intervalMinutes : ''}
               onChange={(event) => onUpdate('intervalMinutes', event.currentTarget.valueAsNumber)}
             />
-            <span className="zenx-auto-message-hint">Runs while this channel is open.</span>
+            <span className="zenx-automessage-hint">Runs while this channel is open.</span>
           </label>
         ) : null}
         {isMessageTrigger(draft.trigger) ? (
@@ -83,13 +83,13 @@ export function AutoMessageRuleForm({
               }
               onChange={(event) => onUpdate('match', event.currentTarget.value)}
             />
-            <span className="zenx-auto-message-hint">{matchHints[draft.trigger]}</span>
+            <span className="zenx-automessage-hint">{matchHints[draft.trigger]}</span>
           </label>
         ) : null}
         <AutoMessageInput draft={draft} busy={busy} onUpdate={onUpdate} />
-        <details className="zenx-auto-message-more">
+        <details className="zenx-automessage-more">
           <summary>More options</summary>
-          <div className="zenx-auto-message-fields">
+          <div className="zenx-automessage-fields">
             <label>
               <span>Title (optional)</span>
               <input
@@ -123,11 +123,11 @@ export function AutoMessageRuleForm({
               </>
             ) : null}
           </div>
-          <span className="zenx-auto-message-hint">
+          <span className="zenx-automessage-hint">
             Your own messages are ignored. Only the first matching saved message responds.
           </span>
         </details>
-        <div className="zenx-auto-message-field-heading">
+        <div className="zenx-automessage-label">
           <span>Message enabled</span>
           <Toggle
             value={draft.enabled}
@@ -138,11 +138,11 @@ export function AutoMessageRuleForm({
         </div>
       </fieldset>
       <EditorActions>
-        <button className="zenx-settings-editor-button" disabled={busy} onClick={onCancel}>
+        <button className="zenx-editor-button" disabled={busy} onClick={onCancel}>
           Cancel
         </button>
         <button
-          className="zenx-settings-editor-button"
+          className="zenx-editor-button"
           disabled={busy || getAutoMessageVariableError(draft) !== null}
           onClick={onSave}
         >

@@ -40,7 +40,7 @@ function ModLogTab({
     <Tooltip content={label} placement="bottom">
       <button
         type="button"
-        className="zenx-mod-log-tab"
+        className="zenx-mod-logger-tab"
         data-tab={id}
         aria-label={label}
         aria-expanded={active}
@@ -48,7 +48,7 @@ function ModLogTab({
         onClick={(event) => onSelect(id, event.currentTarget)}
       >
         <Icon aria-hidden="true" />
-        {count > 0 && <span className="zenx-mod-log-count">{count}</span>}
+        {count > 0 && <span className="zenx-mod-logger-count">{count}</span>}
       </button>
     </Tooltip>
   );
@@ -71,7 +71,7 @@ function moveFocus(event: KeyboardEvent<HTMLDivElement>): void {
 
 export function ModLogToolbar({ tab, counts, panelId, onSelect }: ModLogToolbarProps): React.JSX.Element {
   return (
-    <div className="zenx-mod-log-toolbar" role="toolbar" aria-label="Moderation logs" onKeyDown={moveFocus}>
+    <div className="zenx-mod-logger-toolbar" role="toolbar" aria-label="Moderation logs" onKeyDown={moveFocus}>
       {tabs.map(({ id, label, Icon }) => (
         <ModLogTab
           key={id}

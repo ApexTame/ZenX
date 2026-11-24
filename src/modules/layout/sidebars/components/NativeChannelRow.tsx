@@ -70,7 +70,7 @@ function renderFallbackLinkRow(
                 props: {
                   ...name.props,
                   children: (
-                    <span className="zenx-sidebar-favorite" data-offline={!isLive || undefined}>
+                    <span className="zenx-sidebar-fav" data-offline={!isLive || undefined}>
                       {username}
                     </span>
                   ),

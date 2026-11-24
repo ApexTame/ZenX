@@ -23,12 +23,12 @@ export function VodDownloadActions({
       {downloading && (
         <>
           <div aria-live="polite">Downloading… {progress}%</div>
-          <div className="zenx-vod-downloader-progress">
+          <div className="zenx-downloader-progress">
             <span style={{ width: `${progress}%` }} />
           </div>
         </>
       )}
-      <div className="zenx-vod-downloader-actions">
+      <div className="zenx-downloader-actions">
         {downloading ? (
           <button className="cancel" onClick={onCancel}>
             Cancel download

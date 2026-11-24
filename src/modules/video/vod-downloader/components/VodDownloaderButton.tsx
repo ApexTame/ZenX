@@ -11,7 +11,7 @@ export default function VodDownloaderButton({ host }: { host: HTMLElement }): Re
       <Tooltip content={downloadHint}>
         <span tabIndex={!currentPlayback ? 0 : undefined} aria-label={!currentPlayback ? downloadHint : undefined}>
           <button
-            className="zenx-vod-downloader-button"
+            className="zenx-downloader-button"
             aria-label={downloadHint}
             aria-expanded={open}
             disabled={!currentPlayback}
@@ -27,7 +27,7 @@ export default function VodDownloaderButton({ host }: { host: HTMLElement }): Re
         currentPlayback &&
         createPortal(
           <div
-            className="zenx-vod-downloader-layer"
+            className="zenx-downloader-layer"
             onPointerDown={(event) => event.target === event.currentTarget && close()}
           >
             <VodDownloaderPanel key={currentPlayback.videoId} playback={currentPlayback} host={host} onClose={close} />

@@ -31,9 +31,9 @@ export function UserCardModeration({
 }: UserCardModerationProps): React.JSX.Element {
   const { banned, busy, busyAction, error, moderate } = useUserCardModeration(channelSlug, sender, initiallyBanned);
   return (
-    <div className="zenx-user-card-moderation">
+    <div className="zenx-user-card-mod">
       <div>
-        <div className="zenx-user-card-ban-actions">
+        <div className="zenx-user-card-mod-actions">
           <Tooltip content="Ban" variant="chat" placement="bottom">
             <button
               className="zenx-user-card-mod-button"
@@ -57,7 +57,7 @@ export function UserCardModeration({
             </button>
           </Tooltip>
         </div>
-        <div className="zenx-user-card-timeouts" aria-label="Timeout duration">
+        <div className="zenx-user-card-mod-timeouts" aria-label="Timeout duration">
           {timeoutOptions.map(({ label, minutes }) => (
             <Tooltip key={minutes} content={`Timeout for ${label}`} variant="chat" placement="bottom">
               <button disabled={busy || banned} onClick={() => void moderate(minutes)}>
@@ -78,7 +78,7 @@ export function UserCardModeration({
           </button>
         </Tooltip>
       </div>
-      {error && <span className="zenx-user-card-error">{error}</span>}
+      {error && <span className="zenx-user-card-mod-error">{error}</span>}
     </div>
   );
 }

@@ -10,7 +10,7 @@ export function Profile({ user }: ProfileProps): React.JSX.Element {
   const { message, exportSettings, importSettings } = useSettingsBackup();
 
   return (
-    <div className="zenx-settings-profile">
+    <div className="zenx-options-profile">
       <div>
         <h2>Profile</h2>
         <div>

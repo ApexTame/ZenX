@@ -72,7 +72,7 @@ export function RestartPlayerButton({ host, signal }: RestartPlayerButtonProps):
     <Tooltip variant="player" content={label} placement="top">
       <button
         type="button"
-        className="zenx-refresh-stream-button"
+        className="zenx-refresh-button"
         data-restarting={busy || undefined}
         aria-label={label}
         aria-busy={busy}

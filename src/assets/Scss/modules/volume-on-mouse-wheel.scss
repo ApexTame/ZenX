@@ -23,11 +23,11 @@
     transform: translate(-50%, 0);
   }
 
-  &[data-visible] .zenx-volume-popup-fill {
+  &[data-visible] .zenx-volume-fill {
     will-change: transform;
   }
 
-  .zenx-volume-popup-value {
+  .zenx-volume-value {
     display: block;
     margin-bottom: 8px;
     color: var(--zenx-text);
@@ -38,14 +38,14 @@
     text-align: center;
   }
 
-  .zenx-volume-popup-track {
+  .zenx-volume-track {
     height: 4px;
     overflow: hidden;
     background: var(--zenx-surface-active);
     border-radius: 999px;
   }
 
-  .zenx-volume-popup-fill {
+  .zenx-volume-fill {
     display: block;
     width: 100%;
     height: 100%;
@@ -59,7 +59,7 @@
   .zenx-volume-popup {
     transition: none;
 
-    .zenx-volume-popup-fill {
+    .zenx-volume-fill {
       transition: none;
     }
   }

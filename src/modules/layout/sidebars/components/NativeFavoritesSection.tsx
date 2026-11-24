@@ -69,21 +69,21 @@ export function NativeFavoritesSection({ heading, templates, view, onToggleGroup
       : null,
     ...renderFavoriteRows(ungrouped, channels, templates, error),
     ...settings.groups.map((group) => (
-      <div key={group.id} className="zenx-sidebar-favorite-group" data-collapsed={group.collapsed || undefined}>
+      <div key={group.id} className="zenx-sidebar-fav-group" data-collapsed={group.collapsed || undefined}>
         {replaceNativeSidebarChildren(
           { ...heading, props: { ...heading.props, Icon: FolderIcon } },
           <button
             type="button"
-            className="zenx-sidebar-favorite-group-heading"
+            className="zenx-sidebar-fav-heading"
             aria-expanded={!group.collapsed}
             onClick={() => onToggleGroup(group.id)}
           >
             <FolderIcon aria-hidden="true" />
             <span>{group.name}</span>
-            <ChevronDownIcon className="zenx-sidebar-favorite-chevron" aria-hidden="true" />
+            <ChevronDownIcon className="zenx-sidebar-fav-chevron" aria-hidden="true" />
           </button>,
         )}
-        <div className="zenx-sidebar-favorite-group-channels">
+        <div className="zenx-sidebar-fav-list">
           {renderFavoriteRows(byGroup.get(group.id) ?? [], channels, templates, error)}
         </div>
       </div>

@@ -69,11 +69,11 @@ export const EmoteSet = memo(function EmoteSet({
       </button>
       {!collapsed &&
         (hasVisibleRows ? (
-          <div className="zenx-emote-set-grid" style={{ paddingTop, paddingBottom }}>
+          <div className="zenx-emote-grid" style={{ paddingTop, paddingBottom }}>
             {visibleEmotes.map((emote) => {
               const favorite = favorites.has(getEmoteKey(emote));
               return (
-                <div key={`${emote.provider}:${emote.id}:${emote.name}`} className="zenx-emote-container">
+                <div key={`${emote.provider}:${emote.id}:${emote.name}`} className="zenx-emote-item">
                   <button
                     className="zenx-emote"
                     data-locked={emote.locked || undefined}

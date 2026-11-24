@@ -1,10 +1,10 @@
-.zenx-blocked-content-list {
+.zenx-blocked-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.zenx-blocked-content-add {
+.zenx-blocked-add {
   display: flex;
   gap: 8px;
 
@@ -34,13 +34,13 @@
   }
 }
 
-.zenx-blocked-content-entries {
+.zenx-blocked-items {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
 
-.zenx-blocked-content-entry {
+.zenx-blocked-item {
   display: inline-flex;
   min-width: 0;
   max-width: 100%;
@@ -57,7 +57,7 @@
   }
 }
 
-.zenx-blocked-content-remove {
+.zenx-blocked-remove {
   display: grid;
   width: 24px;
   height: 24px;
@@ -83,8 +83,8 @@
   }
 }
 
-.zenx-blocked-content-empty,
-.zenx-blocked-content-error {
+.zenx-blocked-empty,
+.zenx-blocked-error {
   color: var(--zenx-text-muted);
   font-size: 11px;
   line-height: 1.4;

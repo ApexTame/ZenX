@@ -10,7 +10,7 @@ export function SettingsEditor({ module, onClose }: SettingsEditorProps): React.
   const EditorContent = module.editor;
 
   return (
-    <div className="zenx-settings-editor">
+    <div className="zenx-options-editor">
       <div>
         <button type="button" aria-label="Back to settings" ref={focusBack} onClick={onClose}>
           <ArrowLeftIcon aria-hidden="true" />

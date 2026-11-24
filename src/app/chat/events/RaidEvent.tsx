@@ -6,7 +6,7 @@ interface RaidEventProps {
 
 export function RaidEvent({ event }: RaidEventProps): React.JSX.Element {
   return (
-    <div className="zenx-raid-message-container">
+    <div className="zenx-event-raid">
       <div className="raid-part">
         <span className="raid-username bold">{event.username} </span>
         <span className="raid-text">

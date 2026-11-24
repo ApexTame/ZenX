@@ -17,7 +17,7 @@ const HostCacheTtlMs = 500;
 let stopActivePicker: (() => void) | undefined;
 
 function isInsideHud(target: EventTarget | null): boolean {
-  return target instanceof Element && Boolean(target.closest('.zenx-element-picker-hud'));
+  return target instanceof Element && Boolean(target.closest('.zenx-picker-hud'));
 }
 
 function blockEvent(event: Event): void {
@@ -128,7 +128,7 @@ export function startElementPicker(onFinish: (candidate: CustomHiddenCandidate |
     stopActivePicker = undefined;
     controller.abort();
     window.cancelAnimationFrame(frame);
-    document.documentElement.classList.remove('zenx-element-picking');
+    document.documentElement.classList.remove('zenx-picking');
     mount.unmount();
   };
 
@@ -205,6 +205,6 @@ export function startElementPicker(onFinish: (candidate: CustomHiddenCandidate |
   window.addEventListener('resize', refreshSelection, { passive: true, signal });
 
   stopActivePicker = cleanup;
-  document.documentElement.classList.add('zenx-element-picking');
+  document.documentElement.classList.add('zenx-picking');
   renderOverlay();
 }

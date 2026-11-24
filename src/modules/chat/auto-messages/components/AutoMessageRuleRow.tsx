@@ -20,27 +20,27 @@ export function AutoMessageRuleRow({
 }: AutoMessageRuleRowProps): React.JSX.Element {
   const trigger = autoMessageTriggers.find(({ value }) => value === rule.trigger)?.label ?? rule.trigger;
   return (
-    <div className="zenx-auto-message-rule" data-enabled={rule.enabled}>
-      <div className="zenx-auto-message-rule-details">
-        <span className="zenx-auto-message-rule-name">{rule.name || rule.message}</span>
-        <span className="zenx-auto-message-hint">
+    <div className="zenx-automessage-rule" data-enabled={rule.enabled}>
+      <div className="zenx-automessage-rule-meta">
+        <span className="zenx-automessage-rule-title">{rule.name || rule.message}</span>
+        <span className="zenx-automessage-hint">
           {rule.channel} · {trigger}
           {rule.trigger === 'interval' ? ` · ${rule.intervalMinutes} min` : ''}
         </span>
-        {rule.name ? <span className="zenx-auto-message-rule-preview">{rule.message}</span> : null}
+        {rule.name ? <span className="zenx-automessage-rule-text">{rule.message}</span> : null}
       </div>
-      <div className="zenx-auto-message-rule-actions">
+      <div className="zenx-automessage-rule-actions">
         <Toggle
           value={rule.enabled}
           label={`Enable ${rule.name || trigger} in ${rule.channel}`}
           disabled={disabled}
           onChange={onToggle}
         />
-        <button className="zenx-settings-editor-button" disabled={disabled} onClick={onEdit}>
+        <button className="zenx-editor-button" disabled={disabled} onClick={onEdit}>
           Edit
         </button>
         <button
-          className="zenx-auto-message-delete"
+          className="zenx-automessage-delete"
           aria-label={`Delete ${rule.name || trigger} in ${rule.channel}`}
           disabled={disabled}
           onClick={onDelete}

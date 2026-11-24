@@ -28,7 +28,7 @@ export function ModuleWarning({ warning, onCancel, onConfirm }: ModuleWarningPro
   return createPortal(
     <dialog
       ref={dialogRef}
-      className="zenx-settings-warning"
+      className="zenx-options-warning"
       tabIndex={-1}
       aria-labelledby={titleId}
       aria-describedby={descriptionId}

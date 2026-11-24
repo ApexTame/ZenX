@@ -1,5 +1,5 @@
 zenx-container {
-  .zenx-chat-clip-preview {
+  .zenx-clip-embed {
     display: flex;
     width: min(100%, 320px);
     min-width: 0;
@@ -23,7 +23,7 @@ zenx-container {
       outline: 0;
     }
 
-    .zenx-chat-clip-thumbnail {
+    .zenx-clip-embed-thumb {
       width: 80px;
       aspect-ratio: 16/9;
       flex: none;
@@ -31,7 +31,7 @@ zenx-container {
       border-radius: 2px;
     }
 
-    .zenx-chat-clip-details {
+    .zenx-clip-embed-info {
       display: flex;
       min-width: 0;
       flex: 1;
@@ -39,19 +39,19 @@ zenx-container {
       gap: 4px;
     }
 
-    .zenx-chat-clip-title,
-    .zenx-chat-clip-creator {
+    .zenx-clip-embed-title,
+    .zenx-clip-embed-author {
       overflow: hidden;
       line-height: 1.2;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
-    .zenx-chat-clip-title {
+    .zenx-clip-embed-title {
       font-weight: 650;
     }
 
-    .zenx-chat-clip-creator {
+    .zenx-clip-embed-author {
       color: var(--zenx-text-secondary);
       font-size: calc(var(--zenx-chat-font-size, var(--chatroom-font-size, 12px)) * 11 / 12);
     }

@@ -48,7 +48,7 @@ function AdBlockerNotice({
   }, [player]);
   return target
     ? createPortal(
-        <div className="zenx-ad-blocker-notice" role="status" inert={closing}>
+        <div className="zenx-ad-notice" role="status" inert={closing}>
           {noticeText(event)}
         </div>,
         target,

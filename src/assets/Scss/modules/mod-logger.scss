@@ -31,7 +31,7 @@
   }
 }
 
-.zenx-mod-log-toolbar {
+.zenx-mod-logger-toolbar {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
@@ -40,7 +40,7 @@
   border-bottom: 1px solid var(--color-surface-fg-decorative, var(--zenx-border-subtle));
 }
 
-.zenx-mod-log-tab {
+.zenx-mod-logger-tab {
   position: relative;
   display: flex;
   align-items: center;
@@ -90,12 +90,12 @@
   }
 }
 
-.zenx-mod-log-count {
+.zenx-mod-logger-count {
   color: var(--color-surface-fg-subtle, var(--zenx-text-muted));
   font-size: 10px;
   font-variant-numeric: tabular-nums;
 }
-.zenx-mod-log-drawer {
+.zenx-mod-logger-drawer {
   position: absolute;
   top: 100%;
   right: 0;
@@ -108,11 +108,11 @@
     grid-template-rows: 1fr;
   }
 }
-.zenx-mod-log-drawer-clip {
+.zenx-mod-logger-clip {
   min-height: 0;
   overflow: hidden;
 }
-.zenx-mod-log-panel {
+.zenx-mod-logger-panel {
   display: flex;
   flex-direction: column;
   height: min(350px, 42vh);
@@ -120,7 +120,7 @@
   border-bottom: 1px solid var(--color-surface-fg-decorative, var(--zenx-border));
   background: var(--zenx-surface-muted);
 }
-.zenx-mod-log-header {
+.zenx-mod-logger-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -131,7 +131,7 @@
   font-weight: 600;
   background: var(--zenx-surface-raised);
 }
-.zenx-mod-log-tools {
+.zenx-mod-logger-tools {
   display: flex;
   gap: 2px;
   button {
@@ -150,7 +150,7 @@
     height: 15px;
   }
 }
-.zenx-mod-log-search {
+.zenx-mod-logger-search {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -180,7 +180,7 @@
     outline: 0;
   }
 }
-.zenx-mod-log-list {
+.zenx-mod-logger-list {
   min-height: 0;
   flex: 1;
   overflow-y: auto;
@@ -188,7 +188,7 @@
   scrollbar-color: var(--color-surface-fg-decorative, var(--zenx-border)) transparent;
   scrollbar-width: thin;
 }
-.zenx-mod-log-empty {
+.zenx-mod-logger-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -203,7 +203,7 @@
     font-size: 11px;
   }
 }
-.zenx-mod-log-footer {
+.zenx-mod-logger-footer {
   flex: none;
   padding: 7px 10px;
   border-top: 1px solid var(--color-surface-fg-decorative, var(--zenx-border-subtle));
@@ -211,7 +211,7 @@
   font-size: 10px;
   background: var(--zenx-surface-raised);
 }
-.zenx-mod-log-row {
+.zenx-mod-logger-row {
   padding: 5px 10px;
   border: 0;
   line-height: 1.5;
@@ -225,8 +225,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .zenx-mod-log-tab,
-  .zenx-mod-log-drawer {
+  .zenx-mod-logger-tab,
+  .zenx-mod-logger-drawer {
     transition: none;
   }
 }

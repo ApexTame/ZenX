@@ -80,10 +80,10 @@ export default function VodDurationSlider({
   };
 
   return (
-    <div className="zenx-vod-duration">
-      <div className="zenx-vod-duration-track" ref={track} onPointerDown={jumpToPointer}>
+    <div className="zenx-downloader-range">
+      <div className="zenx-downloader-track" ref={track} onPointerDown={jumpToPointer}>
         <span
-          className="zenx-vod-duration-selection"
+          className="zenx-downloader-selection"
           style={{ left: `${startPercent}%`, width: `${endPercent - startPercent}%` }}
         />
         <button
@@ -107,7 +107,7 @@ export default function VodDurationSlider({
           onPointerMove={(event) => handlePointerMove('end', event)}
         />
       </div>
-      <div className="zenx-vod-duration-times">
+      <div className="zenx-downloader-times">
         <span>{formatMediaDownloadTime(start)}</span>
         <span>{formatMediaDownloadTime(end - start)} selected</span>
         <span>{formatMediaDownloadTime(end)}</span>

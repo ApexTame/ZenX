@@ -24,7 +24,7 @@ export function PickHiddenElementButton({ disabled }: ModuleTextInputProps): Rea
   return (
     <button
       type="button"
-      className="zenx-settings-editor-button zenx-custom-hide-pick"
+      className="zenx-editor-button zenx-hidden-pick"
       disabled={disabled || atLimit}
       title={atLimit ? `Maximum of ${CustomHide.limit} hidden elements reached` : undefined}
       onClick={startPicking}

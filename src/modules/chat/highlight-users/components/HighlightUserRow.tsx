@@ -45,15 +45,15 @@ export function HighlightUserRow({
   }, [loadProfile, username]);
 
   return (
-    <div className="zenx-editor-list-row zenx-highlight-user-row">
-      <button ref={identity} className="zenx-highlight-user-identity" aria-label={`Edit ${username}`} onClick={onEdit}>
+    <div className="zenx-editor-row zenx-highlight-user">
+      <button ref={identity} className="zenx-highlight-identity" aria-label={`Edit ${username}`} onClick={onEdit}>
         <Avatar
-          className="zenx-highlight-user-avatar"
+          className="zenx-highlight-avatar"
           userId={profile?.id ?? 0}
           username={username}
           profileImageUrl={profile?.profileImageUrl ?? null}
         />
-        <span className="zenx-editor-list-title">{username}</span>
+        <span className="zenx-editor-row-title">{username}</span>
       </button>
       <ColorPicker
         compact

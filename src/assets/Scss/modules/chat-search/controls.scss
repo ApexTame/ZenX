@@ -109,15 +109,15 @@
     }
   }
 
-  .zenx-select-box {
+  .zenx-select {
     flex-shrink: 0;
   }
 
-  .search-filters .zenx-select-box {
+  .search-filters .zenx-select {
     width: 164px;
   }
 
-  .zenx-select-box-trigger {
+  .zenx-select-trigger {
     min-height: 32px;
     padding: 6px 10px;
     border-color: var(--zenx-border-subtle);
@@ -131,7 +131,7 @@
     }
   }
 
-  .zenx-select-box[data-open] .zenx-select-box-trigger {
+  .zenx-select[data-open] .zenx-select-trigger {
     outline: 0;
     border-color: var(--zenx-accent);
   }

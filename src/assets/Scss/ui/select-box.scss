@@ -1,4 +1,4 @@
-.zenx-select-box {
+.zenx-select {
   position: relative;
   width: 180px;
   max-width: 100%;
@@ -8,7 +8,7 @@
     opacity: 0.5;
   }
 
-  &[data-open] .zenx-select-box-trigger {
+  &[data-open] .zenx-select-trigger {
     background: var(--zenx-settings-hover);
     border-color: var(--zenx-accent);
 
@@ -19,7 +19,7 @@
   }
 }
 
-.zenx-select-box-trigger {
+.zenx-select-trigger {
   width: 100%;
   min-height: 36px;
   display: grid;
@@ -69,7 +69,7 @@
   }
 }
 
-.zenx-select-box-menu {
+.zenx-select-menu {
   position: fixed;
   z-index: 2147483400;
   overflow: hidden auto;
@@ -89,7 +89,7 @@
   }
 }
 
-.zenx-select-box-option {
+.zenx-select-option {
   width: 100%;
   min-height: 36px;
   display: grid;
@@ -134,11 +134,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .zenx-select-box-menu {
+  .zenx-select-menu {
     animation: none;
   }
 
-  .zenx-select-box-trigger svg {
+  .zenx-select-trigger svg {
     transition: none;
   }
 }

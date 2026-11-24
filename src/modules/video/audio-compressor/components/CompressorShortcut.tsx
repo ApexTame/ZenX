@@ -27,7 +27,7 @@ export default function CompressorShortcut({
 
   return (
     <input
-      className="zenx-text-input zenx-compressor-shortcut"
+      className="zenx-input zenx-compressor-shortcut"
       aria-label={label}
       value={recording ? '' : value}
       placeholder={recording ? 'Press a shortcut' : 'Not set'}

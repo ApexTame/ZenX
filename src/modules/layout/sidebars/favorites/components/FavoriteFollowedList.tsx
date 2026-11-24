@@ -27,7 +27,7 @@ function LazyLastLive({ channelSlug }: { channelSlug: string }): React.JSX.Eleme
   }, []);
 
   return (
-    <span className="zenx-favorite-channel-description" ref={ref}>
+    <span className="zenx-favorites-desc" ref={ref}>
       <LastLiveLabel timestamp={timestamp} />
     </span>
   );
@@ -35,20 +35,20 @@ function LazyLastLive({ channelSlug }: { channelSlug: string }): React.JSX.Eleme
 
 function FollowedChannelRow({ channel }: { channel: FollowedChannel }): React.JSX.Element {
   return (
-    <div className="zenx-favorite-editor-channel">
+    <div className="zenx-favorites-channel">
       <FavoriteChannelIdentity username={channel.username} profilePicture={channel.profilePicture}>
         {channel.isLive ? (
-          <span className="zenx-favorite-channel-description" title={channel.sessionTitle}>
+          <span className="zenx-favorites-desc" title={channel.sessionTitle}>
             {channel.categoryName}
           </span>
         ) : (
           <LazyLastLive channelSlug={channel.channelSlug.toLowerCase()} />
         )}
       </FavoriteChannelIdentity>
-      <span className="zenx-favorite-channel-status" data-live={channel.isLive || undefined}>
+      <span className="zenx-favorites-state" data-live={channel.isLive || undefined}>
         {channel.isLive ? (
           <>
-            <span className="zenx-favorite-live-dot" />
+            <span className="zenx-favorites-live" />
             <span
               title={
                 channel.showViewerCount ? `${viewerCountFormatter.format(channel.viewerCount)} viewers` : undefined
@@ -94,8 +94,8 @@ export function FavoriteFollowedList({ settings }: { settings: SidebarFavoritesS
   useEffect(loadChannels, [loadChannels]);
 
   return (
-    <div className="zenx-favorite-editor-following">
-      <span className="zenx-favorite-editor-label">Following</span>
+    <div className="zenx-favorites-following">
+      <span className="zenx-favorites-label">Following</span>
       <input
         aria-label="Find a followed channel to pin"
         placeholder="Search followed channels"
@@ -103,22 +103,22 @@ export function FavoriteFollowedList({ settings }: { settings: SidebarFavoritesS
         onChange={(event) => setQuery(event.currentTarget.value)}
       />
       {isLoading ? (
-        <span className="zenx-favorite-editor-status">Loading followed channels…</span>
+        <span className="zenx-favorites-status">Loading followed channels…</span>
       ) : hasError ? (
-        <div className="zenx-favorite-editor-add">
-          <span className="zenx-favorite-editor-error">Could not load followed channels.</span>
-          <button type="button" className="zenx-settings-editor-button" onClick={loadChannels}>
+        <div className="zenx-favorites-add">
+          <span className="zenx-favorites-error">Could not load followed channels.</span>
+          <button type="button" className="zenx-editor-button" onClick={loadChannels}>
             Try again
           </button>
         </div>
       ) : matches.length ? (
-        <div className="zenx-favorite-editor-followed-list">
+        <div className="zenx-favorites-followed">
           {matches.map((channel) => (
             <FollowedChannelRow key={channel.channelSlug} channel={channel} />
           ))}
         </div>
       ) : (
-        <span className="zenx-favorite-editor-status">
+        <span className="zenx-favorites-status">
           {query.trim()
             ? 'No followed channels match.'
             : channels.length

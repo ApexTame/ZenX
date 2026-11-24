@@ -59,7 +59,7 @@ export function VodBookmarkTimeline({
 
   useEffect(() => {
     if (!markers.length) return;
-    return watchNativeVodSeekLabel(video, track, 'zenx-vod-bookmark-native-preview', (seconds, width) => {
+    return watchNativeVodSeekLabel(video, track, 'zenx-bookmarks-native-preview', (seconds, width) => {
       const maxDistance = width > 0 && Number.isFinite(duration) && duration > 0 ? (duration / width) * 8 + 0.5 : 0;
       if (!Number.isFinite(maxDistance)) return null;
       return markers.some((entry) => Math.abs(entry.seconds - seconds) <= maxDistance) ? ' \u00b7 Bookmark' : null;
@@ -71,10 +71,10 @@ export function VodBookmarkTimeline({
   const active = markers.find((entry) => entry.bookmark.id === activeId) ?? null;
 
   return (
-    <div className="zenx-vod-bookmark-timeline">
+    <div className="zenx-bookmarks-timeline">
       {active && (
         <span
-          className="zenx-vod-bookmark-cursor"
+          className="zenx-bookmarks-cursor"
           style={{ left: `${active.fraction * 100}%`, bottom: trackHeight }}
           aria-hidden="true"
         />
@@ -89,7 +89,7 @@ export function VodBookmarkTimeline({
           <button
             key={bookmark.id}
             type="button"
-            className="zenx-vod-bookmark-marker"
+            className="zenx-bookmarks-marker"
             data-selected={selected || undefined}
             aria-label={label}
             aria-describedby={selected ? previewId : undefined}
@@ -130,19 +130,19 @@ export function VodBookmarkTimeline({
         <div
           id={previewId}
           role="tooltip"
-          className="zenx-vod-bookmark-preview"
+          className="zenx-bookmarks-preview"
           style={{ left: `clamp(0px, calc(${active.fraction * 100}% - 102px), max(0px, 100% - 204px))` }}
         >
-          <span className="zenx-vod-bookmark-preview-time">
+          <span className="zenx-bookmarks-time">
             <span>{formatVodTime(active.seconds)}</span>
             <span>{clockFormat.format(active.bookmark.createdAt)}</span>
           </span>
-          <div className="zenx-vod-bookmark-preview-row">
-            <span className="zenx-vod-bookmark-preview-fill" aria-hidden="true" />
+          <div className="zenx-bookmarks-row">
+            <span className="zenx-bookmarks-fill" aria-hidden="true" />
             <BookmarkIcon aria-hidden="true" />
-            <span className="zenx-vod-bookmark-preview-label">Bookmarked moment</span>
+            <span className="zenx-bookmarks-label">Bookmarked moment</span>
           </div>
-          <span className="zenx-vod-bookmark-preview-hint">Right-click to remove</span>
+          <span className="zenx-bookmarks-hint">Right-click to remove</span>
         </div>
       )}
     </div>

@@ -11,9 +11,9 @@ export function VodResumeProgress({ videoId, store }: { videoId: string; store: 
   if (!progress) return null;
   return (
     <>
-      <span className="zenx-vod-progress-time">{formatVodResumeLabel(progress.seconds)}</span>
+      <span className="zenx-vod-resume-time">{formatVodResumeLabel(progress.seconds)}</span>
       <span
-        className="zenx-vod-progress-bar"
+        className="zenx-vod-resume-bar"
         style={{ '--zenx-vod-progress': `${getVodProgressPercent(progress)}%` } as CSSProperties}
       />
     </>

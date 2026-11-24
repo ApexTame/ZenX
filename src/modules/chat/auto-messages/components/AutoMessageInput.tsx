@@ -50,13 +50,13 @@ export function AutoMessageInput({ draft, busy, onUpdate }: AutoMessageInputProp
   return (
     <div>
       <label htmlFor={inputId}>
-        <span className="zenx-auto-message-field-heading">
+        <span className="zenx-automessage-label">
           <span>{draft.trigger === 'interval' ? 'Message' : 'Response'}</span>
-          <span className="zenx-auto-message-hint">{draft.message.length}/500</span>
+          <span className="zenx-automessage-hint">{draft.message.length}/500</span>
         </span>
       </label>
-      <div className="zenx-auto-message-compose">
-        <div className="zenx-auto-message-compose-tabs" role="group" aria-label="Message editor">
+      <div className="zenx-automessage-compose">
+        <div className="zenx-automessage-subtabs" role="group" aria-label="Message editor">
           <button aria-pressed={!open} disabled={busy} onClick={() => setOpen(false)}>
             Write
           </button>
@@ -77,7 +77,7 @@ export function AutoMessageInput({ draft, busy, onUpdate }: AutoMessageInputProp
         {open && channel ? <AutoMessageEmotes key={channel} channel={channel} onSelect={selectEmote} /> : null}
       </div>
       {!open ? (
-        <div className="zenx-auto-message-input-tools">
+        <div className="zenx-automessage-tools">
           <SelectBox
             value=""
             options={variableOptions}
@@ -90,7 +90,7 @@ export function AutoMessageInput({ draft, busy, onUpdate }: AutoMessageInputProp
         </div>
       ) : null}
       {variableError ? (
-        <span className="zenx-auto-message-error" role="status">
+        <span className="zenx-automessage-error" role="status">
           {variableError}
         </span>
       ) : null}

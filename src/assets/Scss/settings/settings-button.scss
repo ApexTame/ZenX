@@ -7,7 +7,7 @@
   background: var(--zenx-accent);
 }
 
-.zenx-settings-button {
+.zenx-options-button {
   position: relative;
   width: 32px;
   height: 32px;
@@ -61,6 +61,6 @@
   }
 }
 
-.ml-auto ~ .zenx-settings-button[data-popout] {
+.ml-auto ~ .zenx-options-button[data-popout] {
   margin-left: 6px;
 }

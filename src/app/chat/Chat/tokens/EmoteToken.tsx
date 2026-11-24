@@ -42,7 +42,7 @@ function EmoteTooltipToken({
         )
       }
     >
-      <span className="zenx-chat-emote-wrap" data-zero-width={zeroWidth || undefined}>
+      <span className="zenx-emote-box" data-zero-width={zeroWidth || undefined}>
         <img className="zenx-chat-emote" src={source} alt={name} decoding="async" />
       </span>
     </Tooltip>
@@ -63,7 +63,7 @@ export function EmoteToken({
   if (display?.delegatedTooltips) {
     return (
       <span
-        className="zenx-chat-emote-wrap"
+        className="zenx-emote-box"
         data-zero-width={zeroWidth || undefined}
         data-zenx-tip={name}
         data-zenx-emote-src={source}

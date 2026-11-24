@@ -1,4 +1,4 @@
-.zenx-settings-sidebar {
+.zenx-options-sidebar {
   min-width: 0;
   min-height: 0;
   display: flex;
@@ -287,7 +287,7 @@
 }
 
 @media (width > 680px) {
-  .zenx-settings-sidebar {
+  .zenx-options-sidebar {
     > div:first-child {
       position: relative;
       height: 36px;
@@ -323,7 +323,7 @@
     }
   }
 
-  [data-collapsed] > .zenx-settings-sidebar {
+  [data-collapsed] > .zenx-options-sidebar {
     > div:first-child {
       height: 78px;
 

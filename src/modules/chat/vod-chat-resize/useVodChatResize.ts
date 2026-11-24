@@ -38,8 +38,8 @@ export function useVodChatResize(chat: HTMLElement, width: number, onWidthCommit
   const stopResizing = useCallback((): void => {
     if (!drag.current) return;
     drag.current = null;
-    chat.classList.remove('zenx-vod-chat-resizing');
-    document.body.classList.remove('zenx-vod-chat-resizing');
+    chat.classList.remove('zenx-vod-resizing');
+    document.body.classList.remove('zenx-vod-resizing');
     setTooltip(null);
     onWidthCommit(currentWidth.current);
   }, [chat, onWidthCommit]);
@@ -68,8 +68,8 @@ export function useVodChatResize(chat: HTMLElement, width: number, onWidthCommit
       window.removeEventListener('pointerup', stopResizing);
       window.removeEventListener('pointercancel', stopResizing);
       drag.current = null;
-      chat.classList.remove('zenx-vod-chat-resizing');
-      document.body.classList.remove('zenx-vod-chat-resizing');
+      chat.classList.remove('zenx-vod-resizing');
+      document.body.classList.remove('zenx-vod-resizing');
     };
   }, [chat, stopResizing, updateWidth]);
 
@@ -79,8 +79,8 @@ export function useVodChatResize(chat: HTMLElement, width: number, onWidthCommit
     event.currentTarget.setPointerCapture(event.pointerId);
     currentWidth.current = clampVodChatWidth(chat.getBoundingClientRect().width);
     drag.current = { startWidth: currentWidth.current, startX: event.clientX, direction: getResizeDirection(chat) };
-    chat.classList.add('zenx-vod-chat-resizing');
-    document.body.classList.add('zenx-vod-chat-resizing');
+    chat.classList.add('zenx-vod-resizing');
+    document.body.classList.add('zenx-vod-resizing');
     setTooltip({ width: currentWidth.current, x: event.clientX, y: event.clientY });
   };
 

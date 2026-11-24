@@ -16,11 +16,11 @@ export function EmoteSuggestions({ emotes, enabled, wrapper }: EmoteSuggestionsP
   if (!enabled || !query || !suggestions.length) return null;
 
   return createPortal(
-    <div className="zenx-emote-suggestions" style={position} aria-label="Emote suggestions">
-      <div className="zenx-emote-suggestions-title">
+    <div className="zenx-autocomplete" style={position} aria-label="Emote suggestions">
+      <div className="zenx-autocomplete-header">
         <span>Emotes matching :{query.text}</span>
       </div>
-      <div className="zenx-emote-suggestions-list">
+      <div className="zenx-autocomplete-list">
         {suggestions.map((emote, index) => (
           <button
             className={index === selected ? 'active' : undefined}
@@ -32,8 +32,8 @@ export function EmoteSuggestions({ emotes, enabled, wrapper }: EmoteSuggestionsP
             onClick={() => select(emote, true)}
           >
             <img src={emote.imageUrl} alt="" />
-            <span className="zenx-emote-suggestion-name">{emote.name}</span>
-            <span className="zenx-emote-suggestion-provider" data-provider={emote.provider}>
+            <span className="zenx-autocomplete-name">{emote.name}</span>
+            <span className="zenx-autocomplete-provider" data-provider={emote.provider}>
               {emote.provider === 'seventv' ? '7TV' : 'Kick'}
             </span>
           </button>

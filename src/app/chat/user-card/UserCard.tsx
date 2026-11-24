@@ -14,7 +14,7 @@ export function UserCard({ request, onClose }: { request: UserCardRequest; onClo
         className="zenx-user-card"
         initialPosition={position}
         onClose={onClose}
-        outsideSelector=".zenx-select-box-menu"
+        outsideSelector=".zenx-select-menu"
       >
         {(startDragging) => (
           <>

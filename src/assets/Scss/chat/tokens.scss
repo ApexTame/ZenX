@@ -1,4 +1,4 @@
-.zenx-chat-message-link {
+.zenx-link-token {
   color: inherit;
   text-decoration: underline;
 
@@ -9,7 +9,7 @@
 }
 
 :is(zenx-container, .zenx-user-card, .zenx-mod-logger, .zenx-search) {
-  .zenx-chat-message-mention {
+  .zenx-mention-token {
     display: inline;
     margin: 0;
     padding: 0;

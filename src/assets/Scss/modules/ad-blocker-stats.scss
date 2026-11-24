@@ -1,4 +1,4 @@
-.zenx-ad-summary {
+.zenx-ad-stats-summary {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   overflow: hidden;
@@ -7,7 +7,7 @@
   background: var(--zenx-input-background);
 }
 
-.zenx-ad-summary-stat {
+.zenx-ad-stats-card {
   display: flex;
   min-width: 0;
   flex-direction: column;
@@ -18,12 +18,12 @@
   line-height: 1.4;
   overflow-wrap: anywhere;
 
-  + .zenx-ad-summary-stat {
+  + .zenx-ad-stats-card {
     border-inline-start: 1px solid var(--zenx-border-subtle);
   }
 }
 
-.zenx-ad-summary-value {
+.zenx-ad-stats-value {
   color: var(--zenx-text);
   font-size: 20px;
   font-weight: 600;
@@ -37,7 +37,7 @@
   line-height: 1.4;
 }
 
-.zenx-ad-whitelist {
+.zenx-ad-stats-whitelist {
   display: flex;
   width: 220px;
   min-width: 0;
@@ -47,7 +47,7 @@
   color: var(--zenx-text);
 }
 
-.zenx-ad-channel-chip {
+.zenx-ad-stats-chip {
   display: inline-flex;
   min-width: 0;
   max-width: 100%;
@@ -98,20 +98,20 @@
   }
 }
 
-.zenx-ad-whitelist-error {
+.zenx-ad-stats-error {
   color: var(--zenx-warning);
   font-size: 11px;
   line-height: 1.4;
 }
 
-.zenx-ad-history {
+.zenx-ad-stats-history {
   display: flex;
   max-height: 320px;
   flex-direction: column;
   overflow-y: auto;
 }
 
-.zenx-ad-history-row {
+.zenx-ad-stats-row {
   display: grid;
   grid-template-columns: minmax(80px, 1fr) minmax(0, 2fr) auto;
   align-items: baseline;
@@ -123,36 +123,36 @@
   overflow-wrap: anywhere;
 }
 
-.zenx-ad-history-channel {
+.zenx-ad-stats-channel {
   color: var(--zenx-text);
   font-weight: 600;
 }
 
-.zenx-ad-history-kind,
-.zenx-ad-history-time {
+.zenx-ad-stats-kind,
+.zenx-ad-stats-time {
   color: var(--zenx-text-muted);
 }
 
-.zenx-ad-history-time {
+.zenx-ad-stats-time {
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 540px) {
-  .zenx-ad-summary {
+  .zenx-ad-stats-summary {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .zenx-ad-summary-stat + .zenx-ad-summary-stat {
+  .zenx-ad-stats-card + .zenx-ad-stats-card {
     border-inline-start: 0;
     border-top: 1px solid var(--zenx-border-subtle);
   }
 
-  .zenx-ad-history-row {
+  .zenx-ad-stats-row {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .zenx-ad-history-kind {
+  .zenx-ad-stats-kind {
     grid-row: 2;
     grid-column: 1 / -1;
   }

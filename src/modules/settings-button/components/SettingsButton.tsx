@@ -14,7 +14,7 @@ function SettingsButton({ popout = false }: { popout?: boolean }): React.JSX.Ele
     <Tooltip content="ZenX" placement="bottom">
       <button
         type="button"
-        className="zenx-settings-button"
+        className="zenx-options-button"
         data-popout={popout || undefined}
         onClick={openSettings}
         aria-label={updates.hasUnread ? 'Open ZenX settings, new updates available' : 'Open ZenX settings'}

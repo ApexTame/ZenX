@@ -36,7 +36,7 @@ export function UserCardHistoryMessage({ message, sender, emotes }: UserCardHist
       data-deleted={message.moderationState ? '' : undefined}
       data-moderation={message.moderationState ?? undefined}
     >
-      <time className="zenx-user-card-message-time">{formatTime(message.createdAt)}</time>
+      <time className="zenx-user-card-message-timestamp">{formatTime(message.createdAt)}</time>
       <span className="zenx-user-card-message-line">
         <span className="zenx-chat-user">
           <Badges sender={identity} />
@@ -45,7 +45,7 @@ export function UserCardHistoryMessage({ message, sender, emotes }: UserCardHist
           </span>
         </span>
         <span className="zenx-user-card-message-separator">: </span>
-        <span className="zenx-user-card-message-body">
+        <span className="zenx-user-card-message-content">
           <MessageTokens interactiveMentions content={message.content} emotes={emotes} />
         </span>
         {moderationLabel && (

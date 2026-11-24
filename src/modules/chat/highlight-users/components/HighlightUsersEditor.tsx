@@ -54,7 +54,7 @@ export function HighlightUsersEditor({ onClose }: ModuleEditorProps): React.JSX.
         draft ? undefined : (
           <button
             type="button"
-            className="zenx-settings-editor-button"
+            className="zenx-editor-button"
             disabled={!ready}
             onClick={() => setDraft({ username: '', color: DefaultHighlightColor })}
           >
@@ -92,7 +92,7 @@ export function HighlightUsersEditor({ onClose }: ModuleEditorProps): React.JSX.
             ))}
           </div>
         ) : (
-          <p className="zenx-editor-list-empty">No highlighted users yet.</p>
+          <p className="zenx-editor-empty">No highlighted users yet.</p>
         ))
       )}
     </EditorPanel>

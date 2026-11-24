@@ -23,19 +23,17 @@ export function VodTimelinePreview({ id, bin, marker, fraction }: VodTimelinePre
     <div
       id={id}
       role="tooltip"
-      className="zenx-vod-timeline-preview"
+      className="zenx-heatmap-preview"
       style={{ left: `clamp(0px, calc(${fraction * 100}% - 102px), max(0px, 100% - 204px))` }}
     >
-      <span className="zenx-vod-timeline-preview-time">
-        {formatTime(marker?.time ?? (bin ? (bin.start + bin.end) / 2 : 0))}
-      </span>
-      <div className="zenx-vod-timeline-emotes">
+      <span className="zenx-heatmap-time">{formatTime(marker?.time ?? (bin ? (bin.start + bin.end) / 2 : 0))}</span>
+      <div className="zenx-heatmap-emotes">
         {emotes.map((emote) => (
-          <div key={`${emote.provider}:${emote.id}`} className="zenx-vod-timeline-emote">
-            <span className="zenx-vod-timeline-emote-fill" style={{ width: `${(emote.count / largest) * 100}%` }} />
+          <div key={`${emote.provider}:${emote.id}`} className="zenx-heatmap-emote">
+            <span className="zenx-heatmap-emote-fill" style={{ width: `${(emote.count / largest) * 100}%` }} />
             <img src={emote.imageUrl} alt="" width={20} height={20} loading="lazy" decoding="async" />
-            <span className="zenx-vod-timeline-emote-name">{emote.name}</span>
-            <span className="zenx-vod-timeline-emote-count">{emote.count}</span>
+            <span className="zenx-heatmap-emote-name">{emote.name}</span>
+            <span className="zenx-heatmap-emote-count">{emote.count}</span>
           </div>
         ))}
       </div>

@@ -25,7 +25,7 @@ export function HighlightMessagesEditor({ onClose }: ModuleEditorProps): React.J
 
   return (
     <EditorPanel
-      className="zenx-highlight-message-editor"
+      className="zenx-highlight-editor"
       title="Message roles"
       description={selectedRolesLabel}
       ready={ready}
@@ -33,12 +33,12 @@ export function HighlightMessagesEditor({ onClose }: ModuleEditorProps): React.J
       onDone={finishEditing}
       doneTone="primary"
     >
-      <div className="zenx-highlight-message-roles" inert={!ready}>
+      <div className="zenx-highlight-roles" inert={!ready}>
         {HighlightMessageRoles.map((role) => (
-          <div className="zenx-highlight-message-role" data-active={settings[role.id] || undefined} key={role.id}>
+          <div className="zenx-highlight-role" data-active={settings[role.id] || undefined} key={role.id}>
             <div>
               <span>{role.label}</span>
-              <span className="zenx-highlight-message-description">{role.description}</span>
+              <span className="zenx-highlight-desc">{role.description}</span>
             </div>
             <Toggle
               value={settings[role.id]}

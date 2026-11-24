@@ -1,4 +1,4 @@
-.zenx-settings-layer {
+.zenx-options-layer {
   position: fixed;
   inset: 0;
   z-index: 99999;
@@ -9,12 +9,12 @@
   &[data-closing] {
     animation: zenx-settings-layer-out 160ms ease-in forwards;
 
-    .zenx-settings-menu {
+    .zenx-options {
       animation: zenx-settings-menu-out 160ms ease-in forwards;
     }
   }
 
-  .zenx-settings-menu {
+  .zenx-options {
     --zenx-settings-chrome: var(--zenx-background);
     --zenx-settings-card: var(--zenx-background-elevated);
     --zenx-settings-divider: var(--zenx-border-subtle);
@@ -53,7 +53,7 @@
       }
     }
 
-    .zenx-select-box .zenx-select-box-trigger:focus {
+    .zenx-select .zenx-select-trigger:focus {
       background: var(--zenx-settings-hover);
       border-color: var(--zenx-border);
       outline: 0;
@@ -67,7 +67,7 @@
 }
 
 @media (width > 680px) {
-  .zenx-settings-layer .zenx-settings-menu > [role='dialog'] > div:last-child {
+  .zenx-options-layer .zenx-options > [role='dialog'] > div:last-child {
     transition: grid-template-columns var(--zenx-settings-sidebar-motion);
   }
 }

@@ -1,10 +1,10 @@
-.zenx-editor-list-row.zenx-highlight-user-row {
+.zenx-editor-row.zenx-highlight-user {
   gap: 8px;
   padding: 4px 8px;
   cursor: default;
 }
 
-.zenx-highlight-user-identity {
+.zenx-highlight-identity {
   min-width: 0;
   min-height: 36px;
   display: flex;
@@ -18,12 +18,12 @@
   text-align: left;
   cursor: pointer;
 
-  .zenx-editor-list-title {
+  .zenx-editor-row-title {
     overflow-wrap: anywhere;
   }
 }
 
-.zenx-highlight-user-avatar {
+.zenx-highlight-avatar {
   width: 28px;
   height: 28px;
   display: grid;
@@ -41,7 +41,7 @@
   }
 }
 
-.zenx-highlight-user-color-field {
+.zenx-highlight-color {
   display: grid;
   justify-items: start;
   gap: 6px;

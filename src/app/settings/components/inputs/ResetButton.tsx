@@ -10,7 +10,7 @@ export function ResetButton({ label, disabled, onClick }: ResetButtonProps): Rea
   return (
     <button
       type="button"
-      className="zenx-settings-option-reset"
+      className="zenx-options-reset"
       disabled={disabled}
       aria-label={`Reset ${label} to its default value`}
       title="Reset to default"

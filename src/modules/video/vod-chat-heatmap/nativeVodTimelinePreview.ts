@@ -7,7 +7,7 @@ export function startNativeVodTimelinePreview(
   track: HTMLElement,
   store: VodChatHeatmapStore,
 ): () => void {
-  const preview = watchNativeVodSeekLabel(video, track, 'zenx-vod-timeline-native-preview', (seconds, width) => {
+  const preview = watchNativeVodSeekLabel(video, track, 'zenx-heatmap-native-preview', (seconds, width) => {
     const snapshot = store.getSnapshot();
     const duration = snapshot.duration > 0 ? snapshot.duration : video.duration;
     let distance = width > 0 ? (duration / width) * 6 + 0.5 : 0;

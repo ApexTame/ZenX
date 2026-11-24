@@ -1,12 +1,12 @@
 @use '../ui/slider';
 
-.zenx-audio-compressor-control {
+.zenx-compressor {
   display: flex;
   flex: none;
   align-items: center;
 }
 
-.zenx-audio-compressor-button {
+.zenx-compressor-button {
   width: 44px;
   height: 44px;
   display: grid;
@@ -34,7 +34,7 @@
     height: 20px;
   }
 }
-.zenx-audio-compressor-gain {
+.zenx-compressor-gain {
   .zenx-slider {
     width: 138px;
     grid-template-columns: minmax(0, 1fr) 44px;

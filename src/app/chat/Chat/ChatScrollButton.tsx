@@ -10,7 +10,7 @@ export function ChatScrollButton({ pendingCount, visible, onResume }: ChatScroll
   const label = pendingCount === 1 ? '1 new message' : `${pendingCount} new messages`;
 
   return (
-    <button className="zenx-chat-scroll-btn" onClick={onResume}>
+    <button className="zenx-chat-scroll-button" onClick={onResume}>
       {pendingCount > 0 ? label : 'Resume chat'}
     </button>
   );

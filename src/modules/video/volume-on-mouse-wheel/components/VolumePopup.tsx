@@ -6,9 +6,9 @@ export function VolumePopup({ host, player }: { host: HTMLElement; player: Volum
 
   return (
     <div ref={popupRef} className="zenx-volume-popup">
-      <span ref={valueRef} className="zenx-volume-popup-value" />
-      <div className="zenx-volume-popup-track">
-        <span ref={fillRef} className="zenx-volume-popup-fill" style={{ transform: 'translateX(-100%)' }} />
+      <span ref={valueRef} className="zenx-volume-value" />
+      <div className="zenx-volume-track">
+        <span ref={fillRef} className="zenx-volume-fill" style={{ transform: 'translateX(-100%)' }} />
       </div>
     </div>
   );

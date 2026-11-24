@@ -15,7 +15,7 @@
     touch-action: none;
 
     .zenx-user-card-avatar,
-    .zenx-user-card-user {
+    .zenx-user-card-usertag {
       position: relative;
       z-index: 1;
     }
@@ -68,7 +68,7 @@
       }
     }
 
-    .zenx-user-card-user {
+    .zenx-user-card-usertag {
       display: flex;
       min-width: 0;
       align-items: center;

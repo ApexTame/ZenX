@@ -28,7 +28,7 @@ export function EmoteButton({ wrapper, order }: { wrapper: HTMLElement; order?: 
       </Tooltip>
       {open &&
         createPortal(
-          <div className="zenx-emote-menu-container" style={position}>
+          <div className="zenx-emote-menu-float" style={position}>
             <EmoteMenu emotes={emotes} loading={loading} onClose={close} onSelect={select} />
           </div>,
           document.body,

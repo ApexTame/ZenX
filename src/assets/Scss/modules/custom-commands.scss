@@ -15,11 +15,11 @@
   list-style: none;
 }
 
-.zenx-command-help-title {
+.zenx-command-menu-title {
   font-weight: 600;
 }
 
-.zenx-command-help {
+.zenx-command-menu {
   display: flex;
   max-height: min(320px, 40vh);
   flex-direction: column;
@@ -50,7 +50,7 @@
   text-transform: uppercase;
 }
 
-.zenx-command {
+.zenx-command-item {
   display: flex;
   width: 100%;
   flex-direction: column;
@@ -76,7 +76,7 @@
     background: rgb(42 45 50 / 67%);
   }
 
-  .zenx-command-label {
+  .zenx-command-name {
     font-size: 14px;
     font-weight: 500;
     line-height: 1.25;
@@ -86,7 +86,7 @@
     color: var(--zenx-kick-accent-color, #53fc18);
   }
 
-  .zenx-command-description {
+  .zenx-command-desc {
     color: var(--color-gray-500, #6b7280);
     font-size: 12px;
     line-height: 1.25;

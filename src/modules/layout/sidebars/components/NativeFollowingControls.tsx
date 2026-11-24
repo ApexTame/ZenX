@@ -64,7 +64,7 @@ export function NativeFollowingControls({
   onToggleSort,
 }: NativeFollowingControlsProps): React.JSX.Element {
   return (
-    <div data-zenx-following-control="" className="zenx-sidebar-following-controls" aria-busy={!ready}>
+    <div data-zenx-following-control="" className="zenx-sidebar-controls" aria-busy={!ready}>
       {tabsVisible ? (
         <div className="zenx-sidebar-tabs" role="tablist" aria-label="Followed channels">
           <NativeSidebarTab

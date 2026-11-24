@@ -57,9 +57,9 @@ export function BlockedList({
   };
 
   return (
-    <div className="zenx-blocked-content-list zenx-editor-panel">
+    <div className="zenx-blocked-list zenx-editor-panel">
       <EditorHeading title={labels.title} description={labels.description} />
-      <div className="zenx-blocked-content-add">
+      <div className="zenx-blocked-add">
         <input
           aria-label={labels.input}
           placeholder={labels.placeholder}
@@ -74,18 +74,18 @@ export function BlockedList({
             add();
           }}
         />
-        <button className="zenx-settings-editor-button" disabled={!draft.trim()} onClick={add}>
+        <button className="zenx-editor-button" disabled={!draft.trim()} onClick={add}>
           Add
         </button>
       </div>
-      {error && <span className="zenx-blocked-content-error">{error}</span>}
-      <div className="zenx-blocked-content-entries">
-        {!entries.length && <span className="zenx-blocked-content-empty">No blocked {kind}.</span>}
+      {error && <span className="zenx-blocked-error">{error}</span>}
+      <div className="zenx-blocked-items">
+        {!entries.length && <span className="zenx-blocked-empty">No blocked {kind}.</span>}
         {entries.map((entry) => (
-          <div className="zenx-blocked-content-entry" key={entry}>
+          <div className="zenx-blocked-item" key={entry}>
             <span>{entry}</span>
             <button
-              className="zenx-blocked-content-remove"
+              className="zenx-blocked-remove"
               aria-label={`Unblock ${entry}`}
               onClick={() => onChange(entries.filter((value) => value !== entry))}
             >
