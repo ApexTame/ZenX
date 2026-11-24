@@ -5,12 +5,19 @@ export const DefaultKickSubUiColor = '#23272B';
 
 const backgroundVariables = [
   '--background-color',
+  '--color-surface-bg-lowest',
+  '--color-kick-asphaltBlack-950',
   '--edge-color-surface-bg-lowest',
   '--edge-gradient-lowest-solid',
   '--edge-color-kick-asphaltBlack-950',
-  '--color-kick-asphaltBlack-950',
 ];
 const subUiVariables = [
+  '--color-surface-bg-default',
+  '--color-surface-bg-highest',
+  '--color-surface-bg-overlay',
+  '--color-surface-bg-overlay-highest',
+  '--color-kick-asphaltBlack-900',
+  '--color-kick-asphaltBlack-850',
   '--edge-color-surface-bg-default',
   '--edge-color-surface-bg-highest',
   '--edge-color-surface-bg-overlay',
@@ -19,8 +26,6 @@ const subUiVariables = [
   '--edge-gradient-highest-solid',
   '--edge-color-kick-asphaltBlack-900',
   '--edge-color-kick-asphaltBlack-850',
-  '--color-kick-asphaltBlack-900',
-  '--color-kick-asphaltBlack-850',
 ];
 
 interface KickSurfaceController {
@@ -42,14 +47,19 @@ function applyKickSurfaceColor(
   variables: string[],
   controllers: WeakMap<Document, KickSurfaceController>,
 ): () => void {
+  let color = normalizeSurfaceColor(value, fallback);
+  const stop = (): void => controllers.get(pageDocument)?.stop();
   const activeController = controllers.get(pageDocument);
+  if (color === fallback) {
+    activeController?.stop();
+    return stop;
+  }
   if (activeController) {
-    activeController.update(value);
-    return activeController.stop;
+    activeController.update(color);
+    return stop;
   }
 
   const style = pageDocument.createElement('style');
-  let color = normalizeSurfaceColor(value, fallback);
   let stopped = false;
 
   const render = (): void => {
@@ -61,6 +71,10 @@ function applyKickSurfaceColor(
     update: (nextColor): void => {
       if (stopped) return;
       const normalizedColor = normalizeSurfaceColor(nextColor, fallback);
+      if (normalizedColor === fallback) {
+        controller.stop();
+        return;
+      }
       if (normalizedColor === color) return;
       color = normalizedColor;
       render();
@@ -75,7 +89,7 @@ function applyKickSurfaceColor(
 
   render();
   controllers.set(pageDocument, controller);
-  return controller.stop;
+  return stop;
 }
 
 export function applyKickBackgroundColor(pageDocument: Document, value: string): () => void {
