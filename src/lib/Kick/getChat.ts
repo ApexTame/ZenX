@@ -1,7 +1,18 @@
-import type { ChatMessage, KickChatHistoryResponse } from '~/types/chat';
-import type { ReplayHistoryPage } from '~/types/playback';
-import { normalizeChatHistory } from '~/common/chat/messages';
+import type { ChatMessage } from '~/types/chat';
+import { normalizeChatHistory, type KickChatMessageResponse } from '~/common/chat/messages';
 import { log } from '~/lib/logger';
+
+interface KickChatHistoryResponse {
+  data?: {
+    messages?: KickChatMessageResponse[];
+    cursor?: string | null;
+  };
+}
+
+export interface ReplayHistoryPage {
+  messages: ChatMessage[];
+  cursor: string | null;
+}
 
 let replayRequests = 0;
 const replayIdleListeners = new Set<() => void>();

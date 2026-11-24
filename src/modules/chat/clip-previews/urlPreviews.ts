@@ -1,8 +1,6 @@
 import { getKickClipId, getKickClipPreview } from '~/lib/Kick/getClips';
-import { getTwitchClipPreview, getTwitchClipSlug } from '~/lib/twitch/getClips';
-import { getYouTubePreview, getYouTubePreviewTarget } from '~/lib/youtube/getPreview';
-import type { TwitchClipPreview } from '~/types/clips';
-import type { YouTubePreviewTarget } from '~/types/youtube';
+import { getTwitchClipPreview, getTwitchClipSlug, type TwitchClipPreview } from '~/lib/twitch/getClips';
+import { getYouTubePreview, getYouTubePreviewTarget, type YouTubePreviewTarget } from '~/lib/youtube/getPreview';
 
 export interface UrlPreviewData {
   key: string;

@@ -1,5 +1,14 @@
 import { normalizeMessageText } from '~/common/messageText';
-import type { KeywordModerationRule, KeywordRuleAction, KeywordRuleMatch } from '~/types/moderation';
+import type { KeywordModerationRule, KeywordRuleAction } from '~/types/moderation';
+
+export interface KeywordRuleMatch {
+  ruleId: string;
+  label: string;
+  action: KeywordRuleAction;
+  timeoutMinutes: number;
+  channelSlugs: string[];
+  crossChannelAction: boolean;
+}
 
 export function supportsCrossChannelKeywordAction(action: KeywordRuleAction): boolean {
   return action === 'timeout' || action === 'ban';

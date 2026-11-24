@@ -1,5 +1,18 @@
 import { asRecord, readString } from '~/common/objects';
-import type { KickClipPreview, KickClipSource } from '~/types/clips';
+
+export interface KickClipPreview {
+  id: string;
+  title: string;
+  creator: string;
+  thumbnailUrl: string;
+}
+
+export interface KickClipSource {
+  channelName: string;
+  title: string;
+  url: string;
+  duration: number;
+}
 
 const ClipPreviewCacheLimit = 100;
 const clipPreviewCache = new Map<string, Promise<KickClipPreview>>();

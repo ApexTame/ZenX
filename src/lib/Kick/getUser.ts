@@ -1,9 +1,14 @@
-import type { CurrentUser, UserCardHistoryPage, UserCardProfile, UserCardRole, UserCardRoles } from '~/types/user';
+import type { CurrentUser, UserCardMessage, UserCardProfile, UserCardRole, UserCardRoles } from '~/types/user';
 import type { KickChatBadge, KickChatBadgeImage, KickChatSender } from '~/types/chat';
 import { waitForKickAuthorization, kickApiRequest } from '~/lib/Kick/request';
 
 import { asRecord, readPath } from '~/common/objects';
 import { parseLiveChatMessage } from '~/common/chat/messages';
+
+export interface UserCardHistoryPage {
+  messages: UserCardMessage[];
+  cursor: number | null;
+}
 
 export function normalizeCurrentUser(value: unknown, profile?: unknown): CurrentUser | null {
   const response = asRecord(value);

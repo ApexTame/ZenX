@@ -1,6 +1,18 @@
-import type { ChatMessage, ChatReply, KickChatMessageResponse, KickChatSender } from '~/types/chat';
+import type { ChatMessage, ChatReply, KickChatSender } from '~/types/chat';
 import { asRecord } from '~/common/objects';
 import { getMessageModerationDetails } from '~/common/chat/moderation';
+
+export interface KickChatMessageResponse {
+  id: string;
+  chat_id: number;
+  user_id: number;
+  content: string;
+  type: string;
+  metadata: unknown;
+  created_at: string;
+  thread_parent_id: string | null;
+  sender: KickChatSender | null;
+}
 
 function parseMetadata(value: unknown): Record<string, unknown> | null {
   if (typeof value !== 'string') return asRecord(value);

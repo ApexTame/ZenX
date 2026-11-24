@@ -31,11 +31,6 @@ export interface UserCardMessage {
   session?: boolean;
 }
 
-export interface UserCardHistoryPage {
-  messages: UserCardMessage[];
-  cursor: number | null;
-}
-
 export type UserCardRole = 'moderator' | 'vip' | 'og';
 
 export interface UserCardRoles {

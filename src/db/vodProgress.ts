@@ -1,5 +1,5 @@
 import { database } from '~/db/idb';
-import type { VodProgressRecord } from '~/types/vod';
+import type { VodProgressRecord } from '~/types/playback';
 
 export async function getVodProgress(videoId: string): Promise<VodProgressRecord | null> {
   try {

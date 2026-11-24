@@ -1,4 +1,4 @@
-import type { KeywordRuleMatch } from '~/types/moderation';
+import type { KeywordRuleMatch } from '~/modules/chat/keyword-moderation/keywordRules';
 import type { ModerationController } from '~/composables/useModeration';
 import type { ChatMessage } from '~/types/chat';
 import { banUserAcrossChannels, timeoutUserAcrossChannels } from '~/lib/Kick/moderation';

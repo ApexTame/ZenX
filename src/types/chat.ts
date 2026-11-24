@@ -23,25 +23,6 @@ export interface KickChatSender {
   };
 }
 
-export interface KickChatMessageResponse {
-  id: string;
-  chat_id: number;
-  user_id: number;
-  content: string;
-  type: string;
-  metadata: unknown;
-  created_at: string;
-  thread_parent_id: string | null;
-  sender: KickChatSender | null;
-}
-
-export interface KickChatHistoryResponse {
-  data?: {
-    messages?: KickChatMessageResponse[];
-    cursor?: string | null;
-  };
-}
-
 export interface ChatReply {
   username: string;
   content: string;

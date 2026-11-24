@@ -1,20 +1,9 @@
-export interface SevenTvUserStyle {
-  paint_id?: string | null;
-  badge_id?: string | null;
-}
-
-export interface SevenTvUserResponse {
-  user?: {
-    style?: SevenTvUserStyle | null;
-  } | null;
-}
-
-export interface SevenTvPaintStop {
+interface SevenTvPaintStop {
   at: number;
   color: number;
 }
 
-export interface SevenTvPaintShadow {
+interface SevenTvPaintShadow {
   x_offset: number;
   y_offset: number;
   radius: number;

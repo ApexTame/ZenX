@@ -1,4 +1,4 @@
-import type { VodProgressRecord } from '~/types/vod';
+import type { VodProgressRecord } from '~/types/playback';
 import { getKickRoute } from '~/common/kickRoute';
 export const VodProgressMaxAge = 28 * 24 * 60 * 60 * 1_000;
 

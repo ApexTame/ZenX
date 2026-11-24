@@ -1,6 +1,16 @@
-import type { ModerationAccess, CrossChannelModerationResult } from '~/types/moderation';
 import { asRecord } from '~/common/objects';
 import { kickApiRequest } from '~/lib/Kick/request';
+
+export interface ModerationAccess {
+  canModerate: boolean;
+  broadcaster: boolean;
+  userId: number | null;
+}
+
+export interface CrossChannelModerationResult {
+  channelSlug: string;
+  success: boolean;
+}
 
 async function request(url: string, options: RequestInit, signal?: AbortSignal): Promise<Response> {
   return kickApiRequest(url, options, signal);

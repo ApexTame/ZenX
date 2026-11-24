@@ -2,7 +2,7 @@ import Dexie from 'dexie';
 import type { Table } from 'dexie';
 import type { SettingValue } from '~/common/settings';
 import type { KeywordModerationRule } from '~/types/moderation';
-import type { VodProgressRecord } from '~/types/vod';
+import type { VodProgressRecord } from '~/types/playback';
 import type { EmoteCacheRecord } from '~/types/emotes';
 import type {
   AdBlockerHistoryRecord,

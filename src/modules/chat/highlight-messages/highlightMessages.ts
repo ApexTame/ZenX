@@ -3,7 +3,15 @@ import { normalizeChatUsername } from '~/common/chat/mentions';
 import { asRecord } from '~/common/objects';
 import { getModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import type { ChatMessage } from '~/types/chat';
-import type { HighlightMessageRoleDefinition, HighlightMessageSettings, MessageHighlight } from '~/types/highlight';
+import type { HighlightMessageSettings, MessageHighlight } from '~/types/highlight';
+
+interface HighlightMessageRoleDefinition {
+  id: keyof HighlightMessageSettings;
+  label: string;
+  description: string;
+  badgeKeys: string[];
+  color: string;
+}
 
 export const HighlightMessagesSettingId = 'highlight-messages-settings';
 const BotRixUserId = 1_160_406;

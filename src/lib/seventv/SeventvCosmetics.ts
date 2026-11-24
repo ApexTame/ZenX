@@ -1,4 +1,15 @@
-import type { SevenTvBadge, SevenTvPaint, SevenTvUserCosmetics, SevenTvUserResponse } from '~/types/Seventv';
+import type { SevenTvBadge, SevenTvPaint, SevenTvUserCosmetics } from '~/types/seventv';
+
+interface SevenTvUserStyle {
+  paint_id?: string | null;
+  badge_id?: string | null;
+}
+
+interface SevenTvUserResponse {
+  user?: {
+    style?: SevenTvUserStyle | null;
+  } | null;
+}
 
 const sevenTvApi = 'https://7tv.io/v3';
 const sevenTvGraphQl = 'https://api.7tv.app/v3/gql';

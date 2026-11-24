@@ -1,4 +1,4 @@
-import type { VodProgressRecord } from '~/types/vod';
+import type { VodProgressRecord } from '~/types/playback';
 
 export interface VodProgressStore {
   get: (videoId: string) => VodProgressRecord | null | undefined;

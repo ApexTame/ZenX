@@ -1,5 +1,12 @@
 import { asRecord, readHttpsUrl, readString } from '~/common/objects';
-import type { TwitchClipPreview } from '~/types/clips';
+
+export interface TwitchClipPreview {
+  slug: string;
+  title: string;
+  broadcaster: string | null;
+  creator: string | null;
+  thumbnailUrl: string;
+}
 
 const ClipPreviewCacheLimit = 100;
 const clipPreviewCache = new Map<string, Promise<TwitchClipPreview | null>>();

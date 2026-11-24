@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import { getSevenTvUserCosmetics } from '~/lib/seventv/SeventvCosmetics';
 import { readToggleSetting } from '~/db/moduleSettings';
 import type { KickChatSender } from '~/types/chat';
-import type { SevenTvPaint, SevenTvUserCosmetics } from '~/types/Seventv';
+import type { SevenTvPaint, SevenTvUserCosmetics } from '~/types/seventv';
 
 export function sevenTvColorToRgba(value: number): string {
   const red = (value >>> 24) & 0xff;

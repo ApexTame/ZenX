@@ -11,18 +11,10 @@ export interface HighlightUsersSettings {
   highlightSelf: boolean;
 }
 
-export type HighlightMessageRole =
+type HighlightMessageRole =
   'staff' | 'broadcaster' | 'verified' | 'bot' | 'moderator' | 'vip' | 'founder' | 'og' | 'subgifter' | 'subscriber';
 
 export type HighlightMessageSettings = Record<HighlightMessageRole, boolean>;
-
-export interface HighlightMessageRoleDefinition {
-  id: HighlightMessageRole;
-  label: string;
-  description: string;
-  badgeKeys: string[];
-  color: string;
-}
 
 export interface MessageHighlight {
   color: string;

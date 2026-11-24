@@ -13,10 +13,10 @@ import {
   getTextBadgeTooltip,
   isSubscriberLevelBadge,
 } from '~/common/chat/badgePresentation';
-import type { BadgeComponentProps } from '~/types/badges';
+import type { BadgeComponentProps } from '~/types/icons';
 import type { SubscriberBadge } from '~/types/channel';
 import type { KickChatSender } from '~/types/chat';
-import type { SevenTvBadge } from '~/types/Seventv';
+import type { SevenTvBadge } from '~/types/seventv';
 import { ChatBadge } from '~/app/chat/badges/ChatBadge';
 import { useToggleSetting } from '~/composables/useModuleSetting';
 import { useSevenTvCosmetics } from '~/composables/useSeventvCosmetics';

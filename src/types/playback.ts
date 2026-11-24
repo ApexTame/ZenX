@@ -14,7 +14,9 @@ export interface ReplaySource {
   durationSeconds?: number;
 }
 
-export interface ReplayHistoryPage {
-  messages: import('~/types/chat').ChatMessage[];
-  cursor: string | null;
+export interface VodProgressRecord {
+  videoId: string;
+  seconds: number;
+  duration: number;
+  updatedAt: number;
 }

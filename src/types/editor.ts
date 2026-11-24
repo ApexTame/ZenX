@@ -1,3 +1,14 @@
+interface EditorTextNode {
+  getTextContent: () => string;
+}
+
+interface EditorPoint {
+  key: string;
+  offset: number;
+  type: 'element' | 'text';
+  getNode?: () => EditorTextNode;
+}
+
 export interface EditorSelection {
   anchor: EditorPoint;
   focus: EditorPoint;
@@ -17,17 +28,6 @@ export interface EditorElementNode {
   clear: () => void;
   getFirstChild: () => EditorElementNode | null;
   selectStart: () => EditorSelection;
-}
-
-export interface EditorTextNode {
-  getTextContent: () => string;
-}
-
-export interface EditorPoint {
-  key: string;
-  offset: number;
-  type: 'element' | 'text';
-  getNode?: () => EditorTextNode;
 }
 
 export interface EditorNodeConstructor {

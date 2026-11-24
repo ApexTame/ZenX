@@ -1,4 +1,4 @@
-export type EmoteProvider = 'kick' | 'seventv';
+type EmoteProvider = 'kick' | 'seventv';
 export type EmoteScope = 'channel' | 'global' | 'other-channel';
 export type EmoteFilter = 'all' | 'channel' | 'seventv' | 'other';
 

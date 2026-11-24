@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { resolveSubGifterVariant, type SubGifterVariant } from '~/assets/Icons/subGifterTier';
-import type { BadgeComponentProps } from '~/types/badges';
+import type { BadgeComponentProps } from '~/types/icons';
 
 interface BadgeStyle extends CSSProperties {
   '--badge-light': string;
