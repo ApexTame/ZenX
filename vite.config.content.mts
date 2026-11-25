@@ -14,6 +14,7 @@ export default defineConfig(({ mode }): UserConfig => {
     define: {
       'import.meta.env.VITE_ZENX_VERSION': JSON.stringify(version),
       'import.meta.env.VITE_ZENX_DEV_SERVER': JSON.stringify(dev ? getDevServerUrl(target) : ''),
+      'import.meta.env.VITE_ZENX_DEV_LOADER': JSON.stringify(dev && target === 'firefox'),
     },
     build: {
       outDir: getOutDir(target, dev),

@@ -60,7 +60,7 @@ function createDevExtensionPlugin(mode: string, target: BrowserTarget): Plugin {
   const reloadClients = new Set<ServerResponse>();
   let pendingBuild = Promise.resolve();
 
-  const buildEntry = async (configName: 'background' | 'content'): Promise<void> => {
+  const buildEntry = async (configName: 'background' | 'content' | 'devloader'): Promise<void> => {
     await build({
       configFile: r(`vite.config.${configName}.mts`),
       mode,
@@ -74,6 +74,7 @@ function createDevExtensionPlugin(mode: string, target: BrowserTarget): Plugin {
     await writeFile(r(getOutDir(target, true), 'manifest.json'), JSON.stringify(createManifest(target, true), null, 2));
     await buildEntry('background');
     await buildEntry('content');
+    if (target === 'firefox') await buildEntry('devloader');
   };
 
   const notifyExtensionReload = (): void => {
@@ -142,7 +143,7 @@ function createDevExtensionPlugin(mode: string, target: BrowserTarget): Plugin {
         `  ZenX (${target}) dev shell ready in ${getOutDir(target, true)} -> ${devServerUrl}${DevEntryPath}`,
       );
 
-      const enqueueRebuild = (entry: 'background' | 'content'): void => {
+      const enqueueRebuild = (entry: 'background' | 'content' | 'devloader'): void => {
         pendingBuild = pendingBuild
           .then(async () => {
             await buildEntry(entry);
@@ -158,7 +159,9 @@ function createDevExtensionPlugin(mode: string, target: BrowserTarget): Plugin {
       server.watcher.on('change', (file) => {
         const rel = relative(r(), file).replaceAll('\\', '/');
         if (rel.startsWith('src/background/')) enqueueRebuild('background');
-        else if (rel.startsWith('src/content/')) enqueueRebuild('content');
+        else if (rel === 'src/content/devLoader.ts') {
+          if (target === 'firefox') enqueueRebuild('devloader');
+        } else if (rel.startsWith('src/content/')) enqueueRebuild('content');
       });
     },
     handleHotUpdate(context): [] | void {

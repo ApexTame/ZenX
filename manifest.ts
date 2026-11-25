@@ -26,6 +26,7 @@ export interface ExtensionManifest {
     matches: string[];
     js: string[];
     run_at: 'document_start';
+    world?: 'ISOLATED' | 'MAIN';
   }>;
   web_accessible_resources: Array<{
     resources: string[];
@@ -73,6 +74,16 @@ export function createManifest(target: BrowserTarget, dev = false): ExtensionMan
         js: ['content.js'],
         run_at: 'document_start',
       },
+      ...(dev && target === 'firefox'
+        ? [
+            {
+              matches: kickMatches,
+              js: ['dev-loader.js'],
+              run_at: 'document_start' as const,
+              world: 'MAIN' as const,
+            },
+          ]
+        : []),
     ],
     web_accessible_resources: [
       {

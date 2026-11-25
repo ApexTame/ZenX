@@ -19,7 +19,8 @@ function extractSettings(raw: Record<string, unknown>): Record<string, SettingVa
 }
 
 function inject(): void {
-  if (document.getElementById('zenx-extension')) return;
+  // Firefox dev injects `/@zenx/dev.js` from `dev-loader.js` in the page's MAIN world.
+  if (import.meta.env.VITE_ZENX_DEV_LOADER || document.getElementById('zenx-extension')) return;
 
   const devServer = import.meta.env.VITE_ZENX_DEV_SERVER;
 
