@@ -33,7 +33,7 @@
       &:hover,
       &:focus-visible {
         border-color: var(--zenx-border);
-        background: var(--zenx-background-highlight);
+        background: var(--zenx-settings-hover);
         color: var(--zenx-text);
         outline: 0;
       }
@@ -120,7 +120,7 @@
       &:hover,
       &:focus-visible,
       &[data-active] {
-        background: var(--zenx-background-highlight);
+        background: var(--zenx-settings-hover);
         color: var(--zenx-favorite);
         outline: 0;
         opacity: 1;

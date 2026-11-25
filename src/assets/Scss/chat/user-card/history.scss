@@ -36,7 +36,7 @@
         transition: background 100ms ease;
 
         &:hover {
-          background: var(--zenx-background-highlight);
+          background: var(--zenx-settings-hover);
         }
 
         &[data-deleted] {
@@ -115,7 +115,7 @@
               align-items: center;
               justify-content: center;
               border-radius: 2px;
-              background: var(--zenx-background-highlight);
+              background: var(--zenx-settings-hover);
               color: var(--zenx-text-secondary);
               font-size: 8px;
               font-weight: 700;

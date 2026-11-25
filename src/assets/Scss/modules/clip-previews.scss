@@ -19,7 +19,7 @@ zenx-container {
     &:hover,
     &:focus-visible {
       color: var(--zenx-text);
-      background: var(--zenx-background-highlight);
+      background: var(--zenx-settings-hover);
       outline: 0;
     }
 

@@ -44,7 +44,7 @@
     height: 6px;
     overflow: hidden;
     border-radius: 3px;
-    background: var(--zenx-background-highlight);
+    background: var(--zenx-search-surface);
 
     > div {
       height: 100%;
@@ -123,18 +123,20 @@
   cursor: pointer;
   transition: background-color 100ms ease;
 
-  &:hover {
-    background: var(--zenx-search-surface);
-  }
-
+  &:hover,
   &[data-selected] {
-    background: var(--zenx-background-highlight);
+    background: var(--zenx-search-surface);
   }
 
   &[data-context] {
     padding-block: 5px;
     border-bottom: 0;
     cursor: default;
+
+    &[data-selected] {
+      background: var(--zenx-settings-hover);
+      box-shadow: inset 2px 0 0 var(--zenx-accent);
+    }
   }
 
   .timestamp {

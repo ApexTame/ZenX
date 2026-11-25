@@ -118,7 +118,7 @@
     }
 
     &:hover {
-      background: var(--zenx-background-highlight);
+      background: var(--zenx-settings-hover);
     }
 
     &:disabled {
@@ -246,7 +246,7 @@
   place-items: center;
   overflow: hidden;
   border-radius: 50%;
-  background: var(--zenx-background-highlight);
+  background: var(--zenx-settings-hover);
 
   img {
     width: 100%;

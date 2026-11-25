@@ -15,7 +15,7 @@
 
     &:hover,
     &:focus-within {
-      --zenx-message-background: var(--zenx-background-highlight);
+      --zenx-message-background: var(--zenx-settings-hover);
     }
 
     &[data-user-highlight] {
@@ -206,7 +206,7 @@
 
       &:hover,
       &:focus-within {
-        --zenx-message-background: var(--zenx-background-highlight);
+        --zenx-message-background: var(--zenx-settings-hover);
       }
     }
   }
@@ -218,7 +218,7 @@
 
         &:hover,
         &:focus-within {
-          --zenx-message-background: var(--zenx-background-highlight);
+          --zenx-message-background: var(--zenx-settings-hover);
         }
       }
     }

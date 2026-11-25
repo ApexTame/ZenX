@@ -91,7 +91,7 @@
     }
 
     &:hover:not(:disabled) {
-      background: var(--zenx-background-highlight);
+      background: var(--zenx-settings-hover);
     }
 
     &:focus-visible {
@@ -167,7 +167,7 @@
     }
 
     &[data-active] {
-      background: var(--zenx-background-highlight);
+      background: var(--zenx-settings-hover);
     }
   }
 }
@@ -208,7 +208,7 @@
     }
 
     &[data-active] {
-      background: var(--zenx-background-highlight);
+      background: var(--zenx-settings-hover);
       color: var(--zenx-text);
 
       &::before {

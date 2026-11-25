@@ -48,7 +48,7 @@
 
         &:hover:not(:disabled),
         &:focus-visible {
-          background: var(--zenx-background-highlight);
+          background: var(--zenx-settings-hover);
           color: var(--zenx-text);
           outline: 0;
         }
@@ -81,7 +81,7 @@
       &:hover:not(:disabled),
       &:focus-visible {
         border-color: transparent;
-        background: var(--zenx-background-highlight);
+        background: var(--zenx-settings-hover);
         outline: 0;
       }
 

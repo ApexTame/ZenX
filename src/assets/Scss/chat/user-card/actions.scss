@@ -27,7 +27,7 @@
 
       &:hover:not(:disabled),
       &:focus-visible {
-        background: var(--zenx-background-highlight);
+        background: var(--zenx-settings-hover);
         color: var(--zenx-text);
         opacity: 1;
         outline: 0;
