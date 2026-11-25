@@ -25,7 +25,7 @@ export function createLiveAdSource(request: typeof fetch, loadChannel: typeof ge
   return async (channel: string, signal: AbortSignal): Promise<LiveAdSource | null> => {
     if (signal.aborted || !/^[a-z0-9_-]{1,100}$/u.test(channel)) return null;
 
-    const deadline = AbortSignal.any([signal, AbortSignal.timeout(2_500)]);
+    const deadline = AbortSignal.any([signal, AbortSignal.timeout(4_500)]);
 
     try {
       const cached = cachedAddresses.get(channel);

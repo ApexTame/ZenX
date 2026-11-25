@@ -1,5 +1,4 @@
 import { readModuleSetting } from '~/db/moduleSettings';
-import { getKickPlayerWorkerController } from '~/lib/Kick/playerWorker';
 import { mountAdBlockerNotice } from './components/AdBlockerNotice';
 import {
   cachePreferences,
@@ -7,14 +6,13 @@ import {
   hasAnyBlockingEnabled,
   parseWhitelist,
   preferencesEqual,
-  readCachedPreferences,
   resolveChannelPolicy,
 } from './core/preferences';
 import { recordAdBlock, recordAdSegments } from './core/statsStore';
 import { AdBlockerSettingIds as ids } from './core/types';
 import type { AdBlockerPreferences } from './core/types';
+import { getEarlyAdBlockerHooks } from './runtime/earlyHooks';
 import { startNativeAdBlocker } from './runtime/nativeBlocker';
-import { installPlaybackInterceptor } from './runtime/playbackInterceptor';
 
 export interface AdBlockerController {
   start: () => () => void;
@@ -38,40 +36,32 @@ export function getAdBlockerController(page: Window): AdBlockerController {
   const existing = controllers.get(page);
   if (existing) return existing;
 
-  // Install fetch and worker hooks early using cached preferences; hydrated settings take over in start().
-  let preferences = readCachedPreferences(page);
-  let lastCached: AdBlockerPreferences = preferences;
+  // Reuse early fetch and worker hooks installed before Kick's player boot; hydrated settings take over in start().
+  const early = getEarlyAdBlockerHooks(page);
+  let lastCached: AdBlockerPreferences = early.getPreferences();
   let running = false;
-  let cancellation = new AbortController();
   let nativeBlocker: ReturnType<typeof startNativeAdBlocker> | undefined;
   let removeNotice: (() => void) | undefined;
   let unsubscribeWorker: (() => void) | undefined;
 
-  const worker = getKickPlayerWorkerController(page);
-  const policy = (channel: string) => resolveChannelPolicy(preferences, channel);
+  const { worker } = early;
+  const policy = (channel: string) => resolveChannelPolicy(early.getPreferences(), channel);
 
-  installPlaybackInterceptor(page, {
-    policy,
-    signal: () => cancellation.signal,
-    onSegments: (kind, channel, segments) =>
-      recordAdSegments(kind, channel, segments, 'preroll', page.location.pathname),
-  });
-
-  const resetCancellation = (): void => {
-    cancellation.abort();
-    cancellation = new AbortController();
-  };
+  early.setSegmentListener((kind, channel, segments) =>
+    recordAdSegments(kind, channel, segments, 'preroll', page.location.pathname),
+  );
 
   const syncNativeBlocker = (changed: boolean): void => {
     if (!changed && nativeBlocker) return;
     nativeBlocker?.dispose();
-    nativeBlocker = hasAnyBlockingEnabled(preferences)
+    nativeBlocker = hasAnyBlockingEnabled(early.getPreferences())
       ? startNativeAdBlocker(page, policy, (kind, channel) => recordAdBlock(kind, channel))
       : undefined;
   };
 
   const syncNotice = (): void => {
-    const shouldShowNotice = readModuleSetting(ids.notice) !== false && (preferences.live || preferences.vod);
+    const current = early.getPreferences();
+    const shouldShowNotice = readModuleSetting(ids.notice) !== false && (current.live || current.vod);
     if (shouldShowNotice && !removeNotice) {
       removeNotice = mountAdBlockerNotice();
     } else if (!shouldShowNotice && removeNotice) {
@@ -84,11 +74,11 @@ export function getAdBlockerController(page: Window): AdBlockerController {
     if (!running) return;
 
     const next = readCurrentPreferences();
-    const changed = !preferencesEqual(next, preferences);
+    const changed = !preferencesEqual(next, early.getPreferences());
 
     if (changed) {
-      resetCancellation();
-      preferences = next;
+      early.resetCancellation();
+      early.setPreferences(next);
     }
 
     if (!preferencesEqual(next, lastCached)) {
@@ -96,7 +86,7 @@ export function getAdBlockerController(page: Window): AdBlockerController {
       lastCached = next;
     }
 
-    worker.configureAdBlocker(preferences);
+    worker.configureAdBlocker(next);
     syncNativeBlocker(changed);
     syncNotice();
   };
@@ -122,15 +112,16 @@ export function getAdBlockerController(page: Window): AdBlockerController {
 
       return (): void => {
         running = false;
-        resetCancellation();
+        early.resetCancellation();
         nativeBlocker?.dispose();
         nativeBlocker = undefined;
         removeNotice?.();
         removeNotice = undefined;
         unsubscribeWorker?.();
         unsubscribeWorker = undefined;
-        preferences = { ...DisabledPreferences };
-        worker.configureAdBlocker(preferences);
+        const disabled = { ...DisabledPreferences };
+        early.setPreferences(disabled);
+        worker.configureAdBlocker(disabled);
       };
     },
   };

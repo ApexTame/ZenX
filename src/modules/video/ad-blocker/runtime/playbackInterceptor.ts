@@ -14,7 +14,7 @@ export interface PlaybackInterceptorOptions {
 }
 
 const AdSdkKeys = ['ima_sdk', 'google_ads_sdk', 'pal_sdk'] as const;
-const PlaybackRewriteTimeoutMs = 2_500;
+const PlaybackRewriteTimeoutMs = 4_500;
 const VodSegmentInspectTimeoutMs = 5_000;
 
 function isKickPlaybackEndpoint(url: URL): boolean {
@@ -68,15 +68,22 @@ export function installPlaybackInterceptor(page: Window, options: PlaybackInterc
 
     const activeSignal = options.signal();
     const requestPath = page.location.pathname;
-    const response = await nativeFetch(input, init);
-    if (!response.ok || activeSignal.aborted) return response;
-
     const callerSignal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
     const rewriteSignal = AbortSignal.any([
       activeSignal,
       AbortSignal.timeout(PlaybackRewriteTimeoutMs),
       ...(callerSignal ? [callerSignal] : []),
     ]);
+
+    // Pre-fetch the clean live master in parallel with Kick's playback request to cut rewrite latency in half.
+    const routeChannel = route.channelSlug.toLowerCase();
+    const prefetchedLive =
+      route.kind === 'channel' && routePolicy.live && routeChannel
+        ? resolveLiveSource(routeChannel, rewriteSignal)
+        : null;
+
+    const response = await nativeFetch(input, init);
+    if (!response.ok || activeSignal.aborted) return response;
 
     const rewritePlaybackResponse = async (): Promise<Response> => {
       try {
@@ -88,7 +95,7 @@ export function installPlaybackInterceptor(page: Window, options: PlaybackInterc
 
         const channel = typeof session.video_series === 'string' ? normalizeChannelSlug(session.video_series) : null;
         // Never apply one channel's policy to another player's playback response.
-        if (!channel || channel !== route.channelSlug.toLowerCase()) return response;
+        if (!channel || channel !== routeChannel) return response;
 
         const kind = session.video_stream_status;
         if (kind !== 'live' && kind !== 'vod') return response;
@@ -97,7 +104,7 @@ export function installPlaybackInterceptor(page: Window, options: PlaybackInterc
         // Resolve clean media before disabling SSAI/IMA so failed lookups leave Kick's native playback intact.
         const cleanSource =
           kind === 'live'
-            ? ((await resolveLiveSource(channel, rewriteSignal))?.address ?? null)
+            ? ((await (prefetchedLive ?? resolveLiveSource(channel, rewriteSignal)))?.address ?? null)
             : await resolveVodSource(
                 channel,
                 session,

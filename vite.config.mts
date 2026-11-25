@@ -92,6 +92,7 @@ function createDevExtensionPlugin(mode: string, target: BrowserTarget): Plugin {
     load(id): string | null {
       if (id !== ResolvedDevEntryId) return null;
       return [
+        "import '/src/modules/early.ts';",
         "import '/@vite/client';",
         "import RefreshRuntime from '/@react-refresh';",
         'RefreshRuntime.injectIntoGlobalHook(window);',
