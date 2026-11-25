@@ -121,7 +121,7 @@ export function startAutoRestart(pageDocument: Document = document): () => void 
       state.pending = true;
       state.cooldownUntil = now + RestartCooldownMs;
 
-      void restartPlayer(video, lifetime.signal)
+      restartPlayer(video, lifetime.signal)
         .catch((error: unknown) => {
           if (!lifetime.signal.aborted) log.warn('Automatic player restart failed', error);
         })

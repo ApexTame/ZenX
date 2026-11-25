@@ -7,7 +7,7 @@ export function useModuleSetting(id: string | undefined): StoredSettingValue | u
     (onChange: () => void): (() => void) => {
       if (!id) return (): void => undefined;
       const unsubscribe = subscribeModuleSetting(id, onChange);
-      void loadModuleSettings();
+      loadModuleSettings();
       return unsubscribe;
     },
     [id],

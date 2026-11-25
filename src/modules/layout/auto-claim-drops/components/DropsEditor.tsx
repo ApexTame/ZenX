@@ -16,7 +16,7 @@ export function DropsEditor({ onClose }: ModuleEditorProps): React.JSX.Element {
           type="button"
           className="zenx-editor-button"
           disabled={drops.loading}
-          onClick={() => void refreshDrops(true)}
+          onClick={() => refreshDrops(true)}
         >
           {drops.loading ? 'Refreshing…' : 'Refresh'}
         </button>

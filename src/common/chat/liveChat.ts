@@ -136,7 +136,7 @@ export function connectLiveChat({
         message: item?.kind === 'message' ? item.message : null,
         ...(deletion.autoModeration ? { autoModeration: deletion.autoModeration } : {}),
       });
-      void hideModeratedMessage(channel.slug, deletion.messageId);
+      hideModeratedMessage(channel.slug, deletion.messageId);
       queue((items) => setMessageDeletion(items, deletion.messageId, deletion.autoModeration));
       return;
     }
@@ -182,11 +182,11 @@ export function connectLiveChat({
         .getItems()
         .findLast((item) => item.kind === 'message' && item.message.sender.username.toLocaleLowerCase() === username);
       timeline.recordModeration({ ...chatEvent, receivedAt, message: item?.kind === 'message' ? item.message : null });
-      void hideModeratedUser(channel.slug, chatEvent.username);
+      hideModeratedUser(channel.slug, chatEvent.username);
     }
     if (chatEvent.kind === 'unban' || chatEvent.kind === 'untimeout') {
       timeline.recordModeration({ ...chatEvent, receivedAt });
-      void clearModeratedUser(channel.slug, chatEvent.username);
+      clearModeratedUser(channel.slug, chatEvent.username);
     }
     queue((items) => appendChatEvent(applyModerationEvent(items, chatEvent), chatEvent));
   };
@@ -204,10 +204,7 @@ export function connectLiveChat({
     const deadline = new AbortController();
     const signal = AbortSignal.any([controller.signal, deadline.signal]);
     const timeout = window.setTimeout(() => deadline.abort(), 10_000);
-    void Promise.all([
-      getChatHistory(channel.chatroom.channel_id, signal),
-      getActiveModerationHides(channel.slug, signal),
-    ])
+    Promise.all([getChatHistory(channel.chatroom.channel_id, signal), getActiveModerationHides(channel.slug, signal)])
       .then(([history, hides]) => {
         if (controller.signal.aborted || generation !== recoveryGeneration) return;
         const currentHistory = clearedAt

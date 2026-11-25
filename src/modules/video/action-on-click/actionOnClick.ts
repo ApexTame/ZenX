@@ -30,7 +30,7 @@ function togglePlayback(video: HTMLVideoElement): void {
     return;
   }
 
-  if (video.paused) void video.play().catch(() => undefined);
+  if (video.paused) video.play().catch(() => undefined);
   else video.pause();
 }
 

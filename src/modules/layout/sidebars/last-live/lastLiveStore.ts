@@ -190,7 +190,7 @@ function useLastLiveTimes(
     const publish = (times: Map<string, number | null>): void => {
       if (active && !controller.signal.aborted) setResult({ key, times });
     };
-    void loadBatchedTimes(orderedSlugs, controller.signal, visibleSet.size, publish).then(publish);
+    loadBatchedTimes(orderedSlugs, controller.signal, visibleSet.size, publish).then(publish);
     return (): void => {
       active = false;
     };

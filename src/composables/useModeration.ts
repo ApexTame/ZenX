@@ -48,7 +48,7 @@ export function useModeration(
 
     const controller = new AbortController();
 
-    void getModerationAccess(channelSlug, controller.signal)
+    getModerationAccess(channelSlug, controller.signal)
       .then((access) => {
         if (controller.signal.aborted) return;
         setState((current) => ({
@@ -70,7 +70,7 @@ export function useModeration(
       busyMessageIds: new Set(current.busyMessageIds).add(messageId),
     }));
 
-    void action()
+    action()
       .then(onSuccess)
       .catch(() => undefined)
       .finally(() => {
@@ -100,7 +100,7 @@ export function useModeration(
         () => deleteMessage(chatroomId, message.id),
         () => {
           onModerated(message, 'deleted');
-          void hideModeratedMessage(channelSlug, message.id);
+          hideModeratedMessage(channelSlug, message.id);
         },
       );
     },
@@ -114,7 +114,7 @@ export function useModeration(
         () => timeoutUser(channelSlug, message.sender.id, message.sender.username, minutes),
         () => {
           onModerated(message, 'timedout');
-          void hideModeratedUser(channelSlug, message.sender.username);
+          hideModeratedUser(channelSlug, message.sender.username);
         },
       );
     },
@@ -135,7 +135,7 @@ export function useModeration(
         () => banUser(channelSlug, message.sender.id, message.sender.username),
         () => {
           onModerated(message, 'banned');
-          void hideModeratedUser(channelSlug, message.sender.username);
+          hideModeratedUser(channelSlug, message.sender.username);
         },
       );
     },
@@ -149,7 +149,7 @@ export function useModeration(
         () => unbanUser(channelSlug, message.sender.id, message.sender.username),
         () => {
           onModerated(message, null);
-          void clearModeratedUser(channelSlug, message.sender.username);
+          clearModeratedUser(channelSlug, message.sender.username);
         },
       );
     },

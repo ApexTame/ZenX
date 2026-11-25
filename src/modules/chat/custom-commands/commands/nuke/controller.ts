@@ -328,7 +328,7 @@ export function createNukeController(options: NukeControllerOptions) {
     } catch {
       run.error = 'Kick confirmed the action, but the local chat view could not update.';
     }
-    void persistModeration(message, state).catch(() => undefined);
+    persistModeration(message, state).catch(() => undefined);
   }
 
   async function processTarget(run: NukeRun, message: ChatMessage): Promise<boolean> {
@@ -456,7 +456,7 @@ export function createNukeController(options: NukeControllerOptions) {
     }
     channelSession.run = run;
     activeRun = run;
-    void executeRun(run);
+    executeRun(run);
   }
 
   const unsubscribeMessages = options.timeline.subscribeMessages(receiveMessages);

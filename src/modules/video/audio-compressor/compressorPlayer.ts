@@ -69,7 +69,7 @@ function getAudioContext(pageDocument: Document): AudioContext {
   contexts.set(pageDocument, context);
   const close = (event: PageTransitionEvent): void => {
     if (event.persisted) return;
-    void context.close().catch(() => undefined);
+    context.close().catch(() => undefined);
     pageDocument.defaultView?.removeEventListener('pagehide', close);
     contexts.delete(pageDocument);
   };
@@ -146,7 +146,7 @@ export function createCompressorPlayer(
     const context = getAudioContext(video.ownerDocument);
     // Capture only once audio is running; blocked autoplay leaves native playback untouched.
     if (context.state !== 'running') {
-      void context
+      context
         .resume()
         .then(refresh)
         .catch(() => undefined);
@@ -181,7 +181,7 @@ export function createCompressorPlayer(
     try {
       const currentGraph = state.graph ?? createGraph();
       if (!currentGraph) return;
-      if (currentGraph.context.state !== 'running') void currentGraph.context.resume().catch(() => undefined);
+      if (currentGraph.context.state !== 'running') currentGraph.context.resume().catch(() => undefined);
       configureGraph();
       route(true);
     } catch {

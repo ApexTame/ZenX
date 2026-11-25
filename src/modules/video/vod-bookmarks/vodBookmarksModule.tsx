@@ -92,7 +92,7 @@ function startVodBookmarks(pageDocument: Document = document): () => void {
       const mount = mountComponent(track, renderTimeline(cached));
 
       if (cached === null) {
-        void getChannel(channelSlug, controller.signal)
+        getChannel(channelSlug, controller.signal)
           .then((channel) => getVodReplaySource(videoId, channel.id, channel.slug, controller.signal))
           .then((source) => {
             if (controller.signal.aborted) return;

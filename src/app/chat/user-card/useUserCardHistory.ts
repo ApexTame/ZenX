@@ -45,10 +45,9 @@ export function useUserCardHistory(
     const next = new AbortController();
     const session = { scope, controller: next, busy: true };
     request.current = session;
-    void (
-      scope.canViewHistory && scope.channelId
-        ? getUserMessageHistory(scope.channelId, scope.userId, 0, next.signal)
-        : Promise.resolve({ messages: [], cursor: null })
+    (scope.canViewHistory && scope.channelId
+      ? getUserMessageHistory(scope.channelId, scope.userId, 0, next.signal)
+      : Promise.resolve({ messages: [], cursor: null })
     )
       .then((page) => {
         if (!next.signal.aborted)
@@ -81,7 +80,7 @@ export function useUserCardHistory(
     session.busy = true;
     const { signal } = session.controller;
     setHistory((current) => (current?.scope === scope ? { ...current, status: 'loading-more' } : current));
-    void getUserMessageHistory(channelId, userId, history.cursor, signal)
+    getUserMessageHistory(channelId, userId, history.cursor, signal)
       .then((page) => {
         if (!signal.aborted)
           setHistory((current) =>

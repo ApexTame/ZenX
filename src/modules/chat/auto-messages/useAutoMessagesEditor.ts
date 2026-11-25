@@ -32,7 +32,7 @@ export function useAutoMessagesEditor() {
       if (!controller.signal.aborted) setRules(readAutoMessageRules());
     };
     const unsubscribe = subscribeAutoMessageRules(refresh);
-    void loadModuleSettings()
+    loadModuleSettings()
       .then(() => {
         if (controller.signal.aborted) return;
         refresh();
@@ -104,13 +104,13 @@ export function useAutoMessagesEditor() {
       setError(validation);
       return;
     }
-    void persist(() => saveAutoMessageRule(normalized), true);
+    persist(() => saveAutoMessageRule(normalized), true);
   };
   const toggleRule = (rule: AutoMessageRule, enabled: boolean): void => {
-    if (!draft) void persist(() => saveAutoMessageRule({ ...rule, enabled }));
+    if (!draft) persist(() => saveAutoMessageRule({ ...rule, enabled }));
   };
   const removeRule = (id: string): void => {
-    if (!draft) void persist(() => deleteAutoMessageRule(id));
+    if (!draft) persist(() => deleteAutoMessageRule(id));
   };
 
   return {

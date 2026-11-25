@@ -358,7 +358,7 @@ export function watchNativeFollowingQuery(
       state.fetching = false;
       if (!state.stopped) {
         publish();
-        void advance();
+        advance();
       }
     }
   };
@@ -385,12 +385,12 @@ export function watchNativeFollowingQuery(
     state.retry = true;
     state.error = false;
     visitedCursors.clear();
-    void advance(true);
+    advance(true);
   };
 
   const unsubscribe = observer.subscribe(() => {
     publish();
-    void advance();
+    advance();
   });
   publish();
 
@@ -411,7 +411,7 @@ export function watchNativeFollowingQuery(
       if (!overview && !loadingOverview && !snapshot?.complete) {
         loadingOverview = true;
         // Larger native pages omit tooltip metadata; Kick's sidebar query fills in full row details.
-        void getFollowedChannels(controller.signal, { overview: true })
+        getFollowedChannels(controller.signal, { overview: true })
           .then((loaded) => {
             if (state.stopped) return;
             overview = loaded;
@@ -423,7 +423,7 @@ export function watchNativeFollowingQuery(
             loadingOverview = false;
           });
       }
-      void advance();
+      advance();
     },
     stop: (): void => {
       state.stopped = true;

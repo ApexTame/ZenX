@@ -19,7 +19,7 @@ export function CopyButton({ content }: CopyButtonProps): React.JSX.Element {
   );
 
   const copyMessage = (): void => {
-    void navigator.clipboard
+    navigator.clipboard
       .writeText(content)
       .then(() => {
         setCopied(true);

@@ -148,7 +148,7 @@ export function createVodBookmarkStore(): VodBookmarkStore {
   const commit = (next: VodBookmark[]): void => {
     bookmarks = next.slice(-MaxBookmarks);
     notify();
-    void setModuleSetting(BookmarkSettingId, JSON.stringify(bookmarks));
+    setModuleSetting(BookmarkSettingId, JSON.stringify(bookmarks));
   };
 
   const unsubscribe = subscribeModuleSetting(BookmarkSettingId, (value) => {

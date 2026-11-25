@@ -86,7 +86,7 @@ export function startRememberStreamQuality(pageWindow: Window & typeof globalThi
   if (preferredHeight !== null) storage.setItem(streamQualityKey, JSON.stringify(preferredHeight));
   else if (sessionHeight !== null) {
     preferredHeight = sessionHeight;
-    void setModuleSetting(qualityPreferenceSettingId, sessionHeight);
+    setModuleSetting(qualityPreferenceSettingId, sessionHeight);
   }
 
   const storagePrototype = Object.getPrototypeOf(storage) as Storage;
@@ -98,7 +98,7 @@ export function startRememberStreamQuality(pageWindow: Window & typeof globalThi
     const quality = readSessionQuality(storage);
     if (quality === null) return;
     preferredHeight = quality;
-    void setModuleSetting(qualityPreferenceSettingId, quality);
+    setModuleSetting(qualityPreferenceSettingId, quality);
   };
   storagePrototype.setItem = synchronizedSetItem;
 

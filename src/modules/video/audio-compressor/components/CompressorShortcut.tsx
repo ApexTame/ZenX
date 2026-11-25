@@ -21,7 +21,7 @@ export default function CompressorShortcut({
       return;
     }
     const shortcut = ['Backspace', 'Delete'].includes(event.key) ? '' : getCompressorShortcut(event);
-    void onChange(shortcut);
+    onChange(shortcut);
     event.currentTarget.blur();
   };
 

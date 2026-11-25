@@ -14,7 +14,7 @@ export function useSettingsBackup() {
   const [message, setMessage] = useState('');
 
   const exportSettings = (): void => {
-    void exportSettingsBackup()
+    exportSettingsBackup()
       .then((backup) => downloadBackup(JSON.stringify(backup, null, 2)))
       .catch(() => setMessage('Settings could not be exported.'));
   };
@@ -27,7 +27,7 @@ export function useSettingsBackup() {
       const file = input.files?.[0];
       if (!file) return;
 
-      void file
+      file
         .text()
         .then((content) => parseSettingsBackup(JSON.parse(content) as unknown))
         .then((backup) => {

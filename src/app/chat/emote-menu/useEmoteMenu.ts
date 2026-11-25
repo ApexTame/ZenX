@@ -45,7 +45,7 @@ export function useEmoteMenu(emotes: ChatEmote[]) {
   const toggleFavorite = useCallback(
     (emote: ChatEmote): void => {
       const key = getEmoteKey(emote);
-      void setFavoriteEmote(key, !favorites.has(key));
+      setFavoriteEmote(key, !favorites.has(key));
     },
     [favorites],
   );

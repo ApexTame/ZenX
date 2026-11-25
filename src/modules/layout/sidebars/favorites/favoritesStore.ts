@@ -187,9 +187,9 @@ export function useFavoriteChannels(
     };
 
     const onRefresh = (): void => {
-      void refresh();
+      refresh();
     };
-    void refresh();
+    refresh();
     const timer = window.setInterval(onRefresh, PollIntervalMs);
     window.addEventListener('focus', onRefresh);
     return (): void => {

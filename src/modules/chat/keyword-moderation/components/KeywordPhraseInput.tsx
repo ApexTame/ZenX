@@ -62,7 +62,7 @@ export function KeywordPhraseInput({ rule, onChange }: KeywordPhraseInputProps):
         {regex ? (
           <>
             <span>Case insensitive. Enter the pattern without /slashes/.</span>
-            <button className="zenx-editor-button" disabled={Boolean(error)} onClick={() => void copyRegex()}>
+            <button className="zenx-editor-button" disabled={Boolean(error)} onClick={() => copyRegex()}>
               Copy regex
             </button>
           </>

@@ -37,7 +37,7 @@ export function useUserLookup(currentChannel: string) {
       return { sender, profile, channel: request.targetChannel, isCurrentChannel };
     };
 
-    void load().then(
+    load().then(
       (result) => {
         if (!controller.signal.aborted) setLookup({ request, state: { status: 'ready', result } });
       },

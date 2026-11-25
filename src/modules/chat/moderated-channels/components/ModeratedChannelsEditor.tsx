@@ -25,7 +25,7 @@ export function ModeratedChannelsEditor(): React.JSX.Element {
   useEffect(() => {
     let active = true;
     const load = (): void => {
-      void getModeratedChannels().then((items) => {
+      getModeratedChannels().then((items) => {
         if (active) setChannels(items);
       });
     };
@@ -79,7 +79,7 @@ export function ModeratedChannelsEditor(): React.JSX.Element {
         className="zenx-editor-form zenx-editor-panel"
         onSubmit={(event) => {
           event.preventDefault();
-          void addChannel();
+          addChannel();
         }}
       >
         <div className="zenx-moderated-add">
@@ -127,9 +127,7 @@ export function ModeratedChannelsEditor(): React.JSX.Element {
                 className="zenx-editor-button"
                 aria-label={`Remove ${channel}`}
                 onClick={() =>
-                  void deleteModeratedChannel(channel).catch(() =>
-                    setMessage(`Could not remove ${channel}. Try again.`),
-                  )
+                  deleteModeratedChannel(channel).catch(() => setMessage(`Could not remove ${channel}. Try again.`))
                 }
               >
                 <DeleteIcon aria-hidden="true" /> Remove

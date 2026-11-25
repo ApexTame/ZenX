@@ -8,7 +8,7 @@ const ModuleId = 'auto-max-quality';
 const controller = typeof window === 'undefined' ? null : getKickPlayerWorkerController(window);
 
 if (controller) {
-  void loadModuleSettings().then((): void => {
+  loadModuleSettings().then((): void => {
     controller.setAutoMaxQuality(readModuleSetting(ModuleId) === true);
   });
 }

@@ -98,11 +98,11 @@ export async function getHighlightUsersSettings(): Promise<HighlightUsersSetting
   const replyColor =
     typeof storedReplyColor === 'string' ? readColor(storedReplyColor, DefaultZenXAccentColor) : settings.replyColor;
 
-  if (typeof storedReplies !== 'boolean' && parsed) void setModuleSetting(HighlightRepliesSettingId, highlightReplies);
-  if (typeof storedSelf !== 'boolean' && parsed) void setModuleSetting(HighlightSelfSettingId, highlightSelf);
-  if (typeof storedMentionColor !== 'string' && parsed) void setModuleSetting(MentionColorSettingId, mentionColor);
+  if (typeof storedReplies !== 'boolean' && parsed) setModuleSetting(HighlightRepliesSettingId, highlightReplies);
+  if (typeof storedSelf !== 'boolean' && parsed) setModuleSetting(HighlightSelfSettingId, highlightSelf);
+  if (typeof storedMentionColor !== 'string' && parsed) setModuleSetting(MentionColorSettingId, mentionColor);
   if (typeof storedReplyColor !== 'string' && parsed?.replyColor) {
-    void setModuleSetting(ReplyColorSettingId, parsed.replyColor);
+    setModuleSetting(ReplyColorSettingId, parsed.replyColor);
   }
 
   return { ...settings, mentionColor, replyColor, highlightReplies, highlightSelf };

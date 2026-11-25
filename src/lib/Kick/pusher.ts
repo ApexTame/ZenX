@@ -89,7 +89,7 @@ export function createPusherConnection(options: PusherOptions): PusherConnection
       // A retired app key can be replaced by Kick's current connection descriptor.
       if (code === 4001 && socketUrl && rejectedSocketUrl !== socketUrl) {
         rejectedSocketUrl = socketUrl;
-        void connect();
+        connect();
       } else rejected = true;
       return;
     }

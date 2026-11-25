@@ -51,14 +51,14 @@ export function startVodResume(pageDocument: Document = document): () => void {
 
     if (video.ended || seconds >= duration - 10) {
       progressStore.set(videoId, null);
-      void deleteVodProgress(videoId);
+      deleteVodProgress(videoId);
       return;
     }
 
     if (seconds < 5) return;
     const progress = { videoId, seconds, duration, updatedAt: Date.now() };
     progressStore.set(videoId, progress);
-    void saveVodProgress(progress);
+    saveVodProgress(progress);
   };
 
   const attachVideo = (videoId: string, video: HTMLVideoElement): void => {
@@ -78,7 +78,7 @@ export function startVodResume(pageDocument: Document = document): () => void {
       const resumeTime = getVodResumeTime(progress, video.duration);
       if (resumeTime === null) {
         progressStore.set(videoId, null);
-        void deleteVodProgress(videoId);
+        deleteVodProgress(videoId);
         return;
       }
 
@@ -100,7 +100,7 @@ export function startVodResume(pageDocument: Document = document): () => void {
     video.addEventListener('pause', save, { signal });
     video.addEventListener('ended', save, { signal });
     pageWindow.addEventListener('pagehide', save, { signal });
-    void restore();
+    restore();
 
     state.detachVideo = (): void => {
       save();
@@ -131,7 +131,7 @@ export function startVodResume(pageDocument: Document = document): () => void {
   );
 
   const progressCutoff = Date.now() - VodProgressMaxAge;
-  void Promise.all([getVodProgressEntries(progressCutoff), deleteVodProgressBefore(progressCutoff)]).then(
+  Promise.all([getVodProgressEntries(progressCutoff), deleteVodProgressBefore(progressCutoff)]).then(
     ([entries]): void => {
       if (state.stopped) return;
       entries.forEach((progress) => {

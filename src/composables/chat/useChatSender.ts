@@ -37,7 +37,7 @@ export function useChatSender(username: string, suppliedSender?: KickChatSender)
     const current = request;
     current.subscribers += 1;
     let active = true;
-    void current.promise
+    current.promise
       .then((sender) => {
         if (active) setResolved({ key, sender });
       })

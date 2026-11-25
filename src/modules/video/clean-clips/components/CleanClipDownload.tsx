@@ -24,7 +24,7 @@ export default function CleanClipDownload({
         disabled={!source || busy || downloaded}
         onClick={(event) => {
           event.preventDefault();
-          void download();
+          download();
         }}
       >
         {downloaded

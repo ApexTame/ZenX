@@ -194,7 +194,7 @@ export function createReplayChat(options: ReplayChatOptions) {
     const active = { kind, target, controller };
     request = active;
 
-    void (async () => {
+    (async () => {
       const collected: ChatMessage[] = [];
       let cursor: string | null = toCursorUs(target);
       let oldest = target;

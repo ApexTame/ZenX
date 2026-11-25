@@ -18,7 +18,7 @@ export function useUpdateNotices(): UpdateNotices {
   const snapshot = useSyncExternalStore(subscribeUpdateNotices, getUpdateNoticeSnapshot, getUpdateNoticeSnapshot);
 
   useEffect(() => {
-    void loadUpdateNotices();
+    loadUpdateNotices();
   }, []);
 
   const state = useMemo(
@@ -29,7 +29,7 @@ export function useUpdateNotices(): UpdateNotices {
     [snapshot],
   );
   const markSeen = useCallback((fixes: boolean, moduleIds: string[]): void => {
-    void markUpdatesSeen(fixes, moduleIds);
+    markUpdatesSeen(fixes, moduleIds);
   }, []);
 
   return {

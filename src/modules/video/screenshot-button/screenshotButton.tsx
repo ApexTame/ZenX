@@ -24,6 +24,6 @@ export function mountScreenshotButton(mode: ScreenshotMode, pageDocument: Docume
     id: 'screenshot',
     target: 'player',
     order: 20,
-    content: (host) => <ScreenshotControl mode={mode} onScreenshot={() => void takeScreenshot(mode, host)} />,
+    content: (host) => <ScreenshotControl mode={mode} onScreenshot={() => takeScreenshot(mode, host)} />,
   });
 }

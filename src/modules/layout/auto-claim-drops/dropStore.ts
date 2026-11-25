@@ -168,7 +168,7 @@ export async function refreshDrops(refreshCampaigns = false): Promise<void> {
     publish({ loading: false });
     if (isActive())
       state.timer = window.setTimeout(
-        () => void refreshDrops(),
+        () => refreshDrops(),
         state.snapshot.error ? retryDelay : controller.signal.aborted ? 0 : refreshInterval,
       );
   }
@@ -176,7 +176,7 @@ export async function refreshDrops(refreshCampaigns = false): Promise<void> {
 
 export function subscribeDrops(listener: () => void): () => void {
   listeners.add(listener);
-  void refreshDrops();
+  refreshDrops();
   return (): void => {
     listeners.delete(listener);
     stopIdleRequests();
@@ -186,7 +186,7 @@ export function subscribeDrops(listener: () => void): () => void {
 export function startAutoClaimDrops(): () => void {
   if (window.self !== window.top) return (): void => undefined;
   state.automatic = true;
-  void refreshDrops();
+  refreshDrops();
   return (): void => {
     state.automatic = false;
     stopIdleRequests();

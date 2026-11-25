@@ -50,7 +50,7 @@ export function useVodDownloader(playback: VodPlayback, host: HTMLElement) {
 
   useEffect(() => {
     const controller = new AbortController();
-    void loadMediaVariants(playback.manifestUrl, controller.signal)
+    loadMediaVariants(playback.manifestUrl, controller.signal)
       .then((items) => {
         if (!controller.signal.aborted) setQualities({ variants: items, selectedId: items[0]?.id ?? '' });
       })

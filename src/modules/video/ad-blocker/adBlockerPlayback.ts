@@ -81,7 +81,7 @@ export function interceptAdPlayback(page: Window, options: PlaybackOptions): voi
         if (body === original) return response;
         if (kind === 'vod' && typeof previous === 'string' && previous !== source) {
           // Count identified media only; disabling an SDK or an empty placement is not an ad served.
-          void getVodAdSegments(
+          getVodAdSegments(
             previous,
             request,
             AbortSignal.any([active, AbortSignal.timeout(5000), ...(caller ? [caller] : [])]),
@@ -106,7 +106,7 @@ export function interceptAdPlayback(page: Window, options: PlaybackOptions): voi
       const abort = (): void => finish(response);
       if (signal.aborted) return finish(response);
       signal.addEventListener('abort', abort, { once: true });
-      void rewrite().then(finish, () => finish(response));
+      rewrite().then(finish, () => finish(response));
     });
   };
 }

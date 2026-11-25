@@ -68,15 +68,10 @@ function AddChannelForm(): React.JSX.Element {
             setError('');
           }}
           onKeyDown={(event) => {
-            if (event.key === 'Enter') void add();
+            if (event.key === 'Enter') add();
           }}
         />
-        <button
-          type="button"
-          className="zenx-editor-button"
-          disabled={!value.trim() || loading}
-          onClick={() => void add()}
-        >
+        <button type="button" className="zenx-editor-button" disabled={!value.trim() || loading} onClick={() => add()}>
           {loading ? 'Adding…' : 'Add channel'}
         </button>
       </div>

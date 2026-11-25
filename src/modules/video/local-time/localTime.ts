@@ -95,7 +95,7 @@ export function startLocalTime(): () => void {
       host.addEventListener('pause', update);
       host.addEventListener('play', update);
       host.addEventListener('seeked', update);
-      void getChannel(route.channelSlug, controller.signal)
+      getChannel(route.channelSlug, controller.signal)
         .then((channel) => getVodReplaySource(route.videoId, channel.id, channel.slug, controller.signal))
         .then((source) => {
           if (controller.signal.aborted || video !== host) return;

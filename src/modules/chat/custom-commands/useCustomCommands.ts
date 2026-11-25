@@ -194,7 +194,7 @@ export function useCustomCommands() {
         const pattern = generateRegex(argumentsText);
         if (!navigator.clipboard) throw new Error('Clipboard is unavailable. Regex: ' + pattern);
         const chatInput = input;
-        void navigator.clipboard.writeText(pattern).then(
+        navigator.clipboard.writeText(pattern).then(
           () => {
             if (!mountedRef.current || !chatInput.isConnected) return;
             const message = 'Regex copied: ' + pattern;

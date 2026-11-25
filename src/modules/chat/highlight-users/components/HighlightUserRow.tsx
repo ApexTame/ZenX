@@ -29,7 +29,7 @@ export function HighlightUserRow({
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry?.isIntersecting) return;
       observer.disconnect();
-      void loadProfile(username, controller.signal)
+      loadProfile(username, controller.signal)
         .then((resolved) => {
           if (!controller.signal.aborted) setProfile(resolved);
         })

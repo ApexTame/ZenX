@@ -245,7 +245,7 @@ async function createTemporaryWriter(fileName: string, mime: string, pageDocumen
   const stream = await handle.createWritable();
 
   const removeTemporaryFile = (): void => {
-    void directory.removeEntry(temporaryName).catch((): void => undefined);
+    directory.removeEntry(temporaryName).catch((): void => undefined);
   };
 
   return {

@@ -13,7 +13,7 @@ export function useClipDownload(clipId: string) {
 
   useEffect(() => {
     const loading = new AbortController();
-    void (async (): Promise<void> => {
+    (async (): Promise<void> => {
       try {
         const clip = await getKickClipSource(clipId, loading.signal);
         const variants = new URL(clip.url).pathname.endsWith('.m3u8')

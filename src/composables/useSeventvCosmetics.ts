@@ -101,7 +101,7 @@ function loadPendingCosmetics(): void {
     }
     request.started = true;
     activeRequests++;
-    void getSevenTvUserCosmetics(userId, request.controller.signal)
+    getSevenTvUserCosmetics(userId, request.controller.signal)
       .then((cosmetics) => {
         if (request.controller.signal.aborted) return;
         cosmeticsCache.set(userId, cosmetics);

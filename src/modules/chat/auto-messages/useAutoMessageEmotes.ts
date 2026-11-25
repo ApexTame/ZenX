@@ -56,19 +56,19 @@ export function useAutoMessageEmotes(channel: string) {
       });
     };
     const timer = window.setTimeout(() => {
-      void getSevenTvGlobalEmotes(signal).then(
+      getSevenTvGlobalEmotes(signal).then(
         (data) => complete('seventvGlobal', data.emotes),
         () => complete('seventvGlobal', [], true),
       );
-      void getChannel(channel, signal)
+      getChannel(channel, signal)
         .then((data) => {
           if (controller.signal.aborted) return;
-          void getSevenTvChannelEmotes(channel, data.user_id, signal).then(
+          getSevenTvChannelEmotes(channel, data.user_id, signal).then(
             (data) => complete('seventvChannel', data.emotes),
             () => complete('seventvChannel', [], true),
           );
           if (!useCurrent) {
-            void getKickEmotes(
+            getKickEmotes(
               {
                 fallbackScope: 'channel',
                 channelSlug: channel,

@@ -27,7 +27,7 @@ export function useChannelPickerSuggestions(query: string, expanded: boolean, ex
     const request = new AbortController();
     const timer = window.setTimeout(() => {
       setSearch({ query, channels: [], status: 'loading' });
-      void searchChannels(query, request.signal).then(
+      searchChannels(query, request.signal).then(
         (channels) => {
           if (!request.signal.aborted) setSearch({ query, channels, status: 'ready' });
         },
@@ -80,8 +80,8 @@ export function useChannelPickerSuggestions(query: string, expanded: boolean, ex
     };
 
     // Search results omit viewer counts. Load them without delaying the results or flooding Kick.
-    void load();
-    if (slugs.length > 1) void load();
+    load();
+    if (slugs.length > 1) load();
     return (): void => request.abort();
   }, [liveSlugs]);
 

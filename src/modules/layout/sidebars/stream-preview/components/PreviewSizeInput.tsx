@@ -56,7 +56,7 @@ export function PreviewSizeInput({ value, label, disabled, onChange }: ModuleTex
   const size = parseSidebarPreviewSize(value);
   const commit = (axis: keyof SidebarPreviewSize, dimension: number): void => {
     const formatted = formatSidebarPreviewSize({ ...size, [axis]: dimension });
-    if (formatted !== value) void onChange(formatted);
+    if (formatted !== value) onChange(formatted);
   };
 
   return (

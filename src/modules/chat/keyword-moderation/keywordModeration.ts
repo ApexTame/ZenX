@@ -24,7 +24,7 @@ export function applyKeywordRuleAction(
 
   if (match.crossChannelAction) {
     const channels = match.channelSlugs.length ? Promise.resolve(match.channelSlugs) : getModeratedChannels();
-    void channels
+    channels
       .then((channels) => {
         if (match.action === 'timeout') {
           return timeoutUserAcrossChannels(

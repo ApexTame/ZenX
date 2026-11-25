@@ -39,7 +39,7 @@ export function useUserCardRoles(channelSlug: string, sender: KickChatSender, en
     const controller = new AbortController();
     const session = { key, controller, busy: false };
     lifetime.current = session;
-    void loadRoles(controller.signal)
+    loadRoles(controller.signal)
       .then((nextRoles) => {
         if (!controller.signal.aborted) receiveRoles(nextRoles, key);
       })
@@ -58,7 +58,7 @@ export function useUserCardRoles(channelSlug: string, sender: KickChatSender, en
     session.busy = true;
     const next = !roles[role];
     setState({ ...current, busyRole: role, error: '' });
-    void setUserCardRole(channelSlug, sender, role, next)
+    setUserCardRole(channelSlug, sender, role, next)
       .then(() => {
         if (!session.controller.signal.aborted)
           setState((previous) =>

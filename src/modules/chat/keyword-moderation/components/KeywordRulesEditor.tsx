@@ -54,8 +54,8 @@ export function KeywordRulesEditor(): React.JSX.Element {
           status={editor.status}
           busy={editor.busy}
           onChange={editor.updateRule}
-          onSave={() => void editor.saveRule()}
-          onDelete={() => void editor.removeRule()}
+          onSave={() => editor.saveRule()}
+          onDelete={() => editor.removeRule()}
           onCancel={editor.cancel}
         />
       ) : (

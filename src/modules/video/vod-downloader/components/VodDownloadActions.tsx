@@ -36,7 +36,7 @@ export function VodDownloadActions({
         ) : (
           <Tooltip content={disabledReason || label}>
             <span tabIndex={disabledReason ? 0 : undefined} aria-label={disabledReason || undefined}>
-              <button className="download" disabled={Boolean(disabledReason)} onClick={() => void onDownload()}>
+              <button className="download" disabled={Boolean(disabledReason)} onClick={() => onDownload()}>
                 <DownloadIcon />
                 {label}
               </button>

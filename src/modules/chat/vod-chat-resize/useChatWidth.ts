@@ -38,18 +38,18 @@ export function useChatWidth(resizeEnabled: boolean) {
 
     if (defaultWidth === null && customWidth !== null) {
       defaultWidth = customWidth;
-      void setModuleSetting(VodChatDefaultWidthSettingId, String(defaultWidth));
+      setModuleSetting(VodChatDefaultWidthSettingId, String(defaultWidth));
     }
 
     const getEffectiveWidth = (chat: HTMLElement): number => {
       if (defaultWidth === null) {
         defaultWidth = readKickWidth(chat);
-        void setModuleSetting(VodChatDefaultWidthSettingId, String(defaultWidth));
+        setModuleSetting(VodChatDefaultWidthSettingId, String(defaultWidth));
       }
 
       if (customWidth === null) {
         customWidth = defaultWidth;
-        void setModuleSetting(VodChatWidthSettingId, String(customWidth));
+        setModuleSetting(VodChatWidthSettingId, String(customWidth));
       }
 
       return customWidth;
@@ -75,8 +75,8 @@ export function useChatWidth(resizeEnabled: boolean) {
       defaultWidth = normalizedWidth;
       customWidth = normalizedWidth;
       mountedChat?.parent.style.setProperty('--chat-width', `${normalizedWidth}px`);
-      void setModuleSetting(VodChatDefaultWidthSettingId, String(normalizedWidth));
-      void setModuleSetting(VodChatWidthSettingId, String(normalizedWidth));
+      setModuleSetting(VodChatDefaultWidthSettingId, String(normalizedWidth));
+      setModuleSetting(VodChatWidthSettingId, String(normalizedWidth));
     };
 
     const render = (): void => {
@@ -165,7 +165,7 @@ export function useChatWidth(resizeEnabled: boolean) {
       customWidth = readStoredWidth(value);
       if (customWidth === null && defaultWidth !== null) {
         customWidth = defaultWidth;
-        void setModuleSetting(VodChatWidthSettingId, String(customWidth));
+        setModuleSetting(VodChatWidthSettingId, String(customWidth));
       }
       applyWidth();
     });

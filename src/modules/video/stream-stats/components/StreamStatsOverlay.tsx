@@ -37,7 +37,7 @@ export function StreamStatsOverlay({ video, onClose }: StreamStatsOverlayProps):
   const copyStats = (): void => {
     const clipboard = video.ownerDocument.defaultView?.navigator.clipboard ?? navigator.clipboard;
     if (!clipboard?.writeText) return;
-    void clipboard
+    clipboard
       .writeText(formatStreamStatsText(groups))
       .then(() => setCopied(true))
       .catch(() => undefined);

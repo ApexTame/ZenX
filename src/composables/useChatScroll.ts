@@ -185,7 +185,7 @@ export function useChatScroll(
               top: element.scrollTop,
             }
           : null;
-        void loadPrevious().finally(() => {
+        loadPrevious().finally(() => {
           loadingPrevious.current = false;
         });
       }

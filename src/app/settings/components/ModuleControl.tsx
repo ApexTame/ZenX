@@ -67,7 +67,7 @@ export const ModuleControl = memo(function ModuleControl({
         setWarningOpen(true);
         return;
       }
-      void setModuleSetting(module.id, nextValue);
+      setModuleSetting(module.id, nextValue);
     },
     [module.id, warning],
   );
@@ -143,8 +143,8 @@ export const ModuleControl = memo(function ModuleControl({
           warning={warning}
           onCancel={() => setWarningOpen(false)}
           onConfirm={() => {
-            if (warning.acceptedSetting) void setModuleSetting(warning.acceptedSetting, true);
-            void setModuleSetting(module.id, true);
+            if (warning.acceptedSetting) setModuleSetting(warning.acceptedSetting, true);
+            setModuleSetting(module.id, true);
             setWarningOpen(false);
           }}
         />

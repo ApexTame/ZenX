@@ -182,7 +182,7 @@ export async function restartPlayer(host: HTMLElement, signal: AbortSignal): Pro
           () => {
             if (scope.signal.aborted) return;
             pageWindow.clearTimeout(timeoutId);
-            void catchUpToLiveEdge(video, player, scope.signal).then(() => settle(), settle);
+            catchUpToLiveEdge(video, player, scope.signal).then(() => settle(), settle);
           },
           { once: true, signal: scope.signal },
         );

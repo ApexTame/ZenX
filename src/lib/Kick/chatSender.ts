@@ -16,7 +16,7 @@ function waitForSend(response: Promise<Response>, signal?: AbortSignal | null): 
   return new Promise((resolve, reject) => {
     const abort = (): void => reject(signal.reason);
     signal.addEventListener('abort', abort, { once: true });
-    void response.then(
+    response.then(
       (value) => {
         signal.removeEventListener('abort', abort);
         resolve(value);

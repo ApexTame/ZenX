@@ -12,7 +12,7 @@ export function useCurrentUser(): CurrentUser | null {
 
     const load = (): void => {
       const currentRequestId = ++requestId;
-      void getCurrentUser(controller.signal)
+      getCurrentUser(controller.signal)
         .then((currentUser) => {
           if (controller.signal.aborted || currentRequestId !== requestId) return;
           setUser(currentUser);

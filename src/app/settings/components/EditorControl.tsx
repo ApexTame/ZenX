@@ -32,7 +32,7 @@ export const EditorControl = memo(function EditorControl({
     let revision = 0;
     const update = (): void => {
       const currentRevision = ++revision;
-      void readHasData().then((value) => {
+      readHasData().then((value) => {
         editorDataCache.set(module.id, value);
         if (active && currentRevision === revision) setHasData(value);
       });

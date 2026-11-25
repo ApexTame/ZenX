@@ -178,7 +178,7 @@ export function runPlayerWorkerBridge(
       backlog.push({ data: event.data, origin: event.origin, lastEventId: event.lastEventId, ports: [...event.ports] });
     }
   });
-  void Promise.resolve()
+  Promise.resolve()
     .then(() => loadEntry(entry))
     .then(() => {
       state.ready = true;

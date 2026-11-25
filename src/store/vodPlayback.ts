@@ -71,7 +71,7 @@ export function interceptVodPlayback(pageWindow: Pick<Window, 'fetch'> = window)
     const url = getRequestUrl(input);
     if (!/\/api\/v1\/stream\/[^/]+\/playback(?:[?#]|$)/u.test(url) || !response.ok) return response;
 
-    void response
+    response
       .clone()
       .json()
       .then((value: unknown): void => {

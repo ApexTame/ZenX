@@ -25,7 +25,7 @@ export function useFollowedChannels(): FollowedChannelsState {
     setHasError(false);
     setIsLoading(true);
 
-    void getFollowedChannels(signal)
+    getFollowedChannels(signal)
       .then((followedChannels) => {
         if (signal.aborted) return;
         hasLoaded.current = true;

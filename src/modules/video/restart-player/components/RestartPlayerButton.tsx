@@ -30,7 +30,7 @@ export function RestartPlayerButton({ host, signal }: RestartPlayerButtonProps):
     const existing = video && getActivePlayerRestart(video);
     if (existing) {
       activeRequest.current = existing;
-      void existing.then(
+      existing.then(
         () => {
           if (mounted.current && !signal.aborted) setStatus('idle');
           if (activeRequest.current === existing) activeRequest.current = null;
@@ -77,7 +77,7 @@ export function RestartPlayerButton({ host, signal }: RestartPlayerButtonProps):
         aria-label={label}
         aria-busy={busy}
         disabled={busy}
-        onClick={() => void handleRestart()}
+        onClick={() => handleRestart()}
       >
         <RefreshIcon aria-hidden="true" />
       </button>

@@ -56,16 +56,16 @@ export function useAdBlockerWhitelist(
   };
 
   const select = (channel: KickChannelSuggestion): void => {
-    void add(channel.slug, channel.username);
+    add(channel.slug, channel.username);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.key === 'Enter') {
       event.preventDefault();
-      if (draft.trim()) void add(draft);
+      if (draft.trim()) add(draft);
     } else if (event.key === 'Backspace' && !draft && channels.length) {
       event.preventDefault();
-      void remove(channels[channels.length - 1]!);
+      remove(channels[channels.length - 1]!);
     }
   };
 

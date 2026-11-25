@@ -56,7 +56,7 @@ export function useChatSettings(): ChatSettings {
   useEffect(() => {
     let active = true;
     const load = (): void => {
-      void getHighlightUsersSettings().then((settings) => {
+      getHighlightUsersSettings().then((settings) => {
         if (active) setHighlights(settings);
       });
     };
@@ -72,7 +72,7 @@ export function useChatSettings(): ChatSettings {
   useEffect(() => {
     let active = true;
     const load = (): void => {
-      void getKeywordRules().then((rules) => {
+      getKeywordRules().then((rules) => {
         if (active) setKeywordRules(rules);
       });
     };

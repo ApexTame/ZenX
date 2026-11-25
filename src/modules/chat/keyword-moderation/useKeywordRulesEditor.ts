@@ -28,7 +28,7 @@ export function useKeywordRulesEditor() {
     let revision = 0;
     const load = (): void => {
       const request = ++revision;
-      void getKeywordRules().then((items) => {
+      getKeywordRules().then((items) => {
         if (controller.signal.aborted || request !== revision) return;
         setRules(items);
         setReady(true);

@@ -50,7 +50,7 @@ export function useChatUserCard({ channelSlug, timeline, host, canModerate }: Ch
       }
       const controller = new AbortController();
       pending.current = controller;
-      void getChannelUser(channelSlug, username, controller.signal)
+      getChannelUser(channelSlug, username, controller.signal)
         .then((sender) => {
           if (!controller.signal.aborted && pending.current === controller) setUserCard({ sender, ...position });
         })

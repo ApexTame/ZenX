@@ -20,12 +20,12 @@ export function useFavoriteQuickEmotes(channelSlug: string) {
 
   useEffect(() => {
     if (!channelSlug) return;
-    void prepareFavoriteQuickEmoteSender(channelSlug).catch(() => undefined);
+    prepareFavoriteQuickEmoteSender(channelSlug).catch(() => undefined);
   }, [channelSlug]);
 
   const sendEmote = (emote: ChatEmote): void => {
     if (!channelSlug) return;
-    void sendFavoriteQuickEmote(channelSlug, emote).catch((error: unknown) => {
+    sendFavoriteQuickEmote(channelSlug, emote).catch((error: unknown) => {
       log.warn(`Unable to send favorite emote ${emote.name} (site/kick)`, error);
     });
   };

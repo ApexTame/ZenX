@@ -69,7 +69,7 @@ export function startRememberVolume(pageDocument: Document = document): () => vo
     if (saved.pending === null) return;
     const volume = saved.pending;
     saved.pending = null;
-    void setModuleSetting(volumeSetting, volume).catch((error: unknown) => {
+    setModuleSetting(volumeSetting, volume).catch((error: unknown) => {
       log.warn('Could not save the remembered volume.', error);
     });
   };
@@ -244,7 +244,7 @@ export function startRememberVolume(pageDocument: Document = document): () => vo
         };
       },
     });
-  void waitForModuleSettingsHydration().then((): void => {
+  waitForModuleSettingsHydration().then((): void => {
     if (saved.stopped) return;
     saved.remembered = parseVolume(readModuleSetting(volumeSetting));
     saved.stopPlayers = watchPlayers();

@@ -32,7 +32,7 @@ export function UrlPreview({ url }: UrlPreviewProps): React.JSX.Element | null {
     if (targetKey && cachedPreview === undefined) {
       const currentTarget = resolveUrlPreviewTarget(url, { kickClips, twitchClips, youtube });
       if (currentTarget) {
-        void getUrlPreview(currentTarget)
+        getUrlPreview(currentTarget)
           .then((value): void => {
             if (active) setLoadedPreview({ key: currentTarget.key, preview: value });
           })

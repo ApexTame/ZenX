@@ -77,7 +77,7 @@ export function useChatSession(route: KickRoute) {
   });
   useEffect(() => {
     const controller = new AbortController();
-    void loadChatChannel(sessionRoute, controller.signal)
+    loadChatChannel(sessionRoute, controller.signal)
       .then((next) => {
         if (controller.signal.aborted) return;
         timeline.replaceMessages(next.messages);

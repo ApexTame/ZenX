@@ -9,7 +9,7 @@ export default defineModule(NUKE_ENABLED, ['Chat', 'Moderation'], {
   effect: (enabled) => {
     const legacyEnabled = readModuleSetting('action-command');
     const needsMigration = readModuleSetting(NUKE_ENABLED) === undefined && typeof legacyEnabled === 'boolean';
-    if (needsMigration && legacyEnabled !== enabled) void setModuleSetting(NUKE_ENABLED, legacyEnabled);
+    if (needsMigration && legacyEnabled !== enabled) setModuleSetting(NUKE_ENABLED, legacyEnabled);
   },
   chat: CustomCommandMenu,
   children: {

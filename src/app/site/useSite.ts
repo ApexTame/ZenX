@@ -17,7 +17,7 @@ export function useSite(): boolean {
     let stopModules: (() => void) | undefined;
     let active = true;
 
-    void Promise.all([loadModuleSettings(), waitForModuleSettingsHydration()])
+    Promise.all([loadModuleSettings(), waitForModuleSettingsHydration()])
       .then(() => {
         if (!active) return;
         stopModules = startModules(modules);

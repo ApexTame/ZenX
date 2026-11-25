@@ -143,7 +143,7 @@ function startChat(chat: NativeChatInput, rules: AutoMessageRule[]): () => void 
           seen.add(key);
           if (seen.size > 2_000) seen.delete(seen.values().next().value!);
           const rule = rules.find((rule) => rule.trigger !== 'interval' && matchesAutoMessageRule(rule, event));
-          if (rule) void send(rule, event);
+          if (rule) send(rule, event);
         };
         const schedule = (rule: AutoMessageRule, delay = rule.intervalMinutes * 60_000): void => {
           const timer = window.setTimeout(() => {
@@ -158,7 +158,7 @@ function startChat(chat: NativeChatInput, rules: AutoMessageRule[]): () => void 
               count: 0,
               createdAt: null,
             };
-            void send(rule, event).finally(() => {
+            send(rule, event).finally(() => {
               if (usable()) schedule(rule);
             });
           }, delay);
@@ -195,7 +195,7 @@ function startChat(chat: NativeChatInput, rules: AutoMessageRule[]): () => void 
       },
     );
   };
-  void run().catch((error: unknown) => {
+  run().catch((error: unknown) => {
     if (!signal.aborted) {
       publishStatus('Could not connect Auto Messages. Reopen this channel to try again.', chat.channelSlug, true);
       log.warn(`Auto Messages is unavailable in ${chat.channelSlug}.`, error);

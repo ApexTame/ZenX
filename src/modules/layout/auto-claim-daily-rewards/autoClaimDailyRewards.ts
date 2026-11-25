@@ -126,7 +126,7 @@ export function startAutoClaimDailyRewards(pageDocument: Document = document): (
   };
   const scheduleRefresh = (delay: number): void => {
     pageWindow.clearTimeout(refreshTimer);
-    if (!stopped && refetch) refreshTimer = pageWindow.setTimeout(() => void refresh(), delay);
+    if (!stopped && refetch) refreshTimer = pageWindow.setTimeout(() => refresh(), delay);
   };
   const refresh = async (): Promise<void> => {
     if (stopped || refreshing || !refetch) return;
@@ -192,7 +192,7 @@ export function startAutoClaimDailyRewards(pageDocument: Document = document): (
       refetch = getRewardRefetch(fiber);
       if (!props.isOpen) closePreview();
       synchronize();
-      if (props.isLoading && !props.challenges.length) void refresh();
+      if (props.isLoading && !props.challenges.length) refresh();
       return (): void => {
         if (dialog !== props) return;
         dialog = null;
@@ -261,7 +261,7 @@ export function startAutoClaimDailyRewards(pageDocument: Document = document): (
   });
   const onVisibilityChange = (): void => {
     if (resultVisible) scheduleResultClose();
-    if (pageDocument.visibilityState === 'visible') void refresh();
+    if (pageDocument.visibilityState === 'visible') refresh();
   };
   pageDocument.addEventListener('visibilitychange', onVisibilityChange);
 

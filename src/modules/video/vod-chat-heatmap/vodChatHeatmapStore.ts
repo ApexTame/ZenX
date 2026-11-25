@@ -90,7 +90,7 @@ export function createVodChatHeatmapStore() {
     let bins = duration > 0 ? buildBins(duration) : [];
     publish({ videoId, duration, status: 'loading', bins, markers: [], activity: bins.map(() => 0) });
 
-    void (async (): Promise<void> => {
+    (async (): Promise<void> => {
       const channel = await getChannel(channelSlug, signal);
       signal.throwIfAborted();
       const source = await getVodReplaySource(videoId, channel.id, channel.slug, signal);
@@ -216,7 +216,7 @@ export function createVodChatHeatmapStore() {
         pending = true;
         if (refreshing) return;
         refreshing = true;
-        void (async (): Promise<void> => {
+        (async (): Promise<void> => {
           while (pending && !signal.aborted) {
             pending = false;
             if (getEmoteLoadState().channelSlug !== channelSlug) return;

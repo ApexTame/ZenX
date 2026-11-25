@@ -57,7 +57,7 @@ export function useSearchPanel(session: ChatSearchSession) {
     if (!isVod || !rangeValid || !source || !state.historyChannelId) return;
     const channelId = state.historyChannelId;
     // Wait briefly for playback metadata and coalesce applied VOD ranges before fetching.
-    const timer = setTimeout(() => void session.loadVod(channelId, source, from, to), 300);
+    const timer = setTimeout(() => session.loadVod(channelId, source, from, to), 300);
     return (): void => {
       clearTimeout(timer);
       session.cancelVod();
@@ -106,7 +106,7 @@ export function useSearchPanel(session: ChatSearchSession) {
       x: Math.max(8, Math.min(x + 8, window.innerWidth - 180)),
       y: Math.max(8, Math.min(y + 8, window.innerHeight - 40)),
     };
-    void navigator.clipboard.writeText(value).then(
+    navigator.clipboard.writeText(value).then(
       () => setCopyNotice({ ...position, text: 'Copied' }),
       () => setCopyNotice({ ...position, text: 'Could not copy' }),
     );
@@ -137,7 +137,7 @@ export function useSearchPanel(session: ChatSearchSession) {
   );
 
   const retry = useCallback((): void => {
-    if (rangeValid && source && state.historyChannelId) void session.loadVod(state.historyChannelId, source, from, to);
+    if (rangeValid && source && state.historyChannelId) session.loadVod(state.historyChannelId, source, from, to);
   }, [from, rangeValid, session, source, state.historyChannelId, to]);
 
   return {

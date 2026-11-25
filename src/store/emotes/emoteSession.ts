@@ -145,10 +145,10 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
         updates.forEach(publishEmoteUpdate);
       },
       onReconnect: () => {
-        if (!signal.aborted) void requestSevenTv('seventv-channel', true);
+        if (!signal.aborted) requestSevenTv('seventv-channel', true);
       },
       onInvalidate: () => {
-        if (!signal.aborted) void requestSevenTv('seventv-channel', true);
+        if (!signal.aborted) requestSevenTv('seventv-channel', true);
       },
     });
   };
@@ -190,7 +190,7 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
         schedule();
         if (resource.refetchAfterRequest && !signal.aborted) {
           resource.refetchAfterRequest = false;
-          void requestSevenTv(source, true);
+          requestSevenTv(source, true);
         }
       });
     publish();
@@ -250,7 +250,7 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
     if (avatarUrl && !signal.aborted) setChannelAvatar(avatarUrl);
     if (!next || signal.aborted) return;
     userId = next;
-    void requestSevenTv('seventv-channel');
+    requestSevenTv('seventv-channel');
   };
   const native = watchNativeEmotes(
     host,
@@ -284,7 +284,7 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
     }
     if (nativeLoaded && (force || resources.get('kick-channel')!.retryAt <= Date.now())) {
       resources.get('kick-channel')!.retryAt = Date.now() + refreshInterval;
-      void native.refresh().then((available) => {
+      native.refresh().then((available) => {
         if (!available && !signal.aborted) {
           nativeLoaded = false;
           requestKick(true);
@@ -292,8 +292,8 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
       });
     } else requestKick(force);
     resolveChannel();
-    void requestSevenTv('seventv-global', force);
-    void requestSevenTv('seventv-channel', force);
+    requestSevenTv('seventv-global', force);
+    requestSevenTv('seventv-channel', force);
     schedule();
   };
   const onVisible = (): void => refresh(false);
@@ -311,7 +311,7 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
     }
   }
   publish();
-  void Promise.all(
+  Promise.all(
     [...resources.entries()].map(async ([source, resource]) => {
       const revision = resource.revision;
       const cached = await readCachedEmotes(resource.key);
@@ -325,8 +325,8 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
     }),
   ).then(() => {
     if (signal.aborted) return;
-    void requestSevenTv('seventv-global');
-    void requestSevenTv('seventv-channel');
+    requestSevenTv('seventv-global');
+    requestSevenTv('seventv-channel');
     initialized = true;
     publish();
     schedule();

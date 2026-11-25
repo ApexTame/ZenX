@@ -40,7 +40,7 @@ export function UserCardModeration({
               data-action="ban"
               aria-label={`Ban ${sender.username}`}
               disabled={busy || banned}
-              onClick={() => void moderate('ban')}
+              onClick={() => moderate('ban')}
             >
               {busyAction === 'ban' ? <LoadingIcon className="spin" /> : <BanIcon />}
             </button>
@@ -51,7 +51,7 @@ export function UserCardModeration({
               data-action="cross-ban"
               aria-label={`Ban ${sender.username} in all moderated channels`}
               disabled={busy || banned}
-              onClick={() => void moderate('cross-ban')}
+              onClick={() => moderate('cross-ban')}
             >
               {busyAction === 'cross-ban' ? <LoadingIcon className="spin" /> : <GlobeIcon />}
             </button>
@@ -60,7 +60,7 @@ export function UserCardModeration({
         <div className="zenx-user-card-mod-timeouts" aria-label="Timeout duration">
           {timeoutOptions.map(({ label, minutes }) => (
             <Tooltip key={minutes} content={`Timeout for ${label}`} variant="chat" placement="bottom">
-              <button disabled={busy || banned} onClick={() => void moderate(minutes)}>
+              <button disabled={busy || banned} onClick={() => moderate(minutes)}>
                 {busyAction === minutes ? <LoadingIcon className="spin" /> : label}
               </button>
             </Tooltip>
@@ -72,7 +72,7 @@ export function UserCardModeration({
             data-action="unban"
             aria-label={`Unban ${sender.username}`}
             disabled={busy || !banned}
-            onClick={() => void moderate('unban')}
+            onClick={() => moderate('unban')}
           >
             {busyAction === 'unban' ? <LoadingIcon className="spin" /> : <ResetIcon />}
           </button>

@@ -90,12 +90,12 @@ export function useAutosaveEditor<Value>({
         revision += 1;
         setValue(nextValue);
         clearSaveTimer();
-        saveTimer = window.setTimeout(() => void flush(), 250);
+        saveTimer = window.setTimeout(() => flush(), 250);
       },
       finishEditing: (): void => {
         if (finishing) return;
         finishing = true;
-        void (async (): Promise<void> => {
+        (async (): Promise<void> => {
           if (!loaded && !(await loading)) loading = hydrate();
           if ((await flush()) && active) closeEditor();
           finishing = false;
@@ -107,7 +107,7 @@ export function useAutosaveEditor<Value>({
       active = false;
       actions.current = null;
       clearSaveTimer();
-      if (loaded && savedRevision < revision) void flush();
+      if (loaded && savedRevision < revision) flush();
     };
   }, [defaultValue, load, save]);
 

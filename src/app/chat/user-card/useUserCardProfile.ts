@@ -21,7 +21,7 @@ export function useUserCardProfile(sender: KickChatSender, channelSlug: string) 
   const loadProfile = useEffectEvent((signal: AbortSignal) => getUserCardProfile(channelSlug, sender, signal));
   useEffect(() => {
     const controller = new AbortController();
-    void loadProfile(controller.signal)
+    loadProfile(controller.signal)
       .then((value) => {
         if (!controller.signal.aborted) setProfile({ key, value });
       })
