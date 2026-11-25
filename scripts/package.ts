@@ -4,6 +4,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { zip } from 'fflate';
 
+import { buildExtensionMode } from './build.ts';
+
 export type PackageTarget = 'chrome' | 'firefox';
 export type PackageSelection = PackageTarget | 'all';
 
@@ -13,10 +15,14 @@ const sourcePaths = [
   'public',
   'package.json',
   'package-lock.json',
-  'vite.config.ts',
+  'vite.config.mts',
+  'vite.config.background.mts',
+  'vite.config.content.mts',
+  'vite.utils.ts',
+  'manifest.ts',
   'tsconfig.json',
   'tsconfig.app.json',
-  'manifest.ts',
+  'tsconfig.node.json',
   'README.md',
 ];
 
@@ -87,11 +93,8 @@ async function createZip(baseDirectory: string, paths: string[], outputPath: str
   await writeFile(outputPath, archive);
 }
 
-function buildExtension(projectDirectory: string, target: PackageTarget): string {
-  const mode = target === 'firefox' ? 'firefox' : 'chrome';
-  const outputName = target === 'firefox' ? 'firefox-mv3' : 'chrome-mv3';
-  runNodeTool(resolve(projectDirectory, 'node_modules', 'vite', 'bin', 'vite.js'), ['build', '--mode', mode]);
-  return resolve(projectDirectory, 'dist', outputName);
+async function buildExtension(target: PackageTarget): Promise<string> {
+  return buildExtensionMode(target === 'firefox' ? 'firefox' : 'chrome');
 }
 
 function typecheck(projectDirectory: string): void {
@@ -99,7 +102,7 @@ function typecheck(projectDirectory: string): void {
 }
 
 async function createExtensionPackage(projectDirectory: string, target: PackageTarget): Promise<string> {
-  const sourceDirectory = buildExtension(projectDirectory, target);
+  const sourceDirectory = await buildExtension(target);
   const outputPath = getPackageOutputPath(projectDirectory, target);
   await createZip(sourceDirectory, ['.'], outputPath);
   return outputPath;
@@ -137,4 +140,4 @@ async function main(): Promise<void> {
 }
 
 const entryPath = process.argv[1] ? pathToFileURL(process.argv[1]).href : '';
-if (import.meta.url === entryPath) void main();
+if (import.meta.url === entryPath) main();

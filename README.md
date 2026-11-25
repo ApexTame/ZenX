@@ -23,7 +23,7 @@ Clone the repository, run `npm ci --include=optional`, and start the watcher for
 - **Chrome or Helium.** Open `chrome://extensions`, enable **Developer mode**, and select the build folder with **Load unpacked**.
 - **Firefox.** Open `about:debugging` and choose **This Firefox** → **Load Temporary Add-on**. Select `manifest.json` in the build folder. Load it again after restarting Firefox.
 
-Refresh your Kick tabs after loading ZenX. The watcher updates styles in place and refreshes tabs after successful page code rebuilds. Reload the extension for manifest, content script, or background changes.
+Refresh your Kick tabs after loading ZenX. In dev mode, Kick loads directly from the local Vite server with live HMR for React components and SCSS, and background or content script edits reload the extension automatically.
 
 ## Checks and packaging
 

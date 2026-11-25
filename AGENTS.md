@@ -47,12 +47,12 @@ Exercise the cases that apply and name the browsers and surfaces you actually ch
 | Runtime | Responsibility |
 | --- | --- |
 | Kick page | `src/modules/main.ts` enters through `src/app/site`. This context owns access to Kick's React and IVS player. |
-| Content script | `src/content` injects the page app and bridges extension APIs and page globals. |
-| Background | `src/background` handles settings persistence and cross-tab messages. Chromium uses a service worker and Firefox uses background scripts. Avoid page DOM and assumptions about memory surviving restart. |
+| Content script | `src/content/content.ts` injects the page app (from the Vite dev server in dev, or bundled `site.js` + `assets/style.css` in prod) and bridges `chrome.storage.local` to the page via `window.postMessage`. |
+| Background | `src/background/background.ts` handles dev HMR extension reloads and one-time legacy storage migration. Chromium uses a service worker and Firefox uses background scripts. Avoid page DOM and assumptions about memory surviving restart. |
 | IVS worker | Kick's media worker. Serialized helpers must carry their runtime dependencies. |
 | Modules | `src/modules` owns feature definitions, settings, views, effects, and cleanup. Use the existing registry and runner. |
 
-Validate boundary data and reuse message and persistence helpers. Preserve string serialization for Firefox page/content events. Limit permissions and exposed resources to the feature's needs.
+Validate boundary data and reuse storage and persistence helpers. Limit permissions and exposed resources to the feature's needs.
 
 Find native helpers in `src/composables` and `src/lib/Kick`, and app state and persistence in `src/store` and `src/db`.
 

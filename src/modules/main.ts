@@ -1,3 +1,7 @@
 import { mountSite } from '~/app/site/main';
 
-mountSite();
+const unmount = mountSite();
+
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => unmount());
+}

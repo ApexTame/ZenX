@@ -1,78 +1,122 @@
-import { asRecord } from '~/common/objects';
-import { connectDevelopment } from '~/background/development';
-import { isSettingValue, parseSettingValues } from '~/common/settings';
+import { isSettingValue } from '~/common/settings';
+import type { SettingValue } from '~/common/settings';
 import { log } from '~/lib/logger';
-import {
-  hydrateExtensionSettings,
-  readExtensionSettings,
-  replaceExtensionSettings,
-  writeExtensionSetting,
-} from '~/db/extensionData';
 
-let updates = Promise.resolve();
+const LegacyExtensionDbName = 'ZenXExtension';
+const LegacySettingsStore = 'moduleSettings';
+const LegacyMigratedKey = '__legacy_idb_migrated';
+const MigratedKey = '__migrated';
 
-if (import.meta.env.VITE_ZENX_DEV_ENDPOINT) connectDevelopment();
+let migrationPromise: Promise<void> | null = null;
 
-function queueUpdate<Result>(operation: () => Promise<Result>): Promise<Result> {
-  const result = updates.then(operation);
-  updates = result.then(
-    () => undefined,
-    (error: unknown) => log.warn('Could not update extension settings.', error),
-  );
-  return result;
+function connectDevReload(port: string): void {
+  const connect = (): void => {
+    const socket = new WebSocket(`ws://localhost:${port}`, 'vite-hmr');
+
+    socket.onmessage = (event): void => {
+      try {
+        const message = JSON.parse(String(event.data)) as { type?: string; event?: string };
+        if (message.type === 'custom' && message.event === 'zenx:reload-extension') {
+          log.info('Extension entry changed; reloading ZenX...');
+          setTimeout(() => chrome.runtime.reload(), 100);
+        }
+      } catch {
+        // Ignore non-JSON HMR frames.
+      }
+    };
+
+    socket.onclose = (): void => {
+      setTimeout(connect, 1_000);
+    };
+  };
+
+  connect();
 }
 
-chrome.runtime.onMessage.addListener((value: unknown, sender, reply): boolean => {
-  if (sender.id !== chrome.runtime.id) return false;
-  const message = asRecord(value);
-  if (!message) return false;
+async function readLegacyExtensionSettings(): Promise<Record<string, SettingValue> | null> {
+  if (typeof indexedDB === 'undefined') return null;
 
-  switch (message.type) {
-    case 'settings-read': {
-      const legacy = parseSettingValues(message.settings);
-      if (!legacy) return false;
-      void queueUpdate(() => hydrateExtensionSettings(legacy)).then(reply, () => reply(undefined));
-      break;
-    }
-
-    case 'settings-replace': {
-      const settings = parseSettingValues(message.settings);
-      if (!settings) return false;
-      void queueUpdate(async () => {
-        await replaceExtensionSettings(settings);
-        const applied = await readExtensionSettings();
-        await broadcastMessage({ type: 'settings-replaced', settings: applied }, sender.tab?.id);
-        return { settings: applied };
-      }).then(reply, (error: unknown) =>
-        reply({ error: error instanceof Error ? error.message : 'Settings could not be imported.' }),
-      );
-      break;
-    }
-
-    case 'settings-update': {
-      const { id, value } = message;
-      if (typeof id !== 'string' || !id || id.startsWith('__') || !isSettingValue(value)) return false;
-      void queueUpdate(async (): Promise<void> => {
-        await writeExtensionSetting(id, value);
-        await broadcastMessage({ type: 'settings-sync', id, value }, sender.tab?.id);
-      }).then(
-        () => reply(undefined),
-        () => reply(undefined),
-      );
-      break;
-    }
-
-    default:
-      return false;
+  if (typeof indexedDB.databases === 'function') {
+    const databases = await indexedDB.databases().catch(() => []);
+    if (!databases.some((database) => database.name === LegacyExtensionDbName)) return null;
   }
-  return true;
+
+  return new Promise((resolve) => {
+    const request = indexedDB.open(LegacyExtensionDbName);
+
+    request.onerror = (): void => resolve(null);
+    request.onsuccess = (): void => {
+      const database = request.result;
+      if (!database.objectStoreNames.contains(LegacySettingsStore)) {
+        database.close();
+        resolve(null);
+        return;
+      }
+
+      const transaction = database.transaction(LegacySettingsStore, 'readonly');
+      const getAll = transaction.objectStore(LegacySettingsStore).getAll();
+      getAll.onerror = (): void => {
+        database.close();
+        resolve(null);
+      };
+      getAll.onsuccess = (): void => {
+        const settings: Record<string, SettingValue> = {};
+        for (const record of getAll.result as unknown[]) {
+          if (
+            record &&
+            typeof record === 'object' &&
+            'id' in record &&
+            'value' in record &&
+            typeof record.id === 'string' &&
+            record.id &&
+            !record.id.startsWith('__') &&
+            isSettingValue(record.value)
+          ) {
+            settings[record.id] = record.value;
+          }
+        }
+        database.close();
+        resolve(Object.keys(settings).length ? settings : null);
+      };
+    };
+  });
+}
+
+function migrateLegacySettings(): Promise<void> {
+  migrationPromise ??= (async (): Promise<void> => {
+    const existing = await chrome.storage.local.get(null);
+    if (existing[LegacyMigratedKey] === true) return;
+
+    const legacy = await readLegacyExtensionSettings();
+    if (!legacy) {
+      await chrome.storage.local.set({ [LegacyMigratedKey]: true });
+      return;
+    }
+
+    const merged: Record<string, unknown> = { [LegacyMigratedKey]: true, [MigratedKey]: true };
+    let added = 0;
+    for (const [id, value] of Object.entries(legacy)) {
+      if (!(id in existing)) {
+        merged[id] = value;
+        added += 1;
+      }
+    }
+
+    await chrome.storage.local.set(merged);
+    if (added) log.info(`Migrated ${added} settings from legacy extension storage.`);
+  })().catch((error: unknown) => {
+    log.warn('Could not migrate legacy extension settings.', error);
+  });
+
+  return migrationPromise;
+}
+
+if (import.meta.env.VITE_ZENX_DEV_PORT) {
+  connectDevReload(import.meta.env.VITE_ZENX_DEV_PORT);
+}
+
+chrome.runtime.onInstalled.addListener(() => {
+  migrateLegacySettings();
 });
 
-async function broadcastMessage(message: object, sourceTabId?: number): Promise<void> {
-  const tabs = await chrome.tabs.query({ url: ['https://kick.com/*', 'https://dashboard.kick.com/*'] }).catch(() => []);
-  await Promise.allSettled(
-    tabs
-      .filter((tab) => typeof tab.id === 'number' && tab.id !== sourceTabId)
-      .map((tab) => chrome.tabs.sendMessage(tab.id!, message)),
-  );
-}
+migrateLegacySettings();

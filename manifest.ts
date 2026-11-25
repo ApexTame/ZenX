@@ -1,6 +1,5 @@
-import packageJson from './package.json' with { type: 'json' };
-
-export type BrowserTarget = 'chromium' | 'firefox';
+import { version } from './vite.utils.ts';
+import type { BrowserTarget } from './vite.utils.ts';
 
 type FirefoxDataCollectionPermission =
   'authenticationInfo' | 'personalCommunications' | 'websiteActivity' | 'websiteContent';
@@ -8,10 +7,9 @@ type FirefoxDataCollectionPermission =
 interface ManifestBackground {
   service_worker?: string;
   scripts?: string[];
-  type?: 'module';
 }
 
-interface ExtensionManifest {
+export interface ExtensionManifest {
   manifest_version: 3;
   name: string;
   description: string;
@@ -21,12 +19,12 @@ interface ExtensionManifest {
     default_title: string;
     default_icon: Record<string, string>;
   };
+  permissions: string[];
   host_permissions: string[];
   background: ManifestBackground;
   content_scripts: Array<{
     matches: string[];
     js: string[];
-    css: string[];
     run_at: 'document_start';
   }>;
   web_accessible_resources: Array<{
@@ -47,40 +45,38 @@ interface ExtensionManifest {
   };
 }
 
+const kickMatches = ['https://kick.com/*', 'https://dashboard.kick.com/*'];
+
 const icons = {
   16: 'icons/icon16.png',
   48: 'icons/icon48.png',
   128: 'icons/icon128.png',
 };
 
-export function createManifest(target: BrowserTarget, development = false): ExtensionManifest {
-  const kickMatches = ['https://kick.com/*', 'https://dashboard.kick.com/*'];
+export function createManifest(target: BrowserTarget, dev = false): ExtensionManifest {
   const manifest: ExtensionManifest = {
     manifest_version: 3,
-    name: 'ZenX',
+    name: dev ? 'ZenX (Dev)' : 'ZenX',
     description: 'Improve your viewing experience on Kick with 7TV emotes, chat, moderation, and performance.',
-    version: packageJson.version,
+    version,
     icons,
     action: {
       default_title: 'ZenX',
       default_icon: icons,
     },
-    host_permissions: development ? [...kickMatches, 'http://127.0.0.1/*'] : kickMatches,
-    background:
-      target === 'firefox'
-        ? { scripts: ['entry/background.js'], type: 'module' }
-        : { service_worker: 'entry/background.js', type: 'module' },
+    permissions: ['storage'],
+    host_permissions: kickMatches,
+    background: target === 'firefox' ? { scripts: ['background.js'] } : { service_worker: 'background.js' },
     content_scripts: [
       {
         matches: kickMatches,
-        js: ['entry/content.js'],
-        css: ['assets/style.css'],
+        js: ['content.js'],
         run_at: 'document_start',
       },
     ],
     web_accessible_resources: [
       {
-        resources: ['modules/main.js', 'chunks/*.js', 'assets/*'],
+        resources: ['site.js', 'chunks/*.js', 'assets/*'],
         matches: kickMatches,
       },
     ],

@@ -1,8 +1,9 @@
 interface ImportMetaEnv {
-  VITE_ZENX_VERSION: string;
-  VITE_ZENX_DEV_ENDPOINT: string;
+  readonly VITE_ZENX_VERSION: string;
+  readonly VITE_ZENX_DEV_SERVER: string;
+  readonly VITE_ZENX_DEV_PORT: string;
 }
 
 interface ImportMeta {
-  env: ImportMetaEnv;
+  readonly env: ImportMetaEnv;
 }
