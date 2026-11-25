@@ -58,7 +58,7 @@ Find native helpers in `src/composables` and `src/lib/Kick`, and app state and p
 
 ## Code conventions
 
-- **Types and state.** Type interfaces, validate `unknown`, and use inference for locals. Avoid `any` and broad casts. Keep updaters pure. Keep navigation, subscriptions, persistence, and cleanup with their owner. Write through handlers or existing persistence hooks.
+- **Types and state.** Type interfaces, validate `unknown`, and use inference for locals. Avoid `any`, broad casts, and `void` prefixes on unawaited calls. Keep updaters pure. Keep navigation, subscriptions, persistence, and cleanup with their owner. Write through handlers or existing persistence hooks.
 - **UI ownership.** Keep shared controls in `src/UI`, settings inputs and their hooks in `src/app/settings/components/inputs`, and feature views in their module's `components` folder. Keep chat and settings views with their apps. Import shared controls directly and reuse their behavior and editor layouts.
 - **Composition.** Use small views with explicit props and children. Extract repeated UI into focused components. Avoid generic UI schemas, pass-through hooks, and trivial wrappers.
 - **Native integration.** Discover and mount through Kick's React helpers when a React-owned host exists. Native-only behavior needs cleanup. Preserve compiler exclusions for Kick-rendered views and icons, and keep ZenX hooks out of them.
