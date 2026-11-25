@@ -22,6 +22,7 @@ zenx-container {
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
+    overflow-anchor: none;
     scrollbar-width: thin;
     scrollbar-color: var(--zenx-border) transparent;
 
