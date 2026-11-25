@@ -10,27 +10,38 @@ const MigratedKey = '__migrated';
 let migrationPromise: Promise<void> | null = null;
 
 function connectDevReload(port: string): void {
-  const connect = (): void => {
-    const socket = new WebSocket(`ws://localhost:${port}`, 'vite-hmr');
+  const endpoint = `http://127.0.0.1:${port}/@zenx/reload`;
 
-    socket.onmessage = (event): void => {
-      try {
-        const message = JSON.parse(String(event.data)) as { type?: string; event?: string };
-        if (message.type === 'custom' && message.event === 'zenx:reload-extension') {
+  const listen = async (): Promise<void> => {
+    try {
+      const response = await fetch(endpoint, { cache: 'no-store' });
+      if (!response.ok || !response.body) throw new Error('Dev reload stream unavailable.');
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        if (buffer.includes('data: reload')) {
           log.info('Extension entry changed; reloading ZenX...');
           setTimeout(() => chrome.runtime.reload(), 100);
+          return;
         }
-      } catch {
-        // Ignore non-JSON HMR frames.
+        if (buffer.length > 1_024) buffer = buffer.slice(-256);
       }
-    };
+    } catch {
+      // Dev server is offline; retry quietly until it comes back.
+    }
 
-    socket.onclose = (): void => {
-      setTimeout(connect, 1_000);
-    };
+    setTimeout(() => {
+      listen();
+    }, 2_000);
   };
 
-  connect();
+  listen();
 }
 
 async function readLegacyExtensionSettings(): Promise<Record<string, SettingValue> | null> {

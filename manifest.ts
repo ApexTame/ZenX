@@ -65,7 +65,7 @@ export function createManifest(target: BrowserTarget, dev = false): ExtensionMan
       default_icon: icons,
     },
     permissions: ['storage'],
-    host_permissions: kickMatches,
+    host_permissions: dev ? [...kickMatches, 'http://127.0.0.1/*'] : kickMatches,
     background: target === 'firefox' ? { scripts: ['background.js'] } : { service_worker: 'background.js' },
     content_scripts: [
       {

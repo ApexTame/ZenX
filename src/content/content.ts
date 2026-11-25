@@ -40,7 +40,7 @@ function inject(): void {
   if (devServer) {
     script.addEventListener(
       'error',
-      () => log.warn(`ZenX dev server is unavailable at ${devServer}. Start it with npm run dev.`),
+      () => log.info(`ZenX dev server is unavailable at ${devServer}. Start it with npm run dev.`),
       { once: true },
     );
   }

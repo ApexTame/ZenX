@@ -33,5 +33,5 @@ export function getDevPort(target: BrowserTarget): number {
 }
 
 export function getDevServerUrl(target: BrowserTarget): string {
-  return `http://localhost:${getDevPort(target)}`;
+  return `http://127.0.0.1:${getDevPort(target)}`;
 }

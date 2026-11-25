@@ -1,7 +1,8 @@
 import { cp, mkdir, writeFile } from 'node:fs/promises';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { basename, relative } from 'node:path';
 import { build, defineConfig } from 'vite';
-import type { Plugin, UserConfig } from 'vite';
+import type { Connect, Plugin, UserConfig } from 'vite';
 import type { ChunkingContext } from 'rolldown';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import babel from '@rolldown/plugin-babel';
@@ -19,8 +20,9 @@ import {
 import type { BrowserTarget } from './vite.utils.ts';
 
 const DevEntryPath = '/@zenx/dev.js';
+const DevReloadPath = '/@zenx/reload';
 const ResolvedDevEntryId = '\0zenx-dev-entry';
-const KickOriginPattern = /^https:\/\/(?:dashboard\.)?kick\.com$/u;
+const AllowedDevOrigins = /^(?:https:\/\/(?:dashboard\.)?kick\.com|(?:chrome|moz)-extension:\/\/[^/]+)$/u;
 
 // Core bootstrap and database files reload the Kick tab cleanly instead of hot-patching globals.
 const ignoreHmrFiles = new Set(['main.ts', 'main.tsx', 'idb.ts', 'versions.idb.ts', 'moduleSettings.ts']);
@@ -55,6 +57,7 @@ function createManifestPlugin(target: BrowserTarget, dev: boolean): Plugin {
 function createDevExtensionPlugin(mode: string, target: BrowserTarget): Plugin {
   const outDir = r(getOutDir(target, true));
   const devServerUrl = getDevServerUrl(target);
+  const reloadClients = new Set<ServerResponse>();
   let pendingBuild = Promise.resolve();
 
   const buildEntry = async (configName: 'background' | 'content'): Promise<void> => {
@@ -71,6 +74,12 @@ function createDevExtensionPlugin(mode: string, target: BrowserTarget): Plugin {
     await writeFile(r(getOutDir(target, true), 'manifest.json'), JSON.stringify(createManifest(target, true), null, 2));
     await buildEntry('background');
     await buildEntry('content');
+  };
+
+  const notifyExtensionReload = (): void => {
+    for (const client of reloadClients) {
+      if (!client.writableEnded) client.write('data: reload\n\n');
+    }
   };
 
   return {
@@ -92,12 +101,40 @@ function createDevExtensionPlugin(mode: string, target: BrowserTarget): Plugin {
       ].join('\n');
     },
     async configureServer(server): Promise<void> {
-      // Allow Chromium Private Network Access preflights from Kick to the local Vite server.
-      server.middlewares.use((request, response, next) => {
-        if (request.headers['access-control-request-private-network']) {
-          response.setHeader('Access-Control-Allow-Private-Network', 'true');
+      // Prepend Private Network Access header before Vite's CORS middleware so OPTIONS preflights receive it.
+      server.middlewares.stack.unshift({
+        route: '',
+        handle: (request: IncomingMessage, response: ServerResponse, next: Connect.NextFunction) => {
+          if (request.headers['access-control-request-private-network']) {
+            response.setHeader('Access-Control-Allow-Private-Network', 'true');
+          }
+          next();
+        },
+      });
+
+      // Lightweight SSE stream for background.ts auto-reload (avoids Vite 8's tokenized HMR WebSocket).
+      server.middlewares.use(DevReloadPath, (request, response) => {
+        response.writeHead(200, {
+          'Content-Type': 'text/event-stream',
+          'Cache-Control': 'no-store',
+          Connection: 'keep-alive',
+        });
+        response.write(': connected\n\n');
+        reloadClients.add(response);
+        request.on('close', () => reloadClients.delete(response));
+      });
+
+      const heartbeat = setInterval(() => {
+        for (const client of reloadClients) {
+          if (!client.writableEnded) client.write(': ping\n\n');
         }
-        next();
+      }, 20_000);
+      heartbeat.unref();
+
+      server.httpServer?.once('close', () => {
+        clearInterval(heartbeat);
+        for (const client of reloadClients) client.end();
+        reloadClients.clear();
       });
 
       await prepareExtensionShell();
@@ -109,7 +146,7 @@ function createDevExtensionPlugin(mode: string, target: BrowserTarget): Plugin {
         pendingBuild = pendingBuild
           .then(async () => {
             await buildEntry(entry);
-            server.ws.send({ type: 'custom', event: 'zenx:reload-extension', data: { entry } });
+            notifyExtensionReload();
           })
           .catch((error: unknown) => {
             server.config.logger.error(
@@ -151,14 +188,17 @@ export default defineConfig(({ mode }): UserConfig => {
       alias: sourceAlias,
     },
     server: {
-      host: 'localhost',
+      host: '127.0.0.1',
       port,
       strictPort: true,
       origin: devServerUrl,
-      cors: { origin: KickOriginPattern },
+      cors: { origin: AllowedDevOrigins },
+      headers: {
+        'Access-Control-Allow-Private-Network': 'true',
+      },
       hmr: {
         protocol: 'ws',
-        host: 'localhost',
+        host: '127.0.0.1',
         port,
       },
     },
