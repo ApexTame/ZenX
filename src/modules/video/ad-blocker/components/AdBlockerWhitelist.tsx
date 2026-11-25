@@ -1,11 +1,11 @@
 import { useRef } from 'react';
 import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
-import { useAdBlockerWhitelist } from '~/modules/video/ad-blocker/useAdBlockerWhitelist';
 import type { ModuleTextInputProps } from '~/modules/moduleDefinition';
 import { ChannelPicker } from '~/UI/ChannelPicker';
+import { useAdBlockerWhitelist } from '../hooks/useAdBlockerWhitelist';
 import '~/assets/Scss/modules/ad-blocker-stats.scss';
 
-function AllowedChannel({
+function AllowedChannelChip({
   name,
   disabled,
   onRemove,
@@ -25,15 +25,15 @@ function AllowedChannel({
 }
 
 export function AdBlockerWhitelist(props: ModuleTextInputProps): React.JSX.Element {
-  const input = useRef<HTMLInputElement>(null);
-  const whitelist = useAdBlockerWhitelist(input, props);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const whitelist = useAdBlockerWhitelist(inputRef, props);
 
   return (
     <div className="zenx-ad-stats-whitelist">
       <ChannelPicker
         label={props.label}
         placeholder="Whitelist Channels"
-        inputRef={input}
+        inputRef={inputRef}
         value={whitelist.draft}
         query={whitelist.query}
         excluded={whitelist.channels}
@@ -47,19 +47,19 @@ export function AdBlockerWhitelist(props: ModuleTextInputProps): React.JSX.Eleme
         onKeyDown={whitelist.onKeyDown}
       >
         {whitelist.channels.map((channel) => (
-          <AllowedChannel
+          <AllowedChannelChip
             key={channel}
-            name={whitelist.names[channel] ?? channel}
+            name={whitelist.displayNames[channel] ?? channel}
             disabled={whitelist.saving || props.disabled}
             onRemove={() => whitelist.remove(channel)}
           />
         ))}
       </ChannelPicker>
-      {whitelist.error && (
+      {whitelist.error ? (
         <span id={whitelist.statusId} className="zenx-ad-stats-error" role="alert">
           {whitelist.error}
         </span>
-      )}
+      ) : null}
     </div>
   );
 }

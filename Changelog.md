@@ -14,6 +14,7 @@
 - Improved: Performance for ZenX overall.
 - Improved: ZenX Settings button to match Kick's native header buttons.
 - Improved: Completely overhauled ZenX Custom Chat.
+- Improved: Rewrote AdBlocker with a refreshed blocking notice and Ad Stats view.
 - Improved: ZenX UI.
 
 # November 17, 2026

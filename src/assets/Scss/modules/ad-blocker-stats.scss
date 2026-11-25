@@ -3,8 +3,8 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   overflow: hidden;
   border: 1px solid var(--zenx-border-subtle);
-  border-radius: var(--zenx-radius);
-  background: var(--zenx-input-background);
+  border-radius: var(--zenx-radius-large);
+  background: var(--zenx-background-elevated);
 }
 
 .zenx-ad-stats-card {
@@ -12,7 +12,7 @@
   min-width: 0;
   flex-direction: column;
   gap: 4px;
-  padding: 12px;
+  padding: 12px 14px;
   color: var(--zenx-text-muted);
   font-size: 11px;
   line-height: 1.4;
@@ -82,7 +82,7 @@
 
     &:hover,
     &:focus-visible {
-      background: var(--zenx-surface-active);
+      background: var(--zenx-settings-hover);
       color: var(--zenx-text);
     }
 
@@ -104,11 +104,24 @@
   line-height: 1.4;
 }
 
+.zenx-ad-stats-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.zenx-ad-stats-heading {
+  color: var(--zenx-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
 .zenx-ad-stats-history {
   display: flex;
   max-height: 320px;
   flex-direction: column;
   overflow-y: auto;
+  border-top: 1px solid var(--zenx-border-subtle);
 }
 
 .zenx-ad-stats-row {

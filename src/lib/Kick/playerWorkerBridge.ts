@@ -1,6 +1,7 @@
-import type { BlockedVodSegment } from '~/modules/video/ad-blocker/adBlockerPlaylist';
-import type { createLiveAdSource } from '~/modules/video/ad-blocker/adBlockerLive';
 import type { getChannel } from '~/lib/Kick/getChannel';
+import type { createLiveAdSource } from '~/modules/video/ad-blocker/core/liveSource';
+import type { PlaylistRewriteResult } from '~/modules/video/ad-blocker/core/playlist';
+import type { BlockedAdSegment } from '~/modules/video/ad-blocker/core/types';
 
 export const controlMessage = '__zenx_player_worker__';
 
@@ -17,24 +18,16 @@ export interface AdBlockReport {
   name: string;
   kind: 'live' | 'vod';
   channel: string;
-  segments: BlockedVodSegment[];
+  segments: BlockedAdSegment[];
 }
 
-// Serialized into IVS workers. Helpers are passed explicitly rather than imported there.
+// Serialized into Kick's IVS worker via `.toString()`. Every helper must be passed as an argument, never imported.
 export function runPlayerWorkerBridge(
   entry: string,
   initial: PlayerWorkerSettings,
   protocol: string,
-  domains: string[],
-  rewriteAds: (
-    body: string,
-    source: string,
-    domains: string[],
-    preserveTimeline: boolean,
-  ) => {
-    playlist: string;
-    segments: BlockedVodSegment[];
-  },
+  adDomains: string[],
+  rewriteAds: (body: string, source: string, domains: string[], preserveTimeline: boolean) => PlaylistRewriteResult,
   rewriteQuality: (body: string) => string,
   replaceBody: (response: Response, body: string, contentType: string) => Response,
   createLiveSource: typeof createLiveAdSource,
@@ -43,103 +36,140 @@ export function runPlayerWorkerBridge(
 ): void {
   const transport = self as unknown as { postMessage: (message: AdBlockReport) => void };
   const nativeFetch = self.fetch.bind(self);
-  const liveSource = createLiveSource(nativeFetch, loadChannel);
-  let cancellation = new AbortController();
+  const resolveLiveSource = createLiveSource(nativeFetch, loadChannel);
+
   const state = { settings: initial, revision: 0, ready: false };
-  const backlog: MessageEventInit[] = [];
-  const reported = new Set<string>();
-  const separateAudio = new Set<string>();
-  const liveMedia = new Set<string>();
-  const mediaPath = (address: string, base: string): string => {
+  const pendingMessages: MessageEventInit[] = [];
+  const reportedIds = new Set<string>();
+  const separateAudioPaths = new Set<string>();
+  const liveMediaPaths = new Set<string>();
+  let cancellation = new AbortController();
+
+  const normalizeMediaPath = (address: string, base: string): string => {
     const url = new URL(address, base);
     return `${url.origin}${url.pathname}`;
   };
-  const trackAudio = (body: string, base: string): void => {
-    if (!/#EXT-X-MEDIA:[^\n]*\bTYPE=AUDIO\b|#EXT-X-STREAM-INF:[^\n]*\bAUDIO=/u.test(body)) return;
+
+  const addBounded = (set: Set<string>, value: string, limit: number): void => {
+    set.add(value);
+    if (set.size > limit) {
+      const oldest = set.values().next().value;
+      if (oldest !== undefined) set.delete(oldest);
+    }
+  };
+
+  const collectPlaylistReferences = (body: string): string[] => {
+    const references: string[] = [];
     for (const line of body.split('\n')) {
       const text = line.trim();
-      const references = text.startsWith('#')
-        ? [...text.matchAll(/URI="([^"]+)"/gu)].map((match) => match[1])
-        : text
-          ? [text]
-          : [];
-      for (const reference of references) {
-        separateAudio.add(mediaPath(reference, base));
-        if (separateAudio.size > 256) separateAudio.delete(separateAudio.values().next().value!);
+      if (!text) continue;
+      if (text.startsWith('#')) {
+        for (const match of text.matchAll(/\bURI="([^"]+)"/gu)) references.push(match[1]);
+      } else {
+        references.push(text);
       }
     }
+    return references;
+  };
+
+  const recordSeparateAudioTracks = (body: string, base: string): void => {
+    if (!/#EXT-X-MEDIA:[^\n]*\bTYPE=AUDIO\b|#EXT-X-STREAM-INF:[^\n]*\bAUDIO=/u.test(body)) return;
+    for (const reference of collectPlaylistReferences(body)) {
+      addBounded(separateAudioPaths, normalizeMediaPath(reference, base), 256);
+    }
+  };
+
+  const isVodPlaylistUrl = (url: URL): boolean =>
+    /^production-kick-vod[.-]/u.test(url.hostname) ||
+    url.hostname === 'stream.kick.com' ||
+    (url.hostname === 'web.kick.com' && url.pathname === '/api/v1/stream/manifest.m3u8');
+
+  const isValidSettings = (value: unknown): value is PlayerWorkerSettings => {
+    if (!value || typeof value !== 'object') return false;
+    const next = value as Partial<PlayerWorkerSettings>;
+    return (
+      typeof next.autoMaxQuality === 'boolean' &&
+      typeof next.blockLiveAds === 'boolean' &&
+      typeof next.blockVodAds === 'boolean' &&
+      typeof next.liveChannel === 'string' &&
+      (next.liveChannel === '' || /^[a-z0-9_-]{1,100}$/u.test(next.liveChannel)) &&
+      typeof next.channel === 'string' &&
+      next.channel.length <= 100 &&
+      Array.isArray(next.whitelist) &&
+      next.whitelist.length <= 100 &&
+      next.whitelist.every((channel) => typeof channel === 'string' && /^[a-z0-9_-]{1,100}$/u.test(channel))
+    );
   };
 
   self.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const { settings, revision } = state;
-    const active = cancellation.signal;
+    const activeSignal = cancellation.signal;
     const url = new URL(input instanceof Request ? input.url : String(input), entry);
     const response = await nativeFetch(input instanceof Request ? input : url.href, init);
-    if (
-      (!settings.blockLiveAds && !settings.blockVodAds && !settings.autoMaxQuality) ||
-      !response.ok ||
-      !/\.m3u8$/iu.test(url.pathname)
-    )
+
+    const anyFeatureActive = settings.blockLiveAds || settings.blockVodAds || settings.autoMaxQuality;
+    if (!anyFeatureActive || !response.ok || !/\.m3u8$/iu.test(url.pathname)) {
       return response;
+    }
+
     try {
       const body = await response.clone().text();
       const source = response.url || url.href;
-      const liveAllowed =
+      const whitelisted = settings.whitelist.includes(settings.channel);
+
+      const canBlockLive =
         settings.blockLiveAds &&
-        settings.liveChannel === settings.channel &&
+        !whitelisted &&
         Boolean(settings.liveChannel) &&
-        !settings.whitelist.includes(settings.channel) &&
+        settings.liveChannel === settings.channel &&
         /(?:^|\.)live-video\.net$/u.test(url.hostname);
-      let live = liveAllowed && liveMedia.has(mediaPath(url.href, entry));
-      let master = body;
-      if (liveAllowed && body.includes('#EXT-X-STREAM-INF:') && /#EXT-X-CUE-OUT|stitched-ad/iu.test(body)) {
-        const clean = await liveSource(settings.liveChannel, active);
+
+      let isLiveMedia = canBlockLive && liveMediaPaths.has(normalizeMediaPath(url.href, entry));
+      let workingBody = body;
+
+      if (canBlockLive && body.includes('#EXT-X-STREAM-INF:') && /#EXT-X-CUE-OUT|stitched-ad/iu.test(body)) {
+        const cleanMaster = await resolveLiveSource(settings.liveChannel, activeSignal);
         // Match the IVS channel path so another player's stream is never substituted.
-        if (clean && new URL(clean.address).pathname === url.pathname) {
-          master = clean.playlist;
-          live = true;
-          for (const line of master.split('\n')) {
-            const references = line.startsWith('#')
-              ? [...line.matchAll(/\bURI="([^"]+)"/gu)].map((match) => match[1])
-              : line.trim()
-                ? [line.trim()]
-                : [];
-            for (const reference of references) {
-              liveMedia.add(mediaPath(reference, clean.address));
-              if (liveMedia.size > 256) liveMedia.delete(liveMedia.values().next().value!);
-            }
+        if (cleanMaster && new URL(cleanMaster.address).pathname === url.pathname) {
+          workingBody = cleanMaster.playlist;
+          isLiveMedia = true;
+          for (const reference of collectPlaylistReferences(workingBody)) {
+            addBounded(liveMediaPaths, normalizeMediaPath(reference, cleanMaster.address), 256);
           }
         }
       }
-      trackAudio(master, source);
-      const vod =
-        settings.blockVodAds &&
-        !settings.whitelist.includes(settings.channel) &&
-        (/^production-kick-vod[.-]/u.test(url.hostname) ||
-          url.hostname === 'stream.kick.com' ||
-          (url.hostname === 'web.kick.com' && url.pathname === '/api/v1/stream/manifest.m3u8'));
-      const result =
-        vod || live
-          ? rewriteAds(
-              master,
-              source,
-              domains,
-              separateAudio.has(mediaPath(url.href, entry)) || separateAudio.has(mediaPath(source, entry)),
-            )
-          : { playlist: master, segments: [] };
-      const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
-      if (signal?.aborted || revision !== state.revision) return response;
-      const playlist = settings.autoMaxQuality ? rewriteQuality(result.playlist) : result.playlist;
-      if (playlist === body) return response;
-      const replacement = replaceBody(response, playlist, 'application/vnd.apple.mpegurl');
-      const segments = result.segments.filter(({ id }) => !reported.has(id));
-      if (segments.length) {
-        for (const { id } of segments) {
-          reported.add(id);
-          if (reported.size > 4096) reported.delete(reported.values().next().value!);
-        }
-        transport.postMessage({ name: protocol, kind: vod ? 'vod' : 'live', channel: settings.channel, segments });
+
+      recordSeparateAudioTracks(workingBody, source);
+
+      const isVodPlaylist = settings.blockVodAds && !whitelisted && isVodPlaylistUrl(url);
+      const preserveTimeline =
+        separateAudioPaths.has(normalizeMediaPath(url.href, entry)) ||
+        separateAudioPaths.has(normalizeMediaPath(source, entry));
+
+      const adResult =
+        isVodPlaylist || isLiveMedia
+          ? rewriteAds(workingBody, source, adDomains, preserveTimeline)
+          : { playlist: workingBody, segments: [] };
+
+      const callerSignal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+      if (callerSignal?.aborted || revision !== state.revision) return response;
+
+      const finalPlaylist = settings.autoMaxQuality ? rewriteQuality(adResult.playlist) : adResult.playlist;
+      if (finalPlaylist === body) return response;
+
+      const replacement = replaceBody(response, finalPlaylist, 'application/vnd.apple.mpegurl');
+      const freshSegments = adResult.segments.filter(({ id }) => !reportedIds.has(id));
+
+      if (freshSegments.length) {
+        for (const { id } of freshSegments) addBounded(reportedIds, id, 4_096);
+        transport.postMessage({
+          name: protocol,
+          kind: isVodPlaylist ? 'vod' : 'live',
+          channel: settings.channel,
+          segments: freshSegments,
+        });
       }
+
       return replacement;
     } catch {
       return response;
@@ -147,45 +177,39 @@ export function runPlayerWorkerBridge(
   };
 
   self.addEventListener('message', (event: MessageEvent<unknown>) => {
-    const message = event.data as { name?: string; settings?: PlayerWorkerSettings } | null;
+    const message = event.data as { name?: string; settings?: unknown } | null;
     if (message?.name === protocol) {
       event.stopImmediatePropagation();
-      const next = message.settings;
-      if (
-        !next ||
-        typeof next !== 'object' ||
-        typeof next.autoMaxQuality !== 'boolean' ||
-        typeof next.blockLiveAds !== 'boolean' ||
-        typeof next.blockVodAds !== 'boolean' ||
-        typeof next.liveChannel !== 'string' ||
-        (next.liveChannel !== '' && !/^[a-z0-9_-]{1,100}$/u.test(next.liveChannel)) ||
-        typeof next.channel !== 'string' ||
-        next.channel.length > 100 ||
-        !Array.isArray(next.whitelist) ||
-        next.whitelist.length > 100 ||
-        !next.whitelist.every((channel) => typeof channel === 'string' && /^[a-z0-9_-]{1,100}$/u.test(channel))
-      )
-        return;
-      state.settings = next;
-      state.revision++;
-      liveMedia.clear();
+      if (!isValidSettings(message.settings)) return;
+      state.settings = message.settings;
+      state.revision += 1;
+      liveMediaPaths.clear();
       cancellation.abort();
       cancellation = new AbortController();
       return;
     }
+
     if (!state.ready) {
       event.stopImmediatePropagation();
-      backlog.push({ data: event.data, origin: event.origin, lastEventId: event.lastEventId, ports: [...event.ports] });
+      pendingMessages.push({
+        data: event.data,
+        origin: event.origin,
+        lastEventId: event.lastEventId,
+        ports: [...event.ports],
+      });
     }
   });
+
   Promise.resolve()
     .then(() => loadEntry(entry))
     .then(() => {
       state.ready = true;
-      for (const message of backlog.splice(0)) self.dispatchEvent(new MessageEvent('message', message));
+      for (const message of pendingMessages.splice(0)) {
+        self.dispatchEvent(new MessageEvent('message', message));
+      }
     })
     .catch((error: unknown) => {
-      backlog.splice(0).forEach((message) => message.ports?.forEach((port) => port.close()));
+      pendingMessages.splice(0).forEach((message) => message.ports?.forEach((port) => port.close()));
       setTimeout(() => {
         throw error;
       });

@@ -1,18 +1,34 @@
 import { useSyncExternalStore } from 'react';
 import { EditorPanel } from '~/UI/EditorPanel';
-import { adBlockerStats, resetAdBlockerStats } from '~/modules/video/ad-blocker/adBlockerState';
-import type { AdBlockerHistoryRecord } from '~/modules/video/ad-blocker/adBlockerState';
 import type { ModuleEditorProps } from '~/modules/moduleDefinition';
+import { adBlockerStats, resetAdBlockerStats } from '../core/statsStore';
+import type { AdBlockerHistoryRecord, AdBlockKind } from '../core/types';
 import '~/assets/Scss/modules/ad-blocker-stats.scss';
 
-function durationLabel(seconds: number): string {
+const ActivityKindLabels: Record<AdBlockKind, string> = {
+  live: 'Live ad segments blocked',
+  vod: 'VOD ad segments blocked',
+  endStream: 'End-screen ads blocked',
+  banners: 'Banner ads blocked',
+};
+
+function formatDuration(seconds: number): string {
   const whole = Math.floor(seconds);
   const minutes = Math.floor(whole / 60);
   if (minutes >= 60) return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
   return minutes ? `${minutes}m ${whole % 60}s` : `${whole}s`;
 }
 
-function AdBlockerSummaryStat({ label, value }: { label: string; value: string }): React.JSX.Element {
+function formatTimestamp(occurredAt: number): string {
+  return new Date(occurredAt).toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function SummaryMetric({ label, value }: { label: string; value: string }): React.JSX.Element {
   return (
     <div className="zenx-ad-stats-card">
       <span className="zenx-ad-stats-value">{value}</span>
@@ -21,27 +37,16 @@ function AdBlockerSummaryStat({ label, value }: { label: string; value: string }
   );
 }
 
-function AdBlockerHistoryRow({ event }: { event: AdBlockerHistoryRecord }): React.JSX.Element {
-  const labels = {
-    live: 'Live ad segments blocked',
-    vod: 'VOD ad segments blocked',
-    endStream: 'End-screen ads blocked',
-    banners: 'Banner ads blocked',
-  };
+function ActivityRow({ event }: { event: AdBlockerHistoryRecord }): React.JSX.Element {
   return (
     <div className="zenx-ad-stats-row">
       <span className="zenx-ad-stats-channel">{event.channel || 'Unknown channel'}</span>
       <span className="zenx-ad-stats-kind">
-        {labels[event.kind]}: {event.count.toLocaleString()}
-        {event.seconds > 0 ? ` · ${durationLabel(event.seconds)}` : ''}
+        {ActivityKindLabels[event.kind]}: {event.count.toLocaleString()}
+        {event.seconds > 0 ? ` · ${formatDuration(event.seconds)}` : ''}
       </span>
       <time className="zenx-ad-stats-time" dateTime={new Date(event.occurredAt).toISOString()}>
-        {new Date(event.occurredAt).toLocaleString(undefined, {
-          month: 'short',
-          day: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-        })}
+        {formatTimestamp(event.occurredAt)}
       </time>
     </div>
   );
@@ -49,7 +54,9 @@ function AdBlockerHistoryRow({ event }: { event: AdBlockerHistoryRecord }): Reac
 
 export function AdBlockerStatsEditor({ onClose }: ModuleEditorProps): React.JSX.Element {
   const stats = useSyncExternalStore(adBlockerStats.subscribe, adBlockerStats.getSnapshot);
-  const hasStats = stats.live + stats.vod + stats.endStream + stats.banners > 0;
+  const totalVideoSegments = stats.live + stats.vod;
+  const totalPageAds = stats.banners + stats.endStream;
+  const hasActivity = totalVideoSegments + totalPageAds > 0;
 
   return (
     <EditorPanel
@@ -59,7 +66,7 @@ export function AdBlockerStatsEditor({ onClose }: ModuleEditorProps): React.JSX.
         <button
           type="button"
           className="zenx-editor-button"
-          disabled={stats.loading || (!hasStats && stats.history.length === 0)}
+          disabled={stats.loading || (!hasActivity && stats.history.length === 0)}
           onClick={resetAdBlockerStats}
         >
           Clear saved activity
@@ -68,32 +75,35 @@ export function AdBlockerStatsEditor({ onClose }: ModuleEditorProps): React.JSX.
       onDone={onClose}
     >
       <div className="zenx-ad-stats-summary" role="group" aria-label="Blocking totals">
-        <AdBlockerSummaryStat label="Video ad segments blocked" value={(stats.live + stats.vod).toLocaleString()} />
-        <AdBlockerSummaryStat label="Video ad time skipped" value={durationLabel(stats.seconds)} />
-        <AdBlockerSummaryStat
-          label="Banner and end-screen ads"
-          value={(stats.banners + stats.endStream).toLocaleString()}
-        />
+        <SummaryMetric label="Video ad segments blocked" value={totalVideoSegments.toLocaleString()} />
+        <SummaryMetric label="Video ad time skipped" value={formatDuration(stats.seconds)} />
+        <SummaryMetric label="Banner and end-screen ads" value={totalPageAds.toLocaleString()} />
       </div>
+
       {stats.loading ? (
         <span className="zenx-ad-stats-status" role="status">
           Loading saved activity…
         </span>
       ) : null}
+
       {stats.error ? (
         <span className="zenx-ad-stats-status" role="alert">
           {stats.error}
         </span>
       ) : null}
-      {!stats.loading && !hasStats && !stats.error ? (
+
+      {!stats.loading && !hasActivity && !stats.error ? (
         <span className="zenx-ad-stats-status">No saved blocking actions yet.</span>
       ) : null}
+
       {stats.history.length > 0 ? (
-        <div className="zenx-ad-stats-history">
-          <span>Recent activity</span>
-          {stats.history.map((event) => (
-            <AdBlockerHistoryRow key={event.id} event={event} />
-          ))}
+        <div className="zenx-ad-stats-section">
+          <span className="zenx-ad-stats-heading">Recent activity</span>
+          <div className="zenx-ad-stats-history">
+            {stats.history.map((event) => (
+              <ActivityRow key={event.id} event={event} />
+            ))}
+          </div>
         </div>
       ) : null}
     </EditorPanel>

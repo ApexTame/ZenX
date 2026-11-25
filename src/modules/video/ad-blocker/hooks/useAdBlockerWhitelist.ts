@@ -1,21 +1,22 @@
 import { useId, useState } from 'react';
 import type { KeyboardEvent, RefObject } from 'react';
 import type { KickChannelSuggestion } from '~/lib/Kick/searchChannels';
-import { normalizeAdBlockerChannel, parseAdBlockerWhitelist } from '~/modules/video/ad-blocker/adBlockerState';
 import type { ModuleTextInputProps } from '~/modules/moduleDefinition';
+import { normalizeChannelSlug, parseWhitelist } from '../core/preferences';
+import { MaxWhitelistedChannels } from '../core/types';
 
 export function useAdBlockerWhitelist(
   input: RefObject<HTMLInputElement | null>,
   { value, onChange, disabled }: ModuleTextInputProps,
 ) {
-  const channels = parseAdBlockerWhitelist(value);
+  const channels = parseWhitelist(value);
   const statusId = useId();
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [names, setNames] = useState<Record<string, string>>({});
+  const [displayNames, setDisplayNames] = useState<Record<string, string>>({});
 
-  const save = async (next: string[]): Promise<boolean> => {
+  const persist = async (next: string[]): Promise<boolean> => {
     if (saving || disabled) return false;
     setSaving(true);
     setError('');
@@ -30,8 +31,8 @@ export function useAdBlockerWhitelist(
     }
   };
 
-  const add = async (value: string, username?: string): Promise<void> => {
-    const channel = normalizeAdBlockerChannel(value);
+  const add = async (rawValue: string, username?: string): Promise<void> => {
+    const channel = normalizeChannelSlug(rawValue);
     if (!channel) {
       setError('Enter a channel name, @name, or Kick channel link.');
       return;
@@ -40,23 +41,30 @@ export function useAdBlockerWhitelist(
       setError('This channel is already allowed.');
       return;
     }
-    if (channels.length >= 100) {
-      setError('You can allow up to 100 channels. Remove one to add another.');
+    if (channels.length >= MaxWhitelistedChannels) {
+      setError(`You can allow up to ${MaxWhitelistedChannels} channels. Remove one to add another.`);
       return;
     }
-    if (await save([...channels, channel])) {
-      if (username) setNames((current) => ({ ...current, [channel]: username }));
+    if (await persist([...channels, channel])) {
+      if (username) setDisplayNames((current) => ({ ...current, [channel]: username }));
       setDraft('');
       input.current?.focus();
     }
   };
 
   const remove = async (channel: string): Promise<void> => {
-    if (await save(channels.filter((entry) => entry !== channel))) input.current?.focus();
+    if (await persist(channels.filter((entry) => entry !== channel))) {
+      input.current?.focus();
+    }
   };
 
   const select = (channel: KickChannelSuggestion): void => {
     add(channel.slug, channel.username);
+  };
+
+  const changeDraft = (next: string): void => {
+    setDraft(next);
+    setError('');
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
@@ -73,16 +81,13 @@ export function useAdBlockerWhitelist(
     channels,
     statusId,
     draft,
-    query: normalizeAdBlockerChannel(draft) ?? draft.trim(),
+    query: normalizeChannelSlug(draft) ?? draft.trim(),
     error,
     saving,
-    names,
+    displayNames,
     select,
     remove,
+    changeDraft,
     onKeyDown,
-    changeDraft(value: string): void {
-      setDraft(value);
-      setError('');
-    },
   };
 }
