@@ -3,6 +3,7 @@
   min-height: 39px;
   gap: 5px;
   padding: 0 10px 8px;
+  border-bottom: 1px solid var(--zenx-border-subtle);
   overflow-x: auto;
   scrollbar-width: none;
 
@@ -12,27 +13,34 @@
 
   button {
     min-width: max-content;
-    height: 30px;
+    height: 29px;
     flex: none;
-    padding: 0 11px;
-    border: 0;
-    border-radius: 7px;
-    background: var(--zenx-surface-muted);
-    color: var(--zenx-text-secondary);
+    padding: 0 10px;
+    border: 1px solid var(--zenx-border-subtle);
+    border-radius: var(--zenx-radius);
+    background: var(--zenx-background-elevated);
+    color: var(--zenx-text);
+    font-size: 12px;
     font-weight: 650;
     white-space: nowrap;
     cursor: pointer;
 
     &:hover,
     &:focus-visible {
+      border-color: var(--zenx-border);
       background: var(--zenx-settings-hover);
       color: var(--zenx-text);
-      outline: 0;
+    }
+
+    &:focus-visible {
+      outline: 1px solid var(--zenx-accent);
+      outline-offset: -1px;
     }
 
     &.active {
+      border-color: var(--zenx-accent);
       background: var(--zenx-accent);
-      color: var(--zenx-text);
+      color: #fff;
     }
   }
 }

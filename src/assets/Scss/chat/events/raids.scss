@@ -1,11 +1,10 @@
 zenx-container {
   .zenx-event-raid {
-    width: auto;
-    max-width: 100%;
+    width: 100%;
     padding: 5px;
     margin-bottom: 5px;
-    border-left: 3px solid var(--zenx-kick-green);
-    background: var(--zenx-surface-muted);
+    border-left: 3px solid var(--zenx-kick-accent-color, var(--zenx-kick-green));
+    background: var(--zenx-event-bg-color);
 
     .raid-part {
       margin-left: 10px;
@@ -25,10 +24,6 @@ zenx-container {
 
       .bold {
         font-weight: 700;
-      }
-
-      span {
-        color: var(--zenx-text);
       }
     }
   }

@@ -9,8 +9,13 @@ export default function VodDownloaderButton({ host }: { host: HTMLElement }): Re
   return (
     <>
       <Tooltip content={downloadHint}>
-        <span tabIndex={!currentPlayback ? 0 : undefined} aria-label={!currentPlayback ? downloadHint : undefined}>
+        <span
+          className="zenx-downloader-trigger"
+          tabIndex={!currentPlayback ? 0 : undefined}
+          aria-label={!currentPlayback ? downloadHint : undefined}
+        >
           <button
+            type="button"
             className="zenx-downloader-button"
             aria-label={downloadHint}
             aria-expanded={open}

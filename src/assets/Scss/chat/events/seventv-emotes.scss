@@ -3,7 +3,7 @@ zenx-container {
     width: 100%;
     margin-bottom: 5px;
     overflow: hidden;
-    background: var(--zenx-surface-muted);
+    background: var(--zenx-event-bg-color);
     color: var(--zenx-text);
 
     .seventv-update-title {
@@ -13,7 +13,7 @@ zenx-container {
       gap: 8px;
       padding: 8px 10px;
       border: 0;
-      background: var(--zenx-surface-raised);
+      background: var(--zenx-event-bg-elevated);
       color: inherit;
       cursor: pointer;
       font: inherit;
@@ -60,7 +60,12 @@ zenx-container {
 
       &:hover,
       &:focus-visible {
-        background: var(--zenx-settings-hover);
+        background: var(--zenx-surface-active);
+      }
+
+      &:focus-visible {
+        outline: 1px solid var(--zenx-accent);
+        outline-offset: -1px;
       }
     }
 
@@ -101,6 +106,15 @@ zenx-container {
 
     &[data-collapsed] .seventv-update-content > div {
       padding-block: 0;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  zenx-container .zenx-event-emote-set {
+    .seventv-update-title > svg,
+    .seventv-update-content {
+      transition: none;
     }
   }
 }

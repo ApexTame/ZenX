@@ -11,10 +11,21 @@
     gap: 7px;
     padding: 0 12px;
     border: 0;
-    background: var(--zenx-surface-inset);
+    border-bottom: 1px solid var(--zenx-border-subtle);
+    background: var(--zenx-background);
     color: inherit;
-    font-weight: 750;
+    font-weight: 700;
     cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      background: var(--zenx-settings-hover);
+    }
+
+    &:focus-visible {
+      outline: 1px solid var(--zenx-accent);
+      outline-offset: -1px;
+    }
 
     > svg {
       width: 15px;
@@ -57,7 +68,7 @@
     }
 
     &[data-provider='seventv'] {
-      color: #70b8ff;
+      color: var(--zenx-provider-seventv);
     }
 
     &[data-provider='favorite'] {
@@ -77,7 +88,15 @@
   }
 
   .zenx-emote-set-count {
-    color: var(--zenx-text-disabled);
+    color: var(--zenx-text-muted);
+    font-size: 11px;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zenx-emote-menu-float .zenx-emote-menu-body .zenx-emote-set .zenx-emote-set-header > svg {
+    transition: none;
   }
 }

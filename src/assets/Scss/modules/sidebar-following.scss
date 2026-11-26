@@ -6,13 +6,16 @@ html[data-zenx-sidebar-pending] #sidebar-wrapper > .no-scrollbar:not([data-zenx-
   margin-bottom: 8px;
 
   button {
-    color: var(--zenx-text-secondary);
+    color: var(--zenx-text);
     background: transparent;
     border: 0;
     border-radius: var(--zenx-radius);
     font-family: inherit;
     font-weight: 600;
     cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
 
     &:hover {
       color: var(--zenx-text);
@@ -20,8 +23,8 @@ html[data-zenx-sidebar-pending] #sidebar-wrapper > .no-scrollbar:not([data-zenx-
     }
 
     &:focus-visible {
-      outline: 2px solid var(--zenx-text-secondary);
-      outline-offset: -2px;
+      outline: 1px solid var(--zenx-accent);
+      outline-offset: -1px;
     }
   }
 }
@@ -31,7 +34,7 @@ html[data-zenx-sidebar-pending] #sidebar-wrapper > .no-scrollbar:not([data-zenx-
   display: flex;
   gap: 12px;
   padding: 0 6px;
-  border-bottom: 1px solid var(--zenx-border);
+  border-bottom: 1px solid var(--zenx-border-subtle);
 
   > button {
     position: relative;
@@ -47,7 +50,8 @@ html[data-zenx-sidebar-pending] #sidebar-wrapper > .no-scrollbar:not([data-zenx-
     line-height: 16px;
 
     &:focus-visible {
-      outline: none;
+      outline: 1px solid var(--zenx-accent);
+      outline-offset: -2px;
     }
 
     &[aria-selected='true'] {
@@ -59,6 +63,7 @@ html[data-zenx-sidebar-pending] #sidebar-wrapper > .no-scrollbar:not([data-zenx-
         bottom: -1px;
         left: 0;
         height: 2px;
+        border-radius: 2px;
         background: var(--zenx-kick-accent-color);
         content: '';
       }
@@ -113,5 +118,11 @@ html[data-zenx-sidebar-pending] #sidebar-wrapper > .no-scrollbar:not([data-zenx-
     font: inherit;
     text-align: left;
     cursor: pointer;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zenx-sidebar-controls button {
+    transition: none;
   }
 }

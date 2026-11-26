@@ -4,7 +4,8 @@
   align-items: center;
   justify-content: space-between;
   padding: 0 10px 0 12px;
-  border-bottom: 1px solid var(--zenx-border);
+  border-bottom: 1px solid var(--zenx-border-subtle);
+  background: var(--zenx-background-elevated);
 
   .zenx-emote-menu-logo {
     display: grid;
@@ -13,9 +14,15 @@
     place-items: center;
     padding: 0;
     border: 0;
+    border-radius: var(--zenx-radius);
     background: transparent;
     color: inherit;
     cursor: pointer;
+
+    &:focus-visible {
+      outline: 1px solid var(--zenx-accent);
+      outline-offset: 1px;
+    }
 
     svg {
       width: 100%;
@@ -29,25 +36,30 @@
 
   .zenx-emote-menu-close {
     display: grid;
-    width: 30px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
     place-items: center;
     padding: 0;
     border: 0;
-    border-radius: 7px;
+    border-radius: var(--zenx-radius);
     background: transparent;
-    color: inherit;
+    color: var(--zenx-text);
     cursor: pointer;
 
     &:hover,
     &:focus-visible {
       background: var(--zenx-settings-hover);
-      outline: 0;
+      color: var(--zenx-text);
+    }
+
+    &:focus-visible {
+      outline: 1px solid var(--zenx-accent);
+      outline-offset: -1px;
     }
 
     svg {
-      width: 20px;
-      height: 20px;
+      width: 18px;
+      height: 18px;
     }
   }
 }

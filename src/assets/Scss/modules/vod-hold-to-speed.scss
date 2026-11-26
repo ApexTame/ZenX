@@ -8,8 +8,10 @@
   gap: 7px;
   padding: 8px 14px;
   color: var(--zenx-player-control-icon);
-  background: rgb(9 11 15 / 90%);
+  background: rgb(10 10 10 / 92%);
+  border: 1px solid var(--zenx-border);
   border-radius: 999px;
+  box-shadow: var(--zenx-player-menu-shadow);
   font-family: var(--zenx-font-family);
   font-size: 13px;
   font-weight: 700;

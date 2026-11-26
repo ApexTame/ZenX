@@ -10,17 +10,24 @@ zenx-container {
     overflow: hidden;
     color: var(--zenx-text);
     text-decoration: none;
-    background: var(--zenx-surface-muted);
+    background: var(--zenx-background-elevated);
     border: 1px solid var(--zenx-border-subtle);
-    border-radius: var(--zenx-radius);
-    box-shadow: 0 2px 8px rgb(0 0 0 / 24%);
-    transition: background-color 140ms ease;
+    border-radius: var(--zenx-radius-large);
+    box-shadow: 0 4px 12px rgb(0 0 0 / 28%);
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease;
 
     &:hover,
     &:focus-visible {
       color: var(--zenx-text);
       background: var(--zenx-settings-hover);
-      outline: 0;
+      border-color: var(--zenx-border);
+    }
+
+    &:focus-visible {
+      outline: 1px solid var(--zenx-accent);
+      outline-offset: 1px;
     }
 
     .zenx-clip-embed-thumb {
@@ -28,7 +35,7 @@ zenx-container {
       aspect-ratio: 16/9;
       flex: none;
       object-fit: cover;
-      border-radius: 2px;
+      border-radius: var(--zenx-radius);
     }
 
     .zenx-clip-embed-info {

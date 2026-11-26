@@ -10,18 +10,18 @@
 
     .zenx-user-card-action {
       display: grid;
-      width: 25px;
-      height: 25px;
+      width: 26px;
+      height: 26px;
       place-items: center;
       padding: 0;
       border: 0;
-      border-radius: 0;
+      border-radius: var(--zenx-radius);
       background: transparent;
-      color: var(--zenx-text-secondary);
+      color: var(--zenx-text);
       cursor: pointer;
-      opacity: 0.65;
+      opacity: 0.7;
       transition:
-        background 120ms ease,
+        background-color 120ms ease,
         color 120ms ease,
         opacity 120ms ease;
 
@@ -30,7 +30,11 @@
         background: var(--zenx-settings-hover);
         color: var(--zenx-text);
         opacity: 1;
-        outline: 0;
+      }
+
+      &:focus-visible {
+        outline: 1px solid var(--zenx-accent);
+        outline-offset: -1px;
       }
 
       &[data-role]:not([data-active]) {
@@ -78,11 +82,12 @@
     top: 62px;
     right: 8px;
     max-width: 220px;
-    padding: 5px 7px;
-    border: 1px solid var(--zenx-border);
+    padding: 6px 8px;
+    border: 1px solid color-mix(in srgb, var(--zenx-accent) 35%, var(--zenx-border));
     border-radius: var(--zenx-radius);
-    background: var(--zenx-surface-raised);
-    color: #ff6b76;
+    background: var(--zenx-background-elevated);
+    box-shadow: var(--zenx-shadow-elevated);
+    color: color-mix(in srgb, var(--zenx-accent) 82%, #fff);
     font-size: 11px;
   }
 }

@@ -4,6 +4,7 @@
 - Fixed: VOD heatmap failing to load across the full timeline on first open.
 - Fixed: Adaptive Speed recurring buffering and repeated playback speed changes.
 - Fixed: Chat Search filtering for @-prefixed usernames and native Kick emote icons in Chat Stats.
+- Fixed: VOD Download button now matches Kick's native channel action buttons.
 - Added: YouTube URL Previews and Twitch Clip Previews under Chat > URL Previews.
 - Added: Hide Custom Elements picker and manager under Layout > Custom.
 - Added: Sidebar Stream Preview Size setting under Sidebar.
@@ -15,7 +16,8 @@
 - Improved: ZenX Settings button to match Kick's native header buttons.
 - Improved: Completely overhauled ZenX Custom Chat.
 - Improved: Rewrote AdBlocker with a refreshed blocking notice and Ad Stats view.
-- Improved: ZenX UI.
+- Improved: Refreshed VOD Downloader, User Card, Emote Menu, Moderation Logger, and overlays to match ZenX's modern dark UI.
+- Improved: Higher-contrast white text across ZenX menus, tabs, controls, and Settings categories.
 
 # November 17, 2026
 

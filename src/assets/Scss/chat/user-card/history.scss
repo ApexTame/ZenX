@@ -9,7 +9,6 @@
 
     .zenx-user-card-timeline-list {
       min-height: 96px;
-      height: auto;
       max-height: 256px;
       flex: 0 1 auto;
       overflow-anchor: none;
@@ -31,9 +30,8 @@
         padding: 4px 10px;
         font-family: var(--zenx-font-family);
         font-size: 13px;
-        font-weight: 400;
         line-height: 1.5;
-        transition: background 100ms ease;
+        transition: background-color 100ms ease;
 
         &:hover {
           background: var(--zenx-settings-hover);
@@ -65,7 +63,6 @@
           min-width: 0;
           color: var(--zenx-text);
           overflow-wrap: anywhere;
-          word-break: break-word;
         }
 
         .zenx-user-card-message-line {
@@ -169,14 +166,15 @@
         padding: 9px 10px 6px;
         color: var(--zenx-text-muted);
         font-size: 10px;
-        font-weight: 400;
+        font-weight: 600;
+        letter-spacing: 0.3px;
         text-transform: uppercase;
 
         &::after {
           grid-column: 1;
           grid-row: 1;
           height: 1px;
-          background: var(--zenx-border);
+          background: var(--zenx-border-subtle);
           content: '';
         }
 
@@ -186,12 +184,12 @@
         }
 
         &[data-live] {
-          color: #ff3038;
+          color: var(--zenx-accent);
           font-size: 11px;
           font-weight: 700;
 
           &::after {
-            background: #ff3038;
+            background: color-mix(in srgb, var(--zenx-accent) 45%, transparent);
           }
         }
       }
@@ -209,7 +207,7 @@
       border: 1px solid var(--zenx-border);
       border-radius: 50%;
       background: var(--zenx-background-elevated);
-      box-shadow: 0 6px 18px rgb(0 0 0 / 45%);
+      box-shadow: var(--zenx-shadow-elevated);
       color: var(--zenx-text-secondary);
       pointer-events: none;
       transform: translateX(-50%);

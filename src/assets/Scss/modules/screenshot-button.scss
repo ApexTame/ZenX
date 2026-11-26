@@ -5,17 +5,23 @@
   flex: none;
   place-items: center;
   padding: 0;
-  color: #fff;
+  color: var(--zenx-player-control-icon);
   background: transparent;
   border: 0;
-  border-radius: var(--zenx-radius);
+  border-radius: var(--edge-radius-md, var(--zenx-radius));
   cursor: pointer;
-  transition: color 120ms ease;
+  transition:
+    color 120ms ease,
+    background-color 120ms ease;
 
   &:hover,
   &:focus-visible {
-    color: var(--zenx-player-control-icon);
-    outline: 0;
+    background: var(--edge-color-state-hovered, rgb(255 255 255 / 5%));
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--zenx-player-control-icon);
+    outline-offset: -4px;
   }
 
   &:active {
@@ -25,5 +31,11 @@
   svg {
     width: 18px;
     height: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zenx-screenshot-button {
+    transition: none;
   }
 }

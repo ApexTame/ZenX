@@ -3,18 +3,17 @@
   z-index: 2147483300;
   display: flex;
   width: min(392px, 100vw - 16px);
-  height: auto;
   max-height: min(512px, 100vh - 16px);
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--zenx-border);
-  border-radius: 4px;
+  border-radius: var(--zenx-radius-window);
   background: var(--zenx-background);
   box-shadow: var(--zenx-shadow-elevated);
   color: var(--zenx-text);
   font-family: var(--zenx-font-family);
   font-size: 12px;
-  animation: none;
+  animation: zenx-settings-popover-in 120ms ease-out;
 
   &.dragging {
     user-select: none;
@@ -56,10 +55,11 @@
 
 @media (prefers-reduced-motion: reduce) {
   .zenx-user-card {
-    .zenx-user-card-timeline-loader {
-      svg {
-        animation: none;
-      }
+    animation: none;
+
+    .spin,
+    .zenx-user-card-timeline-loader svg {
+      animation: none;
     }
   }
 }

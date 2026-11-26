@@ -6,12 +6,7 @@ zenx-container[data-zenx-fullscreen-chat] {
   flex-direction: column;
   width: min(var(--zenx-fullscreen-chat-width, 340px), 100% - 32px);
   min-height: 0;
-  height: auto;
-  max-height: none;
-  margin: 0;
-  padding: 0;
   overflow: hidden;
-  border: 0;
   border-radius: var(--zenx-radius-large);
   background: color-mix(in srgb, var(--zenx-background) var(--zenx-fullscreen-chat-opacity, 70%), transparent);
   font-size: var(--zenx-chat-font-size, var(--chatroom-font-size, 13px));

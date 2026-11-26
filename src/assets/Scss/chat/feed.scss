@@ -105,10 +105,10 @@ zenx-container {
     left: 50%;
     padding: 6px 12px;
     border: 1px solid var(--zenx-border);
-    border-radius: 5px;
+    border-radius: var(--zenx-radius-large);
     background: var(--zenx-background-elevated);
     color: var(--zenx-text);
-    box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+    box-shadow: var(--zenx-shadow-elevated);
     cursor: pointer;
     font-size: 12px;
     font-weight: 600;
@@ -117,7 +117,13 @@ zenx-container {
 
     &:hover,
     &:focus-visible {
+      border-color: var(--zenx-text-muted);
       background: var(--zenx-settings-hover);
+    }
+
+    &:focus-visible {
+      outline: 1px solid var(--zenx-accent);
+      outline-offset: 1px;
     }
   }
 
@@ -130,11 +136,11 @@ zenx-container {
     height: 32px;
     align-items: center;
     justify-content: center;
-    border: 1px solid var(--zenx-border-subtle);
-    border-radius: var(--zenx-radius);
+    border: 1px solid var(--zenx-border);
+    border-radius: var(--zenx-radius-large);
     color: var(--zenx-text);
-    background: var(--zenx-surface-raised);
-    box-shadow: 0 6px 18px rgb(0 0 0 / 35%);
+    background: var(--zenx-background-elevated);
+    box-shadow: var(--zenx-shadow-elevated);
     cursor: help;
     z-index: 3;
 
@@ -168,5 +174,11 @@ zenx-container {
       background-color 120ms ease,
       border-color 120ms ease,
       color 120ms ease;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  zenx-container .zenx-chat-status svg {
+    animation: none;
   }
 }

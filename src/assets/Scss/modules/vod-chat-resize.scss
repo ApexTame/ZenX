@@ -8,7 +8,7 @@
   padding: 0;
   border: 0;
   margin: 0;
-  background: var(--zenx-kick-green);
+  background: var(--zenx-kick-accent-color, var(--zenx-kick-green));
   cursor: ew-resize;
   opacity: 0;
   transition: opacity 200ms;
@@ -17,6 +17,12 @@
   &:focus-visible,
   &[data-active] {
     opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zenx-vod-resize-handle {
+    transition: none;
   }
 }
 

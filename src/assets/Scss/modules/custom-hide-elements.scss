@@ -195,7 +195,7 @@ html.zenx-picking .zenx-picker-hud button:not(:disabled) * {
   color: var(--zenx-text);
   background: var(--zenx-background);
   border: 1px solid var(--zenx-border);
-  border-radius: var(--zenx-radius-large);
+  border-radius: var(--zenx-radius-window);
   box-shadow: var(--zenx-shadow-elevated);
 }
 
@@ -248,6 +248,7 @@ html.zenx-picking .zenx-picker-hud button:not(:disabled) * {
 .zenx-picker-matches {
   color: var(--zenx-text);
   background: var(--zenx-surface-active);
+  font-variant-numeric: tabular-nums;
 }
 
 .zenx-picker-id,
@@ -290,6 +291,11 @@ html.zenx-picking .zenx-picker-hud button:not(:disabled) * {
   &:focus-visible {
     background: var(--zenx-settings-hover);
     border-color: var(--zenx-border);
+  }
+
+  &:focus-visible {
+    outline: 1px solid var(--zenx-accent);
+    outline-offset: 1px;
   }
 
   &:disabled {

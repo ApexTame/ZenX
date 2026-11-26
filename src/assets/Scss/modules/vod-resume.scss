@@ -10,9 +10,10 @@ a:has(> .zenx-vod-resume-time) {
     padding: 2px 4px;
     border-radius: var(--zenx-radius);
     background: rgb(0 0 0 / 85%);
-    color: #fff;
+    color: var(--zenx-player-control-icon);
     font-size: 12px;
     font-weight: 650;
+    font-variant-numeric: tabular-nums;
     line-height: 16px;
     white-space: nowrap;
     pointer-events: none;

@@ -4,7 +4,7 @@
 
   &:hover,
   &:focus-visible {
-    color: var(--zenx-kick-green);
+    color: var(--zenx-kick-accent-color, var(--zenx-kick-green));
   }
 }
 

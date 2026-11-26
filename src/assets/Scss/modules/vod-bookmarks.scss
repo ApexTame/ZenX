@@ -8,16 +8,22 @@
   color: var(--zenx-player-control-icon);
   background: transparent;
   border: 0;
-  border-radius: var(--zenx-radius);
+  border-radius: var(--edge-radius-md, var(--zenx-radius));
   cursor: pointer;
   transition:
     color 120ms ease,
+    background-color 120ms ease,
     transform 120ms ease;
 
   &:hover,
   &:focus-visible {
     color: var(--zenx-kick-accent-color);
-    outline: 0;
+    background: var(--edge-color-state-hovered, rgb(255 255 255 / 5%));
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--zenx-player-control-icon);
+    outline-offset: -4px;
   }
 
   &:active {

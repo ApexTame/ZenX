@@ -43,9 +43,10 @@
 .zenx-command-heading {
   display: block;
   padding: 3px 6px 5px;
-  color: var(--zenx-text-secondary);
+  color: var(--zenx-text-muted);
   font-size: 11px;
   font-weight: 700;
+  letter-spacing: 0.3px;
   line-height: 1.2;
   text-transform: uppercase;
 }
@@ -57,9 +58,9 @@
   gap: 2px;
   padding: 6px 10px;
   border: 0;
-  border-radius: 2px;
+  border-radius: var(--zenx-radius);
   background: transparent;
-  color: #fff;
+  color: var(--zenx-text);
   font-family: inherit;
   text-align: left;
   cursor: pointer;
@@ -69,16 +70,20 @@
   &:focus-visible,
   &:active {
     background: var(--zenx-settings-hover);
-    outline: none;
+  }
+
+  &:focus-visible {
+    outline: 1px solid var(--zenx-accent);
+    outline-offset: -1px;
   }
 
   &[data-selected] {
-    background: rgb(42 45 50 / 67%);
+    background: var(--zenx-surface-active);
   }
 
   .zenx-command-name {
-    font-size: 14px;
-    font-weight: 500;
+    font-size: 13px;
+    font-weight: 600;
     line-height: 1.25;
   }
 
@@ -87,7 +92,7 @@
   }
 
   .zenx-command-desc {
-    color: var(--color-gray-500, #6b7280);
+    color: var(--zenx-text-muted);
     font-size: 12px;
     line-height: 1.25;
     white-space: normal;

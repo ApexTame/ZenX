@@ -18,10 +18,19 @@
   border: 0;
   border-radius: var(--edge-radius-md, var(--zenx-radius));
   cursor: pointer;
+  transition:
+    color 120ms ease,
+    background-color 120ms ease,
+    opacity 120ms ease;
 
   &:hover:not(:disabled),
   &:focus-visible {
     background: var(--edge-color-state-hovered, rgb(255 255 255 / 5%));
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--zenx-player-control-icon);
+    outline-offset: -4px;
   }
 
   &:disabled {
@@ -51,4 +60,10 @@
   max-width: 100%;
   justify-self: end;
   text-transform: capitalize;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zenx-compressor-button {
+    transition: none;
+  }
 }

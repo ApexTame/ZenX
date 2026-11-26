@@ -6,9 +6,9 @@
 
   &[data-variant='kick'] .zenx-tooltip-content {
     padding: 5px 7px;
-    color: #080808;
+    color: var(--zenx-text-contrast);
     background: var(--zenx-tooltip-surface);
-    border-radius: 6px;
+    border-radius: var(--zenx-radius-large);
     font: 500 14px/20px var(--zenx-font-family);
   }
 

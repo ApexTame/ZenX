@@ -6,9 +6,9 @@ zenx-container {
     display: inline-flex;
     overflow: hidden;
     border: 1px solid var(--zenx-border);
-    border-radius: var(--zenx-radius);
-    background: var(--zenx-chat-input-background);
-    box-shadow: 0 4px 14px rgb(0 0 0 / 40%);
+    border-radius: var(--zenx-radius-large);
+    background: var(--zenx-background-elevated);
+    box-shadow: var(--zenx-shadow-elevated);
     z-index: 2;
   }
 
@@ -45,11 +45,16 @@ zenx-container {
 
     &:hover,
     &:focus-visible {
-      background: var(--zenx-surface-raised);
+      background: var(--zenx-surface-active);
       color: var(--zenx-text);
       transform: none;
       translate: none;
       scale: none;
+    }
+
+    &:focus-visible {
+      outline: 1px solid var(--zenx-accent);
+      outline-offset: -1px;
     }
 
     &:disabled {

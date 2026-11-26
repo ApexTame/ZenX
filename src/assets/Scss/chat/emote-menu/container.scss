@@ -23,10 +23,11 @@
     overflow: hidden;
     contain: layout style;
     border: 1px solid var(--zenx-border);
-    border-radius: var(--zenx-radius-large);
-    background: var(--zenx-surface-inset);
+    border-radius: var(--zenx-radius-window);
+    background: var(--zenx-background);
     box-shadow: var(--zenx-shadow-elevated);
     color: var(--zenx-text);
+    animation: zenx-settings-popover-in 120ms ease-out;
   }
 
   button {
@@ -35,5 +36,11 @@
       border-color 140ms ease,
       color 140ms ease,
       opacity 140ms ease;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zenx-emote-menu-float .zenx-emote-menu {
+    animation: none;
   }
 }

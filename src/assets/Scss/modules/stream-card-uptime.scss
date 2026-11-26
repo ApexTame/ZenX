@@ -6,10 +6,11 @@
   pointer-events: none;
   display: block;
   padding: 4px 6px;
-  color: #fff;
+  color: var(--zenx-player-control-icon);
   background: color-mix(in oklab, var(--color-surface-bg-default) 80%, transparent);
-  border-radius: 4px;
+  border-radius: var(--zenx-radius);
   font-size: 12px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   line-height: 16px;
 }

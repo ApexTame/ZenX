@@ -49,7 +49,7 @@
   min-width: 0;
   padding: 0 8px;
   border-radius: var(--edge-radius-md, var(--zenx-radius));
-  color: var(--color-surface-fg-subtle, var(--zenx-text-secondary));
+  color: var(--color-surface-fg-default, var(--zenx-text));
   transition:
     background-color 140ms ease,
     color 140ms ease;
@@ -84,6 +84,7 @@
       bottom: -4px;
       left: 30%;
       height: 2px;
+      border-radius: 2px;
       background: var(--color-surface-fg-brand, var(--zenx-accent));
       content: '';
     }
@@ -103,9 +104,11 @@
   z-index: 5;
   display: grid;
   grid-template-rows: 0fr;
+  pointer-events: none;
   transition: grid-template-rows 280ms ease;
   &[data-open] {
     grid-template-rows: 1fr;
+    pointer-events: auto;
   }
 }
 .zenx-mod-logger-clip {
@@ -117,8 +120,12 @@
   flex-direction: column;
   height: min(350px, 42vh);
   min-height: 0;
-  border-bottom: 1px solid var(--color-surface-fg-decorative, var(--zenx-border));
-  background: var(--zenx-surface-muted);
+  margin: 8px;
+  overflow: hidden;
+  border: 1px solid var(--zenx-border);
+  border-radius: var(--zenx-radius-window);
+  background: var(--zenx-background);
+  box-shadow: var(--zenx-shadow-elevated);
 }
 .zenx-mod-logger-header {
   display: flex;
@@ -128,8 +135,9 @@
   height: 40px;
   flex: none;
   padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--zenx-border-subtle);
   font-weight: 600;
-  background: var(--zenx-surface-raised);
+  background: var(--zenx-background-elevated);
 }
 .zenx-mod-logger-tools {
   display: flex;
@@ -141,9 +149,14 @@
     height: 28px;
     padding: 6px;
     border-radius: var(--zenx-radius);
+    color: var(--zenx-text);
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
   }
   button:hover:enabled {
-    background: var(--edge-color-state-hovered, rgb(255 255 255 / 5%));
+    background: var(--zenx-settings-hover);
+    color: var(--zenx-text);
   }
   svg {
     width: 15px;
@@ -156,14 +169,18 @@
   gap: 8px;
   min-height: 32px;
   flex: none;
-  margin: 0 10px 8px;
+  margin: 8px 10px;
   padding: 0 8px;
-  border: 1px solid var(--color-surface-fg-decorative, var(--zenx-border));
-  border-radius: var(--zenx-radius);
-  color: var(--color-surface-fg-subtle, var(--zenx-text-muted));
-  background: var(--color-surface-bg-lowest, var(--zenx-background));
+  border: 1px solid var(--zenx-border);
+  border-radius: var(--zenx-radius-large);
+  color: var(--zenx-text-muted);
+  background: var(--zenx-background-elevated);
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
   &:focus-within {
-    border-color: var(--color-surface-fg-subtle, var(--zenx-text-muted));
+    border-color: var(--zenx-accent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--zenx-accent) 22%, transparent);
   }
   svg {
     width: 12px;
@@ -174,10 +191,14 @@
     min-width: 0;
     width: 100%;
     padding: 6px 0;
-    color: var(--color-surface-fg-default, var(--zenx-text));
+    color: var(--zenx-text);
     background: transparent;
     border: 0;
     outline: 0;
+
+    &::placeholder {
+      color: var(--zenx-text-muted);
+    }
   }
 }
 .zenx-mod-logger-list {
@@ -196,20 +217,21 @@
   gap: 6px;
   min-height: 100%;
   padding: 24px 14px;
-  color: var(--color-surface-fg-subtle, var(--zenx-text-secondary));
+  color: var(--zenx-text);
   text-align: center;
   span + span {
-    color: var(--color-surface-fg-subtle, var(--zenx-text-muted));
+    color: var(--zenx-text-muted);
     font-size: 11px;
   }
 }
 .zenx-mod-logger-footer {
   flex: none;
   padding: 7px 10px;
-  border-top: 1px solid var(--color-surface-fg-decorative, var(--zenx-border-subtle));
-  color: var(--color-surface-fg-subtle, var(--zenx-text-muted));
+  border-top: 1px solid var(--zenx-border-subtle);
+  color: var(--zenx-text-muted);
   font-size: 10px;
-  background: var(--zenx-surface-raised);
+  font-variant-numeric: tabular-nums;
+  background: var(--zenx-background-elevated);
 }
 .zenx-mod-logger-row {
   padding: 5px 10px;
@@ -218,7 +240,7 @@
   overflow-wrap: anywhere;
 
   &:hover {
-    background: var(--edge-color-state-hovered, rgb(255 255 255 / 5%));
+    background: var(--zenx-settings-hover);
   }
   .zenx-chat-message-moderated {
     white-space: normal;
