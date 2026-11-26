@@ -21,7 +21,7 @@ export function ChatSearchHeader({
   return (
     <div className="zenx-search-header" onPointerDown={onDrag}>
       <ZenXIcon aria-hidden="true" />
-      <span className="title">Search</span>
+      <span className="title">Stream Search</span>
       <Tooltip content={transparent ? 'Opaque' : 'Transparent'}>
         <button
           type="button"

@@ -7,10 +7,12 @@ import { ChatSearchResults } from '~/modules/chat/chat-search/components/ChatSea
 import { ChatSearchSidebar } from '~/modules/chat/chat-search/components/ChatSearchSidebar';
 import { ChatSearchStats } from '~/modules/chat/chat-search/components/ChatSearchStats';
 import { ChatSearchCopyNotice, ChatSearchFooter } from '~/modules/chat/chat-search/components/ChatSearchStatus';
+import { ChatSearchTranscript } from '~/modules/chat/chat-search/components/ChatSearchTranscript';
 import { ChatSearchUsers } from '~/modules/chat/chat-search/components/ChatSearchUsers';
 import type { ChatSearchSession } from '~/modules/chat/chat-search/core/searchSession';
 import type { SearchResults } from '~/modules/chat/chat-search/core/searchTypes';
 import { useSearchPanel } from '~/modules/chat/chat-search/hooks/useSearchPanel';
+import { useVodTranscript } from '~/modules/chat/chat-search/hooks/useVodTranscript';
 
 interface ChatSearchPanelProps {
   session: ChatSearchSession;
@@ -39,6 +41,7 @@ function getEmptyState(results: SearchResults, isVod: boolean): { title: string;
 
 export default function ChatSearchPanel({ session, closing, onClose }: ChatSearchPanelProps): React.JSX.Element {
   const search = useSearchPanel(session);
+  const transcript = useVodTranscript(search.tab === 'transcript', search.isVod, search.pageDocument);
   const [transparent, setTransparent] = useState(false);
   const { element, style, startDragging } = useDraggable({
     initialPosition: { x: Math.max(8, (window.innerWidth - 780) / 2), y: Math.max(8, (window.innerHeight - 560) / 2) },
@@ -53,12 +56,26 @@ export default function ChatSearchPanel({ session, closing, onClose }: ChatSearc
 
   const { snapshot, query, range } = search;
   const { results } = snapshot;
-  const canExport = search.ready && results.total > 0 && !results.error;
+  const canExport =
+    search.tab === 'transcript' ? transcript.canExport : search.ready && results.total > 0 && !results.error;
+  const handleExport = search.tab === 'transcript' ? transcript.exportTranscript : session.export;
   const hasFilter = Boolean(query.text || query.username.trim());
   const emptyState = getEmptyState(results, search.isVod);
   const resultsKey = `${query.text}\0${query.username}\0${query.newestFirst ? 1 : 0}\0${range.from}\0${range.to}`;
 
   const renderMainContent = (): React.JSX.Element => {
+    if (search.tab === 'transcript') {
+      return (
+        <ChatSearchTranscript
+          isVod={search.isVod}
+          video={search.replayVideo}
+          transcript={transcript}
+          onSeek={search.seek}
+          onCopy={search.copy}
+        />
+      );
+    }
+
     if (search.tab === 'users') {
       return <ChatSearchUsers channel={search.channel} onCopy={search.copy} onSeek={search.seek} />;
     }
@@ -126,12 +143,7 @@ export default function ChatSearchPanel({ session, closing, onClose }: ChatSearc
         onClose={onClose}
       />
       <div className="zenx-search-body">
-        <ChatSearchSidebar
-          tab={search.tab}
-          canExport={canExport}
-          onTabChange={search.setTab}
-          onExport={session.export}
-        />
+        <ChatSearchSidebar tab={search.tab} canExport={canExport} onTabChange={search.setTab} onExport={handleExport} />
         <div className="zenx-search-content">
           {renderMainContent()}
           <ChatSearchFooter
@@ -141,6 +153,7 @@ export default function ChatSearchPanel({ session, closing, onClose }: ChatSearc
             tab={search.tab}
             hasFilter={hasFilter}
             snapshot={snapshot}
+            transcript={transcript}
             onRetry={search.retry}
           />
         </div>

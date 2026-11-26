@@ -1,0 +1,133 @@
+.zenx-transcript-shortcut-hint {
+  margin-left: auto;
+  color: var(--zenx-text-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.zenx-transcript-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 2px;
+
+  .progress-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--zenx-text-muted);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .progress-bar {
+    height: 6px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: var(--zenx-search-surface);
+
+    > div {
+      height: 100%;
+      transform-origin: left;
+      background: var(--zenx-accent);
+      transition: transform 120ms ease-out;
+    }
+  }
+}
+
+.zenx-transcript-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--zenx-border-subtle);
+  cursor: pointer;
+  transition: background-color 100ms ease;
+
+  &:hover,
+  &[data-selected] {
+    background: var(--zenx-search-surface);
+  }
+
+  .timestamp {
+    flex-shrink: 0;
+    color: var(--zenx-text-muted);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &:hover .timestamp,
+  &[data-selected] .timestamp,
+  &[data-playing] .timestamp {
+    color: var(--zenx-text);
+  }
+
+  &[data-playing] .timestamp {
+    font-weight: 600;
+  }
+
+  .snippet {
+    flex: 1;
+    min-width: 0;
+    color: var(--zenx-text);
+    overflow-wrap: anywhere;
+
+    mark {
+      padding: 0 2px;
+      border-radius: 3px;
+      background: var(--zenx-settings-hover);
+      color: var(--zenx-text);
+      font-weight: 600;
+    }
+  }
+
+  .copy-button {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    align-self: center;
+    width: 24px;
+    height: 24px;
+    color: var(--zenx-text-muted);
+    opacity: 0;
+    transition:
+      opacity 100ms ease,
+      color 100ms ease,
+      background-color 100ms ease;
+
+    svg {
+      width: 13px;
+      height: 13px;
+    }
+
+    &:hover:not(:disabled) {
+      color: var(--zenx-text);
+    }
+  }
+
+  &:hover .copy-button,
+  &[data-selected] .copy-button,
+  .copy-button:focus-visible {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zenx-transcript-progress .progress-bar > div,
+  .zenx-transcript-item,
+  .zenx-transcript-item .copy-button {
+    transition: none;
+  }
+}
+
+@media (width <= 600px) {
+  .zenx-transcript-shortcut-hint {
+    display: none;
+  }
+
+  .zenx-transcript-item {
+    gap: 6px;
+    padding-inline: 10px;
+  }
+}

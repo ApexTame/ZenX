@@ -150,6 +150,7 @@ export function useSearchPanel(session: ChatSearchSession) {
     context,
     copyNotice,
     pageDocument: host.ownerDocument,
+    replayVideo,
     isVod,
     wholeVod: timeRange.wholeVod,
     range: { from, to, valid: rangeValid },

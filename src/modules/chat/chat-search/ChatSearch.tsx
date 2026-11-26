@@ -3,15 +3,20 @@ import { createPortal } from 'react-dom';
 import { useChatContext } from '~/app/chat/ChatContext';
 import SearchIcon from '~/assets/Icons/ControlIcons/SearchIcon';
 import { getChatHostFiber } from '~/common/chat/chatHost';
-import { useToggleSetting } from '~/composables/useModuleSetting';
+import { matchesKeyboardShortcut } from '~/common/shortcut';
+import { useModuleSetting, useToggleSetting } from '~/composables/useModuleSetting';
 import { watchReactHost } from '~/composables/UseReactHook';
 import ChatSearchPanel from '~/modules/chat/chat-search/components/ChatSearchPanel';
 import { createChatSearchSession } from '~/modules/chat/chat-search/core/searchSession';
 import { ComponentPortal } from '~/modules/mountComponent';
 import { Tooltip } from '~/UI/Tooltip';
 
+export const chatSearchShortcutSettingId = 'chat-search-shortcut';
+
 function ActiveChatSearch(): React.JSX.Element {
   const { timeline, host, settings } = useChatContext();
+  const shortcutSetting = useModuleSetting(chatSearchShortcutSettingId);
+  const shortcut = typeof shortcutSetting === 'string' ? shortcutSetting : '';
   const [session] = useState(createChatSearchSession);
   const [anchor, setAnchor] = useState<{ element: HTMLElement; replay: boolean } | null>(null);
   const [open, setOpen] = useState(false);
@@ -30,6 +35,19 @@ function ActiveChatSearch(): React.JSX.Element {
     setClosing(false);
     setOpen(true);
   }, [close, open]);
+
+  useEffect(() => {
+    if (!shortcut.trim()) return;
+    const doc = host.ownerDocument;
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (!matchesKeyboardShortcut(event, shortcut)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      toggle();
+    };
+    doc.addEventListener('keydown', handleKeyDown, true);
+    return (): void => doc.removeEventListener('keydown', handleKeyDown, true);
+  }, [host, shortcut, toggle]);
 
   useEffect(() => {
     if (!closing) return;
@@ -69,12 +87,12 @@ function ActiveChatSearch(): React.JSX.Element {
     <>
       {anchor?.element.parentElement && (
         <ComponentPortal target={anchor.element.parentElement} before={anchor.element}>
-          <Tooltip content="Search chat" offset={16}>
+          <Tooltip content="Stream Search" offset={16}>
             <button
               type="button"
               className="zenx-search-button"
               data-replay={anchor.replay || undefined}
-              aria-label="Search chat"
+              aria-label="Stream Search"
               aria-expanded={open}
               onClick={toggle}
             >

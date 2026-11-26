@@ -10,6 +10,7 @@
 - Added: Sidebar Stream Preview Size setting under Sidebar.
 - Added: All Channels scope in Chat Search User Lookup to inspect any user in any channel.
 - Added: Disable Native Sidebar Previews setting under Sidebar.
+- Added: VOD transcript search, language selection, playback sync, and a Search Keybind inside Stream Search (formerly Chat Search).
 - Improved: Chat Search speed, stats cards, and local follow date and time in user profiles.
 - Improved: VOD and clip chat for smoother experience.
 - Improved: Performance for ZenX overall.

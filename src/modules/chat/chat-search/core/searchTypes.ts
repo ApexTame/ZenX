@@ -1,6 +1,6 @@
 import type { ChatMessage } from '~/types/chat';
 
-export type SearchTab = 'search' | 'users' | 'stats';
+export type SearchTab = 'search' | 'transcript' | 'users' | 'stats';
 export type SearchTimeMode = 'vod' | 'local';
 export type UserLookupScope = 'channel' | 'global';
 
