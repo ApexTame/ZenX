@@ -1,5 +1,6 @@
-import { defineModule, select } from '~/modules/moduleDefinition';
-import { mountScreenshotButton } from '~/modules/video/screenshot-button/screenshotButton';
+import ShortcutInput from '~/app/settings/components/inputs/ShortcutInput';
+import { defineModule, select, text } from '~/modules/moduleDefinition';
+import { mountScreenshotButton, screenshotShortcutSettingId } from '~/modules/video/screenshot-button/screenshotButton';
 
 export default defineModule(
   'screenshot-button',
@@ -16,5 +17,13 @@ export default defineModule(
     ],
     effect: (mode) =>
       mode === 'save' || mode === 'copy' || mode === 'copy-save' ? mountScreenshotButton(mode) : undefined,
+    children: {
+      [screenshotShortcutSettingId]: text({
+        label: 'Screenshot Keybind',
+        description: 'Set a keybind to take a screenshot.',
+        defaultValue: '',
+        input: ShortcutInput,
+      }),
+    },
   }),
 );

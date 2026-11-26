@@ -1,3 +1,7 @@
+export type ScreenshotMode = 'save' | 'copy' | 'copy-save';
+
+const revokeUrlDelayMs = 1000;
+
 export function getScreenshotFileName(pathname: string, capturedAt: Date = new Date()): string {
   const channel =
     pathname
@@ -9,11 +13,13 @@ export function getScreenshotFileName(pathname: string, capturedAt: Date = new D
 }
 
 export function captureFrame(video: HTMLVideoElement): Promise<Blob> {
+  if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight) {
+    return Promise.reject(new Error('The current video frame is unavailable.'));
+  }
+
   const canvas = video.ownerDocument.createElement('canvas');
   canvas.width = video.videoWidth;
   canvas.height = video.videoHeight;
-
-  if (!canvas.width || !canvas.height) return Promise.reject(new Error('The current video frame is unavailable.'));
 
   const context = canvas.getContext('2d', { alpha: false });
   if (!context) return Promise.reject(new Error('Canvas rendering is unavailable.'));
@@ -32,11 +38,25 @@ export function saveScreenshot(blob: Blob, pageDocument: Document): void {
   const link = pageDocument.createElement('a');
   link.download = getScreenshotFileName(pageDocument.location.pathname);
   link.href = url;
+  link.rel = 'noopener';
   link.click();
-  pageDocument.defaultView?.setTimeout((): void => URL.revokeObjectURL(url));
+  // Delay revocation so Firefox and Chromium finish initiating the blob download.
+  pageDocument.defaultView?.setTimeout((): void => URL.revokeObjectURL(url), revokeUrlDelayMs);
 }
 
 export async function copyScreenshot(blob: Blob): Promise<void> {
-  if (!globalThis.ClipboardItem) throw new Error('Image copying is not supported by this browser.');
-  await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
+  if (!globalThis.ClipboardItem || typeof navigator.clipboard?.write !== 'function') {
+    throw new Error('Image copying is not supported by this browser.');
+  }
+  await navigator.clipboard.write([new ClipboardItem({ [blob.type || 'image/png']: blob })]);
+}
+
+export async function captureScreenshot(
+  mode: ScreenshotMode,
+  video: HTMLVideoElement,
+  pageDocument: Document,
+): Promise<void> {
+  const screenshot = await captureFrame(video);
+  if (mode === 'save' || mode === 'copy-save') saveScreenshot(screenshot, pageDocument);
+  if (mode === 'copy' || mode === 'copy-save') await copyScreenshot(screenshot);
 }

@@ -30,7 +30,13 @@ const ModuleParentGroup = memo(function ModuleParentGroup({
 }: ModuleGroupProps): React.JSX.Element {
   const { module, children } = group;
   const storedValue = useModuleSetting(module.id);
-  const enabled = typeof storedValue === 'boolean' ? storedValue : Boolean(module.defaultValue);
+  const currentValue = storedValue ?? module.defaultValue;
+  const enabled =
+    module.control === 'SELECT'
+      ? currentValue !== 'disabled'
+      : typeof currentValue === 'boolean'
+        ? currentValue
+        : Boolean(module.defaultValue);
   const expanded = enabled && !parentDisabled;
   const notice = moduleNoticeIds.has(module.id) || (!expanded && hasDescendantNotice(children, moduleNoticeIds));
 

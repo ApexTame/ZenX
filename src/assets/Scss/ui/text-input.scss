@@ -24,7 +24,8 @@
   }
 }
 
-.zenx-input {
+.zenx-input,
+.zenx-shortcut-input {
   height: 36px;
   padding: 0 12px;
   color: var(--zenx-text);
@@ -50,4 +51,10 @@
     cursor: default;
     opacity: 0.45;
   }
+}
+
+.zenx-shortcut-input {
+  width: 190px;
+  max-width: 100%;
+  justify-self: end;
 }

@@ -12,9 +12,10 @@
   cursor: pointer;
   transition:
     color 120ms ease,
-    background-color 120ms ease;
+    background-color 120ms ease,
+    opacity 120ms ease;
 
-  &:hover,
+  &:hover:not(:disabled),
   &:focus-visible {
     background: var(--edge-color-state-hovered, rgb(255 255 255 / 5%));
   }
@@ -24,8 +25,18 @@
     outline-offset: -4px;
   }
 
-  &:active {
+  &:active:not(:disabled),
+  &[data-feedback='done'] {
     color: var(--zenx-kick-accent-color);
+  }
+
+  &[data-feedback='error'] {
+    color: var(--zenx-accent);
+  }
+
+  &:disabled {
+    cursor: wait;
+    opacity: 0.65;
   }
 
   svg {

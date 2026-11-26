@@ -253,12 +253,19 @@ function compareRootModules(first: SettingsModule, second: SettingsModule): numb
   return first.label.localeCompare(second.label);
 }
 
+function isCollapsibleParent(parent: SettingsModule, condition: SettingsModule['disabledIf']): boolean {
+  if (!condition) return false;
+  if (parent.control === 'TOGGLE') return condition.equals === false;
+  if (parent.control === 'SELECT') return condition.equals === 'disabled';
+  return false;
+}
+
 function getParentModuleId(module: SettingsModule, byId: Map<string, SettingsModule>): string | null {
   const condition = module.disabledIf;
-  if (!condition || condition.equals !== false || condition.setting === module.id) return null;
+  if (!condition || condition.setting === module.id) return null;
 
   const parent = byId.get(condition.setting);
-  if (!parent || parent.control !== 'TOGGLE') return null;
+  if (!parent || !isCollapsibleParent(parent, condition)) return null;
 
   // Guard against accidental cycles in parent chains.
   const visited = new Set<string>([module.id]);
@@ -267,9 +274,9 @@ function getParentModuleId(module: SettingsModule, byId: Map<string, SettingsMod
     if (visited.has(current.id)) return null;
     visited.add(current.id);
     const nextCondition = current.disabledIf;
-    if (!nextCondition || nextCondition.equals !== false) break;
+    if (!nextCondition) break;
     const nextParent = byId.get(nextCondition.setting);
-    if (!nextParent || nextParent.control !== 'TOGGLE') break;
+    if (!nextParent || !isCollapsibleParent(nextParent, nextCondition)) break;
     current = nextParent;
   }
 

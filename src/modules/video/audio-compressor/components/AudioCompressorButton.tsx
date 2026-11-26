@@ -1,20 +1,22 @@
-import AudioIcon from '~/assets/Icons/ModuleIcons/AudioIcon';
 import { useSyncExternalStore } from 'react';
-import { Tooltip } from '~/UI/Tooltip';
+import AudioIcon from '~/assets/Icons/ModuleIcons/AudioIcon';
 import Slider from '~/app/settings/components/inputs/Slider';
-import { getCompressorPlayer } from '~/modules/video/audio-compressor/audioCompressor';
-import '~/assets/Scss/modules/audio-compressor.scss';
+import { formatShortcutDisplay } from '~/common/shortcut';
+import type { CompressorSession } from '~/modules/video/audio-compressor/compressorSession';
+import { Tooltip } from '~/UI/Tooltip';
+
+interface AudioCompressorButtonProps {
+  session: CompressorSession;
+}
 
 const formatGain = (value: number): string => `${Math.round(value)}%`;
 
-export default function AudioCompressorButton({ video }: { video: HTMLVideoElement }): React.JSX.Element {
-  const player = getCompressorPlayer(video);
-  const snapshot = useSyncExternalStore(player.subscribe, player.getSnapshot, player.getSnapshot);
+export default function AudioCompressorButton({ session }: AudioCompressorButtonProps): React.JSX.Element {
+  const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot);
   const label = snapshot.available
     ? `${snapshot.active ? 'Disable' : 'Enable'} Audio Compressor`
     : 'Audio Compressor is unavailable for this video';
-  const tooltip = snapshot.shortcut ? `${label} (${snapshot.shortcut})` : label;
-  const setGain = (value: number): void => player.setGain(value / 100);
+  const tooltip = snapshot.shortcut ? `${label} (${formatShortcutDisplay(snapshot.shortcut)})` : label;
 
   return (
     <div className="zenx-compressor">
@@ -25,7 +27,7 @@ export default function AudioCompressorButton({ video }: { video: HTMLVideoEleme
           aria-label={label}
           aria-pressed={snapshot.active}
           disabled={!snapshot.available}
-          onClick={player.toggle}
+          onClick={session.toggle}
         >
           <AudioIcon aria-hidden="true" slashed={!snapshot.active} />
         </button>
@@ -41,8 +43,8 @@ export default function AudioCompressorButton({ video }: { video: HTMLVideoEleme
               step={1}
               disabled={false}
               formatValue={formatGain}
-              onPreview={(value) => player.setGain(value / 100, true)}
-              onChange={setGain}
+              onPreview={(value) => session.setGain(value / 100, true)}
+              onChange={(value) => session.setGain(value / 100)}
             />
           </div>
         </Tooltip>

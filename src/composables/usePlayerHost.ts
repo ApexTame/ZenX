@@ -114,3 +114,32 @@ export function seekPlayerVideo(video: HTMLVideoElement, seconds: number, fallba
   video.currentTime = target;
   return true;
 }
+
+export function getActivePlayerVideo(
+  videos: Iterable<HTMLVideoElement>,
+  pageDocument: Document = document,
+): HTMLVideoElement | null {
+  const connected: HTMLVideoElement[] = [];
+  for (const video of videos) {
+    if (video.isConnected) connected.push(video);
+  }
+  if (!connected.length) return null;
+
+  const active = pageDocument.activeElement;
+  if (active instanceof Node) {
+    const focused = connected.find((video) => video === active || getPlayerHost(video)?.contains(active));
+    if (focused) return focused;
+  }
+
+  let best: HTMLVideoElement | null = null;
+  let bestArea = 0;
+  for (const video of connected) {
+    const { width, height } = video.getBoundingClientRect();
+    const area = width * height;
+    if (area > bestArea) {
+      bestArea = area;
+      best = video;
+    }
+  }
+  return best ?? connected[0]!;
+}

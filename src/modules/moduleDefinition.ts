@@ -69,6 +69,7 @@ export interface SelectModule extends ModuleConfig<string> {
 export interface ModuleTextInputProps {
   value: string;
   label: string;
+  placeholder?: string;
   disabled: boolean;
   onChange: (value: string) => Promise<void>;
 }
@@ -163,6 +164,7 @@ export interface SelectSettingInput {
   defaultSetting?: string;
   disabledIf?: ModuleDisabledCondition;
   effect?: (value: string) => ModuleCleanup | void;
+  children?: Record<string, SettingBlueprint>;
 }
 
 export interface TextSettingInput {
@@ -237,11 +239,11 @@ function registerSetting(
   id: string,
   blueprint: SettingBlueprint,
   inheritedCategory?: ModuleCategory,
-  parentId?: string,
+  parentDisabled?: ModuleDisabledCondition,
 ): void {
   const category = blueprint.category ?? inheritedCategory;
   if (!category) throw new Error(`Module "${id}" must define a category.`);
-  const disabledIf = blueprint.disabledIf ?? (parentId ? { setting: parentId, equals: false } : undefined);
+  const disabledIf = blueprint.disabledIf ?? parentDisabled;
 
   if (blueprint.control === 'TOGGLE') {
     const { start, effect, children, defaultValue = false, ...rest } = blueprint;
@@ -257,7 +259,22 @@ function registerSetting(
     };
     if (children) {
       for (const [childId, childBlueprint] of Object.entries(children)) {
-        registerSetting(target, childId, childBlueprint, category, id);
+        registerSetting(target, childId, childBlueprint, category, { setting: id, equals: false });
+      }
+    }
+    return;
+  }
+
+  if (blueprint.control === 'SELECT') {
+    const { children, ...rest } = blueprint;
+    target[id] = {
+      ...rest,
+      category,
+      disabledIf,
+    };
+    if (children) {
+      for (const [childId, childBlueprint] of Object.entries(children)) {
+        registerSetting(target, childId, childBlueprint, category, { setting: id, equals: blueprint.defaultValue });
       }
     }
     return;

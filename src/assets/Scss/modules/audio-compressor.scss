@@ -43,6 +43,7 @@
     height: 20px;
   }
 }
+
 .zenx-compressor-gain {
   .zenx-slider {
     width: 138px;
@@ -53,13 +54,6 @@
     width: 44px;
     color: var(--zenx-player-control-icon);
   }
-}
-
-.zenx-compressor-shortcut {
-  width: 190px;
-  max-width: 100%;
-  justify-self: end;
-  text-transform: capitalize;
 }
 
 @media (prefers-reduced-motion: reduce) {

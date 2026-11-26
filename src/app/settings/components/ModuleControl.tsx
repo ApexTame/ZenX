@@ -124,6 +124,7 @@ export const ModuleControl = memo(function ModuleControl({
           <module.input
             value={String(value)}
             label={module.label}
+            placeholder={module.placeholder}
             disabled={disabled}
             onChange={(nextValue) => setModuleSetting(module.id, nextValue)}
           />
