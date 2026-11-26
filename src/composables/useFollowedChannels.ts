@@ -17,7 +17,7 @@ export function useFollowedChannels(): FollowedChannelsState {
   const hasLoaded = useRef(false);
 
   const loadChannels = useCallback((): void => {
-    if (requestController.current || hasLoaded.current) return;
+    if ((requestController.current && !requestController.current.signal.aborted) || hasLoaded.current) return;
 
     const controller = new AbortController();
     requestController.current = controller;
@@ -36,8 +36,7 @@ export function useFollowedChannels(): FollowedChannelsState {
         setHasError(true);
       })
       .finally(() => {
-        if (requestController.current !== controller) return;
-        requestController.current = null;
+        if (requestController.current === controller) requestController.current = null;
         if (!signal.aborted) setIsLoading(false);
       });
   }, []);
@@ -45,6 +44,7 @@ export function useFollowedChannels(): FollowedChannelsState {
   useEffect(
     () => (): void => {
       requestController.current?.abort();
+      requestController.current = null;
     },
     [],
   );
