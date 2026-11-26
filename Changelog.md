@@ -21,6 +21,7 @@
 - Improved: Refreshed VOD Downloader, User Card, Emote Menu, Moderation Logger, and overlays to match ZenX's modern dark UI.
 - Improved: Higher-contrast white text across ZenX menus, tabs, controls, and Settings categories.
 - Improved: Rewrote Clean Clip Downloader using Kick's clip modal hook with quality and MP4/MP3 options.
+- Improved: Rewrote Nuke Command with live target preview, active watch controls, smarter regex and homoglyph matching, role protection, and multi-batch undo.
 
 # November 17, 2026
 

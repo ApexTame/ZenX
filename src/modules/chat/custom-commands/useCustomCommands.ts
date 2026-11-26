@@ -1,17 +1,19 @@
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useChatContext } from '~/app/chat/ChatContext';
-import { useToggleSetting } from '~/composables/useModuleSetting';
-import { watchReactHost } from '~/composables/UseReactHook';
-import { getChatHostInput } from '~/common/chat/chatHost';
 import { setEditorText } from '~/common/chat/chatEditor';
 import { appendChatEvent } from '~/common/chat/chatFeed';
+import { getChatHostInput } from '~/common/chat/chatHost';
+import { useToggleSetting } from '~/composables/useModuleSetting';
+import { watchReactHost } from '~/composables/UseReactHook';
+import { log } from '~/lib/logger';
 import { commandSuggestions, findCommand, readCommand } from './commandRegistry';
-import type { ChatCommand } from './types';
-import { nativeCommandMenu, watchCommandList } from './nativeCommandMenu';
-import { useNuke } from './commands/nuke/useNuke';
-import { readNukeInput } from './commands/nuke/parse';
+import { parseNukeCommand } from './commands/nuke/parse';
 import { getNukeDefaults, NUKE_ENABLED } from './commands/nuke/settings';
+import type { NukePreview } from './commands/nuke/types';
+import { useNuke } from './commands/nuke/useNuke';
 import { generateRegex } from './commands/regex/regexCommand';
+import { nativeCommandMenu, watchCommandList } from './nativeCommandMenu';
+import type { ChatCommand } from './types';
 
 function claimKey(event: KeyboardEvent): void {
   event.preventDefault();
@@ -26,7 +28,7 @@ function isCommandNameOnly(text: string): boolean {
 export function useCustomCommands() {
   const { host, moderation, timeline } = useChatContext();
   const enabled = useToggleSetting(NUKE_ENABLED);
-  const nuke = useNuke(enabled);
+  const { engine, snapshot: nukeSnapshot } = useNuke(enabled);
   const [input, setInput] = useState<HTMLElement | null>(null);
   const [list, setList] = useState<HTMLElement | null>(null);
   const [value, setValue] = useState('');
@@ -44,9 +46,20 @@ export function useCustomCommands() {
     return commandSuggestions(value, moderation.access.canModerate, enabled);
   }, [enabled, error, knownCommand, moderation.access.canModerate, value]);
 
+  const nukePreview = useMemo<NukePreview | null>(() => {
+    if (!enabled || !engine || !moderation.access.canModerate) return null;
+    if (!typedCommand || typedCommand.name !== 'nuke') return null;
+    const args = typedCommand.argumentsText.trim();
+    if (!args) return null;
+
+    const parsed = parseNukeCommand(args, getNukeDefaults());
+    if (parsed.kind !== 'run') return null;
+    return engine.preview(parsed.request, moderation.canModerate);
+  }, [enabled, engine, moderation, typedCommand]);
+
   useEffect(() => {
     mountedRef.current = true;
-    return () => {
+    return (): void => {
       mountedRef.current = false;
     };
   }, []);
@@ -56,7 +69,7 @@ export function useCustomCommands() {
       (props, fiber) => props['data-testid'] === 'chat-input' && fiber.stateNode === getChatHostInput(host),
       (element) => {
         setInput(element);
-        return () => setInput(null);
+        return (): void => setInput(null);
       },
       host.ownerDocument,
     );
@@ -81,7 +94,7 @@ export function useCustomCommands() {
     onInputChange();
     const editor = getChatHostInput(host)?.__lexicalEditor;
     const unsubscribeEditor = editor?.registerUpdateListener?.(onInputChange);
-    return () => {
+    return (): void => {
       input.removeEventListener('input', onInputChange);
       unsubscribeEditor?.();
     };
@@ -92,7 +105,7 @@ export function useCustomCommands() {
     if (!open) return;
     return watchCommandList(host, (element) => {
       setList(element);
-      return () => setList(null);
+      return (): void => setList(null);
     });
   }, [host, open]);
 
@@ -129,12 +142,12 @@ export function useCustomCommands() {
     }
     if (event.key === 'Tab' && nameOnly && choices.length && (selected !== null || choices.length === 1)) {
       claimKey(event);
-      completeCommand(choices[selected ?? 0]);
+      completeCommand(choices[selected ?? 0]!);
       return;
     }
     if (menu && choices.length && event.key === 'ArrowUp') {
       const rows = menu.rows();
-      const atFirstNativeRow = rows.length > 0 && menu.selected(rows[0]);
+      const atFirstNativeRow = rows.length > 0 && menu.selected(rows[0]!);
       const nativeHasSelection = rows.some(menu.selected);
       if (selected !== null || !nativeHasSelection || atFirstNativeRow) {
         claimKey(event);
@@ -158,7 +171,7 @@ export function useCustomCommands() {
     if (!plainEnter) return;
     if (selected !== null && nameOnly && choices[selected]) {
       claimKey(event);
-      completeCommand(choices[selected]);
+      completeCommand(choices[selected]!);
       return;
     }
 
@@ -210,21 +223,43 @@ export function useCustomCommands() {
         return;
       }
 
-      const controller = nuke.current;
-      if (!controller) throw new Error('Nuke is available in live channel chat.');
-      if (command.name === 'undo') {
-        if (argumentsText.trim()) throw new Error('Use /undo with no arguments.');
-        controller.undo();
-      } else if (argumentsText.trim().toLowerCase() === 'cancel') {
-        controller.cancel();
-      } else {
-        const nukeInput = readNukeInput(argumentsText, getNukeDefaults());
-        if (nukeInput.error) throw new Error(nukeInput.error);
-        controller.run(nukeInput.request);
+      if (!engine) {
+        log.info('[Nuke] Ignored command: unavailable outside live channel chat', { command: command.name });
+        return;
       }
+
+      if (command.name === 'undo') {
+        const trimmed = argumentsText.trim();
+        const match = /^#?(\d+)$/u.exec(trimmed);
+        if (trimmed && !match) {
+          log.info('[Nuke] Ignored /undo command: invalid batch id', { argumentsText });
+          return;
+        }
+        engine.undo(match ? Number(match[1]) : null);
+      } else {
+        const nukeCommand = parseNukeCommand(argumentsText, getNukeDefaults());
+        if (nukeCommand.kind === 'error') {
+          log.info('[Nuke] Ignored /nuke command', { argumentsText, reason: nukeCommand.error });
+          setHelp(command);
+          setError(null);
+          setDismissed(false);
+          menu?.show();
+          return;
+        }
+        if (nukeCommand.kind === 'stop') engine.stop(nukeCommand.id);
+        else if (nukeCommand.kind === 'status') engine.status();
+        else if (nukeCommand.kind === 'undo') engine.undo(nukeCommand.id);
+        else engine.run(nukeCommand.request);
+      }
+
       setEditorText('', getChatHostInput(host));
     } catch (problem) {
-      showError(problem instanceof Error ? problem.message : 'Could not run this command.');
+      const detail = problem instanceof Error ? problem.message : 'Could not run this command.';
+      if (command.name === 'nuke' || command.name === 'undo') {
+        log.info('[Nuke] Command did not run', { command: command.name, detail });
+        return;
+      }
+      showError(detail);
     }
   });
 
@@ -232,8 +267,33 @@ export function useCustomCommands() {
     if (!input) return;
     const ownerWindow = input.ownerDocument.defaultView;
     ownerWindow?.addEventListener('keydown', onKeyDown, true);
-    return () => ownerWindow?.removeEventListener('keydown', onKeyDown, true);
+    return (): void => ownerWindow?.removeEventListener('keydown', onKeyDown, true);
   }, [input]);
+
+  const stopNuke = useCallback(
+    (id: number | null): void => {
+      try {
+        engine?.stop(id);
+      } catch {
+        // Ignore already-stopped watches triggered from the status bar.
+      }
+    },
+    [engine],
+  );
+
+  const undoNuke = useCallback(
+    (id: number | null): void => {
+      try {
+        engine?.undo(id);
+      } catch (problem) {
+        log.info('[Nuke] Undo skipped', {
+          id,
+          detail: problem instanceof Error ? problem.message : 'Could not undo nuke.',
+        });
+      }
+    },
+    [engine],
+  );
 
   function complete(name: string): void {
     if (isCommandNameOnly(input?.textContent ?? '')) {
@@ -242,5 +302,18 @@ export function useCustomCommands() {
     getChatHostInput(host)?.focus();
   }
 
-  return { open, list, value, error, help, selected, choices, complete };
+  return {
+    open,
+    list,
+    value,
+    error,
+    help,
+    selected,
+    choices,
+    nukePreview,
+    nukeSnapshot,
+    stopNuke,
+    undoNuke,
+    complete,
+  };
 }

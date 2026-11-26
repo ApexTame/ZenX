@@ -11,7 +11,7 @@
   gap: 2px;
   margin: 0 0 4px;
   padding: 0 0 4px;
-  border-bottom: 1px solid var(--zenx-border-subtle);
+  border-bottom: 1px solid rgb(255 255 255 / 8%);
   list-style: none;
 }
 
@@ -26,7 +26,7 @@
   gap: 8px;
   overflow: auto;
   padding: 10px;
-  border-top: 1px solid var(--zenx-border-subtle);
+  border-top: 1px solid rgb(255 255 255 / 8%);
   color: inherit;
   font: inherit;
   font-size: 12px;
@@ -43,7 +43,7 @@
 .zenx-command-heading {
   display: block;
   padding: 3px 6px 5px;
-  color: var(--zenx-text-muted);
+  color: rgb(255 255 255 / 55%);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.3px;
@@ -60,7 +60,7 @@
   border: 0;
   border-radius: var(--zenx-radius);
   background: transparent;
-  color: var(--zenx-text);
+  color: inherit;
   font-family: inherit;
   text-align: left;
   cursor: pointer;
@@ -69,16 +69,16 @@
   &:hover,
   &:focus-visible,
   &:active {
-    background: var(--zenx-settings-hover);
+    background: rgb(255 255 255 / 6%);
   }
 
   &:focus-visible {
-    outline: 1px solid var(--zenx-accent);
+    outline: 1px solid var(--zenx-kick-accent-color, var(--zenx-kick-green));
     outline-offset: -1px;
   }
 
   &[data-selected] {
-    background: var(--zenx-surface-active);
+    background: rgb(255 255 255 / 10%);
   }
 
   .zenx-command-name {
@@ -88,15 +88,143 @@
   }
 
   .zenx-command-match {
-    color: var(--zenx-kick-accent-color, #53fc18);
+    color: var(--zenx-kick-accent-color, var(--zenx-kick-green));
   }
 
   .zenx-command-desc {
-    color: var(--zenx-text-muted);
+    color: rgb(255 255 255 / 60%);
     font-size: 12px;
     line-height: 1.25;
     white-space: normal;
     word-break: normal;
     overflow-wrap: anywhere;
+  }
+}
+
+.zenx-nuke-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 4px 6px 2px;
+  padding: 7px 10px;
+  border: 1px solid rgb(255 255 255 / 8%);
+  border-radius: var(--zenx-radius);
+  background: rgb(255 255 255 / 4%);
+  color: inherit;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.zenx-nuke-preview-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.zenx-nuke-preview-badge {
+  padding: 1px 6px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: var(--zenx-radius);
+  background: rgb(255 255 255 / 8%);
+  color: inherit;
+  font-weight: 600;
+}
+
+.zenx-nuke-preview-count {
+  color: inherit;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.zenx-nuke-preview-window {
+  margin-left: auto;
+  color: rgb(255 255 255 / 60%);
+  font-variant-numeric: tabular-nums;
+}
+
+.zenx-nuke-preview-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: rgb(255 255 255 / 60%);
+  overflow-wrap: anywhere;
+}
+
+zenx-container .zenx-nuke-bar {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  left: 8px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border: 1px solid var(--zenx-border);
+  border-radius: var(--zenx-radius-large);
+  background: var(--zenx-background-elevated);
+  box-shadow: var(--zenx-shadow-elevated);
+  color: var(--zenx-text);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.zenx-nuke-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.zenx-nuke-bar-tag {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--zenx-radius);
+  background: color-mix(in srgb, var(--zenx-accent) 22%, transparent);
+  color: var(--zenx-text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.zenx-nuke-bar-pattern {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.zenx-nuke-bar-meta {
+  flex: none;
+  color: var(--zenx-text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.zenx-nuke-bar-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--zenx-border-subtle);
+}
+
+.zenx-nuke-bar-action {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid var(--zenx-border);
+  border-radius: var(--zenx-radius);
+  background: var(--zenx-settings-hover);
+  color: var(--zenx-text);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    border-color: var(--zenx-text-muted);
+    background: var(--zenx-surface-active);
   }
 }

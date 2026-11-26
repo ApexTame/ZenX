@@ -1,10 +1,12 @@
-import { useEffect, useEffectEvent, useRef } from 'react';
+import { useCallback, useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
 import { useChatContext } from '~/app/chat/ChatContext';
 import { appendChatEvent, setMessageModeration, setUserModeration } from '~/common/chat/chatFeed';
 import type { ChatTimeline } from '~/common/chat/chatTimeline';
 import type { ChatMessage, ChatModerationState } from '~/types/chat';
-import { createNukeController } from './controller';
-import type { NukeRequest } from './parse';
+import { createNukeEngine } from './engine';
+import type { NukeEngine } from './engine';
+import { EmptyNukeSnapshot } from './types';
+import type { NukeRequest, NukeSnapshot } from './types';
 
 function updateChatModeration(
   timeline: ChatTimeline,
@@ -28,15 +30,15 @@ function updateChatModeration(
   if (state === 'banned') {
     timeline.recordModeration({ ...author, kind: 'ban', message });
   } else if (state === 'timedout') {
-    timeline.recordModeration({ ...author, kind: 'timeout', duration: request.minutes * 60, message });
+    timeline.recordModeration({ ...author, kind: 'timeout', duration: request.timeoutMinutes * 60, message });
   } else {
     timeline.recordModeration({ ...author, kind: 'unban' });
   }
 }
 
-export function useNuke(enabled: boolean) {
+export function useNuke(enabled: boolean): { engine: NukeEngine | null; snapshot: NukeSnapshot } {
   const { moderation, settings, state, timeline } = useChatContext();
-  const controller = useRef<ReturnType<typeof createNukeController> | null>(null);
+  const [engine, setEngine] = useState<NukeEngine | null>(null);
   const canRun = useEffectEvent(() => moderation.access.canModerate);
   const canModerate = useEffectEvent((message: ChatMessage) => moderation.canModerate(message));
   const getModerator = useEffectEvent(() => settings.currentUser?.username ?? '');
@@ -44,7 +46,7 @@ export function useNuke(enabled: boolean) {
   useEffect(() => {
     if (!enabled || !state.chatroomId || state.replaySource) return;
 
-    const instance = createNukeController({
+    const instance = createNukeEngine({
       channel: state.channelSlug,
       chatroomId: state.chatroomId,
       timeline,
@@ -56,13 +58,21 @@ export function useNuke(enabled: boolean) {
       },
       onAction: (message, next, request, id) => updateChatModeration(timeline, message, next, request, id),
     });
-    controller.current = instance;
 
-    return () => {
-      controller.current = null;
+    queueMicrotask(() => setEngine(instance));
+
+    return (): void => {
+      setEngine((current) => (current === instance ? null : current));
       instance.dispose();
     };
-  }, [enabled, timeline, state.channelSlug, state.chatroomId, state.replaySource]);
+  }, [enabled, state.channelSlug, state.chatroomId, state.replaySource, timeline]);
 
-  return controller;
+  const subscribe = useCallback(
+    (listener: () => void): (() => void) => (engine ? engine.subscribe(listener) : (): void => undefined),
+    [engine],
+  );
+  const getSnapshot = useCallback((): NukeSnapshot => (engine ? engine.getSnapshot() : EmptyNukeSnapshot), [engine]);
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+
+  return { engine, snapshot };
 }

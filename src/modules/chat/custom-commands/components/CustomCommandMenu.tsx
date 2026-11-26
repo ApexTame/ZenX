@@ -1,52 +1,37 @@
 import { ComponentPortal } from '~/modules/mountComponent';
-import { commandParts } from '../commandRegistry';
+import { NukeLivePreview } from '../commands/nuke/components/NukeLivePreview';
+import { NukeStatusBar } from '../commands/nuke/components/NukeStatusBar';
 import { nativeCommandMenu } from '../nativeCommandMenu';
 import { useCustomCommands } from '../useCustomCommands';
+import { CommandHelpCard } from './CommandHelpCard';
+import { CommandOption } from './CommandOption';
 
-export function CustomCommandMenu(): React.JSX.Element | null {
+export function CustomCommandMenu(): React.JSX.Element {
   const menu = useCustomCommands();
-  if (!menu.open || !menu.list?.isConnected) return null;
-  const anchor = nativeCommandMenu(menu.list).rows()[0] ?? null;
+  const anchor = menu.open && menu.list?.isConnected ? (nativeCommandMenu(menu.list).rows()[0] ?? null) : null;
+
   return (
-    <ComponentPortal target={menu.list} before={anchor}>
-      <li className="zenx-command-group">
-        <div className="zenx-command-heading">ZenX Commands</div>
-        {menu.choices.map((command, index) => (
-          <button
-            key={command.name}
-            className="zenx-command-item"
-            data-selected={menu.selected === index || undefined}
-            tabIndex={-1}
-            onPointerDown={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-            }}
-            onClick={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              menu.complete(command.name);
-            }}
-          >
-            <span className="zenx-command-name">
-              {commandParts(command, menu.value).map((part, partIndex) => (
-                <span key={partIndex}>
-                  {part.filled > 0 && <span className="zenx-command-match">{part.text.slice(0, part.filled)}</span>}
-                  {part.text.slice(part.filled)}
-                </span>
-              ))}
-            </span>
-            <span className="zenx-command-desc">{menu.error ?? command.description}</span>
-          </button>
-        ))}
-        {menu.help && (
-          <div className="zenx-command-menu">
-            <span className="zenx-command-menu-title">/{menu.help.name}</span>
-            {menu.help.help.map((line) => (
-              <div key={line}>{line}</div>
+    <>
+      <NukeStatusBar snapshot={menu.nukeSnapshot} onStop={menu.stopNuke} onUndo={menu.undoNuke} />
+      {menu.open && menu.list?.isConnected && (
+        <ComponentPortal target={menu.list} before={anchor}>
+          <li className="zenx-command-group">
+            <div className="zenx-command-heading">ZenX Commands</div>
+            {menu.choices.map((command, index) => (
+              <CommandOption
+                key={command.name}
+                command={command}
+                value={menu.value}
+                selected={menu.selected === index}
+                description={menu.error ?? command.description}
+                onSelect={menu.complete}
+              />
             ))}
-          </div>
-        )}
-      </li>
-    </ComponentPortal>
+            {menu.nukePreview && !menu.error && <NukeLivePreview preview={menu.nukePreview} />}
+            {menu.help && <CommandHelpCard command={menu.help} />}
+          </li>
+        </ComponentPortal>
+      )}
+    </>
   );
 }

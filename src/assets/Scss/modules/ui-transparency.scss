@@ -67,7 +67,8 @@ html.zenx-ui-transparency {
   .zenx-tooltip[data-variant='chat'] .zenx-tooltip-content,
   zenx-container .zenx-chat-message-buttons,
   zenx-container .zenx-chat-scroll-button,
-  zenx-container .zenx-chat-status {
+  zenx-container .zenx-chat-status,
+  zenx-container .zenx-nuke-bar {
     --zenx-background-elevated: var(--zenx-glass-card);
     --zenx-settings-hover: var(--zenx-glass-hover);
     --zenx-surface-active: var(--zenx-glass-active);

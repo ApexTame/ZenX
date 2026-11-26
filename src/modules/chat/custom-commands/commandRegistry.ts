@@ -1,19 +1,18 @@
 import type { ChatCommand, CommandPart } from './types';
-import { isNukeAction, readNukeInput } from './commands/nuke/parse';
+import { parseNukeCommand } from './commands/nuke/parse';
 import { getNukeDefaults } from './commands/nuke/settings';
 
 export const commands: ChatCommand[] = [
   {
     name: 'nuke',
-    description: 'Delete, time out or ban matching spam. /help nuke',
-    usage: 'nuke <action> <pattern> [past:future]',
+    description: 'Bulk delete, time out, or ban matching spam with live preview. /help nuke',
+    usage: 'nuke <pattern> [action] [past:future] [reason]',
     moderatorOnly: true,
     help: [
-      'Usage: /nuke [action] <phrase or /regex/i> [past:future] [reason]',
-      '/nuke ban unwanted phrase 5m:2m — search 5 minutes back and keep matching for 2 minutes.',
-      '/nuke 10m unwanted phrase 3m — a 10-minute timeout, looking back 3 minutes.',
-      'Actions: delete, ban, timeout or 1m–7d. Omit to use your defaults. History: up to 15m collected; future: up to 10m. Use 0 to disable either window.',
-      'Quote phrases containing time values or when adding a reason. /nuke cancel stops. /undo lifts bans/timeouts; deletions cannot be restored. You, moderators and staff are protected.',
+      'Usage: /nuke <phrase or /regex/i> [action] [past:future] [reason] (or /nuke <action> <pattern> [past:future] [reason])',
+      'Examples: /nuke free nitro 10m 5m:2m · /nuke /(scam|phish)/i ban 5m:5m raid · /nuke ban free kicks 3m',
+      'Actions: delete, ban, timeout, or 1m–7d (omitting uses your default action and duration). Windows: up to 30m past and 30m follow-up.',
+      'Controls: /nuke status · /nuke stop [#id] · /undo [#id] (keeps your last 5 nukes; deletions cannot be restored).',
     ],
   },
   {
@@ -30,11 +29,11 @@ export const commands: ChatCommand[] = [
   },
   {
     name: 'undo',
-    description: 'Undo the last nuke’s bans and timeouts.',
-    usage: 'undo',
+    description: 'Undo bans and timeouts from recent nukes.',
+    usage: 'undo [#id]',
     moderatorOnly: true,
     help: [
-      'Use /undo to lift successful bans and timeouts from your last nuke in this channel. Deletions cannot be restored.',
+      'Use /undo (or /undo #id) to lift confirmed bans and timeouts from your recent nukes in this channel. Deletions cannot be restored.',
     ],
   },
   {
@@ -71,6 +70,7 @@ const nativeCommands = [
   'user',
   'vip',
 ];
+
 function normalizeCommandName(name: string): string {
   const lower = name.toLowerCase();
   return lower === 'regx' ? 'regex' : lower;
@@ -82,7 +82,7 @@ export function findCommand(name: string): ChatCommand | undefined {
 }
 
 export function commandSuggestions(value: string, moderator: boolean, nukeEnabled: boolean): ChatCommand[] {
-  const query = normalizeCommandName(value.trimStart().replace(/^\//u, '').split(/\s/u)[0]);
+  const query = normalizeCommandName(value.trimStart().replace(/^\//u, '').split(/\s/u)[0] ?? '');
   return commands.filter((command) => {
     if (!command.name.startsWith(query)) return false;
     if (command.moderatorOnly && !moderator) return false;
@@ -94,7 +94,7 @@ export function commandSuggestions(value: string, moderator: boolean, nukeEnable
 export function readCommand(value: string): { name: string; argumentsText: string } | null {
   const match = value.trimStart().match(/^\/(\S+)(?:\s+([\s\S]*))?$/u);
   if (!match) return null;
-  return { name: normalizeCommandName(match[1]), argumentsText: match[2] ?? '' };
+  return { name: normalizeCommandName(match[1]!), argumentsText: match[2] ?? '' };
 }
 
 /** Shared with emote Tab completion; arguments are never treated as a command name. */
@@ -110,20 +110,19 @@ function placeholder(text: string, complete: boolean, partial = 0): CommandPart 
 }
 
 function nukeArgumentParts(argumentsText: string): CommandPart[] {
-  if (argumentsText.trim().toLowerCase() === 'cancel') {
-    return [placeholder('cancel', true)];
-  }
+  const trimmed = argumentsText.trim().toLowerCase();
+  if (trimmed === 'stop' || trimmed === 'cancel' || trimmed === 'clear') return [placeholder(trimmed, true)];
+  if (trimmed === 'status' || trimmed === 'list') return [placeholder(trimmed, true)];
+  if (trimmed.startsWith('undo')) return [placeholder('undo', true)];
 
-  const parsed = readNukeInput(argumentsText, getNukeDefaults());
-  const { action, duration, pattern, time } = parsed.entered;
-  const completeAction = isNukeAction(action) || /^\d+[smhd]$/iu.test(action);
-  const actionProgress = action ? action.length + 1 : 0;
-  const parts = [placeholder('<action>', completeAction, actionProgress)];
+  const parsed = parseNukeCommand(argumentsText, getNukeDefaults());
+  const entered = parsed.kind === 'run' || parsed.kind === 'error' ? parsed.entered : null;
 
-  if (action === 'timeout') parts.push(placeholder('[duration]', Boolean(duration)));
-  parts.push(placeholder('<pattern>', Boolean(pattern)));
-  parts.push(placeholder('[past:future]', Boolean(time) && !parsed.error));
-  return parts;
+  return [
+    placeholder('<pattern>', Boolean(entered?.pattern)),
+    placeholder('[action]', Boolean(entered?.action)),
+    placeholder('[past:future]', Boolean(entered?.time) && parsed.error === null),
+  ];
 }
 
 function helpArgumentParts(argumentsText: string): CommandPart[] {
@@ -145,6 +144,9 @@ export function commandParts(command: ChatCommand, value: string): CommandPart[]
       break;
     case 'regex':
       argumentsParts = [placeholder('<sample>', Boolean(argumentsText.trim()))];
+      break;
+    case 'undo':
+      argumentsParts = [placeholder('[#id]', Boolean(argumentsText.trim()))];
       break;
     case 'help':
       argumentsParts = helpArgumentParts(argumentsText);
