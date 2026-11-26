@@ -18,6 +18,7 @@
 - Improved: Rewrote AdBlocker with a refreshed blocking notice and Ad Stats view.
 - Improved: Refreshed VOD Downloader, User Card, Emote Menu, Moderation Logger, and overlays to match ZenX's modern dark UI.
 - Improved: Higher-contrast white text across ZenX menus, tabs, controls, and Settings categories.
+- Improved: Rewrote Clean Clip Downloader using Kick's clip modal hook with quality and MP4/MP3 options.
 
 # November 17, 2026
 

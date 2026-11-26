@@ -9,7 +9,9 @@ export interface KickClipPreview {
 
 export interface KickClipSource {
   channelName: string;
+  creatorName: string;
   title: string;
+  thumbnailUrl: string;
   url: string;
   duration: number;
 }
@@ -63,11 +65,14 @@ export async function getKickClipSource(clipId: string, signal?: AbortSignal): P
   const url = readString(clip, 'video_url') ?? readString(clip, 'clip_url');
   const duration = clip?.duration;
   const channel = asRecord(clip?.channel);
+  const creator = asRecord(clip?.creator);
   const channelName = readString(channel, 'username') ?? readString(channel, 'slug') ?? 'Kick';
+  const creatorName = readString(creator, 'username') ?? '';
+  const thumbnailUrl = readString(clip, 'thumbnail_url') ?? '';
   if (!title || !url || new URL(url).protocol !== 'https:') throw new Error('Kick returned no downloadable clip.');
   if (typeof duration !== 'number' || !Number.isFinite(duration) || duration <= 0)
     throw new Error('Kick returned no valid clip duration.');
-  return { channelName, title, url, duration };
+  return { channelName, creatorName, title, thumbnailUrl, url, duration };
 }
 
 export function getKickClipPreview(clipId: string): Promise<KickClipPreview> {

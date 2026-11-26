@@ -1,86 +1,173 @@
-import { mountComponent } from '~/modules/mountComponent';
 import { asRecord } from '~/common/objects';
-import { findFiberParent, visitReactFibers, watchReactComponents } from '~/composables/UseReactHook';
+import type { MountedComponent } from '~/modules/mountComponent';
+import { mountComponent } from '~/modules/mountComponent';
+import type { ReactFiber } from '~/composables/UseReactHook';
+import { findReactComponent, getReactRoot, patchReactRenderer, watchReactComponents } from '~/composables/UseReactHook';
 import CleanClipDownload from '~/modules/video/clean-clips/components/CleanClipDownload';
 
-interface DownloadDialog {
-  dialog: HTMLElement;
-  controls: HTMLElement;
-  submit: HTMLButtonElement;
-  close: HTMLButtonElement | null;
-  promotion: HTMLElement | null;
-  clipId: string;
+interface DownloadClipPayload {
+  id: string;
 }
 
-export function mountCleanClips(): () => void {
-  return watchReactComponents<Record<string, unknown>, DownloadDialog>({
+interface DownloadClipModalState {
+  open: boolean;
+  payload: DownloadClipPayload | null;
+  setOpen: (payload: DownloadClipPayload | null) => void;
+}
+
+interface DownloadClipModalStore {
+  getState: () => DownloadClipModalState;
+  subscribe: (listener: (state: DownloadClipModalState) => void) => () => void;
+}
+
+function asDownloadClipState(value: unknown): DownloadClipModalState | null {
+  const state = asRecord(value);
+  if (
+    !state ||
+    typeof state.open !== 'boolean' ||
+    typeof state.setOpen !== 'function' ||
+    !('payload' in state) ||
+    Object.keys(state).length !== 3
+  ) {
+    return null;
+  }
+  return state as unknown as DownloadClipModalState;
+}
+
+function asDownloadClipStore(value: unknown): DownloadClipModalStore | null {
+  const store = asRecord(value);
+  if (!store || typeof store.getState !== 'function' || typeof store.subscribe !== 'function') return null;
+  return asDownloadClipState((store.getState as () => unknown)()) ? (store as unknown as DownloadClipModalStore) : null;
+}
+
+function getActiveClipId(state: DownloadClipModalState | null): string {
+  if (!state?.open) return '';
+  const id = asRecord(state.payload)?.id;
+  return typeof id === 'string' && id.trim() ? id.trim() : '';
+}
+
+function isNativeModalHost(fiber: ReactFiber<Record<string, unknown>>, patchedRenderers: WeakSet<object>): boolean {
+  if (typeof fiber.type !== 'function') return false;
+  if (patchedRenderers.has(fiber.type)) return true;
+  if (fiber.memoizedProps && 'clipId' in fiber.memoizedProps) return false;
+  try {
+    return Function.prototype.toString.call(fiber.type).includes('useDownloadClipModalStore');
+  } catch {
+    return false;
+  }
+}
+
+function attachClipModalStore(store: DownloadClipModalStore, pageDocument: Document): () => void {
+  let mount: MountedComponent | null = null;
+  let activeClipId = '';
+
+  const close = (): void => {
+    const current = asDownloadClipState(store.getState());
+    if (current?.open) current.setOpen(null);
+  };
+
+  const unmountModal = (): void => {
+    mount?.unmount();
+    mount = null;
+    activeClipId = '';
+  };
+
+  const sync = (state: DownloadClipModalState | null): void => {
+    const clipId = getActiveClipId(state);
+    if (!clipId) {
+      unmountModal();
+      return;
+    }
+    if (clipId === activeClipId && mount) return;
+    unmountModal();
+    const target = pageDocument.body;
+    if (!target) return;
+    activeClipId = clipId;
+    mount = mountComponent(
+      target,
+      <CleanClipDownload key={clipId} clipId={clipId} pageDocument={pageDocument} onClose={close} />,
+    );
+  };
+
+  sync(asDownloadClipState(store.getState()));
+  const unsubscribe = store.subscribe((state) => sync(asDownloadClipState(state)));
+
+  return (): void => {
+    unsubscribe();
+    unmountModal();
+  };
+}
+
+export function mountCleanClips(pageDocument: Document = document): () => void {
+  const stores = new WeakMap<DownloadClipModalStore, { users: number; dispose: () => void }>();
+  const patchedRenderers = new WeakSet<object>();
+  let activeStore: DownloadClipModalStore | null = null;
+
+  const retainStore = (store: DownloadClipModalStore): (() => void) => {
+    activeStore = store;
+    let entry = stores.get(store);
+    if (!entry) {
+      entry = { users: 0, dispose: attachClipModalStore(store, pageDocument) };
+      stores.set(store, entry);
+    }
+    entry.users += 1;
+    let released = false;
+    return (): void => {
+      if (released) return;
+      released = true;
+      entry.users -= 1;
+      if (entry.users > 0) return;
+      stores.delete(store);
+      if (activeStore === store) activeStore = null;
+      entry.dispose();
+    };
+  };
+
+  const initialStore = asDownloadClipStore(
+    findReactComponent<Record<string, unknown>>(
+      (fiber) => asDownloadClipStore(fiber.memoizedProps?.value) !== null,
+      getReactRoot(pageDocument),
+    )?.memoizedProps?.value,
+  );
+  const releaseInitial = initialStore ? retainStore(initialStore) : null;
+
+  const stopStoreWatch = watchReactComponents<Record<string, unknown>, DownloadClipModalStore>({
+    document: pageDocument,
     identify: (fiber) => {
-      if (
-        typeof fiber.type !== 'string' ||
-        fiber.memoizedProps?.role !== 'dialog' ||
-        !(fiber.stateNode instanceof HTMLElement)
-      )
-        return null;
-      let controls: HTMLElement | null = null;
-      let submit: HTMLButtonElement | null = null;
-      let close: HTMLButtonElement | null = null;
-      let promotion: HTMLElement | null = null;
-      let clipId = '';
-      visitReactFibers(fiber, (child) => {
-        const props = asRecord(child.memoizedProps);
-        if (
-          child.type === 'label' &&
-          (props?.children === 'Show KICK watermark' ||
-            (Array.isArray(props?.children) && props.children.includes('Show KICK watermark'))) &&
-          child.stateNode instanceof HTMLElement
-        ) {
-          controls = child.stateNode.parentElement?.parentElement ?? null;
-        }
-        if (child.type === 'button' && props?.type === 'submit' && child.stateNode instanceof HTMLButtonElement)
-          submit = child.stateNode;
-        if (child.type === 'img' && typeof props?.src === 'string')
-          clipId ||= props.src.match(/\/(clip_[a-z\d]+)\//iu)?.[1] ?? '';
-        if (
-          child.type === 'span' &&
-          props?.children === 'Go Watermark Free' &&
-          child.stateNode instanceof HTMLElement
-        ) {
-          promotion = child.stateNode.parentElement?.parentElement ?? null;
-        }
-        if (child.type === 'svg' && props?.['data-ds-icon'] === 'Cross') {
-          const button = findFiberParent(child, (parent) => parent.type === 'button')?.stateNode;
-          if (button instanceof HTMLButtonElement) close = button;
-        }
-      });
-      return controls && submit && clipId
-        ? { key: clipId, data: { dialog: fiber.stateNode, controls, submit, close, promotion, clipId } }
-        : null;
+      const store = asDownloadClipStore(fiber.memoizedProps?.value);
+      return store ? { key: 'kick-download-clip-store', data: store } : null;
     },
-    hook: (_fiber, { dialog, controls, submit, close, promotion, clipId }) => {
-      if (!controls.parentElement) return (): void => undefined;
-      const hidden = new Map<HTMLElement, HTMLElement['hidden']>();
-      for (const element of [controls, submit.parentElement, promotion]) {
-        if (!element) continue;
-        hidden.set(element, element.hidden);
-        element.hidden = true;
-      }
-      const component = mountComponent(
-        controls.parentElement,
-        <CleanClipDownload clipId={clipId} buttonClassName={submit.className} onClose={() => close?.click()} />,
-        controls,
+    hook: (_fiber, store) => retainStore(store),
+  });
+
+  // Suppress Kick's native watermarked download dialog while keeping its React hooks intact.
+  const stopModalPatch = watchReactComponents<Record<string, unknown>, null>({
+    document: pageDocument,
+    identify: (fiber) =>
+      isNativeModalHost(fiber, patchedRenderers) ? { key: 'kick-download-clip-modal-host', data: null } : null,
+    hook: (fiber) => {
+      const restoreRenderer = patchReactRenderer(
+        fiber,
+        (original) =>
+          function zenxCleanClipModal(this: unknown, props): null {
+            original.call(this, props);
+            return null;
+          },
       );
-      const preventNativeDownload = (event: SubmitEvent): void => {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-      };
-      dialog.addEventListener('submit', preventNativeDownload, true);
+      const wrapped = typeof fiber.type === 'function' ? fiber.type : null;
+      if (wrapped) patchedRenderers.add(wrapped);
+      const current = activeStore ? asDownloadClipState(activeStore.getState()) : null;
+      if (current?.open && current.payload) current.setOpen({ ...current.payload });
       return (): void => {
-        component.unmount();
-        hidden.forEach((value, element) => {
-          element.hidden = value;
-        });
-        dialog.removeEventListener('submit', preventNativeDownload, true);
+        if (wrapped) patchedRenderers.delete(wrapped);
+        restoreRenderer();
       };
     },
   });
+
+  return (): void => {
+    stopModalPatch();
+    stopStoreWatch();
+    releaseInitial?.();
+  };
 }
