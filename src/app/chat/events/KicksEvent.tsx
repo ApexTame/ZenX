@@ -4,6 +4,7 @@ import KicksIcon from '~/assets/Icons/Kick/KicksIcon';
 import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
 import { ChatMessage } from '~/app/chat/Chat/ChatMessage';
 import { useChatContext } from '~/app/chat/ChatContext';
+import { formatLocaleNumber } from '~/common/locale';
 import { useChatSender } from '~/composables/chat/useChatSender';
 import { useBlockedContent } from '~/modules/chat/blocked-content/useBlockedContent';
 import type { ChatMessage as ChatMessageValue } from '~/types/chat';
@@ -71,7 +72,7 @@ function InlineKicksEvent({
   const message = useMemo<ChatMessageValue>(
     () => ({
       id: event.messageId ?? event.id,
-      content: `sent ${event.amount.toLocaleString('en-US')} KICKs${event.message ? ` — ${event.message}` : ''}`,
+      content: `sent ${formatLocaleNumber(event.amount)} KICKs${event.message ? ` — ${event.message}` : ''}`,
       createdAt: event.createdAt,
       sender: {
         id: sender?.id ?? 0,
@@ -133,7 +134,7 @@ export function KicksEvent({ event, emotes }: KicksEventProps): React.JSX.Elemen
             ) : (
               <KicksIcon width={18} height={18} />
             )}
-            <span>{event.amount.toLocaleString('en-US')} KICKs</span>
+            <span>{formatLocaleNumber(event.amount)} KICKs</span>
           </span>
         </InlineKicksEvent>
       </div>
@@ -163,7 +164,7 @@ export function KicksEvent({ event, emotes }: KicksEventProps): React.JSX.Elemen
             <span className="kicks-message-icon">
               <KicksIcon width={18} height={18} />
             </span>
-            <span className="bold">{event.amount.toLocaleString('en-US')}</span>
+            <span className="bold">{formatLocaleNumber(event.amount)}</span>
           </div>
         </div>
       </div>

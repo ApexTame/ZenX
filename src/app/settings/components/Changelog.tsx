@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { formatLocaleDateHeading } from '~/common/locale';
 import changelog from '../../../../Changelog.md?raw';
 
 function renderInline(value: string, line: number): ReactNode[] {
@@ -33,7 +34,8 @@ function renderChangelog(markdown: string): ReactNode[] {
     const heading = /^(#{1,3})\s+(.+)$/.exec(value);
 
     if (heading) {
-      const content = renderInline(heading[2] ?? '', line);
+      const headingText = formatLocaleDateHeading(heading[2] ?? '');
+      const content = renderInline(headingText, line);
       blocks.push(heading[1]?.length === 1 ? <h3 key={line}>{content}</h3> : <h4 key={line}>{content}</h4>);
       line += 1;
       continue;

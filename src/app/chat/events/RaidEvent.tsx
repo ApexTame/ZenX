@@ -1,3 +1,4 @@
+import { formatLocaleNumber } from '~/common/locale';
 import type { ChatEvent } from '~/types/events';
 
 interface RaidEventProps {
@@ -10,7 +11,7 @@ export function RaidEvent({ event }: RaidEventProps): React.JSX.Element {
       <div className="raid-part">
         <span className="raid-username bold">{event.username} </span>
         <span className="raid-text">
-          raided you with <span className="bold">{event.viewers.toLocaleString('en-US')}</span> viewers
+          raided you with <span className="bold">{formatLocaleNumber(event.viewers)}</span> viewers
         </span>
         <span>.</span>
       </div>

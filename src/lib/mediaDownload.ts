@@ -1,4 +1,5 @@
 import type muxjs from 'mux.js';
+import { formatLocaleDecimal } from '~/common/locale';
 
 export type MediaDownloadFormat = 'mp4' | 'mp3';
 
@@ -214,7 +215,8 @@ export function formatMediaDownloadBytes(bytes: number): string {
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   const unitIndex = Math.min(Math.floor(Math.log(bytes) / Math.log(1_024)), units.length - 1);
   const value = bytes / 1_024 ** unitIndex;
-  return `${value >= 10 || unitIndex === 0 ? value.toFixed(0) : value.toFixed(1)} ${units[unitIndex]}`;
+  const digits = value >= 10 || unitIndex === 0 ? 0 : 1;
+  return `${formatLocaleDecimal(value, digits)} ${units[unitIndex]}`;
 }
 
 function toWritableChunk(data: Uint8Array): Uint8Array<ArrayBuffer> {

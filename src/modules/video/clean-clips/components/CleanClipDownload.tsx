@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import DownloadIcon from '~/assets/Icons/ModuleIcons/DownloadIcon';
+import { formatLocaleDecimal } from '~/common/locale';
 import type { MediaDownloadFormat, MediaVariant } from '~/lib/mediaDownload';
 import { formatMediaDownloadTime } from '~/lib/mediaDownload';
 import { useClipDownload } from '~/modules/video/clean-clips/useClipDownload';
@@ -21,7 +22,7 @@ function getVariantDetail(variant: MediaVariant): string {
   const details: string[] = [];
   if (variant.width && variant.height) details.push(`${variant.width}×${variant.height}`);
   if (variant.frameRate >= 1) details.push(`${Math.round(variant.frameRate)} fps`);
-  if (variant.bandwidth > 0) details.push(`${(variant.bandwidth / 1_000_000).toFixed(1)} Mbps`);
+  if (variant.bandwidth > 0) details.push(`${formatLocaleDecimal(variant.bandwidth / 1_000_000, 1)} Mbps`);
   return details.join(' · ') || 'Original stream';
 }
 

@@ -2,6 +2,8 @@ import { asRecord } from '~/common/objects';
 
 export type LatencyPlacement = 'player' | 'chat';
 
+import { formatLocaleDecimal } from '~/common/locale';
+
 export interface LatencyPlayer {
   getHTMLVideoElement: () => HTMLVideoElement;
   getDuration: () => number;
@@ -30,7 +32,7 @@ export function readLatency(player: LatencyPlayer): number | null {
 }
 
 export function formatLatency(seconds: number): string {
-  return `${seconds.toFixed(2)}s`;
+  return `${formatLocaleDecimal(seconds, 2)}s`;
 }
 
 export function getLatencyTone(seconds: number): 'good' | 'bad' {

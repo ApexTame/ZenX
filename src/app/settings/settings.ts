@@ -94,6 +94,7 @@ const ModuleOrder = new Map<string, number>(
   [
     // Appearance > Colors
     'zenx-accent-color',
+    'ui-transparency',
     'kick-accent-color',
     'kick-background-color',
     'kick-sub-ui-color',

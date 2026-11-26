@@ -1,4 +1,5 @@
 import { getKickRoute } from '~/common/kickRoute';
+import { formatLocaleDecimal, formatLocaleNumber, formatLocalePercent } from '~/common/locale';
 import { asRecord } from '~/common/objects';
 
 export interface StreamStatsPlayer {
@@ -54,37 +55,39 @@ function validNumber(value: unknown, positive = false): number | null {
 }
 
 function formatMetric(value: number | null, unit: string, digits = 2): string {
-  return value === null ? 'Unavailable' : `${value.toFixed(digits)}${unit}`;
+  return value === null ? 'Unavailable' : `${formatLocaleDecimal(value, digits)}${unit}`;
 }
 
 function formatBitrate(value: number | null): string {
   if (value === null) return 'Unavailable';
-  return value >= 1_000_000 ? `${(value / 1_000_000).toFixed(2)} Mbps` : `${Math.round(value / 1_000)} kbps`;
+  return value >= 1_000_000
+    ? `${formatLocaleDecimal(value / 1_000_000, 2)} Mbps`
+    : `${formatLocaleNumber(Math.round(value / 1_000))} kbps`;
 }
 
 function formatFps(playbackFps: number | null, sourceFps: number | null): string {
   if (playbackFps !== null && sourceFps !== null) {
-    return `${Math.round(playbackFps)} / ${Math.round(sourceFps)} fps`;
+    return `${formatLocaleNumber(Math.round(playbackFps))} / ${formatLocaleNumber(Math.round(sourceFps))} fps`;
   }
   const value = playbackFps ?? sourceFps;
-  return value === null ? 'Unavailable' : `${Math.round(value)} fps`;
+  return value === null ? 'Unavailable' : `${formatLocaleNumber(Math.round(value))} fps`;
 }
 
 function formatFrames(dropped: number | null, decoded: number | null): string {
   if (dropped === null && decoded === null) return 'Unavailable';
-  if (dropped === null) return `${decoded!.toLocaleString()} decoded`;
-  if (decoded === null) return `${dropped.toLocaleString()} dropped`;
+  if (dropped === null) return `${formatLocaleNumber(decoded!)} decoded`;
+  if (decoded === null) return `${formatLocaleNumber(dropped)} dropped`;
   const total = decoded + dropped;
   if (dropped > 0 && total > 0) {
-    const percent = ((dropped / total) * 100).toFixed(1);
-    return `${dropped.toLocaleString()} dropped / ${total.toLocaleString()} (${percent}%)`;
+    const percent = formatLocalePercent(dropped / total, 1);
+    return `${formatLocaleNumber(dropped)} dropped / ${formatLocaleNumber(total)} (${percent})`;
   }
-  return `${dropped.toLocaleString()} dropped / ${total.toLocaleString()}`;
+  return `${formatLocaleNumber(dropped)} dropped / ${formatLocaleNumber(total)}`;
 }
 
 function formatPlaybackRate(rate: number): string | null {
   if (!Number.isFinite(rate) || rate <= 0 || Math.abs(rate - 1) < 0.005) return null;
-  return `${Number(rate.toFixed(2))}×`;
+  return `${formatLocaleNumber(rate, { maximumFractionDigits: 2 })}×`;
 }
 
 function getBufferDuration(video: HTMLVideoElement): number | null {

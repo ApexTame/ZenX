@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import { formatLocaleDecimal } from '~/common/locale';
 
 export type ModuleCleanup = () => void;
 
@@ -207,7 +208,7 @@ export type ModuleToggleInput = Omit<ToggleSettingInput, 'category'> & {
 
 export function formatSliderValue(options: SliderOptions, value: number): string {
   const precision = String(options.step).split('.')[1]?.length ?? 0;
-  return `${value.toFixed(precision)}${options.unit ?? ''}`;
+  return `${formatLocaleDecimal(value, precision)}${options.unit ?? ''}`;
 }
 
 export function toggle(config: ToggleSettingInput): SettingBlueprint {

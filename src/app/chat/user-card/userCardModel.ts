@@ -1,3 +1,4 @@
+import { formatLocaleNumber } from '~/common/locale';
 import type { KickChatSender } from '~/types/chat';
 import type { UserCardMessage, UserCardProfile } from '~/types/user';
 
@@ -69,11 +70,11 @@ export function getSubscriptionText(profile: UserCardProfile): string | null {
 
   if (active) {
     if (!months) return 'Subscribed';
-    return `Subscribed for ${months} ${months === 1 ? 'month' : 'months'}`;
+    return `Subscribed for ${formatLocaleNumber(months)} ${months === 1 ? 'month' : 'months'}`;
   }
 
   if (!months) return null;
-  return `Previously subscribed for ${months} ${months === 1 ? 'month' : 'months'}`;
+  return `Previously subscribed for ${formatLocaleNumber(months)} ${months === 1 ? 'month' : 'months'}`;
 }
 
 export function getUserCardDateKey(value: string): string {
