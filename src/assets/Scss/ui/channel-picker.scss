@@ -23,6 +23,12 @@
     border-color: var(--zenx-border);
   }
 
+  &:has(input:focus-visible) {
+    border-color: var(--zenx-accent);
+    outline: 2px solid var(--zenx-accent);
+    outline-offset: -2px;
+  }
+
   &[data-invalid] {
     border-color: var(--zenx-accent);
   }
@@ -43,6 +49,11 @@
     background: transparent;
     color: var(--zenx-text);
     font: 13px / 1.4 var(--zenx-font-family);
+
+    &:focus,
+    &:focus-visible {
+      outline: 0;
+    }
 
     &::placeholder {
       color: var(--zenx-text-muted);

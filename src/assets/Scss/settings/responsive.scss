@@ -93,6 +93,18 @@
     padding-block: 16px 24px;
   }
 
+  .zenx-options-content:has(> .zenx-options-editor) {
+    padding-block: 0;
+  }
+
+  .zenx-options-editor > div:first-child {
+    margin-top: 16px;
+  }
+
+  .zenx-options-editor > div:last-child {
+    padding-bottom: 24px;
+  }
+
   .zenx-options-content > h2,
   .zenx-options-profile h2 {
     margin-bottom: 14px;

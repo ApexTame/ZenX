@@ -5,8 +5,8 @@ import { defineModules, editor } from '~/modules/moduleDefinition';
 
 export default defineModules(['Chat', 'Moderation'], {
   'keyword-moderation-rules': editor({
-    label: 'Keyword Moderation Rules',
-    description: 'Manage blocked phrases, regex, and moderation actions.',
+    label: 'Keyword Moderation',
+    description: 'Automatically moderate blocked phrases and regex patterns.',
     placement: 'end',
     editor: KeywordRulesEditor,
     hasData: hasKeywordRules,

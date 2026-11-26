@@ -1,39 +1,18 @@
-import { EditorPanel } from '~/UI/EditorPanel';
 import AddIcon from '~/assets/Icons/ControlIcons/AddIcon';
-import { KeywordRuleForm } from '~/modules/chat/keyword-moderation/components/KeywordRuleForm';
-import { useKeywordRulesEditor } from '~/modules/chat/keyword-moderation/useKeywordRulesEditor';
-import type { KeywordModerationRule } from '~/types/moderation';
-
-function KeywordRuleRow({ rule, onEdit }: { rule: KeywordModerationRule; onEdit: () => void }): React.JSX.Element {
-  const action = { delete: 'Delete', timeout: `${rule.timeoutMinutes}m timeout`, ban: 'Ban' }[rule.action];
-  return (
-    <button
-      type="button"
-      className="zenx-editor-row"
-      onClick={onEdit}
-      aria-label={`Edit ${rule.note || rule.phrase}, ${rule.enabled ? 'enabled' : 'disabled'}`}
-    >
-      <span>
-        <span className="zenx-editor-row-title">{rule.note || rule.phrase}</span>
-        <span>
-          {action} · {rule.scope === 'shared' ? 'All moderated channels' : rule.channelSlug}
-        </span>
-      </span>
-      <span className="zenx-keywords-state" data-enabled={rule.enabled || undefined}>
-        {rule.enabled ? 'Enabled' : 'Disabled'}
-      </span>
-    </button>
-  );
-}
+import { EditorPanel } from '~/UI/EditorPanel';
+import { useKeywordRulesEditor } from '../useKeywordRulesEditor';
+import { KeywordRuleForm } from './KeywordRuleForm';
+import { KeywordRuleRow } from './KeywordRuleRow';
 
 export function KeywordRulesEditor(): React.JSX.Element {
   const editor = useKeywordRulesEditor();
+
   return (
     <EditorPanel
       variant="plain"
       className="zenx-keywords"
-      title={editor.draft ? undefined : 'Moderation phrases'}
-      description={editor.draft ? undefined : 'Delete, time out, or ban when a message matches.'}
+      title={editor.draft ? undefined : 'Keyword rules'}
+      description={editor.draft ? undefined : 'Automatically delete, time out, or ban matching messages.'}
       headerAction={
         editor.draft ? undefined : (
           <button
@@ -51,26 +30,50 @@ export function KeywordRulesEditor(): React.JSX.Element {
         <KeywordRuleForm
           key={editor.draft.id}
           draft={editor.draft}
+          isExisting={editor.isExistingDraft}
           status={editor.status}
           busy={editor.busy}
           onChange={editor.updateRule}
-          onSave={() => editor.saveRule()}
+          onDuplicate={() => editor.duplicateRule(editor.draft!)}
           onDelete={() => editor.removeRule()}
+          onSave={() => editor.saveRule()}
           onCancel={editor.cancel}
         />
       ) : (
         <>
-          {editor.status && <div role="status">{editor.status}</div>}
+          {editor.status && (
+            <div className="zenx-keywords-hint" role="status">
+              {editor.status}
+            </div>
+          )}
+          {editor.ready && editor.rules.length > 3 && (
+            <input
+              type="search"
+              className="zenx-keywords-search"
+              value={editor.query}
+              placeholder="Filter rules…"
+              aria-label="Filter keyword rules"
+              onChange={(event) => editor.setQuery(event.target.value)}
+            />
+          )}
           {!editor.ready ? (
-            <p>Loading rules…</p>
-          ) : editor.rules.length ? (
+            <p className="zenx-editor-empty">Loading rules…</p>
+          ) : editor.filteredRules.length ? (
             <div className="zenx-editor-list">
-              {editor.rules.map((rule) => (
-                <KeywordRuleRow key={rule.id} rule={rule} onEdit={() => editor.editRule(rule)} />
+              {editor.filteredRules.map((rule) => (
+                <KeywordRuleRow
+                  key={rule.id}
+                  rule={rule}
+                  busy={editor.busy}
+                  onEdit={() => editor.editRule(rule)}
+                  onToggle={(enabled) => editor.toggleRule(rule, enabled)}
+                />
               ))}
             </div>
           ) : (
-            <p className="zenx-editor-empty">No moderation rules yet.</p>
+            <p className="zenx-editor-empty">
+              {editor.rules.length ? 'No rules match that filter.' : 'No keyword rules yet.'}
+            </p>
           )}
         </>
       )}

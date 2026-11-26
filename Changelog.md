@@ -22,6 +22,7 @@
 - Improved: Higher-contrast white text across ZenX menus, tabs, controls, and Settings categories.
 - Improved: Rewrote Clean Clip Downloader using Kick's clip modal hook with quality and MP4/MP3 options.
 - Improved: Rewrote Nuke Command with live target preview, active watch controls, smarter regex and homoglyph matching, role protection, and multi-batch undo.
+- Improved: Rewrote Keyword Moderation with whole-word, homoglyph, and ReDoS-safe regex matching, role protection, severity priority, inline rule toggles, timeout presets, and Channel Picker support.
 
 # November 17, 2026
 

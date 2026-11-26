@@ -73,7 +73,9 @@ export const ChatMessage = memo(function ChatMessage({
       style={containerStyle}
       tabIndex={0}
     >
-      {message.keywordMatch && <span className="zenx-chat-message-keyword-label">Phrase Matched</span>}
+      {message.keywordMatch && (
+        <span className="zenx-chat-message-keyword-label">{message.keywordMatch.label || 'Phrase Matched'}</span>
+      )}
       {!message.keywordMatch && highlight && (
         <span className="zenx-chat-message-highlight-label">{highlight.label}</span>
       )}

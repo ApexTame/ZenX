@@ -12,10 +12,10 @@ export interface ModerationController {
   };
   canModerate: (message: ChatMessage) => boolean;
   isBusy: (messageId: string) => boolean;
-  ban: (message: ChatMessage) => void;
+  ban: (message: ChatMessage, reason?: string) => void;
   delete: (message: ChatMessage) => void;
   pin: (message: ChatMessage) => void;
-  timeout: (message: ChatMessage, minutes?: number) => void;
+  timeout: (message: ChatMessage, minutes?: number, reason?: string) => void;
   unban: (message: ChatMessage) => void;
 }
 
@@ -108,10 +108,10 @@ export function useModeration(
   );
 
   const timeout = useCallback(
-    (message: ChatMessage, minutes = getDefaultTimeoutMinutes()): void => {
+    (message: ChatMessage, minutes = getDefaultTimeoutMinutes(), reason = ''): void => {
       run(
         message.id,
-        () => timeoutUser(channelSlug, message.sender.id, message.sender.username, minutes),
+        () => timeoutUser(channelSlug, message.sender.id, message.sender.username, minutes, undefined, reason),
         () => {
           onModerated(message, 'timedout');
           hideModeratedUser(channelSlug, message.sender.username);
@@ -129,10 +129,10 @@ export function useModeration(
   );
 
   const ban = useCallback(
-    (message: ChatMessage): void => {
+    (message: ChatMessage, reason = ''): void => {
       run(
         message.id,
-        () => banUser(channelSlug, message.sender.id, message.sender.username),
+        () => banUser(channelSlug, message.sender.id, message.sender.username, undefined, reason),
         () => {
           onModerated(message, 'banned');
           hideModeratedUser(channelSlug, message.sender.username);
