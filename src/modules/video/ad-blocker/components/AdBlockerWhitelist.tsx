@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import type { ModuleTextInputProps } from '~/modules/moduleDefinition';
-import { ChannelPicker } from '~/UI/ChannelPicker';
+import { ChannelPicker } from '~/UI/channel-picker/ChannelPicker';
 import { useAdBlockerWhitelist } from '../hooks/useAdBlockerWhitelist';
 import '~/assets/Scss/modules/ad-blocker-stats.scss';
 

@@ -9,7 +9,7 @@ import {
   subscribeModeratedChannels,
 } from '~/db/moderation';
 import { getModerationAccess } from '~/lib/Kick/moderation';
-import { ChannelPicker } from '~/UI/ChannelPicker';
+import { ChannelPicker } from '~/UI/channel-picker/ChannelPicker';
 
 export function ModeratedChannelsEditor(): React.JSX.Element {
   const [channels, setChannels] = useState<string[] | null>(null);
