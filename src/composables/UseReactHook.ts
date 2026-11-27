@@ -58,7 +58,12 @@ export function getReactRoot(pageDocument: Document): ReactFiber | null {
   const candidates: Node[] = [pageDocument, pageDocument.documentElement];
   if (pageDocument.body) candidates.push(pageDocument.body, ...pageDocument.body.children);
   for (const node of candidates) {
-    if (node instanceof Element && (node.localName.startsWith('zenx-') || node.id.startsWith('zenx-'))) continue;
+    if (
+      node instanceof Element &&
+      (node.localName.startsWith('zenx-') || (typeof node.id === 'string' && node.id.startsWith('zenx-')))
+    ) {
+      continue;
+    }
     const key = Object.keys(node).find((name) => name.startsWith('__reactContainer$'));
     if (!key) continue;
     const fiber = Reflect.get(node, key) as ReactFiber;
@@ -227,7 +232,9 @@ function createWatcher(pageDocument: Document) {
   };
   const isZenxPortalElement = (node: Node): boolean =>
     node instanceof Element &&
-    (node.localName.startsWith('zenx-') || node.id.startsWith('zenx-') || isZenxFiber(getReactFiber(node)));
+    (node.localName.startsWith('zenx-') ||
+      (typeof node.id === 'string' && node.id.startsWith('zenx-')) ||
+      isZenxFiber(getReactFiber(node)));
   const observer = new MutationObserver((records) => {
     let changed = false;
     for (const record of records) {

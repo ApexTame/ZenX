@@ -47,7 +47,11 @@ function patchFollowingRenderer(following: NativeFollowing) {
             ref={(node) => {
               instance = node;
             }}
-            containerType={following.fiber.elementType}
+            sectionType={following.fiber.elementType}
+            container={following.container}
+            heading={following.heading}
+            body={following.body}
+            trailing={following.trailing}
             initialView={latestView}
             initialLimit={initialLimit}
             restoreRowLimit={restoreRowLimit}

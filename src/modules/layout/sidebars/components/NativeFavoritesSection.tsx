@@ -1,7 +1,7 @@
 import PinIcon from '~/assets/Icons/ActionIcons/PinIcon';
 import ChevronDownIcon from '~/assets/Icons/ControlIcons/ChevronDownIcon';
 import FolderIcon from '~/assets/Icons/ModuleIcons/FolderIcon';
-import { replaceNativeSidebarChildren } from '~/modules/layout/sidebars/core/kickSidebar';
+import { renderNativeSidebarHeading, replaceNativeSidebarChildren } from '~/modules/layout/sidebars/core/kickSidebar';
 import type { NativeSidebarElement, NativeSidebarRows } from '~/modules/layout/sidebars/core/kickSidebar';
 import { NativeChannelRow } from '~/modules/layout/sidebars/components/NativeChannelRow';
 import type { SidebarFavorite, SidebarFavoritesView } from '~/modules/layout/sidebars/core/sidebarTypes';
@@ -9,6 +9,7 @@ import type { FollowedChannel } from '~/types/channel';
 
 interface NativeFavoritesSectionProps {
   heading: NativeSidebarElement;
+  body: NativeSidebarElement | null;
   templates: NativeSidebarRows;
   view: SidebarFavoritesView;
   onToggleGroup: (groupId: string) => void;
@@ -50,7 +51,7 @@ function renderFavoriteRows(
     });
 }
 
-export function NativeFavoritesSection({ heading, templates, view, onToggleGroup }: NativeFavoritesSectionProps) {
+export function NativeFavoritesSection({ heading, body, templates, view, onToggleGroup }: NativeFavoritesSectionProps) {
   const { channels, error, settings } = view;
   const byGroup = new Map<string, SidebarFavorite[]>();
   for (const favorite of settings.channels) {
@@ -59,19 +60,22 @@ export function NativeFavoritesSection({ heading, templates, view, onToggleGroup
     else byGroup.set(favorite.groupId, [favorite]);
   }
   const ungrouped = byGroup.get('') ?? [];
+  const ungroupedRows = renderFavoriteRows(ungrouped, channels, templates, error);
 
   return [
     settings.channels.length > 0
-      ? replaceNativeSidebarChildren(
-          { ...heading, key: 'favorites', props: { ...heading.props, Icon: PinIcon } },
-          `Pinned (${settings.channels.length})`,
-        )
+      ? renderNativeSidebarHeading(heading, PinIcon, `Pinned (${settings.channels.length})`, 'favorites')
       : null,
-    ...renderFavoriteRows(ungrouped, channels, templates, error),
+    ungroupedRows.length > 0
+      ? body
+        ? replaceNativeSidebarChildren({ ...body, key: 'favorites-ungrouped' }, ungroupedRows)
+        : ungroupedRows
+      : null,
     ...settings.groups.map((group) => (
       <div key={group.id} className="zenx-sidebar-fav-group" data-collapsed={group.collapsed || undefined}>
-        {replaceNativeSidebarChildren(
-          { ...heading, props: { ...heading.props, Icon: FolderIcon } },
+        {renderNativeSidebarHeading(
+          heading,
+          FolderIcon,
           <button
             type="button"
             className="zenx-sidebar-fav-heading"

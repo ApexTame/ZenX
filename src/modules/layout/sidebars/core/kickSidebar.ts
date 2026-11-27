@@ -1,9 +1,9 @@
 import { createElement, isValidElement } from 'react';
-import type { ElementType, ReactElement, ReactNode } from 'react';
+import type { ComponentType, ElementType, ReactElement, ReactNode } from 'react';
 import { asRecord } from '~/common/objects';
 import { findFiberParent, findReactComponent } from '~/composables/UseReactHook';
 import type { ReactFiber } from '~/composables/UseReactHook';
-import { getFollowedChannels, readFollowedChannelsPage } from '~/lib/Kick/getChannel';
+import { getFollowedChannels, readFollowedChannel, readFollowedChannelsPage } from '~/lib/Kick/getChannel';
 import type { FollowedChannel } from '~/types/channel';
 
 const RefreshIntervalMs = 60_000;
@@ -19,7 +19,10 @@ export interface NativeSidebarRows {
 export interface NativeFollowing {
   fiber: ReactFiber;
   owner: ReactFiber;
+  container: NativeSidebarElement;
   heading: NativeSidebarElement;
+  body: NativeSidebarElement | null;
+  trailing: NativeSidebarElement[];
   rowLimit: () => number;
   setRowLimit: (limit: number) => void;
   refresh: (onMounted: (restore: () => void) => void) => void;
@@ -45,7 +48,7 @@ interface NativeFollowingResult {
 }
 
 export interface NativeFollowingQuery {
-  getCurrentQuery: () => { queryKey?: unknown };
+  getCurrentQuery: () => { queryKey?: unknown; state?: { data?: unknown } };
   getCurrentResult: () => NativeFollowingResult;
   subscribe: (listener: (result: NativeFollowingResult) => void) => () => void;
   fetchNextPage: (options?: { cancelRefetch: boolean }) => Promise<unknown>;
@@ -138,31 +141,99 @@ export function replaceNativeSidebarChildren(element: NativeSidebarElement, chil
   return { ...element, props: { ...element.props, children } };
 }
 
+function getElementDisplayName(element: NativeSidebarElement): string {
+  const type = element.type as { displayName?: string; name?: string } | string | undefined;
+  if (typeof type === 'string') return type;
+  return type?.displayName ?? type?.name ?? '';
+}
+
+function isModernSectionHeading(element: NativeSidebarElement): boolean {
+  if (getElementDisplayName(element) === 'Sidebar.SectionName') return true;
+  const parts = nativeSidebarChildren(element.props.children);
+  return (
+    parts.length >= 2 &&
+    parts.some(
+      (part) => getElementDisplayName(part) === 'SidebarSectionLabel' || typeof part.props.children === 'string',
+    )
+  );
+}
+
+function isSectionHeading(element: NativeSidebarElement): boolean {
+  return (typeof element.props.children === 'string' && 'Icon' in element.props) || isModernSectionHeading(element);
+}
+
+function isSectionBody(element: NativeSidebarElement): boolean {
+  return getElementDisplayName(element) === 'SidebarSectionBody';
+}
+
+export function renderNativeSidebarHeading(
+  heading: NativeSidebarElement,
+  Icon: ComponentType,
+  label: ReactNode,
+  key?: string,
+): NativeSidebarElement {
+  const base = key ? { ...heading, key } : heading;
+  if ('Icon' in heading.props) {
+    return replaceNativeSidebarChildren({ ...base, props: { ...base.props, Icon } }, label);
+  }
+
+  const parts = nativeSidebarChildren(heading.props.children);
+  let replacedIcon = false;
+  let replacedLabel = false;
+  const nextParts = parts.map((part) => {
+    const name = getElementDisplayName(part);
+    if (
+      !replacedIcon &&
+      (name === 'SidebarSectionIcon' || (!replacedLabel && typeof part.props.children !== 'string'))
+    ) {
+      replacedIcon = true;
+      return replaceNativeSidebarChildren(part, createElement(Icon));
+    }
+    if (!replacedLabel && (name === 'SidebarSectionLabel' || typeof part.props.children === 'string')) {
+      replacedLabel = true;
+      return replaceNativeSidebarChildren(part, label);
+    }
+    return part;
+  });
+
+  if (replacedLabel) return replaceNativeSidebarChildren(base, nextParts);
+  return replaceNativeSidebarChildren(base, label);
+}
+
 export function findNativeFollowing(section: ReactFiber): NativeFollowing | null {
   const container = section.return;
   if (!container || typeof container.type !== 'function') return null;
-  const children = nativeSidebarChildren(container.memoizedProps && Reflect.get(container.memoizedProps, 'children'));
-  const heading = children.find((element) => typeof element.props.children === 'string' && 'Icon' in element.props);
-  const icon = heading?.props.Icon as { displayName?: string } | undefined;
-  if (
-    !heading ||
-    (!children.some((element) => element.props.sectionName === 'following') &&
-      icon?.displayName !== 'HeartFilledIcon' &&
-      heading.props.children !== 'Following')
-  ) {
-    return null;
-  }
 
   const owner = findFiberParent(
     container.return,
-    (fiber) => typeof fiber.type === 'function' && readRowLimitState(fiber) !== null,
+    (fiber) =>
+      typeof fiber.type === 'function' && readRowLimitState(fiber) !== null && findNativeFollowingQuery(fiber) !== null,
   );
   if (!owner) return null;
 
+  const children = nativeSidebarChildren(container.memoizedProps && Reflect.get(container.memoizedProps, 'children'));
+  const heading = children.find(isSectionHeading);
+  if (!heading) return null;
+
+  const bodyIndex = children.findIndex(isSectionBody);
+  const body = bodyIndex >= 0 ? children[bodyIndex]! : null;
+  const trailing = bodyIndex >= 0 ? children.slice(bodyIndex + 1) : [];
+  const containerElement = cloneFiberElement(container);
+  if (!containerElement) return null;
+
+  // Kick wraps `Sidebar.Container` in an intermediate FollowingSection component under `owner`.
+  let directFiber = container;
+  while (directFiber.return && directFiber.return !== owner && directFiber.return !== owner.alternate) {
+    directFiber = directFiber.return;
+  }
+
   return {
-    fiber: container,
+    fiber: typeof directFiber.type === 'function' ? directFiber : container,
     owner,
+    container: containerElement,
     heading,
+    body,
+    trailing,
     rowLimit: () => readRowLimitState(owner)?.count ?? 5,
     setRowLimit: (limit) => {
       const state = readRowLimitState(owner);
@@ -238,20 +309,43 @@ export function findNativeFollowingQuery(owner: ReactFiber): NativeFollowingQuer
   return null;
 }
 
-function parseFollowingResult(result: NativeFollowingResult) {
-  const pages = asRecord(result.data)?.pages;
-  const parsed = Array.isArray(pages) ? pages.map(readFollowedChannelsPage) : [];
-  const valid = parsed.length > 0 && parsed.every((page) => page !== null);
+function parseFollowingResult(observer: NativeFollowingQuery, result: NativeFollowingResult) {
+  const rawPages = asRecord(observer.getCurrentQuery().state?.data)?.pages;
+  const selectedPages = asRecord(result.data)?.pages;
+  const pages = Array.isArray(rawPages) && rawPages.length > 0 ? rawPages : selectedPages;
+  if (!Array.isArray(pages) || pages.length === 0) {
+    return { channels: [] as FollowedChannel[], valid: false, cursor: 'null' };
+  }
+
   const bySlug = new Map<string, FollowedChannel>();
-  for (const page of parsed) {
-    for (const channel of page?.channels ?? []) {
+  let valid = true;
+  let lastCursor: number | string | null = null;
+
+  for (const page of pages) {
+    if (Array.isArray(page)) {
+      for (const item of page) {
+        const channel = readFollowedChannel(item);
+        if (channel) bySlug.set(channel.channelSlug.toLowerCase(), channel);
+      }
+      lastCursor = `${pages.length}:${bySlug.size}`;
+      continue;
+    }
+
+    const parsedPage = readFollowedChannelsPage(page);
+    if (!parsedPage) {
+      valid = false;
+      continue;
+    }
+    for (const channel of parsedPage.channels) {
       bySlug.set(channel.channelSlug.toLowerCase(), channel);
     }
+    lastCursor = parsedPage.nextCursor;
   }
+
   return {
     channels: [...bySlug.values()],
     valid,
-    cursor: JSON.stringify(parsed.at(-1)?.nextCursor ?? null),
+    cursor: JSON.stringify(lastCursor),
   };
 }
 
@@ -264,7 +358,8 @@ export function watchNativeFollowingQuery(
   const controller = new AbortController();
 
   let result = observer.getCurrentResult();
-  let parsed = parseFollowingResult(result);
+  let rawData = observer.getCurrentQuery().state?.data;
+  let parsed = parseFollowingResult(observer, result);
   let overview: FollowedChannel[] | null = null;
   let loadingOverview = false;
   let channels = parsed.channels;
@@ -287,10 +382,12 @@ export function watchNativeFollowingQuery(
 
   const syncResult = (): NativeFollowingResult => {
     const next = observer.getCurrentResult();
-    const dataChanged = next.data !== result.data;
+    const nextRawData = observer.getCurrentQuery().state?.data;
+    const dataChanged = next.data !== result.data || nextRawData !== rawData;
     const statusChanged = next.isSuccess !== result.isSuccess || next.hasNextPage !== result.hasNextPage;
-    if (dataChanged) parsed = parseFollowingResult(next);
+    if (dataChanged) parsed = parseFollowingResult(observer, next);
     result = next;
+    rawData = nextRawData;
     if (dataChanged || statusChanged) mergeChannels();
     return result;
   };

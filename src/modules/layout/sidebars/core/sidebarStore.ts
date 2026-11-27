@@ -86,14 +86,16 @@ function watchSidebar(): () => void {
     }
   >({
     identify: (fiber) => {
-      if (typeof fiber.type !== 'function' || fiber.memoizedProps?.enabled !== true) return null;
+      if (typeof fiber.type !== 'function' || fiber.memoizedProps?.enabled === false) return null;
+      const observer = findNativeFollowingQuery(fiber);
+      if (!observer) return null;
+
       const section = findReactComponent((child) => child.type === 'section', fiber);
       const following = section && findNativeFollowing(section);
       if (!following || (following.owner !== fiber && following.owner.alternate !== fiber)) return null;
 
-      const observer = findNativeFollowingQuery(fiber);
       const store = findNativeSidebarStore(fiber);
-      if (!observer || !store) return null;
+      if (!store) return null;
 
       const sameOwner =
         activeFollowing && (activeFollowing.owner === fiber || activeFollowing.owner.alternate === fiber);
@@ -333,7 +335,10 @@ function startSidebarReadyGate(): () => void {
       if (hasSkeleton) return null;
 
       const following = findReactComponent<{ enabled?: boolean }>(
-        (child) => child.memoizedProps?.enabled === true && findNativeFollowingQuery(child) !== null,
+        (child) =>
+          typeof child.type === 'function' &&
+          child.memoizedProps?.enabled !== false &&
+          findNativeFollowingQuery(child) !== null,
         fiber,
       );
       if (following) {

@@ -9,6 +9,7 @@ import {
 import type {
   NativeFollowingSnapshot,
   NativeSidebar,
+  NativeSidebarElement,
   NativeSidebarRows,
 } from '~/modules/layout/sidebars/core/kickSidebar';
 import { matchesFollowedChannel, sortFollowingChannels } from '~/modules/layout/sidebars/core/sidebarChannels';
@@ -33,7 +34,11 @@ export interface SidebarView extends NativeFollowingSnapshot {
 
 interface NativeFollowingViewProps {
   children: ReactNode;
-  containerType: unknown;
+  sectionType: unknown;
+  container: NativeSidebarElement;
+  heading: NativeSidebarElement;
+  body: NativeSidebarElement | null;
+  trailing: NativeSidebarElement[];
   initialView: SidebarView | null;
   initialLimit: number;
   restoreRowLimit: () => void;
@@ -221,7 +226,7 @@ export class NativeFollowingView extends Component<NativeFollowingViewProps, Nat
       return children.map((child) => this.renderFollowing(child, view, model, limit, custom));
     }
     if (!isValidElement<Record<string, unknown>>(children)) return children;
-    if (children.type !== this.props.containerType) {
+    if (children.type !== this.props.sectionType) {
       return 'children' in children.props
         ? replaceNativeSidebarChildren(
             children,
@@ -231,8 +236,11 @@ export class NativeFollowingView extends Component<NativeFollowingViewProps, Nat
     }
 
     const items = nativeSidebarChildren(children.props.children);
-    const heading = items.find((item) => 'Icon' in item.props && typeof item.props.children === 'string');
-    if (!heading) return children;
+    const isDirectContainer = children.type === this.props.container.type;
+    const heading =
+      (isDirectContainer
+        ? items.find((item) => 'Icon' in item.props && typeof item.props.children === 'string')
+        : null) ?? this.props.heading;
 
     const onlineRow = items.find((item) => typeof item.props.viewerCount === 'number') ?? null;
     const offlineRow = items.find((item) => item.props.gaEvent === 'click_sidebar_offline_channel') ?? null;
@@ -240,10 +248,12 @@ export class NativeFollowingView extends Component<NativeFollowingViewProps, Nat
     this.templates = mergeNativeSidebarRows(this.templates, { online: onlineRow, offline: offlineRow });
 
     if (!custom) {
-      return replaceNativeSidebarChildren(children, [
-        <span key="ready" hidden data-zenx-sidebar-view-ready="" />,
-        ...items,
-      ]);
+      return isDirectContainer
+        ? replaceNativeSidebarChildren(children, [
+            <span key="ready" hidden data-zenx-sidebar-view-ready="" />,
+            ...items,
+          ])
+        : [<span key="ready" hidden data-zenx-sidebar-view-ready="" />, children];
     }
 
     const searching = Boolean(view.searchQuery);
@@ -259,36 +269,45 @@ export class NativeFollowingView extends Component<NativeFollowingViewProps, Nat
     ));
     const searchLoading = searching && !view.complete && !view.error;
     const showControls = view.expanded && !searching && (view.tabs || view.sort);
+    const statusNode = this.renderStatus(view, model, ready, searching, searchLoading, visibleRows.length);
+    const followingContent = [searchLoading ? null : visibleRows, statusNode];
+    const targetContainer = isDirectContainer ? children : this.props.container;
 
-    return replaceNativeSidebarChildren(children, [
-      ready ? <span key="ready" hidden data-zenx-sidebar-view-ready="" /> : null,
-      view.favorites ? (
-        <NativeFavoritesSection
-          key="favorites"
-          heading={heading}
-          templates={this.templates}
-          view={view.favorites}
-          onToggleGroup={this.props.onToggleGroup}
-        />
-      ) : null,
-      heading,
-      showControls ? (
-        <NativeFollowingControls
-          key="controls"
-          ready={ready}
-          tabsVisible={model.tabsVisible}
-          showSort={view.sort && (!model.tabsVisible || view.tab === 'online')}
-          selectedTab={view.tab}
-          onlineCount={view.complete ? model.online.length : null}
-          offlineCount={view.complete ? model.offline.length : null}
-          ascending={view.ascending}
-          onSelectTab={this.props.onSelectTab}
-          onToggleSort={this.props.onToggleSort}
-        />
-      ) : null,
-      searchLoading ? null : visibleRows,
-      this.renderStatus(view, model, ready, searching, searchLoading, visibleRows.length),
-    ]);
+    return replaceNativeSidebarChildren(
+      children.key !== null ? { ...targetContainer, key: children.key } : targetContainer,
+      [
+        ready ? <span key="ready" hidden data-zenx-sidebar-view-ready="" /> : null,
+        view.favorites ? (
+          <NativeFavoritesSection
+            key="favorites"
+            heading={heading}
+            body={this.props.body}
+            templates={this.templates}
+            view={view.favorites}
+            onToggleGroup={this.props.onToggleGroup}
+          />
+        ) : null,
+        heading,
+        showControls ? (
+          <NativeFollowingControls
+            key="controls"
+            ready={ready}
+            tabsVisible={model.tabsVisible}
+            showSort={view.sort && (!model.tabsVisible || view.tab === 'online')}
+            selectedTab={view.tab}
+            onlineCount={view.complete ? model.online.length : null}
+            offlineCount={view.complete ? model.offline.length : null}
+            ascending={view.ascending}
+            onSelectTab={this.props.onSelectTab}
+            onToggleSort={this.props.onToggleSort}
+          />
+        ) : null,
+        this.props.body
+          ? replaceNativeSidebarChildren({ ...this.props.body, key: 'following-body' }, followingContent)
+          : followingContent,
+        ...this.props.trailing.map((item, index) => ({ ...item, key: item.key ?? `trailing-${index}` })),
+      ],
+    );
   }
 
   render(): ReactNode {
