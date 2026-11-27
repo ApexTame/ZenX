@@ -1,4 +1,4 @@
-# Unreleased
+# November 27, 2026
 
 - Fixed: 7TV channel emote sets now use the Kick channel's profile picture.
 - Fixed: VOD heatmap failing to load across the full timeline on first open.
