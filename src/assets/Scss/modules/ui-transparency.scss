@@ -14,7 +14,6 @@ html.zenx-ui-transparency {
   .zenx-clip-layer {
     background: rgb(0 0 0 / 42%);
     backdrop-filter: none;
-    -webkit-backdrop-filter: none;
   }
 
   .zenx-options-warning::backdrop {
@@ -41,7 +40,6 @@ html.zenx-ui-transparency {
 
     background: var(--zenx-glass-surface);
     backdrop-filter: var(--zenx-glass-blur);
-    -webkit-backdrop-filter: var(--zenx-glass-blur);
   }
 
   .zenx-options-layer .zenx-options .zenx-options-editor > div:first-child,
@@ -75,7 +73,6 @@ html.zenx-ui-transparency {
 
     background: var(--zenx-glass-elevated);
     backdrop-filter: var(--zenx-glass-blur-menu);
-    -webkit-backdrop-filter: var(--zenx-glass-blur-menu);
   }
 }
 
