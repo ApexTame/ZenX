@@ -1,11 +1,12 @@
 /* eslint-disable react-refresh/only-export-components */
-import { mountComponent } from '~/modules/mountComponent';
-import { watchReactHost, findFiberParent, getReactHost } from '~/composables/UseReactHook';
-import ZenXIcon from '~/assets/Icons/BrandIcons/ZenXIcon';
-import { Tooltip } from '~/UI/Tooltip';
+import { useEffect, useState } from 'react';
 import { UpdateDot } from '~/app/settings/components/UpdateDot';
+import ZenXIcon from '~/assets/Icons/BrandIcons/ZenXIcon';
 import { useUpdateNotices } from '~/composables/useUpdateNotices';
+import { findFiberParent, getReactHost, watchReactHost } from '~/composables/UseReactHook';
+import { ComponentPortal, mountComponent } from '~/modules/mountComponent';
 import { openSettings } from '~/store/settings';
+import { Tooltip } from '~/UI/Tooltip';
 
 function SettingsButton({ popout = false }: { popout?: boolean }): React.JSX.Element {
   const updates = useUpdateNotices();
@@ -23,6 +24,69 @@ function SettingsButton({ popout = false }: { popout?: boolean }): React.JSX.Ele
         {updates.hasUnread && <UpdateDot />}
       </button>
     </Tooltip>
+  );
+}
+
+function hasReactFiber(element: Element): boolean {
+  return Object.keys(element).some((key) => key.startsWith('__reactFiber$'));
+}
+
+function findDirectChild(container: HTMLElement, target: HTMLElement): Element | null {
+  let current: HTMLElement | null = target;
+  while (current && current.parentElement !== container) {
+    current = current.parentElement;
+  }
+  return current && current !== container ? current : null;
+}
+
+function resolveBeforeNode(container: HTMLElement, anchor: HTMLElement, popout: boolean): Node | null {
+  if (popout) return null;
+
+  const anchorChild = findDirectChild(container, anchor);
+  if (!anchorChild) return container.firstChild;
+
+  if (anchor.dataset.testid === 'kicks-top-nav') {
+    let candidate = anchorChild.previousElementSibling;
+    while (candidate?.classList.contains('zenx-options-button')) {
+      candidate = candidate.previousElementSibling;
+    }
+    if (candidate && hasReactFiber(candidate) && !candidate.querySelector('input, form')) {
+      return candidate;
+    }
+  }
+
+  return anchorChild;
+}
+
+function AnchoredSettingsButton({
+  container,
+  anchor,
+  popout,
+}: {
+  container: HTMLElement;
+  anchor: HTMLElement;
+  popout: boolean;
+}): React.JSX.Element {
+  const [before, setBefore] = useState<Node | null>(() => resolveBeforeNode(container, anchor, popout));
+
+  useEffect(() => {
+    if (popout || anchor.dataset.testid !== 'kicks-top-nav') return;
+
+    const update = (): void => {
+      const next = resolveBeforeNode(container, anchor, popout);
+      setBefore((current) => (current === next ? current : next));
+    };
+
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(container, { childList: true });
+    return (): void => observer.disconnect();
+  }, [anchor, container, popout]);
+
+  return (
+    <ComponentPortal target={container} before={before}>
+      <SettingsButton popout={popout} />
+    </ComponentPortal>
   );
 }
 
@@ -44,7 +108,8 @@ export function mountSettingsButton(): () => void {
       else actions = anchor.parentElement?.parentElement?.previousElementSibling as HTMLElement | null;
       if (!actions) return (): void => undefined;
       const popout = anchor.id === 'chatroom-messages' && window.location.pathname.startsWith('/popout/');
-      return mountComponent(actions, <SettingsButton popout={popout} />, popout ? null : actions.firstChild).unmount;
+      return mountComponent(null, <AnchoredSettingsButton container={actions} anchor={anchor} popout={popout} />)
+        .unmount;
     },
   );
 }
