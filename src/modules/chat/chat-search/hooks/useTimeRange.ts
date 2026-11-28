@@ -72,10 +72,15 @@ export function useTimeRange(video: HTMLVideoElement | null, offset: number) {
     setApplied(null);
   }, []);
 
+  const wholeVod = applied === null || (applied.from === 0 && applied.to === duration);
+  const summary = !wholeVod && applied && available ? `${format(applied.from)} – ${format(applied.to)}` : null;
+
   const input = useMemo(
     () => ({
       ...draft,
       available,
+      wholeVod,
+      summary,
       error,
       canApply: valid,
       startLabel: available ? format(0) : '0:00:00',
@@ -87,7 +92,22 @@ export function useTimeRange(video: HTMLVideoElement | null, offset: number) {
       apply,
       reset,
     }),
-    [apply, available, draft, duration, error, format, reset, setFrom, setMode, setTo, useCurrent, valid],
+    [
+      apply,
+      available,
+      draft,
+      duration,
+      error,
+      format,
+      reset,
+      setFrom,
+      setMode,
+      setTo,
+      summary,
+      useCurrent,
+      valid,
+      wholeVod,
+    ],
   );
 
   return {
@@ -95,7 +115,7 @@ export function useTimeRange(video: HTMLVideoElement | null, offset: number) {
     to: applied?.to ?? duration,
     valid: available && (applied === null || applied.to <= duration),
     mode: draft.mode,
-    wholeVod: applied === null || (applied.from === 0 && applied.to === duration),
+    wholeVod,
     input,
   };
 }

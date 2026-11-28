@@ -3,19 +3,20 @@
   flex-direction: column;
   flex-shrink: 0;
   gap: 8px;
-  padding: 12px 14px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--zenx-border-subtle);
 
   .search-row,
   .search-filters,
-  .time-inputs {
+  .time-row {
     display: flex;
     align-items: center;
     gap: 8px;
   }
 
   .search-bar,
-  .filter-input {
+  .filter-input,
+  .time-input {
     display: flex;
     align-items: center;
     min-width: 0;
@@ -62,7 +63,7 @@
     }
 
     input {
-      padding: 8px 0;
+      padding: 7px 0;
     }
   }
 
@@ -114,7 +115,7 @@
   }
 
   .search-filters .zenx-select {
-    width: 164px;
+    width: 148px;
   }
 
   .zenx-select-trigger {
@@ -136,62 +137,115 @@
     border-color: var(--zenx-accent);
   }
 
+  .time-range-toggle {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 6px;
+    min-height: 32px;
+    padding: 0 10px;
+    border: 1px solid var(--zenx-border-subtle);
+    border-radius: 4px;
+    background: var(--zenx-search-surface);
+    color: var(--zenx-text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    transition:
+      border-color 120ms ease,
+      color 120ms ease,
+      background-color 120ms ease;
+
+    svg {
+      width: 11px;
+      height: 11px;
+      color: var(--zenx-text-muted);
+      transition: transform 140ms ease;
+    }
+
+    &:hover:not(:disabled) {
+      border-color: var(--zenx-border);
+      color: var(--zenx-text);
+    }
+
+    &[data-open] {
+      border-color: var(--zenx-border);
+      color: var(--zenx-text);
+
+      svg {
+        transform: rotate(180deg);
+      }
+    }
+
+    &[data-filtered] {
+      border-color: color-mix(in srgb, var(--zenx-accent) 45%, transparent);
+      color: var(--zenx-text);
+    }
+  }
+
   .time-range {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding-top: 4px;
     color: var(--zenx-text-muted);
-  }
 
-  .time-mode {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-
-    > button {
-      padding: 3px 6px;
-      color: var(--zenx-text-secondary);
-      font-size: 11px;
-
-      &:hover:not(:disabled) {
-        color: var(--zenx-text);
-      }
+    .zenx-select {
+      width: 112px;
     }
   }
 
-  .time-inputs {
-    align-items: flex-end;
+  .time-row {
+    gap: 6px;
   }
 
-  .time-field {
-    display: flex;
+  .time-input {
     flex: 1;
-    min-width: 0;
-    flex-direction: column;
-    gap: 4px;
+    min-width: 110px;
+    min-height: 32px;
+    padding-right: 4px;
+    border: 1px solid var(--zenx-border-subtle);
 
-    > div {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 11px;
-    }
-
-    button {
-      padding: 1px 4px;
-      color: var(--zenx-text-secondary);
-      font-size: inherit;
-
-      &:hover:not(:disabled) {
-        color: var(--zenx-text);
-      }
+    &[data-invalid] {
+      border-color: var(--zenx-accent);
     }
 
     input {
-      width: 100%;
-      min-height: 32px;
+      width: 0;
+      padding: 5px 6px 5px 8px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  .time-now {
+    flex-shrink: 0;
+    height: 22px;
+    padding: 0 6px;
+    color: var(--zenx-text-muted);
+    font-size: 11px;
+    font-weight: 500;
+
+    &:hover:not(:disabled) {
+      color: var(--zenx-text);
+    }
+  }
+
+  .time-sep {
+    flex-shrink: 0;
+    color: var(--zenx-text-muted);
+    font-size: 12px;
+  }
+
+  .time-reset {
+    flex-shrink: 0;
+    min-height: 32px;
+    padding: 0 8px;
+    color: var(--zenx-text-secondary);
+    font-size: 12px;
+
+    &:hover:not(:disabled) {
+      color: var(--zenx-text);
     }
   }
 
@@ -204,11 +258,19 @@
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .zenx-search-controls .time-range-toggle,
+  .zenx-search-controls .time-range-toggle svg {
+    transition: none;
+  }
+}
+
 @media (width <= 600px) {
   .zenx-search-controls {
     padding-inline: 10px;
 
-    .search-filters {
+    .search-filters,
+    .time-row {
       flex-wrap: wrap;
 
       > input,

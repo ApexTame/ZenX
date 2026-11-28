@@ -1,10 +1,13 @@
+import { useState } from 'react';
 import SelectBox from '~/app/settings/components/inputs/SelectBox';
 import type { SelectOption } from '~/app/settings/components/inputs/SelectBox';
+import ChevronDownIcon from '~/assets/Icons/ControlIcons/ChevronDownIcon';
 import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import SearchIcon from '~/assets/Icons/ControlIcons/SearchIcon';
 import { ChatSearchTimeRange } from '~/modules/chat/chat-search/components/ChatSearchTimeRange';
 import type { SearchQuery } from '~/modules/chat/chat-search/core/searchTypes';
 import type { SearchPanelState } from '~/modules/chat/chat-search/hooks/useSearchPanel';
+import { Tooltip } from '~/UI/Tooltip';
 
 interface ChatSearchControlsProps {
   query: SearchQuery;
@@ -18,6 +21,8 @@ const resultOrderOptions: SelectOption<'newest' | 'oldest'>[] = [
 ];
 
 export function ChatSearchControls({ query, vod, onChange }: ChatSearchControlsProps): React.JSX.Element {
+  const [timeRangeOpen, setTimeRangeOpen] = useState(false);
+
   return (
     <div className="zenx-search-controls">
       <div className="search-bar">
@@ -67,8 +72,23 @@ export function ChatSearchControls({ query, vod, onChange }: ChatSearchControlsP
           options={resultOrderOptions}
           onChange={(value) => onChange({ newestFirst: value === 'newest' })}
         />
+        {vod && (
+          <Tooltip content={vod.summary ? `Filtered range: ${vod.summary}` : 'Filter messages by VOD time range'}>
+            <button
+              type="button"
+              className="time-range-toggle"
+              aria-expanded={timeRangeOpen}
+              data-open={timeRangeOpen || undefined}
+              data-filtered={!vod.wholeVod || undefined}
+              onClick={() => setTimeRangeOpen((open) => !open)}
+            >
+              <span>{vod.summary ?? 'Time range'}</span>
+              <ChevronDownIcon aria-hidden="true" />
+            </button>
+          </Tooltip>
+        )}
       </div>
-      {vod && <ChatSearchTimeRange range={vod} />}
+      {vod && timeRangeOpen && <ChatSearchTimeRange range={vod} />}
     </div>
   );
 }
