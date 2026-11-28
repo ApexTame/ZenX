@@ -5,6 +5,58 @@
   white-space: nowrap;
 }
 
+.zenx-transcript-view-switch {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 2px;
+  gap: 2px;
+  background: var(--zenx-search-surface);
+  border: 1px solid var(--zenx-border-subtle);
+  border-radius: 4px;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    padding: 0 10px;
+    color: var(--zenx-text-muted);
+    background: transparent;
+    border: 0;
+    border-radius: 3px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+
+    .count {
+      color: var(--zenx-text-muted);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    &:hover:not(:disabled) {
+      color: var(--zenx-text);
+      background: transparent;
+    }
+
+    &[data-active] {
+      color: var(--zenx-text);
+      background: var(--zenx-surface-active);
+      font-weight: 600;
+
+      .count {
+        color: var(--zenx-text-secondary);
+      }
+
+      &:hover:not(:disabled) {
+        background: var(--zenx-surface-active);
+      }
+    }
+  }
+}
+
 .zenx-transcript-progress {
   display: flex;
   flex-direction: column;
@@ -36,6 +88,262 @@
   }
 }
 
+.zenx-transcript-group {
+  padding: 7px 14px 4px;
+  color: var(--zenx-text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--zenx-border-subtle);
+  background: var(--zenx-search-surface);
+}
+
+.zenx-transcript-section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--zenx-border-subtle);
+  cursor: pointer;
+  transition: background-color 100ms ease;
+
+  &:hover,
+  &[data-selected] {
+    background: var(--zenx-search-surface);
+  }
+
+  &[data-playing] {
+    background: var(--zenx-settings-hover);
+    box-shadow: inset 2px 0 0 var(--zenx-accent);
+  }
+
+  &[data-expanded] {
+    border-bottom-color: transparent;
+    background: var(--zenx-search-surface);
+  }
+
+  .timestamp {
+    flex-shrink: 0;
+    min-width: 54px;
+    padding: 2px 7px;
+    border: 1px solid var(--zenx-border-subtle);
+    border-radius: 4px;
+    background: var(--zenx-search-surface);
+    color: var(--zenx-text-secondary);
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    transition:
+      background-color 100ms ease,
+      border-color 100ms ease,
+      color 100ms ease;
+  }
+
+  &:hover .timestamp,
+  &[data-selected] .timestamp {
+    border-color: var(--zenx-border);
+    color: var(--zenx-text);
+  }
+
+  &[data-playing] .timestamp {
+    border-color: color-mix(in srgb, var(--zenx-accent) 40%, transparent);
+    background: color-mix(in srgb, var(--zenx-accent) 12%, transparent);
+    color: var(--zenx-text);
+  }
+
+  .section-title {
+    flex: 1;
+    min-width: 0;
+    color: var(--zenx-text);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.35;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &[data-playing] .section-title {
+    font-weight: 600;
+  }
+
+  .duration,
+  .hit-count {
+    flex-shrink: 0;
+    color: var(--zenx-text-muted);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hit-count,
+  .kind-tag {
+    flex-shrink: 0;
+    padding: 1px 6px;
+    border: 1px solid var(--zenx-border-subtle);
+    border-radius: 4px;
+    background: var(--zenx-search-surface);
+    color: var(--zenx-text-secondary);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  .hit-count {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .copy-button,
+  .expand-button {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    align-self: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 4px;
+    color: var(--zenx-text-muted);
+    transition:
+      opacity 100ms ease,
+      color 100ms ease,
+      background-color 100ms ease;
+
+    svg {
+      width: 12px;
+      height: 12px;
+    }
+
+    &:hover:not(:disabled) {
+      color: var(--zenx-text);
+      background: var(--zenx-surface-active);
+    }
+  }
+
+  .copy-button {
+    opacity: 0;
+  }
+
+  .expand-button {
+    opacity: 0.65;
+
+    svg {
+      width: 11px;
+      height: 11px;
+      transition: transform 140ms ease;
+    }
+  }
+
+  &[data-expanded] .expand-button {
+    opacity: 1;
+    color: var(--zenx-text);
+
+    svg {
+      transform: rotate(90deg);
+    }
+  }
+
+  &:hover .copy-button,
+  &[data-selected] .copy-button,
+  .copy-button:focus-visible {
+    opacity: 1;
+  }
+
+  &:hover .expand-button,
+  &[data-selected] .expand-button,
+  .expand-button:focus-visible {
+    opacity: 1;
+  }
+}
+
+.zenx-transcript-section-details {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 14px 10px 76px;
+  border-bottom: 1px solid var(--zenx-border-subtle);
+  background: var(--zenx-search-surface);
+
+  .section-quote {
+    color: var(--zenx-text-secondary);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .section-topics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .topic-chip {
+    height: 22px;
+    padding: 0 8px;
+    border: 1px solid var(--zenx-border-subtle);
+    border-radius: 4px;
+    background: var(--zenx-settings-hover);
+    color: var(--zenx-text-secondary);
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      border-color 100ms ease,
+      color 100ms ease,
+      background-color 100ms ease;
+
+    &:hover:not(:disabled) {
+      border-color: var(--zenx-border);
+      background: var(--zenx-surface-active);
+      color: var(--zenx-text);
+    }
+  }
+
+  .section-moments {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .moment-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    width: 100%;
+    padding: 4px 6px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 100ms ease;
+
+    &:hover:not(:disabled) {
+      background: var(--zenx-settings-hover);
+
+      .moment-time {
+        color: var(--zenx-text);
+      }
+    }
+  }
+
+  .moment-time {
+    flex-shrink: 0;
+    color: var(--zenx-text-muted);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .moment-text {
+    flex: 1;
+    min-width: 0;
+    color: var(--zenx-text-secondary);
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
 .zenx-transcript-item {
   display: flex;
   align-items: baseline;
@@ -48,6 +356,11 @@
   &:hover,
   &[data-selected] {
     background: var(--zenx-search-surface);
+  }
+
+  &[data-playing] {
+    background: var(--zenx-settings-hover);
+    box-shadow: inset 2px 0 0 var(--zenx-accent);
   }
 
   .timestamp {
@@ -67,19 +380,45 @@
     font-weight: 600;
   }
 
-  .snippet {
+  .kind-tag {
+    flex-shrink: 0;
+    padding: 1px 5px;
+    border: 1px solid var(--zenx-border-subtle);
+    border-radius: 4px;
+    background: var(--zenx-search-surface);
+    color: var(--zenx-text-secondary);
+    font-size: 10px;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+
+  .match-body {
+    display: flex;
     flex: 1;
+    flex-direction: column;
+    gap: 2px;
     min-width: 0;
+  }
+
+  .snippet {
     color: var(--zenx-text);
     overflow-wrap: anywhere;
 
     mark {
       padding: 0 2px;
       border-radius: 3px;
-      background: var(--zenx-settings-hover);
+      background: color-mix(in srgb, var(--zenx-accent) 22%, transparent);
       color: var(--zenx-text);
       font-weight: 600;
     }
+  }
+
+  .section-tag {
+    color: var(--zenx-text-muted);
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .copy-button {
@@ -115,6 +454,13 @@
 
 @media (prefers-reduced-motion: reduce) {
   .zenx-transcript-progress .progress-bar > div,
+  .zenx-transcript-section,
+  .zenx-transcript-section .timestamp,
+  .zenx-transcript-section .copy-button,
+  .zenx-transcript-section .expand-button,
+  .zenx-transcript-section .expand-button svg,
+  .zenx-transcript-section-details .topic-chip,
+  .zenx-transcript-section-details .moment-row,
   .zenx-transcript-item,
   .zenx-transcript-item .copy-button {
     transition: none;
@@ -126,8 +472,13 @@
     display: none;
   }
 
+  .zenx-transcript-section,
   .zenx-transcript-item {
     gap: 6px;
     padding-inline: 10px;
+  }
+
+  .zenx-transcript-section-details {
+    padding: 2px 10px 10px 10px;
   }
 }

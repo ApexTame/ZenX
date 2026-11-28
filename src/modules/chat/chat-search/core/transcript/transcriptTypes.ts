@@ -1,3 +1,5 @@
+export const TranscriptSeekLeadInSeconds = 4;
+
 export interface SubtitleTrack {
   id: string;
   language: string;
@@ -14,34 +16,53 @@ export interface SubtitleSegment {
   end: number;
 }
 
+export interface ParsedSubtitlePlaylist {
+  segments: SubtitleSegment[];
+  totalSeconds: number;
+}
+
 export interface RawVttCue {
   start: number;
   end: number;
   text: string;
 }
 
-export interface TranscriptChunk {
+export type TranscriptCue = RawVttCue;
+
+export interface TranscriptLine {
   id: number;
-  time: number;
-  spokenEnd: number;
+  start: number;
   end: number;
   text: string;
+  firstCue: number;
+  lastCue: number;
 }
 
-export interface TranscriptBrowseBlock {
+export type TranscriptSectionKind = 'speech' | 'lyrics';
+
+export interface TranscriptSection {
   id: string;
-  time: number;
+  index: number;
+  start: number;
   end: number;
-  text: string;
+  kind: TranscriptSectionKind;
+  title: string;
+  preview: string;
+  keywords: string[];
+  firstLine: number;
+  lastLine: number;
 }
 
 export interface TranscriptIndex {
-  chunks: TranscriptChunk[];
-  browseBlocks: TranscriptBrowseBlock[];
-  fullText: string;
-  normText: string;
-  normToRaw: Int32Array;
-  chunkOffsets: number[];
+  cues: TranscriptCue[];
+  lines: TranscriptLine[];
+  normLines: string[];
+  sections: TranscriptSection[];
+  duration: number;
+  invertedIndex: Map<string, number[]>;
+  termDocFreq: Map<string, number>;
+  avgLineTokens: number;
+  lineTokenCounts: Uint16Array;
 }
 
 export interface TranscriptHighlight {
@@ -49,32 +70,43 @@ export interface TranscriptHighlight {
   end: number;
 }
 
+export type TranscriptMatchKind = 'browse' | 'exact' | 'fuzzy';
+
 export interface TranscriptMatch {
   id: string;
+  kind: TranscriptMatchKind;
   time: number;
   end: number;
   snippet: string;
   highlights: TranscriptHighlight[];
   wholeWord?: boolean;
+  score?: number;
 }
 
 export interface TranscriptSearchResult {
   matches: TranscriptMatch[];
-  mode: 'browse' | 'exact' | 'nearby';
+  exactCount: number;
+  fuzzyCount: number;
+  mode: 'browse' | 'search';
 }
 
 export interface TranscriptLoadProgress {
   index: TranscriptIndex;
   loadedSegments: number;
   totalSegments: number;
+  duration: number;
   done: boolean;
+  fromCache?: boolean;
 }
 
 export const EmptyTranscriptIndex: TranscriptIndex = {
-  chunks: [],
-  browseBlocks: [],
-  fullText: '',
-  normText: '',
-  normToRaw: new Int32Array(0),
-  chunkOffsets: [],
+  cues: [],
+  lines: [],
+  normLines: [],
+  sections: [],
+  duration: 0,
+  invertedIndex: new Map(),
+  termDocFreq: new Map(),
+  avgLineTokens: 0,
+  lineTokenCounts: new Uint16Array(0),
 };

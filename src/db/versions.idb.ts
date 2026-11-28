@@ -68,4 +68,7 @@ export function definePageDatabaseVersions(database: Dexie): void {
   database.version(18).stores({
     adBlockerSegmentReceipts: 'fingerprint, occurredAt',
   });
+  database.version(19).stores({
+    vodTranscripts: 'key, updatedAt',
+  });
 }

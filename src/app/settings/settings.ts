@@ -186,6 +186,7 @@ const ModuleOrder = new Map<string, number>(
     'vod-resume',
     'vod-bookmarks',
     'vod-chat-heatmap',
+    'vod-sections',
     'vod-hold-to-speed',
     'local-time',
     'vod-downloader',

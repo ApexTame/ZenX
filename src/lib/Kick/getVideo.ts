@@ -1,5 +1,12 @@
 import { asRecord } from '~/common/objects';
+import { extractIvsManifestUrl } from '~/store/vodPlayback';
 import type { ReplaySource } from '~/types/playback';
+
+export interface ResolvedVodManifest {
+  manifestUrl: string;
+  duration: number;
+  language: string | null;
+}
 
 async function getChannelVideoRecords(
   channelSlug: string,
@@ -186,4 +193,96 @@ export async function getClipReplaySource(
     startedAt,
     offsetSeconds: resolvedVodStart || !streamStartedAt ? offsetSeconds : 0,
   };
+}
+
+const resolvedManifestCache = new Map<string, ResolvedVodManifest>();
+
+function normalizeVodDurationSeconds(rawDuration: unknown): number {
+  const value = Number(rawDuration);
+  if (!Number.isFinite(value) || value <= 0) return 0;
+  // v2 `/channels/{slug}/videos` reports duration in milliseconds; web v1 reports seconds.
+  return value > 100_000 ? Math.round(value / 1_000) : value;
+}
+
+/**
+ * Fallback manifest lookup when Kick fired `/playback` before ZenX initialized.
+ * Matches directly on `video.uuid` in `/api/v2/channels/{slug}/videos`, or falls back to
+ * matching `start_time` against `web.kick.com/api/v1/channels/{id}/videos`.
+ */
+export async function resolveVodManifest(
+  channelSlug: string,
+  videoId: string,
+  signal?: AbortSignal,
+): Promise<ResolvedVodManifest | null> {
+  const normalizedId = videoId.toLowerCase();
+  const cached = resolvedManifestCache.get(normalizedId);
+  if (cached) return cached;
+
+  if (!channelSlug) return null;
+
+  const v2Videos = await getChannelVideoRecords(channelSlug, fetch, signal);
+  const directMatch = v2Videos.find((entry) => {
+    const nested = asRecord(entry.video);
+    const uuid = getString(nested, 'uuid');
+    return uuid?.toLowerCase() === normalizedId || String(entry.id ?? '').toLowerCase() === normalizedId;
+  });
+
+  if (directMatch) {
+    const manifestUrl =
+      extractIvsManifestUrl(directMatch.source) ??
+      extractIvsManifestUrl(asRecord(directMatch.thumbnail)?.src ?? directMatch.thumbnail);
+    if (manifestUrl) {
+      const resolved: ResolvedVodManifest = {
+        manifestUrl,
+        duration: normalizeVodDurationSeconds(directMatch.duration),
+        language: getString(directMatch, 'language'),
+      };
+      resolvedManifestCache.set(normalizedId, resolved);
+      if (resolvedManifestCache.size > 24) {
+        const oldest = resolvedManifestCache.keys().next().value;
+        if (oldest) resolvedManifestCache.delete(oldest);
+      }
+      return resolved;
+    }
+  }
+
+  const channelId = v2Videos.map((entry) => getPositiveNumber(entry.channel_id)).find((id) => id !== null) ?? null;
+  if (channelId === null) return null;
+
+  const v1Videos = await getChannelVideos(channelId, signal);
+  const target = v1Videos.find((entry) => String(entry.id ?? '').toLowerCase() === normalizedId);
+  const targetStartRaw = getString(target ?? null, 'start_time');
+  if (!target || !targetStartRaw) return null;
+
+  let targetStartMs: number;
+  try {
+    targetStartMs = parseKickTimestamp(targetStartRaw);
+  } catch {
+    return null;
+  }
+
+  const byStartTime = v2Videos.find((entry) => {
+    const startRaw = getString(entry, 'start_time');
+    if (!startRaw || !extractIvsManifestUrl(entry.source)) return false;
+    try {
+      return Math.abs(parseKickTimestamp(startRaw) - targetStartMs) < 90_000;
+    } catch {
+      return false;
+    }
+  });
+
+  const manifestUrl = byStartTime ? extractIvsManifestUrl(byStartTime.source) : null;
+  if (!manifestUrl) return null;
+
+  const resolved: ResolvedVodManifest = {
+    manifestUrl,
+    duration: normalizeVodDurationSeconds(target.duration ?? byStartTime?.duration),
+    language: getString(target, 'language') ?? getString(byStartTime ?? null, 'language'),
+  };
+  resolvedManifestCache.set(normalizedId, resolved);
+  if (resolvedManifestCache.size > 24) {
+    const oldest = resolvedManifestCache.keys().next().value;
+    if (oldest) resolvedManifestCache.delete(oldest);
+  }
+  return resolved;
 }

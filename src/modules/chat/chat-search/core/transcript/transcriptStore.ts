@@ -1,140 +1,300 @@
+import { detectTranscriptSections } from '~/modules/chat/chat-search/core/transcript/sectionDetector';
 import { EmptyTranscriptIndex } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
 import type {
   RawVttCue,
   SubtitleSegment,
-  TranscriptBrowseBlock,
-  TranscriptChunk,
+  TranscriptCue,
   TranscriptIndex,
+  TranscriptLine,
 } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
-import { appendNormalizedText, normalizeWord } from '~/modules/chat/chat-search/core/transcript/vttParser';
+import {
+  normalizeTranscriptText,
+  normalizeWord,
+  tokenizeNormalized,
+} from '~/modules/chat/chat-search/core/transcript/vttParser';
 
-// Kick live auto-captions emit ~2s after speech begins; shifting timestamps aligns displayed times and seeks with audio.
-const AsrLeadInSeconds = 2;
-const MaxChunkInterpolationSeconds = 4;
-const MaxOverlapWords = 16;
-const BrowseGapBreakSeconds = 3;
-const BrowseMaxDurationSeconds = 10;
-const BrowseMaxChars = 140;
-const BrowseSentenceBreakChars = 80;
+const LineWindowSeconds = 18;
+const LineGapBreakSeconds = 3.5;
+const LineMaxChars = 240;
+const LineSentenceBreakChars = 130;
+const MaxChainGapSeconds = 6;
 
 function splitWords(text: string): string[] {
   return text.split(' ').filter(Boolean);
 }
 
-function normalizedPrefixMatches(prevNorm: string[], nextNorm: string[], length: number): boolean {
-  for (let i = 0; i < length; i += 1) {
-    if (prevNorm[i] !== nextNorm[i]) return false;
-  }
-  return true;
+function isExactPrefixContinuation(prev: RawVttCue, next: RawVttCue): boolean {
+  return (
+    next.start - prev.end <= MaxChainGapSeconds &&
+    next.text.length > prev.text.length &&
+    next.text.startsWith(prev.text)
+  );
 }
 
-function countPrefixMismatches(prevNorm: string[], nextNorm: string[], length: number): number {
-  let mismatches = 0;
-  for (let i = 0; i < length; i += 1) {
-    if (prevNorm[i] !== nextNorm[i]) mismatches += 1;
+function isNormalizedPrefixContinuation(prev: RawVttCue, next: RawVttCue): boolean {
+  if (next.start - prev.end > MaxChainGapSeconds) return false;
+  const prevWords = splitWords(prev.text).map(normalizeWord).filter(Boolean);
+  const nextWords = splitWords(next.text).map(normalizeWord).filter(Boolean);
+  if (prevWords.length === 0 || nextWords.length < prevWords.length) return false;
+
+  // Match all preceding words verbatim, allowing the final word to be a partial prefix completion.
+  for (let i = 0; i < prevWords.length - 1; i += 1) {
+    if (prevWords[i] !== nextWords[i]) return false;
   }
-  return mismatches;
+
+  const lastPrev = prevWords[prevWords.length - 1]!;
+  const matchingNext = nextWords[prevWords.length - 1]!;
+  return matchingNext === lastPrev ? nextWords.length > prevWords.length : matchingNext.startsWith(lastPrev);
 }
 
-function containsSubsequence(haystack: string[], needle: string[]): boolean {
-  if (!needle.length || needle.length > haystack.length) return false;
-  const limit = haystack.length - needle.length;
-  for (let start = 0; start <= limit; start += 1) {
-    let matches = true;
-    for (let i = 0; i < needle.length; i += 1) {
-      if (haystack[start + i] !== needle[i]) {
-        matches = false;
+/**
+ * Deduplicates Kick's rolling IVS live-ASR WebVTT cues:
+ * 1. Sorts cues chronologically across segment boundaries and collapses exact duplicates.
+ * 2. Walks growing prefix chains, holding back any unfinished trailing word so partial words
+ *    (e.g. `the en` -> `the ending`) emit cleanly once completed without losing timing.
+ * 3. Preserves exact per-cue start timestamps and avoids eating repeated words across sentence resets.
+ */
+export function deduplicateVttCues(rawCues: RawVttCue[]): TranscriptCue[] {
+  if (!rawCues.length) return [];
+
+  const sorted = [...rawCues].sort((a, b) => a.start - b.start || a.end - b.end);
+  const unique: RawVttCue[] = [];
+
+  for (const cue of sorted) {
+    const prev = unique[unique.length - 1];
+    if (prev && prev.text === cue.text) {
+      prev.end = Math.max(prev.end, cue.end);
+    } else {
+      unique.push({ start: cue.start, end: cue.end, text: cue.text });
+    }
+  }
+
+  const result: TranscriptCue[] = [];
+  let i = 0;
+
+  while (i < unique.length) {
+    let end = i;
+    while (
+      end + 1 < unique.length &&
+      (isExactPrefixContinuation(unique[end]!, unique[end + 1]!) ||
+        isNormalizedPrefixContinuation(unique[end]!, unique[end + 1]!))
+    ) {
+      end += 1;
+    }
+
+    if (end === i) {
+      const only = unique[i]!;
+      result.push({ start: only.start, end: only.end, text: only.text });
+      i += 1;
+      continue;
+    }
+
+    // Check whether the entire chain is strict character-prefix growth (the common Kick IVS case).
+    let allExact = true;
+    for (let k = i; k < end; k += 1) {
+      if (!isExactPrefixContinuation(unique[k]!, unique[k + 1]!)) {
+        allExact = false;
         break;
       }
     }
-    if (matches) return true;
-  }
-  return false;
-}
 
-function findFuzzyWordOverlap(prevNorm: string[], nextNorm: string[]): number {
-  const maxOverlap = Math.min(MaxOverlapWords, prevNorm.length, nextNorm.length);
-  for (let len = maxOverlap; len >= 2; len -= 1) {
-    let mismatches = 0;
-    const allowedMismatches = len >= 5 ? 1 : 0;
-    for (let i = 0; i < len; i += 1) {
-      if (prevNorm[prevNorm.length - len + i] !== nextNorm[i]) {
-        mismatches += 1;
-        if (mismatches > allowedMismatches) break;
+    if (allExact) {
+      let charCursor = 0;
+      for (let k = i; k <= end; k += 1) {
+        const cur = unique[k]!;
+        const next = k < end ? unique[k + 1] : undefined;
+        let cutEnd = cur.text.length;
+
+        // Hold back an incomplete trailing word if the next cue continues it without whitespace.
+        if (next && !/\s/u.test(next.text[cur.text.length] ?? ' ') && !/\s$/u.test(cur.text)) {
+          const lastSpace = cur.text.lastIndexOf(' ');
+          cutEnd = lastSpace > charCursor ? lastSpace : charCursor;
+        }
+
+        const piece = cur.text.slice(charCursor, cutEnd).trim();
+        if (piece) result.push({ start: cur.start, end: cur.end, text: piece });
+        charCursor = cutEnd;
+      }
+    } else {
+      let wordCursor = 0;
+      for (let k = i; k <= end; k += 1) {
+        const cur = unique[k]!;
+        const next = k < end ? unique[k + 1] : undefined;
+        const curWords = splitWords(cur.text);
+        let cutWord = curWords.length;
+
+        if (next && curWords.length > wordCursor) {
+          const nextWords = splitWords(next.text);
+          const lastWordNorm = normalizeWord(curWords[curWords.length - 1]!);
+          const nextAlignedNorm = normalizeWord(nextWords[curWords.length - 1] ?? '');
+          if (
+            lastWordNorm &&
+            nextAlignedNorm &&
+            nextAlignedNorm !== lastWordNorm &&
+            nextAlignedNorm.startsWith(lastWordNorm)
+          ) {
+            cutWord = Math.max(wordCursor, curWords.length - 1);
+          }
+        }
+
+        const piece = curWords.slice(wordCursor, cutWord).join(' ').trim();
+        if (piece) result.push({ start: cur.start, end: cur.end, text: piece });
+        wordCursor = cutWord;
       }
     }
-    if (mismatches <= allowedMismatches) return len;
+
+    i = end + 1;
   }
 
-  const lastPrev = prevNorm[prevNorm.length - 1];
-  const firstNext = nextNorm[0];
-  if (lastPrev && firstNext && lastPrev.length >= 6 && lastPrev === firstNext) return 1;
+  // Strip Kick ASR's single-word echo across speech pauses (e.g. "...note of that" -> "that oh god").
+  for (let k = 1; k < result.length; k += 1) {
+    const prev = result[k - 1]!;
+    const cur = result[k]!;
+    if (cur.start - prev.end < 1.2) continue;
+    const prevWords = splitWords(prev.text);
+    const curWords = splitWords(cur.text);
+    if (!prevWords.length || curWords.length < 2) continue;
+    const lastPrevNorm = normalizeWord(prevWords[prevWords.length - 1]!);
+    const firstCurNorm = normalizeWord(curWords[0]!);
+    if (lastPrevNorm && lastPrevNorm === firstCurNorm) {
+      cur.text = curWords.slice(1).join(' ').trim();
+    }
+  }
 
-  return 0;
+  const cleaned = result.filter((cue) => cue.text.length > 0);
+
+  for (let k = 0; k < cleaned.length - 1; k += 1) {
+    const cur = cleaned[k]!;
+    const next = cleaned[k + 1]!;
+    if (cur.end > next.start || cur.end <= cur.start) {
+      cur.end = Math.max(cur.start, next.start);
+    }
+  }
+
+  return cleaned;
 }
 
-function buildBrowseBlocks(chunks: TranscriptChunk[]): TranscriptBrowseBlock[] {
-  if (!chunks.length) return [];
+export function buildTranscriptLines(cues: TranscriptCue[]): TranscriptLine[] {
+  if (!cues.length) return [];
 
-  const blocks: TranscriptBrowseBlock[] = [];
-  let start = chunks[0]!.time;
-  let end = chunks[0]!.end;
-  let parts: string[] = [chunks[0]!.text];
-  let length = chunks[0]!.text.length;
+  const lines: TranscriptLine[] = [];
+  let start = cues[0]!.start;
+  let end = cues[0]!.end;
+  let firstCue = 0;
+  let lastCue = 0;
+  let parts: string[] = [cues[0]!.text];
+  let length = cues[0]!.text.length;
 
   const flush = (): void => {
-    blocks.push({ id: `block-${blocks.length}`, time: start, end, text: parts.join(' ') });
+    lines.push({
+      id: lines.length,
+      start,
+      end,
+      text: parts.join(' '),
+      firstCue,
+      lastCue,
+    });
   };
 
-  for (let i = 1; i < chunks.length; i += 1) {
-    const chunk = chunks[i]!;
+  for (let i = 1; i < cues.length; i += 1) {
+    const cue = cues[i]!;
     const endedSentence = /[.!?]$/u.test(parts[parts.length - 1] ?? '');
     const shouldBreak =
-      chunk.time - end > BrowseGapBreakSeconds ||
-      chunk.time - start >= BrowseMaxDurationSeconds ||
-      length + chunk.text.length + 1 > BrowseMaxChars ||
-      (endedSentence && length >= BrowseSentenceBreakChars);
+      cue.start - end >= LineGapBreakSeconds ||
+      cue.start - start >= LineWindowSeconds ||
+      length + cue.text.length + 1 > LineMaxChars ||
+      (endedSentence && length >= LineSentenceBreakChars);
 
     if (shouldBreak) {
       flush();
-      start = chunk.time;
-      end = chunk.end;
-      parts = [chunk.text];
-      length = chunk.text.length;
+      start = cue.start;
+      end = cue.end;
+      firstCue = i;
+      lastCue = i;
+      parts = [cue.text];
+      length = cue.text.length;
     } else {
-      parts.push(chunk.text);
-      length += chunk.text.length + 1;
-      end = Math.max(end, chunk.end);
+      parts.push(cue.text);
+      length += cue.text.length + 1;
+      end = Math.max(end, cue.end);
+      lastCue = i;
     }
   }
 
   flush();
-  return blocks;
+  return lines;
+}
+
+export function buildTranscriptIndexFromCues(
+  cues: TranscriptCue[],
+  durationSeconds = 0,
+  includeSections = true,
+): TranscriptIndex {
+  if (!cues.length) return EmptyTranscriptIndex;
+
+  const lines = buildTranscriptLines(cues);
+  const normLines = new Array<string>(lines.length);
+  const invertedIndex = new Map<string, number[]>();
+  const termDocFreq = new Map<string, number>();
+  const lineTokenCounts = new Uint16Array(lines.length);
+  let totalTokens = 0;
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const norm = normalizeTranscriptText(lines[i]!.text);
+    normLines[i] = norm;
+    const tokens = tokenizeNormalized(norm);
+    lineTokenCounts[i] = Math.min(65_535, tokens.length);
+    totalTokens += tokens.length;
+
+    const seen = new Set<string>();
+    for (const token of tokens) {
+      if (token.length < 2 || seen.has(token)) continue;
+      seen.add(token);
+      let postings = invertedIndex.get(token);
+      if (!postings) {
+        postings = [];
+        invertedIndex.set(token, postings);
+      }
+      postings.push(i);
+    }
+  }
+
+  for (const [token, postings] of invertedIndex) {
+    termDocFreq.set(token, postings.length);
+  }
+
+  const lastCueEnd = cues[cues.length - 1]?.end ?? 0;
+  const duration = Math.max(durationSeconds, lastCueEnd);
+  const sections = includeSections ? detectTranscriptSections(lines, cues, duration) : [];
+
+  return {
+    cues,
+    lines,
+    normLines,
+    sections,
+    duration,
+    invertedIndex,
+    termDocFreq,
+    avgLineTokens: lines.length ? totalTokens / lines.length : 0,
+    lineTokenCounts,
+  };
 }
 
 /**
- * Incrementally merges contiguous WebVTT segments, deduplicating Kick's rolling ASR captions
- * (including punctuation changes, partial-word completions, and mid-sentence self-corrections).
+ * Buffers segment WebVTT cues during high-concurrency streaming and emits clean deduplicated
+ * snapshots progressively while loading, followed by a full-accuracy final index with sections.
  */
 export class IncrementalTranscriptStore {
   readonly segments: SubtitleSegment[];
+  readonly duration: number;
   private readonly cuesBySegment = new Map<number, RawVttCue[]>();
-
-  private flushedSegment = 0;
-  private prevNorm: string[] = [];
-  private prevJoinedNorm = '';
-  private readonly chunks: TranscriptChunk[] = [];
-  private readonly chunkOffsets: number[] = [];
-  private readonly chunkNormStarts: number[] = [];
-  private readonly normChars: string[] = [];
-  private readonly normRawIndices: number[] = [];
-  private normalizedChunkCount = 0;
-  private textLength = 0;
   private cachedSnapshot: TranscriptIndex = EmptyTranscriptIndex;
   private dirty = false;
+  private finalized = false;
 
-  constructor(segments: SubtitleSegment[]) {
+  constructor(segments: SubtitleSegment[], duration = 0) {
     this.segments = segments;
+    this.duration = duration;
   }
 
   hasSegment(index: number): boolean {
@@ -147,177 +307,31 @@ export class IncrementalTranscriptStore {
 
   setSegmentCues(index: number, cues: RawVttCue[]): void {
     this.cuesBySegment.set(index, cues);
-    this.flushContiguous();
+    this.dirty = true;
   }
 
-  flushContiguous(): void {
-    while (this.flushedSegment < this.segments.length && this.cuesBySegment.has(this.flushedSegment)) {
-      const cues = this.cuesBySegment.get(this.flushedSegment);
-      this.flushedSegment += 1;
-      if (cues?.length) {
-        for (const cue of cues) this.ingestCue(cue);
-      }
-    }
-  }
-
-  flushRemaining(): void {
-    while (this.flushedSegment < this.segments.length) {
-      const cues = this.cuesBySegment.get(this.flushedSegment);
-      this.flushedSegment += 1;
-      if (cues?.length) {
-        for (const cue of cues) this.ingestCue(cue);
-      }
-    }
-  }
-
-  getSnapshot(): TranscriptIndex {
-    if (!this.dirty) return this.cachedSnapshot;
+  getSnapshot(finalize = false): TranscriptIndex {
+    if (!this.dirty && (!finalize || this.finalized)) return this.cachedSnapshot;
     this.dirty = false;
+    if (finalize) this.finalized = true;
 
-    this.syncNormalizedIndex();
-    const chunks = this.chunks.slice();
-    const chunkOffsets = this.chunkOffsets.slice();
-    const fullText = chunks.map((chunk) => chunk.text).join(' ');
-    const trimmedLength =
-      this.normChars.length > 0 && this.normChars[this.normChars.length - 1] === ' '
-        ? this.normChars.length - 1
-        : this.normChars.length;
-    const normText =
-      trimmedLength === this.normChars.length
-        ? this.normChars.join('')
-        : this.normChars.slice(0, trimmedLength).join('');
+    const rawCues: RawVttCue[] = [];
+    for (let i = 0; i < this.segments.length; i += 1) {
+      const cues = this.cuesBySegment.get(i);
+      if (!cues) {
+        if (!finalize) break;
+        continue;
+      }
+      for (const cue of cues) rawCues.push(cue);
+    }
 
-    this.cachedSnapshot = {
-      chunks,
-      browseBlocks: buildBrowseBlocks(chunks),
-      fullText,
-      normText,
-      normToRaw: Int32Array.from(this.normRawIndices.slice(0, trimmedLength)),
-      chunkOffsets,
-    };
+    if (!rawCues.length) {
+      this.cachedSnapshot = EmptyTranscriptIndex;
+      return this.cachedSnapshot;
+    }
+
+    const deduped = deduplicateVttCues(rawCues);
+    this.cachedSnapshot = buildTranscriptIndexFromCues(deduped, this.duration, finalize);
     return this.cachedSnapshot;
-  }
-
-  private syncNormalizedIndex(): void {
-    for (let i = this.normalizedChunkCount; i < this.chunks.length; i += 1) {
-      this.chunkNormStarts[i] = this.normChars.length;
-      const chunk = this.chunks[i]!;
-      const offset = this.chunkOffsets[i]!;
-      if (i > 0 && this.normChars.length > 0 && this.normChars[this.normChars.length - 1] !== ' ') {
-        this.normChars.push(' ');
-        this.normRawIndices.push(Math.max(0, offset - 1));
-      }
-      appendNormalizedText(chunk.text, offset, this.normChars, this.normRawIndices);
-    }
-    this.normalizedChunkCount = this.chunks.length;
-  }
-
-  private pushChunk(time: number, end: number, text: string): void {
-    const adjustedStart = Math.max(0, time - AsrLeadInSeconds);
-    const adjustedEnd = Math.max(adjustedStart, end - AsrLeadInSeconds);
-    const offset = this.chunks.length === 0 ? 0 : this.textLength + 1;
-
-    this.chunkOffsets.push(offset);
-    this.chunks.push({
-      id: this.chunks.length,
-      time: adjustedStart,
-      spokenEnd: Math.min(adjustedStart + MaxChunkInterpolationSeconds, Math.max(adjustedStart + 1.5, adjustedEnd)),
-      end: adjustedEnd,
-      text,
-    });
-    this.textLength = offset + text.length;
-    this.dirty = true;
-  }
-
-  private replaceLastChunkWord(previousPartialNorm: string, completedWord: string, cueEnd: number): void {
-    const lastIndex = this.chunks.length - 1;
-    const last = this.chunks[lastIndex];
-    if (!last) return;
-    const lastWords = splitWords(last.text);
-    const tail = lastWords[lastWords.length - 1];
-    if (!tail || normalizeWord(tail) !== previousPartialNorm) return;
-
-    lastWords[lastWords.length - 1] = completedWord;
-    last.text = lastWords.join(' ');
-    last.end = Math.max(last.end, Math.max(0, cueEnd - AsrLeadInSeconds));
-    this.textLength += completedWord.length - tail.length;
-
-    if (this.normalizedChunkCount > lastIndex) {
-      const rewindTo = this.chunkNormStarts[lastIndex] ?? 0;
-      this.normChars.length = rewindTo;
-      this.normRawIndices.length = rewindTo;
-      this.normalizedChunkCount = lastIndex;
-    }
-
-    this.dirty = true;
-  }
-
-  private ingestCue(cue: RawVttCue): void {
-    const words = splitWords(cue.text);
-    if (!words.length) return;
-
-    const normWords = words.map(normalizeWord);
-    const joinedNorm = normWords.join(' ');
-    const adjustedEnd = Math.max(0, cue.end - AsrLeadInSeconds);
-
-    if (joinedNorm && joinedNorm === this.prevJoinedNorm) {
-      const last = this.chunks[this.chunks.length - 1];
-      if (last) last.end = Math.max(last.end, adjustedEnd);
-      return;
-    }
-
-    const prevLen = this.prevNorm.length;
-    let emittedText: string | null;
-
-    if (prevLen > 0 && normWords.length >= prevLen && normalizedPrefixMatches(this.prevNorm, normWords, prevLen)) {
-      const added = words.slice(prevLen);
-      emittedText = added.length ? added.join(' ') : null;
-    } else if (
-      prevLen >= 1 &&
-      normWords.length >= prevLen &&
-      normalizedPrefixMatches(this.prevNorm, normWords, prevLen - 1) &&
-      this.prevNorm[prevLen - 1]!.length > 0 &&
-      normWords[prevLen - 1]!.startsWith(this.prevNorm[prevLen - 1]!)
-    ) {
-      this.replaceLastChunkWord(this.prevNorm[prevLen - 1]!, words[prevLen - 1]!, cue.end);
-      const added = words.slice(prevLen);
-      emittedText = added.length ? added.join(' ') : null;
-    } else if (
-      prevLen >= 4 &&
-      normWords.length >= prevLen &&
-      normWords[0] === this.prevNorm[0] &&
-      normWords[1] === this.prevNorm[1]
-    ) {
-      const mismatches = countPrefixMismatches(this.prevNorm, normWords, prevLen);
-      if (mismatches <= 2 || (prevLen - mismatches) / prevLen >= 0.72) {
-        const added = words.slice(prevLen);
-        emittedText = added.length ? added.join(' ') : null;
-      } else {
-        const overlap = findFuzzyWordOverlap(this.prevNorm, normWords);
-        const added = overlap > 0 ? words.slice(overlap) : words;
-        emittedText = added.length ? added.join(' ') : null;
-      }
-    } else if (prevLen > 0) {
-      if (normWords.length >= 3 && containsSubsequence(this.prevNorm, normWords)) {
-        const last = this.chunks[this.chunks.length - 1];
-        if (last) last.end = Math.max(last.end, adjustedEnd);
-        return;
-      }
-      const overlap = findFuzzyWordOverlap(this.prevNorm, normWords);
-      const added = overlap > 0 ? words.slice(overlap) : words;
-      emittedText = added.length ? added.join(' ') : null;
-    } else {
-      emittedText = cue.text;
-    }
-
-    if (emittedText) {
-      this.pushChunk(cue.start, cue.end, emittedText);
-    } else {
-      const last = this.chunks[this.chunks.length - 1];
-      if (last) last.end = Math.max(last.end, adjustedEnd);
-    }
-
-    this.prevNorm = normWords;
-    this.prevJoinedNorm = joinedNorm;
   }
 }

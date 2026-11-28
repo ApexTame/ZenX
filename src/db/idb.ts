@@ -9,6 +9,7 @@ import type {
   AdBlockerSegmentReceipt,
   AdBlockerTotalsRecord,
 } from '~/modules/video/ad-blocker/core/types';
+import type { VodTranscriptCacheRecord } from '~/db/vodTranscripts';
 import { definePageDatabaseVersions } from '~/db/versions.idb';
 
 export interface ModuleSettingRecord {
@@ -38,6 +39,7 @@ class ZenXDatabase extends Dexie {
   adBlockerTotals: Table<AdBlockerTotalsRecord, string>;
   adBlockerHistory: Table<AdBlockerHistoryRecord, string>;
   adBlockerSegmentReceipts: Table<AdBlockerSegmentReceipt, string>;
+  vodTranscripts: Table<VodTranscriptCacheRecord, string>;
 
   constructor() {
     super('ZenX');
@@ -51,6 +53,7 @@ class ZenXDatabase extends Dexie {
     this.adBlockerTotals = this.table('adBlockerTotals');
     this.adBlockerHistory = this.table('adBlockerHistory');
     this.adBlockerSegmentReceipts = this.table('adBlockerSegmentReceipts');
+    this.vodTranscripts = this.table('vodTranscripts');
   }
 }
 

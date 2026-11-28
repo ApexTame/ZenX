@@ -1,10 +1,15 @@
-import { IncrementalTranscriptStore } from '~/modules/chat/chat-search/core/transcript/transcriptStore';
+import { getCachedVodTranscript, saveCachedVodTranscript } from '~/db/vodTranscripts';
+import {
+  buildTranscriptIndexFromCues,
+  IncrementalTranscriptStore,
+} from '~/modules/chat/chat-search/core/transcript/transcriptStore';
 import { EmptyTranscriptIndex } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
 import type {
   SubtitleSegment,
   SubtitleTrack,
-  TranscriptBrowseBlock,
+  TranscriptLine,
   TranscriptLoadProgress,
+  TranscriptSection,
 } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
 import {
   parseSubtitlePlaylist,
@@ -12,9 +17,10 @@ import {
   parseWebVttCues,
 } from '~/modules/chat/chat-search/core/transcript/vttParser';
 
-const MaxCachedTracks = 3;
-const MaxCachedManifests = 8;
-const MaxSegmentConcurrency = 16;
+const MaxCachedTracks = 4;
+const MaxCachedManifests = 12;
+const MaxSegmentConcurrency = 48;
+const MaxSegmentRetries = 2;
 const ProgressThrottleMs = 180;
 
 const masterTracksCache = new Map<string, SubtitleTrack[]>();
@@ -36,7 +42,11 @@ export async function loadSubtitleTracks(manifestUrl: string, signal?: AbortSign
   return tracks;
 }
 
-function getOrCreateTrackStore(playlistUrl: string, segments: SubtitleSegment[]): IncrementalTranscriptStore {
+function getOrCreateTrackStore(
+  playlistUrl: string,
+  segments: SubtitleSegment[],
+  duration: number,
+): IncrementalTranscriptStore {
   const existing = trackCache.get(playlistUrl);
   if (existing) {
     trackCache.delete(playlistUrl);
@@ -44,7 +54,7 @@ function getOrCreateTrackStore(playlistUrl: string, segments: SubtitleSegment[])
     return existing;
   }
 
-  const store = new IncrementalTranscriptStore(segments);
+  const store = new IncrementalTranscriptStore(segments, duration);
   trackCache.set(playlistUrl, store);
   if (trackCache.size > MaxCachedTracks) {
     const oldest = trackCache.keys().next().value;
@@ -53,37 +63,107 @@ function getOrCreateTrackStore(playlistUrl: string, segments: SubtitleSegment[])
   return store;
 }
 
+async function fetchVttSegmentWithRetry(url: string, signal: AbortSignal): Promise<string | null> {
+  for (let attempt = 0; attempt <= MaxSegmentRetries; attempt += 1) {
+    signal.throwIfAborted();
+    try {
+      const response = await fetch(url, { signal });
+      // Only treat confirmed missing/empty segments as empty; 403/5xx remain retryable errors.
+      if (response.status === 204 || response.status === 404 || response.status === 410) return '';
+      if (response.ok) return await response.text();
+      if (attempt >= MaxSegmentRetries) return null;
+    } catch (error: unknown) {
+      if (signal.aborted) throw error;
+      if (attempt >= MaxSegmentRetries) return null;
+    }
+
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(
+        () => {
+          signal.removeEventListener('abort', onAbort);
+          resolve();
+        },
+        300 * (attempt + 1),
+      );
+      const onAbort = (): void => {
+        clearTimeout(timer);
+        reject(signal.reason);
+      };
+      signal.addEventListener('abort', onAbort, { once: true });
+    });
+  }
+
+  return null;
+}
+
 export async function loadVodTranscript(
+  videoId: string,
   track: SubtitleTrack,
+  knownDuration: number,
   onProgress: (progress: TranscriptLoadProgress) => void,
   signal: AbortSignal,
 ): Promise<void> {
+  const cacheTrackId = `${track.id}:${track.name}`;
+  const cached = await getCachedVodTranscript(videoId, cacheTrackId);
+  signal.throwIfAborted();
+  if (cached && cached.cues.length > 0) {
+    const duration = Math.max(knownDuration, cached.duration);
+    const index = buildTranscriptIndexFromCues(cached.cues, duration, true);
+    onProgress({
+      index,
+      loadedSegments: index.cues.length,
+      totalSegments: index.cues.length,
+      duration,
+      done: true,
+      fromCache: true,
+    });
+    return;
+  }
+
   let store = trackCache.get(track.playlistUrl);
 
   if (!store) {
     const playlistResponse = await fetch(track.playlistUrl, { signal });
     if (!playlistResponse.ok) throw new Error(`Could not load captions playlist (${playlistResponse.status}).`);
 
-    const segments = parseSubtitlePlaylist(await playlistResponse.text(), track.playlistUrl);
-    store = getOrCreateTrackStore(track.playlistUrl, segments);
+    const parsed = parseSubtitlePlaylist(await playlistResponse.text(), track.playlistUrl);
+    const duration = Math.max(knownDuration, parsed.totalSeconds);
+    store = getOrCreateTrackStore(track.playlistUrl, parsed.segments, duration);
   }
 
   const totalSegments = store.segments.length;
   if (totalSegments === 0) {
-    onProgress({ index: EmptyTranscriptIndex, loadedSegments: 0, totalSegments: 0, done: true });
+    onProgress({
+      index: EmptyTranscriptIndex,
+      loadedSegments: 0,
+      totalSegments: 0,
+      duration: Math.max(knownDuration, store.duration),
+      done: true,
+    });
     return;
   }
 
   const pending = store.segments.filter((segment) => !store.hasSegment(segment.index));
   if (pending.length === 0) {
-    store.flushRemaining();
-    onProgress({ index: store.getSnapshot(), loadedSegments: totalSegments, totalSegments, done: true });
+    const finalIndex = store.getSnapshot(true);
+    onProgress({
+      index: finalIndex,
+      loadedSegments: totalSegments,
+      totalSegments,
+      duration: finalIndex.duration,
+      done: true,
+    });
     return;
   }
 
   if (store.loadedCount > 0) {
-    store.flushContiguous();
-    onProgress({ index: store.getSnapshot(), loadedSegments: store.loadedCount, totalSegments, done: false });
+    onProgress({
+      index: store.getSnapshot(false),
+      loadedSegments: store.loadedCount,
+      totalSegments,
+      duration: Math.max(knownDuration, store.duration),
+      done: false,
+    });
   }
 
   let nextCursor = 0;
@@ -96,9 +176,10 @@ export async function loadVodTranscript(
     if (!force && now - lastEmitAt < ProgressThrottleMs) return;
     lastEmitAt = now;
     onProgress({
-      index: activeStore.getSnapshot(),
+      index: activeStore.getSnapshot(false),
       loadedSegments: activeStore.loadedCount,
       totalSegments,
+      duration: Math.max(knownDuration, activeStore.duration),
       done: false,
     });
   };
@@ -110,17 +191,11 @@ export async function loadVodTranscript(
         signal.throwIfAborted();
         const segment = pending[nextCursor++]!;
 
-        try {
-          const response = await fetch(segment.url, { signal });
-          if (response.ok) {
-            activeStore.setSegmentCues(segment.index, parseWebVttCues(await response.text(), segment));
-          } else {
-            failedSegments += 1;
-            if (response.status === 404 || response.status === 410) activeStore.setSegmentCues(segment.index, []);
-          }
-        } catch (error: unknown) {
-          if (signal.aborted) throw error;
+        const text = await fetchVttSegmentWithRetry(segment.url, signal);
+        if (text === null) {
           failedSegments += 1;
+        } else {
+          activeStore.setSegmentCues(segment.index, text ? parseWebVttCues(text, segment) : []);
         }
 
         emitProgress();
@@ -133,13 +208,61 @@ export async function loadVodTranscript(
     throw new Error('Could not fetch VOD caption segments.');
   }
 
-  activeStore.flushRemaining();
-  onProgress({ index: activeStore.getSnapshot(), loadedSegments: activeStore.loadedCount, totalSegments, done: true });
+  const isComplete = failedSegments === 0 && activeStore.loadedCount === totalSegments;
+  if (!isComplete) {
+    // Emit partial progress so loaded lines stay usable, but keep failed segments pending and never cache partials.
+    onProgress({
+      index: activeStore.getSnapshot(false),
+      loadedSegments: activeStore.loadedCount,
+      totalSegments,
+      duration: Math.max(knownDuration, activeStore.duration),
+      done: false,
+    });
+    throw new Error(
+      `Could not load ${failedSegments.toLocaleString()} caption ${failedSegments === 1 ? 'segment' : 'segments'}. Click Retry to load the rest.`,
+    );
+  }
+
+  const finalIndex = activeStore.getSnapshot(true);
+  if (finalIndex.cues.length > 0) {
+    saveCachedVodTranscript({
+      videoId,
+      trackId: cacheTrackId,
+      language: track.language,
+      duration: finalIndex.duration,
+      cues: finalIndex.cues,
+    }).catch(() => undefined);
+  }
+
+  onProgress({
+    index: finalIndex,
+    loadedSegments: activeStore.loadedCount,
+    totalSegments,
+    duration: finalIndex.duration,
+    done: true,
+  });
 }
 
-export function exportTranscriptAsText(blocks: TranscriptBrowseBlock[], formatTime: (seconds: number) => string): void {
-  const content = blocks.map((block) => `[${formatTime(block.time)}] ${block.text}`).join('\n');
-  const url = URL.createObjectURL(new Blob([content], { type: 'text/plain;charset=utf-8' }));
+export function exportTranscriptAsText(
+  lines: TranscriptLine[],
+  sections: TranscriptSection[],
+  formatTime: (seconds: number) => string,
+): void {
+  const sectionStarts = new Map<number, TranscriptSection>();
+  for (const section of sections) sectionStarts.set(section.firstLine, section);
+
+  const output: string[] = [];
+  for (const line of lines) {
+    const section = sectionStarts.get(line.id);
+    if (section) {
+      if (output.length > 0) output.push('');
+      const tag = section.kind === 'lyrics' ? ' [Lyrics]' : '';
+      output.push(`=== [${formatTime(section.start)}] ${section.title}${tag} ===`);
+    }
+    output.push(`[${formatTime(line.start)}] ${line.text}`);
+  }
+
+  const url = URL.createObjectURL(new Blob([output.join('\n')], { type: 'text/plain;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;
   link.download = 'zenx-vod-transcript.txt';

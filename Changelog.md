@@ -1,3 +1,8 @@
+# unrelease
+
+- Added: VOD Sections under Video > VODs & Clips to show auto-detected topic sections on the VOD seek bar and inside Kick's native seek preview.
+- Improved: VOD transcript search with faster local indexing, persistent IndexedDB caching, expandable section outlines with topic chips and moments, song lyrics tagging, and higher-accuracy spoken timestamp pinning.
+
 # November 27, 2026
 
 - Fixed: 7TV channel emote sets now use the Kick channel's profile picture.

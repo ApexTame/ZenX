@@ -14,6 +14,14 @@ export function formatSearchTime(seconds: number): string {
   return `${hours}:${minutes}:${secs}`;
 }
 
+export function formatCompactSearchTime(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(total / SecondsPerHour);
+  const minutes = Math.floor(total / SecondsPerMinute) % SecondsPerMinute;
+  const secs = String(total % SecondsPerMinute).padStart(2, '0');
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${secs}` : `${minutes}:${secs}`;
+}
+
 export function formatLocalSearchTime(timestamp: number): string {
   const date = new Date(timestamp);
   return new Date(timestamp - date.getTimezoneOffset() * MsPerMinute).toISOString().slice(11, 19);

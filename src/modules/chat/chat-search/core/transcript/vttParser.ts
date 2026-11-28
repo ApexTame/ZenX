@@ -1,4 +1,5 @@
 import type {
+  ParsedSubtitlePlaylist,
   RawVttCue,
   SubtitleSegment,
   SubtitleTrack,
@@ -13,6 +14,8 @@ const HtmlEntities: Record<string, string> = {
   '&apos;': "'",
   '&nbsp;': ' ',
 };
+
+const CueTimingPattern = /^(\d{1,2}:)?\d{2}:\d{2}[.,]\d{3}\s+-->\s+(\d{1,2}:)?\d{2}:\d{2}[.,]\d{3}/u;
 
 function parseAttributes(value: string): Record<string, string> {
   const attributes: Record<string, string> = {};
@@ -65,13 +68,15 @@ export function parseSubtitleTracks(playlist: string, manifestUrl: string): Subt
   return tracks;
 }
 
-export function pickDefaultSubtitleTrack(tracks: SubtitleTrack[]): SubtitleTrack | null {
+export function pickDefaultSubtitleTrack(tracks: SubtitleTrack[], vodLanguage?: string | null): SubtitleTrack | null {
   if (!tracks.length) return null;
-  const preferredLanguage = (typeof navigator !== 'undefined' ? navigator.language : 'en').split('-')[0]?.toLowerCase();
+  const vodLang = vodLanguage?.trim().slice(0, 2).toLowerCase();
+  const browserLang = (typeof navigator !== 'undefined' ? navigator.language : 'en').split('-')[0]?.toLowerCase();
 
   return (
+    (vodLang ? tracks.find((track) => track.language.slice(0, 2) === vodLang) : undefined) ??
     tracks.find((track) => track.isDefault) ??
-    (preferredLanguage ? tracks.find((track) => track.language === preferredLanguage) : undefined) ??
+    (browserLang ? tracks.find((track) => track.language.slice(0, 2) === browserLang) : undefined) ??
     tracks.find((track) => track.language === 'en') ??
     tracks.find((track) => track.autoSelect) ??
     tracks[0] ??
@@ -79,15 +84,22 @@ export function pickDefaultSubtitleTrack(tracks: SubtitleTrack[]): SubtitleTrack
   );
 }
 
-export function parseSubtitlePlaylist(playlist: string, playlistUrl: string): SubtitleSegment[] {
+export function parseSubtitlePlaylist(playlist: string, playlistUrl: string): ParsedSubtitlePlaylist {
   const lines = playlist.replace(/\r\n?/gu, '\n').split('\n');
   const segments: SubtitleSegment[] = [];
   let pendingDuration = 0;
   let elapsed = 0;
+  let totalSeconds = 0;
 
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line) continue;
+
+    if (line.startsWith('#EXT-X-TWITCH-TOTAL-SECS:')) {
+      const parsed = Number.parseFloat(line.slice('#EXT-X-TWITCH-TOTAL-SECS:'.length));
+      if (Number.isFinite(parsed) && parsed > 0) totalSeconds = parsed;
+      continue;
+    }
 
     if (line.startsWith('#EXTINF:')) {
       const parsed = Number.parseFloat(line.slice('#EXTINF:'.length).split(',')[0] ?? '');
@@ -110,7 +122,7 @@ export function parseSubtitlePlaylist(playlist: string, playlistUrl: string): Su
     pendingDuration = 0;
   }
 
-  return segments;
+  return { segments, totalSeconds: totalSeconds > 0 ? totalSeconds : elapsed };
 }
 
 function parseVttTimestamp(value: string): number | null {
@@ -135,30 +147,37 @@ function cleanCueText(raw: string): string {
 }
 
 export function parseWebVttCues(vtt: string, segment?: SubtitleSegment): RawVttCue[] {
-  const blocks = vtt
+  const lines = vtt
     .replace(/^\uFEFF/u, '')
     .replace(/\r\n?/gu, '\n')
-    .split(/\n{2,}/u);
+    .split('\n');
   const cues: RawVttCue[] = [];
+  let cursor = 0;
 
-  for (const block of blocks) {
-    const lines = block
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean);
-    if (!lines.length) continue;
+  while (cursor < lines.length) {
+    const line = lines[cursor]!.trim();
+    if (!CueTimingPattern.test(line)) {
+      cursor += 1;
+      continue;
+    }
 
-    const timingIndex = lines.findIndex((line) => line.includes('-->'));
-    if (timingIndex < 0) continue;
-
-    const [startRaw, restRaw] = lines[timingIndex]!.split('-->');
+    const [startRaw, restRaw] = line.split('-->');
+    cursor += 1;
     if (!startRaw || !restRaw) continue;
 
     const start = parseVttTimestamp(startRaw);
     const end = parseVttTimestamp(restRaw.trim().split(/\s+/u)[0] ?? '');
-    if (start === null || end === null) continue;
+    const textLines: string[] = [];
 
-    const text = cleanCueText(lines.slice(timingIndex + 1).join(' '));
+    while (cursor < lines.length) {
+      const nextLine = lines[cursor]!.trim();
+      if (!nextLine || CueTimingPattern.test(nextLine)) break;
+      textLines.push(nextLine);
+      cursor += 1;
+    }
+
+    if (start === null || end === null) continue;
+    const text = cleanCueText(textLines.join(' '));
     if (!text) continue;
 
     cues.push({ start, end: Math.max(start, end), text });
@@ -176,49 +195,65 @@ export function parseWebVttCues(vtt: string, segment?: SubtitleSegment): RawVttC
   return cues;
 }
 
-function isAlphaNumChar(char: string): boolean {
-  const code = char.charCodeAt(0);
-  if ((code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122)) return true;
-  if (code < 128) return false;
-  return /[\p{L}\p{N}]/u.test(char);
-}
-
-export function normalizeWord(word: string): string {
-  return word.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-}
-
-export function normalizeQueryText(value: string): string {
+export function normalizeTranscriptText(value: string): string {
   return value
     .toLowerCase()
+    .normalize('NFKD')
+    .replace(/\p{M}+/gu, '')
     .replace(/['’]/gu, '')
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 }
 
-export function appendNormalizedText(
-  text: string,
-  baseRawOffset: number,
-  normChars: string[],
-  normRawIndices: number[],
-): void {
-  let lastWasSpace = normChars.length === 0 || normChars[normChars.length - 1] === ' ';
+export function normalizeWord(word: string): string {
+  return word
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/\p{M}+/gu, '')
+    .replace(/[^\p{L}\p{N}]/gu, '');
+}
 
-  for (let i = 0; i < text.length; i += 1) {
-    const ch = text[i]!;
+export function tokenizeNormalized(norm: string): string[] {
+  return norm ? norm.split(' ').filter(Boolean) : [];
+}
+
+/**
+ * Builds a normalized string alongside a character-by-character index map back into `raw`.
+ * Used to align NFKD/punctuation-insensitive highlights accurately onto raw transcript snippets.
+ */
+export function buildNormalizedMap(raw: string): { norm: string; normToRaw: Int32Array } {
+  const chars: string[] = [];
+  const rawIndices: number[] = [];
+  let lastWasSpace = true;
+
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw[i]!;
     if (ch === "'" || ch === '’') continue;
 
-    const rawIndex = baseRawOffset + i;
-    if (isAlphaNumChar(ch)) {
-      const lower = ch.toLowerCase();
-      for (let j = 0; j < lower.length; j += 1) {
-        normChars.push(lower[j]!);
-        normRawIndices.push(rawIndex);
+    const folded = ch
+      .toLowerCase()
+      .normalize('NFKD')
+      .replace(/\p{M}+/gu, '');
+    if (/[\p{L}\p{N}]/u.test(folded)) {
+      for (let j = 0; j < folded.length; j += 1) {
+        const sub = folded[j]!;
+        if (/[\p{L}\p{N}]/u.test(sub)) {
+          chars.push(sub);
+          rawIndices.push(i);
+          lastWasSpace = false;
+        }
       }
-      lastWasSpace = false;
     } else if (!lastWasSpace) {
-      normChars.push(' ');
-      normRawIndices.push(rawIndex);
+      chars.push(' ');
+      rawIndices.push(i);
       lastWasSpace = true;
     }
   }
+
+  if (chars.length > 0 && chars[chars.length - 1] === ' ') {
+    chars.pop();
+    rawIndices.pop();
+  }
+
+  return { norm: chars.join(''), normToRaw: Int32Array.from(rawIndices) };
 }

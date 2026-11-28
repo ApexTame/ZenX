@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import type { KeyboardEvent } from 'react';
 import SelectBox from '~/app/settings/components/inputs/SelectBox';
 import type { SelectOption } from '~/app/settings/components/inputs/SelectBox';
@@ -10,7 +9,8 @@ import { Tooltip } from '~/UI/Tooltip';
 interface ChatSearchTranscriptControlsProps {
   transcript: VodTranscriptState;
   hasVideo: boolean;
-  hasVisibleMatches: boolean;
+  hasVisibleItems: boolean;
+  showingSections: boolean;
   onInputKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
   onJumpToCurrent: () => void;
 }
@@ -23,15 +23,15 @@ const orderOptions: SelectOption<'oldest' | 'newest'>[] = [
 export function ChatSearchTranscriptControls({
   transcript,
   hasVideo,
-  hasVisibleMatches,
+  hasVisibleItems,
+  showingSections,
   onInputKeyDown,
   onJumpToCurrent,
 }: ChatSearchTranscriptControlsProps): React.JSX.Element {
-  const trackOptions = useMemo<SelectOption<string>[]>(
-    () => transcript.tracks.map((track) => ({ label: track.name, value: track.id })),
-    [transcript.tracks],
-  );
   const percent = Math.min(99, Math.max(0, Math.floor(transcript.progress * 100)));
+  const hasQuery = Boolean(transcript.query.trim());
+  const hasSections = transcript.sections.length > 0;
+  const sectionCount = hasQuery ? transcript.visibleSections.length : transcript.sections.length;
 
   return (
     <div className="zenx-search-controls">
@@ -39,8 +39,8 @@ export function ChatSearchTranscriptControls({
         <SearchIcon aria-hidden="true" />
         <input
           autoFocus
-          aria-label="Search spoken words in this VOD"
-          placeholder="Search spoken words in this VOD…"
+          aria-label="Search spoken words or sections in this VOD"
+          placeholder="Search spoken words or sections…"
           maxLength={256}
           value={transcript.query}
           onChange={(event) => transcript.setQuery(event.target.value)}
@@ -58,28 +58,46 @@ export function ChatSearchTranscriptControls({
         )}
       </div>
       <div className="search-filters">
-        {trackOptions.length > 0 && (
+        {hasSections && (
+          <div className="zenx-transcript-view-switch" role="tablist" aria-label="Transcript view">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={showingSections}
+              data-active={showingSections || undefined}
+              onClick={() => transcript.setViewMode('sections')}
+            >
+              Sections
+              <span className="count">{sectionCount}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!showingSections}
+              data-active={!showingSections || undefined}
+              onClick={() => transcript.setViewMode('transcript')}
+            >
+              Transcript
+              {hasQuery && <span className="count">{transcript.matches.length}</span>}
+            </button>
+          </div>
+        )}
+        {!showingSections && (
           <SelectBox
-            ariaLabel="Caption language"
-            value={transcript.selectedTrackId}
-            options={trackOptions}
-            onChange={transcript.selectTrack}
+            ariaLabel="Transcript result order"
+            value={transcript.newestFirst ? 'newest' : 'oldest'}
+            options={orderOptions}
+            onChange={(value) => transcript.setNewestFirst(value === 'newest')}
           />
         )}
-        <SelectBox
-          ariaLabel="Transcript result order"
-          value={transcript.newestFirst ? 'newest' : 'oldest'}
-          options={orderOptions}
-          onChange={(value) => transcript.setNewestFirst(value === 'newest')}
-        />
-        {transcript.matches.length > 0 && hasVideo && (
-          <Tooltip content="Scroll to current playback time">
+        {hasVisibleItems && hasVideo && (
+          <Tooltip content={showingSections ? 'Scroll to current section' : 'Scroll to current playback time'}>
             <button type="button" className="search-submit" onClick={onJumpToCurrent}>
               Current
             </button>
           </Tooltip>
         )}
-        {hasVisibleMatches && <span className="zenx-transcript-shortcut-hint">↑ ↓ Enter to jump</span>}
+        {hasVisibleItems && <span className="zenx-transcript-shortcut-hint">↑ ↓ Enter</span>}
       </div>
       {transcript.indexing && transcript.totalSegments > 0 && (
         <div className="zenx-transcript-progress" aria-live="polite">

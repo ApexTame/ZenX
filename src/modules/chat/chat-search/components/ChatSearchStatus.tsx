@@ -45,15 +45,27 @@ export function ChatSearchFooter({
       <div className="footer-meta">
         {isTranscript && isVod && transcript.chunkCount > 0 && (
           <span className="result-count">
-            {hasTranscriptQuery ? (
+            {hasTranscriptQuery && transcript.viewMode === 'sections' ? (
+              <>
+                {transcript.visibleSections.length.toLocaleString()} of {transcript.sections.length.toLocaleString()}{' '}
+                {transcript.sections.length === 1 ? 'section' : 'sections'}
+              </>
+            ) : hasTranscriptQuery ? (
               <>
                 {transcript.matches.length.toLocaleString()} {transcript.matches.length === 1 ? 'match' : 'matches'}
                 {transcript.indexing && ` · ${transcriptPercent}%`}
+              </>
+            ) : transcript.viewMode === 'sections' && transcript.sections.length > 0 ? (
+              <>
+                {transcript.sections.length.toLocaleString()}{' '}
+                {transcript.sections.length === 1 ? 'section' : 'sections'}
+                {transcript.fromCache && ' · cached'}
               </>
             ) : (
               <>
                 {transcript.chunkCount.toLocaleString()} {transcript.chunkCount === 1 ? 'line' : 'lines'}
                 {transcript.indexing && ` · ${transcriptPercent}%`}
+                {!transcript.indexing && transcript.fromCache && ' · cached'}
               </>
             )}
           </span>
