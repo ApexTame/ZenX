@@ -1,3 +1,4 @@
+import { decodeCueKind } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
 import type {
   TranscriptCue,
   TranscriptHighlight,
@@ -5,12 +6,13 @@ import type {
   TranscriptLine,
   TranscriptMatch,
   TranscriptSearchResult,
+  TranscriptSpeechKind,
 } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
 import {
   buildNormalizedMap,
   normalizeTranscriptText,
   tokenizeNormalized,
-} from '~/modules/chat/chat-search/core/transcript/vttParser';
+} from '~/modules/chat/chat-search/core/transcript/transcriptText';
 
 const CoalesceWindowSeconds = 3;
 const SnippetMaxChars = 164;
@@ -24,34 +26,51 @@ function isWholeWordBoundary(text: string, start: number, end: number): boolean 
 }
 
 /**
- * Walks the exact underlying VTT cues inside `line` to find the earliest cue that spoke `phrase`.
- * Tries matching the first up-to-6 words, gracefully falling back to shorter prefixes.
+ * Maps an already-matched character offset inside `normLines[line.id]` (or `norm + ' ' + nextNorm`)
+ * directly to the owning deduplicated cue so cross-line matches and repeated words never jump backward.
  */
-export function pinPhraseTime(cues: TranscriptCue[], line: TranscriptLine, phrase: string): number {
-  const words = tokenizeNormalized(normalizeTranscriptText(phrase));
-  if (!words.length) return line.start;
+function pinCueAtNormOffset(
+  cues: TranscriptCue[],
+  cueKinds: Uint8Array,
+  line: TranscriptLine,
+  nextLine: TranscriptLine | null,
+  normOffset: number,
+): { time: number; speechKind: TranscriptSpeechKind } {
+  const lastCue = nextLine ? Math.min(cues.length - 1, nextLine.lastCue) : Math.min(cues.length - 1, line.lastCue);
+  const firstCue = Math.max(0, line.firstCue);
+  if (firstCue > lastCue || !cues.length) return { time: line.start, speechKind: line.kind };
 
-  const slice = cues.slice(line.firstCue, line.lastCue + 1);
-  if (!slice.length) return line.start;
-
-  const offsets: number[] = [];
-  let joined = '';
-  for (const cue of slice) {
-    offsets.push(joined.length);
-    joined += `${normalizeTranscriptText(cue.text)} `;
+  let cursor = 0;
+  let matchedCueIdx = firstCue;
+  for (let idx = firstCue; idx <= lastCue; idx += 1) {
+    const cueNorm = normalizeTranscriptText(cues[idx]!.text);
+    if (!cueNorm) continue;
+    if (cursor > 0) cursor += 1; // Single space between normalized cues.
+    const cueEnd = cursor + cueNorm.length;
+    matchedCueIdx = idx;
+    if (normOffset < cueEnd) break;
+    cursor = cueEnd;
   }
 
-  for (let len = Math.min(words.length, 6); len >= 1; len -= 1) {
-    const target = words.slice(0, len).join(' ');
-    const pos = joined.indexOf(target);
-    if (pos === -1) continue;
+  return {
+    time: cues[matchedCueIdx]!.start,
+    speechKind: cueKinds.length ? decodeCueKind(cueKinds[matchedCueIdx]) : line.kind,
+  };
+}
 
-    let cueIdx = 0;
-    for (let i = 0; i < offsets.length && offsets[i]! <= pos; i += 1) cueIdx = i;
-    return slice[cueIdx]!.start;
+function findWholeTokenOffset(normLine: string, token: string): number {
+  if (!token) return 0;
+  let pos = normLine.indexOf(token);
+  while (pos !== -1) {
+    if (isWholeWordBoundary(normLine, pos, pos + token.length)) return pos;
+    pos = normLine.indexOf(token, pos + 1);
   }
+  const fallback = normLine.indexOf(token);
+  return fallback >= 0 ? fallback : 0;
+}
 
-  return line.start;
+function isLowSurrogate(codeUnit: number): boolean {
+  return codeUnit >= 0xdc00 && codeUnit <= 0xdfff;
 }
 
 function buildHighlightedSnippet(
@@ -59,8 +78,8 @@ function buildHighlightedSnippet(
   terms: string[],
   anchorTerm?: string,
 ): { snippet: string; highlights: TranscriptHighlight[] } {
-  const { norm, normToRaw } = buildNormalizedMap(rawText);
-  if (!norm || !normToRaw.length) return { snippet: rawText, highlights: [] };
+  const { norm, normToRawStart, normToRawEnd } = buildNormalizedMap(rawText);
+  if (!norm || !normToRawStart.length) return { snippet: rawText, highlights: [] };
 
   const rawRanges: TranscriptHighlight[] = [];
   let firstMatchRaw = -1;
@@ -69,11 +88,9 @@ function buildHighlightedSnippet(
     if (!term) continue;
     let pos = norm.indexOf(term);
     while (pos !== -1) {
-      const rawStart = normToRaw[pos] ?? 0;
-      const rawEnd = Math.min(
-        rawText.length,
-        (normToRaw[Math.min(normToRaw.length - 1, pos + term.length - 1)] ?? rawStart) + 1,
-      );
+      const rawStart = normToRawStart[pos] ?? 0;
+      const lastNormIdx = Math.min(normToRawEnd.length - 1, pos + term.length - 1);
+      const rawEnd = Math.min(rawText.length, normToRawEnd[lastNormIdx] ?? rawStart);
       if (rawEnd > rawStart) {
         rawRanges.push({ start: rawStart, end: rawEnd });
         if (firstMatchRaw === -1 || (anchorTerm && term === anchorTerm && rawStart < firstMatchRaw)) {
@@ -101,12 +118,14 @@ function buildHighlightedSnippet(
 
   const focus = firstMatchRaw >= 0 ? firstMatchRaw : 0;
   let sliceStart = Math.max(0, focus - Math.floor(SnippetMaxChars / 3));
+  if (sliceStart > 0 && isLowSurrogate(rawText.charCodeAt(sliceStart))) sliceStart -= 1;
   if (sliceStart > 0) {
     const nextSpace = rawText.indexOf(' ', sliceStart);
     if (nextSpace !== -1 && nextSpace < focus) sliceStart = nextSpace + 1;
   }
 
   let sliceEnd = Math.min(rawText.length, sliceStart + SnippetMaxChars);
+  if (sliceEnd < rawText.length && isLowSurrogate(rawText.charCodeAt(sliceEnd))) sliceEnd += 1;
   if (sliceEnd < rawText.length) {
     const prevSpace = rawText.lastIndexOf(' ', sliceEnd);
     if (prevSpace > focus + 12) sliceEnd = prevSpace;
@@ -164,7 +183,7 @@ function searchExactLines(
   normalizedQuery: string,
   newestFirst: boolean,
 ): { matches: TranscriptMatch[]; matchedLineIds: Set<number> } {
-  const { lines, normLines, cues } = index;
+  const { lines, normLines, cues, cueKinds } = index;
   const wholeMatches: TranscriptMatch[] = [];
   const partialMatches: TranscriptMatch[] = [];
   const matchedLineIds = new Set<number>();
@@ -179,14 +198,13 @@ function searchExactLines(
 
     const line = lines[i]!;
     const spansNext = pos + normalizedQuery.length > norm.length && i + 1 < lines.length;
-    const displayText = spansNext ? `${line.text} ${lines[i + 1]!.text}` : line.text;
+    const nextLine = spansNext ? lines[i + 1]! : null;
+    const displayText = nextLine ? `${line.text} ${nextLine.text}` : line.text;
     const wholeWord = isWholeWordBoundary(combined, pos, pos + normalizedQuery.length);
-    const time = pinPhraseTime(cues, line, normalizedQuery);
+    const { time, speechKind } = pinCueAtNormOffset(cues, cueKinds, line, nextLine, pos);
 
     if (time - lastTime < CoalesceWindowSeconds) {
-      if (wholeWord && partialMatches.length > 0 && lastTime >= time - CoalesceWindowSeconds) {
-        // Keep whole-word match over a nearby partial match.
-      } else {
+      if (!(wholeWord && partialMatches.length > 0 && lastTime >= time - CoalesceWindowSeconds)) {
         continue;
       }
     }
@@ -197,6 +215,7 @@ function searchExactLines(
     const entry: TranscriptMatch = {
       id: `exact-${line.id}`,
       kind: 'exact',
+      speechKind,
       time,
       end: spansNext ? lines[i + 1]!.end : line.end,
       snippet,
@@ -227,7 +246,6 @@ function searchFuzzyBm25(
   const totalDocs = index.lines.length;
   const avgDocLen = Math.max(1, index.avgLineTokens);
 
-  // Expand each query term into exact, prefix, and bounded-fuzzy vocabulary matches.
   const termCandidates = queryTerms.map((term, termIdx) => {
     const isLast = termIdx === queryTerms.length - 1;
     const maxDist = term.length >= 7 ? 2 : term.length >= 4 ? 1 : 0;
@@ -245,7 +263,6 @@ function searchFuzzyBm25(
           continue;
         }
         if (maxDist > 0 && Math.abs(vocabToken.length - term.length) <= maxDist) {
-          // Fast first-char filter for 1-edit words of length 4 to stay snappy on marathon VODs.
           if (term.length === 4 && vocabToken[0] !== term[0] && vocabToken[1] !== term[0]) continue;
           const dist = boundedEditDistance(term, vocabToken, maxDist);
           if (dist <= maxDist) {
@@ -258,7 +275,6 @@ function searchFuzzyBm25(
     return matchedTokens;
   });
 
-  // Score candidate lines using BM25 across matched vocabulary expansions.
   const lineScores = new Map<
     number,
     { score: number; matchedQueryCount: number; matchedTokens: Set<string>; bestToken: string; bestTokenScore: number }
@@ -272,7 +288,7 @@ function searchFuzzyBm25(
     for (const { token, boost } of expansions) {
       const postings = index.invertedIndex.get(token);
       if (!postings) continue;
-      const df = index.termDocFreq.get(token) ?? postings.length;
+      const df = postings.length;
       const idf = Math.log(1 + (totalDocs - df + 0.5) / (df + 0.5));
 
       for (const lineId of postings) {
@@ -308,7 +324,6 @@ function searchFuzzyBm25(
     }
   }
 
-  // Require all terms for 1–3 word queries; for longer queries allow >= 65% of terms if strict AND is empty.
   const requiredTerms = queryTerms.length <= 3 ? queryTerms.length : Math.ceil(queryTerms.length * 0.65);
   let ranked = [...lineScores.entries()]
     .filter(([, meta]) => meta.matchedQueryCount === queryTerms.length)
@@ -327,12 +342,14 @@ function searchFuzzyBm25(
     if (!line) continue;
 
     const termsToHighlight = [...meta.matchedTokens];
-    const time = pinPhraseTime(index.cues, line, meta.bestToken);
+    const tokenOffset = findWholeTokenOffset(index.normLines[lineId] ?? '', meta.bestToken);
+    const { time, speechKind } = pinCueAtNormOffset(index.cues, index.cueKinds, line, null, tokenOffset);
     const { snippet, highlights } = buildHighlightedSnippet(line.text, termsToHighlight, meta.bestToken);
 
     results.push({
       id: `fuzzy-${line.id}`,
       kind: 'fuzzy',
+      speechKind,
       time,
       end: line.end,
       snippet,
@@ -360,6 +377,7 @@ export function searchTranscript(
       matches: ordered.map((line) => ({
         id: `line-${line.id}`,
         kind: 'browse',
+        speechKind: line.kind,
         time: line.start,
         end: line.end,
         snippet: line.text,

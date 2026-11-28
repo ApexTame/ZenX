@@ -12,7 +12,8 @@ export interface VodTranscriptCacheRecord {
 }
 
 const MaxCachedVodTranscripts = 40;
-const CacheSchemaVersion = 4;
+// v5 preserves repeated cues across >4s gaps so refrain/lyrics detection works on warm cache hits.
+const CacheSchemaVersion = 5;
 
 function createVodTranscriptCacheKey(videoId: string, trackId: string): string {
   return `v${CacheSchemaVersion}:${videoId.toLowerCase()}:${trackId.toLowerCase()}`;

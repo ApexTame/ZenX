@@ -7,7 +7,7 @@ import { searchTranscript } from '~/modules/chat/chat-search/core/transcript/tra
 import { EmptyTranscriptIndex } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
 import { getVodTranscriptEntry } from '~/modules/chat/chat-search/core/transcript/vodTranscriptHub';
 import type { VodTranscriptHubSnapshot } from '~/modules/chat/chat-search/core/transcript/vodTranscriptHub';
-import { normalizeTranscriptText } from '~/modules/chat/chat-search/core/transcript/vttParser';
+import { normalizeTranscriptText } from '~/modules/chat/chat-search/core/transcript/transcriptText';
 import { vodPlayback } from '~/store/vodPlayback';
 
 export type TranscriptStatus = 'idle' | 'loading' | 'ready' | 'unavailable' | 'error';
@@ -167,7 +167,6 @@ export function useVodTranscript(active: boolean, isVod: boolean, pageDocument: 
     status,
     activeTrack: hubSnapshot.activeTrack,
     chunkCount: hubSnapshot.index.lines.length,
-    lines: hubSnapshot.index.lines,
     sections,
     visibleSections,
     sectionHitCounts,

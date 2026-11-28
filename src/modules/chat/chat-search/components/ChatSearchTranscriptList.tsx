@@ -6,11 +6,9 @@ import LoadingIcon from '~/assets/Icons/ControlIcons/LoadingIcon';
 import CaptionsIcon from '~/assets/Icons/ModuleIcons/CaptionsIcon';
 import { formatCompactSearchTime } from '~/modules/chat/chat-search/core/searchTime';
 import { findSectionAtTime } from '~/modules/chat/chat-search/core/transcript/sectionDetector';
-import { isExplicitMusicLine } from '~/modules/chat/chat-search/core/transcript/transcriptLexicon';
 import { TranscriptSeekLeadInSeconds } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
 import type {
   TranscriptHighlight,
-  TranscriptLine,
   TranscriptMatch,
   TranscriptSection,
 } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
@@ -58,26 +56,6 @@ function formatSectionDuration(seconds: number): string {
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
   return minutes ? `${hours}h ${minutes}m` : `${hours}h`;
-}
-
-function pickSectionMoments(lines: TranscriptLine[], section: TranscriptSection, maxMoments = 3): TranscriptLine[] {
-  const span = lines.slice(section.firstLine, section.lastLine + 1).filter((line) => line.text.trim().length >= 24);
-  if (span.length <= maxMoments) return span;
-
-  const picked: TranscriptLine[] = [];
-  const step = (span.length - 1) / (maxMoments - 1);
-  for (let i = 0; i < maxMoments; i += 1) {
-    const candidate = span[Math.round(i * step)];
-    if (candidate && !picked.some((existing) => existing.id === candidate.id)) {
-      picked.push(candidate);
-    }
-  }
-  return picked;
-}
-
-function truncateMomentText(text: string, maxLength = 96): string {
-  const trimmed = text.trim();
-  return trimmed.length > maxLength ? `${trimmed.slice(0, maxLength - 1).trimEnd()}…` : trimmed;
 }
 
 export function ChatSearchTranscriptList({
@@ -167,7 +145,6 @@ export function ChatSearchTranscriptList({
             const formattedTime = formatCompactSearchTime(section.start);
             const spanDuration = formatSectionDuration(Math.max(0, section.end - section.start));
             const hitCount = hasQuery ? (transcript.sectionHitCounts.get(section.id) ?? 0) : 0;
-            const moments = expanded ? pickSectionMoments(transcript.lines, section) : [];
 
             return (
               <Fragment key={section.id}>
@@ -237,17 +214,17 @@ export function ChatSearchTranscriptList({
                         ))}
                       </div>
                     )}
-                    {moments.length > 0 && (
+                    {section.moments.length > 0 && (
                       <div className="section-moments">
-                        {moments.map((moment) => (
+                        {section.moments.map((moment, momentIndex) => (
                           <button
-                            key={moment.id}
+                            key={`${section.id}-m-${momentIndex}`}
                             type="button"
                             className="moment-row"
-                            onClick={() => onSeekMatch(moment.start)}
+                            onClick={() => onSeekMatch(moment.time)}
                           >
-                            <span className="moment-time">{formatCompactSearchTime(moment.start)}</span>
-                            <span className="moment-text">{truncateMomentText(moment.text)}</span>
+                            <span className="moment-time">{formatCompactSearchTime(moment.time)}</span>
+                            <span className="moment-text">{moment.text}</span>
                           </button>
                         ))}
                       </div>
@@ -271,8 +248,8 @@ export function ChatSearchTranscriptList({
             const showGroupHeader =
               hasQuery && (transcript.exactCount > 0 || transcript.fuzzyCount > 0) && match.kind !== prev?.kind;
             const ownerSection =
-              transcript.sections.length > 0 ? findSectionAtTime(transcript.sections, match.time) : null;
-            const isLyrics = ownerSection?.kind === 'lyrics' || isExplicitMusicLine(match.snippet);
+              hasQuery && transcript.sections.length > 0 ? findSectionAtTime(transcript.sections, match.time) : null;
+            const isLyrics = match.speechKind === 'lyrics';
 
             return (
               <Fragment key={match.id}>

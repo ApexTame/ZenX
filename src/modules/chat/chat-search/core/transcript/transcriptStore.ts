@@ -1,5 +1,11 @@
+import { classifyCueSpeechKinds } from '~/modules/chat/chat-search/core/transcript/lyricsClassifier';
 import { detectTranscriptSections } from '~/modules/chat/chat-search/core/transcript/sectionDetector';
-import { EmptyTranscriptIndex } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
+import {
+  CueKindLyrics,
+  CueKindSpeech,
+  decodeCueKind,
+  EmptyTranscriptIndex,
+} from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
 import type {
   RawVttCue,
   SubtitleSegment,
@@ -11,13 +17,14 @@ import {
   normalizeTranscriptText,
   normalizeWord,
   tokenizeNormalized,
-} from '~/modules/chat/chat-search/core/transcript/vttParser';
+} from '~/modules/chat/chat-search/core/transcript/transcriptText';
 
 const LineWindowSeconds = 18;
 const LineGapBreakSeconds = 3.5;
 const LineMaxChars = 240;
 const LineSentenceBreakChars = 130;
 const MaxChainGapSeconds = 6;
+const MaxDuplicateCollapseGapSeconds = 4;
 
 function splitWords(text: string): string[] {
   return text.split(' ').filter(Boolean);
@@ -37,7 +44,6 @@ function isNormalizedPrefixContinuation(prev: RawVttCue, next: RawVttCue): boole
   const nextWords = splitWords(next.text).map(normalizeWord).filter(Boolean);
   if (prevWords.length === 0 || nextWords.length < prevWords.length) return false;
 
-  // Match all preceding words verbatim, allowing the final word to be a partial prefix completion.
   for (let i = 0; i < prevWords.length - 1; i += 1) {
     if (prevWords[i] !== nextWords[i]) return false;
   }
@@ -48,11 +54,10 @@ function isNormalizedPrefixContinuation(prev: RawVttCue, next: RawVttCue): boole
 }
 
 /**
- * Deduplicates Kick's rolling IVS live-ASR WebVTT cues:
- * 1. Sorts cues chronologically across segment boundaries and collapses exact duplicates.
- * 2. Walks growing prefix chains, holding back any unfinished trailing word so partial words
- *    (e.g. `the en` -> `the ending`) emit cleanly once completed without losing timing.
- * 3. Preserves exact per-cue start timestamps and avoids eating repeated words across sentence resets.
+ * Deduplicates Kick's rolling IVS live-ASR WebVTT cues while preserving repeated lyric lines across gaps:
+ * 1. Sorts chronologically and collapses identical overlapping/adjacent updates (within 4s).
+ * 2. Walks growing prefix chains, holding back unfinished trailing words until completed.
+ * 3. Strips Kick ASR's single-word echo across speech pauses.
  */
 export function deduplicateVttCues(rawCues: RawVttCue[]): TranscriptCue[] {
   if (!rawCues.length) return [];
@@ -62,7 +67,7 @@ export function deduplicateVttCues(rawCues: RawVttCue[]): TranscriptCue[] {
 
   for (const cue of sorted) {
     const prev = unique[unique.length - 1];
-    if (prev && prev.text === cue.text) {
+    if (prev && prev.text === cue.text && cue.start - prev.end <= MaxDuplicateCollapseGapSeconds) {
       prev.end = Math.max(prev.end, cue.end);
     } else {
       unique.push({ start: cue.start, end: cue.end, text: cue.text });
@@ -89,7 +94,6 @@ export function deduplicateVttCues(rawCues: RawVttCue[]): TranscriptCue[] {
       continue;
     }
 
-    // Check whether the entire chain is strict character-prefix growth (the common Kick IVS case).
     let allExact = true;
     for (let k = i; k < end; k += 1) {
       if (!isExactPrefixContinuation(unique[k]!, unique[k + 1]!)) {
@@ -105,7 +109,6 @@ export function deduplicateVttCues(rawCues: RawVttCue[]): TranscriptCue[] {
         const next = k < end ? unique[k + 1] : undefined;
         let cutEnd = cur.text.length;
 
-        // Hold back an incomplete trailing word if the next cue continues it without whitespace.
         if (next && !/\s/u.test(next.text[cur.text.length] ?? ' ') && !/\s$/u.test(cur.text)) {
           const lastSpace = cur.text.lastIndexOf(' ');
           cutEnd = lastSpace > charCursor ? lastSpace : charCursor;
@@ -146,7 +149,6 @@ export function deduplicateVttCues(rawCues: RawVttCue[]): TranscriptCue[] {
     i = end + 1;
   }
 
-  // Strip Kick ASR's single-word echo across speech pauses (e.g. "...note of that" -> "that oh god").
   for (let k = 1; k < result.length; k += 1) {
     const prev = result[k - 1]!;
     const cur = result[k]!;
@@ -162,7 +164,6 @@ export function deduplicateVttCues(rawCues: RawVttCue[]): TranscriptCue[] {
   }
 
   const cleaned = result.filter((cue) => cue.text.length > 0);
-
   for (let k = 0; k < cleaned.length - 1; k += 1) {
     const cur = cleaned[k]!;
     const next = cleaned[k + 1]!;
@@ -174,7 +175,7 @@ export function deduplicateVttCues(rawCues: RawVttCue[]): TranscriptCue[] {
   return cleaned;
 }
 
-export function buildTranscriptLines(cues: TranscriptCue[]): TranscriptLine[] {
+export function buildTranscriptLines(cues: TranscriptCue[], cueKinds?: Uint8Array): TranscriptLine[] {
   if (!cues.length) return [];
 
   const lines: TranscriptLine[] = [];
@@ -182,6 +183,7 @@ export function buildTranscriptLines(cues: TranscriptCue[]): TranscriptLine[] {
   let end = cues[0]!.end;
   let firstCue = 0;
   let lastCue = 0;
+  let lineKindCode = cueKinds?.[0] ?? CueKindSpeech;
   let parts: string[] = [cues[0]!.text];
   let length = cues[0]!.text.length;
 
@@ -191,6 +193,7 @@ export function buildTranscriptLines(cues: TranscriptCue[]): TranscriptLine[] {
       start,
       end,
       text: parts.join(' '),
+      kind: decodeCueKind(lineKindCode),
       firstCue,
       lastCue,
     });
@@ -198,8 +201,13 @@ export function buildTranscriptLines(cues: TranscriptCue[]): TranscriptLine[] {
 
   for (let i = 1; i < cues.length; i += 1) {
     const cue = cues[i]!;
+    const cueKindCode = cueKinds?.[i] ?? CueKindSpeech;
     const endedSentence = /[.!?]$/u.test(parts[parts.length - 1] ?? '');
+    // Always break display rows when transitioning into or out of detected song lyrics.
+    const lyricsBoundary = (cueKindCode === CueKindLyrics) !== (lineKindCode === CueKindLyrics);
+
     const shouldBreak =
+      lyricsBoundary ||
       cue.start - end >= LineGapBreakSeconds ||
       cue.start - start >= LineWindowSeconds ||
       length + cue.text.length + 1 > LineMaxChars ||
@@ -211,6 +219,7 @@ export function buildTranscriptLines(cues: TranscriptCue[]): TranscriptLine[] {
       end = cue.end;
       firstCue = i;
       lastCue = i;
+      lineKindCode = cueKindCode;
       parts = [cue.text];
       length = cue.text.length;
     } else {
@@ -232,10 +241,11 @@ export function buildTranscriptIndexFromCues(
 ): TranscriptIndex {
   if (!cues.length) return EmptyTranscriptIndex;
 
-  const lines = buildTranscriptLines(cues);
+  const cueKinds = includeSections ? classifyCueSpeechKinds(cues) : new Uint8Array(cues.length);
+  const lines = buildTranscriptLines(cues, cueKinds);
   const normLines = new Array<string>(lines.length);
+  const lineTokens = new Array<string[]>(lines.length);
   const invertedIndex = new Map<string, number[]>();
-  const termDocFreq = new Map<string, number>();
   const lineTokenCounts = new Uint16Array(lines.length);
   let totalTokens = 0;
 
@@ -243,6 +253,7 @@ export function buildTranscriptIndexFromCues(
     const norm = normalizeTranscriptText(lines[i]!.text);
     normLines[i] = norm;
     const tokens = tokenizeNormalized(norm);
+    lineTokens[i] = tokens;
     lineTokenCounts[i] = Math.min(65_535, tokens.length);
     totalTokens += tokens.length;
 
@@ -259,22 +270,18 @@ export function buildTranscriptIndexFromCues(
     }
   }
 
-  for (const [token, postings] of invertedIndex) {
-    termDocFreq.set(token, postings.length);
-  }
-
   const lastCueEnd = cues[cues.length - 1]?.end ?? 0;
   const duration = Math.max(durationSeconds, lastCueEnd);
-  const sections = includeSections ? detectTranscriptSections(lines, cues, duration) : [];
+  const sections = includeSections ? detectTranscriptSections(lines, cues, lineTokens, invertedIndex, duration) : [];
 
   return {
     cues,
+    cueKinds,
     lines,
     normLines,
     sections,
     duration,
     invertedIndex,
-    termDocFreq,
     avgLineTokens: lines.length ? totalTokens / lines.length : 0,
     lineTokenCounts,
   };

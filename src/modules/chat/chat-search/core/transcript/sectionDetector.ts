@@ -1,178 +1,226 @@
 import { labelSectionSpans } from '~/modules/chat/chat-search/core/transcript/sectionLabeler';
 import type { SectionSpan } from '~/modules/chat/chat-search/core/transcript/sectionLabeler';
 import {
-  classifySectionKind,
-  isContentToken,
-  isGreetingLine,
-  isTransitionLine,
-  scoreLyricsLikelihood,
-  stemsOverlap,
-  stemWord,
-} from '~/modules/chat/chat-search/core/transcript/transcriptLexicon';
+  foldInflection,
+  isLexicalToken,
+  wordsShareRoot,
+} from '~/modules/chat/chat-search/core/transcript/transcriptText';
 import type {
   TranscriptCue,
   TranscriptLine,
   TranscriptSection,
+  TranscriptSectionKind,
 } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
-import { normalizeTranscriptText, tokenizeNormalized } from '~/modules/chat/chat-search/core/transcript/vttParser';
 
 const MinVodDurationForSections = 180;
 const MinLinesForSections = 8;
-const TileComparisonRadius = 3;
+const BlockSeconds = 20;
+const HashDims = 64;
+const MinCandidateSpacingSeconds = 45;
+const MaxLookbackCandidates = 28;
+const DispersionWeight = 0.25;
+const MajorLyricsRunSeconds = 50;
+const IntroLyricsRunSeconds = 30;
+const ShortLyricsSpanMinSeconds = 35;
+const StrongEdgeShortSpanSeconds = 60;
+const StrongEdgeEvidenceThreshold = 1.15;
 
-interface TopicWindow {
+interface SpeechBlock {
   start: number;
   end: number;
   firstLine: number;
   lastLine: number;
+  wordCount: number;
+  lyricRatio: number;
   termCounts: Map<string, number>;
-  lyricScore: number;
-  transitionTime: number | null;
-  transitionLine: number | null;
-  greetingTime: number | null;
-  greetingLine: number | null;
 }
 
-interface BoundaryCandidate {
+interface CutCandidate {
+  blockIndex: number;
   time: number;
   lineIndex: number;
-  score: number;
-  isGreeting: boolean;
+  evidence: number;
+  isLyricsBoundary: boolean;
 }
 
 function addCount(counts: Map<string, number>, key: string, delta = 1): void {
   counts.set(key, (counts.get(key) ?? 0) + delta);
 }
 
-function extractTermVector(text: string): Map<string, number> {
-  const counts = new Map<string, number>();
-  let prevStem: string | null = null;
-
-  for (const token of tokenizeNormalized(normalizeTranscriptText(text))) {
-    if (!isContentToken(token)) {
-      prevStem = null;
-      continue;
-    }
-    const stem = stemWord(token);
-    addCount(counts, stem);
-    if (prevStem && !stemsOverlap(prevStem, stem)) addCount(counts, `${prevStem} ${stem}`, 1.5);
-    prevStem = stem;
+/** Deterministic FNV-1a signed feature hash into 64 dimensions for O(1) prefix-sum dispersion. */
+function hashTermToBucket(term: string): { bucket: number; sign: number } {
+  let hash = 2_166_136_261;
+  for (let i = 0; i < term.length; i += 1) {
+    hash ^= term.charCodeAt(i);
+    hash = Math.imul(hash, 16_777_619);
   }
-
-  return counts;
+  const bucket = (hash >>> 0) & (HashDims - 1);
+  const sign = (hash & HashDims) === 0 ? 1 : -1;
+  return { bucket, sign };
 }
 
-function buildTopicWindows(lines: TranscriptLine[], windowSeconds: number): TopicWindow[] {
-  const windows: TopicWindow[] = [];
-  if (!lines.length) return windows;
+function buildSpeechBlocks(lines: TranscriptLine[], lineTokens: string[][]): SpeechBlock[] {
+  const blocks: SpeechBlock[] = [];
+  if (!lines.length) return blocks;
 
   let currentStart = lines[0]!.start;
   let firstLine = 0;
   let lastLine = 0;
-  let textParts: string[] = [];
-  let transitionTime: number | null = null;
-  let transitionLine: number | null = null;
-  let greetingTime: number | null = null;
-  let greetingLine: number | null = null;
+  let wordCount = 0;
+  let lyricWords = 0;
+  let termCounts = new Map<string, number>();
 
   const flush = (): void => {
-    if (!textParts.length) return;
-    const joined = textParts.join(' ');
-    windows.push({
+    if (lastLine < firstLine) return;
+    blocks.push({
       start: lines[firstLine]!.start,
       end: lines[lastLine]!.end,
       firstLine,
       lastLine,
-      termCounts: extractTermVector(joined),
-      lyricScore: scoreLyricsLikelihood(joined),
-      transitionTime,
-      transitionLine,
-      greetingTime,
-      greetingLine,
+      wordCount,
+      lyricRatio: wordCount > 0 ? lyricWords / wordCount : 0,
+      termCounts,
     });
   };
 
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i]!;
-    if (textParts.length > 0 && line.start - currentStart >= windowSeconds) {
+    const prevLine = i > 0 ? lines[i - 1]! : null;
+    const lyricsFlip = prevLine !== null && (line.kind === 'lyrics') !== (prevLine.kind === 'lyrics');
+
+    if (i > firstLine && (lyricsFlip || line.start - currentStart >= BlockSeconds)) {
       flush();
       currentStart = line.start;
       firstLine = i;
       lastLine = i;
-      textParts = [];
-      transitionTime = null;
-      transitionLine = null;
-      greetingTime = null;
-      greetingLine = null;
+      wordCount = 0;
+      lyricWords = 0;
+      termCounts = new Map();
     }
 
-    if (transitionLine === null && line.start - currentStart <= 28 && isTransitionLine(line.text)) {
-      transitionTime = line.start;
-      transitionLine = i;
-    }
-    if (greetingLine === null && line.start >= 45 && line.start <= 600 && isGreetingLine(line.text)) {
-      greetingTime = line.start;
-      greetingLine = i;
+    const tokens = lineTokens[i] ?? [];
+    wordCount += tokens.length;
+    if (line.kind === 'lyrics') lyricWords += tokens.length;
+
+    let prevRoot: string | null = null;
+    for (const token of tokens) {
+      if (!isLexicalToken(token)) {
+        prevRoot = null;
+        continue;
+      }
+      const root = foldInflection(token);
+      addCount(termCounts, root);
+      if (prevRoot && !wordsShareRoot(prevRoot, root)) addCount(termCounts, `${prevRoot} ${root}`, 1.4);
+      prevRoot = root;
     }
 
-    textParts.push(line.text);
     lastLine = i;
   }
 
   flush();
-  return windows;
+  return blocks;
 }
 
-function computeCosineSimilarity(
-  leftWindows: TopicWindow[],
-  rightWindows: TopicWindow[],
+/**
+ * Builds unit-normalized 64-dim feature-hash vectors per speech block plus prefix sums
+ * so multi-scale cosine similarity and within-span dispersion both evaluate in O(HashDims) = O(1).
+ */
+function buildBlockVectorPrefixSums(
+  blocks: SpeechBlock[],
   idf: Map<string, number>,
-): number {
-  const left = new Map<string, number>();
-  const right = new Map<string, number>();
+): { prefixVecs: Float64Array; prefixWeights: Float64Array } {
+  const n = blocks.length;
+  const prefixVecs = new Float64Array((n + 1) * HashDims);
+  const prefixWeights = new Float64Array(n + 1);
+  const tmp = new Float64Array(HashDims);
 
-  for (const win of leftWindows) {
-    for (const [term, count] of win.termCounts) addCount(left, term, count);
+  for (let i = 0; i < n; i += 1) {
+    tmp.fill(0);
+    const block = blocks[i]!;
+    for (const [term, count] of block.termCounts) {
+      const weight = idf.get(term) ?? 0;
+      if (weight <= 0) continue;
+      const { bucket, sign } = hashTermToBucket(term);
+      tmp[bucket] = tmp[bucket]! + sign * (1 + Math.log(count)) * weight;
+    }
+
+    let normSq = 0;
+    for (let d = 0; d < HashDims; d += 1) normSq += tmp[d]! * tmp[d]!;
+    const norm = Math.sqrt(normSq);
+    const blockWeight = norm > 0 && block.wordCount >= 4 ? Math.min(2.0, Math.sqrt(block.wordCount / 25)) : 0;
+    prefixWeights[i + 1] = prefixWeights[i]! + blockWeight;
+
+    const prevOffset = i * HashDims;
+    const nextOffset = (i + 1) * HashDims;
+    if (blockWeight > 0 && norm > 0) {
+      const scale = blockWeight / norm;
+      for (let d = 0; d < HashDims; d += 1) {
+        prefixVecs[nextOffset + d] = prefixVecs[prevOffset + d]! + tmp[d]! * scale;
+      }
+    } else {
+      for (let d = 0; d < HashDims; d += 1) {
+        prefixVecs[nextOffset + d] = prefixVecs[prevOffset + d]!;
+      }
+    }
   }
-  for (const win of rightWindows) {
-    for (const [term, count] of win.termCounts) addCount(right, term, count);
-  }
-  if (!left.size || !right.size) return 0;
+
+  return { prefixVecs, prefixWeights };
+}
+
+function rangeCosine(prefixVecs: Float64Array, aStart: number, aEnd: number, bStart: number, bEnd: number): number {
+  const a0 = aStart * HashDims;
+  const a1 = aEnd * HashDims;
+  const b0 = bStart * HashDims;
+  const b1 = bEnd * HashDims;
 
   let dot = 0;
-  let leftNorm = 0;
-  let rightNorm = 0;
-
-  for (const [term, count] of left) {
-    const weight = (1 + Math.log(count)) * (idf.get(term) ?? 1);
-    leftNorm += weight * weight;
-    const rightCount = right.get(term);
-    if (rightCount !== undefined) dot += weight * (1 + Math.log(rightCount)) * (idf.get(term) ?? 1);
+  let normA = 0;
+  let normB = 0;
+  for (let d = 0; d < HashDims; d += 1) {
+    const va = prefixVecs[a1 + d]! - prefixVecs[a0 + d]!;
+    const vb = prefixVecs[b1 + d]! - prefixVecs[b0 + d]!;
+    dot += va * vb;
+    normA += va * va;
+    normB += vb * vb;
   }
-  for (const [term, count] of right) {
-    const weight = (1 + Math.log(count)) * (idf.get(term) ?? 1);
-    rightNorm += weight * weight;
-  }
-
-  return leftNorm > 0 && rightNorm > 0 ? dot / Math.sqrt(leftNorm * rightNorm) : 0;
+  if (normA <= 1e-9 || normB <= 1e-9) return 0;
+  return Math.max(0, dot / Math.sqrt(normA * normB));
 }
 
-function findBestCueGapNear(
+/**
+ * Within-span angular dispersion using O(1) prefix sums of unit-normalized block vectors:
+ * sum_i w_i * ||v_i - mean||^2 = W - ||sum_i w_i v_i||^2 / W.
+ */
+function spanDispersion(prefixVecs: Float64Array, prefixWeights: Float64Array, start: number, end: number): number {
+  const totalWeight = prefixWeights[end]! - prefixWeights[start]!;
+  if (totalWeight <= 1e-6) return 0;
+
+  const s0 = start * HashDims;
+  const s1 = end * HashDims;
+  let sumNormSq = 0;
+  for (let d = 0; d < HashDims; d += 1) {
+    const vd = prefixVecs[s1 + d]! - prefixVecs[s0 + d]!;
+    sumNormSq += vd * vd;
+  }
+  return Math.max(0, totalWeight - sumNormSq / totalWeight);
+}
+
+function findCueGapNear(
   cues: TranscriptCue[],
   lines: TranscriptLine[],
   lineIndex: number,
-  tightOnly = false,
+  tightOnly: boolean,
 ): { gap: number; resumeTime: number; resumeLine: number } {
-  const centerLine = lines[lineIndex];
-  if (!centerLine || !cues.length) return { gap: 0, resumeTime: centerLine?.start ?? 0, resumeLine: lineIndex };
+  const center = lines[lineIndex];
+  if (!center || !cues.length) return { gap: 0, resumeTime: center?.start ?? 0, resumeLine: lineIndex };
 
-  const startLine = tightOnly ? lineIndex : Math.max(0, lineIndex - 2);
+  const startLine = tightOnly ? lineIndex : Math.max(0, lineIndex - 1);
   const endLine = tightOnly ? lineIndex : Math.min(lines.length - 1, lineIndex + 1);
   const startCue = Math.max(1, lines[startLine]!.firstCue);
   const endCue = Math.min(cues.length - 1, lines[endLine]!.lastCue);
 
   let maxGap = 0;
-  let resumeCueIndex = centerLine.firstCue;
+  let resumeCueIndex = center.firstCue;
   for (let i = startCue; i <= endCue; i += 1) {
     const gap = cues[i]!.start - cues[i - 1]!.end;
     if (gap > maxGap) {
@@ -189,195 +237,269 @@ function findBestCueGapNear(
     }
   }
 
-  return { gap: maxGap, resumeTime: cues[resumeCueIndex]?.start ?? centerLine.start, resumeLine };
+  return { gap: maxGap, resumeTime: cues[resumeCueIndex]?.start ?? center.start, resumeLine };
 }
 
-function scoreBoundaryCandidates(
-  windows: TopicWindow[],
+function buildCutCandidates(
+  blocks: SpeechBlock[],
+  prefixVecs: Float64Array,
+  prefixWeights: Float64Array,
   lines: TranscriptLine[],
   cues: TranscriptCue[],
-): BoundaryCandidate[] {
-  const docFreq = new Map<string, number>();
-  for (const win of windows) {
-    for (const term of win.termCounts.keys()) addCount(docFreq, term);
-  }
-  const idf = new Map<string, number>();
-  for (const [term, df] of docFreq) idf.set(term, Math.log((windows.length + 1) / (df + 0.5)) + 1);
+): CutCandidate[] {
+  const n = blocks.length;
+  const novelty = new Float64Array(n);
 
-  const similarities = new Float64Array(windows.length);
-  for (let i = 1; i < windows.length; i += 1) {
-    similarities[i] = computeCosineSimilarity(
-      windows.slice(Math.max(0, i - TileComparisonRadius), i),
-      windows.slice(i, Math.min(windows.length, i + TileComparisonRadius)),
-      idf,
-    );
-  }
+  // Multi-scale novelty: short (~40s), medium (~80s), and long (~160s) context windows.
+  for (let i = 1; i < n; i += 1) {
+    const leftW = prefixWeights[i]! - prefixWeights[Math.max(0, i - 4)]!;
+    const rightW = prefixWeights[Math.min(n, i + 4)]! - prefixWeights[i]!;
+    if (leftW < 0.35 || rightW < 0.35) continue;
 
-  const smoothed = new Float64Array(windows.length);
-  for (let i = 1; i < windows.length; i += 1) {
-    const prev = i > 1 ? similarities[i - 1]! : similarities[i]!;
-    const next = i + 1 < windows.length ? similarities[i + 1]! : similarities[i]!;
-    smoothed[i] = (prev + similarities[i]! * 2 + next) / 4;
+    const shortSim = rangeCosine(prefixVecs, Math.max(0, i - 2), i, i, Math.min(n, i + 2));
+    const medSim = rangeCosine(prefixVecs, Math.max(0, i - 4), i, i, Math.min(n, i + 4));
+    const longSim = rangeCosine(prefixVecs, Math.max(0, i - 8), i, i, Math.min(n, i + 8));
+
+    // Downweight brief tangents where the long-scale context still strongly matches across the boundary.
+    const persistenceFactor = longSim > 0.42 ? 0.68 : 1.0;
+    novelty[i] = ((1 - shortSim) * 0.28 + (1 - medSim) * 0.44 + (1 - longSim) * 0.28) * persistenceFactor;
   }
 
-  const candidates: BoundaryCandidate[] = [];
-  for (let i = 1; i < windows.length; i += 1) {
-    const sim = smoothed[i]!;
-    let leftPeak = sim;
-    for (let j = i - 1; j >= 1 && smoothed[j]! >= leftPeak; j -= 1) leftPeak = smoothed[j]!;
-    let rightPeak = sim;
-    for (let j = i + 1; j < windows.length && smoothed[j]! >= rightPeak; j += 1) rightPeak = smoothed[j]!;
+  const smoothed = new Float64Array(n);
+  for (let i = 1; i < n; i += 1) {
+    const prev = i > 1 ? novelty[i - 1]! : novelty[i]!;
+    const next = i + 1 < n ? novelty[i + 1]! : novelty[i]!;
+    smoothed[i] = (prev + novelty[i]! * 2 + next) / 4;
+  }
 
-    const depth = Math.max(0, leftPeak - sim) + Math.max(0, rightPeak - sim);
-    const win = windows[i]!;
-    const prevWin = windows[i - 1]!;
-    const isEarlyGreeting = win.greetingLine !== null && win.start >= 45 && win.start <= 360;
-    const lyricsShiftBonus = Math.abs(win.lyricScore - prevWin.lyricScore) >= 0.45 ? 0.55 : 0;
+  const candidates: CutCandidate[] = [
+    { blockIndex: 0, time: lines[0]!.start, lineIndex: 0, evidence: 0, isLyricsBoundary: false },
+  ];
 
-    const anchorLine = isEarlyGreeting ? win.greetingLine! : win.firstLine;
-    const { gap, resumeTime, resumeLine } = findBestCueGapNear(cues, lines, anchorLine, isEarlyGreeting);
-    const pauseBonus = gap >= 30 ? 0.5 : gap >= 12 ? 0.34 : gap >= 7 ? 0.22 : gap >= 4.5 ? 0.1 : 0;
+  for (let i = 1; i < n; i += 1) {
+    const cur = blocks[i]!;
+    const prev = blocks[i - 1]!;
+    const val = smoothed[i]!;
 
-    const score =
-      depth * 1.2 +
-      (1 - sim) * 0.32 +
-      pauseBonus +
-      lyricsShiftBonus +
-      (isEarlyGreeting ? 0.95 : 0) +
-      (win.transitionLine !== null ? 0.16 : 0);
+    // Never split mid-song between two consecutive lyrics blocks; only cut on lyrics <-> speech shifts or speech peaks.
+    if (cur.lyricRatio >= 0.5 && prev.lyricRatio >= 0.5) continue;
 
-    let time = win.start;
-    let lineIndex = win.firstLine;
-    if (isEarlyGreeting && win.greetingTime !== null && win.greetingLine !== null) {
-      time = gap >= 4 ? resumeTime : win.greetingTime;
-      lineIndex = gap >= 4 ? resumeLine : win.greetingLine;
-    } else if (gap >= 4.5) {
-      time = resumeTime;
-      lineIndex = resumeLine;
-    } else if (win.transitionTime !== null && win.transitionLine !== null) {
-      time = win.transitionTime;
-      lineIndex = win.transitionLine;
+    const isLocalPeak = val >= smoothed[i - 1]! && (i + 1 >= n || val >= smoothed[i + 1]!);
+    let isMajorLyricsShift = false;
+    if (cur.lyricRatio >= 0.5 !== prev.lyricRatio >= 0.5) {
+      const enteringLyrics = cur.lyricRatio >= 0.5;
+      let runEnd = enteringLyrics ? i : i - 1;
+      let runStart = runEnd;
+      if (enteringLyrics) {
+        while (runEnd + 1 < n && blocks[runEnd + 1]!.lyricRatio >= 0.5) runEnd += 1;
+      } else {
+        while (runStart > 0 && blocks[runStart - 1]!.lyricRatio >= 0.5) runStart -= 1;
+      }
+      const lyricRunDuration = blocks[runEnd]!.end - blocks[runStart]!.start;
+      isMajorLyricsShift =
+        lyricRunDuration >= MajorLyricsRunSeconds || (runStart === 0 && lyricRunDuration >= IntroLyricsRunSeconds);
     }
 
-    candidates.push({ time, lineIndex, score, isGreeting: isEarlyGreeting });
+    if (!isLocalPeak && !isMajorLyricsShift) continue;
+
+    let leftValley = val;
+    for (let j = i - 1; j >= Math.max(1, i - 5); j -= 1) leftValley = Math.min(leftValley, smoothed[j]!);
+    let rightValley = val;
+    for (let j = i + 1; j <= Math.min(n - 1, i + 5); j += 1) rightValley = Math.min(rightValley, smoothed[j]!);
+    const prominence = Math.max(0, val - leftValley) + Math.max(0, val - rightValley);
+
+    const { gap, resumeTime, resumeLine } = findCueGapNear(cues, lines, cur.firstLine, isMajorLyricsShift);
+    const pauseBoost = gap >= 20 ? 0.35 : gap >= 8 ? 0.22 : gap >= 4 ? 0.1 : 0;
+    const lyricsBoost = isMajorLyricsShift ? 1.85 : 0;
+
+    const evidence = prominence * 1.6 + val * 0.65 + pauseBoost + lyricsBoost;
+    if (evidence < 0.42 && !isMajorLyricsShift) continue;
+
+    let time = cur.start;
+    let lineIndex = cur.firstLine;
+    if (isMajorLyricsShift) {
+      time = lines[cur.firstLine]!.start;
+      lineIndex = cur.firstLine;
+    } else if (gap >= 3.5) {
+      time = resumeTime;
+      lineIndex = resumeLine;
+    } else if (
+      cur.firstLine > 0 &&
+      cur.firstLine < cur.lastLine &&
+      !/[.!?]$/u.test(lines[cur.firstLine - 1]!.text.trim()) &&
+      /[.!?]$/u.test(lines[cur.firstLine]!.text.trim())
+    ) {
+      // Snap non-pause cuts cleanly to the next sentence start inside the same block (never crossing a lyrics edge).
+      time = lines[cur.firstLine + 1]!.start;
+      lineIndex = cur.firstLine + 1;
+    }
+
+    const lastCandidate = candidates[candidates.length - 1]!;
+    if (lineIndex <= lastCandidate.lineIndex) continue;
+
+    if (
+      candidates.length > 1 &&
+      time - lastCandidate.time < MinCandidateSpacingSeconds &&
+      !isMajorLyricsShift &&
+      !lastCandidate.isLyricsBoundary
+    ) {
+      if (evidence > lastCandidate.evidence) {
+        candidates[candidates.length - 1] = {
+          blockIndex: i,
+          time,
+          lineIndex,
+          evidence,
+          isLyricsBoundary: isMajorLyricsShift,
+        };
+      }
+      continue;
+    }
+
+    candidates.push({
+      blockIndex: i,
+      time,
+      lineIndex,
+      evidence,
+      isLyricsBoundary: isMajorLyricsShift,
+    });
   }
 
   return candidates;
 }
 
-function spanCosine(lines: TranscriptLine[], a: SectionSpan, b: SectionSpan): number {
-  const vecA = extractTermVector(
-    lines
-      .slice(a.firstLine, a.lastLine + 1)
-      .map((line) => line.text)
-      .join(' '),
-  );
-  const vecB = extractTermVector(
-    lines
-      .slice(b.firstLine, b.lastLine + 1)
-      .map((line) => line.text)
-      .join(' '),
-  );
-  if (!vecA.size || !vecB.size) return 0;
-
-  let dot = 0;
-  let normA = 0;
-  let normB = 0;
-  for (const [term, count] of vecA) {
-    normA += count * count;
-    const other = vecB.get(term);
-    if (other !== undefined) dot += count * other;
-  }
-  for (const count of vecB.values()) normB += count * count;
-  return normA > 0 && normB > 0 ? dot / Math.sqrt(normA * normB) : 0;
-}
-
-function selectSectionSpans(
-  candidates: BoundaryCandidate[],
+/**
+ * Bounded Dynamic Programming over candidate cut points:
+ * maximizes cumulative boundary evidence minus per-cut complexity penalty minus within-span
+ * topic dispersion, allowing coherent sections to run naturally without rigid greedy suppression.
+ */
+function selectOptimalSpans(
+  candidates: CutCandidate[],
+  blocks: SpeechBlock[],
+  prefixVecs: Float64Array,
+  prefixWeights: Float64Array,
   lines: TranscriptLine[],
   effectiveDuration: number,
 ): SectionSpan[] {
-  const durationMinutes = effectiveDuration / 60;
-  const targetSections = Math.min(52, Math.max(3, Math.round(durationMinutes / 8.5) + 1));
-  const maxSplitCap = Math.min(68, Math.max(targetSections + 8, Math.ceil(durationMinutes / 6)));
-  const minSectionGap = effectiveDuration < 1_800 ? 75 : effectiveDuration < 7_200 ? 150 : 195;
-  const maxSectionDuration = effectiveDuration < 3_600 ? 660 : effectiveDuration < 14_400 ? 900 : 1_020;
+  const n = blocks.length;
+  const nodes: CutCandidate[] = [
+    ...candidates,
+    { blockIndex: n, time: effectiveDuration, lineIndex: lines.length, evidence: 0, isLyricsBoundary: false },
+  ];
+  const m = nodes.length;
+  if (m < 2) return [];
 
-  const mean = candidates.reduce((sum, entry) => sum + entry.score, 0) / candidates.length;
-  const variance = candidates.reduce((sum, entry) => sum + (entry.score - mean) ** 2, 0) / candidates.length;
-  const threshold = mean + Math.sqrt(variance) * 0.32;
+  const minSpanSeconds = effectiveDuration < 1_800 ? 60 : effectiveDuration < 7_200 ? 90 : 120;
+  const idealSpanSeconds = effectiveDuration < 1_800 ? 240 : effectiveDuration < 7_200 ? 450 : 510;
+  const cutPenalty = effectiveDuration < 3_600 ? 1.38 : 1.7;
 
-  const ranked = [...candidates].sort((a, b) => b.score - a.score);
-  const chosen: BoundaryCandidate[] = [];
-  const firstStart = lines[0]!.start;
+  const dp = new Float64Array(m);
+  const back = new Int32Array(m);
+  dp.fill(-Infinity);
+  dp[0] = 0;
+  back[0] = -1;
 
-  for (const candidate of ranked) {
-    if (chosen.length >= targetSections - 1) break;
-    if (candidate.score < threshold && chosen.length >= Math.min(4, targetSections - 1)) break;
-    const minFromStart = candidate.isGreeting ? 60 : minSectionGap;
-    if (candidate.time - firstStart < minFromStart || effectiveDuration - candidate.time < minSectionGap * 0.75) {
-      continue;
-    }
-    if (chosen.some((existing) => Math.abs(existing.time - candidate.time) < minSectionGap)) continue;
-    chosen.push(candidate);
-  }
-
-  let splitAdded = true;
-  while (splitAdded && chosen.length < maxSplitCap) {
-    splitAdded = false;
-    chosen.sort((a, b) => a.time - b.time);
-    const edges = [firstStart, ...chosen.map((entry) => entry.time), effectiveDuration];
-
-    for (let i = 0; i < edges.length - 1; i += 1) {
-      const spanStart = edges[i]!;
-      const spanEnd = edges[i + 1]!;
-      if (spanEnd - spanStart <= maxSectionDuration) continue;
-
-      const bestInside = ranked.find(
-        (candidate) => candidate.time - spanStart >= minSectionGap && spanEnd - candidate.time >= minSectionGap,
-      );
-      if (bestInside) {
-        chosen.push(bestInside);
-        splitAdded = true;
-        break;
-      }
-    }
-  }
-
-  chosen.sort((a, b) => a.time - b.time);
-
-  const rawSpans: SectionSpan[] = [];
-  let spanStart = firstStart;
-  let spanFirstLine = 0;
-
-  const pushSpan = (end: number, lastLine: number): void => {
-    const { kind } = classifySectionKind(lines, spanFirstLine, lastLine);
-    rawSpans.push({ start: spanStart, end: Math.max(spanStart, end), firstLine: spanFirstLine, lastLine, kind });
+  const getSpanRule = (i: number, j: number): { minSec: number; minLines: number; allowShort: boolean } => {
+    const startNode = nodes[i]!;
+    const endNode = nodes[j]!;
+    // Allow a short leading speech intro (e.g. 0:00–0:09) before an opening song so it is not folded into lyrics.
+    if (i === 0 && endNode.isLyricsBoundary) return { minSec: 5, minLines: 1, allowShort: true };
+    const allowLyricsShort = startNode.isLyricsBoundary || endNode.isLyricsBoundary;
+    const allowStrongShort =
+      !allowLyricsShort &&
+      (i === 0 || startNode.evidence >= StrongEdgeEvidenceThreshold) &&
+      (j === m - 1 || endNode.evidence >= StrongEdgeEvidenceThreshold);
+    if (allowLyricsShort) return { minSec: ShortLyricsSpanMinSeconds, minLines: 2, allowShort: true };
+    if (allowStrongShort) return { minSec: StrongEdgeShortSpanSeconds, minLines: 3, allowShort: true };
+    return { minSec: minSpanSeconds, minLines: 5, allowShort: false };
   };
 
-  for (const split of chosen) {
-    if (split.lineIndex <= spanFirstLine) continue;
-    pushSpan(split.time, split.lineIndex - 1);
-    spanStart = split.time;
-    spanFirstLine = split.lineIndex;
-  }
-  pushSpan(effectiveDuration, lines.length - 1);
+  const scoreTransition = (i: number, j: number): number | null => {
+    if (dp[i] === -Infinity) return null;
+    const startNode = nodes[i]!;
+    const endNode = nodes[j]!;
+    const duration = endNode.time - startNode.time;
+    const { minSec, minLines, allowShort } = getSpanRule(i, j);
+    if (duration < minSec || endNode.lineIndex - startNode.lineIndex < minLines) return null;
 
-  // Consolidate overly similar adjacent spans of the same kind without merging song lyrics into live speech.
-  const spans: SectionSpan[] = [];
-  for (const current of rawSpans) {
-    const prev = spans[spans.length - 1];
-    if (
-      prev &&
-      prev.kind === current.kind &&
-      current.end - prev.start <= maxSectionDuration &&
-      (current.lastLine - current.firstLine < 4 || spanCosine(lines, prev, current) >= 0.34)
-    ) {
-      prev.end = current.end;
-      prev.lastLine = current.lastLine;
-    } else {
-      spans.push({ ...current });
+    const dispersion = spanDispersion(prefixVecs, prefixWeights, startNode.blockIndex, endNode.blockIndex);
+    const ratio = duration / idealSpanSeconds;
+    const durationPenalty = ratio > 2.2 ? (ratio - 2.2) * 0.85 : ratio < 0.45 && !allowShort ? (0.45 - ratio) * 1.1 : 0;
+    const boundaryReward = i === 0 ? 0 : startNode.evidence - cutPenalty;
+    return dp[i]! + boundaryReward - dispersion * DispersionWeight - durationPenalty;
+  };
+
+  for (let j = 1; j < m; j += 1) {
+    const minPrev = Math.max(0, j - MaxLookbackCandidates);
+
+    for (let i = j - 1; i >= minPrev; i -= 1) {
+      const score = scoreTransition(i, j);
+      if (score !== null && score > dp[j]!) {
+        dp[j] = score;
+        back[j] = i;
+      }
     }
+
+    // If the lookback window missed all eligible predecessors, scan farther back using the exact same eligibility & score.
+    if (dp[j] === -Infinity && minPrev > 0) {
+      for (let i = minPrev - 1; i >= 0; i -= 1) {
+        const score = scoreTransition(i, j);
+        if (score !== null) {
+          dp[j] = score;
+          back[j] = i;
+          break;
+        }
+      }
+    }
+
+    // Only the terminal sentinel needs an unconditional fallback (absorbing a tiny tail into an eligible earlier anchor).
+    if (dp[j] === -Infinity && j === m - 1) {
+      let bestFallback = 0;
+      for (let i = j - 1; i >= 0; i -= 1) {
+        if (dp[i] === -Infinity) continue;
+        const { minSec, minLines } = getSpanRule(i, j);
+        const meetsMin =
+          nodes[j]!.time - nodes[i]!.time >= minSec && nodes[j]!.lineIndex - nodes[i]!.lineIndex >= minLines;
+        if (meetsMin || i === 0) {
+          bestFallback = i;
+          break;
+        }
+      }
+      dp[j] = dp[bestFallback]! - cutPenalty;
+      back[j] = bestFallback;
+    }
+  }
+
+  const cutIndices: number[] = [];
+  let cursor = m - 1;
+  while (cursor > 0 && back[cursor] !== -1) {
+    cutIndices.push(cursor);
+    cursor = back[cursor]!;
+  }
+  cutIndices.push(0);
+  cutIndices.reverse();
+
+  const spans: SectionSpan[] = [];
+  for (let k = 0; k < cutIndices.length - 1; k += 1) {
+    const startNode = nodes[cutIndices[k]!]!;
+    const endNode = nodes[cutIndices[k + 1]!]!;
+    const firstLine = startNode.lineIndex;
+    const lastLine = Math.min(lines.length - 1, endNode.lineIndex - 1);
+    if (lastLine < firstLine) continue;
+
+    let lyricLines = 0;
+    const spanLines = lastLine - firstLine + 1;
+    for (let li = firstLine; li <= lastLine; li += 1) {
+      if (lines[li]?.kind === 'lyrics') lyricLines += 1;
+    }
+    const kind: TranscriptSectionKind = lyricLines / spanLines >= 0.55 ? 'lyrics' : 'speech';
+
+    spans.push({
+      start: startNode.time,
+      end: Math.max(startNode.time, endNode.time),
+      firstLine,
+      lastLine,
+      kind,
+    });
   }
 
   return spans;
@@ -407,12 +529,14 @@ export function findSectionAtTime(sections: TranscriptSection[], seconds: number
 }
 
 /**
- * Pure on-device VOD topic segmentation using TextTiling lexical valleys, speech pauses,
- * song-lyrics vs live-speech classification, and line-spread phrase/collocation labeling.
+ * Pure on-device VOD topic segmentation using 20s speech blocks, corpus block-IDF vectors,
+ * multi-scale contextual novelty, cue-level lyrics transitions, and bounded DP span selection.
  */
 export function detectTranscriptSections(
   lines: TranscriptLine[],
   cues: TranscriptCue[],
+  lineTokens: string[][],
+  invertedIndex: Map<string, number[]>,
   durationSeconds: number,
 ): TranscriptSection[] {
   if (lines.length < MinLinesForSections) return [];
@@ -420,13 +544,24 @@ export function detectTranscriptSections(
   const effectiveDuration = Math.max(durationSeconds, lines[lines.length - 1]?.end ?? 0);
   if (effectiveDuration < MinVodDurationForSections) return [];
 
-  const windowSeconds = effectiveDuration < 1_200 ? 30 : effectiveDuration < 5_400 ? 40 : 45;
-  const windows = buildTopicWindows(lines, windowSeconds);
-  if (windows.length < 4) return [];
+  const blocks = buildSpeechBlocks(lines, lineTokens);
+  if (blocks.length < 4) return [];
 
-  const candidates = scoreBoundaryCandidates(windows, lines, cues);
-  if (!candidates.length) return [];
+  // Downweight globally ubiquitous terms using block spread (never dropping concentrated short-VOD topics).
+  const docFreq = new Map<string, number>();
+  for (const block of blocks) {
+    for (const term of block.termCounts.keys()) addCount(docFreq, term);
+  }
+  const idf = new Map<string, number>();
+  for (const [term, df] of docFreq) {
+    const blockRatio = df / blocks.length;
+    if (blocks.length >= 16 && blockRatio > 0.3) continue;
+    idf.set(term, Math.log((blocks.length + 1) / (df + 0.5)) + 0.5);
+  }
 
-  const spans = selectSectionSpans(candidates, lines, effectiveDuration);
-  return spans.length >= 2 ? labelSectionSpans(spans, lines) : [];
+  const { prefixVecs, prefixWeights } = buildBlockVectorPrefixSums(blocks, idf);
+  const candidates = buildCutCandidates(blocks, prefixVecs, prefixWeights, lines, cues);
+  const spans = selectOptimalSpans(candidates, blocks, prefixVecs, prefixWeights, lines, effectiveDuration);
+
+  return spans.length >= 2 ? labelSectionSpans(spans, lines, lineTokens, invertedIndex) : [];
 }
