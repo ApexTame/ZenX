@@ -1,3 +1,5 @@
+@use '../theme/surfaces';
+
 .zenx-stream-stats-button {
   width: 44px;
   height: 44px;
@@ -42,11 +44,10 @@
   overflow: auto;
   padding: 8px 11px;
   color: var(--zenx-text);
-  background: rgb(10 10 10 / 90%);
+  @include surfaces.popover(rgb(10 10 10 / 90%), blur(8px));
   border: 1px solid var(--zenx-border);
   border-radius: var(--zenx-radius-window);
   box-shadow: var(--zenx-shadow-elevated);
-  backdrop-filter: blur(8px);
   font-family: var(--zenx-font-family);
   font-size: 12px;
   line-height: 1.35;

@@ -63,6 +63,7 @@ Find native helpers in `src/composables` and `src/lib/Kick`, and app state and p
 - **Composition.** Use small views with explicit props and children. Extract repeated UI into focused components. Avoid generic UI schemas, pass-through hooks, and trivial wrappers.
 - **Native integration.** Discover and mount through Kick's React helpers when a React-owned host exists. Native-only behavior needs cleanup. Preserve compiler exclusions for Kick-rendered views and icons, and keep ZenX hooks out of them.
 - **Controls and styles.** Preserve slider preview/commit behavior and refs or animation frames for dragging and volume. Keep shared SCSS in `src/assets/Scss/ui`, tokens in `src/assets/Scss/_tokens.scss`, and feature styles with their owners. Preserve classes and appearance in code-only refactors. Reuse existing icon sources and retain license comments.
+- **Theming.** Use the shared [ZenX tokens](src/assets/Scss/_tokens.scss) for colors, borders, and radii in new UI. Inside an existing surface, use the inherited `--zenx-*` tokens directly. For standalone surfaces, use [shared surface styles](src/assets/Scss/theme/_surfaces.scss) on the outer container so it follows UI Transparency. Use `@include surfaces.panel;` for floating windows and dialogs, and `@include surfaces.popover;` for menus and lightweight overlays.
 - **Restricted elements.** Keep new markup free of `header`, `section`, `article`, `nav`, `aside`, `footer`, `strong`, `small`, `figure`, and `figcaption`. Keep native Kick hosts with these tags discoverable.
 
 ## Delivery

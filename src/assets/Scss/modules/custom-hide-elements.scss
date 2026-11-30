@@ -1,3 +1,5 @@
+@use '../theme/surfaces';
+
 $mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', monospace;
 
 .zenx-hidden-pick {
@@ -193,7 +195,7 @@ html.zenx-picking .zenx-picker-hud button:not(:disabled) * {
   gap: 14px;
   padding: 10px 14px;
   color: var(--zenx-text);
-  background: var(--zenx-background);
+  @include surfaces.panel;
   border: 1px solid var(--zenx-border);
   border-radius: var(--zenx-radius-window);
   box-shadow: var(--zenx-shadow-elevated);

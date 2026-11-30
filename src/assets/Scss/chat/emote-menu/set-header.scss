@@ -12,14 +12,14 @@
     padding: 0 12px;
     border: 0;
     border-bottom: 1px solid var(--zenx-border-subtle);
-    background: var(--zenx-background);
+    background: var(--zenx-theme-sticky, var(--zenx-background));
     color: inherit;
     font-weight: 700;
     cursor: pointer;
 
     &:hover,
     &:focus-visible {
-      background: var(--zenx-settings-hover);
+      background: var(--zenx-theme-sticky, var(--zenx-settings-hover));
     }
 
     &:focus-visible {

@@ -1,3 +1,5 @@
+@use '../../theme/surfaces';
+
 .zenx-user-card {
   position: fixed;
   z-index: 2147483300;
@@ -8,7 +10,7 @@
   overflow: hidden;
   border: 1px solid var(--zenx-border);
   border-radius: var(--zenx-radius-window);
-  background: var(--zenx-background);
+  @include surfaces.panel;
   box-shadow: var(--zenx-shadow-elevated);
   color: var(--zenx-text);
   font-family: var(--zenx-font-family);

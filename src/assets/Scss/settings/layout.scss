@@ -1,8 +1,10 @@
+@use '../theme/surfaces';
+
 .zenx-options-layer {
   position: fixed;
   inset: 0;
   z-index: 99999;
-  background: rgb(0 0 0 / 84%);
+  background: var(--zenx-theme-scrim-fill, rgb(0 0 0 / 84%));
   pointer-events: auto;
   animation: zenx-settings-layer-in 160ms ease-out;
 
@@ -29,7 +31,7 @@
     height: min(680px, 100dvh - 48px);
     overflow: hidden;
     color: var(--zenx-text);
-    background: var(--zenx-background);
+    @include surfaces.panel;
     border: 1px solid var(--zenx-settings-divider);
     border-radius: 14px;
     box-shadow: 0 0 0 1px rgb(0 0 0 / 45%);

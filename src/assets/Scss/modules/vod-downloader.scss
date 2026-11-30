@@ -1,3 +1,5 @@
+@use '../theme/surfaces';
+
 .zenx-downloader-trigger {
   display: inline-flex;
   align-items: center;
@@ -57,8 +59,8 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgb(0 0 0 / 72%);
-  backdrop-filter: blur(4px);
+  background: var(--zenx-theme-scrim-fill, rgb(0 0 0 / 72%));
+  backdrop-filter: var(--zenx-theme-scrim-filter, blur(4px));
   font-family: var(--zenx-font-family);
   animation: zenx-vod-downloader-layer-in 140ms ease-out;
 
@@ -91,7 +93,7 @@
     overflow-y: auto;
     padding: 20px;
     color: var(--zenx-text);
-    background: var(--zenx-background);
+    @include surfaces.panel;
     border: 1px solid var(--zenx-border);
     border-radius: var(--zenx-radius-window);
     box-shadow: var(--zenx-shadow-elevated);

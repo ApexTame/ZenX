@@ -1,3 +1,5 @@
+@use '../theme/surfaces';
+
 .zenx-ad-notice {
   position: absolute;
   inset-block-start: 14px;
@@ -10,7 +12,7 @@
   padding: 7px 12px;
   border: 1px solid var(--zenx-border);
   border-radius: var(--zenx-radius-large);
-  background: rgb(15 15 15 / 92%);
+  @include surfaces.popover(rgb(15 15 15 / 92%));
   box-shadow: var(--zenx-shadow-elevated);
   color: var(--zenx-text);
   font: 600 12px / 18px var(--zenx-font-family);

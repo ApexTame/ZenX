@@ -1,3 +1,5 @@
+@use '../theme/surfaces';
+
 zenx-container {
   display: flex;
   min-height: 0;
@@ -106,7 +108,7 @@ zenx-container {
     padding: 6px 12px;
     border: 1px solid var(--zenx-border);
     border-radius: var(--zenx-radius-large);
-    background: var(--zenx-background-elevated);
+    @include surfaces.popover;
     color: var(--zenx-text);
     box-shadow: var(--zenx-shadow-elevated);
     cursor: pointer;
@@ -118,7 +120,7 @@ zenx-container {
     &:hover,
     &:focus-visible {
       border-color: var(--zenx-text-muted);
-      background: var(--zenx-settings-hover);
+      background: var(--zenx-theme-popover-fill, var(--zenx-settings-hover));
     }
 
     &:focus-visible {
@@ -139,7 +141,7 @@ zenx-container {
     border: 1px solid var(--zenx-border);
     border-radius: var(--zenx-radius-large);
     color: var(--zenx-text);
-    background: var(--zenx-background-elevated);
+    @include surfaces.popover;
     box-shadow: var(--zenx-shadow-elevated);
     cursor: help;
     z-index: 3;

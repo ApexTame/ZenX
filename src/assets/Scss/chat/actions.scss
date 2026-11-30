@@ -1,3 +1,5 @@
+@use '../theme/surfaces';
+
 zenx-container {
   .zenx-chat-message-buttons {
     position: absolute;
@@ -7,7 +9,7 @@ zenx-container {
     overflow: hidden;
     border: 1px solid var(--zenx-border);
     border-radius: var(--zenx-radius-large);
-    background: var(--zenx-background-elevated);
+    @include surfaces.popover;
     box-shadow: var(--zenx-shadow-elevated);
     z-index: 2;
   }

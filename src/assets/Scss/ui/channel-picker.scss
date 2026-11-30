@@ -1,3 +1,5 @@
+@use '../theme/surfaces';
+
 .zenx-channel-input {
   display: flex;
   min-height: 36px;
@@ -107,7 +109,7 @@
   padding: 4px;
   border: 1px solid var(--zenx-border);
   border-radius: var(--zenx-radius-large);
-  background: var(--zenx-background-elevated);
+  @include surfaces.popover;
   box-shadow: var(--zenx-shadow-elevated);
   color: var(--zenx-text);
   font-family: var(--zenx-font-family);

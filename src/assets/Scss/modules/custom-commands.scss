@@ -1,3 +1,5 @@
+@use '../theme/surfaces';
+
 #chat-command-suggestion-panel:has(.zenx-command-group) {
   // Kick's fixed input offset overlaps a composer that has grown to multiple lines.
   bottom: 100%;
@@ -163,7 +165,7 @@ zenx-container .zenx-nuke-bar {
   padding: 6px 8px;
   border: 1px solid var(--zenx-border);
   border-radius: var(--zenx-radius-large);
-  background: var(--zenx-background-elevated);
+  @include surfaces.popover;
   box-shadow: var(--zenx-shadow-elevated);
   color: var(--zenx-text);
   font-size: 12px;

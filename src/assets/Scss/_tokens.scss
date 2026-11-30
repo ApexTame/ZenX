@@ -1,3 +1,5 @@
+@use 'theme/translucent';
+
 :root {
   --zenx-accent: #ff3131;
   --zenx-kick-green: #53fc18;
@@ -7,6 +9,12 @@
   --zenx-player-menu-background: rgb(0 0 0 / 95%);
   --zenx-surface-inset: #09090a;
   --zenx-surface-active: #202023;
+  --zenx-theme-panel-fill: var(--zenx-background);
+  --zenx-theme-panel-content: var(--zenx-background);
+  --zenx-theme-card: var(--zenx-background-elevated);
+  --zenx-theme-hover: var(--zenx-settings-hover);
+  --zenx-theme-active: var(--zenx-surface-active);
+  --zenx-theme-inset: var(--zenx-surface-inset);
   --zenx-event-bg-color: #0d0f14;
   --zenx-event-bg-elevated: #12141a;
   --zenx-provider-seventv: #9d7bff;

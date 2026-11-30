@@ -1,0 +1,21 @@
+// Resolve theme values at the root, then apply the surface colors only to this subtree.
+// Shared controls use the inherited colors in both panels and separately mounted popovers.
+@mixin panel {
+  --zenx-background: var(--zenx-theme-panel-content);
+  --zenx-background-elevated: var(--zenx-theme-card);
+  --zenx-settings-hover: var(--zenx-theme-hover);
+  --zenx-surface-active: var(--zenx-theme-active);
+  --zenx-surface-inset: var(--zenx-theme-inset);
+
+  background: var(--zenx-theme-panel-fill);
+  backdrop-filter: var(--zenx-theme-panel-filter, none);
+}
+
+@mixin popover($fill: var(--zenx-background-elevated), $filter: none) {
+  --zenx-background-elevated: var(--zenx-theme-card);
+  --zenx-settings-hover: var(--zenx-theme-hover);
+  --zenx-surface-active: var(--zenx-theme-active);
+
+  background: var(--zenx-theme-popover-fill, #{$fill});
+  backdrop-filter: var(--zenx-theme-popover-filter, #{$filter});
+}

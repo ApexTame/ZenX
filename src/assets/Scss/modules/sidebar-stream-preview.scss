@@ -1,3 +1,5 @@
+@use '../theme/surfaces';
+
 .zenx-stream-preview {
   position: fixed;
   z-index: 99997;
@@ -8,7 +10,7 @@
   height: min(var(--zenx-sidebar-preview-height), 100vh - 16px);
   overflow: hidden;
   color: var(--zenx-text);
-  background: var(--zenx-background);
+  @include surfaces.panel;
   border: 1px solid var(--zenx-border);
   border-radius: var(--zenx-radius-window);
   box-shadow: var(--zenx-shadow-elevated);

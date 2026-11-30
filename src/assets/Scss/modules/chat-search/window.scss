@@ -1,3 +1,5 @@
+@use '../../theme/surfaces';
+
 .zenx-search-button {
   position: absolute;
   top: 50%;
@@ -65,7 +67,7 @@
   resize: both;
   border: 1px solid var(--zenx-border);
   border-radius: 8px;
-  background: var(--zenx-background);
+  @include surfaces.panel;
   box-shadow: var(--zenx-shadow-elevated);
   color: var(--zenx-text);
   font: 13px/1.5 var(--zenx-font-family);
@@ -79,6 +81,11 @@
   &[data-transparent] {
     --zenx-search-surface: rgb(255 255 255 / 4%);
     background: rgb(10 10 10 / 88%);
+
+    :root.zenx-ui-transparency & {
+      --zenx-search-surface: var(--zenx-theme-card);
+      background: color-mix(in srgb, var(--zenx-theme-panel-fill) 72%, transparent);
+    }
   }
 
   button {
@@ -281,7 +288,7 @@
   padding: 6px 12px;
   border: 1px solid var(--zenx-border);
   border-radius: 6px;
-  background: var(--zenx-background-elevated);
+  @include surfaces.popover;
   box-shadow: 0 4px 16px rgb(0 0 0 / 30%);
   pointer-events: none;
   color: var(--zenx-text);

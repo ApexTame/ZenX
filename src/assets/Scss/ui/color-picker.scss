@@ -1,3 +1,5 @@
+@use '../theme/surfaces';
+
 .zenx-color-picker {
   width: 154px;
   display: flex;
@@ -121,7 +123,7 @@
   width: 288px;
   padding: 12px;
   color: var(--zenx-text);
-  background: var(--zenx-background-elevated);
+  @include surfaces.popover;
   border: 1px solid var(--zenx-border);
   border-radius: var(--zenx-radius);
   box-shadow: var(--zenx-shadow-elevated);

@@ -46,7 +46,7 @@
     gap: 12px;
     margin: 22px var(--zenx-settings-gutter) 12px;
     padding: 10px 12px;
-    background: var(--zenx-settings-card);
+    background: var(--zenx-theme-sticky, var(--zenx-settings-card));
     border: 1px solid var(--zenx-settings-divider);
     border-radius: var(--zenx-radius-large);
 

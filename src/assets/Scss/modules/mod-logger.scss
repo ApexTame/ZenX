@@ -1,3 +1,5 @@
+@use '../theme/surfaces';
+
 .zenx-mod-logger {
   position: relative;
   width: 100%;
@@ -124,7 +126,7 @@
   overflow: hidden;
   border: 1px solid var(--zenx-border);
   border-radius: var(--zenx-radius-window);
-  background: var(--zenx-background);
+  @include surfaces.panel;
   box-shadow: var(--zenx-shadow-elevated);
 }
 .zenx-mod-logger-header {

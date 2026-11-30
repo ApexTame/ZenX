@@ -1,3 +1,5 @@
+@use '../theme/surfaces';
+
 .zenx-tooltip[data-variant='chat'] {
   --zenx-tooltip-surface: var(--zenx-background-elevated);
   --zenx-tooltip-border: var(--zenx-border);
@@ -5,7 +7,7 @@
   .zenx-tooltip-content {
     padding: 5px 9px;
     color: var(--zenx-text);
-    background: var(--zenx-tooltip-surface);
+    @include surfaces.popover(var(--zenx-tooltip-surface));
     border: 1px solid var(--zenx-tooltip-border);
     border-radius: var(--zenx-radius-large);
     box-shadow: var(--zenx-shadow-elevated);

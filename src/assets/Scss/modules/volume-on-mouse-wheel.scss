@@ -1,3 +1,5 @@
+@use '../theme/surfaces';
+
 .zenx-volume-popup {
   position: absolute;
   bottom: 68px;
@@ -7,7 +9,7 @@
   padding: 12px;
   color: var(--zenx-text);
   font-family: var(--zenx-font-family);
-  background: rgb(10 10 10 / 92%);
+  @include surfaces.popover(rgb(10 10 10 / 92%));
   border: 1px solid var(--zenx-border);
   border-radius: var(--zenx-radius-large);
   box-shadow: var(--zenx-player-menu-shadow);

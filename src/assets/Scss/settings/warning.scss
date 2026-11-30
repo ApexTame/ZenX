@@ -1,9 +1,11 @@
+@use '../theme/surfaces';
+
 .zenx-options-warning {
   width: min(336px, 100vw - 32px);
   margin: auto;
   padding: 16px;
   color: var(--zenx-text);
-  background: var(--zenx-background);
+  @include surfaces.panel;
   border: 1px solid var(--zenx-border);
   border-radius: var(--zenx-radius);
   box-shadow: var(--zenx-shadow-elevated);
@@ -13,7 +15,7 @@
   animation: zenx-settings-warning-in 120ms ease-out;
 
   &::backdrop {
-    background: rgb(0 0 0 / 72%);
+    background: var(--zenx-theme-scrim-fill, rgb(0 0 0 / 72%));
   }
 
   > div:first-child {

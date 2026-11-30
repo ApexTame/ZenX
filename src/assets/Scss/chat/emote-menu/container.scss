@@ -1,3 +1,5 @@
+@use '../../theme/surfaces';
+
 .zenx-emote-menu-float {
   position: fixed;
   z-index: 2147483200;
@@ -24,7 +26,7 @@
     contain: layout style;
     border: 1px solid var(--zenx-border);
     border-radius: var(--zenx-radius-window);
-    background: var(--zenx-background);
+    @include surfaces.panel;
     box-shadow: var(--zenx-shadow-elevated);
     color: var(--zenx-text);
     animation: zenx-settings-popover-in 120ms ease-out;
