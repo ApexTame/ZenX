@@ -1,7 +1,9 @@
+import { createChangeNotifier } from '~/db/idb';
 import {
   readModuleSetting,
   setModuleSetting,
   subscribeModuleSetting,
+  subscribeSettingsReplaced,
   waitForModuleSettingsHydration,
 } from '~/db/moduleSettings';
 
@@ -13,9 +15,22 @@ export interface SeenUpdates {
 export interface UpdateNoticeState {
   fixes: boolean;
   moduleIds: Set<string>;
+  hasUnread: boolean;
+}
+
+export interface UpdateNoticeSnapshot extends UpdateNoticeState {
+  loaded: boolean;
 }
 
 export const SeenUpdatesSettingId = 'zenx-seen-updates';
+
+function normalizeModuleIds(moduleIds: Iterable<string>): string[] {
+  const unique = new Set<string>();
+  for (const id of moduleIds) {
+    if (typeof id === 'string' && id.length > 0) unique.add(id);
+  }
+  return [...unique].sort();
+}
 
 export function parseSeenUpdates(value: unknown): SeenUpdates | null {
   if (typeof value !== 'string') return null;
@@ -25,10 +40,33 @@ export function parseSeenUpdates(value: unknown): SeenUpdates | null {
     if (!parsed || typeof parsed !== 'object' || !('version' in parsed) || !('moduleIds' in parsed)) return null;
     if (typeof parsed.version !== 'string' || !Array.isArray(parsed.moduleIds)) return null;
     if (!parsed.moduleIds.every((moduleId): moduleId is string => typeof moduleId === 'string')) return null;
-    return { version: parsed.version, moduleIds: parsed.moduleIds };
+    return {
+      version: parsed.version,
+      moduleIds: normalizeModuleIds(parsed.moduleIds),
+    };
   } catch {
     return null;
   }
+}
+
+export function mergeSeenUpdates(
+  current: SeenUpdates | null,
+  incoming: SeenUpdates | null,
+  currentVersion: string,
+): SeenUpdates | null {
+  if (!current)
+    return incoming ? { version: incoming.version, moduleIds: normalizeModuleIds(incoming.moduleIds) } : null;
+  if (!incoming) return { version: current.version, moduleIds: normalizeModuleIds(current.moduleIds) };
+
+  const version =
+    currentVersion && (current.version === currentVersion || incoming.version === currentVersion)
+      ? currentVersion
+      : incoming.version || current.version;
+
+  return {
+    version,
+    moduleIds: normalizeModuleIds([...current.moduleIds, ...incoming.moduleIds]),
+  };
 }
 
 export function getUpdateNoticeState(
@@ -37,88 +75,160 @@ export function getUpdateNoticeState(
   seenUpdates: SeenUpdates | null,
 ): UpdateNoticeState {
   if (!seenUpdates) {
+    const moduleIds = new Set(currentModuleIds);
+    const fixes = currentVersion.length > 0;
     return {
-      fixes: currentVersion.length > 0,
-      moduleIds: new Set(currentModuleIds),
+      fixes,
+      moduleIds,
+      hasUnread: fixes || moduleIds.size > 0,
     };
   }
 
   const seenModules = new Set(seenUpdates.moduleIds);
+  const fixes = currentVersion.length > 0 && seenUpdates.version !== currentVersion;
+  const moduleIds = new Set(currentModuleIds.filter((moduleId) => !seenModules.has(moduleId)));
   return {
-    fixes: seenUpdates.version !== currentVersion,
-    moduleIds: new Set(currentModuleIds.filter((moduleId) => !seenModules.has(moduleId))),
+    fixes,
+    moduleIds,
+    hasUnread: fixes || moduleIds.size > 0,
   };
 }
 
-interface UpdateNoticeSnapshot {
-  loaded: boolean;
-  currentVersion: string;
-  currentModuleIds: string[];
-  seenUpdates: SeenUpdates | null;
+function areSeenUpdatesEqual(first: SeenUpdates | null, second: SeenUpdates | null): boolean {
+  if (first === second) return true;
+  if (!first || !second) return false;
+  if (first.version !== second.version || first.moduleIds.length !== second.moduleIds.length) return false;
+  return first.moduleIds.every((id, index) => id === second.moduleIds[index]);
 }
 
-const listeners = new Set<() => void>();
+function serializeSeenUpdates(seenUpdates: SeenUpdates, knownModuleIds: string[]): string {
+  const known = knownModuleIds.length ? new Set(knownModuleIds) : null;
+  const moduleIds = known ? seenUpdates.moduleIds.filter((moduleId) => known.has(moduleId)) : seenUpdates.moduleIds;
+  return JSON.stringify({
+    version: seenUpdates.version,
+    moduleIds,
+  });
+}
+
+const notifier = createChangeNotifier();
+
+let loaded = false;
+let currentVersion = '';
+let currentModuleIds: string[] = [];
+let seenUpdates: SeenUpdates | null = null;
+let loadingPromise: Promise<void> | null = null;
+let persistPromise: Promise<void> | null = null;
+let lastPersistedPayload: string | null = null;
 
 let snapshot: UpdateNoticeSnapshot = {
   loaded: false,
-  currentVersion: '',
-  currentModuleIds: [],
-  seenUpdates: null,
+  fixes: false,
+  moduleIds: new Set<string>(),
+  hasUnread: false,
 };
 
-let loading: Promise<void> | null = null;
-
-function notifyListeners(): void {
-  listeners.forEach((listener) => listener());
+function publishSnapshot(): void {
+  const state = loaded
+    ? getUpdateNoticeState(currentVersion, currentModuleIds, seenUpdates)
+    : { fixes: false, moduleIds: new Set<string>(), hasUnread: false };
+  snapshot = { loaded, ...state };
+  notifier.notify();
 }
+
+function applyIncomingSeenUpdates(value: unknown): void {
+  const incoming = parseSeenUpdates(value);
+  if (!incoming) return;
+  const merged = mergeSeenUpdates(seenUpdates, incoming, currentVersion);
+  if (areSeenUpdatesEqual(seenUpdates, merged) && loaded) return;
+  seenUpdates = merged;
+  loaded = true;
+  publishSnapshot();
+}
+
+function resetFromReplacedSettings(): void {
+  const next = parseSeenUpdates(readModuleSetting(SeenUpdatesSettingId));
+  seenUpdates = next;
+  lastPersistedPayload = next ? serializeSeenUpdates(next, currentModuleIds) : null;
+  loaded = true;
+  publishSnapshot();
+}
+
+function schedulePersist(): Promise<void> {
+  if (persistPromise) return persistPromise;
+
+  persistPromise = (async (): Promise<void> => {
+    while (seenUpdates) {
+      const payload = serializeSeenUpdates(seenUpdates, currentModuleIds);
+      if (payload === lastPersistedPayload) break;
+      lastPersistedPayload = payload;
+      await setModuleSetting(SeenUpdatesSettingId, payload);
+    }
+  })().finally(() => {
+    persistPromise = null;
+    if (seenUpdates && serializeSeenUpdates(seenUpdates, currentModuleIds) !== lastPersistedPayload) {
+      schedulePersist();
+    }
+  });
+
+  return persistPromise;
+}
+
+subscribeModuleSetting(SeenUpdatesSettingId, applyIncomingSeenUpdates);
+subscribeSettingsReplaced(resetFromReplacedSettings);
 
 export function getUpdateNoticeSnapshot(): UpdateNoticeSnapshot {
   return snapshot;
 }
 
 export function subscribeUpdateNotices(listener: () => void): () => void {
-  listeners.add(listener);
-  return (): void => {
-    listeners.delete(listener);
-  };
+  return notifier.subscribe(listener);
 }
 
 export function configureUpdateNotices(version: string, moduleIds: string[]): void {
-  snapshot = {
-    ...snapshot,
-    currentVersion: version,
-    currentModuleIds: [...moduleIds].sort(),
-  };
-}
+  const normalizedIds = normalizeModuleIds(moduleIds);
+  const unchanged =
+    version === currentVersion &&
+    normalizedIds.length === currentModuleIds.length &&
+    normalizedIds.every((id, index) => id === currentModuleIds[index]);
 
-function applySeenUpdates(value: unknown): void {
-  const seenUpdates = parseSeenUpdates(value);
-  if (!seenUpdates) return;
-  snapshot = { ...snapshot, loaded: true, seenUpdates };
-  notifyListeners();
-}
+  if (!unchanged) {
+    currentVersion = version;
+    currentModuleIds = normalizedIds;
+    publishSnapshot();
+  }
 
-subscribeModuleSetting(SeenUpdatesSettingId, applySeenUpdates);
+  loadUpdateNotices();
+}
 
 export function loadUpdateNotices(): Promise<void> {
-  loading ??= waitForModuleSettingsHydration().then(() => {
-    const storedValue = readModuleSetting(SeenUpdatesSettingId);
-    const seenUpdates = parseSeenUpdates(storedValue);
-    snapshot = { ...snapshot, loaded: true, seenUpdates };
-    notifyListeners();
+  loadingPromise ??= waitForModuleSettingsHydration().then(() => {
+    const stored = parseSeenUpdates(readModuleSetting(SeenUpdatesSettingId));
+    seenUpdates = mergeSeenUpdates(seenUpdates, stored, currentVersion);
+    if (seenUpdates && stored && areSeenUpdatesEqual(seenUpdates, stored)) {
+      lastPersistedPayload = serializeSeenUpdates(seenUpdates, currentModuleIds);
+    }
+    loaded = true;
+    publishSnapshot();
   });
-  return loading;
+  return loadingPromise;
 }
 
 export async function markUpdatesSeen(fixes: boolean, moduleIds: string[]): Promise<void> {
-  const seenUpdates = snapshot.seenUpdates ?? { version: '', moduleIds: [] };
+  if (!loaded) await loadUpdateNotices();
 
-  const nextModules = new Set([...seenUpdates.moduleIds, ...moduleIds]);
-  const nextSeenUpdates = {
-    version: fixes ? snapshot.currentVersion : seenUpdates.version,
-    moduleIds: [...nextModules].sort(),
-  };
-  snapshot = { ...snapshot, seenUpdates: nextSeenUpdates };
-  notifyListeners();
-  await setModuleSetting(SeenUpdatesSettingId, JSON.stringify(nextSeenUpdates));
+  const current = seenUpdates ?? { version: '', moduleIds: [] };
+  const next = mergeSeenUpdates(
+    current,
+    {
+      version: fixes ? currentVersion : current.version,
+      moduleIds,
+    },
+    currentVersion,
+  );
+
+  if (!next || areSeenUpdatesEqual(seenUpdates, next)) return;
+
+  seenUpdates = next;
+  publishSnapshot();
+  await schedulePersist();
 }

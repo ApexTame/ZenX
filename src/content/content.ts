@@ -1,22 +1,10 @@
 import { asRecord } from '~/common/objects';
-import { isSettingValue, parseSettingValues } from '~/common/settings';
+import { isSettingValue } from '~/common/settings';
 import type { SettingValue } from '~/common/settings';
 import { log } from '~/lib/logger';
 
-const StorageChannel = 'zenx:storage';
-const MigratedKey = '__migrated';
-
-function postToPage(payload: Record<string, unknown>): void {
-  window.postMessage({ channel: StorageChannel, from: 'content', ...payload }, window.location.origin);
-}
-
-function extractSettings(raw: Record<string, unknown>): Record<string, SettingValue> {
-  const settings: Record<string, SettingValue> = {};
-  for (const [key, value] of Object.entries(raw)) {
-    if (!key.startsWith('__') && isSettingValue(value)) settings[key] = value;
-  }
-  return settings;
-}
+const LegacyRestoreChannel = 'zenx:legacy-storage';
+const LegacyRestoredKey = '__idb_restored';
 
 function inject(): void {
   // Firefox dev injects `/@zenx/dev.js` from `dev-loader.js` in the page's MAIN world.
@@ -49,79 +37,48 @@ function inject(): void {
   (document.head ?? document.documentElement).append(script);
 }
 
-function startStorageBridge(): void {
-  window.addEventListener('message', (event: MessageEvent): void => {
-    if (event.source !== window || event.origin !== window.location.origin) return;
-    const message = asRecord(event.data);
-    if (!message || message.channel !== StorageChannel || message.from !== 'page') return;
+// One-time import of settings saved in extension storage during v1.0.2 back into page IndexedDB.
+function restoreLegacyExtensionStorage(): void {
+  const storage = (globalThis as { browser?: typeof chrome }).browser?.storage?.local ?? chrome.storage?.local;
+  if (!storage) return;
 
-    switch (message.type) {
-      case 'init': {
-        const fallback = parseSettingValues(message.fallback) ?? {};
-        chrome.storage.local
-          .get(null)
-          .then(async (raw) => {
-            const migrated = raw[MigratedKey] === true;
-            const stored = extractSettings(raw);
-            if (!migrated) {
-              const merged = { ...fallback, ...stored };
-              await chrome.storage.local.set({ ...merged, [MigratedKey]: true });
-              postToPage({ type: 'snapshot', settings: merged });
-              return;
-            }
-            postToPage({ type: 'snapshot', settings: stored });
-          })
-          .catch(() => postToPage({ type: 'snapshot', settings: fallback }));
-        break;
-      }
+  storage
+    .get(null)
+    .then((raw) => {
+      if (raw[LegacyRestoredKey] === true) return;
 
-      case 'set': {
-        const { id, value } = message;
-        if (typeof id !== 'string' || !id || id.startsWith('__') || !isSettingValue(value)) return;
-        chrome.storage.local.set({ [id]: value }).catch(() => undefined);
-        break;
-      }
-
-      case 'replace': {
-        const requestId = typeof message.requestId === 'string' ? message.requestId : '';
-        const settings = parseSettingValues(message.settings);
-        if (!settings) {
-          postToPage({ type: 'replaced', requestId, error: 'Invalid ZenX settings backup.' });
-          return;
+      const settings: Record<string, SettingValue> = {};
+      for (const [key, value] of Object.entries(raw)) {
+        if (key.length > 0 && !key.startsWith('__') && isSettingValue(value)) {
+          settings[key] = value;
         }
-        chrome.storage.local
-          .clear()
-          .then(() => chrome.storage.local.set({ ...settings, [MigratedKey]: true }))
-          .then(
-            () => postToPage({ type: 'replaced', requestId, settings }),
-            (error: unknown) =>
-              postToPage({
-                type: 'replaced',
-                requestId,
-                error: error instanceof Error ? error.message : 'Settings could not be imported.',
-              }),
-          );
-        break;
       }
-    }
-  });
 
-  chrome.storage.onChanged.addListener((changes, area): void => {
-    if (area !== 'local') return;
-    const updated: Record<string, SettingValue> = {};
-    const removed: string[] = [];
+      if (!Object.keys(settings).length) {
+        storage.set({ [LegacyRestoredKey]: true }).catch(() => undefined);
+        return;
+      }
 
-    for (const [key, { newValue }] of Object.entries(changes)) {
-      if (key.startsWith('__')) continue;
-      if (newValue === undefined) removed.push(key);
-      else if (isSettingValue(newValue)) updated[key] = newValue;
-    }
+      const send = (): void => {
+        window.postMessage({ channel: LegacyRestoreChannel, type: 'restore', settings }, window.location.origin);
+      };
 
-    if (Object.keys(updated).length || removed.length) {
-      postToPage({ type: 'changed', updated, removed });
-    }
-  });
+      const onMessage = (event: MessageEvent): void => {
+        if (event.origin !== window.location.origin) return;
+        const message = asRecord(event.data);
+        if (!message || message.channel !== LegacyRestoreChannel) return;
+        if (message.type === 'ready') send();
+        else if (message.type === 'restored') {
+          window.removeEventListener('message', onMessage);
+          storage.set({ [LegacyRestoredKey]: true }).catch(() => undefined);
+        }
+      };
+
+      window.addEventListener('message', onMessage);
+      send();
+    })
+    .catch(() => undefined);
 }
 
-startStorageBridge();
 inject();
+restoreLegacyExtensionStorage();

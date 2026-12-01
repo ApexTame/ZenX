@@ -152,6 +152,13 @@ function SettingsModal({ modules, navigation, onCloseSettings }: SettingsModalPr
     };
   }, []);
 
+  const handleModulesSeen = useCallback(
+    (moduleIds: string[]): void => {
+      markSeen(false, moduleIds);
+    },
+    [markSeen],
+  );
+
   useEffect(() => {
     if (profileOpen || editorModule || isSearching) return;
 
@@ -242,6 +249,7 @@ function SettingsModal({ modules, navigation, onCloseSettings }: SettingsModalPr
                         active={isVisible}
                         needsAllSections={isVisible && activeSubcategoryIndex > 1}
                         onVisibleSubcategoryChange={setVisibleSubcategory}
+                        onModulesSeen={handleModulesSeen}
                         onEditorOpen={openEditor}
                       />
                     </div>

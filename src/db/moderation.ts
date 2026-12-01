@@ -1,23 +1,20 @@
-import { database } from '~/db/idb';
+import { createChangeNotifier, database } from '~/db/idb';
 import type { ModerationHideRecord } from '~/db/idb';
 
 export type { ModerationHideRecord } from '~/db/idb';
 
-const moderatedChannelListeners = new Set<() => void>();
+const moderatedChannelsNotifier = createChangeNotifier();
 
-function notifyModeratedChannels(): void {
-  moderatedChannelListeners.forEach((listener) => listener());
+function normalizeChannel(channelSlug: string): string {
+  return channelSlug.toLocaleLowerCase();
 }
 
 function getHideKey(channelSlug: string, kind: ModerationHideRecord['kind'], target: string): string {
-  return `${channelSlug.toLocaleLowerCase()}:${kind}:${target.toLocaleLowerCase()}`;
+  return `${normalizeChannel(channelSlug)}:${kind}:${target.toLocaleLowerCase()}`;
 }
 
 export function subscribeModeratedChannels(listener: () => void): () => void {
-  moderatedChannelListeners.add(listener);
-  return (): void => {
-    moderatedChannelListeners.delete(listener);
-  };
+  return moderatedChannelsNotifier.subscribe(listener);
 }
 
 export async function getModeratedChannels(): Promise<string[]> {
@@ -31,16 +28,16 @@ export async function getModeratedChannels(): Promise<string[]> {
 
 export async function saveModeratedChannel(slug: string): Promise<void> {
   await database.moderatedChannels.put({ slug });
-  notifyModeratedChannels();
+  moderatedChannelsNotifier.notify();
 }
 
 export async function deleteModeratedChannel(slug: string): Promise<void> {
   await database.moderatedChannels.delete(slug);
-  notifyModeratedChannels();
+  moderatedChannelsNotifier.notify();
 }
 
 export async function hideModeratedMessage(channelSlug: string, messageId: string): Promise<void> {
-  const normalizedChannel = channelSlug.toLocaleLowerCase();
+  const normalizedChannel = normalizeChannel(channelSlug);
   await database.moderationHides.put({
     key: getHideKey(normalizedChannel, 'message', messageId),
     channelSlug: normalizedChannel,
@@ -51,7 +48,7 @@ export async function hideModeratedMessage(channelSlug: string, messageId: strin
 }
 
 export async function hideModeratedUser(channelSlug: string, username: string): Promise<void> {
-  const normalizedChannel = channelSlug.toLocaleLowerCase();
+  const normalizedChannel = normalizeChannel(channelSlug);
   const normalizedUsername = username.toLocaleLowerCase();
   await database.moderationHides.put({
     key: getHideKey(normalizedChannel, 'user', normalizedUsername),
@@ -68,17 +65,18 @@ export async function clearModeratedUser(channelSlug: string, username: string):
 
 export async function getModerationHides(channelSlug: string): Promise<ModerationHideRecord[]> {
   try {
-    const records = await database.moderationHides
-      .where('channelSlug')
-      .equals(channelSlug.toLocaleLowerCase())
-      .toArray();
+    const records = await database.moderationHides.where('channelSlug').equals(normalizeChannel(channelSlug)).toArray();
     const now = Date.now();
-    const normalized = records.map((record) =>
-      record.kind === 'user' && !Number.isFinite(record.performedAt) ? { ...record, performedAt: now } : record,
-    );
-    if (normalized.some((record, index) => record !== records[index])) {
-      await database.moderationHides.bulkPut(normalized);
-    }
+    const repaired: ModerationHideRecord[] = [];
+    const normalized = records.map((record) => {
+      if (record.kind === 'user' && !Number.isFinite(record.performedAt)) {
+        const next = { ...record, performedAt: now };
+        repaired.push(next);
+        return next;
+      }
+      return record;
+    });
+    if (repaired.length) await database.moderationHides.bulkPut(repaired);
     return normalized;
   } catch {
     return [];

@@ -18,6 +18,7 @@ interface SettingsControlsProps {
   active: boolean;
   needsAllSections: boolean;
   onVisibleSubcategoryChange: (categoryId: number, subcategoryId: string) => void;
+  onModulesSeen: (moduleIds: string[]) => void;
   onEditorOpen: (module: SettingsEditorModule) => void;
 }
 
@@ -32,6 +33,7 @@ const SettingsControls = memo(function SettingsControls({
   active,
   needsAllSections,
   onVisibleSubcategoryChange,
+  onModulesSeen,
   onEditorOpen,
 }: SettingsControlsProps): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -127,6 +129,45 @@ const SettingsControls = memo(function SettingsControls({
       bottomObserver?.disconnect();
     };
   }, [active, allRendered, categoryId, onVisibleSubcategoryChange, renderedSubcategories]);
+
+  useEffect(() => {
+    if (!active || !moduleNoticeIds.size) return;
+    const container = containerRef.current;
+    const scroller = container?.closest<HTMLElement>('.zenx-options-content');
+    if (!container || !scroller) return;
+
+    const unreadByElement = new Map<Element, string[]>();
+    for (const subcategory of renderedSubcategories) {
+      const unreadIds = subcategory.modules
+        .filter((module) => moduleNoticeIds.has(module.id))
+        .map((module) => module.id);
+      if (!unreadIds.length) continue;
+      const element = container.querySelector<HTMLElement>(
+        `#${CSS.escape(getSubcategoryAnchorId(categoryId, subcategory.id))}`,
+      );
+      if (element) unreadByElement.set(element, unreadIds);
+    }
+    if (!unreadByElement.size) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const seenIds: string[] = [];
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const ids = unreadByElement.get(entry.target);
+          if (!ids) continue;
+          seenIds.push(...ids);
+          unreadByElement.delete(entry.target);
+          observer.unobserve(entry.target);
+        }
+        if (seenIds.length) onModulesSeen(seenIds);
+      },
+      { root: scroller, threshold: 0.15 },
+    );
+
+    unreadByElement.forEach((_, element) => observer.observe(element));
+    return (): void => observer.disconnect();
+  }, [active, categoryId, moduleNoticeIds, onModulesSeen, renderedSubcategories]);
 
   return (
     <div ref={containerRef} className="zenx-options-tabs">

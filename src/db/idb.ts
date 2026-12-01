@@ -1,16 +1,16 @@
 import Dexie from 'dexie';
-import type { Table } from 'dexie';
+import type { DexieError, Table } from 'dexie';
 import type { SettingValue } from '~/common/settings';
-import type { KeywordModerationRule } from '~/types/moderation';
-import type { VodProgressRecord } from '~/types/playback';
-import type { EmoteCacheRecord } from '~/types/emotes';
+import type { VodTranscriptCacheRecord } from '~/db/vodTranscripts';
+import { log } from '~/lib/logger';
 import type {
   AdBlockerHistoryRecord,
   AdBlockerSegmentReceipt,
   AdBlockerTotalsRecord,
 } from '~/modules/video/ad-blocker/core/types';
-import type { VodTranscriptCacheRecord } from '~/db/vodTranscripts';
-import { definePageDatabaseVersions } from '~/db/versions.idb';
+import type { EmoteCacheRecord } from '~/types/emotes';
+import type { KeywordModerationRule } from '~/types/moderation';
+import type { VodProgressRecord } from '~/types/playback';
 
 export interface ModuleSettingRecord {
   id: string;
@@ -29,7 +29,33 @@ export interface ModerationHideRecord {
   performedAt: number | null;
 }
 
-class ZenXDatabase extends Dexie {
+export interface ChangeNotifier {
+  subscribe: (listener: () => void) => () => void;
+  notify: () => void;
+}
+
+const DatabaseVersion = 19;
+
+const DatabaseSchema = {
+  moduleSettings: 'id',
+  keywordRules: 'id, enabled, scope, channelSlug',
+  moderatedChannels: 'slug',
+  moderationHides: 'key, channelSlug, kind, performedAt',
+  vodProgress: 'videoId, updatedAt',
+  emoteCache: 'key, updatedAt',
+  adBlockerTotals: 'id',
+  adBlockerHistory: 'id, occurredAt, channel, kind',
+  adBlockerSegmentReceipts: 'fingerprint, occurredAt',
+  vodTranscripts: 'key, updatedAt',
+  // Drop legacy stores automatically when upgrading older installations.
+  favoriteEmotes: null,
+  updateNotices: null,
+  updateState: null,
+};
+
+export class ZenXDatabase extends Dexie {
+  private readyPromise: Promise<boolean> | null = null;
+
   moduleSettings: Table<ModuleSettingRecord, string>;
   keywordRules: Table<KeywordModerationRule, string>;
   moderatedChannels: Table<ModeratedChannelRecord, string>;
@@ -43,7 +69,7 @@ class ZenXDatabase extends Dexie {
 
   constructor() {
     super('ZenX');
-    definePageDatabaseVersions(this);
+    this.version(DatabaseVersion).stores(DatabaseSchema);
     this.moduleSettings = this.table('moduleSettings');
     this.keywordRules = this.table('keywordRules');
     this.moderatedChannels = this.table('moderatedChannels');
@@ -55,6 +81,48 @@ class ZenXDatabase extends Dexie {
     this.adBlockerSegmentReceipts = this.table('adBlockerSegmentReceipts');
     this.vodTranscripts = this.table('vodTranscripts');
   }
+
+  ready(): Promise<boolean> {
+    if (this.isOpen()) return Promise.resolve(true);
+    this.readyPromise ??= this.open()
+      .then(() => true)
+      .catch((error: unknown) => {
+        this.readyPromise = null;
+        if ((error as DexieError | null)?.name === 'VersionError') {
+          log.error(`IndexedDB version mismatch for "${this.name}" (site/kick)`, error);
+        } else {
+          log.warn(`Failed to open IndexedDB "${this.name}" (site/kick)`, error);
+        }
+        return false;
+      });
+    return this.readyPromise;
+  }
 }
 
 export const database = new ZenXDatabase();
+
+export function createChangeNotifier(): ChangeNotifier {
+  const listeners = new Set<() => void>();
+  return {
+    subscribe(listener: () => void): () => void {
+      listeners.add(listener);
+      return (): void => {
+        listeners.delete(listener);
+      };
+    },
+    notify(): void {
+      listeners.forEach((listener) => listener());
+    },
+  };
+}
+
+export async function pruneOldestRecords<T, Key>(
+  table: Table<T, Key>,
+  index: string,
+  maxRecords: number,
+): Promise<void> {
+  const excess = (await table.count()) - maxRecords;
+  if (excess <= 0) return;
+  const oldestKeys = await table.orderBy(index).limit(excess).primaryKeys();
+  if (oldestKeys.length) await table.bulkDelete(oldestKeys);
+}

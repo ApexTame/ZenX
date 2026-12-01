@@ -1,36 +1,29 @@
-import { database } from '~/db/idb';
 import { FavoriteEmotesSettingId, parseFavoriteEmotes } from '~/common/settings';
+import { createChangeNotifier, database } from '~/db/idb';
 import { getModuleSetting, setModuleSetting } from '~/db/moduleSettings';
 import type { KeywordModerationRule } from '~/types/moderation';
 
-const keywordRuleListeners = new Set<() => void>();
-let favoriteUpdates = Promise.resolve();
-
-function notifyKeywordRules(): void {
-  keywordRuleListeners.forEach((listener) => listener());
-}
+const keywordRulesNotifier = createChangeNotifier();
+let favoriteWriteQueue = Promise.resolve();
 
 async function getFavoriteEmotes(): Promise<Set<string>> {
   return new Set(parseFavoriteEmotes(await getModuleSetting(FavoriteEmotesSettingId)));
 }
 
 export function setFavoriteEmote(key: string, favorite: boolean): Promise<void> {
-  const update = favoriteUpdates.then(async (): Promise<void> => {
+  const update = favoriteWriteQueue.then(async (): Promise<void> => {
     const favorites = await getFavoriteEmotes();
     if (favorites.has(key) === favorite) return;
     if (favorite) favorites.add(key);
     else favorites.delete(key);
     await setModuleSetting(FavoriteEmotesSettingId, JSON.stringify([...favorites]));
   });
-  favoriteUpdates = update.catch(() => undefined);
+  favoriteWriteQueue = update.catch(() => undefined);
   return update;
 }
 
 export function subscribeKeywordRules(listener: () => void): () => void {
-  keywordRuleListeners.add(listener);
-  return (): void => {
-    keywordRuleListeners.delete(listener);
-  };
+  return keywordRulesNotifier.subscribe(listener);
 }
 
 export async function getKeywordRules(): Promise<KeywordModerationRule[]> {
@@ -43,12 +36,12 @@ export async function getKeywordRules(): Promise<KeywordModerationRule[]> {
 
 export async function saveKeywordRule(rule: KeywordModerationRule): Promise<void> {
   await database.keywordRules.put(rule);
-  notifyKeywordRules();
+  keywordRulesNotifier.notify();
 }
 
 export async function deleteKeywordRule(id: string): Promise<void> {
   await database.keywordRules.delete(id);
-  notifyKeywordRules();
+  keywordRulesNotifier.notify();
 }
 
 export async function hasKeywordRules(): Promise<boolean> {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { mountChat } from '~/app/chat/main';
-import { loadModuleSettings, waitForModuleSettingsHydration } from '~/db/moduleSettings';
+import { waitForModuleSettingsHydration } from '~/db/moduleSettings';
 import { log } from '~/lib/logger';
 import { chatModules, modules } from '~/modules/moduleRegistry';
 import { startModules } from '~/modules/moduleRunner';
@@ -17,7 +17,7 @@ export function useSite(): boolean {
     let stopModules: (() => void) | undefined;
     let active = true;
 
-    Promise.all([loadModuleSettings(), waitForModuleSettingsHydration()])
+    waitForModuleSettingsHydration()
       .then(() => {
         if (!active) return;
         stopModules = startModules(modules);

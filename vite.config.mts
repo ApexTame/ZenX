@@ -25,7 +25,7 @@ const ResolvedDevEntryId = '\0zenx-dev-entry';
 const AllowedDevOrigins = /^(?:https:\/\/(?:dashboard\.)?kick\.com|(?:chrome|moz)-extension:\/\/[^/]+)$/u;
 
 // Core bootstrap and database files reload the Kick tab cleanly instead of hot-patching globals.
-const ignoreHmrFiles = new Set(['main.ts', 'main.tsx', 'idb.ts', 'versions.idb.ts', 'moduleSettings.ts']);
+const ignoreHmrFiles = new Set(['main.ts', 'main.tsx', 'idb.ts', 'moduleSettings.ts', 'updateNotices.ts']);
 
 function getSourceChunkName(moduleId: string, context: ChunkingContext): string | null {
   const sourcePath = moduleId.replaceAll('\\', '/').split('/src/')[1];

@@ -1,7 +1,10 @@
+import { liveQuery } from 'dexie';
+import type { Subscription } from 'dexie';
 import { asRecord } from '~/common/objects';
 import { FavoriteEmotesSettingId, isSettingValue, parseFavoriteEmotes, parseSettingValues } from '~/common/settings';
 import type { SettingValue } from '~/common/settings';
-import { database } from '~/db/idb';
+import { createChangeNotifier, database } from '~/db/idb';
+import type { ModuleSettingRecord } from '~/db/idb';
 import { log } from '~/lib/logger';
 import { runSettingPreview } from '~/store/settingPreview';
 
@@ -14,131 +17,113 @@ export interface SettingsBackup {
   moduleSettings: Record<string, StoredSettingValue>;
 }
 
-const StorageChannel = 'zenx:storage';
+const LegacyRestoreChannel = 'zenx:legacy-storage';
+
 const settingListeners = new Map<string, Set<ModuleSettingListener>>();
 const previewListeners = new Map<string, Set<ModuleSettingPreviewListener>>();
+const replaceNotifier = createChangeNotifier();
 const settingValues = new Map<string, StoredSettingValue>();
-const pendingImports = new Map<string, { resolve: () => void; reject: (error: Error) => void }>();
+const pendingWrites = new Map<string, number>();
 
-let fallbackPromise: Promise<void> | null = null;
-let resolveHydration: (() => void) | null = null;
+let loadPromise: Promise<void> | null = null;
+let liveSubscription: Subscription | null = null;
 
-const hydration =
-  typeof window === 'undefined'
-    ? Promise.resolve()
-    : new Promise<void>((resolve): void => {
-        resolveHydration = resolve;
-      });
-
-function completeHydration(): void {
-  resolveHydration?.();
-  resolveHydration = null;
-}
-
-function postToContent(payload: Record<string, unknown>): void {
-  if (typeof window === 'undefined') return;
-  window.postMessage({ channel: StorageChannel, from: 'page', ...payload }, window.location.origin);
+function notifySetting(id: string, value: StoredSettingValue | undefined): void {
+  settingListeners.get(id)?.forEach((listener) => listener(value));
 }
 
 function applySetting(id: string, value: StoredSettingValue): void {
   if (settingValues.get(id) === value) return;
   settingValues.set(id, value);
-  settingListeners.get(id)?.forEach((listener) => listener(value));
+  notifySetting(id, value);
 }
 
-function removeSetting(id: string): void {
-  if (!settingValues.delete(id)) return;
-  settingListeners.get(id)?.forEach((listener) => listener(undefined));
-}
-
-function replaceInMemorySettings(settings: Record<string, StoredSettingValue>): void {
+function syncFromRecords(records: ModuleSettingRecord[], preservePending = true): void {
   const previous = new Map(settingValues);
+  const next = new Map<string, StoredSettingValue>();
+
+  for (const { id, value } of records) {
+    if (typeof id === 'string' && id.length > 0 && !id.startsWith('__') && isSettingValue(value)) {
+      next.set(id, value);
+    }
+  }
+
+  if (preservePending) {
+    for (const [id, count] of pendingWrites) {
+      if (count <= 0) continue;
+      const optimistic = previous.get(id);
+      if (optimistic !== undefined) next.set(id, optimistic);
+    }
+  }
+
   settingValues.clear();
-  for (const [id, value] of Object.entries(settings)) settingValues.set(id, value);
+  for (const [id, value] of next) settingValues.set(id, value);
+
   for (const id of new Set([...previous.keys(), ...settingValues.keys()])) {
-    const next = settingValues.get(id);
-    if (previous.get(id) !== next) settingListeners.get(id)?.forEach((listener) => listener(next));
+    const updated = settingValues.get(id);
+    if (previous.get(id) !== updated) notifySetting(id, updated);
   }
 }
 
-async function readLocalFallback(): Promise<void> {
-  try {
-    const entries = await database.moduleSettings.toArray();
-    for (const { id, value } of entries) {
-      if (!settingValues.has(id) && isSettingValue(value)) applySetting(id, value);
-    }
-  } catch (error: unknown) {
-    log.warn('IndexedDB unavailable; using extension storage settings (site/kick)', error);
+function observeSettingsTable(): void {
+  if (liveSubscription) return;
+  liveSubscription = liveQuery(() => database.moduleSettings.toArray()).subscribe({
+    next: (records) => syncFromRecords(records),
+    error: (error: unknown) => log.warn('Live settings observer stopped (site/kick)', error),
+  });
+}
+
+async function importLegacyExtensionStorage(settings: Record<string, StoredSettingValue>): Promise<void> {
+  const entries = Object.entries(settings).map(([id, value]) => ({ id, value }));
+  if (!entries.length) return;
+  for (const { id, value } of entries) applySetting(id, value);
+  if (await database.ready()) {
+    await database.moduleSettings.bulkPut(entries).catch(() => undefined);
   }
 }
 
 if (typeof window !== 'undefined') {
   window.addEventListener('message', (event: MessageEvent): void => {
-    if (event.source !== window || event.origin !== window.location.origin) return;
+    if (event.origin !== window.location.origin) return;
     const message = asRecord(event.data);
-    if (!message || message.channel !== StorageChannel || message.from !== 'content') return;
+    if (!message || message.channel !== LegacyRestoreChannel || message.type !== 'restore') return;
+    const settings = parseSettingValues(message.settings);
+    if (!settings) return;
 
-    switch (message.type) {
-      case 'snapshot': {
-        const settings = parseSettingValues(message.settings);
-        if (settings) {
-          replaceInMemorySettings(settings);
-          log.info(`User settings loaded (${Object.keys(settings).length} entries) (site/kick)`);
-        }
-        completeHydration();
-        break;
-      }
-
-      case 'changed': {
-        const updated = parseSettingValues(message.updated);
-        if (updated) {
-          for (const [id, value] of Object.entries(updated)) applySetting(id, value);
-        }
-        if (Array.isArray(message.removed)) {
-          for (const key of message.removed) {
-            if (typeof key === 'string') removeSetting(key);
-          }
-        }
-        break;
-      }
-
-      case 'replaced': {
-        const requestId = typeof message.requestId === 'string' ? message.requestId : '';
-        const pending = pendingImports.get(requestId);
-        const settings = parseSettingValues(message.settings);
-        if (settings) {
-          replaceInMemorySettings(settings);
-          pending?.resolve();
-        } else {
-          pending?.reject(
-            new Error(typeof message.error === 'string' ? message.error : 'Settings could not be imported.'),
-          );
-        }
-        break;
-      }
-    }
-  });
-
-  // Fall back cleanly if the content bridge is unavailable (e.g., standalone execution).
-  const hydrationFallback = window.setTimeout(completeHydration, 2_000);
-  hydration.then(() => window.clearTimeout(hydrationFallback));
-
-  loadModuleSettings().then(() => {
-    postToContent({ type: 'init', fallback: Object.fromEntries(settingValues) });
+    loadModuleSettings()
+      .then(() => importLegacyExtensionStorage(settings))
+      .then(() => {
+        window.postMessage({ channel: LegacyRestoreChannel, type: 'restored' }, window.location.origin);
+      })
+      .catch(() => undefined);
   });
 }
 
 export function loadModuleSettings(): Promise<void> {
-  fallbackPromise ??= readLocalFallback();
-  return fallbackPromise;
+  loadPromise ??= (async (): Promise<void> => {
+    const opened = await database.ready();
+    if (!opened) return;
+    try {
+      const records = await database.moduleSettings.toArray();
+      syncFromRecords(records);
+      observeSettingsTable();
+      log.info(`User settings loaded (${settingValues.size} entries) (site/kick)`);
+      if (typeof window !== 'undefined') {
+        window.postMessage({ channel: LegacyRestoreChannel, type: 'ready' }, window.location.origin);
+      }
+    } catch (error: unknown) {
+      log.warn('IndexedDB unavailable; using in-memory settings (site/kick)', error);
+    }
+  })();
+  return loadPromise;
 }
 
 export function waitForModuleSettingsHydration(): Promise<void> {
-  return hydration;
+  return loadModuleSettings();
 }
 
 export async function getModuleSetting(id: string): Promise<StoredSettingValue | undefined> {
-  await hydration;
+  await loadModuleSettings();
   return readModuleSetting(id);
 }
 
@@ -158,9 +143,20 @@ export function readNumberSetting(id: string, defaultValue: number, min: number,
 }
 
 export async function setModuleSetting(id: string, value: StoredSettingValue): Promise<void> {
-  await loadModuleSettings();
+  if (!id || id.startsWith('__') || !isSettingValue(value)) return;
   applySetting(id, value);
-  postToContent({ type: 'set', id, value });
+  if (!(await database.ready())) return;
+
+  pendingWrites.set(id, (pendingWrites.get(id) ?? 0) + 1);
+  try {
+    await database.moduleSettings.put({ id, value });
+  } catch (error: unknown) {
+    log.warn(`Failed to save setting "${id}" to IndexedDB (site/kick)`, error);
+  } finally {
+    const remaining = (pendingWrites.get(id) ?? 0) - 1;
+    if (remaining > 0) pendingWrites.set(id, remaining);
+    else pendingWrites.delete(id);
+  }
 }
 
 export function subscribeModuleSetting(id: string, listener: ModuleSettingListener): () => void {
@@ -171,6 +167,10 @@ export function subscribeModuleSetting(id: string, listener: ModuleSettingListen
     listeners.delete(listener);
     if (!listeners.size) settingListeners.delete(id);
   };
+}
+
+export function subscribeSettingsReplaced(listener: () => void): () => void {
+  return replaceNotifier.subscribe(listener);
 }
 
 export function previewModuleSetting(id: string, value: StoredSettingValue): void {
@@ -208,7 +208,7 @@ export function parseSettingsBackup(value: unknown): SettingsBackup | null {
 }
 
 export async function exportSettingsBackup(): Promise<SettingsBackup> {
-  await hydration;
+  await loadModuleSettings();
   return {
     version: 2,
     moduleSettings: Object.fromEntries(settingValues),
@@ -216,20 +216,14 @@ export async function exportSettingsBackup(): Promise<SettingsBackup> {
 }
 
 export async function importSettingsBackup(backup: SettingsBackup): Promise<void> {
-  const requestId = crypto.randomUUID();
-  let timeout: number | undefined;
-
-  try {
-    await new Promise<void>((resolve, reject) => {
-      pendingImports.set(requestId, { resolve, reject });
-      timeout = window.setTimeout(
-        () => reject(new Error('Settings import timed out. Reload ZenX and try again.')),
-        10_000,
-      );
-      postToContent({ type: 'replace', requestId, settings: backup.moduleSettings });
+  const records: ModuleSettingRecord[] = Object.entries(backup.moduleSettings).map(([id, value]) => ({ id, value }));
+  pendingWrites.clear();
+  if (await database.ready()) {
+    await database.transaction('rw', database.moduleSettings, async () => {
+      await database.moduleSettings.clear();
+      if (records.length) await database.moduleSettings.bulkPut(records);
     });
-  } finally {
-    window.clearTimeout(timeout);
-    pendingImports.delete(requestId);
   }
+  syncFromRecords(records, false);
+  replaceNotifier.notify();
 }

@@ -1,4 +1,4 @@
-import { database } from '~/db/idb';
+import { database, pruneOldestRecords } from '~/db/idb';
 import type { RawVttCue } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
 
 export interface VodTranscriptCacheRecord {
@@ -64,15 +64,7 @@ export async function saveCachedVodTranscript(
       key,
       updatedAt: Date.now(),
     });
-
-    const count = await database.vodTranscripts.count();
-    if (count > MaxCachedVodTranscripts) {
-      const oldestKeys = await database.vodTranscripts
-        .orderBy('updatedAt')
-        .limit(count - MaxCachedVodTranscripts)
-        .primaryKeys();
-      if (oldestKeys.length) await database.vodTranscripts.bulkDelete(oldestKeys);
-    }
+    await pruneOldestRecords(database.vodTranscripts, 'updatedAt', MaxCachedVodTranscripts);
   } catch {
     // Ignore storage quota or IndexedDB restrictions; in-memory transcript still works.
   }

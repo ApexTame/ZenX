@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import {
-  getUpdateNoticeState,
   getUpdateNoticeSnapshot,
   loadUpdateNotices,
   markUpdatesSeen,
@@ -21,20 +20,14 @@ export function useUpdateNotices(): UpdateNotices {
     loadUpdateNotices();
   }, []);
 
-  const state = useMemo(
-    () =>
-      snapshot.loaded
-        ? getUpdateNoticeState(snapshot.currentVersion, snapshot.currentModuleIds, snapshot.seenUpdates)
-        : { fixes: false, moduleIds: new Set<string>() },
-    [snapshot],
-  );
   const markSeen = useCallback((fixes: boolean, moduleIds: string[]): void => {
     markUpdatesSeen(fixes, moduleIds);
   }, []);
 
   return {
-    ...state,
-    hasUnread: state.fixes || state.moduleIds.size > 0,
+    fixes: snapshot.fixes,
+    moduleIds: snapshot.moduleIds,
+    hasUnread: snapshot.hasUnread,
     markSeen,
   };
 }
