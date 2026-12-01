@@ -20,7 +20,7 @@ interface ChatSearchUsersProps {
 
 const lookupScopeOptions: SelectOption<UserLookupScope>[] = [
   { label: 'Current channel', value: 'channel' },
-  { label: 'All Channels', value: 'global' },
+  { label: 'All channels', value: 'global' },
 ];
 
 export function ChatSearchUsers({ channel, onCopy, onSeek }: ChatSearchUsersProps): React.JSX.Element {

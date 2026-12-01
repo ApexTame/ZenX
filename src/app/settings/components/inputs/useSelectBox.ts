@@ -17,9 +17,11 @@ export interface SelectBoxProps<T extends string> {
 }
 
 interface MenuPosition {
-  top: number;
+  top: number | undefined;
+  bottom: number | undefined;
   left: number;
   width: number;
+  maxWidth: number;
   maxHeight: number;
   placement: 'top' | 'bottom';
 }
@@ -28,6 +30,7 @@ const VIEWPORT_GAP = 8;
 const MENU_GAP = 4;
 const OPTION_HEIGHT = 38;
 const MENU_PADDING = 8;
+const MAX_MENU_WIDTH = 320;
 
 function calculateMenuPosition(trigger: HTMLButtonElement, optionCount: number): MenuPosition {
   const rect = trigger.getBoundingClientRect();
@@ -36,11 +39,13 @@ function calculateMenuPosition(trigger: HTMLButtonElement, optionCount: number):
   const spaceAbove = rect.top - VIEWPORT_GAP;
   const placement = spaceBelow < Math.min(desiredHeight, 220) && spaceAbove > spaceBelow ? 'top' : 'bottom';
   const availableHeight = placement === 'top' ? spaceAbove : spaceBelow;
-  const maxHeight = Math.max(OPTION_HEIGHT + MENU_PADDING, Math.min(desiredHeight, availableHeight - MENU_GAP));
-  const top = placement === 'top' ? rect.top - Math.min(desiredHeight, maxHeight) - MENU_GAP : rect.bottom + MENU_GAP;
-  const left = Math.min(rect.left, window.innerWidth - rect.width - VIEWPORT_GAP);
+  const maxHeight = Math.max(OPTION_HEIGHT + MENU_PADDING, availableHeight - MENU_GAP);
+  const top = placement === 'bottom' ? rect.bottom + MENU_GAP : undefined;
+  const bottom = placement === 'top' ? window.innerHeight - rect.top + MENU_GAP : undefined;
+  const left = Math.max(VIEWPORT_GAP, Math.min(rect.left, window.innerWidth - rect.width - VIEWPORT_GAP));
+  const maxWidth = Math.max(rect.width, Math.min(MAX_MENU_WIDTH, window.innerWidth - left - VIEWPORT_GAP));
 
-  return { top, left: Math.max(VIEWPORT_GAP, left), width: rect.width, maxHeight, placement };
+  return { top, bottom, left, width: rect.width, maxWidth, maxHeight, placement };
 }
 
 export function useSelectBox<T extends string>({ value, options, onChange, disabled = false }: SelectBoxProps<T>) {

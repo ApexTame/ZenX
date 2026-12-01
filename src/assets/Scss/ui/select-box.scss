@@ -74,6 +74,7 @@
 .zenx-select-menu {
   position: fixed;
   z-index: 2147483400;
+  width: max-content;
   overflow: hidden auto;
   padding: 4px;
   color: var(--zenx-text);

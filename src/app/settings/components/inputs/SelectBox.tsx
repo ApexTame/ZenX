@@ -62,8 +62,10 @@ export default function SelectBox<T extends string>({
             aria-label={ariaLabel}
             style={{
               top: position.top,
+              bottom: position.bottom,
               left: position.left,
-              width: position.width,
+              minWidth: position.width,
+              maxWidth: position.maxWidth,
               maxHeight: position.maxHeight,
             }}
           >
