@@ -13,6 +13,7 @@ Write entries in `Changelog.md` for everyday Kick viewers using ZenX, not develo
 - Avoid developer jargon, internal architecture terms, file names, setting IDs, and commit hashes (e.g., avoid words like *IndexedDB*, *manifest*, *React*, *DOM*, *CSS*, *refactor*, *pipeline*, *payload*, *hook*, *full-fetch*, or *state*).
 - Keep each bullet to one concise sentence. Group closely related changes from the same feature into a single bullet instead of listing implementation details.
 - When naming a setting, use its visible path in ZenX Settings (e.g., `Video > VODs & Clips`, `Appearance > Colors`).
+- Don't add `Improved:` or `Fixed:` bullets for a brand-new feature introduced in the same unreleased section—describe it under `Added:` and fold any pre-release refinements into that entry instead.
 - Skip purely internal changes (refactors, tooling, build scripts, lint fixes) unless they create a clear user-visible improvement.
 
 ## Format
