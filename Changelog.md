@@ -1,8 +1,10 @@
 # unrelease
 
-- Added: VOD Sections under Video > VODs & Clips to show auto-detected topic sections on the VOD seek bar and inside Kick's native seek preview.
-- Improved: VOD transcript search with faster local indexing, persistent IndexedDB caching, expandable section outlines with topic chips and moments, song lyrics tagging, and higher-accuracy spoken timestamp pinning.
-- Improved: Stream Search VOD time-range controls are now compact and collapsible to leave more vertical room for chat logs.
+- Added: VOD Sections under Video > VODs & Clips to show automatic chapters on the VOD progress bar and seek preview.
+- Fixed: Stream Search dropdown menus cutting off or wrapping text in User Lookup and time-range filters.
+- Improved: VOD transcript search loads faster, remembers loaded VODs when you come back, tags song lyrics, adds expandable chapter previews and key moments, and jumps more accurately to spoken moments.
+- Improved: VOD chapters with clearer titles, better detection for intro songs, smoother loading before chapters appear, and more reliable VOD loading and seek-bar sync.
+- Improved: Stream Search VOD time-range controls are now compact and collapsible to leave more room for chat messages.
 
 # November 27, 2026
 
