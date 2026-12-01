@@ -9,19 +9,11 @@ import {
 } from '~/modules/chat/chat-search/core/transcript/transcriptText';
 import type { ClauseTokenPair } from '~/modules/chat/chat-search/core/transcript/transcriptText';
 import type {
+  SectionSpan,
   TranscriptLine,
   TranscriptSection,
-  TranscriptSectionKind,
   TranscriptSectionMoment,
 } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
-
-export interface SectionSpan {
-  start: number;
-  end: number;
-  firstLine: number;
-  lastLine: number;
-  kind: TranscriptSectionKind;
-}
 
 interface SurfaceCount {
   raw: string;
@@ -53,6 +45,36 @@ interface PhraseCandidate {
 }
 
 const BucketSeconds = 35;
+const WeakSpeechTopics = new Set([
+  'anybody',
+  'anyone',
+  'anything',
+  'basically',
+  'everybody',
+  'everyone',
+  'maybe',
+  'nobody',
+  'nothing',
+  'probably',
+  'somebody',
+  'someone',
+  'something',
+  'today',
+  'tomorrow',
+  'yeah',
+]);
+
+// Words that are fine inside multi-word phrases ("New York", "Hard work") but unhelpful as standalone 1-word titles.
+const WeakSingleWordTitles = new Set(
+  [
+    'bad beautiful big classic crazy different done early easy fast fifty first forty free friends good great',
+    'hard high hundred instant kind last late left length little long lot low man million minute month new',
+    'next nice ninety old one part people person place point ready real right same second seventy short',
+    'sixty slow small stuff thing third thirty thousand time top true twenty way week weird woke wrong year',
+  ]
+    .join(' ')
+    .split(' '),
+);
 
 function addCount(counts: Map<string, number>, key: string, delta = 1): void {
   counts.set(key, (counts.get(key) ?? 0) + delta);
@@ -131,7 +153,8 @@ function selectPreviewAndMoments(
   rootScores: Map<string, number>,
   isLyricsSection: boolean,
 ): { preview: string; moments: TranscriptSectionMoment[] } {
-  const spanCount = Math.max(1, lastLine - firstLine + 1);
+  if (firstLine > lastLine) return { preview: '', moments: [] };
+  const spanCount = lastLine - firstLine + 1;
   const scored: Array<{ line: TranscriptLine; score: number; third: number }> = [];
 
   for (let i = firstLine; i <= lastLine; i += 1) {
@@ -298,7 +321,7 @@ function extractObservedPhrases(
       for (let len = 2; len <= Math.min(5, tokens.length - start); len += 1) {
         const slice = tokens.slice(start, start + len);
         const last = slice[slice.length - 1]!;
-        if (!isLexicalToken(last.norm)) continue;
+        if (!isLexicalToken(last.norm) || (!isLyricsSection && WeakSpeechTopics.has(last.norm))) continue;
         const lastRoot = foldInflection(last.norm);
         // Allow strong compound tails (e.g. "phone call") when the leading anchor is sustained and high-scoring.
         const lastScore = rootScores.get(lastRoot) ?? 0;
@@ -432,12 +455,6 @@ function findNaturalCollocation(
   return best && bestCount >= 2 ? formatObservedPhrase(best, surfaceForms) : null;
 }
 
-function joinFacets(facets: string[]): string {
-  if (facets.length === 1) return capitalizeFirstLetter(facets[0]!);
-  if (facets.length === 2) return `${capitalizeFirstLetter(facets[0]!)} and ${facets[1]!}`;
-  return `${capitalizeFirstLetter(facets[0]!)}, ${facets[1]!} and ${facets[2]!}`;
-}
-
 export function labelSectionSpans(
   spans: SectionSpan[],
   lines: TranscriptLine[],
@@ -472,7 +489,11 @@ export function labelSectionSpans(
       const surface = pickObservedSurface(surfaceForms, root);
 
       // Display-boundary profanity filter applies strictly to speech section titles/keywords, never song lyrics.
-      if (!isLyricsSection && (isProfaneToken(root) || isProfaneToken(surface.toLowerCase()))) continue;
+      if (
+        !isLyricsSection &&
+        (WeakSpeechTopics.has(root) || isProfaneToken(root) || isProfaneToken(surface.toLowerCase()))
+      )
+        continue;
 
       // Corpus dispersion filter: words scattered across many sections are background speech, not chapter topics.
       const sectionRatio = sectionDf / totalSections;
@@ -518,10 +539,13 @@ export function labelSectionSpans(
       isLyricsSection,
     );
 
+    // The first display row may include cues from before an exact event boundary.
+    const previewStart =
+      span.firstLine < span.lastLine && lines[span.firstLine]!.start < span.start ? span.firstLine + 1 : span.firstLine;
     const { preview, moments } = selectPreviewAndMoments(
       lines,
       lineTokens,
-      span.firstLine,
+      previewStart,
       span.lastLine,
       rootScores,
       isLyricsSection,
@@ -536,13 +560,11 @@ export function labelSectionSpans(
       keywordRoots.push(...roots);
     };
 
-    const prevSpan = index > 0 ? spans[index - 1] : undefined;
-    const isIntroSong = index === 0 && isLyricsSection;
-    const isPostIntroStart = index === 1 && !isLyricsSection && prevSpan?.kind === 'lyrics';
+    const isPostIntroStart = index === 1 && !isLyricsSection && spans[0]?.kind === 'lyrics';
 
-    let title: string;
+    let title = 'General conversation';
 
-    if (isIntroSong) {
+    if (index === 0 && isLyricsSection) {
       title = 'Intro song';
       addKeyword('Intro song', ['intro']);
     } else if (isLyricsSection) {
@@ -561,17 +583,15 @@ export function labelSectionSpans(
         ([root]) => (bucketSpread.get(root)?.size ?? 0) >= 2 || (lineSpread.get(root) ?? 0) >= 3,
       );
 
-      const strongPhrase =
-        bestPhrase !== undefined &&
+      if (
+        bestPhrase &&
         (bestPhrase.bucketCount >= 2 ||
           bestPhrase.lineCount >= 2 ||
           (bestPhrase.inOpening &&
-            topSustained.slice(0, 2).some(([topRoot]) => bestPhrase.roots.some((r) => wordsShareRoot(r, topRoot)))));
-
-      if (strongPhrase && bestPhrase) {
+            topSustained.slice(0, 2).some(([topRoot]) => bestPhrase.roots.some((r) => wordsShareRoot(r, topRoot)))))
+      ) {
         addKeyword(bestPhrase.raw, bestPhrase.roots);
-        const hasAnd = /\band\b/u.test(bestPhrase.raw);
-        const secondPhrase = hasAnd
+        const secondPhrase = /\band\b/u.test(bestPhrase.raw)
           ? undefined
           : rankedPhrases.find(
               (entry) =>
@@ -582,16 +602,16 @@ export function labelSectionSpans(
                 bestPhrase.raw.length + entry.raw.length <= 36,
             );
 
+        title = capitalizeFirstLetter(bestPhrase.raw);
         if (secondPhrase) {
           addKeyword(secondPhrase.raw, secondPhrase.roots);
-          title = joinFacets([bestPhrase.raw, secondPhrase.raw]);
-        } else {
-          title = capitalizeFirstLetter(bestPhrase.raw);
+          if (secondPhrase.inOpening && secondPhrase.lineCount >= 3) title += ` and ${secondPhrase.raw}`;
         }
       } else if (topRootBuckets >= 2 || topRootLines >= 3) {
         const chosenRoots: string[] = [];
         for (const [root, score] of rankedRoots) {
           if (chosenRoots.length >= 2) break;
+          if (!isLyricsSection && WeakSingleWordTitles.has(root)) continue;
           if (chosenRoots.some((existing) => wordsShareRoot(existing, root))) continue;
           const buckets = bucketSpread.get(root)?.size ?? 0;
           const spread = lineSpread.get(root) ?? 0;
@@ -608,17 +628,13 @@ export function labelSectionSpans(
             const labels = chosenRoots.map((root) => pickObservedSurface(surfaceForms, root));
             addKeyword(labels[0]!, [chosenRoots[0]!]);
             addKeyword(labels[1]!, [chosenRoots[1]!]);
-            title = joinFacets(labels);
+            title = capitalizeFirstLetter(labels[0]!);
           }
         } else if (chosenRoots.length === 1) {
           const label = pickObservedSurface(surfaceForms, chosenRoots[0]!);
           addKeyword(label, [chosenRoots[0]!]);
           title = capitalizeFirstLetter(label);
-        } else {
-          title = 'General conversation';
         }
-      } else {
-        title = 'General conversation';
       }
     }
 
@@ -626,6 +642,19 @@ export function labelSectionSpans(
       if (keywords.length >= 4) break;
       if ((lineSpread.get(root) ?? 0) < 2 && keywords.length >= 2) break;
       addKeyword(pickObservedSurface(surfaceForms, root), [root]);
+    }
+
+    // Keep a strongly attested observed gerund phrase (e.g. "Switching sides") over a softer cross-cue synthesis.
+    const hasAttestedGerundTitle =
+      !isLyricsSection &&
+      !isPostIntroStart &&
+      rankedPhrases[0] !== undefined &&
+      rankedPhrases[0].lineCount >= 2 &&
+      /^[a-z]{3,}ing\s+/iu.test(rankedPhrases[0].raw) &&
+      title.toLowerCase().startsWith(rankedPhrases[0].raw.toLowerCase());
+
+    if (!isLyricsSection && !isPostIntroStart && span.actionTitle && (span.actionDirect || !hasAttestedGerundTitle)) {
+      title = span.actionTitle;
     }
 
     return {

@@ -32,6 +32,13 @@ const PauseBreakSeconds = 2.2;
 const RefrainClusterGapSeconds = 180;
 const RefrainMinCrossGapSeconds = 8;
 const RefrainMaxCrossGapSeconds = 160;
+const OpeningGreeting =
+  /\b(?:good (?:morning|afternoon|evening)|(?:hello|hey|what['’]?s (?:up|good)) (?:chat|everyone|guys))\b/iu;
+const MaxOpeningSongSearchSeconds = 180;
+const MaxOpeningMusicSeconds = 600;
+const MaxFirstOpeningHookSeconds = 55;
+const MaxGapBetweenOpeningHooksSeconds = 135;
+const MaxGapForContinuingHooksSeconds = 65;
 
 // Scripts without whitespace word boundaries where space-delimited heuristics do not apply.
 const NonSpaceScriptPattern =
@@ -218,8 +225,9 @@ function buildCueGroups(cues: TranscriptCue[]): CueGroup[] {
  *   as streamer catchphrases / spoken clichés.
  * - Overlapping trigrams from the same repeated hook collapse into distinct hook evidence per group.
  */
-function computeLocalRefrainHooks(groups: CueGroup[]): Float32Array {
+function computeLocalRefrainHooks(groups: CueGroup[]): { hits: Float32Array; recurrences: Uint8Array } {
   const hits = new Float32Array(groups.length);
+  const recurrences = new Uint8Array(groups.length);
   const occurrences = new Map<string, Array<{ group: number; time: number; minWord: number; maxWord: number }>>();
 
   for (let g = 0; g < groups.length; g += 1) {
@@ -276,6 +284,10 @@ function computeLocalRefrainHooks(groups: CueGroup[]): Float32Array {
       while (fwdNear < runs.length && runs[fwdNear]!.time - cur.time < RefrainMinCrossGapSeconds) fwdNear += 1;
       const hasFwdHook = fwdNear < runs.length && runs[fwdNear]!.time - cur.time <= RefrainMaxCrossGapSeconds;
 
+      if (hasBackHook || hasFwdHook) {
+        const recurrenceCount = hasBackHook && hasFwdHook ? 3 : 2;
+        recurrences[cur.group] = Math.max(recurrences[cur.group]!, recurrenceCount);
+      }
       if (sameGroupHook || hasBackHook || hasFwdHook) {
         groupHookPositions[cur.group]!.push(cur.minWord);
       }
@@ -297,7 +309,96 @@ function computeLocalRefrainHooks(groups: CueGroup[]): Float32Array {
     hits[g] = distinctHooks;
   }
 
-  return hits;
+  return { hits, recurrences };
+}
+
+// Sparse ASR often puts an entire chorus in a handful of short cues. Confirm
+// that opening run with the same refrain evidence across the verse and chorus.
+function recoverOpeningSong(
+  groups: CueGroup[],
+  states: Uint8Array,
+  evidence: {
+    hooks: Float32Array;
+    recurrences: Uint8Array;
+    rhymeScores: Float32Array;
+    disfluencies: Uint16Array;
+    questions: Uint16Array;
+  },
+): void {
+  const opening = groups[0]!;
+  if (opening.start > 90 || states[0] === CueKindLyrics) return;
+
+  const { hooks, recurrences, rhymeScores, disfluencies, questions } = evidence;
+  let firstHookTime: number | undefined;
+  let lastSupportedGroup = -1;
+  let recurringGroups = 0;
+  let hasThirdOccurrence = false;
+  let hookCount = 0;
+  let rhymeScore = 0;
+  let wordCount = 0;
+  let lastHookTime = -Infinity;
+
+  for (let i = 0; i < groups.length; i += 1) {
+    const group = groups[i]!;
+    const elapsed = group.start - opening.start;
+    const recurrenceCount = recurrences[i]!;
+    const lastSupported = lastSupportedGroup >= 0 ? groups[lastSupportedGroup]! : undefined;
+    if (!recurrenceCount && OpeningGreeting.test(group.rawText)) {
+      if (lastSupported && i === lastSupportedGroup + 2 && group.start - lastSupported.end <= 30) {
+        const tail = groups[i - 1]!;
+        if (
+          tail.words.length <= 12 &&
+          tail.words.some((word) => word.length >= 4 && !isGrammarWord(word) && lastSupported.words.includes(word))
+        ) {
+          lastSupportedGroup += 1;
+        }
+      }
+      break;
+    }
+
+    const pastSongWindow = lastSupported
+      ? elapsed > MaxOpeningMusicSeconds ||
+        group.start - Math.max(lastSupported.end, lastHookTime) > MaxGapBetweenOpeningHooksSeconds
+      : elapsed > MaxOpeningSongSearchSeconds || (firstHookTime === undefined && elapsed > MaxFirstOpeningHookSeconds);
+    if (
+      pastSongWindow ||
+      questions[i]! > 0 ||
+      disfluencies[i]! >= 2 ||
+      group.gapBefore > 35 ||
+      group.markerOnly ||
+      group.explicitMusic ||
+      states[i] === CueKindUnknown
+    )
+      break;
+
+    if (lastSupported) {
+      if (recurrenceCount) {
+        // Keep the opening music together when neighbouring choruses corroborate it.
+        if (group.start - lastHookTime <= MaxGapForContinuingHooksSeconds) lastSupportedGroup = i;
+        lastHookTime = group.start;
+      } else if (group.start - lastHookTime <= 35 && rhymeScores[i]! >= 1) {
+        lastSupportedGroup = i;
+      }
+      continue;
+    }
+
+    wordCount += group.words.length;
+    rhymeScore += rhymeScores[i]!;
+    if (!recurrenceCount) continue;
+    firstHookTime ??= group.start;
+    recurringGroups += 1;
+    hookCount += hooks[i]!;
+    hasThirdOccurrence ||= recurrenceCount === 3;
+    if (group.start - firstHookTime < 40 || wordCount < 45) continue;
+
+    const recurringChorus = recurringGroups >= 3 && hasThirdOccurrence && rhymeScore >= 1;
+    const variedRefrain = recurringGroups >= 2 && hookCount >= 4 && rhymeScore >= 3;
+    if (!recurringChorus && !variedRefrain) continue;
+    lastSupportedGroup = i;
+    lastHookTime = group.start;
+  }
+
+  if (lastSupportedGroup >= 0) states.fill(CueKindLyrics, 0, lastSupportedGroup + 1);
 }
 
 /**
@@ -426,7 +527,7 @@ export function classifyCueSpeechKinds(cues: TranscriptCue[]): Uint8Array {
   const groups = buildCueGroups(cues);
   const count = groups.length;
 
-  const refrainHooks = computeLocalRefrainHooks(groups);
+  const { hits: refrainHooks, recurrences } = computeLocalRefrainHooks(groups);
   const rhymeTail = createRhymeTailExtractor();
 
   const emitSpeech = new Float64Array(count);
@@ -451,9 +552,7 @@ export function classifyCueSpeechKinds(cues: TranscriptCue[]): Uint8Array {
       continue;
     }
 
-    const punctuationQuestions = (rawText.match(/\?/gu) ?? []).length;
-    const syntaxQuestions = SpokenQuestionSyntaxPattern.test(rawText) ? 1 : 0;
-    const questions = punctuationQuestions + syntaxQuestions;
+    const questions = (rawText.match(/\?/gu)?.length ?? 0) + Number(SpokenQuestionSyntaxPattern.test(rawText));
     groupQuestionCounts[i] = questions;
 
     // Explicit singing markers confirm sung vocals unless the caption is a spoken question (e.g. "♪ Can you hear me? ♪").
@@ -498,8 +597,7 @@ export function classifyCueSpeechKinds(cues: TranscriptCue[]): Uint8Array {
     const rhymeScore = scoreGroupRhymes(words, endingWordIndices, prevEndingWords, rhymeTail);
     const rhymeRate = rhymeScore / n;
     const hooks = refrainHooks[i] ?? 0;
-    const duration = Math.max(1, group.end - group.start);
-    const wps = n / duration;
+    const wps = n / Math.max(1, group.end - group.start);
     groupRhymeScores[i] = rhymeScore;
 
     // Structural song evidence: locally clustered refrain hooks, clause-ending/internal rhymes, and steady cadence.
@@ -668,9 +766,7 @@ export function classifyCueSpeechKinds(cues: TranscriptCue[]): Uint8Array {
       // Bounded backward onset recovery: recover an opening verse (up to 2 groups / <= 25s) immediately
       // before a confirmed song when continuity holds (e.g. "dream" -> "dreams") and no speech turn interrupts it.
       const runStartTime = groups[runStart]!.start;
-      let cursor = runStart - 1;
-      let recovered = 0;
-      while (cursor >= 0 && recovered < 2) {
+      for (let cursor = runStart - 1; cursor >= Math.max(0, runStart - 2); cursor -= 1) {
         const prev = groups[cursor]!;
         const next = groups[cursor + 1]!;
         if (prev.markerOnly || groupExplicitFlags[cursor]! || groupStates[cursor] !== CueKindSpeech) break;
@@ -687,20 +783,23 @@ export function classifyCueSpeechKinds(cues: TranscriptCue[]): Uint8Array {
         if (!rootEcho && !hasLyricSignal) break;
 
         groupStates[cursor] = CueKindLyrics;
-        cursor -= 1;
-        recovered += 1;
       }
     }
 
     runStart = runEnd + 1;
   }
 
+  recoverOpeningSong(groups, groupStates, {
+    hooks: refrainHooks,
+    recurrences,
+    rhymeScores: groupRhymeScores,
+    disfluencies: groupDisfluencyCounts,
+    questions: groupQuestionCounts,
+  });
+
   for (let g = 0; g < count; g += 1) {
-    const state = groupStates[g]!;
-    const code = state === 1 ? CueKindLyrics : state === 2 ? CueKindUnknown : CueKindSpeech;
-    for (let c = groups[g]!.firstCue; c <= groups[g]!.lastCue; c += 1) {
-      kinds[c] = code;
-    }
+    const { firstCue, lastCue } = groups[g]!;
+    kinds.fill(groupStates[g]!, firstCue, lastCue + 1);
   }
 
   return kinds;

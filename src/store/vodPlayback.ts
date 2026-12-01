@@ -30,11 +30,27 @@ export function extractIvsManifestUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   if (value.startsWith('https://') && value.includes('.m3u8')) return value;
   const match = IvsBasePathPattern.exec(value);
-  return match?.[1] ? `https://stream.kick.com/${match[1]}/media/hls/master.m3u8` : null;
+  if (match?.[1]) return `https://stream.kick.com/${match[1]}/media/hls/master.m3u8`;
+  try {
+    const url = new URL(value);
+    const isKickVodHost = /^(?:stream\.kick\.com|production-kick-vod[.-][a-z0-9.-]+)$/u.test(url.hostname);
+    const marker = url.pathname.indexOf('/media/thumbnails/');
+    if (url.protocol === 'https:' && isKickVodHost && marker !== -1) {
+      url.pathname = `${url.pathname.slice(0, marker)}/media/hls/master.m3u8`;
+      url.search = '';
+      url.hash = '';
+      return url.href;
+    }
+  } catch {
+    return null;
+  }
+  return null;
 }
 
 export function normalizeVodPlayback(value: unknown, fallbackVideoId?: string): VodPlayback | null {
-  const response = asRecord(value);
+  const envelope = asRecord(value);
+  const response =
+    asRecord(envelope?.video_session) || asRecord(envelope?.playback_url) ? envelope : asRecord(envelope?.data);
   const playbackUrl = asRecord(response?.playback_url);
   const videoSession = asRecord(response?.video_session);
   const manifestUrl = extractIvsManifestUrl(playbackUrl?.vod) ?? extractIvsManifestUrl(playbackUrl?.thumbnail);
@@ -91,7 +107,7 @@ export function interceptVodPlayback(pageWindow: Pick<Window, 'fetch'> = window)
   pageWindow.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const response = await nativeFetch(input, init);
     const url = getRequestUrl(input);
-    const match = /\/api\/v1\/stream\/([^/?#]+)\/playback(?:[?#]|$)/u.exec(url);
+    const match = /\/api\/v\d+\/stream\/([^/?#]+)\/playback(?:[/?#]|$)/u.exec(url);
     if (!match || !response.ok) return response;
 
     const urlVideoId = match[1];

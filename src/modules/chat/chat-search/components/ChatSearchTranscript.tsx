@@ -76,7 +76,7 @@ export function ChatSearchTranscript({
   const [viewState, setViewState] = useState({ key: viewKey, selected: 0, visible: InitialVisibleCount });
   const [expandedSectionId, setExpandedSectionId] = useState<string | null>(null);
   const [playbackTime, setPlaybackTime] = useState<number | null>(() =>
-    video && Number.isFinite(video.currentTime) ? Math.floor(video.currentTime) : null,
+    video && Number.isFinite(video.currentTime) ? video.currentTime : null,
   );
   const listRef = useRef<HTMLDivElement>(null);
   const scrollTargetRef = useRef<{ index: number; block: ScrollLogicalPosition } | null>(null);
@@ -88,16 +88,20 @@ export function ChatSearchTranscript({
     if (!isVod || !video) return;
     const sync = (): void => {
       if (!Number.isFinite(video.currentTime)) return;
-      const next = Math.floor(video.currentTime);
+      const time = video.currentTime;
+      const next = showingSections
+        ? (transcript.visibleSections[findSectionIndexAtTime(transcript.visibleSections, time)]?.start ?? time)
+        : Math.floor(time);
       setPlaybackTime((current) => (current === next ? current : next));
     };
+    sync();
     video.addEventListener('timeupdate', sync);
     video.addEventListener('seeked', sync);
     return (): void => {
       video.removeEventListener('timeupdate', sync);
       video.removeEventListener('seeked', sync);
     };
-  }, [isVod, video]);
+  }, [isVod, video, showingSections, transcript.visibleSections]);
 
   const visibleMatches = useMemo(() => transcript.matches.slice(0, visibleCount), [transcript.matches, visibleCount]);
   const visibleSections = transcript.visibleSections;
@@ -134,7 +138,7 @@ export function ChatSearchTranscript({
   };
 
   const seekToSection = (section: TranscriptSection): void => {
-    onSeek(Math.max(0, Math.floor(section.start)));
+    onSeek(Math.max(0, section.start));
   };
 
   const toggleExpandSection = (sectionId: string): void => {
@@ -249,7 +253,6 @@ export function ChatSearchTranscript({
         onInputKeyDown={handleInputKeyDown}
         onJumpToCurrent={jumpToCurrent}
       />
-      {transcript.error && transcript.chunkCount > 0 && <div className="zenx-search-error">{transcript.error}</div>}
       <ChatSearchTranscriptList
         listRef={listRef}
         transcript={transcript}

@@ -47,6 +47,16 @@ export interface TranscriptSectionMoment {
   text: string;
 }
 
+export interface SectionSpan {
+  start: number;
+  end: number;
+  firstLine: number;
+  lastLine: number;
+  kind: TranscriptSectionKind;
+  actionTitle?: string;
+  actionDirect?: boolean;
+}
+
 export interface TranscriptSection {
   id: string;
   index: number;
@@ -106,7 +116,6 @@ export interface TranscriptLoadProgress {
   totalSegments: number;
   duration: number;
   done: boolean;
-  fromCache?: boolean;
 }
 
 export const CueKindSpeech = 0;

@@ -1,5 +1,5 @@
 import { asRecord } from '~/common/objects';
-import { extractIvsManifestUrl } from '~/store/vodPlayback';
+import { extractIvsManifestUrl, normalizeVodPlayback } from '~/store/vodPlayback';
 import type { ReplaySource } from '~/types/playback';
 
 export interface ResolvedVodManifest {
@@ -204,10 +204,65 @@ function normalizeVodDurationSeconds(rawDuration: unknown): number {
   return value > 100_000 ? Math.round(value / 1_000) : value;
 }
 
+function cacheResolvedManifest(normalizedId: string, resolved: ResolvedVodManifest): ResolvedVodManifest {
+  resolvedManifestCache.set(normalizedId, resolved);
+  if (resolvedManifestCache.size > 24) {
+    const oldest = resolvedManifestCache.keys().next().value;
+    if (oldest) resolvedManifestCache.delete(oldest);
+  }
+  return resolved;
+}
+
+async function resolveVodManifestFromPlayback(
+  videoId: string,
+  signal?: AbortSignal,
+): Promise<ResolvedVodManifest | null> {
+  const response = await fetch(`https://web.kick.com/api/v1/stream/${encodeURIComponent(videoId)}/playback`, {
+    credentials: 'include',
+    headers: {
+      Accept: 'application/json',
+      'X-App-Platform': 'web',
+    },
+    signal,
+  });
+  if (!response.ok) return null;
+  const normalized = normalizeVodPlayback(await response.json(), videoId);
+  if (!normalized) return null;
+  return {
+    manifestUrl: normalized.manifestUrl,
+    duration: normalized.duration,
+    language: normalized.language ?? null,
+  };
+}
+
+async function resolveVodManifestFromVideoApi(
+  videoId: string,
+  signal?: AbortSignal,
+): Promise<ResolvedVodManifest | null> {
+  const response = await fetch(`https://kick.com/api/v1/video/${encodeURIComponent(videoId)}`, {
+    cache: 'no-store',
+    credentials: 'include',
+    signal,
+  });
+  if (!response.ok) return null;
+  const payload = asRecord(await response.json());
+  const livestream = asRecord(payload?.livestream);
+  const manifestUrl =
+    extractIvsManifestUrl(payload?.source) ??
+    extractIvsManifestUrl(livestream?.source) ??
+    extractIvsManifestUrl(asRecord(livestream?.thumbnail)?.url ?? livestream?.thumbnail);
+  if (!manifestUrl) return null;
+  return {
+    manifestUrl,
+    duration: normalizeVodDurationSeconds(livestream?.duration ?? payload?.duration),
+    language: getString(livestream, 'language') ?? getString(payload, 'language'),
+  };
+}
+
 /**
  * Fallback manifest lookup when Kick fired `/playback` before ZenX initialized.
- * Matches directly on `video.uuid` in `/api/v2/channels/{slug}/videos`, or falls back to
- * matching `start_time` against `web.kick.com/api/v1/channels/{id}/videos`.
+ * Tries Kick's direct per-VOD playback and v1 video endpoints first (so older VODs outside
+ * the channel's recent page resolve cleanly), then falls back to channel video listings.
  */
 export async function resolveVodManifest(
   channelSlug: string,
@@ -217,6 +272,15 @@ export async function resolveVodManifest(
   const normalizedId = videoId.toLowerCase();
   const cached = resolvedManifestCache.get(normalizedId);
   if (cached) return cached;
+
+  for (const resolver of [resolveVodManifestFromPlayback, resolveVodManifestFromVideoApi]) {
+    try {
+      const resolved = await resolver(videoId, signal);
+      if (resolved) return cacheResolvedManifest(normalizedId, resolved);
+    } catch (error: unknown) {
+      if (signal?.aborted) throw error;
+    }
+  }
 
   if (!channelSlug) return null;
 
@@ -232,17 +296,11 @@ export async function resolveVodManifest(
       extractIvsManifestUrl(directMatch.source) ??
       extractIvsManifestUrl(asRecord(directMatch.thumbnail)?.src ?? directMatch.thumbnail);
     if (manifestUrl) {
-      const resolved: ResolvedVodManifest = {
+      return cacheResolvedManifest(normalizedId, {
         manifestUrl,
         duration: normalizeVodDurationSeconds(directMatch.duration),
         language: getString(directMatch, 'language'),
-      };
-      resolvedManifestCache.set(normalizedId, resolved);
-      if (resolvedManifestCache.size > 24) {
-        const oldest = resolvedManifestCache.keys().next().value;
-        if (oldest) resolvedManifestCache.delete(oldest);
-      }
-      return resolved;
+      });
     }
   }
 
@@ -274,15 +332,9 @@ export async function resolveVodManifest(
   const manifestUrl = byStartTime ? extractIvsManifestUrl(byStartTime.source) : null;
   if (!manifestUrl) return null;
 
-  const resolved: ResolvedVodManifest = {
+  return cacheResolvedManifest(normalizedId, {
     manifestUrl,
     duration: normalizeVodDurationSeconds(target.duration ?? byStartTime?.duration),
     language: getString(target, 'language') ?? getString(byStartTime ?? null, 'language'),
-  };
-  resolvedManifestCache.set(normalizedId, resolved);
-  if (resolvedManifestCache.size > 24) {
-    const oldest = resolvedManifestCache.keys().next().value;
-    if (oldest) resolvedManifestCache.delete(oldest);
-  }
-  return resolved;
+  });
 }

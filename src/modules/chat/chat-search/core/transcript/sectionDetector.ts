@@ -1,11 +1,12 @@
+import { anchorChapterEvents } from '~/modules/chat/chat-search/core/transcript/chapterEvents';
 import { labelSectionSpans } from '~/modules/chat/chat-search/core/transcript/sectionLabeler';
-import type { SectionSpan } from '~/modules/chat/chat-search/core/transcript/sectionLabeler';
 import {
   foldInflection,
   isLexicalToken,
   wordsShareRoot,
 } from '~/modules/chat/chat-search/core/transcript/transcriptText';
 import type {
+  SectionSpan,
   TranscriptCue,
   TranscriptLine,
   TranscriptSection,
@@ -563,5 +564,6 @@ export function detectTranscriptSections(
   const candidates = buildCutCandidates(blocks, prefixVecs, prefixWeights, lines, cues);
   const spans = selectOptimalSpans(candidates, blocks, prefixVecs, prefixWeights, lines, effectiveDuration);
 
-  return spans.length >= 2 ? labelSectionSpans(spans, lines, lineTokens, invertedIndex) : [];
+  const chapterSpans = anchorChapterEvents(spans, lines, lineTokens, cues);
+  return chapterSpans.length >= 2 ? labelSectionSpans(chapterSpans, lines, lineTokens, invertedIndex) : [];
 }

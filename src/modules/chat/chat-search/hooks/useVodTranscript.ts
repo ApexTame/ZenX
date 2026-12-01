@@ -23,7 +23,6 @@ const IdleHubSnapshot: VodTranscriptHubSnapshot = {
   totalSegments: 0,
   duration: 0,
   done: false,
-  fromCache: false,
   error: null,
 };
 
@@ -42,16 +41,18 @@ export function useVodTranscript(active: boolean, isVod: boolean, pageDocument: 
   const retriedPlaybackKeyRef = useRef<string | null>(null);
 
   const route = getKickRoute(pageDocument.location.pathname, pageDocument.location.search);
-  const vodRoute = isVod && route.kind === 'vod' ? route : null;
+  const vodChannelSlug = isVod && route.kind === 'vod' ? route.channelSlug : '';
+  const vodVideoId = isVod && route.kind === 'vod' ? route.videoId : '';
+  const hasVodRoute = Boolean(vodVideoId);
 
   const entry = useMemo(
-    () => (vodRoute ? getVodTranscriptEntry(vodRoute.channelSlug, vodRoute.videoId) : null),
-    [vodRoute],
+    () => (hasVodRoute ? getVodTranscriptEntry(vodChannelSlug, vodVideoId) : null),
+    [hasVodRoute, vodChannelSlug, vodVideoId],
   );
 
   const hubSnapshot = useSyncExternalStore(
-    entry ? (listener) => entry.subscribe(listener) : noopSubscribe,
-    entry ? () => entry.getSnapshot() : getIdleSnapshot,
+    entry ? entry.subscribe : noopSubscribe,
+    entry ? entry.getSnapshot : getIdleSnapshot,
     getIdleSnapshot,
   );
 
@@ -62,15 +63,13 @@ export function useVodTranscript(active: boolean, isVod: boolean, pageDocument: 
 
   // Retry once when new matching playback metadata arrives after an initial resolution failure.
   useEffect(() => {
-    if (!active || !entry || !vodRoute || !playback) return;
-    if (playback.videoId.toLowerCase() !== vodRoute.videoId.toLowerCase()) return;
+    if (!active || !entry || !vodVideoId || !playback || hubSnapshot.status !== 'error') return;
+    if (playback.videoId.toLowerCase() !== vodVideoId.toLowerCase()) return;
     const playbackKey = `${playback.videoId.toLowerCase()}:${playback.manifestUrl}`;
     if (retriedPlaybackKeyRef.current === playbackKey) return;
-    if (hubSnapshot.status === 'error' && hubSnapshot.index.lines.length === 0) {
-      retriedPlaybackKeyRef.current = playbackKey;
-      entry.ensureLoaded(true);
-    }
-  }, [active, entry, hubSnapshot.index.lines.length, hubSnapshot.status, playback, vodRoute]);
+    retriedPlaybackKeyRef.current = playbackKey;
+    entry.ensureLoaded(true);
+  }, [active, entry, hubSnapshot.status, playback, vodVideoId]);
 
   const searchResult = useMemo(
     () => searchTranscript(hubSnapshot.index, query, newestFirst),
@@ -122,13 +121,9 @@ export function useVodTranscript(active: boolean, isVod: boolean, pageDocument: 
   );
 
   const activeSearchView = searchViewState.query === query ? searchViewState.view : 'transcript';
-  const effectiveView: TranscriptBrowseView = hasQuery
-    ? sections.length > 0 && activeSearchView === 'sections'
-      ? 'sections'
-      : 'transcript'
-    : sections.length > 0 && preferredView === 'sections'
-      ? 'sections'
-      : 'transcript';
+  const desiredView = hasQuery ? activeSearchView : preferredView;
+  const effectiveView: TranscriptBrowseView =
+    sections.length > 0 && desiredView === 'sections' ? 'sections' : 'transcript';
 
   const retry = useCallback((): void => {
     entry?.ensureLoaded(true);
@@ -139,24 +134,16 @@ export function useVodTranscript(active: boolean, isVod: boolean, pageDocument: 
     exportTranscriptAsText(hubSnapshot.index.lines, hubSnapshot.index.sections, formatSearchTime);
   }, [hubSnapshot.index.lines, hubSnapshot.index.sections]);
 
-  let status: TranscriptStatus = 'idle';
-  if (active && vodRoute) {
-    if (hubSnapshot.status === 'resolving' || hubSnapshot.status === 'loading') {
-      status = hubSnapshot.index.lines.length > 0 ? 'ready' : 'loading';
-    } else if (hubSnapshot.status === 'unavailable') {
-      status = 'unavailable';
-    } else if (hubSnapshot.status === 'error') {
-      status = hubSnapshot.index.lines.length > 0 ? 'ready' : 'error';
-    } else if (hubSnapshot.status === 'ready') {
-      status = 'ready';
-    } else {
-      status = 'loading';
-    }
-  }
+  const status: TranscriptStatus =
+    !active || !hasVodRoute
+      ? 'idle'
+      : hubSnapshot.status === 'idle' || hubSnapshot.status === 'resolving'
+        ? 'loading'
+        : hubSnapshot.status;
 
   const indexing = Boolean(
     active &&
-    vodRoute &&
+    hasVodRoute &&
     (hubSnapshot.status === 'resolving' || (hubSnapshot.activeTrack && !hubSnapshot.done && !hubSnapshot.error)),
   );
 
@@ -175,7 +162,6 @@ export function useVodTranscript(active: boolean, isVod: boolean, pageDocument: 
     totalSegments: hubSnapshot.totalSegments,
     progress,
     indexing,
-    fromCache: hubSnapshot.fromCache,
     error: hubSnapshot.error,
     query,
     newestFirst,
@@ -183,7 +169,7 @@ export function useVodTranscript(active: boolean, isVod: boolean, pageDocument: 
     exactCount: searchResult.exactCount,
     fuzzyCount: searchResult.fuzzyCount,
     matchMode: searchResult.mode,
-    canExport: Boolean(vodRoute && hubSnapshot.index.lines.length > 0),
+    canExport: Boolean(hasVodRoute && hubSnapshot.index.lines.length > 0),
     setQuery,
     setNewestFirst,
     setViewMode,

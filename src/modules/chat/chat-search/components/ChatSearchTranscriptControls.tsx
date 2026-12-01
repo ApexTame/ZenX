@@ -82,7 +82,7 @@ export function ChatSearchTranscriptControls({
             </button>
           </div>
         )}
-        {!showingSections && (
+        {!showingSections && transcript.chunkCount > 0 && (
           <SelectBox
             ariaLabel="Transcript result order"
             value={transcript.newestFirst ? 'newest' : 'oldest'}

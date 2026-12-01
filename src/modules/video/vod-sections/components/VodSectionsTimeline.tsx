@@ -19,13 +19,12 @@ export function VodSectionsTimeline({
   videoId,
 }: VodSectionsTimelineProps): React.JSX.Element | null {
   const entry = getVodTranscriptEntry(channelSlug, videoId);
-  const snapshot = useSyncExternalStore(
-    (listener) => entry.subscribe(listener),
-    () => entry.getSnapshot(),
-    () => entry.getSnapshot(),
-  );
+  const snapshot = useSyncExternalStore(entry.subscribe, entry.getSnapshot, entry.getSnapshot);
+  const sections = snapshot.index.sections;
   const [duration, setDuration] = useState(() => (Number.isFinite(video.duration) ? video.duration : 0));
-  const [currentTime, setCurrentTime] = useState(() => (Number.isFinite(video.currentTime) ? video.currentTime : 0));
+  const [playingSectionId, setPlayingSectionId] = useState<string | null>(() =>
+    Number.isFinite(video.currentTime) ? (findSectionAtTime(sections, video.currentTime)?.id ?? null) : null,
+  );
   const [trackHeight, setTrackHeight] = useState(0);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
@@ -39,8 +38,8 @@ export function VodSectionsTimeline({
     };
     const syncTime = (): void => {
       if (!Number.isFinite(video.currentTime)) return;
-      const next = Math.floor(video.currentTime);
-      setCurrentTime((prev) => (prev === next ? prev : next));
+      const nextId = findSectionAtTime(sections, video.currentTime)?.id ?? null;
+      setPlayingSectionId((prev) => (prev === nextId ? prev : nextId));
     };
 
     syncDuration();
@@ -55,7 +54,7 @@ export function VodSectionsTimeline({
       video.removeEventListener('timeupdate', syncTime);
       video.removeEventListener('seeked', syncTime);
     };
-  }, [video]);
+  }, [sections, video]);
 
   useLayoutEffect(() => {
     const update = (): void => setTrackHeight(progress.getBoundingClientRect().height);
@@ -65,7 +64,6 @@ export function VodSectionsTimeline({
     return (): void => observer.disconnect();
   }, [progress]);
 
-  const sections = snapshot.index.sections;
   const effectiveDuration = Math.max(duration, snapshot.duration, snapshot.index.duration);
 
   // Append the hovered section title straight into Kick's native seek preview via its React host.
@@ -108,8 +106,6 @@ export function VodSectionsTimeline({
 
   if (sections.length < 2 || effectiveDuration <= 0) return null;
 
-  const playingSection = findSectionAtTime(sections, currentTime);
-
   return (
     <div className="zenx-sections-timeline" aria-hidden="true">
       <div className="zenx-sections-strip" style={{ bottom: trackHeight + 2 }}>
@@ -119,7 +115,7 @@ export function VodSectionsTimeline({
           const widthPct = Math.max(0, Math.min(100 - leftPct, ((endTime - section.start) / effectiveDuration) * 100));
           if (widthPct <= 0) return null;
 
-          const isCurrent = playingSection?.id === section.id;
+          const isCurrent = playingSectionId === section.id;
           const isHovered = hoveredId === section.id;
 
           return (

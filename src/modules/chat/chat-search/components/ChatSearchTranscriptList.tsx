@@ -90,7 +90,7 @@ export function ChatSearchTranscriptList({
         </div>
       )}
 
-      {transcript.status === 'error' && transcript.chunkCount === 0 && (
+      {transcript.status === 'error' && (
         <div className="zenx-search-empty" data-error="" role="alert">
           <span className="empty-icon" aria-hidden="true">
             <CaptionsIcon />
@@ -100,13 +100,13 @@ export function ChatSearchTranscriptList({
         </div>
       )}
 
-      {transcript.status === 'loading' && transcript.chunkCount === 0 && (
+      {transcript.status === 'loading' && (
         <div className="zenx-search-empty" role="status">
           <span className="empty-icon" data-loading="" aria-hidden="true">
             <LoadingIcon />
           </span>
           <span className="empty-title">Loading VOD captions…</span>
-          <span className="empty-description">Matches and sections will appear as captions finish indexing.</span>
+          <span className="empty-description">Sections and transcript will appear once captions finish loading.</span>
         </div>
       )}
 
@@ -128,9 +128,7 @@ export function ChatSearchTranscriptList({
           <span className="empty-title">{hasQuery ? 'No spoken matches found' : 'No spoken captions in this VOD'}</span>
           <span className="empty-description">
             {hasQuery
-              ? transcript.indexing
-                ? 'Still indexing the rest of this VOD — new matches will appear automatically.'
-                : 'Try fewer words or a different phrasing.'
+              ? 'Try fewer words or a different phrasing.'
               : 'Caption segments were empty for the selected language.'}
           </span>
         </div>

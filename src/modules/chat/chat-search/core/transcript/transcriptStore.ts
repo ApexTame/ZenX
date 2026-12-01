@@ -288,8 +288,8 @@ export function buildTranscriptIndexFromCues(
 }
 
 /**
- * Buffers segment WebVTT cues during high-concurrency streaming and emits clean deduplicated
- * snapshots progressively while loading, followed by a full-accuracy final index with sections.
+ * Buffers segment WebVTT cues during high-concurrency fetching and builds the full
+ * deduplicated index with chapters once all segments are available.
  */
 export class IncrementalTranscriptStore {
   readonly segments: SubtitleSegment[];
@@ -297,7 +297,6 @@ export class IncrementalTranscriptStore {
   private readonly cuesBySegment = new Map<number, RawVttCue[]>();
   private cachedSnapshot: TranscriptIndex = EmptyTranscriptIndex;
   private dirty = false;
-  private finalized = false;
 
   constructor(segments: SubtitleSegment[], duration = 0) {
     this.segments = segments;
@@ -317,18 +316,14 @@ export class IncrementalTranscriptStore {
     this.dirty = true;
   }
 
-  getSnapshot(finalize = false): TranscriptIndex {
-    if (!this.dirty && (!finalize || this.finalized)) return this.cachedSnapshot;
+  getSnapshot(): TranscriptIndex {
+    if (!this.dirty) return this.cachedSnapshot;
     this.dirty = false;
-    if (finalize) this.finalized = true;
 
     const rawCues: RawVttCue[] = [];
     for (let i = 0; i < this.segments.length; i += 1) {
       const cues = this.cuesBySegment.get(i);
-      if (!cues) {
-        if (!finalize) break;
-        continue;
-      }
+      if (!cues) continue;
       for (const cue of cues) rawCues.push(cue);
     }
 
@@ -338,7 +333,7 @@ export class IncrementalTranscriptStore {
     }
 
     const deduped = deduplicateVttCues(rawCues);
-    this.cachedSnapshot = buildTranscriptIndexFromCues(deduped, this.duration, finalize);
+    this.cachedSnapshot = buildTranscriptIndexFromCues(deduped, this.duration, true);
     return this.cachedSnapshot;
   }
 }

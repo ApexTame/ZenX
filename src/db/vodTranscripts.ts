@@ -35,6 +35,24 @@ export async function getCachedVodTranscript(
   }
 }
 
+export async function getCachedVodTranscriptByVideoId(videoId: string): Promise<VodTranscriptCacheRecord | null> {
+  try {
+    const prefix = `v${CacheSchemaVersion}:${videoId.toLowerCase()}:`;
+    const records = await database.vodTranscripts.where('key').startsWith(prefix).toArray();
+    let newest: VodTranscriptCacheRecord | null = null;
+    for (const record of records) {
+      if (!Array.isArray(record.cues) || record.cues.length === 0) continue;
+      if (!newest || record.updatedAt > newest.updatedAt) newest = record;
+    }
+    if (newest) {
+      database.vodTranscripts.update(newest.key, { updatedAt: Date.now() }).catch(() => undefined);
+    }
+    return newest;
+  } catch {
+    return null;
+  }
+}
+
 export async function saveCachedVodTranscript(
   record: Omit<VodTranscriptCacheRecord, 'key' | 'updatedAt'>,
 ): Promise<void> {

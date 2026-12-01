@@ -115,7 +115,6 @@ export async function loadVodTranscript(
       totalSegments: index.cues.length,
       duration,
       done: true,
-      fromCache: true,
     });
     return;
   }
@@ -145,7 +144,7 @@ export async function loadVodTranscript(
 
   const pending = store.segments.filter((segment) => !store.hasSegment(segment.index));
   if (pending.length === 0) {
-    const finalIndex = store.getSnapshot(true);
+    const finalIndex = store.getSnapshot();
     onProgress({
       index: finalIndex,
       loadedSegments: totalSegments,
@@ -156,18 +155,8 @@ export async function loadVodTranscript(
     return;
   }
 
-  if (store.loadedCount > 0) {
-    onProgress({
-      index: store.getSnapshot(false),
-      loadedSegments: store.loadedCount,
-      totalSegments,
-      duration: Math.max(knownDuration, store.duration),
-      done: false,
-    });
-  }
-
   let nextCursor = 0;
-  let lastEmitAt = performance.now();
+  let lastEmitAt = 0;
   let failedSegments = 0;
   const activeStore = store;
 
@@ -176,13 +165,15 @@ export async function loadVodTranscript(
     if (!force && now - lastEmitAt < ProgressThrottleMs) return;
     lastEmitAt = now;
     onProgress({
-      index: activeStore.getSnapshot(false),
+      index: EmptyTranscriptIndex,
       loadedSegments: activeStore.loadedCount,
       totalSegments,
       duration: Math.max(knownDuration, activeStore.duration),
       done: false,
     });
   };
+
+  emitProgress(true);
 
   const lanes = Math.min(MaxSegmentConcurrency, pending.length);
   await Promise.all(
@@ -210,20 +201,20 @@ export async function loadVodTranscript(
 
   const isComplete = failedSegments === 0 && activeStore.loadedCount === totalSegments;
   if (!isComplete) {
-    // Emit partial progress so loaded lines stay usable, but keep failed segments pending and never cache partials.
+    // Keep fetched segments in memory for retry, and wait for a complete fetch before publishing chapters or lines.
     onProgress({
-      index: activeStore.getSnapshot(false),
+      index: EmptyTranscriptIndex,
       loadedSegments: activeStore.loadedCount,
       totalSegments,
       duration: Math.max(knownDuration, activeStore.duration),
       done: false,
     });
     throw new Error(
-      `Could not load ${failedSegments.toLocaleString()} caption ${failedSegments === 1 ? 'segment' : 'segments'}. Click Retry to load the rest.`,
+      `Could not load ${failedSegments.toLocaleString()} caption ${failedSegments === 1 ? 'segment' : 'segments'} (${activeStore.loadedCount.toLocaleString()} / ${totalSegments.toLocaleString()} loaded). Click Retry to load the rest.`,
     );
   }
 
-  const finalIndex = activeStore.getSnapshot(true);
+  const finalIndex = activeStore.getSnapshot();
   if (finalIndex.cues.length > 0) {
     saveCachedVodTranscript({
       videoId,
