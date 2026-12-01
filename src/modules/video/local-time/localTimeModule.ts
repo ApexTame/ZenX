@@ -3,6 +3,6 @@ import { defineModule } from '~/modules/moduleDefinition';
 
 export default defineModule('local-time', ['Video', 'VODs & Clips'], {
   label: 'Local Time',
-  description: 'Shows your local time on VOD player labels.',
+  description: 'Shows when a moment in a VOD happened in your time zone.',
   start: startLocalTime,
 });

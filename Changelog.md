@@ -5,6 +5,7 @@
 - Fixed: Stream Search dropdown menus cutting off or wrapping text in User Lookup and time-range filters.
 - Improved: VOD transcript search loads faster, remembers loaded VODs when you come back, tags song lyrics, and jumps more accurately to spoken moments.
 - Improved: Stream Search VOD time-range controls are now compact and collapsible to leave more room for chat messages.
+- Improved: The Local Time description under Video > VODs & Clips now explains that it shows when VOD moments happened in your time zone.
 
 # November 27, 2026
 
