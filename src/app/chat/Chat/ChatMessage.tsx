@@ -2,17 +2,16 @@ import { memo } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { ChatMessage as ChatMessageValue } from '~/types/chat';
 import { ActionBar } from '~/app/chat/ActionBar/ActionBar';
+import { ChatAutoMod } from '~/app/chat/Chat/ChatAutoMod';
 import { ChatReply } from '~/app/chat/Chat/ChatReply';
 import { ChatUser } from '~/app/chat/Chat/ChatUser';
 import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
 import { useChatContext, useOptionalChatDisplay } from '~/app/chat/ChatContext';
-import { getVisibleModerationState } from '~/common/chat/moderation';
 import { useToggleSetting } from '~/composables/useModuleSetting';
 import { formatChatTimestamp } from '~/store/timestamps';
 import { DragToModerate } from '~/modules/chat/drag-to-moderate/components/DragToModerate';
 import { getMessageHighlight } from '~/modules/chat/highlight-users/highlightUsers';
 import { getRoleMessageHighlight } from '~/modules/chat/highlight-messages/highlightMessages';
-import { InlineAutoMod } from '~/modules/chat/inline-auto-mod/components/InlineAutoMod';
 import { InlineModeration } from '~/modules/chat/inline-moderation/components/InlineModeration';
 
 interface ChatMessageProps {
@@ -45,11 +44,7 @@ export const ChatMessage = memo(function ChatMessage({
   const display = useOptionalChatDisplay();
   const canModerateMessage = moderation.canModerate(message);
   const canDragToModerate = useToggleSetting(canModerateMessage ? 'drag-to-moderate' : undefined) && canModerateMessage;
-  const moderationState = getVisibleModerationState(
-    message.moderationState,
-    message.autoModeration,
-    showModerationState,
-  );
+  const moderationState = showModerationState ? message.moderationState : undefined;
   const moderationLabel = getModerationLabel(moderationState);
   const currentUsername = settings.currentUser?.username ?? null;
   const highlight =
@@ -100,9 +95,7 @@ export const ChatMessage = memo(function ChatMessage({
             <span className="zenx-chat-message-moderated">{moderationLabel}</span>
           </>
         )}
-        {message.autoModeration && (
-          <InlineAutoMod moderation={message.autoModeration} canModerate={moderation.access.canModerate} />
-        )}
+        {showModerationState && message.autoModeration && <ChatAutoMod moderation={message.autoModeration} />}
       </span>
       {active && (
         <ActionBar

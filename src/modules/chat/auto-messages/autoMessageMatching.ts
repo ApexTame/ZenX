@@ -19,7 +19,7 @@ const normalize = (value: string): string => value.normalize('NFKC').toLowerCase
 export function parseAutoMessageEvent(event: RealtimeEvent): AutoMessageEvent | null {
   const message = event.message ?? parseLiveChatMessage(event.name, event.data);
   if (message) {
-    if (message.moderationState || message.autoModeration?.rules.length) return null;
+    if (message.moderationState || message.autoModeration) return null;
     const createdAt = Date.parse(message.createdAt);
     return {
       id: message.id,

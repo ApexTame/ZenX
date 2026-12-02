@@ -1,6 +1,7 @@
 import type { ChatEvent, ChatFeedItem } from '~/types/events';
 import type { ChatAutoModeration, ChatMessage, ChatModerationState, KickChatSender } from '~/types/chat';
 import type { ModerationHideRecord } from '~/db/moderation';
+import { mergeAutoModeration } from '~/common/chat/moderation';
 
 export function retainChatItems(items: ChatFeedItem[], limit: number): ChatFeedItem[] {
   const safeLimit = Math.max(1, Math.floor(limit));
@@ -11,22 +12,42 @@ const maximumFeedItems = 1_000;
 
 const moderationEventKinds = new Set(['ban', 'timeout', 'unban', 'untimeout']);
 
+function mapFeedItems(items: ChatFeedItem[], update: (item: ChatFeedItem) => ChatFeedItem): ChatFeedItem[] {
+  let changed = false;
+  const next = items.map((item) => {
+    const updated = update(item);
+    if (updated !== item) changed = true;
+    return updated;
+  });
+  return changed ? next : items;
+}
+
+function applyMessageDeletion(
+  item: Extract<ChatFeedItem, { kind: 'message' }>,
+  autoModeration?: ChatAutoModeration,
+): Extract<ChatFeedItem, { kind: 'message' }> {
+  const mergedAutoModeration = mergeAutoModeration(item.message.autoModeration, autoModeration);
+  if (item.message.moderationState === 'deleted' && mergedAutoModeration === item.message.autoModeration) {
+    return item;
+  }
+  return {
+    ...item,
+    message: {
+      ...item.message,
+      moderationState: 'deleted',
+      ...(mergedAutoModeration ? { autoModeration: mergedAutoModeration } : {}),
+    },
+  };
+}
+
 export function mergeChatHistory(messages: ChatMessage[], liveItems: ChatFeedItem[]): ChatFeedItem[] {
   const deletions = new Map(
     messages.filter((message) => message.moderationState === 'deleted').map((message) => [message.id, message]),
   );
-  const currentItems = liveItems.map((item) => {
+  const currentItems = mapFeedItems(liveItems, (item) => {
     if (item.kind !== 'message') return item;
     const deleted = deletions.get(item.id);
-    if (!deleted || (item.message.moderationState === 'deleted' && !deleted.autoModeration)) return item;
-    return {
-      ...item,
-      message: {
-        ...item.message,
-        moderationState: 'deleted' as const,
-        ...(deleted.autoModeration ? { autoModeration: deleted.autoModeration } : {}),
-      },
-    };
+    return deleted ? applyMessageDeletion(item, deleted.autoModeration) : item;
   });
   const known = new Set(liveItems.filter((item) => item.kind === 'message').map((item) => item.id));
   const missing = messages
@@ -36,8 +57,7 @@ export function mergeChatHistory(messages: ChatMessage[], liveItems: ChatFeedIte
       return true;
     })
     .sort((first, second) => Date.parse(first.createdAt) - Date.parse(second.createdAt));
-  const changed = currentItems.some((item, index) => item !== liveItems[index]);
-  if (!missing.length) return changed ? currentItems : liveItems;
+  if (!missing.length) return currentItems;
   const merged: ChatFeedItem[] = [];
   let index = 0;
   for (const item of currentItems) {
@@ -122,6 +142,9 @@ function updateMessageState(
   } else if (message.moderationState && message.moderationState !== 'deleted') {
     update.moderationActive = false;
   }
+  if (update.moderationState === message.moderationState && update.moderationActive === message.moderationActive) {
+    return item;
+  }
   if (item.kind === 'message') return { ...item, message: { ...item.message, ...update } };
   if (item.event.kind === 'kicks') return { ...item, event: { ...item.event, ...update } };
   return item;
@@ -132,7 +155,7 @@ export function setMessageModeration(
   messageId: string,
   state: ChatModerationState,
 ): ChatFeedItem[] {
-  return items.map((item) => updateMessageState(item, (message) => message.id === messageId, state));
+  return mapFeedItems(items, (item) => updateMessageState(item, (message) => message.id === messageId, state));
 }
 
 export function setMessageDeletion(
@@ -140,17 +163,9 @@ export function setMessageDeletion(
   messageId: string,
   autoModeration?: ChatAutoModeration,
 ): ChatFeedItem[] {
-  return items.map((item) => {
+  return mapFeedItems(items, (item) => {
     if (item.kind === 'event') return updateMessageState(item, (message) => message.id === messageId, 'deleted');
-    if (item.message.id !== messageId) return item;
-    return {
-      ...item,
-      message: {
-        ...item.message,
-        moderationState: 'deleted',
-        ...(autoModeration ? { autoModeration } : {}),
-      },
-    };
+    return item.message.id === messageId ? applyMessageDeletion(item, autoModeration) : item;
   });
 }
 
@@ -160,7 +175,7 @@ export function setUserModeration(
   state: ChatModerationState | null,
 ): ChatFeedItem[] {
   const username = sender.username.toLocaleLowerCase();
-  return items.map((item) =>
+  return mapFeedItems(items, (item) =>
     updateMessageState(
       item,
       (message) => message.sender.id === sender.id || message.sender.username.toLocaleLowerCase() === username,
@@ -175,7 +190,7 @@ export function applyModerationEvent(items: ChatFeedItem[], event: ChatEvent): C
   }
   const state = event.kind === 'ban' ? 'banned' : event.kind === 'timeout' ? 'timedout' : null;
   const username = event.username.toLocaleLowerCase();
-  return items.map((item) =>
+  return mapFeedItems(items, (item) =>
     updateMessageState(item, (message) => message.sender.username.toLocaleLowerCase() === username, state),
   );
 }

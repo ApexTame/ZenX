@@ -160,8 +160,8 @@ export default defineModules({
   }),
   'moderation-events': toggle({
     category: ['Chat', 'Moderation'],
-    label: 'Moderation Events',
-    description: 'Shows moderation events to non-moderators.',
+    label: 'Moderation Messages',
+    description: 'Shows deleted, time out, bans, for non moderators.',
   }),
   'ignore-clear-chat': toggle({
     category: ['Chat', 'Moderation'],

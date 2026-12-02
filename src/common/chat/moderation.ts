@@ -1,4 +1,4 @@
-import type { ChatAutoModeration, ChatModerationState } from '~/types/chat';
+import type { ChatAutoModeration } from '~/types/chat';
 import type { ChatEvent } from '~/types/events';
 import { asRecord } from '~/common/objects';
 
@@ -11,38 +11,49 @@ export interface DeletedMessageUpdate extends MessageModerationDetails {
   messageId: string;
 }
 
-export function getVisibleModerationState(
-  state: ChatModerationState | undefined,
-  autoModeration: ChatAutoModeration | undefined,
-  canModerate: boolean,
-): ChatModerationState | undefined {
-  if (canModerate || (state === 'deleted' && autoModeration)) return state;
-  return undefined;
+export function formatAutoModRule(rule: string): string {
+  return rule.trim().replace(/[_-]+/gu, ' ').replace(/\s+/gu, ' ');
 }
 
+export function formatAutoModRules(rules: readonly string[]): string[] {
+  const formatted: string[] = [];
+  for (const rule of rules) {
+    const label = formatAutoModRule(rule);
+    if (label && !formatted.includes(label)) formatted.push(label);
+  }
+  return formatted;
+}
+
+export function mergeAutoModeration(
+  current: ChatAutoModeration | undefined,
+  next: ChatAutoModeration | undefined,
+): ChatAutoModeration | undefined {
+  if (!next) return current;
+  if (!current) return next;
+  const additions = next.rules.filter((rule) => !current.rules.includes(rule));
+  return additions.length ? { rules: [...current.rules, ...additions] } : current;
+}
+
+const nestedRecordKeys = ['data', 'message', 'moderation', 'moderationState', 'moderation_state'] as const;
+const autoModFlagKeys = ['aiModerated', 'ai_moderated', 'isAiModerated', 'is_ai_moderated'] as const;
+const deletedFlagKeys = ['deleted', 'isDeleted', 'is_deleted'] as const;
+const ruleListKeys = ['violatedRules', 'violated_rules', 'rules'] as const;
+const deletedStatusKeys = ['type', 'status', 'action'] as const;
+
 function collectRecords(value: unknown): Record<string, unknown>[] {
-  const first = asRecord(value);
-  if (!first) return [];
+  const envelope = asRecord(value);
+  if (!envelope) return [];
 
-  const records: Record<string, unknown>[] = [];
-  const seen = new Set<Record<string, unknown>>();
-  const add = (record: Record<string, unknown> | null): void => {
-    if (!record || seen.has(record)) return;
-    seen.add(record);
-    records.push(record);
-  };
-
-  add(first);
+  const root = asRecord(envelope.data) ?? envelope;
+  const records: Record<string, unknown>[] = root === envelope ? [root] : [root, envelope];
   for (let index = 0; index < records.length; index += 1) {
     const record = records[index];
     if (!record) continue;
-    add(asRecord(record.data));
-    add(asRecord(record.message));
-    add(asRecord(record.moderation));
-    add(asRecord(record.moderationState));
-    add(asRecord(record.moderation_state));
+    for (const key of nestedRecordKeys) {
+      const nested = asRecord(record[key]);
+      if (nested && !records.includes(nested)) records.push(nested);
+    }
   }
-
   return records;
 }
 
@@ -56,46 +67,60 @@ function getRuleLabel(value: unknown): string | null {
 }
 
 function getRules(records: Record<string, unknown>[]): string[] {
-  const rules = records.flatMap((record) => {
-    const value = record.violatedRules ?? record.violated_rules ?? record.rules;
-    const entries = Array.isArray(value) ? value : [value];
-    return entries.map(getRuleLabel).filter((label): label is string => Boolean(label));
-  });
-  return [...new Set(rules)];
+  const rules: string[] = [];
+  for (const record of records) {
+    for (const key of ruleListKeys) {
+      const value = record[key];
+      if (value == null) continue;
+      for (const entry of Array.isArray(value) ? value : [value]) {
+        const label = getRuleLabel(entry);
+        if (label && !rules.includes(label)) rules.push(label);
+      }
+    }
+  }
+  return rules;
 }
 
-function hasTrue(records: Record<string, unknown>[], keys: string[]): boolean {
+function hasTrue(records: Record<string, unknown>[], keys: readonly string[]): boolean {
   return records.some((record) => keys.some((key) => record[key] === true));
 }
 
 function hasDeletedStatus(records: Record<string, unknown>[]): boolean {
   return records.some((record) => {
-    const status = [record.type, record.status, record.action]
-      .filter((value): value is string => typeof value === 'string')
-      .join(' ')
-      .toLocaleLowerCase();
-    return typeof record.deleted_at === 'string' || status.includes('delete');
+    if (typeof record.deleted_at === 'string' && record.deleted_at.trim().length > 0) return true;
+    for (const key of deletedStatusKeys) {
+      const value = record[key];
+      if (typeof value === 'string' && value.toLowerCase().includes('delete')) return true;
+    }
+    return false;
   });
+}
+
+function toId(value: unknown): string {
+  if (typeof value === 'string') return value.trim();
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  return '';
 }
 
 function getMessageId(records: Record<string, unknown>[]): string {
   for (const record of records) {
     const message = asRecord(record.message);
-    const value = message?.id ?? record.message_id ?? record.messageId ?? record.id;
-    if (typeof value === 'string' || typeof value === 'number') return String(value);
+    const id = toId(message?.id) || toId(record.message_id) || toId(record.messageId);
+    if (id) return id;
+  }
+  for (const record of records) {
+    const id = toId(record.id);
+    if (id) return id;
   }
   return '';
 }
 
-export function getMessageModerationDetails(value: unknown): MessageModerationDetails | null {
-  const records = collectRecords(value);
+function getModerationDetailsFromRecords(records: Record<string, unknown>[]): MessageModerationDetails | null {
   if (!records.length) return null;
 
   const rules = getRules(records);
-  const autoModerated =
-    rules.length > 0 || hasTrue(records, ['aiModerated', 'ai_moderated', 'isAiModerated', 'is_ai_moderated']);
-  const deleted =
-    autoModerated || hasTrue(records, ['deleted', 'isDeleted', 'is_deleted']) || hasDeletedStatus(records);
+  const autoModerated = rules.length > 0 || hasTrue(records, autoModFlagKeys);
+  const deleted = autoModerated || hasTrue(records, deletedFlagKeys) || hasDeletedStatus(records);
   if (!deleted) return null;
 
   return {
@@ -104,11 +129,15 @@ export function getMessageModerationDetails(value: unknown): MessageModerationDe
   };
 }
 
+export function getMessageModerationDetails(value: unknown): MessageModerationDetails | null {
+  return getModerationDetailsFromRecords(collectRecords(value));
+}
+
 export function getDeletedMessageUpdate(value: unknown): DeletedMessageUpdate | null {
   const records = collectRecords(value);
   const messageId = getMessageId(records);
-  const details = getMessageModerationDetails(value);
   if (!messageId) return null;
+  const details = getModerationDetailsFromRecords(records);
   return {
     messageId,
     deleted: true,

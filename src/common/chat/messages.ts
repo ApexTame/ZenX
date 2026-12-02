@@ -53,7 +53,7 @@ function isSender(value: KickChatSender | null): value is KickChatSender {
   return Boolean(value?.id && value.username && value.identity);
 }
 
-function parseSender(value: unknown): KickChatSender | null {
+export function parseChatSender(value: unknown): KickChatSender | null {
   const sender = asRecord(value);
   const identity = asRecord(sender?.identity);
   const id = Number(sender?.id);
@@ -91,7 +91,7 @@ function normalizeMessage(message: KickChatMessageResponse, moderationSource: un
   };
 }
 
-function getWireEventName(name: string): string {
+export function getWireEventName(name: string): string {
   return name.replace(/^\./u, '').split('\\').at(-1) ?? name;
 }
 
@@ -102,7 +102,7 @@ export function parseLiveChatMessage(name: string, value: unknown): ChatMessage 
   const message = asRecord(envelope?.data) ?? envelope;
   if (!message) return null;
 
-  const sender = parseSender(message.sender);
+  const sender = parseChatSender(message.sender);
   const id = typeof message.id === 'string' ? message.id : '';
   const content = typeof message.content === 'string' ? message.content : '';
   const createdAt = typeof message.created_at === 'string' ? message.created_at : '';

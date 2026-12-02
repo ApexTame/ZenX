@@ -142,7 +142,6 @@ const ModuleOrder = new Map<string, number>(
     // Chat > Moderation
     'inline-moderation',
     'drag-to-moderate',
-    'inline-auto-mod',
     'moderation-events',
     'ignore-clear-chat',
     'mod-logger',

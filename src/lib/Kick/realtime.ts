@@ -1,5 +1,5 @@
 import { asRecord } from '~/common/objects';
-import { getConfirmedReactChatMessage, parseLiveChatMessage } from '~/common/chat/messages';
+import { getConfirmedReactChatMessage, getWireEventName, parseLiveChatMessage } from '~/common/chat/messages';
 import { createPusherConnection } from '~/lib/Kick/pusher';
 import { log } from '~/lib/logger';
 import type { ConfirmedReactChatMessage } from '~/common/chat/messages';
@@ -49,8 +49,7 @@ function notify(room: ChatRoom, callback: (session: ChatSession) => void): void 
 }
 
 function deliver(room: ChatRoom, channel: string, event: RealtimeEvent): void {
-  const name = event.name.replace(/^\./u, '').split('\\').at(-1);
-  const isMessage = name === 'ChatMessageEvent';
+  const isMessage = getWireEventName(event.name) === 'ChatMessageEvent';
   if (isMessage && channel !== room.channel) return;
   // Validate before remembering an ID: incomplete native/HTTP payloads cannot suppress Pusher.
   const message = isMessage ? parseLiveChatMessage(event.name, event.data) : null;

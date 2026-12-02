@@ -1,3 +1,4 @@
+import { formatAutoModRules } from '~/common/chat/moderation';
 import type { ChatModerationAction } from '~/types/events';
 
 export type ModerationLogTab = 'all' | 'deleted' | 'sanctions';
@@ -38,7 +39,9 @@ export function filterModerationLogs(
             entry.message?.sender.username,
             entry.message?.content,
             entry.messageId,
-            ...(entry.autoModeration?.rules ?? []),
+            ...(entry.autoModeration
+              ? ['automod', ...entry.autoModeration.rules, ...formatAutoModRules(entry.autoModeration.rules)]
+              : []),
           ]
         : entry.kind === 'clear'
           ? []

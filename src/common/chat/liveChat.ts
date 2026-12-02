@@ -8,7 +8,7 @@ import {
 } from '~/common/chat/chatFeed';
 import type { ChatChannel } from '~/common/chat/chatChannel';
 import type { ChatTimeline } from '~/common/chat/chatTimeline';
-import { getDeletedMessageUpdate } from '~/common/chat/moderation';
+import { getDeletedMessageUpdate, mergeAutoModeration } from '~/common/chat/moderation';
 import { getActiveModerationHides } from '~/common/chat/moderationHides';
 import { parseLiveChatMessage } from '~/common/chat/messages';
 import { isChatCleared, isMessageDeleted, parseChatEvent } from '~/common/chat/events';
@@ -19,7 +19,7 @@ import { connectChatEvents } from '~/lib/Kick/realtime';
 import { log } from '~/lib/logger';
 import { readNumberSetting, readToggleSetting } from '~/db/moduleSettings';
 import { subscribeToEmoteUpdates } from '~/store/emotes/emoteStore';
-import type { ChatConnectionStatus, ChatMessage } from '~/types/chat';
+import type { ChatAutoModeration, ChatConnectionStatus, ChatMessage } from '~/types/chat';
 import type { ChatFeedItem, RealtimeEvent } from '~/types/events';
 
 interface LiveChatOptions {
@@ -28,6 +28,21 @@ interface LiveChatOptions {
   prepareMessage: (message: ChatMessage) => ChatMessage;
   onConnectionChange: (status: ChatConnectionStatus) => void;
   onRecovery: () => void;
+}
+
+const maximumTrackedIds = 2_000;
+const duplicateModerationWindowMs = 2_000;
+
+function trimToLimit<Key>(collection: {
+  size: number;
+  keys(): IterableIterator<Key>;
+  delete(key: Key): boolean;
+}): void {
+  while (collection.size > maximumTrackedIds) {
+    const oldest = collection.keys().next();
+    if (oldest.done) break;
+    collection.delete(oldest.value);
+  }
 }
 
 /** Owns live delivery, batching, recovery and persisted moderation events. */
@@ -50,6 +65,8 @@ export function connectLiveChat({
   let clearedAt = 0;
   let lastClear: { fingerprint: string; receivedAt: number; id: string } | null = null;
   const clearedMessageIds = new Set<string>();
+  const deletedMessages = new Map<string, ChatAutoModeration | null>();
+  const recentModerationEvents = new Map<string, number>();
   let lastFlushAt = 0;
   let pendingCount = 0;
   let updates: Array<ChatMessage[] | ((items: ChatFeedItem[]) => ChatFeedItem[])> = [];
@@ -110,71 +127,84 @@ export function connectLiveChat({
     updates.push(update);
     scheduleFlush();
   };
-  const handleEvent = (event: RealtimeEvent): void => {
-    if (controller.signal.aborted) return;
-    const receivedAt = Date.now();
-    const message = event.message ?? parseLiveChatMessage(event.name, event.data);
-    if (message) {
-      if (clearedMessageIds.has(message.id) || Date.parse(message.createdAt) < clearedAt) return;
-      timeline.markLive(message.id);
-      const prepared = prepareMessage(message);
-      const previous = updates.at(-1);
-      if (Array.isArray(previous)) previous.push(prepared);
-      else updates.push([prepared]);
-      scheduleFlush();
+  const handleMessage = (message: ChatMessage): void => {
+    if (clearedMessageIds.has(message.id) || Date.parse(message.createdAt) < clearedAt) return;
+    timeline.markLive(message.id);
+    const prepared = prepareMessage(message);
+    const previous = updates.at(-1);
+    if (Array.isArray(previous)) previous.push(prepared);
+    else updates.push([prepared]);
+    scheduleFlush();
+  };
+  const handleDeletion = (data: unknown, receivedAt: number): void => {
+    const deletion = getDeletedMessageUpdate(data);
+    if (!deletion) return;
+    const previous = deletedMessages.get(deletion.messageId);
+    const autoModeration = mergeAutoModeration(previous ?? undefined, deletion.autoModeration);
+    if (previous !== undefined && autoModeration === (previous ?? undefined)) return;
+    deletedMessages.set(deletion.messageId, autoModeration ?? null);
+    trimToLimit(deletedMessages);
+
+    flush();
+    const item = timeline.getItems().find((item) => item.kind === 'message' && item.id === deletion.messageId);
+    timeline.recordModeration({
+      kind: 'deleted',
+      id: `deleted-${deletion.messageId}`,
+      receivedAt,
+      messageId: deletion.messageId,
+      message: item?.kind === 'message' ? item.message : null,
+      ...(autoModeration ? { autoModeration } : {}),
+    });
+    if (previous === undefined) hideModeratedMessage(channel.slug, deletion.messageId);
+    queue((items) => setMessageDeletion(items, deletion.messageId, autoModeration));
+  };
+  const handleClear = (data: unknown, receivedAt: number): void => {
+    const envelope = asRecord(data);
+    const payload = asRecord(envelope?.data) ?? envelope;
+    const sourceId = payload?.id;
+    const fingerprint = JSON.stringify(payload ?? data) ?? '';
+    // ID-less clears can arrive through several channel aliases together.
+    const id =
+      typeof sourceId === 'string' || typeof sourceId === 'number'
+        ? `clear-${sourceId}`
+        : lastClear?.fingerprint === fingerprint && receivedAt - lastClear.receivedAt < 1_000
+          ? lastClear.id
+          : `clear-${receivedAt}`;
+    if (lastClear?.id === id) return;
+    lastClear = { fingerprint, receivedAt, id };
+    const prevented = readToggleSetting('ignore-clear-chat');
+    timeline.recordModeration({ kind: 'clear', id, receivedAt, prevented });
+    if (prevented) {
+      queue((items) => appendChatEvent(items, { kind: 'clear-prevented', id: `${id}-prevented` }));
       return;
     }
-    const deletion = isMessageDeleted(event.name) ? getDeletedMessageUpdate(event.data) : null;
-    if (deletion) {
-      flush();
-      const item = timeline.getItems().find((item) => item.kind === 'message' && item.id === deletion.messageId);
-      timeline.recordModeration({
-        kind: 'deleted',
-        id: `deleted-${deletion.messageId}`,
-        receivedAt,
-        messageId: deletion.messageId,
-        message: item?.kind === 'message' ? item.message : null,
-        ...(deletion.autoModeration ? { autoModeration: deletion.autoModeration } : {}),
-      });
-      hideModeratedMessage(channel.slug, deletion.messageId);
-      queue((items) => setMessageDeletion(items, deletion.messageId, deletion.autoModeration));
-      return;
+    recoveryGeneration += 1;
+    // Kick timestamps have second precision; keep new messages in the current second.
+    clearedAt = Math.floor(Date.now() / 1_000) * 1_000;
+    for (const item of timeline.getItems()) {
+      if (item.kind === 'message') clearedMessageIds.add(item.id);
     }
-    if (isChatCleared(event.name)) {
-      const envelope = asRecord(event.data);
-      const payload = asRecord(envelope?.data) ?? envelope;
-      const sourceId = payload?.id;
-      const fingerprint = JSON.stringify(payload ?? event.data) ?? '';
-      // ID-less clears can arrive through several channel aliases together.
-      const id =
-        typeof sourceId === 'string' || typeof sourceId === 'number'
-          ? `clear-${sourceId}`
-          : lastClear?.fingerprint === fingerprint && receivedAt - lastClear.receivedAt < 1_000
-            ? lastClear.id
-            : `clear-${receivedAt}`;
-      lastClear = { fingerprint, receivedAt, id };
-      const prevented = readToggleSetting('ignore-clear-chat');
-      timeline.recordModeration({ kind: 'clear', id, receivedAt, prevented });
-      if (prevented)
-        queue((items) => appendChatEvent(items, { kind: 'clear-prevented', id: `clear-prevented-${Date.now()}` }));
-      else {
-        recoveryGeneration += 1;
-        // Kick timestamps have second precision; keep new messages in the current second.
-        clearedAt = Math.floor(Date.now() / 1_000) * 1_000;
-        for (const item of timeline.getItems()) {
-          if (item.kind === 'message') clearedMessageIds.add(item.id);
-        }
-        for (const update of updates) {
-          if (Array.isArray(update)) update.forEach((message) => clearedMessageIds.add(message.id));
-        }
-        while (clearedMessageIds.size > 2_000) clearedMessageIds.delete(clearedMessageIds.values().next().value!);
-        cancelPending();
-        timeline.update(() => []);
-      }
-      return;
+    for (const update of updates) {
+      if (Array.isArray(update)) update.forEach((message) => clearedMessageIds.add(message.id));
     }
+    trimToLimit(clearedMessageIds);
+    cancelPending();
+    timeline.update(() => []);
+  };
+  const handleChatEvent = (event: RealtimeEvent, receivedAt: number): void => {
     const chatEvent = parseChatEvent(event.name, event.data);
     if (!chatEvent) return;
+    if (
+      chatEvent.kind === 'ban' ||
+      chatEvent.kind === 'timeout' ||
+      chatEvent.kind === 'unban' ||
+      chatEvent.kind === 'untimeout'
+    ) {
+      const seenAt = recentModerationEvents.get(chatEvent.id);
+      if (seenAt !== undefined && receivedAt - seenAt < duplicateModerationWindowMs) return;
+      recentModerationEvents.set(chatEvent.id, receivedAt);
+      trimToLimit(recentModerationEvents);
+    }
     if (chatEvent.kind === 'ban' || chatEvent.kind === 'timeout') {
       flush();
       const username = chatEvent.username.toLocaleLowerCase();
@@ -183,12 +213,29 @@ export function connectLiveChat({
         .findLast((item) => item.kind === 'message' && item.message.sender.username.toLocaleLowerCase() === username);
       timeline.recordModeration({ ...chatEvent, receivedAt, message: item?.kind === 'message' ? item.message : null });
       hideModeratedUser(channel.slug, chatEvent.username);
-    }
-    if (chatEvent.kind === 'unban' || chatEvent.kind === 'untimeout') {
+    } else if (chatEvent.kind === 'unban' || chatEvent.kind === 'untimeout') {
       timeline.recordModeration({ ...chatEvent, receivedAt });
       clearModeratedUser(channel.slug, chatEvent.username);
     }
     queue((items) => appendChatEvent(applyModerationEvent(items, chatEvent), chatEvent));
+  };
+  const handleEvent = (event: RealtimeEvent): void => {
+    if (controller.signal.aborted) return;
+    const receivedAt = Date.now();
+    const message = event.message ?? parseLiveChatMessage(event.name, event.data);
+    if (message) {
+      handleMessage(message);
+      return;
+    }
+    if (isMessageDeleted(event.name)) {
+      handleDeletion(event.data, receivedAt);
+      return;
+    }
+    if (isChatCleared(event.name)) {
+      handleClear(event.data, receivedAt);
+      return;
+    }
+    handleChatEvent(event, receivedAt);
   };
   const recover = (): void => {
     if (controller.signal.aborted) return;
