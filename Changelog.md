@@ -1,4 +1,4 @@
-# unrelease
+# December 2, 2026
 
 - Added: VOD Sections under Video > VODs & Clips to show automatic chapters on the VOD progress bar and seek preview.
 - Added: Automatic VOD chapters inside Stream Search with chapter titles, song lyrics detection, expandable previews, topic chips, and key moments.
