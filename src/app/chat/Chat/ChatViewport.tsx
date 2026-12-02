@@ -2,6 +2,7 @@ import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import type { FocusEvent, PointerEvent } from 'react';
 import { ChatHoverTooltip } from '~/app/chat/Chat/ChatHoverTooltip';
 import { ChatList } from '~/app/chat/Chat/ChatList';
+import { ChatScrollbar } from '~/app/chat/Chat/ChatScrollbar';
 import { ChatScrollButton } from '~/app/chat/Chat/ChatScrollButton';
 import { ChatStatus } from '~/app/chat/Chat/ChatStatus';
 import { ChatDisplayContext, useChatContext, useChatItems, useOptionalChatDisplay } from '~/app/chat/ChatContext';
@@ -25,6 +26,7 @@ export const ChatViewport = memo(function ChatViewport(): React.JSX.Element {
     items: visibleItems,
     scroller,
     onScroll,
+    onScrollbarDragChange,
     pendingCount,
     paused,
     pauseId,
@@ -102,6 +104,7 @@ export const ChatViewport = memo(function ChatViewport(): React.JSX.Element {
           )}
         </div>
       </div>
+      <ChatScrollbar containerRef={contentRef} scrollerRef={scroller} onDragChange={onScrollbarDragChange} />
       <ChatStatus loading={state.loading} error={state.error} connection={state.connectionStatus} />
       <ChatScrollButton pendingCount={pendingCount} visible={paused} onResume={resume} />
       <ChatHoverTooltip containerRef={contentRef} showEmoteImages={showEmoteTooltipImages} />

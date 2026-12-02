@@ -15,6 +15,11 @@ zenx-container {
     min-height: 0;
     flex: 1;
     overflow: hidden;
+
+    &:hover .zenx-chat-scrollbar[data-overflow] {
+      opacity: 1;
+      pointer-events: auto;
+    }
   }
 
   .zenx-chat-scroller {
@@ -25,25 +30,50 @@ zenx-container {
     overflow-y: auto;
     overscroll-behavior: contain;
     overflow-anchor: none;
-    scrollbar-width: thin;
-    scrollbar-color: var(--zenx-border) transparent;
+    scrollbar-width: none;
 
     &::-webkit-scrollbar {
-      width: 6px;
+      display: none;
+    }
+  }
+
+  .zenx-chat-scrollbar {
+    position: absolute;
+    top: 3px;
+    right: 1px;
+    bottom: 3px;
+    width: 7px;
+    z-index: 4;
+    opacity: 0;
+    pointer-events: none;
+    user-select: none;
+    touch-action: none;
+    transition: opacity 150ms ease;
+
+    &[data-dragging] {
+      opacity: 1;
+      pointer-events: auto;
     }
 
-    &::-webkit-scrollbar-track {
-      background: transparent;
-    }
-
-    &::-webkit-scrollbar-thumb {
-      border-radius: 999px;
-      background: var(--zenx-border);
-    }
-
-    &::-webkit-scrollbar-thumb:hover {
+    &:hover .zenx-chat-scrollbar-thumb,
+    &[data-dragging] .zenx-chat-scrollbar-thumb {
+      width: 5px;
       background: var(--zenx-text-muted);
     }
+  }
+
+  .zenx-chat-scrollbar-thumb {
+    position: absolute;
+    top: 0;
+    right: 1px;
+    width: 3px;
+    min-height: 28px;
+    border-radius: 999px;
+    background: var(--zenx-border);
+    will-change: transform;
+    transition:
+      width 120ms ease,
+      background-color 120ms ease;
   }
 
   .zenx-chat-message-wrapper {
@@ -180,7 +210,14 @@ zenx-container {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  zenx-container .zenx-chat-status svg {
-    animation: none;
+  zenx-container {
+    .zenx-chat-status svg {
+      animation: none;
+    }
+
+    .zenx-chat-scrollbar,
+    .zenx-chat-scrollbar-thumb {
+      transition: none;
+    }
   }
 }

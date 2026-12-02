@@ -50,6 +50,7 @@ interface ChatScrollState {
   pendingCount: number;
   scroller: React.RefObject<HTMLDivElement | null>;
   onScroll: (event: UIEvent<HTMLDivElement>) => void;
+  onScrollbarDragChange: (dragging: boolean) => void;
   resume: () => void;
 }
 
@@ -202,6 +203,15 @@ export function useChatScroll(
     snapOnNextLayout.current = true;
     setPausedState(null);
   }, []);
+
+  const onScrollbarDragChange = useCallback(
+    (dragging: boolean): void => {
+      scrollbarDragging.current = dragging;
+      userScrollUntil.current = performance.now() + UserScrollWindowMs;
+      if (dragging && scrollAnimation.current) cancelScrollFrames();
+    },
+    [cancelScrollFrames],
+  );
 
   const onScroll = useCallback(
     (event: UIEvent<HTMLDivElement>): void => {
@@ -421,6 +431,7 @@ export function useChatScroll(
     pendingCount,
     scroller,
     onScroll,
+    onScrollbarDragChange,
     resume,
   };
 }
