@@ -13,7 +13,7 @@ ZenX is inspired by [7TV](https://github.com/SevenTV/Extension).
 
 ## Run from source
 
-Clone the repository, run `npm ci --include=optional`, and start the watcher for your browser.
+After cloning the repo, install dependencies with `npm ci --include=optional`, then start the watcher for your browser.
 
 | Browser | Watch command | Build folder |
 | --- | --- | --- |

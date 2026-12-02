@@ -6,7 +6,7 @@ ZenX is a browser extension that adds chat, moderation, and player features to K
 
 ## Information ZenX uses
 
-ZenX uses Kick page information, chat messages, usernames, profile details, and video and subtitle data to provide features such as user cards, chat search, replay, and VOD chapters. Features that need you to be signed in use the Kick session already available in your browser. ZenX keeps the authorization header it uses for these requests in browser memory and does not ask for your Kick password.
+ZenX uses Kick page information, chat messages, usernames, profile details, and video and subtitle data to provide features such as user cards, chat search, replay, and VOD chapters. Features that need you to be signed in use the Kick session already available in your browser. ZenX keeps the authorization header for these requests in browser memory and does not ask for your Kick login details.
 
 The extension saves preferences, favorites, moderation rules and records, VOD progress, cached transcripts and emotes, and ad-blocking statistics in your browser's Kick site storage. On upgrade, ZenX may copy older settings from extension storage into that site storage. Settings backups are files you can export or import yourself.
 
