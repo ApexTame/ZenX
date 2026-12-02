@@ -1,100 +1,237 @@
 import { asRecord } from '~/common/objects';
-import { getReactHost, patchReactRenderer, watchReactComponents } from '~/composables/UseReactHook';
+import { findFiberParent, findReactComponent, watchReactComponents } from '~/composables/UseReactHook';
 import {
-  createStreamCardUptimeElement,
-  setStreamCardUptimeActive,
+  createStreamStartTimeIndex,
+  extractDirectStartTime,
+  formatUptime,
+  normalizeCardHref,
+  normalizeChannelSlug,
+  toStreamIdentifier,
 } from '~/modules/layout/stream-card-uptime/StreamCardUptime';
 import type { ReactFiber } from '~/composables/UseReactHook';
+import type { StreamCardIdentity } from '~/modules/layout/stream-card-uptime/StreamCardUptime';
 
-interface NativeElement {
-  $$typeof: symbol;
-  props: Record<string, unknown>;
+interface QueryState {
+  data: unknown;
+  dataUpdatedAt?: number;
 }
 
-interface CardData {
-  streamId: string;
-  startedAt: number;
+interface KickQuery {
+  queryKey: readonly unknown[];
+  state: QueryState;
 }
 
-function isNativeElement(value: unknown): value is NativeElement {
-  const element = asRecord(value);
-  return typeof element?.$$typeof === 'symbol' && Boolean(asRecord(element.props));
+interface KickQueryCacheEvent {
+  type: string;
+  query?: KickQuery;
 }
 
-function findCardData(fiber: ReactFiber): { key: string; data: CardData } | null {
-  if (typeof fiber.type !== 'function') return null;
-  const stream = asRecord(asRecord(fiber.memoizedProps)?.livestream);
-  const source = asRecord(asRecord(fiber.return?.memoizedProps)?.livestream);
-  if (stream?.id == null || source?.id == null || String(stream.id) !== String(source.id)) return null;
-  if (typeof asRecord(stream.channel)?.slug !== 'string' || typeof source.start_time !== 'string') return null;
-  const startedAt = Date.parse(source.start_time);
-  if (!Number.isFinite(startedAt) || startedAt > Date.now()) return null;
-
-  const streamId = String(stream.id);
-  return { key: `${streamId}:${startedAt}`, data: { streamId, startedAt } };
+interface KickQueryCache {
+  getAll: () => KickQuery[];
+  subscribe: (listener: (event: KickQueryCacheEvent) => void) => () => void;
 }
 
-function insertBadge(element: unknown, startedAt: number): unknown {
-  if (!isNativeElement(element) || !Array.isArray(element.props.children)) return element;
-  const children = element.props.children as unknown[];
-  const index = children.findIndex((child) => {
-    if (!isNativeElement(child)) return false;
-    return typeof child.props.href === 'string' && 'src' in child.props && 'alt' in child.props;
-  });
-  if (index < 0) return element;
+interface KickQueryClient {
+  getQueryCache: () => KickQueryCache;
+}
 
-  const thumbnail = children[index] as NativeElement;
-  const thumbnailChildren = Array.isArray(thumbnail.props.children)
-    ? thumbnail.props.children
-    : [thumbnail.props.children];
-  const nextChildren = [...children];
-  nextChildren[index] = {
-    ...thumbnail,
-    props: {
-      ...thumbnail.props,
-      children: [...thumbnailChildren, createStreamCardUptimeElement(element.$$typeof, startedAt)],
+interface ThumbnailCardMatch {
+  host: HTMLElement;
+  identity: StreamCardIdentity;
+}
+
+interface MountedBadge {
+  host: HTMLElement;
+  badge: HTMLElement;
+  identity: StreamCardIdentity;
+}
+
+const MaxOwnerDepth = 16;
+const RefreshIntervalMs = 60_000;
+
+function asQueryClient(value: unknown): KickQueryClient | null {
+  const record = asRecord(value);
+  if (!record || typeof record.getQueryCache !== 'function') return null;
+  const cache = asRecord((record.getQueryCache as () => unknown)());
+  if (!cache || typeof cache.getAll !== 'function' || typeof cache.subscribe !== 'function') return null;
+  return record as unknown as KickQueryClient;
+}
+
+function getCardLivestream(fiber: ReactFiber): Record<string, unknown> | null {
+  const livestream = asRecord(asRecord(fiber.memoizedProps)?.livestream);
+  if (!livestream) return null;
+  return normalizeChannelSlug(asRecord(livestream.channel)?.slug) ? livestream : null;
+}
+
+function identifyThumbnailCard(fiber: ReactFiber): { key: string; data: ThumbnailCardMatch } | null {
+  if (fiber.type !== 'a' || !(fiber.stateNode instanceof HTMLElement)) return null;
+  const props = asRecord(fiber.memoizedProps);
+  if (props?.['data-testid'] !== 'media-card-thumbnail') return null;
+
+  const owner = findFiberParent(fiber.return, (parent) => getCardLivestream(parent) !== null, MaxOwnerDepth);
+  if (!owner) return null;
+
+  const livestream = getCardLivestream(owner);
+  const channel = asRecord(livestream?.channel);
+  const channelSlug = normalizeChannelSlug(channel?.slug);
+  if (!livestream || !channelSlug) return null;
+
+  // Guard against matching VOD or clip thumbnails if an ancestor ever carries a channel livestream prop.
+  const href = normalizeCardHref(props.href);
+  if (href !== `/${channelSlug}`) return null;
+
+  const streamId = toStreamIdentifier(livestream.id);
+  const channelId = toStreamIdentifier(channel?.id ?? livestream.channel_id ?? livestream.channelId);
+  const directStartedAt =
+    extractDirectStartTime(livestream) ??
+    extractDirectStartTime(asRecord(asRecord(owner.return?.memoizedProps)?.livestream));
+
+  return {
+    key: `${streamId ?? ''}:${channelId ?? ''}:${channelSlug}:${directStartedAt ?? ''}`,
+    data: {
+      host: fiber.stateNode,
+      identity: { streamId, channelId, channelSlug, directStartedAt },
     },
   };
-  return { ...element, props: { ...element.props, children: nextChildren } };
-}
-
-function refreshCard(fiber: ReactFiber): void {
-  const props = asRecord(fiber.child?.memoizedProps);
-  const enter = props?.onMouseEnter;
-  const leave = props?.onMouseLeave;
-  if (typeof enter !== 'function' || typeof leave !== 'function') return;
-
-  // Kick's hover handlers schedule one render while keeping the existing hover state.
-  const card = getReactHost(fiber);
-  if (card?.matches(':hover') || card?.contains(document.activeElement)) {
-    leave();
-    enter();
-  } else {
-    enter();
-    leave();
-  }
 }
 
 export function mountStreamCardUptime(): () => void {
-  setStreamCardUptimeActive(true);
-  const unhook = watchReactComponents({
-    identify: findCardData,
-    hook: (fiber, { streamId, startedAt }): (() => void) => {
-      const restore = patchReactRenderer(fiber, (original) => {
-        return function zenxStreamCardRenderer(this: unknown, props): unknown {
-          const nativeElement = original.call(this, props);
-          return String(asRecord(asRecord(props)?.livestream)?.id) === streamId
-            ? insertBadge(nativeElement, startedAt)
-            : nativeElement;
-        };
-      });
-      refreshCard(fiber);
-      return restore;
+  const startTimes = createStreamStartTimeIndex();
+  const badges = new Set<MountedBadge>();
+  const clients = new WeakMap<KickQueryClient, { users: number; dispose: () => void }>();
+  const indexedQueries = new WeakMap<KickQuery, unknown>();
+  let timer = 0;
+
+  const updateBadge = (entry: MountedBadge, now: number): void => {
+    const startedAt = startTimes.resolve(entry.identity);
+    if (startedAt === null) {
+      if (entry.badge.isConnected) entry.badge.remove();
+      return;
+    }
+    const label = formatUptime(startedAt, now);
+    if (entry.badge.textContent !== label) {
+      entry.badge.textContent = label;
+      entry.badge.title = `Live for ${label}`;
+    }
+    if (entry.badge.parentElement !== entry.host) {
+      entry.host.append(entry.badge);
+    }
+  };
+
+  const refreshAllBadges = (): void => {
+    const now = Date.now();
+    badges.forEach((entry) => updateBadge(entry, now));
+  };
+
+  const syncTimer = (): void => {
+    if (badges.size && !timer) {
+      timer = window.setInterval(refreshAllBadges, RefreshIntervalMs);
+    } else if (!badges.size && timer) {
+      window.clearInterval(timer);
+      timer = 0;
+    }
+  };
+
+  const onVisibilityChange = (): void => {
+    if (!document.hidden && badges.size) refreshAllBadges();
+  };
+  document.addEventListener('visibilitychange', onVisibilityChange);
+
+  const ingestQuery = (query: KickQuery): boolean => {
+    const data = query.state.data;
+    if (data === undefined || data === null) {
+      indexedQueries.delete(query);
+      return false;
+    }
+    if (indexedQueries.get(query) === data) return false;
+    indexedQueries.set(query, data);
+    const updatedAt = typeof query.state.dataUpdatedAt === 'number' ? query.state.dataUpdatedAt : Date.now();
+    return startTimes.indexQuery(query.queryKey, data, updatedAt);
+  };
+
+  const attachQueryClient = (client: KickQueryClient): (() => void) => {
+    const cache = client.getQueryCache();
+    let changed = false;
+    for (const query of cache.getAll()) {
+      if (ingestQuery(query)) changed = true;
+    }
+    if (changed) refreshAllBadges();
+
+    return cache.subscribe((event) => {
+      if (!event.query) return;
+      if (event.type === 'removed') {
+        indexedQueries.delete(event.query);
+        return;
+      }
+      if ((event.type === 'added' || event.type === 'updated') && ingestQuery(event.query)) {
+        refreshAllBadges();
+      }
+    });
+  };
+
+  const retainClient = (client: KickQueryClient): (() => void) => {
+    let entry = clients.get(client);
+    if (!entry) {
+      entry = { users: 0, dispose: attachQueryClient(client) };
+      clients.set(client, entry);
+    }
+    entry.users += 1;
+    let released = false;
+    return (): void => {
+      if (released) return;
+      released = true;
+      entry.users -= 1;
+      if (entry.users > 0) return;
+      clients.delete(client);
+      entry.dispose();
+    };
+  };
+
+  // Attach immediately when enabled on an already-hydrated page so initial badges resolve on the first scan.
+  const initialClient = asQueryClient(
+    findReactComponent<Record<string, unknown>>((fiber) => asQueryClient(fiber.memoizedProps?.value) !== null)
+      ?.memoizedProps?.value,
+  );
+  const releaseInitialClient = initialClient ? retainClient(initialClient) : null;
+
+  const stopClients = watchReactComponents<Record<string, unknown>, KickQueryClient>({
+    identify: (fiber) => {
+      const client = asQueryClient(fiber.memoizedProps?.value);
+      return client ? { key: 'kick-query-client', data: client } : null;
+    },
+    hook: (_fiber, client) => retainClient(client),
+  });
+
+  const stopCards = watchReactComponents<Record<string, unknown>, ThumbnailCardMatch>({
+    identify: identifyThumbnailCard,
+    hook: (_fiber, { host, identity }) => {
+      // Custom zenx-* tag name lets UseReactHook's MutationObserver ignore our own mount/unmount mutations.
+      const badge = document.createElement('zenx-stream-card-uptime');
+      badge.className = 'zenx-stream-card-uptime';
+      const entry: MountedBadge = { host, badge, identity };
+      badges.add(entry);
+      updateBadge(entry, Date.now());
+      syncTimer();
+
+      return (): void => {
+        badges.delete(entry);
+        badge.remove();
+        syncTimer();
+      };
     },
   });
 
   return (): void => {
-    unhook();
-    setStreamCardUptimeActive(false);
+    stopCards();
+    stopClients();
+    releaseInitialClient?.();
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    if (timer) {
+      window.clearInterval(timer);
+      timer = 0;
+    }
+    badges.forEach((entry) => entry.badge.remove());
+    badges.clear();
+    startTimes.clear();
   };
 }

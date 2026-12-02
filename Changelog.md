@@ -2,6 +2,7 @@
 
 - Added: VOD Sections under Video > VODs & Clips to show automatic chapters on the VOD progress bar and seek preview.
 - Added: Automatic VOD chapters inside Stream Search with chapter titles, song lyrics detection, expandable previews, topic chips, and key moments.
+- Fixed: Show Stream Uptime badges on stream preview cards after Kick's update.
 - Fixed: Stream Search dropdown menus cutting off or wrapping text in User Lookup and time-range filters.
 - Improved: VOD transcript search loads faster, remembers loaded VODs when you come back, tags song lyrics, and jumps more accurately to spoken moments.
 - Improved: Stream Search VOD time-range controls are now compact and collapsible to leave more room for chat messages.
