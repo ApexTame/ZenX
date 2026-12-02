@@ -93,8 +93,13 @@
     padding-block: 16px 24px;
   }
 
-  .zenx-options-content:has(> .zenx-options-editor) {
+  .zenx-options-content:has(> .zenx-options-editor),
+  .zenx-options-content:has(> .zenx-options-changelog) {
     padding-block: 0;
+  }
+
+  .zenx-options-changelog .zenx-options-changelog-body {
+    padding-block: 16px 24px;
   }
 
   .zenx-options-editor > div:first-child {
@@ -106,7 +111,8 @@
   }
 
   .zenx-options-content > h2,
-  .zenx-options-profile h2 {
+  .zenx-options-profile h2,
+  .zenx-options-changelog h2 {
     margin-bottom: 14px;
     font-size: 22px;
   }

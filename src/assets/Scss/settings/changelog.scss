@@ -1,8 +1,64 @@
+.zenx-options-content:has(> .zenx-options-changelog) {
+  overflow: hidden;
+  padding: 0;
+}
+
 .zenx-options-changelog {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
   color: var(--zenx-text-muted);
   font-size: 14px;
   line-height: 1.5;
-  user-select: text;
+
+  .zenx-options-changelog-body {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    padding: 22px var(--zenx-settings-gutter) 24px;
+    scrollbar-color: var(--zenx-settings-divider) transparent;
+    scrollbar-width: thin;
+    user-select: text;
+  }
+
+  .zenx-options-changelog-footer {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    padding: 9px var(--zenx-settings-gutter);
+    background: var(--zenx-settings-chrome);
+    border-top: 1px solid var(--zenx-settings-divider);
+    color: var(--zenx-text-muted);
+    font-size: 12px;
+    line-height: 1.3;
+    user-select: none;
+
+    .zenx-options-changelog-version {
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .zenx-options-changelog-report {
+      color: var(--zenx-text-secondary);
+      border-radius: var(--zenx-radius);
+      text-decoration: none;
+      white-space: nowrap;
+      transition: color 140ms ease;
+
+      &:hover,
+      &:focus-visible {
+        color: var(--zenx-text);
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+    }
+  }
 
   h3,
   h4 {
@@ -19,7 +75,7 @@
     font-size: 15px;
     font-weight: 650;
 
-    &:first-child {
+    &:first-of-type {
       margin-top: 0;
       padding-top: 0;
       border-top: 0;

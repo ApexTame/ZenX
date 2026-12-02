@@ -73,11 +73,22 @@ function renderChangelog(markdown: string): ReactNode[] {
 }
 
 const changelogBlocks = renderChangelog(changelog);
+const issuesUrl = 'https://github.com/ApexTame/ZenX/issues';
+const versionLabel = `v${import.meta.env.VITE_ZENX_VERSION}`;
 
 export default function Changelog(): React.JSX.Element {
   return (
     <div className="zenx-options-changelog">
-      {changelogBlocks.length ? changelogBlocks : <p>No changelog entries yet.</p>}
+      <div className="zenx-options-changelog-body">
+        <h2>Changelog</h2>
+        {changelogBlocks.length ? changelogBlocks : <p>No changelog entries yet.</p>}
+      </div>
+      <div className="zenx-options-changelog-footer">
+        <span className="zenx-options-changelog-version">ZenX · {versionLabel}</span>
+        <a className="zenx-options-changelog-report" href={issuesUrl} target="_blank" rel="noopener noreferrer">
+          Have Feedback? Report it.
+        </a>
+      </div>
     </div>
   );
 }

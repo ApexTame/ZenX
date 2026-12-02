@@ -187,7 +187,6 @@ function SettingsModal({ modules, navigation, onCloseSettings }: SettingsModalPr
   } else if (profileOpen) {
     content = <Profile user={user} />;
   } else if (isHome) {
-    title = 'Changelog';
     content = <Changelog />;
   } else {
     title = activeCategory.name;
