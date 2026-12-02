@@ -30,3 +30,7 @@ Refresh your Kick tabs after loading ZenX. In dev mode, Kick loads directly from
 Run `npm run check` for TypeScript, ESLint, and SCSS. For behavior changes, try the affected flow in the loaded extension. See [AGENTS.md](AGENTS.md) for the development workflow.
 
 Build ZIP archives in `release/` with `npm run package:chrome` or `npm run package:firefox`. `npm run package:All` packages both browsers and the source.
+
+## Privacy
+
+Read the [ZenX Privacy Policy](PRIVACY.md).
