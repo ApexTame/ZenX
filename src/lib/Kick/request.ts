@@ -1,3 +1,12 @@
+import { fetchJson, fetchResponse, mergeHeaders, withTimeoutSignal } from '~/lib/http';
+import type { FetchJsonOptions, FetchRequestOptions } from '~/lib/http';
+
+export const KickApi = {
+  origin: 'https://kick.com',
+  webOrigin: 'https://web.kick.com',
+  searchOrigin: 'https://search.kick.com',
+} as const;
+
 let authorization: string | null = null;
 const authorizationListeners = new Set<(value: string) => void>();
 
@@ -40,20 +49,33 @@ export function subscribeKickAuthorization(listener: (value: string) => void): (
 
 let authorizationInterceptorInstalled = false;
 
-export function interceptKickAuthorization(): void {
-  if (authorizationInterceptorInstalled) return;
+export function interceptKickAuthorization(): () => void {
+  if (authorizationInterceptorInstalled) return (): void => undefined;
   authorizationInterceptorInstalled = true;
 
   const nativeFetch = window.fetch;
-  window.fetch = async function kickAuthorizationFetch(input, init): Promise<Response> {
+  const wrappedFetch: typeof fetch = async function kickAuthorizationFetch(
+    this: unknown,
+    input,
+    init,
+  ): Promise<Response> {
     const requestAuthorization = readRequestAuthorization(input, init);
     const response = await nativeFetch.call(this, input, init);
     if (response.ok) captureKickAuthorization(requestAuthorization);
     return response;
   };
+  window.fetch = wrappedFetch;
+
+  return (): void => {
+    authorizationInterceptorInstalled = false;
+    if (window.fetch === wrappedFetch) window.fetch = nativeFetch;
+  };
 }
 
-export function waitForKickAuthorization(timeoutMilliseconds = 3_000, signal?: AbortSignal): Promise<string | null> {
+export function waitForKickAuthorization(
+  timeoutMilliseconds = 3_000,
+  signal?: AbortSignal | null,
+): Promise<string | null> {
   signal?.throwIfAborted();
   if (authorization) return Promise.resolve(authorization);
 
@@ -87,23 +109,55 @@ function getXsrfToken(): string {
   return value ? decodeURIComponent(value) : '';
 }
 
-export async function kickApiRequest(url: string, options: RequestInit, signal?: AbortSignal): Promise<Response> {
-  const effectiveSignal = signal ?? options.signal ?? undefined;
-  const authorization = await waitForKickAuthorization(3_000, effectiveSignal);
-  const response = await fetch(url, {
-    ...options,
-    credentials: 'include',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      'X-App-Platform': 'web',
-      'X-XSRF-TOKEN': getXsrfToken(),
-      ...(authorization ? { Authorization: authorization } : {}),
-      ...options.headers,
-    },
-    signal: effectiveSignal,
-  });
+export interface KickRequestOptions extends FetchRequestOptions {
+  auth?: boolean;
+  authTimeoutMs?: number;
+  xsrf?: boolean;
+  webPlatform?: boolean;
+}
 
-  if (!response.ok) throw new Error(`Kick API request failed (${response.status}).`);
-  return response;
+export interface KickJsonOptions extends KickRequestOptions {
+  allowStatuses?: readonly number[];
+}
+
+async function resolveKickOptions<Options extends KickRequestOptions>(options: Options): Promise<Options> {
+  const effectiveSignal =
+    options.timeoutMs !== undefined
+      ? withTimeoutSignal(options.timeoutMs, options.signal)
+      : (options.signal ?? undefined);
+
+  const authHeader = options.auth
+    ? await waitForKickAuthorization(options.authTimeoutMs ?? 3_000, effectiveSignal)
+    : null;
+
+  const baseHeaders: Record<string, string> = {};
+  if (options.webPlatform !== false) baseHeaders['X-App-Platform'] = 'web';
+  if (options.xsrf) baseHeaders['X-XSRF-TOKEN'] = getXsrfToken();
+  if (authHeader) baseHeaders.Authorization = authHeader;
+
+  return {
+    ...options,
+    credentials: options.credentials ?? 'include',
+    headers: mergeHeaders(baseHeaders, options.headers),
+    signal: effectiveSignal,
+    timeoutMs: undefined,
+    errorLabel: options.errorLabel ?? 'Kick API request failed',
+  };
+}
+
+export async function kickRequest(url: string | URL, options: KickRequestOptions = {}): Promise<Response> {
+  return fetchResponse(url, await resolveKickOptions(options));
+}
+
+export async function kickJson(url: string | URL, options: KickJsonOptions = {}): Promise<unknown> {
+  return fetchJson(url, await resolveKickOptions<FetchJsonOptions & KickJsonOptions>(options));
+}
+
+export async function kickOptionalJson(url: string | URL, options: KickJsonOptions = {}): Promise<unknown> {
+  try {
+    return await kickJson(url, options);
+  } catch (error: unknown) {
+    if (options.signal?.aborted) throw error;
+    return null;
+  }
 }

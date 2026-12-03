@@ -1,6 +1,6 @@
 import { resolveEmoteImageUrl } from '~/common/emotes';
 import { asRecord, readString } from '~/common/objects';
-import { waitForKickAuthorization } from '~/lib/Kick/request';
+import { KickApi, kickJson } from '~/lib/Kick/request';
 import type { ChatEmote, EmoteScope } from '~/types/emotes';
 
 export interface KickSetContext {
@@ -10,6 +10,15 @@ export interface KickSetContext {
   channelId?: number;
   channelUserId?: number;
   fallbackAvatarUrl?: string;
+}
+
+export function canUseKickSubscriberEmotes(accessValue: unknown): boolean {
+  const access = asRecord(accessValue);
+  return (
+    Boolean(access?.subscription) ||
+    access?.is_broadcaster === true ||
+    asRecord(access?.channel_roles)?.is_broadcaster === true
+  );
 }
 
 function isCurrentKickSet(
@@ -38,25 +47,6 @@ function isCurrentKickSet(
   }
 
   return !channelName && index === 0;
-}
-
-async function fetchJson(url: string, signal: AbortSignal, authorization?: string): Promise<unknown> {
-  const response = await fetch(url, {
-    credentials: 'include',
-    headers: {
-      Accept: 'application/json',
-      'X-App-Platform': 'web',
-      ...(authorization ? { Authorization: authorization } : {}),
-    },
-    signal,
-  });
-  if (!response.ok) throw new Error(`Kick emotes request failed (${response.status}).`);
-  return response.json();
-}
-
-async function fetchAuthenticatedJson(url: string, signal: AbortSignal): Promise<unknown> {
-  const authorization = await waitForKickAuthorization(3_000, signal);
-  return fetchJson(url, signal, authorization ?? undefined);
 }
 
 export function parseKickSets(value: unknown, context: KickSetContext): ChatEmote[] {
@@ -129,20 +119,24 @@ export async function getKickEmotes(
   context: KickSetContext,
   signal: AbortSignal,
 ): Promise<{ globalEmotes: ChatEmote[] | null; channelEmotes: ChatEmote[] | null }> {
+  const encodedSlug = encodeURIComponent(context.channelSlug);
   const [global, channel, viewerAccess] = await Promise.allSettled([
-    fetchJson('https://kick.com/emotes/kick', signal),
-    fetchAuthenticatedJson('https://kick.com/emotes/' + encodeURIComponent(context.channelSlug), signal),
-    fetchAuthenticatedJson(
-      'https://kick.com/api/v2/channels/' + encodeURIComponent(context.channelSlug) + '/me',
+    kickJson(`${KickApi.origin}/emotes/kick`, { signal, errorLabel: 'Kick emotes request failed' }),
+    kickJson(`${KickApi.origin}/emotes/${encodedSlug}`, {
+      auth: true,
       signal,
-    ),
+      errorLabel: 'Kick emotes request failed',
+    }),
+    kickJson(`${KickApi.origin}/api/v2/channels/${encodedSlug}/me`, {
+      auth: true,
+      signal,
+      errorLabel: 'Kick emotes request failed',
+    }),
   ]);
   if (signal.aborted) throw signal.reason;
-  const access = viewerAccess.status === 'fulfilled' ? asRecord(viewerAccess.value) : null;
-  const canUseSubscriberOnly =
-    Boolean(access?.subscription) ||
-    access?.is_broadcaster === true ||
-    asRecord(access?.channel_roles)?.is_broadcaster === true;
+
+  const canUseSubscriberOnly = viewerAccess.status === 'fulfilled' && canUseKickSubscriberEmotes(viewerAccess.value);
+
   return {
     globalEmotes:
       global.status === 'fulfilled' && Array.isArray(global.value)

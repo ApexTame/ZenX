@@ -1,4 +1,7 @@
-import { asRecord } from '~/common/objects';
+import { asRecord, readString } from '~/common/objects';
+import { createPromiseCache } from '~/lib/http';
+import { fetchKickClipRecord } from '~/lib/Kick/getClips';
+import { KickApi, kickJson, kickOptionalJson } from '~/lib/Kick/request';
 import { extractIvsManifestUrl, normalizeVodPlayback } from '~/store/vodPlayback';
 import type { ReplaySource } from '~/types/playback';
 
@@ -8,25 +11,57 @@ export interface ResolvedVodManifest {
   language: string | null;
 }
 
-async function getChannelVideoRecords(
-  channelSlug: string,
-  request: typeof fetch = fetch,
-  signal?: AbortSignal,
-): Promise<Record<string, unknown>[]> {
-  const response = await request(`https://kick.com/api/v2/channels/${encodeURIComponent(channelSlug)}/videos`, {
-    cache: 'no-store',
-    signal,
-  });
-  if (!response.ok) throw new Error(`Could not load the channel videos (${response.status}).`);
+const channelVideosCache = createPromiseCache<number, Record<string, unknown>[]>({
+  limit: 16,
+  ttlMs: 30_000,
+});
 
-  const payload: unknown = await response.json();
+const resolvedManifestCache = createPromiseCache<string, ResolvedVodManifest | null>({
+  limit: 24,
+  shouldCache: (resolved) => resolved !== null,
+});
+
+export function parseKickTimestamp(value: string): number {
+  const isoValue = value.includes('T') ? value : value.replace(' ', 'T');
+  const timestamp = Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(isoValue) ? isoValue : `${isoValue}Z`);
+  if (!Number.isFinite(timestamp)) throw new Error(`Kick returned an invalid playback timestamp: ${value}`);
+  return timestamp;
+}
+
+function getPositiveNumber(...values: unknown[]): number | null {
+  for (const value of values) {
+    const number = Number(value);
+    if (Number.isSafeInteger(number) && number > 0) return number;
+  }
+  return null;
+}
+
+function getOffsetSeconds(value: unknown): number {
+  const seconds = Number(value);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
+}
+
+function normalizeVodDurationSeconds(rawDuration: unknown): number {
+  const value = Number(rawDuration);
+  if (!Number.isFinite(value) || value <= 0) return 0;
+  // v2 `/channels/{slug}/videos` reports duration in milliseconds; web v1 reports seconds.
+  return value > 100_000 ? Math.round(value / 1_000) : value;
+}
+
+async function getChannelVideoRecords(channelSlug: string, signal?: AbortSignal): Promise<Record<string, unknown>[]> {
+  const payload = await kickJson(`${KickApi.origin}/api/v2/channels/${encodeURIComponent(channelSlug)}/videos`, {
+    cache: 'no-store',
+    webPlatform: false,
+    signal,
+    errorLabel: 'Could not load the channel videos',
+  });
   const data = asRecord(payload);
   const videos = Array.isArray(payload) ? payload : Array.isArray(data?.data) ? data.data : [];
-  return videos.map(asRecord).filter((video) => video !== null);
+  return videos.map(asRecord).filter((video): video is Record<string, unknown> => video !== null);
 }
 
 export async function getChannelLastLiveTime(channelSlug: string, signal?: AbortSignal): Promise<number | null> {
-  const videos = await getChannelVideoRecords(channelSlug, fetch, signal);
+  const videos = await getChannelVideoRecords(channelSlug, signal);
   let lastLive: number | null = null;
   for (const video of videos) {
     if (video.is_live !== false || typeof video.start_time !== 'string') continue;
@@ -44,84 +79,22 @@ export async function getChannelLastLiveTime(channelSlug: string, signal?: Abort
   return lastLive;
 }
 
-export function parseKickTimestamp(value: string): number {
-  const isoValue = value.includes('T') ? value : value.replace(' ', 'T');
-  const timestamp = Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(isoValue) ? isoValue : `${isoValue}Z`);
-  if (!Number.isFinite(timestamp)) throw new Error(`Kick returned an invalid playback timestamp: ${value}`);
-  return timestamp;
-}
-
-function getString(record: Record<string, unknown> | null, key: string): string | null {
-  const value = record?.[key];
-  return typeof value === 'string' && value ? value : null;
-}
-
-function getPositiveNumber(...values: unknown[]): number | null {
-  for (const value of values) {
-    const number = Number(value);
-    if (Number.isSafeInteger(number) && number > 0) return number;
-  }
-  return null;
-}
-
-function getOffsetSeconds(value: unknown): number {
-  const seconds = Number(value);
-  return Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
-}
-
-const channelVideosCacheTtlMs = 30_000;
-const channelVideosCache = new Map<number, { expiresAt: number; promise: Promise<Record<string, unknown>[]> }>();
-
-function withAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
-  if (!signal) return promise;
-  signal.throwIfAborted();
-  return new Promise<T>((resolve, reject) => {
-    const abort = (): void => reject(signal.reason);
-    signal.addEventListener('abort', abort, { once: true });
-    promise.then(
-      (value) => {
-        signal.removeEventListener('abort', abort);
-        resolve(value);
-      },
-      (error: unknown) => {
-        signal.removeEventListener('abort', abort);
-        reject(error);
-      },
-    );
-  });
-}
-
-async function getChannelVideos(channelId: number, signal?: AbortSignal): Promise<Record<string, unknown>[]> {
-  signal?.throwIfAborted();
-  const now = Date.now();
-  const cached = channelVideosCache.get(channelId);
-  if (cached && cached.expiresAt > now) return withAbort(cached.promise, signal);
-
+function getChannelVideos(channelId: number, signal?: AbortSignal): Promise<Record<string, unknown>[]> {
   // Multiple VOD modules resolve playback metadata on navigation; share one request without cross-aborting callers.
-  const request = fetch(`https://web.kick.com/api/v1/channels/${channelId}/videos`, {
-    credentials: 'include',
-    headers: {
-      Accept: 'application/json',
-      'X-App-Platform': 'web',
+  return channelVideosCache.getOrLoad(
+    channelId,
+    async () => {
+      const payload = asRecord(
+        await kickJson(`${KickApi.webOrigin}/api/v1/channels/${channelId}/videos`, {
+          errorLabel: 'Could not load the channel VODs',
+        }),
+      );
+      return Array.isArray(payload?.data)
+        ? payload.data.map(asRecord).filter((video): video is Record<string, unknown> => video !== null)
+        : [];
     },
-  })
-    .then(async (response) => {
-      if (!response.ok) throw new Error(`Could not load the channel VODs (${response.status}).`);
-      const payload = asRecord(await response.json());
-      return Array.isArray(payload?.data) ? payload.data.map(asRecord).filter((video) => video !== null) : [];
-    })
-    .catch((error: unknown) => {
-      if (channelVideosCache.get(channelId)?.promise === request) channelVideosCache.delete(channelId);
-      throw error;
-    });
-
-  channelVideosCache.set(channelId, { expiresAt: now + channelVideosCacheTtlMs, promise: request });
-  if (channelVideosCache.size > 16) {
-    for (const [key, entry] of channelVideosCache) {
-      if (entry.expiresAt <= now || channelVideosCache.size > 16) channelVideosCache.delete(key);
-    }
-  }
-  return withAbort(request, signal);
+    signal,
+  );
 }
 
 export async function getVodReplaySource(
@@ -132,7 +105,7 @@ export async function getVodReplaySource(
 ): Promise<ReplaySource> {
   const videos = await getChannelVideos(channelId, signal);
   const video = videos.find((item) => String(item.id ?? '') === videoId) ?? null;
-  const startedAt = getString(video, 'start_time');
+  const startedAt = readString(video, 'start_time');
 
   if (!video || !startedAt) throw new Error(`Kick did not return playback details for VOD ${videoId}.`);
 
@@ -150,22 +123,15 @@ export async function getClipReplaySource(
   routeChannelSlug: string,
   signal?: AbortSignal,
 ): Promise<ReplaySource> {
-  const response = await fetch(`https://kick.com/api/v2/clips/${encodeURIComponent(clipId)}`, {
-    credentials: 'include',
-    signal,
-  });
-  if (!response.ok) throw new Error(`Could not load the Kick clip (${response.status}).`);
-
-  const payload = asRecord(await response.json());
-  const clip = asRecord(payload?.clip) ?? payload;
+  const clip = await fetchKickClipRecord(clipId, signal);
   const channel = asRecord(clip?.channel);
   const vod = asRecord(clip?.vod);
-  const channelSlug = routeChannelSlug || getString(channel, 'slug') || getString(channel, 'username');
+  const channelSlug = routeChannelSlug || readString(channel, 'slug') || readString(channel, 'username');
   const channelId = getPositiveNumber(clip?.channel_id, channel?.id);
   const vodId = vod?.id === undefined || vod.id === null ? null : String(vod.id);
   const offsetSeconds = getOffsetSeconds(clip?.vod_starts_at);
-  const createdAt = getString(clip, 'created_at');
-  const streamStartedAt = getString(clip, 'started_at');
+  const createdAt = readString(clip, 'created_at');
+  const streamStartedAt = readString(clip, 'started_at');
 
   if (!clip || !channelSlug || !createdAt) throw new Error('Kick returned incomplete clip playback details.');
 
@@ -175,7 +141,7 @@ export async function getClipReplaySource(
     try {
       const videos = await getChannelVideos(channelId, signal);
       const video = videos.find((item) => String(item.id ?? '') === vodId) ?? null;
-      const vodStartedAt = getString(video, 'start_time');
+      const vodStartedAt = readString(video, 'start_time');
       if (vodStartedAt) {
         startedAt = parseKickTimestamp(vodStartedAt);
         resolvedVodStart = true;
@@ -195,38 +161,14 @@ export async function getClipReplaySource(
   };
 }
 
-const resolvedManifestCache = new Map<string, ResolvedVodManifest>();
-
-function normalizeVodDurationSeconds(rawDuration: unknown): number {
-  const value = Number(rawDuration);
-  if (!Number.isFinite(value) || value <= 0) return 0;
-  // v2 `/channels/{slug}/videos` reports duration in milliseconds; web v1 reports seconds.
-  return value > 100_000 ? Math.round(value / 1_000) : value;
-}
-
-function cacheResolvedManifest(normalizedId: string, resolved: ResolvedVodManifest): ResolvedVodManifest {
-  resolvedManifestCache.set(normalizedId, resolved);
-  if (resolvedManifestCache.size > 24) {
-    const oldest = resolvedManifestCache.keys().next().value;
-    if (oldest) resolvedManifestCache.delete(oldest);
-  }
-  return resolved;
-}
-
 async function resolveVodManifestFromPlayback(
   videoId: string,
   signal?: AbortSignal,
 ): Promise<ResolvedVodManifest | null> {
-  const response = await fetch(`https://web.kick.com/api/v1/stream/${encodeURIComponent(videoId)}/playback`, {
-    credentials: 'include',
-    headers: {
-      Accept: 'application/json',
-      'X-App-Platform': 'web',
-    },
+  const payload = await kickOptionalJson(`${KickApi.webOrigin}/api/v1/stream/${encodeURIComponent(videoId)}/playback`, {
     signal,
   });
-  if (!response.ok) return null;
-  const normalized = normalizeVodPlayback(await response.json(), videoId);
+  const normalized = normalizeVodPlayback(payload, videoId);
   if (!normalized) return null;
   return {
     manifestUrl: normalized.manifestUrl,
@@ -239,13 +181,13 @@ async function resolveVodManifestFromVideoApi(
   videoId: string,
   signal?: AbortSignal,
 ): Promise<ResolvedVodManifest | null> {
-  const response = await fetch(`https://kick.com/api/v1/video/${encodeURIComponent(videoId)}`, {
-    cache: 'no-store',
-    credentials: 'include',
-    signal,
-  });
-  if (!response.ok) return null;
-  const payload = asRecord(await response.json());
+  const payload = asRecord(
+    await kickOptionalJson(`${KickApi.origin}/api/v1/video/${encodeURIComponent(videoId)}`, {
+      cache: 'no-store',
+      webPlatform: false,
+      signal,
+    }),
+  );
   const livestream = asRecord(payload?.livestream);
   const manifestUrl =
     extractIvsManifestUrl(payload?.source) ??
@@ -255,39 +197,19 @@ async function resolveVodManifestFromVideoApi(
   return {
     manifestUrl,
     duration: normalizeVodDurationSeconds(livestream?.duration ?? payload?.duration),
-    language: getString(livestream, 'language') ?? getString(payload, 'language'),
+    language: readString(livestream, 'language') ?? readString(payload, 'language'),
   };
 }
 
-/**
- * Fallback manifest lookup when Kick fired `/playback` before ZenX initialized.
- * Tries Kick's direct per-VOD playback and v1 video endpoints first (so older VODs outside
- * the channel's recent page resolve cleanly), then falls back to channel video listings.
- */
-export async function resolveVodManifest(
+async function resolveVodManifestFromListings(
   channelSlug: string,
-  videoId: string,
+  normalizedId: string,
   signal?: AbortSignal,
 ): Promise<ResolvedVodManifest | null> {
-  const normalizedId = videoId.toLowerCase();
-  const cached = resolvedManifestCache.get(normalizedId);
-  if (cached) return cached;
-
-  for (const resolver of [resolveVodManifestFromPlayback, resolveVodManifestFromVideoApi]) {
-    try {
-      const resolved = await resolver(videoId, signal);
-      if (resolved) return cacheResolvedManifest(normalizedId, resolved);
-    } catch (error: unknown) {
-      if (signal?.aborted) throw error;
-    }
-  }
-
-  if (!channelSlug) return null;
-
-  const v2Videos = await getChannelVideoRecords(channelSlug, fetch, signal);
+  const v2Videos = await getChannelVideoRecords(channelSlug, signal);
   const directMatch = v2Videos.find((entry) => {
     const nested = asRecord(entry.video);
-    const uuid = getString(nested, 'uuid');
+    const uuid = readString(nested, 'uuid');
     return uuid?.toLowerCase() === normalizedId || String(entry.id ?? '').toLowerCase() === normalizedId;
   });
 
@@ -296,11 +218,11 @@ export async function resolveVodManifest(
       extractIvsManifestUrl(directMatch.source) ??
       extractIvsManifestUrl(asRecord(directMatch.thumbnail)?.src ?? directMatch.thumbnail);
     if (manifestUrl) {
-      return cacheResolvedManifest(normalizedId, {
+      return {
         manifestUrl,
         duration: normalizeVodDurationSeconds(directMatch.duration),
-        language: getString(directMatch, 'language'),
-      });
+        language: readString(directMatch, 'language'),
+      };
     }
   }
 
@@ -309,7 +231,7 @@ export async function resolveVodManifest(
 
   const v1Videos = await getChannelVideos(channelId, signal);
   const target = v1Videos.find((entry) => String(entry.id ?? '').toLowerCase() === normalizedId);
-  const targetStartRaw = getString(target ?? null, 'start_time');
+  const targetStartRaw = readString(target ?? null, 'start_time');
   if (!target || !targetStartRaw) return null;
 
   let targetStartMs: number;
@@ -320,7 +242,7 @@ export async function resolveVodManifest(
   }
 
   const byStartTime = v2Videos.find((entry) => {
-    const startRaw = getString(entry, 'start_time');
+    const startRaw = readString(entry, 'start_time');
     if (!startRaw || !extractIvsManifestUrl(entry.source)) return false;
     try {
       return Math.abs(parseKickTimestamp(startRaw) - targetStartMs) < 90_000;
@@ -332,9 +254,33 @@ export async function resolveVodManifest(
   const manifestUrl = byStartTime ? extractIvsManifestUrl(byStartTime.source) : null;
   if (!manifestUrl) return null;
 
-  return cacheResolvedManifest(normalizedId, {
+  return {
     manifestUrl,
     duration: normalizeVodDurationSeconds(target.duration ?? byStartTime?.duration),
-    language: getString(target, 'language') ?? getString(byStartTime ?? null, 'language'),
-  });
+    language: readString(target, 'language') ?? readString(byStartTime ?? null, 'language'),
+  };
+}
+
+/**
+ * Fallback manifest lookup when Kick fired `/playback` before ZenX initialized.
+ * Tries Kick's direct per-VOD playback and v1 video endpoints first (so older VODs outside
+ * the channel's recent page resolve cleanly), then falls back to channel video listings.
+ */
+export function resolveVodManifest(
+  channelSlug: string,
+  videoId: string,
+  signal?: AbortSignal,
+): Promise<ResolvedVodManifest | null> {
+  const normalizedId = videoId.toLowerCase();
+  return resolvedManifestCache.getOrLoad(
+    normalizedId,
+    async () => {
+      for (const resolver of [resolveVodManifestFromPlayback, resolveVodManifestFromVideoApi]) {
+        const resolved = await resolver(videoId);
+        if (resolved) return resolved;
+      }
+      return channelSlug ? resolveVodManifestFromListings(channelSlug, normalizedId) : null;
+    },
+    signal,
+  );
 }

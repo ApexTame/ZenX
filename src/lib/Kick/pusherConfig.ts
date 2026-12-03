@@ -1,27 +1,22 @@
-import { asRecord } from '~/common/objects';
+import { asRecord, unwrapRecord } from '~/common/objects';
+import { KickApi, kickJson } from '~/lib/Kick/request';
 
 export async function getPusherSocketUrl(clientId: string, signal: AbortSignal): Promise<string> {
-  const response = await fetch('https://web.kick.com/api/v1/realtime/connection', {
+  const payload = await kickJson(`${KickApi.webOrigin}/api/v1/realtime/connection`, {
     method: 'POST',
-    credentials: 'include',
     cache: 'no-store',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      'X-App-Platform': 'web',
-    },
-    body: JSON.stringify({
+    json: {
       client: { id: clientId, type: 'web' },
       capabilities: { accepted_providers: [{ provider: 'pusher' }] },
-    }),
+    },
     signal,
+    errorLabel: 'Could not load chat connection settings',
   });
-  if (!response.ok) throw new Error(`Could not load chat connection settings (${response.status}).`);
 
-  const envelope = asRecord(await response.json());
-  const descriptor = asRecord(envelope?.data) ?? envelope;
-  if (descriptor?.mode !== 'websocket' || !Array.isArray(descriptor.connections))
+  const descriptor = unwrapRecord(payload);
+  if (descriptor?.mode !== 'websocket' || !Array.isArray(descriptor.connections)) {
     throw new Error('Kick did not provide a supported chat connection.');
+  }
 
   for (const value of descriptor.connections) {
     const connection = asRecord(value);

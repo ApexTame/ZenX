@@ -1,5 +1,5 @@
-import { asRecord } from '~/common/objects';
-import { kickApiRequest } from '~/lib/Kick/request';
+import { asRecord, readString } from '~/common/objects';
+import { KickApi, kickJson, kickOptionalJson } from '~/lib/Kick/request';
 import type { FollowedChannel, SubscriberBadge } from '~/types/channel';
 
 interface KickChatroom {
@@ -83,11 +83,12 @@ export async function getChannel(
 }
 
 async function getChannelV1(slug: string, signal: AbortSignal): Promise<Record<string, unknown> | null> {
-  const response = await fetch(`https://kick.com/api/v1/channels/${encodeURIComponent(slug)}`, {
-    credentials: 'include',
-    signal,
-  });
-  return response.ok ? asRecord(await response.json()) : null;
+  return asRecord(
+    await kickOptionalJson(`${KickApi.origin}/api/v1/channels/${encodeURIComponent(slug)}`, {
+      signal,
+      webPlatform: false,
+    }),
+  );
 }
 
 export async function getChannelViewerCount(slug: string, signal: AbortSignal): Promise<number | null> {
@@ -97,35 +98,26 @@ export async function getChannelViewerCount(slug: string, signal: AbortSignal): 
 }
 
 export async function getSubscriberBadges(slug: string, signal: AbortSignal): Promise<SubscriberBadge[]> {
-  try {
-    const channel = await getChannelV1(slug, signal);
-    const badges = channel?.subscriber_badges;
-    if (!Array.isArray(badges)) return [];
+  const channel = await getChannelV1(slug, signal);
+  const badges = channel?.subscriber_badges;
+  if (!Array.isArray(badges)) return [];
 
-    return badges
-      .flatMap((value) => {
-        const badge = asRecord(value);
-        const id = Number(badge?.id);
-        const months = Number(badge?.months);
-        return Number.isSafeInteger(id) && id > 0 && Number.isFinite(months)
-          ? [
-              {
-                id,
-                months: Math.max(0, Math.trunc(months)),
-                imageUrl: `https://files.kick.com/channel_subscriber_badges/${id}/original`,
-              },
-            ]
-          : [];
-      })
-      .sort((first, second) => first.months - second.months);
-  } catch (error) {
-    if (signal.aborted) throw error;
-    return [];
-  }
-}
-
-function readText(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : '';
+  return badges
+    .flatMap((value) => {
+      const badge = asRecord(value);
+      const id = Number(badge?.id);
+      const months = Number(badge?.months);
+      return Number.isSafeInteger(id) && id > 0 && Number.isFinite(months)
+        ? [
+            {
+              id,
+              months: Math.max(0, Math.trunc(months)),
+              imageUrl: `https://files.kick.com/channel_subscriber_badges/${id}/original`,
+            },
+          ]
+        : [];
+    })
+    .sort((first, second) => first.months - second.months);
 }
 
 function readCursor(value: unknown): number | string | null {
@@ -142,19 +134,19 @@ export function readFollowedChannel(value: unknown): FollowedChannel | null {
   const channel = asRecord(value);
   if (!channel) return null;
 
-  const channelSlug = readText(channel.channel_slug);
-  const username = readText(channel.user_username);
+  const channelSlug = readString(channel, 'channel_slug');
+  const username = readString(channel, 'user_username');
   if (!channelSlug || !username) return null;
 
   const viewerCount = channel.viewer_count;
   return {
     channelId: readPositiveInteger(channel.channel_id),
-    categoryName: readText(channel.category_name),
+    categoryName: readString(channel, 'category_name') ?? '',
     channelSlug,
     isLive: channel.is_live === true,
     isReserved: channel.is_reserved === true,
-    profilePicture: readText(channel.profile_picture),
-    sessionTitle: readText(channel.session_title),
+    profilePicture: readString(channel, 'profile_picture') ?? '',
+    sessionTitle: readString(channel, 'session_title') ?? '',
     showViewerCount: channel.show_view_count !== false,
     username,
     viewerCount: typeof viewerCount === 'number' && Number.isFinite(viewerCount) && viewerCount >= 0 ? viewerCount : 0,
@@ -184,19 +176,28 @@ export async function getFollowedChannels(
 
   try {
     while (true) {
-      const url = new URL(`https://kick.com/api/v2/channels/${overview ? 'followed-page' : 'followed'}`);
+      const url = new URL(`${KickApi.origin}/api/v2/channels/${overview ? 'followed-page' : 'followed'}`);
       if (cursor !== null) url.searchParams.set('cursor', String(cursor));
 
-      const response = request
-        ? await request(url.toString(), {
-            credentials: 'include',
-            headers: { Accept: 'application/json' },
+      const rawPage = request
+        ? await (async (): Promise<unknown> => {
+            const response = await request(url.toString(), {
+              credentials: 'include',
+              headers: { Accept: 'application/json' },
+              signal,
+            });
+            if (!response.ok) throw new Error(`Followed channels request failed (${response.status}).`);
+            return response.json();
+          })()
+        : await kickJson(url, {
+            method: 'GET',
+            auth: true,
+            xsrf: true,
             signal,
-          })
-        : await kickApiRequest(url.toString(), { method: 'GET' }, signal);
-      if (!response.ok) throw new Error(`Followed channels request failed (${response.status}).`);
+            errorLabel: 'Followed channels request failed',
+          });
 
-      const page = readFollowedChannelsPage(await response.json());
+      const page = readFollowedChannelsPage(rawPage);
       if (!page) throw new Error('Followed channels response was invalid.');
 
       page.channels.forEach((channel) => channels.set(channel.channelSlug, channel));

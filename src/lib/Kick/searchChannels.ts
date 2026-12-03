@@ -1,4 +1,5 @@
-import { asRecord } from '~/common/objects';
+import { asRecord, readHttpsUrl } from '~/common/objects';
+import { KickApi, kickJson } from '~/lib/Kick/request';
 
 export interface KickChannelSuggestion {
   slug: string;
@@ -8,11 +9,15 @@ export interface KickChannelSuggestion {
 }
 
 export async function searchChannels(query: string, signal: AbortSignal): Promise<KickChannelSuggestion[]> {
-  const url = new URL('https://search.kick.com/api/v1/search');
+  const url = new URL(`${KickApi.searchOrigin}/api/v1/search`);
   url.searchParams.set('query', query.trim().slice(0, 100));
-  const response = await fetch(url, { credentials: 'include', signal });
-  if (!response.ok) throw new Error(`Channel search failed (${response.status}).`);
-  const payload = asRecord(await response.json());
+  const payload = asRecord(
+    await kickJson(url, {
+      webPlatform: false,
+      signal,
+      errorLabel: 'Channel search failed',
+    }),
+  );
   const channels = asRecord(payload?.data)?.channels;
   if (!Array.isArray(channels)) throw new Error('Kick returned an invalid channel search.');
   const suggestions = new Map<string, KickChannelSuggestion>();
@@ -22,10 +27,7 @@ export async function searchChannels(query: string, signal: AbortSignal): Promis
     suggestions.set(channel.slug, {
       slug: channel.slug,
       username: typeof channel.username === 'string' ? channel.username : channel.slug,
-      avatarUrl:
-        typeof channel.profile_picture === 'string' && channel.profile_picture.startsWith('https://')
-          ? channel.profile_picture
-          : '',
+      avatarUrl: readHttpsUrl(channel, 'profile_picture') ?? '',
       isLive: channel.is_live === true,
     });
   }

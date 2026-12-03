@@ -2,17 +2,22 @@ export function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 }
 
+export function unwrapRecord(value: unknown): Record<string, unknown> | null {
+  const record = asRecord(value);
+  return asRecord(record?.data) ?? record;
+}
+
 export function readString(value: unknown, key: string): string | null {
   const property = asRecord(value)?.[key];
   return typeof property === 'string' && property.trim() ? property.trim() : null;
 }
 
-export function readHttpsUrl(value: unknown, key: string): string | null {
+export function readHttpsUrl(value: unknown, key: string, base?: string): string | null {
   const raw = readString(value, key);
   if (!raw) return null;
   try {
-    const parsed = new URL(raw);
-    return parsed.protocol === 'https:' ? parsed.toString() : null;
+    const parsed = base ? new URL(raw, base) : new URL(raw);
+    return parsed.protocol === 'https:' ? parsed.href : null;
   } catch {
     return null;
   }

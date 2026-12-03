@@ -1,8 +1,8 @@
-import { asRecord } from '~/common/objects';
+import { asRecord, readString } from '~/common/objects';
 import { getChatHostFiber } from '~/common/chat/chatHost';
 import { watchReactComponents } from '~/composables/UseReactHook';
 import type { ReactFiber } from '~/composables/UseReactHook';
-import { parseKickSets } from '~/lib/Kick/getEmotes';
+import { canUseKickSubscriberEmotes, parseKickSets } from '~/lib/Kick/getEmotes';
 import type { ChatEmote } from '~/types/emotes';
 
 interface NativeQueryResult {
@@ -88,19 +88,14 @@ export function watchNativeEmotes(
         const channel = asRecord(rawChannel);
         const user = asRecord(channel?.user);
         const userId = channel?.user_id ?? user?.id;
-        const avatarUrl =
-          typeof user?.profile_pic === 'string' && user.profile_pic.trim() ? user.profile_pic.trim() : undefined;
+        const avatarUrl = readString(user, 'profile_pic') ?? undefined;
         if (typeof userId === 'number') onChannel(userId, avatarUrl);
         if (!Array.isArray(rawEmotes)) return;
-        const access = asRecord(rawAccess);
         onEmotes(
           parseKickSets(rawEmotes, {
             channelSlug,
             fallbackScope: 'channel',
-            canUseSubscriberOnly:
-              Boolean(access?.subscription) ||
-              access?.is_broadcaster === true ||
-              asRecord(access?.channel_roles)?.is_broadcaster === true,
+            canUseSubscriberOnly: canUseKickSubscriberEmotes(rawAccess),
             ...(typeof channel?.id === 'number' ? { channelId: channel.id } : {}),
             ...(typeof userId === 'number' ? { channelUserId: userId } : {}),
             ...(avatarUrl ? { fallbackAvatarUrl: avatarUrl } : {}),

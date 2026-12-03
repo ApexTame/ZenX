@@ -50,7 +50,7 @@ function isolateZenxClicks(): () => void {
 export function mountSite(): () => void {
   const stopClickIsolation = isolateZenxClicks();
   interceptVodPlayback();
-  interceptKickAuthorization();
+  const stopAuthInterceptor = interceptKickAuthorization();
 
   const stopSite = watchReactComponents({
     identify: (fiber) =>
@@ -73,6 +73,7 @@ export function mountSite(): () => void {
 
   return (): void => {
     stopSite();
+    stopAuthInterceptor();
     stopClickIsolation();
   };
 }

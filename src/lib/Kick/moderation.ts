@@ -1,5 +1,7 @@
-import { asRecord } from '~/common/objects';
-import { kickApiRequest } from '~/lib/Kick/request';
+import { unwrapRecord } from '~/common/objects';
+import { HttpError, sleepAbortable } from '~/lib/http';
+import { KickApi, kickOptionalJson, kickRequest } from '~/lib/Kick/request';
+import type { KickRequestOptions } from '~/lib/Kick/request';
 
 export interface ModerationAccess {
   canModerate: boolean;
@@ -12,35 +14,25 @@ export interface CrossChannelModerationResult {
   success: boolean;
 }
 
-async function request(url: string, options: RequestInit, signal?: AbortSignal): Promise<Response> {
-  return kickApiRequest(url, options, signal);
+const fallbackStatuses = new Set([400, 404, 405, 422]);
+
+interface ModerationCandidate {
+  url: string;
+  options: KickRequestOptions;
 }
 
-async function readJson(url: string, signal: AbortSignal): Promise<Record<string, unknown> | null> {
-  try {
-    const response = await request(url, { method: 'GET' }, signal);
-    return asRecord(await response.json());
-  } catch (error) {
-    if (signal.aborted) throw error;
-    return null;
-  }
-}
-
-async function requestFirst(
-  requests: Array<{ url: string; options: RequestInit }>,
-  signal?: AbortSignal,
-): Promise<void> {
+async function requestFirst(candidates: ModerationCandidate[], signal?: AbortSignal): Promise<void> {
   let lastError: unknown = null;
 
-  for (const candidate of requests) {
+  for (const candidate of candidates) {
     try {
       signal?.throwIfAborted();
-      await request(candidate.url, candidate.options, signal);
+      await kickRequest(candidate.url, { ...candidate.options, auth: true, xsrf: true, signal });
       return;
     } catch (error) {
       // Only a rejected endpoint/schema permits a fallback. Retrying an ambiguous
       // network failure can apply the same moderation action twice.
-      if (signal?.aborted || !(error instanceof Error) || !/\((?:400|404|405|422)\)/u.test(error.message)) throw error;
+      if (signal?.aborted || !(error instanceof HttpError) || !fallbackStatuses.has(error.status)) throw error;
       lastError = error;
     }
   }
@@ -55,11 +47,11 @@ function isEnabled(value: unknown): boolean {
 export async function getModerationAccess(channelSlug: string, signal: AbortSignal): Promise<ModerationAccess> {
   const encodedSlug = encodeURIComponent(channelSlug);
   const [role, userResponse] = await Promise.all([
-    readJson(`https://kick.com/api/v2/channels/${encodedSlug}/me`, signal),
-    readJson('https://kick.com/api/v1/user', signal),
+    kickOptionalJson(`${KickApi.origin}/api/v2/channels/${encodedSlug}/me`, { auth: true, xsrf: true, signal }),
+    kickOptionalJson(`${KickApi.origin}/api/v1/user`, { auth: true, xsrf: true, signal }),
   ]);
-  const channelRole = asRecord(role?.data) ?? role;
-  const user = asRecord(userResponse?.data) ?? userResponse;
+  const channelRole = unwrapRecord(role);
+  const user = unwrapRecord(userResponse);
   const userId = Number(user?.id);
   const broadcaster = isEnabled(channelRole?.is_broadcaster);
 
@@ -75,10 +67,10 @@ export function deleteMessage(chatroomId: number, messageId: string, signal?: Ab
   return requestFirst(
     [
       {
-        url: `https://kick.com/api/v2/chatrooms/${chatroomId}/messages/${encodedMessageId}`,
+        url: `${KickApi.origin}/api/v2/chatrooms/${chatroomId}/messages/${encodedMessageId}`,
         options: { method: 'DELETE' },
       },
-      { url: `https://kick.com/api/v2/messages/${encodedMessageId}`, options: { method: 'DELETE' } },
+      { url: `${KickApi.origin}/api/v2/messages/${encodedMessageId}`, options: { method: 'DELETE' } },
     ],
     signal,
   );
@@ -87,11 +79,8 @@ export function deleteMessage(chatroomId: number, messageId: string, signal?: Ab
 export function pinMessage(channelSlug: string, messageId: string, duration = 120): Promise<void> {
   return requestFirst([
     {
-      url: `https://kick.com/api/v2/channels/${encodeURIComponent(channelSlug)}/pinned-message`,
-      options: {
-        method: 'POST',
-        body: JSON.stringify({ message_id: messageId, duration }),
-      },
+      url: `${KickApi.origin}/api/v2/channels/${encodeURIComponent(channelSlug)}/pinned-message`,
+      options: { method: 'POST', json: { message_id: messageId, duration } },
     },
   ]);
 }
@@ -108,17 +97,14 @@ export function timeoutUser(
   return requestFirst(
     [
       {
-        url: `https://kick.com/api/v2/channels/${encodeURIComponent(channelSlug)}/bans`,
-        options: {
-          method: 'POST',
-          body: JSON.stringify({ banned_username: username, duration, permanent: false, reason }),
-        },
+        url: `${KickApi.origin}/api/v2/channels/${encodeURIComponent(channelSlug)}/bans`,
+        options: { method: 'POST', json: { banned_username: username, duration, permanent: false, reason } },
       },
       {
-        url: 'https://kick.com/api/v1/moderation/timeout',
+        url: `${KickApi.origin}/api/v1/moderation/timeout`,
         options: {
           method: 'POST',
-          body: JSON.stringify({ channel_slug: channelSlug, user_id: userId, duration: duration * 60, reason }),
+          json: { channel_slug: channelSlug, user_id: userId, duration: duration * 60, reason },
         },
       },
     ],
@@ -133,24 +119,14 @@ export function banUser(
   signal?: AbortSignal,
   reason = '',
 ): Promise<void> {
-  const url = `https://kick.com/api/v2/channels/${encodeURIComponent(channelSlug)}/bans`;
+  const url = `${KickApi.origin}/api/v2/channels/${encodeURIComponent(channelSlug)}/bans`;
   return requestFirst(
     [
-      {
-        url,
-        options: { method: 'POST', body: JSON.stringify({ banned_username: username, permanent: true, reason }) },
-      },
-      {
-        url,
-        options: { method: 'POST', body: JSON.stringify({ banned_user_id: userId, permanent: true, reason }) },
-      },
+      { url, options: { method: 'POST', json: { banned_username: username, permanent: true, reason } } },
+      { url, options: { method: 'POST', json: { banned_user_id: userId, permanent: true, reason } } },
     ],
     signal,
   );
-}
-
-function wait(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
 async function moderateUserAcrossChannels(
@@ -179,7 +155,7 @@ async function moderateUserAcrossChannels(
     } catch {
       results.push({ channelSlug, success: false });
     }
-    if (index < targets.length - 1) await wait(250);
+    if (index < targets.length - 1) await sleepAbortable(250);
   }
 
   return results;
@@ -220,7 +196,7 @@ export function timeoutUserAcrossChannels(
 }
 
 export function unbanUser(channelSlug: string, userId: number, username: string, signal?: AbortSignal): Promise<void> {
-  const baseUrl = `https://kick.com/api/v2/channels/${encodeURIComponent(channelSlug)}/bans`;
+  const baseUrl = `${KickApi.origin}/api/v2/channels/${encodeURIComponent(channelSlug)}/bans`;
   return requestFirst(
     [username, String(userId)].map((identifier) => ({
       url: `${baseUrl}/${encodeURIComponent(identifier)}`,

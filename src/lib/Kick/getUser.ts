@@ -1,8 +1,7 @@
 import type { CurrentUser, UserCardMessage, UserCardProfile, UserCardRole, UserCardRoles } from '~/types/user';
 import type { KickChatBadge, KickChatBadgeImage, KickChatSender } from '~/types/chat';
-import { waitForKickAuthorization, kickApiRequest } from '~/lib/Kick/request';
-
-import { asRecord, readPath } from '~/common/objects';
+import { KickApi, kickJson, kickOptionalJson, kickRequest } from '~/lib/Kick/request';
+import { asRecord, readPath, unwrapRecord } from '~/common/objects';
 import { parseLiveChatMessage } from '~/common/chat/messages';
 
 export interface UserCardHistoryPage {
@@ -10,50 +9,8 @@ export interface UserCardHistoryPage {
   cursor: number | null;
 }
 
-export function normalizeCurrentUser(value: unknown, profile?: unknown): CurrentUser | null {
-  const response = asRecord(value);
-  const user = asRecord(response?.data) ?? response;
-  const profiles = Array.isArray(profile) ? profile : [profile];
-  const sources = [user, ...profiles];
-  const id = firstNumber(sources, ['id', 'data.id', 'user.id', 'data.user.id']);
-  const username = firstString(sources, ['username', 'data.username', 'user.username']);
-
-  if (id === null || !username) return null;
-
-  return {
-    id,
-    username,
-    slug:
-      firstString(profiles, ['slug', 'data.slug', 'channel.slug', 'data.channel.slug']) ??
-      firstString([user], ['slug', 'channel.slug']) ??
-      username.toLocaleLowerCase().replace(/_/gu, '-'),
-    profileImageUrl: firstString(sources, [
-      'profile_pic',
-      'profile_thumb',
-      'profile_picture',
-      'data.profile_pic',
-      'data.profile_thumb',
-      'data.user.profile_pic',
-      'data.user.profile_thumb',
-      'user.profile_pic',
-      'user.profile_thumb',
-      'channel.user.profile_pic',
-    ]),
-  };
-}
-
-export async function getCurrentUser(signal: AbortSignal): Promise<CurrentUser | null> {
-  const authorization = await waitForKickAuthorization();
-  const response = await fetchJson('https://kick.com/api/v1/user', signal, authorization ?? undefined);
-  const user = normalizeCurrentUser(response);
-
-  if (!user || user.profileImageUrl) return user;
-
-  const encodedUsername = encodeURIComponent(user.username);
-  const publicUser = await fetchJson(`https://kick.com/api/v1/users/${encodedUsername}`, signal);
-  const resolvedUser = normalizeCurrentUser(response, publicUser) ?? user;
-  const channel = await fetchJson(`https://kick.com/api/v1/channels/${encodeURIComponent(resolvedUser.slug)}`, signal);
-  return normalizeCurrentUser(response, [publicUser, channel]);
+function usernameToSlug(username: string): string {
+  return username.toLocaleLowerCase().replace(/_/gu, '-');
 }
 
 function firstString(sources: unknown[], paths: string[]): string | null {
@@ -128,33 +85,68 @@ function getProfileBadges(sources: unknown[]): { badges: KickChatBadge[]; badges
   return { badges, badgesV2 };
 }
 
-async function fetchJson(url: string, signal: AbortSignal, authorization?: string): Promise<unknown> {
-  try {
-    const response = await fetch(url, {
-      credentials: 'include',
-      headers: {
-        Accept: 'application/json',
-        'X-App-Platform': 'web',
-        ...(authorization ? { Authorization: authorization } : {}),
-      },
-      signal,
-    });
-    return response.ok ? response.json() : null;
-  } catch (error) {
-    if (signal.aborted) throw error;
-    return null;
-  }
+function fetchChannelUser(channelSlug: string, username: string, signal: AbortSignal): Promise<unknown> {
+  return kickOptionalJson(
+    `${KickApi.origin}/api/v2/channels/${encodeURIComponent(channelSlug)}/users/${encodeURIComponent(username)}`,
+    { auth: true, authTimeoutMs: 500, signal },
+  );
+}
+
+export function normalizeCurrentUser(value: unknown, profile?: unknown): CurrentUser | null {
+  const user = unwrapRecord(value);
+  const profiles = Array.isArray(profile) ? profile : [profile];
+  const sources = [user, ...profiles];
+  const id = firstNumber(sources, ['id', 'data.id', 'user.id', 'data.user.id']);
+  const username = firstString(sources, ['username', 'data.username', 'user.username']);
+
+  if (id === null || !username) return null;
+
+  return {
+    id,
+    username,
+    slug:
+      firstString(profiles, ['slug', 'data.slug', 'channel.slug', 'data.channel.slug']) ??
+      firstString([user], ['slug', 'channel.slug']) ??
+      usernameToSlug(username),
+    profileImageUrl: firstString(sources, [
+      'profile_pic',
+      'profile_thumb',
+      'profile_picture',
+      'data.profile_pic',
+      'data.profile_thumb',
+      'data.user.profile_pic',
+      'data.user.profile_thumb',
+      'user.profile_pic',
+      'user.profile_thumb',
+      'channel.user.profile_pic',
+    ]),
+  };
+}
+
+export async function getCurrentUser(signal: AbortSignal): Promise<CurrentUser | null> {
+  const response = await kickOptionalJson(`${KickApi.origin}/api/v1/user`, { auth: true, signal });
+  const user = normalizeCurrentUser(response);
+
+  if (!user || user.profileImageUrl) return user;
+
+  const publicUser = await kickOptionalJson(`${KickApi.origin}/api/v1/users/${encodeURIComponent(user.username)}`, {
+    signal,
+  });
+  const resolvedUser = normalizeCurrentUser(response, publicUser) ?? user;
+  const channel = await kickOptionalJson(`${KickApi.origin}/api/v1/channels/${encodeURIComponent(resolvedUser.slug)}`, {
+    signal,
+  });
+  return normalizeCurrentUser(response, [publicUser, channel]);
 }
 
 export async function getPublicUserProfile(username: string, signal: AbortSignal): Promise<CurrentUser | null> {
-  const slug = encodeURIComponent(username.toLocaleLowerCase().replace(/_/gu, '-'));
-  const channelResponse = asRecord(await fetchJson(`https://kick.com/api/v2/channels/${slug}`, signal));
-  const channel = asRecord(channelResponse?.data) ?? channelResponse;
+  const slug = encodeURIComponent(usernameToSlug(username));
+  const channel = unwrapRecord(await kickOptionalJson(`${KickApi.origin}/api/v2/channels/${slug}`, { signal }));
   const owner = normalizeCurrentUser(channel?.user, channel);
   const matchingOwner = owner?.username.toLocaleLowerCase() === username.toLocaleLowerCase() ? owner : null;
   if (matchingOwner?.profileImageUrl) return matchingOwner;
 
-  const response = await fetchJson(`https://kick.com/api/v1/users/${encodeURIComponent(username)}`, signal);
+  const response = await kickOptionalJson(`${KickApi.origin}/api/v1/users/${encodeURIComponent(username)}`, { signal });
   return normalizeCurrentUser(response) ?? matchingOwner;
 }
 
@@ -163,13 +155,7 @@ export async function getChannelUser(
   username: string,
   signal: AbortSignal,
 ): Promise<KickChatSender> {
-  const authorization = await waitForKickAuthorization(500);
-  const response = await fetchJson(
-    `https://kick.com/api/v2/channels/${encodeURIComponent(channelSlug)}/users/${encodeURIComponent(username)}`,
-    signal,
-    authorization ?? undefined,
-  );
-  const source = asRecord(asRecord(response)?.data) ?? asRecord(response);
+  const source = unwrapRecord(await fetchChannelUser(channelSlug, username, signal));
   const sources = [source];
   const id = firstNumber(sources, ['id', 'user.id']);
   const resolvedUsername = firstString(sources, ['username', 'user.username']);
@@ -193,17 +179,11 @@ export async function isUserModerationActive(
   username: string,
   signal: AbortSignal,
 ): Promise<boolean> {
-  const authorization = await waitForKickAuthorization(500);
-  const response = await fetchJson(
-    `https://kick.com/api/v2/channels/${encodeURIComponent(channelSlug)}/users/${encodeURIComponent(username)}`,
-    signal,
-    authorization ?? undefined,
-  );
-  return readUserModerationActive(response);
+  return readUserModerationActive(await fetchChannelUser(channelSlug, username, signal));
 }
 
 export function readUserModerationActive(response: unknown): boolean {
-  const source = asRecord(asRecord(response)?.data) ?? asRecord(response);
+  const source = unwrapRecord(response);
   return ['is_banned', 'banned', 'ban.is_banned', 'ban.active'].some((path) => readPath(source, path) === true);
 }
 
@@ -214,17 +194,10 @@ export async function getUserCardProfile(
 ): Promise<UserCardProfile> {
   const username = encodeURIComponent(sender.username);
   const slug = encodeURIComponent(sender.slug || sender.username);
-  const channelUser = waitForKickAuthorization(500).then((authorization) =>
-    fetchJson(
-      `https://kick.com/api/v2/channels/${encodeURIComponent(channelSlug)}/users/${username}`,
-      signal,
-      authorization ?? undefined,
-    ),
-  );
   const requests = await Promise.all([
-    channelUser,
-    fetchJson(`https://kick.com/api/v2/channels/${slug}`, signal),
-    fetchJson(`https://kick.com/api/v1/users/${username}`, signal),
+    fetchChannelUser(channelSlug, sender.username, signal),
+    kickOptionalJson(`${KickApi.origin}/api/v2/channels/${slug}`, { signal }),
+    kickOptionalJson(`${KickApi.origin}/api/v1/users/${username}`, { signal }),
   ]);
   const sources = requests.flatMap((response) => {
     const data = asRecord(response)?.data;
@@ -264,13 +237,13 @@ export async function getUserMessageHistory(
   cursor: number,
   signal: AbortSignal,
 ): Promise<UserCardHistoryPage> {
-  const authorization = await waitForKickAuthorization(1_000);
-  const response = await fetchJson(
-    `https://kick.com/api/v2/channels/${channelId}/users/${userId}/messages?cursor=${cursor}`,
-    signal,
-    authorization ?? undefined,
+  const payload = unwrapRecord(
+    await kickOptionalJson(`${KickApi.origin}/api/v2/channels/${channelId}/users/${userId}/messages?cursor=${cursor}`, {
+      auth: true,
+      authTimeoutMs: 1_000,
+      signal,
+    }),
   );
-  const payload = asRecord(asRecord(response)?.data) ?? asRecord(response);
   const rawMessages = payload?.messages;
   const messages = Array.isArray(rawMessages)
     ? rawMessages.flatMap((value) => {
@@ -323,7 +296,7 @@ export function responseHasUserRole(response: unknown, role: UserCardRole, sende
 }
 
 function getRoleEndpoint(channelSlug: string, role: UserCardRole): string {
-  return `https://kick.com/api/internal/v1/channels/${encodeURIComponent(channelSlug)}/community/${role}s`;
+  return `${KickApi.origin}/api/internal/v1/channels/${encodeURIComponent(channelSlug)}/community/${role}s`;
 }
 
 export async function getUserCardRoles(
@@ -333,8 +306,13 @@ export async function getUserCardRoles(
 ): Promise<UserCardRoles> {
   const roles = await Promise.all(
     roleKeys.map(async (role) => {
-      const response = await kickApiRequest(getRoleEndpoint(channelSlug, role), { method: 'GET' }, signal);
-      return responseHasUserRole(await response.json(), role, sender);
+      const payload = await kickJson(getRoleEndpoint(channelSlug, role), {
+        method: 'GET',
+        auth: true,
+        xsrf: true,
+        signal,
+      });
+      return responseHasUserRole(payload, role, sender);
     }),
   );
   return { moderator: roles[0] ?? false, vip: roles[1] ?? false, og: roles[2] ?? false };
@@ -347,8 +325,10 @@ export async function setUserCardRole(
   enabled: boolean,
 ): Promise<void> {
   const endpoint = getRoleEndpoint(channelSlug, role);
-  await kickApiRequest(
+  await kickRequest(
     enabled ? endpoint : `${endpoint}/${encodeURIComponent(sender.username)}`,
-    enabled ? { method: 'POST', body: JSON.stringify({ username: sender.username }) } : { method: 'DELETE' },
+    enabled
+      ? { method: 'POST', auth: true, xsrf: true, json: { username: sender.username } }
+      : { method: 'DELETE', auth: true, xsrf: true },
   );
 }

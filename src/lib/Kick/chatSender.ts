@@ -1,6 +1,7 @@
 import { asRecord } from '~/common/objects';
+import { raceAbort } from '~/lib/http';
 import { hasChatSession, publishSentChatMessage } from '~/lib/Kick/realtime';
-import { kickApiRequest } from '~/lib/Kick/request';
+import { KickApi, kickJson } from '~/lib/Kick/request';
 
 const sendTimeout = 15_000;
 let lastMessageReference = 0;
@@ -8,25 +9,6 @@ let lastMessageReference = 0;
 interface PendingSend {
   body: string;
   response: Promise<Response>;
-}
-
-function waitForSend(response: Promise<Response>, signal?: AbortSignal | null): Promise<Response> {
-  if (!signal) return response;
-  signal.throwIfAborted();
-  return new Promise((resolve, reject) => {
-    const abort = (): void => reject(signal.reason);
-    signal.addEventListener('abort', abort, { once: true });
-    response.then(
-      (value) => {
-        signal.removeEventListener('abort', abort);
-        resolve(value);
-      },
-      (error: unknown) => {
-        signal.removeEventListener('abort', abort);
-        reject(error);
-      },
-    );
-  });
 }
 
 function createMessageReference(): string {
@@ -44,7 +26,7 @@ export function interceptChatSender(): () => void {
     const request = input instanceof Request ? input : null;
     const callerSignal = init?.signal ?? request?.signal;
     const url = new URL(request?.url ?? String(input), location.href);
-    const match = url.origin === 'https://kick.com' ? url.pathname.match(/^\/api\/v2\/messages\/send\/(\d+)$/u) : null;
+    const match = url.origin === KickApi.origin ? url.pathname.match(/^\/api\/v2\/messages\/send\/(\d+)$/u) : null;
     const chatroomId = Number(match?.[1]);
     if ((init?.method ?? request?.method ?? 'GET').toUpperCase() !== 'POST' || !hasChatSession(chatroomId))
       return previousFetch.call(this, input, init);
@@ -62,7 +44,7 @@ export function interceptChatSender(): () => void {
     const reference = typeof payload.message_ref === 'string' ? payload.message_ref : '';
     const key = `${chatroomId}/${reference}`;
     const existing = reference ? pending.get(key) : null;
-    if (existing?.body === body) return (await waitForSend(existing.response, callerSignal)).clone();
+    if (existing?.body === body) return (await raceAbort(existing.response, callerSignal)).clone();
 
     const controller = new AbortController();
     const abort = (): void => controller.abort(callerSignal?.reason ?? lifecycle.signal.reason);
@@ -111,19 +93,17 @@ export function interceptChatSender(): () => void {
 /** Feature sends use the same endpoint and confirmation path as the native input. */
 export async function sendChatMessage(chatroomId: number, content: string, signal?: AbortSignal): Promise<void> {
   if (!Number.isSafeInteger(chatroomId) || chatroomId <= 0 || !content.trim()) throw new Error('Invalid chat message.');
-  const deadline = AbortSignal.timeout(sendTimeout);
-  const requestSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
-  const response = await kickApiRequest(
-    `https://kick.com/api/v2/messages/send/${chatroomId}`,
-    {
-      method: 'POST',
-      body: JSON.stringify({ content, type: 'message', message_ref: createMessageReference() }),
-    },
-    requestSignal,
-  );
+  const result = await kickJson(`${KickApi.origin}/api/v2/messages/send/${chatroomId}`, {
+    method: 'POST',
+    auth: true,
+    xsrf: true,
+    json: { content, type: 'message', message_ref: createMessageReference() },
+    timeoutMs: sendTimeout,
+    signal,
+  });
   // Also support feature sends when rebuilt chat is disabled.
-  const result: unknown = await response.json();
   const status = asRecord(asRecord(result)?.status);
-  if (status?.error === true)
+  if (status?.error === true) {
     throw new Error(typeof status.message === 'string' ? status.message : 'Could not send message.');
+  }
 }

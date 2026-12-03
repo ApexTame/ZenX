@@ -1,16 +1,8 @@
-import { asRecord } from '~/common/objects';
-import { waitForKickAuthorization } from '~/lib/Kick/request';
+import { asRecord, readHttpsUrl } from '~/common/objects';
+import { KickApi, kickJson, kickRequest } from '~/lib/Kick/request';
 import type { DropCampaign, DropReward } from '~/types/drops';
 
-function httpsUrl(value: unknown, base = 'https://kick.com'): string {
-  if (typeof value !== 'string' || !value.trim()) return '';
-  try {
-    const url = new URL(value, base);
-    return url.protocol === 'https:' ? url.href : '';
-  } catch {
-    return '';
-  }
-}
+const dropsApi = `${KickApi.webOrigin}/api/v1/drops`;
 
 export function parseDropCampaigns(value: unknown): DropCampaign[] {
   if (!Array.isArray(value)) throw new Error('Kick returned incomplete Drop details.');
@@ -27,8 +19,8 @@ export function parseDropCampaigns(value: unknown): DropCampaign[] {
       return [];
     const category = asRecord(campaign.category);
     const duration = Math.floor((Date.parse(campaign.ends_at) - Date.parse(campaign.starts_at)) / 60_000);
-    const rewards = campaign.rewards.flatMap((entry): DropReward[] => {
-      const reward = asRecord(entry);
+    const rewards = campaign.rewards.flatMap((rewardEntry): DropReward[] => {
+      const reward = asRecord(rewardEntry);
       if (
         typeof reward?.id !== 'string' ||
         !reward.id ||
@@ -42,7 +34,7 @@ export function parseDropCampaigns(value: unknown): DropCampaign[] {
         {
           id: reward.id,
           name: reward.name,
-          imageUrl: httpsUrl(reward.image_url, 'https://ext.kick.com/'),
+          imageUrl: readHttpsUrl(reward, 'image_url', 'https://ext.kick.com/') ?? '',
           requiredMinutes:
             Number.isFinite(duration) && duration > 0
               ? Math.min(reward.required_units, duration)
@@ -68,7 +60,7 @@ export function parseDropCampaigns(value: unknown): DropCampaign[] {
           typeof category?.slug === 'string'
             ? `https://kick.com/category/${encodeURIComponent(category.slug)}/drops`
             : 'https://kick.com/drops/campaigns',
-        connectUrl: httpsUrl(campaign.connect_url),
+        connectUrl: readHttpsUrl(campaign, 'connect_url', KickApi.origin) ?? '',
         connected: campaign.user_app_connected === true,
         rewards,
       },
@@ -76,28 +68,14 @@ export function parseDropCampaigns(value: unknown): DropCampaign[] {
   });
 }
 
-const dropsApi = 'https://web.kick.com/api/v1/drops';
-
-async function requestDrops(path: string, options: RequestInit, signal: AbortSignal): Promise<Response> {
-  const authorization = await waitForKickAuthorization(3_000, signal);
-  const response = await fetch(`${dropsApi}/${path}`, {
-    ...options,
-    credentials: 'include',
-    headers: {
-      Accept: 'application/json',
-      'X-App-Platform': 'web',
-      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-      ...(authorization ? { Authorization: authorization } : {}),
-    },
-    signal,
-  });
-  if (!response.ok) throw new Error(`Could not load Kick Drops (${response.status}).`);
-  return response;
-}
-
 async function readCampaigns(path: string, signal: AbortSignal): Promise<DropCampaign[]> {
-  const response = await requestDrops(path, { method: 'GET' }, signal);
-  return parseDropCampaigns(asRecord(await response.json())?.data);
+  const payload = await kickJson(`${dropsApi}/${path}`, {
+    method: 'GET',
+    auth: true,
+    signal,
+    errorLabel: 'Could not load Kick Drops',
+  });
+  return parseDropCampaigns(asRecord(payload)?.data);
 }
 
 export function getDropCampaigns(signal: AbortSignal): Promise<DropCampaign[]> {
@@ -109,12 +87,11 @@ export function getDropInventory(signal: AbortSignal): Promise<DropCampaign[]> {
 }
 
 export async function claimDrop(campaignId: string, rewardId: string, signal: AbortSignal): Promise<void> {
-  await requestDrops(
-    'claim',
-    {
-      method: 'POST',
-      body: JSON.stringify({ campaign_id: campaignId, reward_id: rewardId }),
-    },
+  await kickRequest(`${dropsApi}/claim`, {
+    method: 'POST',
+    auth: true,
+    json: { campaign_id: campaignId, reward_id: rewardId },
     signal,
-  );
+    errorLabel: 'Could not load Kick Drops',
+  });
 }

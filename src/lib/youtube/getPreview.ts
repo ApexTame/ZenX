@@ -1,4 +1,5 @@
 import { asRecord, readHttpsUrl, readString } from '~/common/objects';
+import { createPromiseCache, fetchJson } from '~/lib/http';
 
 type YouTubePreviewKind = 'video' | 'playlist';
 
@@ -16,8 +17,7 @@ export interface YouTubePreview {
   thumbnailUrl: string;
 }
 
-const PreviewCacheLimit = 100;
-const previewCache = new Map<string, Promise<YouTubePreview | null>>();
+const previewCache = createPromiseCache<string, YouTubePreview | null>({ limit: 100 });
 
 function isYouTubeHost(hostname: string): boolean {
   return (
@@ -89,27 +89,20 @@ export function normalizeYouTubePreview(value: unknown, target: YouTubePreviewTa
   return title && author && thumbnailUrl ? { id: target.id, kind: target.kind, title, author, thumbnailUrl } : null;
 }
 
-async function requestYouTubeOEmbed(canonicalUrl: string, signal?: AbortSignal): Promise<unknown> {
-  const timeout = AbortSignal.timeout(10_000);
-  const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
-  const response = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(canonicalUrl)}&format=json`, {
-    headers: { Accept: 'application/json' },
-    signal: requestSignal,
-  });
-
-  // Cache unavailable or non-embeddable links as null so repeated chat messages do not keep retrying them.
-  if (response.status === 400 || response.status === 401 || response.status === 403 || response.status === 404) {
-    return null;
-  }
-  if (!response.ok) throw new Error(`Could not load the YouTube preview (${response.status}).`);
-  return response.json();
-}
-
 async function requestYouTubePreview(
   target: YouTubePreviewTarget,
   signal?: AbortSignal,
 ): Promise<YouTubePreview | null> {
-  const payload = await requestYouTubeOEmbed(target.canonicalUrl, signal);
+  // Cache unavailable or non-embeddable links as null so repeated chat messages do not keep retrying them.
+  const payload = await fetchJson(
+    `https://www.youtube.com/oembed?url=${encodeURIComponent(target.canonicalUrl)}&format=json`,
+    {
+      allowStatuses: [400, 401, 403, 404],
+      timeoutMs: 10_000,
+      signal,
+      errorLabel: 'Could not load the YouTube preview',
+    },
+  );
   if (payload === null) return null;
 
   const preview = normalizeYouTubePreview(payload, target);
@@ -118,18 +111,5 @@ async function requestYouTubePreview(
 }
 
 export function getYouTubePreview(target: YouTubePreviewTarget): Promise<YouTubePreview | null> {
-  const cached = previewCache.get(target.id);
-  if (cached) return cached;
-
-  if (previewCache.size >= PreviewCacheLimit) {
-    const oldestId = previewCache.keys().next().value;
-    if (typeof oldestId === 'string') previewCache.delete(oldestId);
-  }
-
-  const request = requestYouTubePreview(target).catch((error: unknown): never => {
-    previewCache.delete(target.id);
-    throw error;
-  });
-  previewCache.set(target.id, request);
-  return request;
+  return previewCache.getOrLoad(target.id, () => requestYouTubePreview(target));
 }

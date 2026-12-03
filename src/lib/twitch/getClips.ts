@@ -1,4 +1,5 @@
 import { asRecord, readHttpsUrl, readString } from '~/common/objects';
+import { createPromiseCache, fetchJson } from '~/lib/http';
 
 export interface TwitchClipPreview {
   slug: string;
@@ -8,8 +9,25 @@ export interface TwitchClipPreview {
   thumbnailUrl: string;
 }
 
-const ClipPreviewCacheLimit = 100;
-const clipPreviewCache = new Map<string, Promise<TwitchClipPreview | null>>();
+const clipPreviewCache = createPromiseCache<string, TwitchClipPreview | null>({ limit: 100 });
+
+const clipPreviewQuery = `
+  query GetClipPreview($slug: ID!) {
+    clip(slug: $slug) {
+      slug
+      title
+      thumbnailURL(width: 260, height: 147)
+      broadcaster {
+        displayName
+        login
+      }
+      curator {
+        displayName
+        login
+      }
+    }
+  }
+`;
 
 function isValidClipSlug(slug: string | null | undefined): slug is string {
   return typeof slug === 'string' && /^[A-Za-z0-9_-]{4,128}$/u.test(slug);
@@ -61,46 +79,18 @@ export function normalizeTwitchClipPreview(value: unknown, slug: string): Twitch
   };
 }
 
-async function requestTwitchClip(slug: string, signal?: AbortSignal): Promise<Record<string, unknown> | null> {
-  const timeout = AbortSignal.timeout(10_000);
-  const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
-  const response = await fetch('https://gql.twitch.tv/gql', {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'Client-Id': 'kimne78kx3ncx6brgo4mv6wki5h1ko',
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      query: `
-        query GetClipPreview($slug: ID!) {
-          clip(slug: $slug) {
-            slug
-            title
-            thumbnailURL(width: 260, height: 147)
-            broadcaster {
-              displayName
-              login
-            }
-            curator {
-              displayName
-              login
-            }
-          }
-        }
-      `,
-      variables: { slug },
-    }),
-    signal: requestSignal,
-  });
-
-  if (response.status === 400 || response.status === 404) return null;
-  if (!response.ok) throw new Error(`Could not load the Twitch clip preview (${response.status}).`);
-  return asRecord(await response.json());
-}
-
 async function requestTwitchClipPreview(slug: string, signal?: AbortSignal): Promise<TwitchClipPreview | null> {
-  const payload = await requestTwitchClip(slug, signal);
+  const payload = asRecord(
+    await fetchJson('https://gql.twitch.tv/gql', {
+      method: 'POST',
+      headers: { 'Client-Id': 'kimne78kx3ncx6brgo4mv6wki5h1ko' },
+      json: { query: clipPreviewQuery, variables: { slug } },
+      allowStatuses: [400, 404],
+      timeoutMs: 10_000,
+      signal,
+      errorLabel: 'Could not load the Twitch clip preview',
+    }),
+  );
   if (!payload) return null;
   if (Array.isArray(payload.errors) && payload.errors.length > 0) {
     throw new Error('Twitch returned an error while loading clip details.');
@@ -115,18 +105,5 @@ async function requestTwitchClipPreview(slug: string, signal?: AbortSignal): Pro
 }
 
 export function getTwitchClipPreview(slug: string): Promise<TwitchClipPreview | null> {
-  const cached = clipPreviewCache.get(slug);
-  if (cached) return cached;
-
-  if (clipPreviewCache.size >= ClipPreviewCacheLimit) {
-    const oldestSlug = clipPreviewCache.keys().next().value;
-    if (typeof oldestSlug === 'string') clipPreviewCache.delete(oldestSlug);
-  }
-
-  const request = requestTwitchClipPreview(slug).catch((error: unknown): never => {
-    clipPreviewCache.delete(slug);
-    throw error;
-  });
-  clipPreviewCache.set(slug, request);
-  return request;
+  return clipPreviewCache.getOrLoad(slug, () => requestTwitchClipPreview(slug));
 }

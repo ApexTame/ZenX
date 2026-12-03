@@ -1,18 +1,8 @@
+import { asRecord, readString } from '~/common/objects';
+import { fetchJson, withTimeoutSignal } from '~/lib/http';
+import { getSevenTvUserConnection, SevenTvGraphQlUrl } from '~/lib/seventv/api';
 import type { SevenTvBadge, SevenTvPaint, SevenTvUserCosmetics } from '~/types/seventv';
 
-interface SevenTvUserStyle {
-  paint_id?: string | null;
-  badge_id?: string | null;
-}
-
-interface SevenTvUserResponse {
-  user?: {
-    style?: SevenTvUserStyle | null;
-  } | null;
-}
-
-const sevenTvApi = 'https://7tv.io/v3';
-const sevenTvGraphQl = 'https://api.7tv.app/v3/gql';
 const cosmeticsQuery = `
   query GetCosmetics($list: [ObjectID!]) {
     cosmetics(list: $list) {
@@ -26,54 +16,91 @@ const cosmeticsQuery = `
   }
 `;
 
-interface CosmeticsResponse {
-  data?: {
-    cosmetics?: {
-      paints?: SevenTvPaint[];
-      badges?: SevenTvBadge[];
-    };
+const validPaintFunctions = new Set<SevenTvPaint['function']>(['LINEAR_GRADIENT', 'RADIAL_GRADIENT', 'URL']);
+
+function parsePaint(value: unknown): SevenTvPaint | null {
+  const paint = asRecord(value);
+  const id = readString(paint, 'id');
+  const fn = paint?.function;
+  if (!id || typeof fn !== 'string' || !validPaintFunctions.has(fn as SevenTvPaint['function'])) return null;
+
+  const stops = Array.isArray(paint?.stops)
+    ? paint.stops.flatMap((entry) => {
+        const stop = asRecord(entry);
+        return typeof stop?.at === 'number' && typeof stop.color === 'number'
+          ? [{ at: stop.at, color: stop.color }]
+          : [];
+      })
+    : [];
+  const shadows = Array.isArray(paint?.shadows)
+    ? paint.shadows.flatMap((entry) => {
+        const shadow = asRecord(entry);
+        return typeof shadow?.x_offset === 'number' &&
+          typeof shadow.y_offset === 'number' &&
+          typeof shadow.radius === 'number' &&
+          typeof shadow.color === 'number'
+          ? [{ x_offset: shadow.x_offset, y_offset: shadow.y_offset, radius: shadow.radius, color: shadow.color }]
+          : [];
+      })
+    : [];
+
+  return {
+    id,
+    name: typeof paint?.name === 'string' ? paint.name : '',
+    function: fn as SevenTvPaint['function'],
+    color: typeof paint?.color === 'number' ? paint.color : null,
+    angle: typeof paint?.angle === 'number' ? paint.angle : 0,
+    shape: typeof paint?.shape === 'string' ? paint.shape : '',
+    image_url: typeof paint?.image_url === 'string' ? paint.image_url : '',
+    repeat: paint?.repeat === true,
+    stops,
+    shadows,
   };
 }
 
-async function fetchJson<Response>(url: string, init: RequestInit, allowMissing = false): Promise<Response | null> {
-  const response = await fetch(url, init);
-  if (allowMissing && response.status === 404) return null;
-  if (!response.ok) throw new Error(`7TV cosmetics request failed (${response.status}).`);
-  return response.json() as Promise<Response>;
-}
-
-function emptyCosmetics(): SevenTvUserCosmetics {
-  return { paint: null, badge: null };
+function parseBadge(value: unknown): SevenTvBadge | null {
+  const badge = asRecord(value);
+  const id = readString(badge, 'id');
+  if (!id) return null;
+  return {
+    id,
+    name: typeof badge?.name === 'string' ? badge.name : '',
+    tooltip: typeof badge?.tooltip === 'string' ? badge.tooltip : '',
+  };
 }
 
 export async function getSevenTvUserCosmetics(
   kickUserId: number,
   signal?: AbortSignal,
 ): Promise<SevenTvUserCosmetics | null> {
-  const timeout = AbortSignal.timeout(10_000);
-  const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
-  const connection = await fetchJson<SevenTvUserResponse>(
-    `${sevenTvApi}/users/KICK/${kickUserId}`,
-    { headers: { Accept: 'application/json' }, signal: requestSignal },
-    true,
-  );
-  const style = connection?.user?.style;
+  const requestSignal = withTimeoutSignal(10_000, signal);
+  const connection = await getSevenTvUserConnection(kickUserId, requestSignal, '7TV cosmetics request failed');
+  const style = asRecord(asRecord(asRecord(connection)?.user)?.style);
   if (!style) return null;
 
-  const cosmeticIds = [style.paint_id, style.badge_id].filter((id): id is string => Boolean(id));
-  if (!cosmeticIds.length) return emptyCosmetics();
+  const paintId = readString(style, 'paint_id');
+  const badgeId = readString(style, 'badge_id');
+  const cosmeticIds = [paintId, badgeId].filter((id): id is string => id !== null);
+  if (!cosmeticIds.length) return { paint: null, badge: null };
 
-  const result = await fetchJson<CosmeticsResponse>(sevenTvGraphQl, {
+  const result = await fetchJson(SevenTvGraphQlUrl, {
     method: 'POST',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query: cosmeticsQuery, variables: { list: cosmeticIds } }),
+    json: { query: cosmeticsQuery, variables: { list: cosmeticIds } },
     signal: requestSignal,
+    errorLabel: '7TV cosmetics request failed',
   });
-  const cosmetics = result?.data?.cosmetics;
+  const cosmetics = asRecord(asRecord(asRecord(result)?.data)?.cosmetics);
   if (!cosmetics) throw new Error('7TV returned no cosmetics response.');
 
+  const paints = Array.isArray(cosmetics.paints)
+    ? cosmetics.paints.map(parsePaint).filter((paint): paint is SevenTvPaint => paint !== null)
+    : [];
+  const badges = Array.isArray(cosmetics.badges)
+    ? cosmetics.badges.map(parseBadge).filter((badge): badge is SevenTvBadge => badge !== null)
+    : [];
+
   return {
-    paint: cosmetics.paints?.find((paint) => paint.id === style.paint_id) ?? null,
-    badge: cosmetics.badges?.find((badge) => badge.id === style.badge_id) ?? null,
+    paint: paintId ? (paints.find((paint) => paint.id === paintId) ?? null) : null,
+    badge: badgeId ? (badges.find((badge) => badge.id === badgeId) ?? null) : null,
   };
 }

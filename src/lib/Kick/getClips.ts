@@ -1,4 +1,6 @@
-import { asRecord, readString } from '~/common/objects';
+import { asRecord, readHttpsUrl, readString } from '~/common/objects';
+import { createPromiseCache } from '~/lib/http';
+import { KickApi, kickJson } from '~/lib/Kick/request';
 
 export interface KickClipPreview {
   id: string;
@@ -16,8 +18,7 @@ export interface KickClipSource {
   duration: number;
 }
 
-const ClipPreviewCacheLimit = 100;
-const clipPreviewCache = new Map<string, Promise<KickClipPreview>>();
+const clipPreviewCache = createPromiseCache<string, KickClipPreview>({ limit: 100 });
 
 export function getKickClipId(value: string): string | null {
   try {
@@ -29,9 +30,26 @@ export function getKickClipId(value: string): string | null {
   }
 }
 
-export function normalizeKickClipPreview(value: unknown): KickClipPreview | null {
+export function unwrapKickClipRecord(value: unknown): Record<string, unknown> | null {
   const payload = asRecord(value);
-  const clip = asRecord(payload?.clip) ?? payload;
+  return asRecord(payload?.clip) ?? payload;
+}
+
+export async function fetchKickClipRecord(
+  clipId: string,
+  signal?: AbortSignal,
+  errorLabel = 'Could not load the Kick clip',
+): Promise<Record<string, unknown> | null> {
+  const payload = await kickJson(`${KickApi.origin}/api/v2/clips/${encodeURIComponent(clipId)}`, {
+    signal,
+    webPlatform: false,
+    errorLabel,
+  });
+  return unwrapKickClipRecord(payload);
+}
+
+export function normalizeKickClipPreview(value: unknown): KickClipPreview | null {
+  const clip = unwrapKickClipRecord(value);
   const creator = asRecord(clip?.creator);
   const id = readString(clip, 'id');
   const title = readString(clip, 'title');
@@ -41,53 +59,28 @@ export function normalizeKickClipPreview(value: unknown): KickClipPreview | null
   return id && title && creatorName && thumbnailUrl ? { id, title, creator: creatorName, thumbnailUrl } : null;
 }
 
-async function requestKickClipPreview(clipId: string): Promise<KickClipPreview> {
-  const preview = normalizeKickClipPreview(await requestKickClip(clipId));
-  if (!preview) throw new Error('Kick returned incomplete clip preview details.');
-  return preview;
-}
-
-async function requestKickClip(clipId: string, signal?: AbortSignal): Promise<unknown> {
-  const response = await fetch(`https://kick.com/api/v2/clips/${encodeURIComponent(clipId)}`, {
-    credentials: 'include',
-    headers: { Accept: 'application/json' },
-    signal,
-  });
-  if (!response.ok) throw new Error(`Could not load the Kick clip preview (${response.status}).`);
-
-  return response.json();
-}
-
 export async function getKickClipSource(clipId: string, signal?: AbortSignal): Promise<KickClipSource> {
-  const payload = asRecord(await requestKickClip(clipId, signal));
-  const clip = asRecord(payload?.clip) ?? payload;
+  const clip = await fetchKickClipRecord(clipId, signal, 'Could not load the Kick clip preview');
   const title = readString(clip, 'title');
-  const url = readString(clip, 'video_url') ?? readString(clip, 'clip_url');
+  const url = readHttpsUrl(clip, 'video_url') ?? readHttpsUrl(clip, 'clip_url');
   const duration = clip?.duration;
   const channel = asRecord(clip?.channel);
   const creator = asRecord(clip?.creator);
   const channelName = readString(channel, 'username') ?? readString(channel, 'slug') ?? 'Kick';
   const creatorName = readString(creator, 'username') ?? '';
   const thumbnailUrl = readString(clip, 'thumbnail_url') ?? '';
-  if (!title || !url || new URL(url).protocol !== 'https:') throw new Error('Kick returned no downloadable clip.');
-  if (typeof duration !== 'number' || !Number.isFinite(duration) || duration <= 0)
+  if (!title || !url) throw new Error('Kick returned no downloadable clip.');
+  if (typeof duration !== 'number' || !Number.isFinite(duration) || duration <= 0) {
     throw new Error('Kick returned no valid clip duration.');
+  }
   return { channelName, creatorName, title, thumbnailUrl, url, duration };
 }
 
 export function getKickClipPreview(clipId: string): Promise<KickClipPreview> {
-  const cached = clipPreviewCache.get(clipId);
-  if (cached) return cached;
-
-  if (clipPreviewCache.size >= ClipPreviewCacheLimit) {
-    const oldestClipId = clipPreviewCache.keys().next().value;
-    if (typeof oldestClipId === 'string') clipPreviewCache.delete(oldestClipId);
-  }
-
-  const request = requestKickClipPreview(clipId).catch((error: unknown): never => {
-    clipPreviewCache.delete(clipId);
-    throw error;
+  return clipPreviewCache.getOrLoad(clipId, async () => {
+    const clip = await fetchKickClipRecord(clipId, undefined, 'Could not load the Kick clip preview');
+    const preview = normalizeKickClipPreview(clip);
+    if (!preview) throw new Error('Kick returned incomplete clip preview details.');
+    return preview;
   });
-  clipPreviewCache.set(clipId, request);
-  return request;
 }
