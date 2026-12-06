@@ -24,7 +24,6 @@ const sourcePaths = [
   'tsconfig.app.json',
   'tsconfig.node.json',
   'README.md',
-  'PRIVACY.md',
 ];
 
 function normalizeTarget(value: string | undefined): PackageSelection | null {
