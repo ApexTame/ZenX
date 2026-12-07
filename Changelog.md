@@ -1,3 +1,8 @@
+# December 7, 2026
+
+- Fixed: ZenX Emote Button and Emote Suggestions not appearing after Kick's chat update, keeping Kick's native suggestion menu hidden when typing emotes.
+- Improved: Sub Gifter badges in chat now show all 28 Kick gifting milestones accurately.
+
 # December 2, 2026
 
 - Added: VOD Sections under Video > VODs & Clips to show automatic chapters on the VOD progress bar and seek preview.

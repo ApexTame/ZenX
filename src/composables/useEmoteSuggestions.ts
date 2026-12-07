@@ -136,9 +136,8 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
     };
   }, [editor, refresh]);
 
-  const queryActive = enabled && query !== null;
   useEffect(() => {
-    if (!queryActive) return;
+    if (!enabled) return;
     return watchReactHost(
       (props, fiber) =>
         props.id === 'chat-emote-suggestion-panel' && Boolean(getChatSuggestionPanel(fiber, wrapper, 'emote')),
@@ -148,7 +147,7 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
       },
       wrapper.ownerDocument,
     );
-  }, [queryActive, wrapper]);
+  }, [enabled, wrapper]);
 
   const handleKeyDown = useEffectEvent((event: KeyboardEvent): void => {
     if (!editor || !(event.target instanceof Node) || (event.target !== editor && !editor.contains(event.target))) {

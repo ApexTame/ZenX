@@ -8,6 +8,7 @@ import {
 } from '~/composables/UseReactHook';
 import type { ReactFiber } from '~/composables/UseReactHook';
 import { getKickRoute } from '~/common/kickRoute';
+import { asRecord } from '~/common/objects';
 import { EmoteButton } from '~/modules/chat/emote-button/components/EmoteMenuButton';
 
 export type EmoteButtonPlacement = 'input' | 'below';
@@ -17,10 +18,24 @@ function isNativeEmoteButton(fiber: ReactFiber<Record<string, unknown>>): boolea
   return typeof fiber.type === 'function' && icon?.displayName === 'SmileIcon';
 }
 
+type ButtonStateDispatch = (value: unknown) => void;
+
+// Kick adds store/selector hooks ahead of its button ref useState; walk the hook list rather than assuming hook #0.
+function findNativeButtonDispatch(fiber: ReactFiber, button: HTMLButtonElement): ButtonStateDispatch | null {
+  let fallback: ButtonStateDispatch | null = null;
+  for (let hook = fiber.memoizedState; hook; hook = hook.next) {
+    const dispatch = asRecord(Reflect.get(hook, 'queue'))?.dispatch;
+    if (typeof dispatch !== 'function') continue;
+    if (hook.memoizedState === button || hook.memoizedState === null) return dispatch as ButtonStateDispatch;
+    fallback ??= dispatch as ButtonStateDispatch;
+  }
+  return fallback;
+}
+
 interface NativeEmoteButton {
   fiber: ReactFiber;
   button: HTMLButtonElement;
-  dispatch: (value: unknown) => void;
+  dispatch: ButtonStateDispatch;
   renderer: unknown;
   revision: number;
 }
@@ -55,9 +70,8 @@ export function mountEmoteButton(placement: EmoteButtonPlacement): () => void {
           nativeButtons.get(nativeFiber) ?? (nativeFiber.alternate && nativeButtons.get(nativeFiber.alternate));
         if (!native) {
           const button = getReactHost(nativeFiber);
-          const state = nativeFiber.memoizedState as { queue?: { dispatch?: (value: unknown) => void } } | null;
-          const dispatch = state?.queue?.dispatch;
-          if (!(button instanceof HTMLButtonElement) || typeof dispatch !== 'function') return null;
+          const dispatch = button instanceof HTMLButtonElement ? findNativeButtonDispatch(nativeFiber, button) : null;
+          if (!(button instanceof HTMLButtonElement) || !dispatch) return null;
           native = { fiber: nativeFiber, button, dispatch, renderer: nativeFiber.type, revision: 0 };
         } else if (native.renderer !== nativeFiber.type) {
           // Kick can reset the renderer without replacing the input wrapper.
