@@ -97,21 +97,37 @@ export function SidebarRuntime(): React.JSX.Element | null {
   const sort = useToggleSetting('sidebar-viewer-sort');
   const autoExpand = useToggleSetting('auto-expand-following');
   const pinned = useToggleSetting('sidebar-favorites');
+  const showHiddenViewerCounts = useToggleSetting('show-hidden-viewer-count');
+
+  const channels = useMemo(
+    () =>
+      showHiddenViewerCounts
+        ? native.channels.map((channel) => (channel.showViewerCount ? channel : { ...channel, showViewerCount: true }))
+        : native.channels,
+    [native.channels, showHiddenViewerCounts],
+  );
 
   const pinnedSlugs = useMemo(
     () => (pinned ? new Set(favorites.channels.map(({ slug }) => slug)) : null),
     [pinned, favorites.channels],
   );
   const onlineUnavailable =
-    tabs &&
-    native.complete &&
-    !native.channels.some((channel) => channel.isLive && !pinnedSlugs?.has(channel.channelSlug));
+    tabs && native.complete && !channels.some((channel) => channel.isLive && !pinnedSlugs?.has(channel.channelSlug));
 
-  const { channels: favoriteChannels, error: favoriteError } = useFavoriteChannels(
+  const { channels: rawFavoriteChannels, error: favoriteError } = useFavoriteChannels(
     pinned ? favorites.channels : EmptyFavorites,
-    native.channels,
+    channels,
     native.complete || native.error,
   );
+  const favoriteChannels = useMemo(() => {
+    if (!showHiddenViewerCounts) return rawFavoriteChannels;
+    return new Map(
+      [...rawFavoriteChannels.entries()].map(([slug, channel]) => [
+        slug,
+        channel.showViewerCount ? channel : { ...channel, showViewerCount: true },
+      ]),
+    );
+  }, [rawFavoriteChannels, showHiddenViewerCounts]);
 
   const shouldLoadAll = tabs || sort || autoExpand || pinned || Boolean(preferences.searchQuery);
   const { load } = native;
@@ -122,6 +138,7 @@ export function SidebarRuntime(): React.JSX.Element | null {
   const view = useMemo(
     (): SidebarView => ({
       ...native,
+      channels,
       ...preferences,
       tab: onlineUnavailable ? 'offline' : preferences.tab,
       tabs,
@@ -132,6 +149,7 @@ export function SidebarRuntime(): React.JSX.Element | null {
     }),
     [
       native,
+      channels,
       preferences,
       onlineUnavailable,
       tabs,

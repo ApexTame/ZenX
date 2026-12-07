@@ -2,6 +2,7 @@ import { Component, isValidElement } from 'react';
 import type { ReactNode } from 'react';
 import {
   hasNativeSidebarRow,
+  isSidebarViewerCountProp,
   mergeNativeSidebarRows,
   nativeSidebarChildren,
   replaceNativeSidebarChildren,
@@ -242,7 +243,7 @@ export class NativeFollowingView extends Component<NativeFollowingViewProps, Nat
         ? items.find((item) => 'Icon' in item.props && typeof item.props.children === 'string')
         : null) ?? this.props.heading;
 
-    const onlineRow = items.find((item) => typeof item.props.viewerCount === 'number') ?? null;
+    const onlineRow = items.find((item) => isSidebarViewerCountProp(item.props.viewerCount)) ?? null;
     const offlineRow = items.find((item) => item.props.gaEvent === 'click_sidebar_offline_channel') ?? null;
     this.templates = mergeNativeSidebarRows(this.templates, view.template?.rows);
     this.templates = mergeNativeSidebarRows(this.templates, { online: onlineRow, offline: offlineRow });

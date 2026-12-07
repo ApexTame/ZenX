@@ -1,5 +1,6 @@
 # December 7, 2026
 
+- Fixed: Hidden viewer counts showing in the sidebar even when Show Hidden Viewer Count is disabled after Kick's sidebar update.
 - Fixed: ZenX Emote Button and Emote Suggestions not appearing after Kick's chat update, keeping Kick's native suggestion menu hidden when typing emotes.
 - Improved: Sub Gifter badges in chat now show all 28 Kick gifting milestones accurately.
 

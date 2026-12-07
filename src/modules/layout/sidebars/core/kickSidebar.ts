@@ -83,11 +83,15 @@ function cloneFiberElement(fiber: ReactFiber | null | undefined): NativeSidebarE
     : null;
 }
 
+export function isSidebarViewerCountProp(value: unknown): value is number | null {
+  return typeof value === 'number' || value === null;
+}
+
 export function isNativeOnlineRow(fiber: ReactFiber<Record<string, unknown>>): boolean {
   return (
     typeof fiber.type === 'function' &&
     typeof fiber.memoizedProps?.slug === 'string' &&
-    typeof fiber.memoizedProps.viewerCount === 'number' &&
+    isSidebarViewerCountProp(fiber.memoizedProps.viewerCount) &&
     typeof fiber.memoizedProps.sectionName === 'string'
   );
 }
@@ -125,10 +129,10 @@ export function readSidebarChannel(props: Record<string, unknown>): FollowedChan
     profilePicture: typeof props.profilePicture === 'string' ? props.profilePicture : '',
     categoryName: typeof props.categoryName === 'string' ? props.categoryName : '',
     sessionTitle: typeof props.title === 'string' ? props.title : '',
-    isLive: props.gaEvent !== 'click_sidebar_offline_channel' && typeof props.viewerCount === 'number',
+    isLive: props.gaEvent !== 'click_sidebar_offline_channel' && isSidebarViewerCountProp(props.viewerCount),
     isReserved: props.isReserved === true,
     viewerCount: typeof props.viewerCount === 'number' ? props.viewerCount : 0,
-    showViewerCount: props.showViewCount !== false,
+    showViewerCount: props.viewerCount !== null && props.showViewCount !== false,
   };
 }
 

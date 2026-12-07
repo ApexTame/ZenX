@@ -60,7 +60,7 @@ function renderFallbackLinkRow(
             ...information.props,
             rightPart:
               isLive && viewers ? (
-                { ...viewers, props: { ...viewers.props, count: viewerCount, showViewCount: showViewerCount } }
+                { ...viewers, props: { ...viewers.props, count: showViewerCount ? viewerCount : null } }
               ) : status ? null : (
                 <OfflineIcon className="size-4 shrink-0 text-kick-asphaltBlack-700" />
               ),
@@ -106,8 +106,7 @@ export function NativeChannelRow({
         profilePicture: channel.profilePicture,
         categoryName: channel.categoryName,
         title: channel.sessionTitle,
-        viewerCount: channel.viewerCount,
-        showViewCount: channel.showViewerCount,
+        viewerCount: channel.showViewerCount ? channel.viewerCount : null,
         sectionName,
         gaEventParams,
         'data-testid': testId,
