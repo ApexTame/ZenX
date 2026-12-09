@@ -85,7 +85,10 @@ export function startSkipMatureWarning(pageDocument: Document = document): () =>
 
   const initialStore = asMatureContentStore(
     findReactComponent<Record<string, unknown>>(
-      (fiber) => asMatureContentStore(fiber.memoizedProps?.value) !== null,
+      (fiber) =>
+        typeof fiber.type === 'object' &&
+        fiber.type !== null &&
+        asMatureContentStore(fiber.memoizedProps?.value) !== null,
       getReactRoot(pageDocument),
     )?.memoizedProps?.value,
   );
@@ -93,6 +96,7 @@ export function startSkipMatureWarning(pageDocument: Document = document): () =>
 
   const stopWatching = watchReactComponents<Record<string, unknown>, MatureContentStore>({
     document: pageDocument,
+    filter: 'provider',
     identify: (fiber) => {
       const store = asMatureContentStore(fiber.memoizedProps?.value);
       return store ? { key: `kick-mature-content-store:${id(store)}`, data: store } : null;

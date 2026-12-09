@@ -4,7 +4,8 @@ import type { ReactFiber, ReactHook } from '~/composables/UseReactHook';
 
 type SetExpandedPanelId = (value: string | null) => void;
 
-interface ExpandedPanelStoreHook {
+interface ExpandedPanelBinding {
+  setExpandedPanelId: SetExpandedPanelId;
   getSelection: () => unknown;
   storeHook: ReactHook;
   syncStoreInst: { value: unknown; getSnapshot: () => unknown };
@@ -18,16 +19,8 @@ interface TrackedOwner {
 const EmotePickerPanelId = 'chat-emotes-picker-panel';
 const EmotePickerExpandedId = 'chat_emotes_picker';
 const RerenderSentinel = Symbol('zenx-emote-picker-rerender');
-
-function findSetExpandedPanelId(fiber: ReactFiber): SetExpandedPanelId | null {
-  for (let hook = fiber.memoizedState; hook; hook = hook.next) {
-    const value = hook.memoizedState;
-    if (typeof value === 'function' && /\{\s*expandedPanelId\s*:/.test(value.toString())) {
-      return value as SetExpandedPanelId;
-    }
-  }
-  return null;
-}
+const SetExpandedPanelPattern = /\{\s*expandedPanelId\s*:/;
+const ExpandedPanelSelectorPattern = /\.expandedPanelId\b/;
 
 function getLiveOwnerFiber(fiber: ReactFiber): ReactFiber {
   let root = fiber;
@@ -37,30 +30,43 @@ function getLiveOwnerFiber(fiber: ReactFiber): ReactFiber {
 }
 
 /**
- * Locate Kick's `useSyncExternalStoreWithSelector` hook pair for `expandedPanelId`.
- * Its `useMemo` hook holds `[[getSelection, getServerSelection], [getSnapshot, getServerSnapshot, selector, isEqual]]`,
- * and the following `useSyncExternalStore` hook holds React's `{ value, getSnapshot }` instance in `queue`.
+ * Locate Kick's `expandedPanelId` store hooks in a single pass:
+ * - the `useSyncExternalStoreWithSelector` `useMemo` + store snapshot hook pair (`queue: { value, getSnapshot }`)
+ * - the `setExpandedPanelId` action function
  */
-function findExpandedPanelStoreHook(fiber: ReactFiber): ExpandedPanelStoreHook | null {
+function findExpandedPanelBinding(fiber: ReactFiber): ExpandedPanelBinding | null {
+  let setExpandedPanelId: SetExpandedPanelId | null = null;
+  let getSelection: (() => unknown) | null = null;
+  let storeHook: ReactHook | null = null;
+  let syncStoreInst: { value: unknown; getSnapshot: () => unknown } | null = null;
+
   for (let hook = fiber.memoizedState; hook; hook = hook.next) {
-    const memo = hook.memoizedState;
-    if (!Array.isArray(memo) || memo.length !== 2) continue;
-    const [selectors, deps] = memo;
+    const value = hook.memoizedState;
+    if (!setExpandedPanelId && typeof value === 'function' && SetExpandedPanelPattern.test(value.toString())) {
+      setExpandedPanelId = value as SetExpandedPanelId;
+      if (storeHook) break;
+      continue;
+    }
+
+    if (storeHook || !Array.isArray(value) || value.length !== 2) continue;
+    const [selectors, deps] = value;
     if (!Array.isArray(selectors) || typeof selectors[0] !== 'function') continue;
     if (!Array.isArray(deps) || deps.length < 3 || typeof deps[2] !== 'function') continue;
-    if (!/\.expandedPanelId\b/.test(deps[2].toString())) continue;
+    if (!ExpandedPanelSelectorPattern.test(deps[2].toString())) continue;
 
-    const storeHook = hook.next;
-    const queue = asRecord(storeHook?.queue);
-    if (!storeHook || !queue || !('value' in queue) || typeof queue.getSnapshot !== 'function') continue;
+    const nextHook = hook.next;
+    const queue = asRecord(nextHook?.queue);
+    if (!nextHook || !queue || !('value' in queue) || typeof queue.getSnapshot !== 'function') continue;
 
-    return {
-      getSelection: selectors[0] as () => unknown,
-      storeHook,
-      syncStoreInst: queue as { value: unknown; getSnapshot: () => unknown },
-    };
+    getSelection = selectors[0] as () => unknown;
+    storeHook = nextHook;
+    syncStoreInst = queue as { value: unknown; getSnapshot: () => unknown };
+    if (setExpandedPanelId) break;
   }
-  return null;
+
+  return setExpandedPanelId && getSelection && storeHook && syncStoreInst
+    ? { setExpandedPanelId, getSelection, storeHook, syncStoreInst }
+    : null;
 }
 
 /**
@@ -70,21 +76,18 @@ function findExpandedPanelStoreHook(fiber: ReactFiber): ExpandedPanelStoreHook |
  * re-renders and commits this owner alone while every other panel remains untouched.
  */
 function triggerOwnerRerender(owner: ReactFiber): (() => void) | null {
-  const liveOwner = getLiveOwnerFiber(owner);
-  const setExpandedPanelId = findSetExpandedPanelId(liveOwner);
-  const panelHook = findExpandedPanelStoreHook(liveOwner);
-  if (!setExpandedPanelId || !panelHook) return null;
+  const binding = findExpandedPanelBinding(getLiveOwnerFiber(owner));
+  if (!binding) return null;
 
   let current: unknown;
   try {
-    current = panelHook.getSelection();
+    current = binding.getSelection();
   } catch {
     return null;
   }
-  if (current !== null && typeof current !== 'string') return null;
-  if (current === EmotePickerExpandedId) return null;
+  if ((current !== null && typeof current !== 'string') || current === EmotePickerExpandedId) return null;
 
-  const { storeHook, syncStoreInst } = panelHook;
+  const { setExpandedPanelId, storeHook, syncStoreInst } = binding;
   const previousInstValue = syncStoreInst.value;
   const previousMemoizedState = storeHook.memoizedState;
   const restoreMemoizedState = (): void => {
@@ -131,6 +134,19 @@ function isEmotePickerOwner(fiber: ReactFiber): boolean {
 export function watchClosedNativeEmotePicker(pageDocument: Document = document): () => void {
   const trackedOwners = new WeakMap<ReactFiber, TrackedOwner>();
 
+  const remember = (fiber: ReactFiber, tracked: TrackedOwner): void => {
+    trackedOwners.set(fiber, tracked);
+    if (fiber.alternate) trackedOwners.set(fiber.alternate, tracked);
+  };
+
+  const forgetIfCurrent = (fiber: ReactFiber, tracked: TrackedOwner, revision: number): void => {
+    if (trackedOwners.get(fiber) !== tracked || tracked.revision !== revision) return;
+    trackedOwners.delete(fiber);
+    if (fiber.alternate && trackedOwners.get(fiber.alternate) === tracked) {
+      trackedOwners.delete(fiber.alternate);
+    }
+  };
+
   return watchReactComponents<object, { owner: ReactFiber; tracked: TrackedOwner }>({
     document: pageDocument,
     filter: 'function',
@@ -144,12 +160,11 @@ export function watchClosedNativeEmotePicker(pageDocument: Document = document):
         tracked.revision += 1;
         tracked.renderer = fiber.type;
       }
-      trackedOwners.set(fiber, tracked);
-      if (fiber.alternate) trackedOwners.set(fiber.alternate, tracked);
+      remember(fiber, tracked);
       return { key: `native-emote-picker:${tracked.revision}`, data: { owner: fiber, tracked } };
     },
     hook: (_fiber, { owner, tracked }) => {
-      const revision = tracked.revision;
+      const { revision } = tracked;
       let restorePendingSnapshot: (() => void) | null = null;
       const restore = patchReactRenderer(
         owner,
@@ -163,8 +178,7 @@ export function watchClosedNativeEmotePicker(pageDocument: Document = document):
       );
 
       tracked.renderer = owner.type;
-      trackedOwners.set(owner, tracked);
-      if (owner.alternate) trackedOwners.set(owner.alternate, tracked);
+      remember(owner, tracked);
 
       if (owner.child) {
         restorePendingSnapshot = triggerOwnerRerender(owner);
@@ -173,12 +187,7 @@ export function watchClosedNativeEmotePicker(pageDocument: Document = document):
       return (): void => {
         restorePendingSnapshot?.();
         restorePendingSnapshot = null;
-        if (trackedOwners.get(owner) === tracked && tracked.revision === revision) {
-          trackedOwners.delete(owner);
-          if (owner.alternate && trackedOwners.get(owner.alternate) === tracked) {
-            trackedOwners.delete(owner.alternate);
-          }
-        }
+        forgetIfCurrent(owner, tracked, revision);
         restore();
       };
     },

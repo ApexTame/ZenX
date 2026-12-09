@@ -2,9 +2,9 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 import { useChatContext } from '~/app/chat/ChatContext';
 import { setEditorText } from '~/common/chat/chatEditor';
 import { appendChatEvent } from '~/common/chat/chatFeed';
-import { getChatHostInput } from '~/common/chat/chatHost';
+import { getChatHostInput, isSameChatContainer } from '~/common/chat/chatHost';
 import { useToggleSetting } from '~/composables/useModuleSetting';
-import { watchReactHost } from '~/composables/UseReactHook';
+import { createActiveElementTracker, watchReactHost } from '~/composables/UseReactHook';
 import type { KickEditorElement } from '~/types/editor';
 import { log } from '~/lib/logger';
 import { commandSuggestions, findCommand, readCommand } from './commandRegistry';
@@ -26,6 +26,16 @@ function isCommandNameOnly(text: string): boolean {
   return /^\s*\/\S*\s*$/u.test(text);
 }
 
+/** Zero-allocation check matching `text.trimStart().startsWith('/')` on hot keystrokes. */
+function startsWithSlash(text: string): boolean {
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code === 47) return true;
+    if (code > 32 && !/\s/u.test(text[i]!)) return false;
+  }
+  return false;
+}
+
 export function useCustomCommands() {
   const { host, moderation, timeline } = useChatContext();
   const enabled = useToggleSetting(NUKE_ENABLED);
@@ -39,11 +49,11 @@ export function useCustomCommands() {
   const [dismissed, setDismissed] = useState(false);
   const mountedRef = useRef(true);
 
-  const typedCommand = readCommand(value);
-  const knownCommand = findCommand(typedCommand?.name ?? '');
+  const typedCommand = value ? readCommand(value) : null;
+  const knownCommand = typedCommand ? findCommand(typedCommand.name) : undefined;
   const choices = useMemo(() => {
     if (error && knownCommand) return [knownCommand];
-    if (!value.trimStart().startsWith('/')) return [];
+    if (!startsWithSlash(value)) return [];
     return commandSuggestions(value, moderation.access.canModerate, enabled);
   }, [enabled, error, knownCommand, moderation.access.canModerate, value]);
 
@@ -66,29 +76,14 @@ export function useCustomCommands() {
   }, []);
 
   useEffect(() => {
-    let active = true;
-    const matchedInputs = new Set<KickEditorElement>();
+    const tracker = createActiveElementTracker<KickEditorElement>(setInput);
     const stop = watchReactHost(
-      (props, fiber) => {
-        if (props['data-testid'] !== 'chat-input' || !(fiber.stateNode instanceof HTMLElement)) return false;
-        const chatContainer = host.closest('#channel-chatroom, #chatroom');
-        if (!chatContainer) return fiber.stateNode === getChatHostInput(host);
-        return fiber.stateNode.closest('#channel-chatroom, #chatroom') === chatContainer;
-      },
-      (element) => {
-        const nextInput = element as KickEditorElement;
-        matchedInputs.add(nextInput);
-        setInput(nextInput);
-        return (): void => {
-          matchedInputs.delete(nextInput);
-          const surviving = active ? ([...matchedInputs].at(-1) ?? null) : null;
-          setInput((current) => (current === nextInput ? surviving : current));
-        };
-      },
-      host.ownerDocument,
+      (_props, fiber) => fiber.stateNode instanceof HTMLElement && isSameChatContainer(host, fiber.stateNode),
+      (element) => tracker.attach(element as KickEditorElement),
+      { document: host.ownerDocument, testId: 'chat-input' },
     );
     return (): void => {
-      active = false;
+      tracker.dispose();
       stop();
     };
   }, [host]);
@@ -111,7 +106,7 @@ export function useCustomCommands() {
     function syncInput(forceReset = false): void {
       const text = input?.textContent ?? '';
       // Skip React state updates for normal non-command messages while matching readCommand()'s trimStart() semantics.
-      if (!text.trimStart().startsWith('/')) {
+      if (!startsWithSlash(text)) {
         if (!previousText && !forceReset) return;
         previousText = '';
         resetState();
@@ -137,22 +132,13 @@ export function useCustomCommands() {
     };
   }, [input]);
 
-  const open = Boolean(input && value.trimStart().startsWith('/') && choices.length && !dismissed);
+  const open = Boolean(input && startsWithSlash(value) && choices.length && !dismissed);
   useEffect(() => {
     if (!open) return;
-    let active = true;
-    const matchedLists = new Set<HTMLElement>();
-    const stop = watchCommandList(host, (element) => {
-      matchedLists.add(element);
-      setList(element);
-      return (): void => {
-        matchedLists.delete(element);
-        const surviving = active ? ([...matchedLists].at(-1) ?? null) : null;
-        setList((current) => (current === element ? surviving : current));
-      };
-    });
+    const tracker = createActiveElementTracker<HTMLElement>(setList);
+    const stop = watchCommandList(host, (element) => tracker.attach(element));
     return (): void => {
-      active = false;
+      tracker.dispose();
       stop();
     };
   }, [host, open]);
@@ -170,7 +156,7 @@ export function useCustomCommands() {
   const onKeyDown = useEffectEvent((event: KeyboardEvent): void => {
     if (!input || !(event.target instanceof Node) || !input.contains(event.target) || event.isComposing) return;
     const text = input.textContent ?? '';
-    if (!text.trimStart().startsWith('/')) return;
+    if (!startsWithSlash(text)) return;
     const menu = list ? nativeCommandMenu(list) : null;
     const nameOnly = isCommandNameOnly(text);
 

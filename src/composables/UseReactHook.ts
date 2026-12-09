@@ -21,13 +21,29 @@ export interface ReactHook {
   queue?: unknown;
 }
 
-const fiberPrefixes = ['__reactFiber$', '__reactInternalInstance$'];
+const knownFiberKeys: string[] = [];
+const maxKnownFiberKeys = 8;
+
+function isFiberKey(key: string): boolean {
+  return key.startsWith('__reactFiber$') || key.startsWith('__reactInternalInstance$');
+}
 
 export function getReactFiber(element: Element): ReactFiber | null {
-  for (const key in element) {
-    if (!fiberPrefixes.some((prefix) => key.startsWith(prefix))) continue;
-    const fiber = Reflect.get(element, key) as ReactFiber | undefined;
+  for (let i = 0; i < knownFiberKeys.length; i += 1) {
+    const fiber = Reflect.get(element, knownFiberKeys[i]!) as ReactFiber | undefined;
     if (fiber) return fiber;
+  }
+  const keys = Object.keys(element);
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i]!;
+    if (!isFiberKey(key)) continue;
+    const fiber = Reflect.get(element, key) as ReactFiber | undefined;
+    if (!fiber) continue;
+    if (!knownFiberKeys.includes(key)) {
+      if (knownFiberKeys.length >= maxKnownFiberKeys) knownFiberKeys.shift();
+      knownFiberKeys.push(key);
+    }
+    return fiber;
   }
   return null;
 }
@@ -147,7 +163,7 @@ interface Match<Data> {
   data: Data;
 }
 
-export type FiberFilter = 'all' | 'host' | 'function' | 'root';
+export type FiberFilter = 'all' | 'host' | 'function' | 'provider' | 'root';
 
 interface HookOptions<Props extends object, Data> {
   identify: (fiber: ReactFiber<Props>) => Match<Data> | null;
@@ -155,43 +171,114 @@ interface HookOptions<Props extends object, Data> {
   afterSync?: () => void;
   document?: Document;
   filter?: FiberFilter;
+  hostId?: string;
+  hostTestId?: string;
+}
+
+export interface HostWatchOptions {
+  document?: Document;
+  id?: string;
+  testId?: string;
 }
 
 interface ScannedFibers {
   all: ReactFiber[];
   host: ReactFiber[];
   function: ReactFiber[];
+  provider: ReactFiber[];
   root: ReactFiber[];
+  byId: Map<string, ReactFiber[]> | null;
+  byTestId: Map<string, ReactFiber[]> | null;
 }
 
 interface WatcherSubscription {
   filter: FiberFilter;
+  hostId?: string;
+  hostTestId?: string;
   sync: (fibers: ReactFiber[]) => void;
 }
 
 const watchers = new WeakMap<Document, ReturnType<typeof createWatcher>>();
+const emptyFibers: ReactFiber[] = [];
+const scanStack: ReactFiber[] = [];
 const watcherFrameBudgetMs = 4;
 const minScanIntervalMs = 120;
 const commitScanIntervalMs = 2_000;
 const maxCommitDeferMs = 4_000;
 const typingPauseMs = 450;
 
+function appendIndexEntry(index: Map<string, ReactFiber[]>, key: string, fiber: ReactFiber): void {
+  const bucket = index.get(key);
+  if (bucket) bucket.push(fiber);
+  else index.set(key, [fiber]);
+}
+
+function getSubscriptionFibers(scanned: ScannedFibers, entry: WatcherSubscription): ReactFiber[] {
+  if (entry.hostTestId !== undefined) return scanned.byTestId?.get(entry.hostTestId) ?? emptyFibers;
+  if (entry.hostId !== undefined) return scanned.byId?.get(entry.hostId) ?? emptyFibers;
+  return scanned[entry.filter];
+}
+
 export function watchReactHost(
   matches: (props: Record<string, unknown>, fiber: ReactFiber) => boolean,
   mount: (element: HTMLElement, fiber: ReactFiber) => () => void,
-  pageDocument: Document = document,
+  documentOrOptions: Document | HostWatchOptions = document,
 ): () => void {
+  const isOptions = !('documentElement' in documentOrOptions);
+  const pageDocument = isOptions ? (documentOrOptions.document ?? document) : documentOrOptions;
   return watchReactComponents<Record<string, unknown>, HTMLElement>({
     document: pageDocument,
     filter: 'host',
+    hostId: isOptions ? documentOrOptions.id : undefined,
+    hostTestId: isOptions ? documentOrOptions.testId : undefined,
     identify: (fiber) => {
-      if (typeof fiber.type !== 'string' || !fiber.memoizedProps || !matches(fiber.memoizedProps, fiber)) return null;
+      if (!fiber.memoizedProps || !matches(fiber.memoizedProps, fiber)) return null;
       return fiber.stateNode instanceof HTMLElement
         ? { key: pageDocument.location.pathname, data: fiber.stateNode }
         : null;
     },
     hook: (fiber, element) => mount(element, fiber),
   });
+}
+
+/**
+ * Track overlapping mounted host elements and keep the caller attached to the latest surviving match,
+ * suppressing sibling reselection during effect teardown.
+ */
+export function createActiveElementTracker<T extends HTMLElement>(onChange: (active: T | null) => void) {
+  let disposed = false;
+  let current: T | null = null;
+  const matched = new Set<T>();
+
+  const getLast = (): T | null => {
+    let last: T | null = null;
+    for (const item of matched) last = item;
+    return last;
+  };
+
+  return {
+    attach(element: T): () => void {
+      matched.add(element);
+      if (current !== element) {
+        current = element;
+        onChange(element);
+      }
+      return (): void => {
+        matched.delete(element);
+        if (current !== element) return;
+        const next = disposed ? null : getLast();
+        current = next;
+        onChange(next);
+      };
+    },
+    dispose(): void {
+      disposed = true;
+    },
+  };
+}
+
+function isZenxHostTag(tagName: string | undefined): boolean {
+  return tagName === 'ZENX-ROOT' || tagName === 'ZENX-CONTAINER';
 }
 
 function createWatcher(pageDocument: Document) {
@@ -243,7 +330,7 @@ function createWatcher(pageDocument: Document) {
       // Reconcile complete integrations, yielding between them so typing and native UI stay responsive.
       while (remaining.length && subscribers.size) {
         const entry = remaining.shift()!;
-        if (subscribers.has(entry)) entry.sync(scanned[entry.filter]);
+        if (subscribers.has(entry)) entry.sync(getSubscriptionFibers(scanned, entry));
         if (performance.now() >= deadline) break;
       }
     } finally {
@@ -268,16 +355,73 @@ function createWatcher(pageDocument: Document) {
     commitPendingSince = 0;
     commitMissedWhileHidden = false;
     const root = getReactRoot(pageDocument);
-    const scanned: ScannedFibers = { all: [], host: [], function: [], root: root ? [root] : [] };
     const activeSubscribers = [...subscribers];
-    if (root && activeSubscribers.some((subscriber) => subscriber.filter !== 'root')) {
-      visitReactFibers(root, (fiber) => {
-        scanned.all.push(fiber);
-        const type = typeof fiber.type;
-        if (type === 'string') scanned.host.push(fiber);
-        else if (type === 'function') scanned.function.push(fiber);
-      });
+
+    let needAll = false;
+    let needHost = false;
+    let needFunction = false;
+    let needProvider = false;
+    let needById = false;
+    let needByTestId = false;
+    for (let i = 0; i < activeSubscribers.length; i += 1) {
+      const sub = activeSubscribers[i]!;
+      if (sub.hostTestId !== undefined) needByTestId = true;
+      else if (sub.hostId !== undefined) needById = true;
+      else if (sub.filter === 'all') needAll = true;
+      else if (sub.filter === 'host') needHost = true;
+      else if (sub.filter === 'function') needFunction = true;
+      else if (sub.filter === 'provider') needProvider = true;
     }
+
+    const scanned: ScannedFibers = {
+      all: needAll ? [] : emptyFibers,
+      host: needHost ? [] : emptyFibers,
+      function: needFunction ? [] : emptyFibers,
+      provider: needProvider ? [] : emptyFibers,
+      root: root ? [root] : emptyFibers,
+      byId: needById ? new Map() : null,
+      byTestId: needByTestId ? new Map() : null,
+    };
+
+    if (root && (needAll || needHost || needFunction || needProvider || needById || needByTestId)) {
+      scanStack.push(root);
+      try {
+        while (scanStack.length) {
+          const fiber = scanStack.pop()!;
+          if (needAll) scanned.all.push(fiber);
+          const fiberType = fiber.type;
+          const typeOf = typeof fiberType;
+          if (typeOf === 'string') {
+            if (needHost) scanned.host.push(fiber);
+            if (needById || needByTestId) {
+              const props = fiber.memoizedProps as Record<string, unknown> | null;
+              if (props) {
+                if (needByTestId && typeof props['data-testid'] === 'string') {
+                  appendIndexEntry(scanned.byTestId!, props['data-testid'], fiber);
+                }
+                if (needById && typeof props.id === 'string') {
+                  appendIndexEntry(scanned.byId!, props.id, fiber);
+                }
+              }
+            }
+          } else if (typeOf === 'function') {
+            if (needFunction) scanned.function.push(fiber);
+          } else if (
+            needProvider &&
+            typeOf === 'object' &&
+            fiberType !== null &&
+            fiber.memoizedProps !== null &&
+            (fiber.memoizedProps as Record<string, unknown>).value != null
+          ) {
+            scanned.provider.push(fiber);
+          }
+          for (let child = fiber.child; child; child = child.sibling) scanStack.push(child);
+        }
+      } finally {
+        scanStack.length = 0;
+      }
+    }
+
     scanning = true;
     synchronize(scanned, activeSubscribers);
   };
@@ -336,9 +480,7 @@ function createWatcher(pageDocument: Document) {
   };
   const isInsideZenxHost = (node: Node | null): boolean => {
     for (let current: Node | null = node; current; current = current.parentNode) {
-      if (current instanceof Element && (current.tagName === 'ZENX-ROOT' || current.tagName === 'ZENX-CONTAINER')) {
-        return true;
-      }
+      if (current instanceof Element && isZenxHostTag(current.tagName)) return true;
     }
     return false;
   };
@@ -346,7 +488,7 @@ function createWatcher(pageDocument: Document) {
     let fiber = initial;
     while (fiber?.return) fiber = fiber.return;
     const container = (fiber?.stateNode as { containerInfo?: Element } | undefined)?.containerInfo;
-    return container?.tagName === 'ZENX-ROOT' || container?.tagName === 'ZENX-CONTAINER';
+    return isZenxHostTag(container?.tagName);
   };
   const isZenxPortalElement = (node: Node): boolean =>
     node instanceof Element &&
@@ -354,13 +496,16 @@ function createWatcher(pageDocument: Document) {
       (typeof node.id === 'string' && node.id.startsWith('zenx-')) ||
       isZenxFiber(getReactFiber(node)));
   const observer = new MutationObserver((records) => {
+    // A full scan is already queued or pending right after the active pass.
+    if (scheduled || (scanning && pending)) return;
     let changed = false;
     for (const record of records) {
       const target = record.target instanceof Element ? record.target : record.target.parentElement;
-      if (!target || isInsideZenxHost(target)) continue;
+      if (!target) continue;
       if (record.type === 'childList') {
         // Typing in Lexical / contentEditable inputs mutates internal text/span nodes without changing React hosts.
         if (target instanceof HTMLElement && target.isContentEditable) continue;
+        if (isInsideZenxHost(target)) continue;
         let hasElement = false;
         let allZenxPortals = true;
         for (const node of record.addedNodes) {
@@ -400,6 +545,7 @@ function createWatcher(pageDocument: Document) {
         }
         continue;
       }
+      if (isInsideZenxHost(target)) continue;
       const targetFiber = getReactFiber(target);
       if (isZenxFiber(targetFiber)) continue;
       changed = true;
@@ -438,8 +584,13 @@ function createWatcher(pageDocument: Document) {
   if (devtools) devtools.onCommitFiberRoot = onCommit;
 
   return {
-    subscribe(sync: (fibers: ReactFiber[]) => void, filter: FiberFilter = 'all'): () => void {
-      const entry: WatcherSubscription = { filter, sync };
+    subscribe(
+      sync: (fibers: ReactFiber[]) => void,
+      filter: FiberFilter = 'all',
+      hostId?: string,
+      hostTestId?: string,
+    ): () => void {
+      const entry: WatcherSubscription = { filter, hostId, hostTestId, sync };
       subscribers.add(entry);
       schedule(true);
       return (): void => {
@@ -473,8 +624,11 @@ export function watchReactComponents<Props extends object, Data>({
   afterSync,
   document: pageDocument = document,
   filter = 'all',
+  hostId,
+  hostTestId,
 }: HookOptions<Props, Data>): () => void {
   let mounted = new Map<ReactFiber, { key: string; unhook: () => void }>();
+  let next = new Map<ReactFiber, { key: string; unhook: () => void }>();
   let warned = false;
   const report = (error: unknown): void => {
     if (!warned) log.warn('Could not synchronize a Kick React integration', error);
@@ -493,38 +647,49 @@ export function watchReactComponents<Props extends object, Data>({
     watchers.set(pageDocument, watcher);
   }
 
-  const unsubscribe = watcher.subscribe((fibers) => {
-    const next = new Map<ReactFiber, { key: string; unhook: () => void }>();
-    for (const fiber of fibers) {
-      try {
-        const match = identify(fiber as ReactFiber<Props>);
-        if (!match) continue;
-        const previousKey = mounted.has(fiber) ? fiber : fiber.alternate;
-        const previous = previousKey ? mounted.get(previousKey) : undefined;
-        if (previousKey) mounted.delete(previousKey);
-        if (previous?.key === match.key) {
-          next.set(fiber, previous);
-          continue;
+  const unsubscribe = watcher.subscribe(
+    (fibers) => {
+      if (fibers.length || mounted.size) {
+        for (let i = 0; i < fibers.length; i += 1) {
+          const fiber = fibers[i]!;
+          try {
+            const match = identify(fiber as ReactFiber<Props>);
+            if (!match) continue;
+            const previousKey = mounted.has(fiber) ? fiber : fiber.alternate;
+            const previous = previousKey ? mounted.get(previousKey) : undefined;
+            if (previousKey) mounted.delete(previousKey);
+            if (previous?.key === match.key) {
+              next.set(fiber, previous);
+              continue;
+            }
+            if (previous) unhook(previous);
+            next.set(fiber, { key: match.key, unhook: hook(fiber as ReactFiber<Props>, match.data) });
+          } catch (error) {
+            report(error);
+          }
         }
-        if (previous) unhook(previous);
-        next.set(fiber, { key: match.key, unhook: hook(fiber as ReactFiber<Props>, match.data) });
+        const stale = mounted;
+        mounted = next;
+        next = stale;
+        stale.forEach(unhook);
+        stale.clear();
+      }
+      try {
+        afterSync?.();
       } catch (error) {
         report(error);
       }
-    }
-    mounted.forEach(unhook);
-    mounted = next;
-    try {
-      afterSync?.();
-    } catch (error) {
-      report(error);
-    }
-  }, filter);
+    },
+    filter,
+    hostId,
+    hostTestId,
+  );
 
   return (): void => {
     unsubscribe();
     mounted.forEach(unhook);
     mounted.clear();
+    next.clear();
   };
 }
 

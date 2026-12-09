@@ -71,6 +71,34 @@ export function moveChatToLeft(pageDocument: Document): () => void {
     ids.set(element, value);
     return value;
   };
+  interface CachedLayout {
+    pathname: string;
+    theatre: string;
+    mainHost: HTMLElement;
+    sidebarHost: HTMLElement;
+    chatHost: HTMLElement;
+    hosts: HTMLElement[];
+    key: string;
+  }
+  const layoutCache = new WeakMap<HTMLElement, CachedLayout>();
+  const isLayoutStillValid = (root: HTMLElement, cached: CachedLayout, pathname: string, theatre: string): boolean => {
+    if (cached.pathname !== pathname || cached.theatre !== theatre) return false;
+    if (
+      !cached.mainHost.isConnected ||
+      !cached.sidebarHost.isConnected ||
+      !cached.chatHost.isConnected ||
+      !root.contains(cached.mainHost) ||
+      !root.contains(cached.sidebarHost) ||
+      !root.contains(cached.chatHost)
+    ) {
+      return false;
+    }
+    for (let i = 0; i < cached.hosts.length; i += 1) {
+      const branch = cached.hosts[i]!;
+      if (!branch.isConnected || !root.contains(branch)) return false;
+    }
+    return true;
+  };
   const stopLayout = watchReactComponents<Record<string, unknown>, { hosts: HTMLElement[]; chat: HTMLElement }>({
     document: pageDocument,
     filter: 'host',
@@ -81,12 +109,17 @@ export function moveChatToLeft(pageDocument: Document): () => void {
         !(fiber.stateNode instanceof HTMLElement)
       )
         return null;
-      const route = getKickRoute(
-        pageDocument.location.pathname,
-        pageDocument.location.search,
-        pageDocument.location.hostname,
-      );
-      if (route.kind !== 'channel' && route.kind !== 'vod') return null;
+      const pathname = pageDocument.location.pathname;
+      const theatre = String(fiber.memoizedProps['data-theatre']);
+      const cached = layoutCache.get(fiber.stateNode);
+      if (cached && isLayoutStillValid(fiber.stateNode, cached, pathname, theatre)) {
+        return { key: cached.key, data: { hosts: cached.hosts, chat: cached.chatHost } };
+      }
+      const route = getKickRoute(pathname, pageDocument.location.search, pageDocument.location.hostname);
+      if (route.kind !== 'channel' && route.kind !== 'vod') {
+        layoutCache.delete(fiber.stateNode);
+        return null;
+      }
       const mainHost = fiber.stateNode.querySelector('main');
       const sidebarHost = fiber.stateNode.querySelector('#sidebar-wrapper');
       const chatHost = fiber.stateNode.querySelector('#channel-chatroom');
@@ -94,8 +127,10 @@ export function moveChatToLeft(pageDocument: Document): () => void {
         !(mainHost instanceof HTMLElement) ||
         !(sidebarHost instanceof HTMLElement) ||
         !(chatHost instanceof HTMLElement)
-      )
+      ) {
+        layoutCache.delete(fiber.stateNode);
         return null;
+      }
       const main = getReactFiber(mainHost);
       const sidebar = getReactFiber(sidebarHost);
       if (!main || !sidebar) return null;
@@ -103,10 +138,9 @@ export function moveChatToLeft(pageDocument: Document): () => void {
       const outer = getLayoutBranches(sidebar, sidebarHost, chatHost);
       if (inner.length !== 2 || outer.length !== 2) return null;
       const hosts = [...inner, ...outer];
-      return {
-        key: `${pageDocument.location.pathname}:${String(fiber.memoizedProps['data-theatre'])}:${hosts.map(id).join(':')}:${id(chatHost)}`,
-        data: { hosts, chat: chatHost },
-      };
+      const key = `${pathname}:${theatre}:${hosts.map(id).join(':')}:${id(chatHost)}`;
+      layoutCache.set(fiber.stateNode, { pathname, theatre, mainHost, sidebarHost, chatHost, hosts, key });
+      return { key, data: { hosts, chat: chatHost } };
     },
     hook: (_fiber, { hosts, chat }) => {
       const roles = ['stream', 'chat', 'sidebar', 'content'];

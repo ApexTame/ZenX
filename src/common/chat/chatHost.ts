@@ -22,7 +22,15 @@ export function getChatHostInput(host: HTMLElement): KickEditorElement | null {
   return input?.stateNode instanceof HTMLElement ? (input.stateNode as KickEditorElement) : null;
 }
 
-const chatContainerSelector = '#channel-chatroom, #chatroom';
+export const CHAT_CONTAINER_SELECTOR = '#channel-chatroom, #chatroom';
+
+/** Match elements belonging to the same nearest Kick chat container, falling back to React ancestry when detached. */
+export function isSameChatContainer(host: HTMLElement, candidate: HTMLElement): boolean {
+  const hostContainer = host.closest(CHAT_CONTAINER_SELECTOR);
+  if (hostContainer) return candidate.closest(CHAT_CONTAINER_SELECTOR) === hostContainer;
+  const chat = getChatHostFiber(host)?.stateNode;
+  return chat instanceof HTMLElement && getChatHostFiber(candidate)?.stateNode === chat;
+}
 
 export function getChatSuggestionPanel(
   fiber: ReactFiber,
@@ -33,13 +41,7 @@ export function getChatSuggestionPanel(
     fiber,
     (parent) => parent.memoizedProps?.id === `chat-${kind}-suggestion-panel`,
   );
-  if (!(panel?.stateNode instanceof HTMLElement)) return null;
-  const hostContainer = host.closest(chatContainerSelector);
-  if (hostContainer) {
-    return panel.stateNode.closest(chatContainerSelector) === hostContainer ? panel : null;
-  }
-  const chat = getChatHostFiber(host)?.stateNode;
-  return chat instanceof HTMLElement && getChatHostFiber(panel.stateNode)?.stateNode === chat ? panel : null;
+  return panel?.stateNode instanceof HTMLElement && isSameChatContainer(host, panel.stateNode) ? panel : null;
 }
 
 export interface NativeChatInput {
@@ -53,6 +55,7 @@ export function watchChatInputs(mount: (chat: NativeChatInput) => () => void, pa
   return watchReactComponents<Record<string, unknown>, NativeChatInput>({
     document: pageDocument,
     filter: 'host',
+    hostTestId: 'chat-input',
     identify: (fiber) => {
       if (fiber.memoizedProps?.['data-testid'] !== 'chat-input' || !(fiber.stateNode instanceof HTMLElement))
         return null;
