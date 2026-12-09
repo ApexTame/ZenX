@@ -111,7 +111,6 @@ export function createReplayChat(options: ReplayChatOptions) {
       ? segment
       : buffer.findCovering(playback.playhead);
 
-  // Playback can pass the end of a window while its history pages are in flight.
   const playbackSegment = (): ReplaySegment | null =>
     currentSegment() ?? (segment && playback.playhead > segment.end ? segment : null);
 

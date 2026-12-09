@@ -101,7 +101,10 @@ export function useReplayChat({
       }
     };
 
-    const handleSeeking = (): void => replay.seek(video.currentTime, true, video.duration);
+    const handleSeeking = (): void => {
+      clock?.seeking();
+      replay.seek(video.currentTime, true, video.duration);
+    };
     const handleSeeked = (): void => {
       clock?.sample();
       replay.seek(video.currentTime, false, video.duration);
