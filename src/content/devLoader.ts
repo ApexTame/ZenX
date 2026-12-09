@@ -10,7 +10,7 @@ if (devServer && !document.getElementById('zenx-extension')) {
   script.src = `${devServer}/@zenx/dev.js`;
   script.addEventListener(
     'error',
-    () => log.info(`ZenX dev server is unavailable at ${devServer}. Start it with npm run dev:firefox.`),
+    () => log.info(`ZenX dev server is unavailable at ${devServer}. Start it with npm run dev.`),
     { once: true },
   );
   (document.head ?? document.documentElement).append(script);

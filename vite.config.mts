@@ -9,8 +9,9 @@ import babel from '@rolldown/plugin-babel';
 import { createManifest } from './manifest.ts';
 import {
   getBrowserTarget,
-  getDevPort,
-  getDevServerUrl,
+  devPort,
+  devServerUrl,
+  getDevReloadPath,
   getOutDir,
   isDevMode,
   r,
@@ -20,7 +21,6 @@ import {
 import type { BrowserTarget } from './vite.utils.ts';
 
 const DevEntryPath = '/@zenx/dev.js';
-const DevReloadPath = '/@zenx/reload';
 const ResolvedDevEntryId = '\0zenx-dev-entry';
 const AllowedDevOrigins = /^(?:https:\/\/(?:dashboard\.)?kick\.com|(?:chrome|moz)-extension:\/\/[^/]+)$/u;
 
@@ -54,16 +54,58 @@ function createManifestPlugin(target: BrowserTarget, dev: boolean): Plugin {
   };
 }
 
-function createDevExtensionPlugin(mode: string, target: BrowserTarget): Plugin {
+function createDevPagePlugin(): Plugin {
+  return {
+    name: 'zenx-dev-page',
+    apply: 'serve',
+    resolveId(id): string | null {
+      return id === DevEntryPath ? ResolvedDevEntryId : null;
+    },
+    load(id): string | null {
+      if (id !== ResolvedDevEntryId) return null;
+      return [
+        "import '/src/modules/early.ts';",
+        "import '/@vite/client';",
+        "import RefreshRuntime from '/@react-refresh';",
+        'RefreshRuntime.injectIntoGlobalHook(window);',
+        'window.$RefreshReg$ = () => {};',
+        'window.$RefreshSig$ = () => (type) => type;',
+        'window.__vite_plugin_react_preamble_installed__ = true;',
+        "await import('/src/modules/main.ts');",
+      ].join('\n');
+    },
+    configureServer(server): void {
+      // Prepend Private Network Access header before Vite's CORS middleware so OPTIONS preflights receive it.
+      server.middlewares.stack.unshift({
+        route: '',
+        handle: (request: IncomingMessage, response: ServerResponse, next: Connect.NextFunction) => {
+          if (request.headers['access-control-request-private-network']) {
+            response.setHeader('Access-Control-Allow-Private-Network', 'true');
+          }
+          next();
+        },
+      });
+    },
+    handleHotUpdate(context): [] | void {
+      const rel = relative(r(), context.file).replaceAll('\\', '/');
+      if (rel.startsWith('src/background/') || rel.startsWith('src/content/')) return [];
+      if (ignoreHmrFiles.has(basename(context.file))) {
+        context.server.ws.send({ type: 'full-reload' });
+        return [];
+      }
+    },
+  };
+}
+
+function createDevExtensionPlugin(target: BrowserTarget): Plugin {
   const outDir = r(getOutDir(target, true));
-  const devServerUrl = getDevServerUrl(target);
   const reloadClients = new Set<ServerResponse>();
   let pendingBuild = Promise.resolve();
 
   const buildEntry = async (configName: 'background' | 'content' | 'devloader'): Promise<void> => {
     await build({
       configFile: r(`vite.config.${configName}.mts`),
-      mode,
+      mode: `${target}-dev`,
       logLevel: 'warn',
     });
   };
@@ -84,38 +126,11 @@ function createDevExtensionPlugin(mode: string, target: BrowserTarget): Plugin {
   };
 
   return {
-    name: 'zenx-dev-extension',
+    name: `zenx-dev-${target}`,
     apply: 'serve',
-    resolveId(id): string | null {
-      return id === DevEntryPath ? ResolvedDevEntryId : null;
-    },
-    load(id): string | null {
-      if (id !== ResolvedDevEntryId) return null;
-      return [
-        "import '/src/modules/early.ts';",
-        "import '/@vite/client';",
-        "import RefreshRuntime from '/@react-refresh';",
-        'RefreshRuntime.injectIntoGlobalHook(window);',
-        'window.$RefreshReg$ = () => {};',
-        'window.$RefreshSig$ = () => (type) => type;',
-        'window.__vite_plugin_react_preamble_installed__ = true;',
-        "await import('/src/modules/main.ts');",
-      ].join('\n');
-    },
     async configureServer(server): Promise<void> {
-      // Prepend Private Network Access header before Vite's CORS middleware so OPTIONS preflights receive it.
-      server.middlewares.stack.unshift({
-        route: '',
-        handle: (request: IncomingMessage, response: ServerResponse, next: Connect.NextFunction) => {
-          if (request.headers['access-control-request-private-network']) {
-            response.setHeader('Access-Control-Allow-Private-Network', 'true');
-          }
-          next();
-        },
-      });
-
       // Lightweight SSE stream for background.ts auto-reload (avoids Vite 8's tokenized HMR WebSocket).
-      server.middlewares.use(DevReloadPath, (request, response) => {
+      server.middlewares.use(getDevReloadPath(target), (_request, response) => {
         response.writeHead(200, {
           'Content-Type': 'text/event-stream',
           'Cache-Control': 'no-store',
@@ -123,7 +138,7 @@ function createDevExtensionPlugin(mode: string, target: BrowserTarget): Plugin {
         });
         response.write(': connected\n\n');
         reloadClients.add(response);
-        request.on('close', () => reloadClients.delete(response));
+        response.on('close', () => reloadClients.delete(response));
       });
 
       const heartbeat = setInterval(() => {
@@ -165,22 +180,12 @@ function createDevExtensionPlugin(mode: string, target: BrowserTarget): Plugin {
         } else if (rel.startsWith('src/content/')) enqueueRebuild('content');
       });
     },
-    handleHotUpdate(context): [] | void {
-      const rel = relative(r(), context.file).replaceAll('\\', '/');
-      if (rel.startsWith('src/background/') || rel.startsWith('src/content/')) return [];
-      if (ignoreHmrFiles.has(basename(context.file))) {
-        context.server.ws.send({ type: 'full-reload' });
-        return [];
-      }
-    },
   };
 }
 
-export default defineConfig(({ mode }): UserConfig => {
-  const target = getBrowserTarget(mode);
-  const dev = isDevMode(mode);
-  const port = getDevPort(target);
-  const devServerUrl = getDevServerUrl(target);
+export default defineConfig(({ command, mode }): UserConfig => {
+  const target = command === 'build' ? getBrowserTarget(mode) : undefined;
+  const dev = command === 'serve' || isDevMode(mode);
 
   return {
     base: dev ? `${devServerUrl}/` : './',
@@ -193,7 +198,7 @@ export default defineConfig(({ mode }): UserConfig => {
     },
     server: {
       host: '127.0.0.1',
-      port,
+      port: devPort,
       strictPort: true,
       origin: devServerUrl,
       cors: { origin: AllowedDevOrigins },
@@ -203,7 +208,7 @@ export default defineConfig(({ mode }): UserConfig => {
       hmr: {
         protocol: 'ws',
         host: '127.0.0.1',
-        port,
+        port: devPort,
       },
     },
     plugins: [
@@ -219,10 +224,11 @@ export default defineConfig(({ mode }): UserConfig => {
           /[\\/]sidebars[\\/]components[\\/]Native[^\\/]*\.tsx$/u,
         ],
       }),
-      createManifestPlugin(target, dev),
-      createDevExtensionPlugin(mode, target),
+      ...(target
+        ? [createManifestPlugin(target, dev)]
+        : [createDevPagePlugin(), createDevExtensionPlugin('chromium'), createDevExtensionPlugin('firefox')]),
     ],
-    build: {
+    build: target && {
       outDir: getOutDir(target, dev),
       emptyOutDir: true,
       cssCodeSplit: false,

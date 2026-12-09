@@ -1,6 +1,15 @@
 import { defineConfig } from 'vite';
 import type { UserConfig } from 'vite';
-import { getBrowserTarget, getDevPort, getOutDir, isDevMode, r, sourceAlias, version } from './vite.utils.ts';
+import {
+  devServerUrl,
+  getBrowserTarget,
+  getDevReloadPath,
+  getOutDir,
+  isDevMode,
+  r,
+  sourceAlias,
+  version,
+} from './vite.utils.ts';
 
 export default defineConfig(({ mode }): UserConfig => {
   const target = getBrowserTarget(mode);
@@ -13,7 +22,7 @@ export default defineConfig(({ mode }): UserConfig => {
     },
     define: {
       'import.meta.env.VITE_ZENX_VERSION': JSON.stringify(version),
-      'import.meta.env.VITE_ZENX_DEV_PORT': JSON.stringify(dev ? String(getDevPort(target)) : ''),
+      'import.meta.env.VITE_ZENX_DEV_RELOAD_URL': JSON.stringify(dev ? devServerUrl + getDevReloadPath(target) : ''),
     },
     build: {
       outDir: getOutDir(target, dev),

@@ -32,11 +32,10 @@ Exercise the cases that apply and name the browsers and surfaces you actually ch
 | Task | Command or location |
 | --- | --- |
 | Install dependencies | `npm ci --include=optional` with a separate `node_modules` per checkout. |
-| Watch Chromium | `npm run dev` · port `5173` · `dist/chrome-mv3-dev` |
-| Watch Firefox | `npm run dev:firefox` · port `5174` · `dist/firefox-mv3-dev` |
+| Watch Chromium and Firefox | `npm run dev` serves both browsers on `5173` and generates `dist/chrome-mv3-dev` and `dist/firefox-mv3-dev`. |
 | Check source changes | `npm run check` runs TypeScript, ESLint, and Sass validation. |
 
-- Start a watcher only when generation is needed and this checkout and browser target have none. Avoid port collisions. Wait for generation, and explain which entry point or manifest change requires an addon reload.
+- Reuse this checkout's running dev server. Start it only when generation is needed and port 5173 is available. Wait for generation, and explain which entry point or manifest change requires an addon reload.
 - Fix source check failures and recheck. For lint errors, use `npx eslint <changed-directory> --fix`. Keep `npm run build` and other production builds out of agent sessions. Use controlled checks without adding test files or a runner.
 - Verify the integrated candidate with focused checks. For browser work, use [browser-skill](.agents/skills/browser-skill/SKILL.md) for Chromium/Helium and [test-zenx-firefox](.agents/skills/test-zenx-firefox/SKILL.md) for Firefox. For authorized live chat tests, confirm the user's Kick channel and send only essential, clearly marked test messages there. Use other streams for reading or playback.
 - For performance or UX work, use [performance](.agents/skills/performance/SKILL.md) and its four review guides. The gate requires separate, evidence-backed scores of at least 8/10 for performance and UX. Mark missing validation as unverified.

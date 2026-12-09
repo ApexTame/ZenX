@@ -28,10 +28,9 @@ export function getOutDir(target: BrowserTarget, dev: boolean): string {
   return `dist/${name}${dev ? '-dev' : ''}`;
 }
 
-export function getDevPort(target: BrowserTarget): number {
-  return target === 'firefox' ? 5174 : 5173;
-}
+export const devPort = 5173;
+export const devServerUrl = `http://127.0.0.1:${devPort}`;
 
-export function getDevServerUrl(target: BrowserTarget): string {
-  return `http://127.0.0.1:${getDevPort(target)}`;
+export function getDevReloadPath(target: BrowserTarget): string {
+  return `/@zenx/reload/${target}`;
 }

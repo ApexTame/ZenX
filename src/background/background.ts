@@ -1,8 +1,6 @@
 import { log } from '~/lib/logger';
 
-function connectDevReload(port: string): void {
-  const endpoint = `http://127.0.0.1:${port}/@zenx/reload`;
-
+function connectDevReload(endpoint: string): void {
   const listen = async (): Promise<void> => {
     try {
       const response = await fetch(endpoint, { cache: 'no-store' });
@@ -35,6 +33,6 @@ function connectDevReload(port: string): void {
   listen();
 }
 
-if (import.meta.env.VITE_ZENX_DEV_PORT) {
-  connectDevReload(import.meta.env.VITE_ZENX_DEV_PORT);
+if (import.meta.env.VITE_ZENX_DEV_RELOAD_URL) {
+  connectDevReload(import.meta.env.VITE_ZENX_DEV_RELOAD_URL);
 }

@@ -1,13 +1,8 @@
 import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, join, relative, resolve, sep } from 'node:path';
-import { spawnSync } from 'node:child_process';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 import { zip } from 'fflate';
 
-import { buildExtensionMode } from './build.ts';
-
-export type PackageTarget = 'chrome' | 'firefox';
-export type PackageSelection = PackageTarget | 'all';
+import { getOutDir, r } from '../vite.utils.ts';
 
 const sourcePaths = [
   'src',
@@ -15,49 +10,20 @@ const sourcePaths = [
   'public',
   'package.json',
   'package-lock.json',
+  'eslint.config.js',
+  '.prettierrc.json',
   'vite.config.mts',
   'vite.config.background.mts',
   'vite.config.content.mts',
+  'vite.config.devloader.mts',
   'vite.utils.ts',
   'manifest.ts',
   'tsconfig.json',
   'tsconfig.app.json',
   'tsconfig.node.json',
   'README.md',
+  'Changelog.md',
 ];
-
-function normalizeTarget(value: string | undefined): PackageSelection | null {
-  const target = value?.replace(/^--/u, '').toLocaleLowerCase();
-  if (target === 'all') return 'all';
-  if (target === 'firefox') return 'firefox';
-  if (target === 'chrome' || target === 'chromium') return 'chrome';
-  return null;
-}
-
-export function getPackageTarget(args: string[]): PackageSelection {
-  for (const argument of args) {
-    if (!argument) continue;
-
-    const directTarget = normalizeTarget(argument);
-    if (directTarget) return directTarget;
-  }
-
-  return 'chrome';
-}
-
-export function getPackageOutputPath(projectDirectory: string, target: PackageTarget): string {
-  const outputName = target === 'firefox' ? 'firefox-mv3' : 'chrome-mv3';
-  return resolve(projectDirectory, 'release', `ZenX-${outputName}.zip`);
-}
-
-export function getSourcePackageOutputPath(projectDirectory: string): string {
-  return resolve(projectDirectory, 'release', 'ZenX-source.zip');
-}
-
-function runNodeTool(path: string, args: string[]): void {
-  const result = spawnSync(process.execPath, [path, ...args], { stdio: 'inherit' });
-  if (result.status !== 0) process.exit(result.status ?? 1);
-}
 
 async function createZip(baseDirectory: string, paths: string[], outputPath: string): Promise<void> {
   await mkdir(resolve(outputPath, '..'), { recursive: true });
@@ -93,51 +59,12 @@ async function createZip(baseDirectory: string, paths: string[], outputPath: str
   await writeFile(outputPath, archive);
 }
 
-async function buildExtension(target: PackageTarget): Promise<string> {
-  return buildExtensionMode(target === 'firefox' ? 'firefox' : 'chrome');
+for (const target of ['chromium', 'firefox'] as const) {
+  const directory = r(getOutDir(target, false));
+  const name = `ZenX-${basename(directory)}.zip`;
+  await createZip(directory, ['.'], r('release', name));
+  process.stdout.write(`Created ${name}\n`);
 }
 
-function typecheck(projectDirectory: string): void {
-  runNodeTool(resolve(projectDirectory, 'node_modules', 'typescript', 'bin', 'tsc'), ['-b']);
-}
-
-async function createExtensionPackage(projectDirectory: string, target: PackageTarget): Promise<string> {
-  const sourceDirectory = await buildExtension(target);
-  const outputPath = getPackageOutputPath(projectDirectory, target);
-  await createZip(sourceDirectory, ['.'], outputPath);
-  return outputPath;
-}
-
-export async function packageExtension(target: PackageTarget): Promise<string> {
-  const projectDirectory = fileURLToPath(new URL('..', import.meta.url));
-  typecheck(projectDirectory);
-  return createExtensionPackage(projectDirectory, target);
-}
-
-export async function packageAll(): Promise<string[]> {
-  const projectDirectory = fileURLToPath(new URL('..', import.meta.url));
-  typecheck(projectDirectory);
-
-  const outputPaths = [
-    await createExtensionPackage(projectDirectory, 'chrome'),
-    await createExtensionPackage(projectDirectory, 'firefox'),
-  ];
-  const sourceOutputPath = getSourcePackageOutputPath(projectDirectory);
-  await createZip(projectDirectory, sourcePaths, sourceOutputPath);
-  return [...outputPaths, sourceOutputPath];
-}
-
-async function main(): Promise<void> {
-  const target = getPackageTarget(process.argv.slice(2));
-  if (target === 'all') {
-    const outputPaths = await packageAll();
-    process.stdout.write(`Created ${outputPaths.map((path) => basename(path)).join(', ')}\n`);
-    return;
-  }
-
-  const outputPath = await packageExtension(target);
-  process.stdout.write(`Created ${basename(outputPath)}\n`);
-}
-
-const entryPath = process.argv[1] ? pathToFileURL(process.argv[1]).href : '';
-if (import.meta.url === entryPath) main();
+await createZip(r(), sourcePaths, r('release', 'ZenX-source.zip'));
+process.stdout.write('Created ZenX-source.zip\n');

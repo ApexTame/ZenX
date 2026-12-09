@@ -41,7 +41,7 @@ If the helper files exist but Selenium is missing, install it in the helper dire
 
 ## Load current extension code
 
-Check for an existing Firefox dev watcher before starting `npm run dev:firefox`. Start it only when changed addon code needs generation and no matching watcher is running. Use `dist\firefox-mv3-dev`; `dist\firefox-mv3` belongs to production packaging. Never run a release build during agent testing.
+Reuse this checkout's shared dev server if it is running. When changed addon code needs generation, check that port 5173 is available before starting `npm run dev`. Use `dist\firefox-mv3-dev`; `dist\firefox-mv3` belongs to production packaging. Never run a release build during agent testing.
 
 Confirm the launcher's extension path uses the dev folder. An addon loaded from the old path must be removed and loaded from the dev folder; reloading alone does not change its path. After subsequent generated-file changes, reload the temporary addon in `about:debugging#/runtime/this-firefox`, then reload the test page. Do not claim verification against code that is only changed on disk.
 

@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 import type { UserConfig } from 'vite';
-import { getBrowserTarget, getDevServerUrl, getOutDir, isDevMode, r, sourceAlias, version } from './vite.utils.ts';
+import { devServerUrl, getBrowserTarget, getOutDir, isDevMode, r, sourceAlias, version } from './vite.utils.ts';
 
 export default defineConfig(({ mode }): UserConfig => {
   const target = getBrowserTarget(mode);
@@ -13,7 +13,7 @@ export default defineConfig(({ mode }): UserConfig => {
     },
     define: {
       'import.meta.env.VITE_ZENX_VERSION': JSON.stringify(version),
-      'import.meta.env.VITE_ZENX_DEV_SERVER': JSON.stringify(dev ? getDevServerUrl(target) : ''),
+      'import.meta.env.VITE_ZENX_DEV_SERVER': JSON.stringify(dev ? devServerUrl : ''),
       'import.meta.env.VITE_ZENX_DEV_LOADER': JSON.stringify(dev && target === 'firefox'),
     },
     build: {
