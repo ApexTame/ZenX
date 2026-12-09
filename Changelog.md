@@ -1,3 +1,7 @@
+# unrelease
+
+- Improved: Typing in chat, opening the emote menu, and using emote suggestions feel much snappier after Kick's chat update, with lower overall page overhead.
+
 # December 8, 2026
 
 - Fixed: Severe chat and page lag after Kick's chat update, with smoother scrolling through older messages and steadier bottom auto-scrolling.

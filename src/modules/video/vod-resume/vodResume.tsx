@@ -29,6 +29,7 @@ export function startVodResume(pageDocument: Document = document): () => void {
 
   const stopCards = watchReactComponents<Record<string, unknown>, { element: HTMLAnchorElement; videoId: string }>({
     document: pageDocument,
+    filter: 'host',
     identify: (fiber) => {
       if (
         fiber.type !== 'a' ||

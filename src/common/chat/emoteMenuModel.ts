@@ -13,6 +13,7 @@ interface EmoteMenuIndex {
 }
 
 const menuIndexes = new WeakMap<ChatEmote[], EmoteMenuIndex>();
+const emoteCollator = new Intl.Collator();
 
 function getMenuIndex(emotes: ChatEmote[]): EmoteMenuIndex {
   const cached = menuIndexes.get(emotes);
@@ -38,7 +39,7 @@ function getMenuIndex(emotes: ChatEmote[]): EmoteMenuIndex {
   for (const group of sets) {
     group.entries.sort((first, second) => {
       const accessDifference = Number(Boolean(first.emote.locked)) - Number(Boolean(second.emote.locked));
-      return accessDifference || first.emote.name.localeCompare(second.emote.name);
+      return accessDifference || emoteCollator.compare(first.emote.name, second.emote.name);
     });
     group.set.emotes = group.entries.map(({ emote }) => emote);
     if (kickChannelAvatar && group.set.emotes[0]?.provider === 'seventv' && group.set.emotes[0]?.scope === 'channel') {
@@ -49,7 +50,7 @@ function getMenuIndex(emotes: ChatEmote[]): EmoteMenuIndex {
   const index = {
     suggestions: entries
       .filter(({ emote }) => !emote.locked)
-      .sort((first, second) => first.emote.name.localeCompare(second.emote.name)),
+      .sort((first, second) => emoteCollator.compare(first.emote.name, second.emote.name)),
     sets,
   };
   menuIndexes.set(emotes, index);

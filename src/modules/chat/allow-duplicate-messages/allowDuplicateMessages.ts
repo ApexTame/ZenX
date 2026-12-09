@@ -23,9 +23,18 @@ function addDuplicateMessageMarker(content: string, identifier: number): string 
 
 export function startAllowDuplicateMessages(pageDocument: Document = document): () => void {
   const known = new WeakSet<SendObserver>();
+  const checkedMutationFns = new WeakMap<SendMessage, boolean>();
   const previousMessages = new WeakMap<HTMLElement, string>();
+  const isSendMutation = (fn: SendMessage): boolean => {
+    const cached = checkedMutationFns.get(fn);
+    if (cached !== undefined) return cached;
+    const matched = String(fn).includes('/api/v2/messages/send/');
+    checkedMutationFns.set(fn, matched);
+    return matched;
+  };
   return watchReactComponents<object, { observers: SendObserver[]; chat: HTMLElement }>({
     document: pageDocument,
+    filter: 'function',
     identify: (fiber) => {
       if (typeof fiber.type !== 'function') return null;
       const observers: SendObserver[] = [];
@@ -34,9 +43,8 @@ export function startAllowDuplicateMessages(pageDocument: Document = document): 
         const options = asRecord(candidate?.options);
         if (typeof candidate?.setOptions !== 'function' || typeof options?.mutationFn !== 'function') continue;
         const observer = candidate as unknown as SendObserver;
-        // Kick supplies no mutation key for sends. Identify its native request callback.
-        if (known.has(observer) || String(options.mutationFn).includes('/api/v2/messages/send/'))
-          observers.push(observer);
+        // Kick supplies no mutation key for sends. Identify its native request callback once per function.
+        if (known.has(observer) || isSendMutation(options.mutationFn as SendMessage)) observers.push(observer);
       }
       if (!observers.length) return null;
       const chat = findFiberParent<{ id?: string }>(

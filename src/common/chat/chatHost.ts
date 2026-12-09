@@ -47,6 +47,7 @@ export interface NativeChatInput {
 export function watchChatInputs(mount: (chat: NativeChatInput) => () => void, pageDocument: Document = document) {
   return watchReactComponents<Record<string, unknown>, NativeChatInput>({
     document: pageDocument,
+    filter: 'host',
     identify: (fiber) => {
       if (fiber.memoizedProps?.['data-testid'] !== 'chat-input' || !(fiber.stateNode instanceof HTMLElement))
         return null;

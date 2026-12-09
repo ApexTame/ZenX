@@ -55,7 +55,21 @@ export function findReactFiberParent<Props extends object>(
   return findFiberParent(getReactFiber(element), matches, traversalLimit);
 }
 
+const reactRootCache = new WeakMap<Document, { node: Node; key: string }>();
+
+function readContainerFiber(node: Node, key: string): ReactFiber | null {
+  const fiber = Reflect.get(node, key) as ReactFiber | undefined;
+  if (!fiber) return null;
+  return (fiber.stateNode as { current?: ReactFiber } | null)?.current ?? fiber;
+}
+
 export function getReactRoot(pageDocument: Document): ReactFiber | null {
+  const cached = reactRootCache.get(pageDocument);
+  if (cached && (cached.node === pageDocument || cached.node.isConnected)) {
+    const root = readContainerFiber(cached.node, cached.key);
+    if (root) return root;
+  }
+
   const candidates: Node[] = [pageDocument, pageDocument.documentElement];
   if (pageDocument.body) candidates.push(pageDocument.body, ...pageDocument.body.children);
   for (const node of candidates) {
@@ -67,8 +81,11 @@ export function getReactRoot(pageDocument: Document): ReactFiber | null {
     }
     const key = Object.keys(node).find((name) => name.startsWith('__reactContainer$'));
     if (!key) continue;
-    const fiber = Reflect.get(node, key) as ReactFiber;
-    return (fiber.stateNode as { current?: ReactFiber } | null)?.current ?? fiber;
+    const root = readContainerFiber(node, key);
+    if (root) {
+      reactRootCache.set(pageDocument, { node, key });
+      return root;
+    }
   }
   return null;
 }
@@ -126,14 +143,33 @@ interface Match<Data> {
   data: Data;
 }
 
+export type FiberFilter = 'all' | 'host' | 'function' | 'root';
+
 interface HookOptions<Props extends object, Data> {
   identify: (fiber: ReactFiber<Props>) => Match<Data> | null;
   hook: (fiber: ReactFiber<Props>, data: Data) => () => void;
   document?: Document;
+  filter?: FiberFilter;
+}
+
+interface ScannedFibers {
+  all: ReactFiber[];
+  host: ReactFiber[];
+  function: ReactFiber[];
+  root: ReactFiber[];
+}
+
+interface WatcherSubscription {
+  filter: FiberFilter;
+  sync: (fibers: ReactFiber[]) => void;
 }
 
 const watchers = new WeakMap<Document, ReturnType<typeof createWatcher>>();
-const watcherFrameBudgetMs = 8;
+const watcherFrameBudgetMs = 4;
+const minScanIntervalMs = 120;
+const commitScanIntervalMs = 2_000;
+const maxCommitDeferMs = 4_000;
+const typingPauseMs = 450;
 
 export function watchReactHost(
   matches: (props: Record<string, unknown>, fiber: ReactFiber) => boolean,
@@ -142,6 +178,7 @@ export function watchReactHost(
 ): () => void {
   return watchReactComponents<Record<string, unknown>, HTMLElement>({
     document: pageDocument,
+    filter: 'host',
     identify: (fiber) => {
       if (typeof fiber.type !== 'string' || !fiber.memoizedProps || !matches(fiber.memoizedProps, fiber)) return null;
       return fiber.stateNode instanceof HTMLElement
@@ -153,12 +190,16 @@ export function watchReactHost(
 }
 
 function createWatcher(pageDocument: Document) {
-  const subscribers = new Set<(fibers: ReactFiber[]) => void>();
+  const subscribers = new Set<WatcherSubscription>();
   let frame = 0;
   let scheduled: (() => void) | null = null;
+  let cooldownTimer = 0;
   let commitTimer = 0;
   let scanning = false;
   let pending = false;
+  let lastScanAt = 0;
+  let typingUntil = 0;
+  let commitPendingSince = 0;
 
   const defer = (callback: () => void): void => {
     const run = (): void => {
@@ -177,21 +218,27 @@ function createWatcher(pageDocument: Document) {
     frame = 0;
     queueMicrotask(scheduled);
   };
+  const isEditableNode = (node: EventTarget | null): boolean =>
+    node instanceof HTMLElement && (node.isContentEditable || node.tagName === 'INPUT' || node.tagName === 'TEXTAREA');
+  const onTypingActivity = (event: Event): void => {
+    if (isEditableNode(event.target)) typingUntil = performance.now() + typingPauseMs;
+  };
 
-  const synchronize = (fibers: ReactFiber[], remaining: ((fibers: ReactFiber[]) => void)[]): void => {
+  const synchronize = (scanned: ScannedFibers, remaining: WatcherSubscription[]): void => {
     const deadline = performance.now() + watcherFrameBudgetMs;
     try {
-      // Reconcile complete integrations, yielding between them so native UI can paint.
+      // Reconcile complete integrations, yielding between them so typing and native UI stay responsive.
       while (remaining.length && subscribers.size) {
-        const sync = remaining.shift()!;
-        if (subscribers.has(sync)) sync(fibers);
+        const entry = remaining.shift()!;
+        if (subscribers.has(entry)) entry.sync(scanned[entry.filter]);
         if (performance.now() >= deadline) break;
       }
     } finally {
       if (remaining.length && subscribers.size) {
-        defer(() => synchronize(fibers, remaining));
+        defer(() => synchronize(scanned, remaining));
       } else {
         scanning = false;
+        lastScanAt = performance.now();
         if (pending) {
           pending = false;
           schedule();
@@ -201,29 +248,68 @@ function createWatcher(pageDocument: Document) {
   };
 
   const scan = (): void => {
+    if (cooldownTimer) window.clearTimeout(cooldownTimer);
+    cooldownTimer = 0;
     if (commitTimer) window.clearTimeout(commitTimer);
     commitTimer = 0;
+    commitPendingSince = 0;
     const root = getReactRoot(pageDocument);
-    const fibers: ReactFiber[] = [];
-    if (root) visitReactFibers(root, (fiber) => fibers.push(fiber));
+    const scanned: ScannedFibers = { all: [], host: [], function: [], root: root ? [root] : [] };
+    if (root) {
+      visitReactFibers(root, (fiber) => {
+        scanned.all.push(fiber);
+        const type = typeof fiber.type;
+        if (type === 'string') scanned.host.push(fiber);
+        else if (type === 'function') scanned.function.push(fiber);
+      });
+    }
     scanning = true;
-    synchronize(fibers, [...subscribers]);
+    synchronize(scanned, [...subscribers]);
   };
-  const schedule = (): void => {
+  const schedule = (immediate = false): void => {
     if (!subscribers.size) return;
     if (scanning) {
       pending = true;
       return;
     }
-    if (!scheduled) defer(scan);
+    if (scheduled) return;
+    if (!immediate && !pageDocument.hidden) {
+      const remaining = minScanIntervalMs - (performance.now() - lastScanAt);
+      if (remaining > 8) {
+        if (!cooldownTimer) {
+          cooldownTimer = window.setTimeout(() => {
+            cooldownTimer = 0;
+            schedule(true);
+          }, Math.ceil(remaining));
+        }
+        return;
+      }
+    }
+    if (cooldownTimer) {
+      window.clearTimeout(cooldownTimer);
+      cooldownTimer = 0;
+    }
+    defer(scan);
   };
-  // DOM changes reveal new hosts immediately; commit-only updates can be checked less often.
-  const scheduleCommit = (): void => {
-    if (pageDocument.hidden || (!scanning && scheduled) || commitTimer) return;
+  // DOM changes reveal new hosts immediately; commit-only updates yield briefly while typing with bounded deferral.
+  const scheduleCommit = (retryDelay?: number): void => {
+    if (pageDocument.hidden || (!scanning && scheduled) || commitTimer || cooldownTimer) return;
+    const now = performance.now();
+    if (!commitPendingSince) commitPendingSince = now;
+    const delay = retryDelay ?? Math.max(commitScanIntervalMs, Math.ceil(typingUntil - now));
     commitTimer = window.setTimeout(() => {
       commitTimer = 0;
-      if (!pageDocument.hidden) schedule();
-    }, 1_000);
+      if (pageDocument.hidden) return;
+      const fireAt = performance.now();
+      const typingWait = typingUntil - fireAt;
+      const remainingDefer = maxCommitDeferMs - (fireAt - commitPendingSince);
+      if (typingWait > 16 && remainingDefer > 16) {
+        scheduleCommit(Math.ceil(Math.min(typingWait, remainingDefer)));
+        return;
+      }
+      commitPendingSince = 0;
+      schedule();
+    }, delay);
   };
   const isInsideZenxHost = (node: Node | null): boolean => {
     for (let current: Node | null = node; current; current = current.parentNode) {
@@ -249,27 +335,50 @@ function createWatcher(pageDocument: Document) {
     for (const record of records) {
       const target = record.target instanceof Element ? record.target : record.target.parentElement;
       if (!target || isInsideZenxHost(target)) continue;
-      const targetFiber = getReactFiber(target);
-      if (isZenxFiber(targetFiber)) continue;
-      const controlContent =
-        targetFiber?.type === 'button' &&
-        findFiberParent<{ showControls?: boolean }>(
-          targetFiber,
-          (parent) => typeof parent.memoizedProps?.showControls === 'boolean',
-          60,
-        );
+      // Typing in Lexical / contentEditable inputs mutates internal text/span nodes without changing React hosts.
+      if (target instanceof HTMLElement && target.isContentEditable) continue;
       if (record.type === 'childList') {
-        const mutatedElements = [...record.addedNodes, ...record.removedNodes].filter(
-          (node): node is Element => node instanceof Element,
-        );
-        if (mutatedElements.length && mutatedElements.every(isZenxPortalElement)) continue;
+        let hasElement = false;
+        let allZenxPortals = true;
+        for (const node of record.addedNodes) {
+          if (!(node instanceof Element)) continue;
+          hasElement = true;
+          if (!isZenxPortalElement(node)) {
+            allZenxPortals = false;
+            break;
+          }
+        }
+        if (allZenxPortals) {
+          for (const node of record.removedNodes) {
+            if (!(node instanceof Element)) continue;
+            hasElement = true;
+            if (!isZenxPortalElement(node)) {
+              allZenxPortals = false;
+              break;
+            }
+          }
+        }
+        if (hasElement && allZenxPortals) continue;
+        const targetFiber = getReactFiber(target);
+        if (isZenxFiber(targetFiber)) continue;
         changed = true;
-        if (!controlContent && mutatedElements.length) {
-          schedule();
-          return;
+        if (hasElement) {
+          const controlContent =
+            targetFiber?.type === 'button' &&
+            findFiberParent<{ showControls?: boolean }>(
+              targetFiber,
+              (parent) => typeof parent.memoizedProps?.showControls === 'boolean',
+              60,
+            );
+          if (!controlContent) {
+            schedule();
+            return;
+          }
         }
         continue;
       }
+      const targetFiber = getReactFiber(target);
+      if (isZenxFiber(targetFiber)) continue;
       changed = true;
       if (
         record.type === 'attributes' &&
@@ -292,6 +401,8 @@ function createWatcher(pageDocument: Document) {
     attributeFilter: ['data-testid', 'data-state', 'id', 'href', 'src'],
   });
   pageDocument.addEventListener('visibilitychange', onVisibilityChange);
+  pageDocument.addEventListener('keydown', onTypingActivity, { capture: true, passive: true });
+  pageDocument.addEventListener('input', onTypingActivity, { capture: true, passive: true });
   type Commit = (renderer: number, root: { current?: ReactFiber }, ...args: unknown[]) => unknown;
   const devtools = Reflect.get(pageDocument.defaultView ?? window, '__REACT_DEVTOOLS_GLOBAL_HOOK__') as
     { onCommitFiberRoot?: Commit } | undefined;
@@ -304,20 +415,26 @@ function createWatcher(pageDocument: Document) {
   if (devtools) devtools.onCommitFiberRoot = onCommit;
 
   return {
-    subscribe(sync: (fibers: ReactFiber[]) => void): () => void {
-      subscribers.add(sync);
-      schedule();
+    subscribe(sync: (fibers: ReactFiber[]) => void, filter: FiberFilter = 'all'): () => void {
+      const entry: WatcherSubscription = { filter, sync };
+      subscribers.add(entry);
+      schedule(true);
       return (): void => {
-        subscribers.delete(sync);
+        subscribers.delete(entry);
         if (subscribers.size) return;
         observer.disconnect();
         pageDocument.removeEventListener('visibilitychange', onVisibilityChange);
+        pageDocument.removeEventListener('keydown', onTypingActivity, true);
+        pageDocument.removeEventListener('input', onTypingActivity, true);
         if (devtools?.onCommitFiberRoot === onCommit) devtools.onCommitFiberRoot = originalCommit;
         if (frame) cancelAnimationFrame(frame);
+        if (cooldownTimer) window.clearTimeout(cooldownTimer);
         if (commitTimer) window.clearTimeout(commitTimer);
         frame = 0;
         scheduled = null;
+        cooldownTimer = 0;
         commitTimer = 0;
+        commitPendingSince = 0;
         scanning = false;
         pending = false;
         watchers.delete(pageDocument);
@@ -330,6 +447,7 @@ export function watchReactComponents<Props extends object, Data>({
   identify,
   hook,
   document: pageDocument = document,
+  filter = 'all',
 }: HookOptions<Props, Data>): () => void {
   let mounted = new Map<ReactFiber, { key: string; unhook: () => void }>();
   let warned = false;
@@ -371,7 +489,7 @@ export function watchReactComponents<Props extends object, Data>({
     }
     mounted.forEach(unhook);
     mounted = next;
-  });
+  }, filter);
 
   return (): void => {
     unsubscribe();

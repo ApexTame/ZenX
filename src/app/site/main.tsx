@@ -1,4 +1,3 @@
-import { StrictMode } from 'react';
 import { SiteApp } from '~/app/site/SiteApp';
 import { watchReactComponents } from '~/composables/UseReactHook';
 import { interceptKickAuthorization } from '~/lib/Kick/request';
@@ -53,6 +52,7 @@ export function mountSite(): () => void {
   const stopAuthInterceptor = interceptKickAuthorization();
 
   const stopSite = watchReactComponents({
+    filter: 'root',
     identify: (fiber) =>
       fiber.tag === 3 &&
       fiber.child &&
@@ -61,12 +61,7 @@ export function mountSite(): () => void {
         ? { key: 'hydrated', data: undefined }
         : null,
     hook: () => {
-      const app = mountComponent(
-        null,
-        <StrictMode>
-          <SiteApp />
-        </StrictMode>,
-      );
+      const app = mountComponent(null, <SiteApp />);
       return app.unmount;
     },
   });

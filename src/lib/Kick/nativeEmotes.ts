@@ -58,6 +58,7 @@ export function watchNativeEmotes(
   };
   const stop = watchReactComponents<Record<string, unknown>, NativeQueries>({
     document: host.ownerDocument,
+    filter: 'host',
     identify: (fiber) => {
       if (fiber.memoizedProps?.['data-testid'] !== 'chat-input') return null;
       const chat = getChatHostFiber(host)?.stateNode;

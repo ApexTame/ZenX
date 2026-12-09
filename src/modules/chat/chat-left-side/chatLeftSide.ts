@@ -1,9 +1,8 @@
 import { getKickRoute } from '~/common/kickRoute';
 import {
   findFiberParent,
-  findReactComponent,
+  getReactFiber,
   getReactHost,
-  getReactRoot,
   watchReactComponents,
   watchReactHost,
 } from '~/composables/UseReactHook';
@@ -74,6 +73,7 @@ export function moveChatToLeft(pageDocument: Document): () => void {
   };
   const stopLayout = watchReactComponents<Record<string, unknown>, { hosts: HTMLElement[]; chat: HTMLElement }>({
     document: pageDocument,
+    filter: 'host',
     identify: (fiber) => {
       if (
         typeof fiber.type !== 'string' ||
@@ -87,25 +87,20 @@ export function moveChatToLeft(pageDocument: Document): () => void {
         pageDocument.location.hostname,
       );
       if (route.kind !== 'channel' && route.kind !== 'vod') return null;
-      const main = findReactComponent((child) => child.type === 'main', fiber);
-      const sidebar = findReactComponent<{ id?: string }>(
-        (child) => typeof child.type === 'string' && child.memoizedProps?.id === 'sidebar-wrapper',
-        fiber,
-      );
-      // Kick's chat can have a reverse-portal owner outside the page layout's fiber subtree.
-      const chat = findReactComponent<{ id?: string }>(
-        (child) =>
-          child.type === 'div' &&
-          child.memoizedProps?.id === 'channel-chatroom' &&
-          child.stateNode instanceof HTMLElement &&
-          fiber.stateNode instanceof HTMLElement &&
-          fiber.stateNode.contains(child.stateNode),
-        getReactRoot(pageDocument),
-      );
-      const mainHost = main && getReactHost(main);
-      const sidebarHost = sidebar && getReactHost(sidebar);
-      const chatHost = chat && getReactHost(chat);
-      if (!main || !sidebar || !mainHost || !sidebarHost || !chatHost) return null;
+      const mainHost = fiber.stateNode.querySelector('main');
+      const sidebarHost = pageDocument.getElementById('sidebar-wrapper');
+      const chatHost = pageDocument.getElementById('channel-chatroom');
+      if (
+        !(mainHost instanceof HTMLElement) ||
+        !(sidebarHost instanceof HTMLElement) ||
+        !(chatHost instanceof HTMLElement) ||
+        !fiber.stateNode.contains(sidebarHost) ||
+        !fiber.stateNode.contains(chatHost)
+      )
+        return null;
+      const main = getReactFiber(mainHost);
+      const sidebar = getReactFiber(sidebarHost);
+      if (!main || !sidebar) return null;
       const inner = getLayoutBranches(main, mainHost, chatHost);
       const outer = getLayoutBranches(sidebar, sidebarHost, chatHost);
       if (inner.length !== 2 || outer.length !== 2) return null;

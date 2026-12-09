@@ -1,10 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import {
-  captureEditorSelection,
-  getEmoteInput,
-  insertEditorEmote,
-  prefixEditorQuery,
-} from '~/modules/chat/emote-button/emoteEditor';
+import { captureEditorSelection, insertEditorEmote, prefixEditorQuery } from '~/modules/chat/emote-button/emoteEditor';
 import { getMatchingEmotes, getQuickEmoteQuery, getSuggestionIndex } from '~/common/chat/emoteMenuModel';
 import { getQuickCommandQuery } from '~/modules/chat/custom-commands/commandRegistry';
 import type { SuggestionArrow } from '~/common/chat/emoteMenuModel';
@@ -44,6 +39,7 @@ function getCaretOffset(editor: HTMLElement): number {
 
 function readQuery(editor: HTMLElement): SuggestionQuery | null {
   const text = editor.textContent ?? '';
+  if (!text.includes(':')) return null;
   const beforeCaret = text.slice(0, getCaretOffset(editor));
   const match = beforeCaret.match(/(?:^|\s):([\w-]{1,40})$/u);
   const query = match?.[1];
@@ -75,23 +71,31 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
     setQuery(next);
   }, []);
 
-  const refresh = useCallback(
+  const syncPosition = useCallback(
     (target: HTMLElement): void => {
+      const bounds = getPosition(target, wrapper);
+      setPosition((current) =>
+        current.left === bounds.left && current.width === bounds.width && current.bottom === bounds.bottom
+          ? current
+          : bounds,
+      );
+    },
+    [wrapper],
+  );
+
+  const refresh = useCallback(
+    (target: HTMLElement, forcePosition = false): void => {
+      const previous = queryRef.current;
       const next = enabled ? readQuery(target) : null;
-      if (next?.text !== queryRef.current?.text || next?.length !== queryRef.current?.length) {
+      if (next?.text !== previous?.text || next?.length !== previous?.length) {
         updateQuery(next);
         setSelected(0);
       }
-      if (next) {
-        const bounds = getPosition(target, wrapper);
-        setPosition((current) =>
-          current.left === bounds.left && current.width === bounds.width && current.bottom === bounds.bottom
-            ? current
-            : bounds,
-        );
+      if (next && (!previous || forcePosition)) {
+        syncPosition(target);
       }
     },
-    [enabled, updateQuery, wrapper],
+    [enabled, syncPosition, updateQuery],
   );
 
   const suggestions = useMemo(() => (query ? getMatchingEmotes(emotes, query.text) : []), [emotes, query]);
@@ -108,7 +112,8 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
   useEffect(
     () =>
       watchReactHost(
-        (props, fiber) => props.contentEditable === true && fiber.stateNode === getEmoteInput(wrapper),
+        (props, fiber) =>
+          props.contentEditable === true && fiber.stateNode instanceof HTMLElement && wrapper.contains(fiber.stateNode),
         (input) => {
           setEditor(input as KickEditorElement);
           return (): void => setEditor(null);
@@ -121,20 +126,45 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
   useEffect(() => {
     if (!editor) return;
     const update = (): void => refresh(editor);
+    const updateResize = (): void => refresh(editor, true);
     const updateSelection = (): void => {
       if (editor.contains(document.activeElement)) refresh(editor);
     };
     editor.addEventListener('input', update);
     editor.addEventListener('keyup', update);
     document.addEventListener('selectionchange', updateSelection);
-    window.addEventListener('resize', update);
+    window.addEventListener('resize', updateResize);
     return (): void => {
       editor.removeEventListener('input', update);
       editor.removeEventListener('keyup', update);
       document.removeEventListener('selectionchange', updateSelection);
-      window.removeEventListener('resize', update);
+      window.removeEventListener('resize', updateResize);
     };
   }, [editor, refresh]);
+
+  const hasQuery = Boolean(query);
+
+  // Keep the open suggestion popup aligned when multi-line typing grows the editor or chat resizes.
+  useEffect(() => {
+    if (!editor || !hasQuery) return;
+    const host = getChatHostFiber(editor)?.stateNode;
+    const chat = host instanceof HTMLElement && host !== wrapper ? host : null;
+    let frame = 0;
+    const schedulePosition = (): void => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        syncPosition(editor);
+      });
+    };
+    const observer = new ResizeObserver(schedulePosition);
+    observer.observe(wrapper);
+    if (chat) observer.observe(chat);
+    return (): void => {
+      if (frame) cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [editor, hasQuery, syncPosition, wrapper]);
 
   useEffect(() => {
     if (!enabled) return;

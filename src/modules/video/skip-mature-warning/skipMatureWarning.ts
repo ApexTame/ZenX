@@ -19,10 +19,20 @@ function asMatureContentState(value: unknown): MatureContentState | null {
   return state as unknown as MatureContentState;
 }
 
+const rejectedStores = new WeakSet<object>();
+
 function asMatureContentStore(value: unknown): MatureContentStore | null {
   const store = asRecord(value);
-  if (!store || typeof store.getState !== 'function' || typeof store.subscribe !== 'function') return null;
-  return asMatureContentState((store.getState as () => unknown)()) ? (store as unknown as MatureContentStore) : null;
+  if (!store || rejectedStores.has(store)) return null;
+  if (typeof store.getState !== 'function' || typeof store.subscribe !== 'function') {
+    rejectedStores.add(store);
+    return null;
+  }
+  if (!asMatureContentState((store.getState as () => unknown)())) {
+    rejectedStores.add(store);
+    return null;
+  }
+  return store as unknown as MatureContentStore;
 }
 
 function attachMatureContentStore(store: MatureContentStore): () => void {

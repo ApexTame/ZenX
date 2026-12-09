@@ -97,8 +97,9 @@ export function useChatWidth(resizeEnabled: boolean) {
 
     const stopChat = watchReactHost(
       (props) => {
+        if (props.id !== 'channel-chatroom') return false;
         const route = getKickRoute(window.location.pathname, window.location.search, window.location.hostname);
-        return props.id === 'channel-chatroom' && (route.kind === 'channel' || route.kind === 'vod');
+        return route.kind === 'channel' || route.kind === 'vod';
       },
       (chat) => {
         const parent = chat.parentElement;

@@ -65,8 +65,12 @@ export function useCustomCommands() {
   }, []);
 
   useEffect(() => {
+    const chatContainer = host.closest('#channel-chatroom, #chatroom');
     return watchReactHost(
-      (props, fiber) => props['data-testid'] === 'chat-input' && fiber.stateNode === getChatHostInput(host),
+      (props, fiber) =>
+        props['data-testid'] === 'chat-input' &&
+        fiber.stateNode instanceof HTMLElement &&
+        (chatContainer ? chatContainer.contains(fiber.stateNode) : fiber.stateNode === getChatHostInput(host)),
       (element) => {
         setInput(element);
         return (): void => setInput(null);
@@ -81,6 +85,17 @@ export function useCustomCommands() {
     let previousText = '';
     function onInputChange(): void {
       const text = input?.textContent ?? '';
+      // Skip React state updates for normal non-command messages while matching readCommand()'s trimStart() semantics.
+      if (!text.trimStart().startsWith('/')) {
+        if (!previousText) return;
+        previousText = '';
+        setValue('');
+        setError(null);
+        setHelp(null);
+        setSelected(null);
+        setDismissed(false);
+        return;
+      }
       if (text === previousText) return;
       previousText = text;
       setValue(text);
@@ -122,6 +137,7 @@ export function useCustomCommands() {
   const onKeyDown = useEffectEvent((event: KeyboardEvent): void => {
     if (!input || !(event.target instanceof Node) || !input.contains(event.target) || event.isComposing) return;
     const text = input.textContent ?? '';
+    if (!text.trimStart().startsWith('/')) return;
     const menu = list ? nativeCommandMenu(list) : null;
     const nameOnly = isCommandNameOnly(text);
 

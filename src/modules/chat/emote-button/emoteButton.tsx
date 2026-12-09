@@ -9,6 +9,7 @@ import {
 import type { ReactFiber } from '~/composables/UseReactHook';
 import { getKickRoute } from '~/common/kickRoute';
 import { asRecord } from '~/common/objects';
+import { watchClosedNativeEmotePicker } from '~/common/chat/pruneNativeEmotePicker';
 import { EmoteButton } from '~/modules/chat/emote-button/components/EmoteMenuButton';
 
 export type EmoteButtonPlacement = 'input' | 'below';
@@ -50,10 +51,12 @@ export function mountEmoteButton(placement: EmoteButtonPlacement): () => void {
     ids.set(node, value);
     return value;
   };
-  return watchReactComponents<
+  const stopPrunePicker = watchClosedNativeEmotePicker();
+  const stopButton = watchReactComponents<
     Record<string, unknown>,
     { wrapper: HTMLElement; target: HTMLElement; settings: HTMLElement | null; native: NativeEmoteButton | null }
   >({
+    filter: 'host',
     identify: (fiber) => {
       if (
         fiber.type !== 'div' ||
@@ -135,4 +138,8 @@ export function mountEmoteButton(placement: EmoteButtonPlacement): () => void {
       };
     },
   });
+  return (): void => {
+    stopButton();
+    stopPrunePicker();
+  };
 }

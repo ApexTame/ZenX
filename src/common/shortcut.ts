@@ -100,8 +100,11 @@ export function isEditableKeyboardTarget(target: EventTarget | null): boolean {
 }
 
 export function matchesKeyboardShortcut(event: KeyboardEvent, shortcut: string): boolean {
+  if (!shortcut || event.repeat || isEditableKeyboardTarget(event.target)) {
+    return false;
+  }
   const normalized = shortcut.trim().toLowerCase();
-  if (!normalized || isMouseShortcut(normalized) || event.repeat || isEditableKeyboardTarget(event.target)) {
+  if (!normalized || isMouseShortcut(normalized)) {
     return false;
   }
   return formatKeyboardShortcut(event) === normalized;
