@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { ChatMessage as ChatMessageValue } from '~/types/chat';
 import { ActionBar } from '~/app/chat/ActionBar/ActionBar';
@@ -7,7 +7,6 @@ import { ChatReply } from '~/app/chat/Chat/ChatReply';
 import { ChatUser } from '~/app/chat/Chat/ChatUser';
 import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
 import { useChatContext, useOptionalChatDisplay } from '~/app/chat/ChatContext';
-import { useToggleSetting } from '~/composables/useModuleSetting';
 import { formatChatTimestamp } from '~/store/timestamps';
 import { DragToModerate } from '~/modules/chat/drag-to-moderate/components/DragToModerate';
 import { getMessageHighlight } from '~/modules/chat/highlight-users/highlightUsers';
@@ -43,13 +42,16 @@ export const ChatMessage = memo(function ChatMessage({
   const { moderation, settings, chatActions, isVod } = useChatContext();
   const display = useOptionalChatDisplay();
   const canModerateMessage = moderation.canModerate(message);
-  const canDragToModerate = useToggleSetting(canModerateMessage ? 'drag-to-moderate' : undefined) && canModerateMessage;
+  const canDragToModerate = Boolean(display?.dragToModerate) && canModerateMessage;
   const moderationState = showModerationState ? message.moderationState : undefined;
   const moderationLabel = getModerationLabel(moderationState);
   const currentUsername = settings.currentUser?.username ?? null;
-  const highlight =
-    getMessageHighlight(message, settings.highlights, currentUsername, settings.accentColor) ??
-    getRoleMessageHighlight(message, settings.messageHighlights, currentUsername);
+  const highlight = useMemo(
+    () =>
+      getMessageHighlight(message, settings.highlights, currentUsername, settings.accentColor) ??
+      getRoleMessageHighlight(message, settings.messageHighlights, currentUsername),
+    [currentUsername, message, settings.accentColor, settings.highlights, settings.messageHighlights],
+  );
 
   const containerStyle: HighlightStyle | undefined = highlight
     ? { '--zenx-highlight-color': highlight.color }

@@ -25,7 +25,7 @@ export function DragToModerate({ children, ...actions }: DragToModerateProps): R
     <div
       ref={containerRef}
       className="zenx-drag-mod"
-      style={{ transform: `translateX(${position}px)` }}
+      style={position > 0 ? { transform: `translateX(${position}px)` } : undefined}
       onAuxClick={(event) => {
         if (event.button === 1) event.preventDefault();
       }}
@@ -34,19 +34,21 @@ export function DragToModerate({ children, ...actions }: DragToModerateProps): R
       onPointerMove={handlePointerMove}
       onPointerUp={(event) => handlePointerEnd(event, true)}
     >
-      <div className="zenx-drag-mod-backdrop" style={{ width: position }} aria-hidden="true">
-        <div className="zenx-drag-mod-options">
-          {options.map((option) => (
-            <span
-              data-action={option.kind}
-              data-selected={isSelectedOption(option, action) || undefined}
-              key={option.label}
-            >
-              {option.kind === 'delete' ? <DeleteIcon /> : option.label}
-            </span>
-          ))}
+      {position > 0 && (
+        <div className="zenx-drag-mod-backdrop" style={{ width: position }} aria-hidden="true">
+          <div className="zenx-drag-mod-options">
+            {options.map((option) => (
+              <span
+                data-action={option.kind}
+                data-selected={isSelectedOption(option, action) || undefined}
+                key={option.label}
+              >
+                {option.kind === 'delete' ? <DeleteIcon /> : option.label}
+              </span>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
       {children}
     </div>
   );

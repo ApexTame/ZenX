@@ -252,6 +252,21 @@ export function createCompressorSession(video: HTMLVideoElement, initialConfig: 
     if (!preview) publish({ gain: clamped });
   };
 
+  const handleWheel = (event: WheelEvent): boolean => {
+    const rule = config.gainScroll;
+    if (!snapshot.active || !config.gainEnabled || !rule || !event.deltaY || !Number.isFinite(event.deltaY)) {
+      return false;
+    }
+    if (!matchesGainScrollRule(event, rule)) return false;
+
+    const currentGain = manualGain ?? snapshot.gain;
+    setGain(currentGain + (event.deltaY < 0 ? 1 : -1) * config.scrollStep);
+    if ((event.buttons & 2) !== 0) suppressContextMenu = true;
+    if (event.cancelable) event.preventDefault();
+    event.stopImmediatePropagation();
+    return true;
+  };
+
   return {
     getSnapshot: () => snapshot,
     subscribe: (listener) => {
@@ -271,6 +286,7 @@ export function createCompressorSession(video: HTMLVideoElement, initialConfig: 
         video.addEventListener(event, refresh, { signal });
       }
       nextHost.addEventListener('contextmenu', onContextMenu, { signal, capture: true });
+      nextHost.addEventListener('wheel', handleWheel, { signal, capture: true, passive: false });
 
       const pageDocument = video.ownerDocument;
       pageDocument.addEventListener('visibilitychange', refresh, { signal });
@@ -299,19 +315,6 @@ export function createCompressorSession(video: HTMLVideoElement, initialConfig: 
       apply();
     },
     setGain,
-    handleWheel: (event) => {
-      const rule = config.gainScroll;
-      if (!snapshot.active || !config.gainEnabled || !rule || !event.deltaY || !Number.isFinite(event.deltaY)) {
-        return false;
-      }
-      if (!matchesGainScrollRule(event, rule)) return false;
-
-      const currentGain = manualGain ?? snapshot.gain;
-      setGain(currentGain + (event.deltaY < 0 ? 1 : -1) * config.scrollStep);
-      if ((event.buttons & 2) !== 0) suppressContextMenu = true;
-      if (event.cancelable) event.preventDefault();
-      event.stopImmediatePropagation();
-      return true;
-    },
+    handleWheel,
   };
 }

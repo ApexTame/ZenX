@@ -1,3 +1,7 @@
+# December 8, 2026
+
+- Fixed: Severe chat and page lag after Kick's chat update, with smoother scrolling through older messages and steadier bottom auto-scrolling.
+
 # December 7, 2026
 
 - Fixed: Hidden viewer counts showing in the sidebar even when Show Hidden Viewer Count is disabled after Kick's sidebar update.

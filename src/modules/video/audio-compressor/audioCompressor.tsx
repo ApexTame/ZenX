@@ -91,12 +91,6 @@ export function startAudioCompressor(pageDocument: Document = document): () => v
     },
   });
 
-  const onWheel = (event: WheelEvent): void => {
-    for (const { session } of bound.values()) {
-      if (session.contains(event.target) && session.handleWheel(event)) return;
-    }
-  };
-
   const onKeyDown = (event: KeyboardEvent): void => {
     if (!config.shortcut || !matchesKeyboardShortcut(event, config.shortcut)) return;
     const video = getActivePlayerVideo(bound.keys(), pageDocument);
@@ -109,7 +103,6 @@ export function startAudioCompressor(pageDocument: Document = document): () => v
 
   const events = new AbortController();
   const { signal } = events;
-  pageDocument.addEventListener('wheel', onWheel, { signal, capture: true, passive: false });
   pageDocument.addEventListener('keydown', onKeyDown, { signal, capture: true });
 
   return (): void => {

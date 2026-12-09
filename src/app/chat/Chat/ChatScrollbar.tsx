@@ -76,13 +76,10 @@ export const ChatScrollbar = memo(function ChatScrollbar({
 
     let frame = 0;
     const scheduleSync = (): void => {
-      if (frame) return;
+      if (frame || (!hoveredRef.current && !dragRef.current)) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
-        if (!hoveredRef.current && !dragRef.current) {
-          if (!container.matches(':hover')) return;
-          hoveredRef.current = true;
-        }
+        if (!hoveredRef.current && !dragRef.current) return;
         syncThumb();
       });
     };
@@ -176,6 +173,7 @@ export const ChatScrollbar = memo(function ChatScrollbar({
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>): void => {
     const active = dragRef.current;
     const scroller = scrollerRef.current;
+    const thumb = thumbRef.current;
     if (!active || !scroller || active.pointerId !== event.pointerId || active.maxThumbTop <= 0) return;
     const deltaY = event.clientY - active.startY;
     const nextScrollTop = clamp(
@@ -184,7 +182,13 @@ export const ChatScrollbar = memo(function ChatScrollbar({
       active.maxScroll,
     );
     scroller.scrollTop = nextScrollTop;
-    syncThumb();
+    if (thumb) {
+      const thumbTop = clamp(nextScrollTop / active.maxScroll, 0, 1) * active.maxThumbTop;
+      if (Math.abs(thumbTop - lastTopRef.current) >= 0.5) {
+        lastTopRef.current = thumbTop;
+        thumb.style.transform = `translate3d(0, ${thumbTop}px, 0)`;
+      }
+    }
   };
 
   return (

@@ -1,5 +1,4 @@
 import type { ChatModule } from '~/modules/moduleDefinition';
-import { StrictMode } from 'react';
 import { mountComponent } from '~/modules/mountComponent';
 import '~/assets/Scss/chat/chat.scss';
 import { ChatApp } from '~/app/chat/ChatApp';
@@ -57,15 +56,13 @@ export function mountChat(chatModules: ChatModule[]): () => void {
     mountedRoute = routeKey;
     renderedContainer = container;
     chatRoot.render(
-      <StrictMode>
-        <ChatApp
-          key={routeKey}
-          route={route}
-          chatModules={chatModules}
-          chatActions={chatHook.actions}
-          host={container}
-        />
-      </StrictMode>,
+      <ChatApp
+        key={routeKey}
+        route={route}
+        chatModules={chatModules}
+        chatActions={chatHook.actions}
+        host={container}
+      />,
     );
     log.info(`Custom chat mounted (${route.kind}) (site/kick)`);
   };

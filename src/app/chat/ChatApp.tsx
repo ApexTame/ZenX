@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useChannelEmotes } from '~/composables/useEmotes';
 import { useChatSession } from '~/composables/chat/useChatSession';
 import { useChatUserCard } from '~/composables/chat/useChatUserCard';
+import { useToggleSetting } from '~/composables/useModuleSetting';
 import { useTimestampSettings } from '~/composables/useTimestampSettings';
 import { SubscriberBadgeProvider } from '~/app/chat/badges/Badges';
 import { ChatContext, ChatDisplayContext, ChatInteractionsContext } from '~/app/chat/ChatContext';
@@ -32,10 +33,22 @@ export function ChatApp({ route, chatModules, chatActions, host }: ChatAppProps)
   });
 
   const timestamps = useTimestampSettings();
+  const usernamePaints = useToggleSetting('username-paints', true);
+  const sevenTvBadges = useToggleSetting('seven-tv-badges', true);
+  const showAllBadges = useToggleSetting('badge-display');
+  const dragToModerate = useToggleSetting('drag-to-moderate');
   const replayStartedAt = state.replaySource?.startedAt;
   const display = useMemo(
-    () => ({ timestamps, replayStartedAt, delegatedTooltips: false }),
-    [replayStartedAt, timestamps],
+    () => ({
+      timestamps,
+      replayStartedAt,
+      delegatedTooltips: false,
+      usernamePaints,
+      sevenTvBadges,
+      showAllBadges,
+      dragToModerate,
+    }),
+    [dragToModerate, replayStartedAt, sevenTvBadges, showAllBadges, timestamps, usernamePaints],
   );
   const isVod = route.kind === 'vod';
   const context = useMemo(() => ({ ...session, host, chatActions, isVod }), [chatActions, host, isVod, session]);

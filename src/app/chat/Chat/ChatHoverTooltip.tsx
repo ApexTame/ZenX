@@ -16,6 +16,7 @@ interface ActiveTooltip {
 type TooltipStyle = CSSProperties & { '--zenx-tooltip-arrow': string };
 
 const TooltipSelector = '[data-zenx-tip]';
+const ScrollSuppressMs = 160;
 
 function readTooltip(element: HTMLElement): ActiveTooltip | null {
   const text = element.dataset.zenxTip;
@@ -44,6 +45,7 @@ export function ChatHoverTooltip({
   const [active, setActive] = useState<ActiveTooltip | null>(null);
   const [position, setPosition] = useState<TooltipPosition>({ top: 0, left: 0, arrowOffset: 0, placement: 'top' });
   const tooltipRef = useRef<HTMLDivElement | null>(null);
+  const suppressUntilRef = useRef(0);
 
   const updatePosition = useCallback((tooltip: HTMLDivElement, current: ActiveTooltip): void => {
     if (!current.anchor.isConnected) return;
@@ -94,7 +96,14 @@ export function ChatHoverTooltip({
     const container = containerRef.current;
     if (!container) return;
 
-    const onPointerOver = (event: PointerEvent): void => showForTarget(container, event.target);
+    const onPointerOver = (event: PointerEvent): void => {
+      if (performance.now() < suppressUntilRef.current) return;
+      showForTarget(container, event.target);
+    };
+    const onScrollOrWheel = (): void => {
+      suppressUntilRef.current = performance.now() + ScrollSuppressMs;
+      hide();
+    };
     const onFocusIn = (event: FocusEvent): void => showForTarget(container, event.target);
     const onPointerOut = (event: PointerEvent): void => hideIfOutside(event.relatedTarget);
     const onFocusOut = (event: FocusEvent): void => hideIfOutside(event.relatedTarget);
@@ -105,7 +114,8 @@ export function ChatHoverTooltip({
     container.addEventListener('focusin', onFocusIn);
     container.addEventListener('focusout', onFocusOut);
     container.addEventListener('pointerdown', hide, true);
-    container.addEventListener('scroll', hide, { capture: true, passive: true });
+    container.addEventListener('wheel', onScrollOrWheel, { capture: true, passive: true });
+    container.addEventListener('scroll', onScrollOrWheel, { capture: true, passive: true });
     return (): void => {
       container.removeEventListener('pointerover', onPointerOver);
       container.removeEventListener('pointerout', onPointerOut);
@@ -113,7 +123,8 @@ export function ChatHoverTooltip({
       container.removeEventListener('focusin', onFocusIn);
       container.removeEventListener('focusout', onFocusOut);
       container.removeEventListener('pointerdown', hide, true);
-      container.removeEventListener('scroll', hide, true);
+      container.removeEventListener('wheel', onScrollOrWheel, true);
+      container.removeEventListener('scroll', onScrollOrWheel, true);
     };
   }, [containerRef]);
 

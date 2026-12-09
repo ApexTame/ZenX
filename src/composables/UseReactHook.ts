@@ -8,6 +8,7 @@ export interface ReactFiber<Props extends object = object> {
   pendingProps: Props | null;
   elementType: unknown;
   type: unknown;
+  ref?: unknown;
   stateNode?: unknown;
   return: ReactFiber | null;
   sibling: ReactFiber | null;
@@ -218,11 +219,19 @@ function createWatcher(pageDocument: Document) {
   };
   // DOM changes reveal new hosts immediately; commit-only updates can be checked less often.
   const scheduleCommit = (): void => {
-    if ((!scanning && scheduled) || commitTimer) return;
+    if (pageDocument.hidden || (!scanning && scheduled) || commitTimer) return;
     commitTimer = window.setTimeout(() => {
       commitTimer = 0;
-      schedule();
-    }, 300);
+      if (!pageDocument.hidden) schedule();
+    }, 1_000);
+  };
+  const isInsideZenxHost = (node: Node | null): boolean => {
+    for (let current: Node | null = node; current; current = current.parentNode) {
+      if (current instanceof Element && (current.tagName === 'ZENX-ROOT' || current.tagName === 'ZENX-CONTAINER')) {
+        return true;
+      }
+    }
+    return false;
   };
   const isZenxFiber = (initial: ReactFiber | null): boolean => {
     let fiber = initial;
@@ -239,7 +248,7 @@ function createWatcher(pageDocument: Document) {
     let changed = false;
     for (const record of records) {
       const target = record.target instanceof Element ? record.target : record.target.parentElement;
-      if (!target || target.closest('zenx-root, zenx-container')) continue;
+      if (!target || isInsideZenxHost(target)) continue;
       const targetFiber = getReactFiber(target);
       if (isZenxFiber(targetFiber)) continue;
       const controlContent =

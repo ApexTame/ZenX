@@ -1,7 +1,7 @@
 {
   "name": "ZenX",
   "private": true,
-  "version": "1.0.4",
+  "version": "1.0.5",
   "type": "module",
   "scripts": {
     "dev": "vite --config vite.config.mts --mode chrome-dev",

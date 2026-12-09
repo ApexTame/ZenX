@@ -23,8 +23,15 @@ const mentionPattern = /^@([\p{L}\p{N}_-]+)([.,!?;:]*)$/u;
 
 // Preserve flag emoji sequences; remove stray invisible tags that can create blank lines.
 const strayTagPattern = /(\u{1F3F4}[\u{E0020}-\u{E007E}]+\u{E007F})|[\u{E0000}-\u{E007F}]/gu;
+const emptyEmotes: EmoteMap = new Map();
+const tokenCaches = new WeakMap<EmoteMap, Map<string, ChatToken[]>>();
+const maxTokenCacheEntries = 2_000;
 
-export function tokenizeChatMessage(content: string, emotes: EmoteMap = new Map()): ChatToken[] {
+export function tokenizeChatMessage(content: string, emotes: EmoteMap = emptyEmotes): ChatToken[] {
+  let cache = tokenCaches.get(emotes);
+  const cached = cache?.get(content);
+  if (cached) return cached;
+
   const normalizedContent = content
     .replace(strayTagPattern, '$1')
     .replace(/[\u200B\u2060\uFEFF]/gu, '')
@@ -113,5 +120,14 @@ export function tokenizeChatMessage(content: string, emotes: EmoteMap = new Map(
 
   const lastToken = tokens.at(-1);
   if (lastToken?.kind === 'text' && !lastToken.content.trim()) tokens.pop();
+
+  if (!cache) {
+    cache = new Map();
+    tokenCaches.set(emotes, cache);
+  }
+  cache.set(content, tokens);
+  if (cache.size > maxTokenCacheEntries) {
+    cache.delete(cache.keys().next().value!);
+  }
   return tokens;
 }

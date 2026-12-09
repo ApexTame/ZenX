@@ -21,6 +21,10 @@ export interface ChatDisplayConfig {
   timestamps: TimestampSettings;
   replayStartedAt?: number;
   delegatedTooltips: boolean;
+  usernamePaints: boolean;
+  sevenTvBadges: boolean;
+  showAllBadges: boolean;
+  dragToModerate: boolean;
 }
 
 export const ChatContext = createContext<ChatContextValue | null>(null);

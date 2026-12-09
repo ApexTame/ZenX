@@ -33,9 +33,10 @@ export interface KickChatHook {
   stop: () => void;
 }
 
-function getMessageListOwner(props: KickMessageListProps): object {
-  const owner = props.id;
-  return owner && (typeof owner === 'object' || typeof owner === 'function') ? owner : props;
+const EMPTY_MESSAGES: unknown[] = [];
+
+function getMessageListOwner(ref: unknown, fallback: object): object {
+  return ref && (typeof ref === 'object' || typeof ref === 'function') ? ref : fallback;
 }
 
 function isMainMessageList(props: KickMessageListProps): boolean {
@@ -69,17 +70,23 @@ export function hookKickChat({ onMessages, onSurface }: KickChatHookOptions): Ki
   });
 
   const wrapRenderer = (original: KickRenderFunction): KickRenderFunction => {
+    const fallbackOwner = {};
     return function zenxChatRenderer(this: unknown, props: KickMessageListProps, ref?: unknown): unknown {
-      const nativeElement = original.call(this, props, ref);
-      if (abortController.signal.aborted || !isKickMessageListProps(props)) return nativeElement;
+      if (abortController.signal.aborted || !isKickMessageListProps(props)) return original.call(this, props, ref);
 
-      const owner = getMessageListOwner(props);
+      const owner = getMessageListOwner(ref, fallbackOwner);
       if (owner !== mainMessageListOwner) {
-        if (!isMainMessageList(props)) return nativeElement;
+        if (!isMainMessageList(props)) return original.call(this, props, ref);
         mainMessageListOwner = owner;
       }
 
       messageBridge.publish(props.messages ?? []);
+      // Keep Kick's hooks intact while skipping TanStack Virtual item rendering and auto-scroll work.
+      const nativeElement = original.call(
+        this,
+        { ...props, messages: EMPTY_MESSAGES, isPaused: true, onHoverChange: undefined },
+        ref,
+      );
       const symbol = findReactElementSymbol(nativeElement);
       const replacements = [];
       const route = getKickRoute(location.pathname, location.search, location.hostname);
@@ -117,7 +124,9 @@ export function hookKickChat({ onMessages, onSurface }: KickChatHookOptions): Ki
 
     const props = isKickMessageListProps(fiber.pendingProps) ? fiber.pendingProps : fiber.memoizedProps;
     if (!isKickMessageListProps(props)) return;
-    mainMessageListOwner = getMessageListOwner(props);
+    if (fiber.ref && (typeof fiber.ref === 'object' || typeof fiber.ref === 'function')) {
+      mainMessageListOwner = fiber.ref;
+    }
     if (!patches.patchMessages(fiber, wrapRenderer)) return;
 
     const vodOwner = findFiberParent<KickVodChatProps>(

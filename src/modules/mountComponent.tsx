@@ -34,21 +34,21 @@ class MountBoundary extends Component<MountProps, { failed: boolean }> {
 
   componentDidMount(): void {
     const pageDocument = this.props.target?.ownerDocument;
-    if (pageDocument && this.props.before) documents.get(pageDocument)?.placements.add(this);
+    if (pageDocument && this.props.before) documents.get(pageDocument)?.trackPlacement(this);
     this.place();
   }
 
   componentWillUnmount(): void {
     const pageDocument = this.props.target?.ownerDocument;
-    if (pageDocument) documents.get(pageDocument)?.placements.delete(this);
+    if (pageDocument) documents.get(pageDocument)?.untrackPlacement(this);
   }
 
   componentDidUpdate(previous: MountProps): void {
     if (previous.target !== this.props.target || previous.before !== this.props.before) {
       const previousDocument = previous.target?.ownerDocument;
-      if (previousDocument) documents.get(previousDocument)?.placements.delete(this);
+      if (previousDocument) documents.get(previousDocument)?.untrackPlacement(this, previous.target);
       const pageDocument = this.props.target?.ownerDocument;
-      if (pageDocument && this.props.before) documents.get(pageDocument)?.placements.add(this);
+      if (pageDocument && this.props.before) documents.get(pageDocument)?.trackPlacement(this);
     }
     this.place();
   }
@@ -110,6 +110,7 @@ function createMountOwner(pageDocument: Document) {
   const root = createRoot(host);
   const entries = new Map<number, ReactNode>();
   const placements = new Set<MountBoundary>();
+  const observedTargets = new Map<Node, number>();
   const observer = new MutationObserver((records) => {
     if (!placements.size) return;
     const targets = new Set(records.map((record) => record.target));
@@ -117,7 +118,30 @@ function createMountOwner(pageDocument: Document) {
       if (mount.props.target && targets.has(mount.props.target)) mount.place();
     });
   });
-  observer.observe(pageDocument, { childList: true, subtree: true });
+  // Observe only the specific host parents that hold anchored siblings, never the whole document subtree.
+  const rebuildObserver = (): void => {
+    observer.disconnect();
+    for (const target of observedTargets.keys()) {
+      observer.observe(target, { childList: true });
+    }
+  };
+  const trackPlacement = (mount: MountBoundary): void => {
+    if (placements.has(mount) || !mount.props.target) return;
+    placements.add(mount);
+    const count = observedTargets.get(mount.props.target) ?? 0;
+    observedTargets.set(mount.props.target, count + 1);
+    if (count === 0) observer.observe(mount.props.target, { childList: true });
+  };
+  const untrackPlacement = (mount: MountBoundary, target: Node | null = mount.props.target): void => {
+    if (!placements.delete(mount) || !target) return;
+    const count = observedTargets.get(target) ?? 0;
+    if (count <= 1) {
+      observedTargets.delete(target);
+      rebuildObserver();
+    } else {
+      observedTargets.set(target, count - 1);
+    }
+  };
   let nextId = 0;
   let pending = false;
 
@@ -128,6 +152,7 @@ function createMountOwner(pageDocument: Document) {
       pending = false;
       if (!entries.size) {
         observer.disconnect();
+        observedTargets.clear();
         root.unmount();
         host.remove();
         documents.delete(pageDocument);
@@ -140,6 +165,8 @@ function createMountOwner(pageDocument: Document) {
 
   return {
     placements,
+    trackPlacement,
+    untrackPlacement,
     mount(
       target: Element | DocumentFragment | null,
       node: ReactNode,

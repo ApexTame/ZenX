@@ -245,14 +245,34 @@ function isReactElement(value: unknown): value is ReactElementLike {
   return isRecord(value) && '$$typeof' in value && isRecord(value.props);
 }
 
+const strippedNativeChatHandlers = [
+  'onScroll',
+  'onWheel',
+  'onMouseOver',
+  'onMouseOut',
+  'onMouseEnter',
+  'onMouseLeave',
+  'onTouchStart',
+  'onTouchEnd',
+  'onTouchCancel',
+] as const;
+
 function replaceNode(value: unknown, replacements: RuntimeElement[]): ReplacementResult {
   if (!isReactElement(value)) return { node: value, replaced: false };
 
   const children = replaceKickMessageList(value.props.children, replacements);
   if (!children.replaced && value.props.id !== 'chatroom-messages') return { node: value, replaced: false };
 
+  const nextProps: Record<string, unknown> = {
+    ...value.props,
+    children: children.replaced ? children.node : replacements,
+  };
+  if (!children.replaced && value.props.id === 'chatroom-messages') {
+    for (const handler of strippedNativeChatHandlers) delete nextProps[handler];
+  }
+
   return {
-    node: { ...value, props: { ...value.props, children: children.replaced ? children.node : replacements } },
+    node: { ...value, props: nextProps },
     replaced: true,
   };
 }

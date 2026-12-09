@@ -19,10 +19,33 @@ function getPausedChat(
   paused: ChatFeedItem[] | null,
 ): { visible: ChatFeedItem[]; pending: number } {
   if (!paused) return { visible: items, pending: 0 };
-  const current = new Map(items.map((item) => [getChatItemKey(item), item]));
   const lastPaused = paused.at(-1);
-  const lastPausedKey = lastPaused ? getChatItemKey(lastPaused) : '';
-  const lastIndex = lastPaused ? items.findIndex((item) => getChatItemKey(item) === lastPausedKey) : -1;
+  if (!lastPaused) return { visible: paused, pending: items.length };
+
+  let lastIndex = -1;
+  for (let index = items.length - 1; index >= 0; index--) {
+    const candidate = items[index]!;
+    if (candidate.id === lastPaused.id && candidate.kind === lastPaused.kind) {
+      lastIndex = index;
+      break;
+    }
+  }
+
+  // Fast path: new messages appended after lastPaused without mutating or prepending earlier items.
+  if (lastIndex >= 0 && lastIndex + 1 <= paused.length) {
+    let sameOverlap = true;
+    for (let offset = 0; offset <= lastIndex; offset++) {
+      if (items[lastIndex - offset] !== paused[paused.length - 1 - offset]) {
+        sameOverlap = false;
+        break;
+      }
+    }
+    if (sameOverlap) {
+      return { visible: paused, pending: items.length - lastIndex - 1 };
+    }
+  }
+
+  const current = new Map(items.map((item) => [getChatItemKey(item), item]));
   let visible: ChatFeedItem[];
   let pending: number;
   if (lastIndex >= 0) {
@@ -66,6 +89,7 @@ export function useChatScroll(
   const lastProgrammaticScrollTop = useRef<number | null>(null);
   const lastProgrammaticAt = useRef(0);
   const lastObservedScrollTop = useRef(0);
+  const lastPinnedScrollHeight = useRef(0);
   const userScrollUntil = useRef(0);
   const scrollbarDragging = useRef(false);
   const touchActive = useRef(false);
@@ -111,14 +135,21 @@ export function useChatScroll(
   const writeScrollTop = useCallback((element: HTMLElement, top: number, pinToMax = false): void => {
     lastProgrammaticAt.current = performance.now();
     if (pinToMax) {
+      const scrollHeight = element.scrollHeight;
+      const target = Math.max(0, scrollHeight - element.clientHeight);
       // Setting scrollHeight lets the browser clamp to the exact subpixel bottom under fractional DPI scaling.
-      element.scrollTop = element.scrollHeight;
-    } else if (Math.abs(element.scrollTop - top) >= 0.5) {
-      element.scrollTop = top;
+      element.scrollTop = scrollHeight;
+      lastPinnedScrollHeight.current = scrollHeight;
+      lastProgrammaticScrollTop.current = target;
+      lastObservedScrollTop.current = target;
+      return;
     }
-    const settled = element.scrollTop;
-    lastProgrammaticScrollTop.current = settled;
-    lastObservedScrollTop.current = settled;
+    const clamped = Math.max(0, top);
+    if (Math.abs(element.scrollTop - clamped) >= 0.5) {
+      element.scrollTop = clamped;
+    }
+    lastProgrammaticScrollTop.current = clamped;
+    lastObservedScrollTop.current = clamped;
   }, []);
 
   const scrollToBottom = useCallback(
@@ -152,6 +183,7 @@ export function useChatScroll(
         }
         const elapsed = time - scrollStartedAt.current;
         const liveTarget = getScrollBottom(element);
+        if (liveTarget < scrollStart.current) scrollStart.current = liveTarget;
         const progress = Math.min(1, Math.max(0, elapsed / scrollDuration.current));
         const nextTop = scrollStart.current + (liveTarget - scrollStart.current) * progress;
         writeScrollTop(element, nextTop);
@@ -172,7 +204,9 @@ export function useChatScroll(
   );
 
   const scheduleBottomPin = useCallback((): void => {
-    if (resizePinFrame.current || pausedRef.current || scrollAnimation.current) return;
+    const element = scroller.current;
+    if (resizePinFrame.current || pausedRef.current || scrollAnimation.current || !element) return;
+    if (element.scrollHeight === lastPinnedScrollHeight.current && isChatAtBottom(element, 2)) return;
     resizePinFrame.current = requestAnimationFrame(() => {
       resizePinFrame.current = 0;
       if (!pausedRef.current && !scrollAnimation.current) scrollToBottom(0);
@@ -221,11 +255,11 @@ export function useChatScroll(
       const currentTop = element.scrollTop;
       const previousTop = lastObservedScrollTop.current;
       lastObservedScrollTop.current = currentTop;
-      const atBottom = isChatAtBottom(element);
-
       if (pausedRef.current) {
-        if (atBottom) {
+        if (isChatAtBottom(element, 8)) {
           pausedRef.current = null;
+          scrollbarDragging.current = false;
+          snapOnNextLayout.current = true;
           setPausedState(null);
           return;
         }
@@ -233,6 +267,7 @@ export function useChatScroll(
         return;
       }
 
+      const atBottom = isChatAtBottom(element);
       if (atBottom) return;
 
       const now = performance.now();
@@ -379,7 +414,13 @@ export function useChatScroll(
     const element = scroller.current;
     if (pausedItems || !element) return;
 
-    const observer = new ResizeObserver(scheduleBottomPin);
+    const onResize = (): void => {
+      if (pausedRef.current || scrollAnimation.current) return;
+      if (element.scrollHeight === lastPinnedScrollHeight.current && isChatAtBottom(element, 2)) return;
+      scrollToBottom(0);
+    };
+
+    const observer = new ResizeObserver(onResize);
     observer.observe(element);
     if (element.firstElementChild) observer.observe(element.firstElementChild);
     return (): void => {
@@ -389,7 +430,7 @@ export function useChatScroll(
         resizePinFrame.current = 0;
       }
     };
-  }, [pausedItems, scheduleBottomPin]);
+  }, [pausedItems, scrollToBottom]);
 
   useLayoutEffect(() => {
     const anchor = prependAnchor.current;
