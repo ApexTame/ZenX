@@ -19,20 +19,12 @@ function asMatureContentState(value: unknown): MatureContentState | null {
   return state as unknown as MatureContentState;
 }
 
-const rejectedStores = new WeakSet<object>();
-
 function asMatureContentStore(value: unknown): MatureContentStore | null {
   const store = asRecord(value);
-  if (!store || rejectedStores.has(store)) return null;
-  if (typeof store.getState !== 'function' || typeof store.subscribe !== 'function') {
-    rejectedStores.add(store);
+  if (!store || typeof store.getState !== 'function' || typeof store.subscribe !== 'function') {
     return null;
   }
-  if (!asMatureContentState((store.getState as () => unknown)())) {
-    rejectedStores.add(store);
-    return null;
-  }
-  return store as unknown as MatureContentStore;
+  return asMatureContentState((store.getState as () => unknown)()) ? (store as unknown as MatureContentStore) : null;
 }
 
 function attachMatureContentStore(store: MatureContentStore): () => void {
@@ -63,6 +55,15 @@ function attachMatureContentStore(store: MatureContentStore): () => void {
 
 export function startSkipMatureWarning(pageDocument: Document = document): () => void {
   const stores = new WeakMap<MatureContentStore, { users: number; dispose: () => void }>();
+  const storeIds = new WeakMap<MatureContentStore, number>();
+  let nextStoreId = 1;
+  const id = (store: MatureContentStore): number => {
+    const existing = storeIds.get(store);
+    if (existing !== undefined) return existing;
+    const assigned = nextStoreId++;
+    storeIds.set(store, assigned);
+    return assigned;
+  };
 
   const retain = (store: MatureContentStore): (() => void) => {
     let entry = stores.get(store);
@@ -88,19 +89,24 @@ export function startSkipMatureWarning(pageDocument: Document = document): () =>
       getReactRoot(pageDocument),
     )?.memoizedProps?.value,
   );
-  const releaseInitial = initialStore ? retain(initialStore) : null;
+  let releaseInitial = initialStore ? retain(initialStore) : null;
 
   const stopWatching = watchReactComponents<Record<string, unknown>, MatureContentStore>({
     document: pageDocument,
     identify: (fiber) => {
       const store = asMatureContentStore(fiber.memoizedProps?.value);
-      return store ? { key: 'kick-mature-content-store', data: store } : null;
+      return store ? { key: `kick-mature-content-store:${id(store)}`, data: store } : null;
     },
     hook: (_fiber, store) => retain(store),
+    afterSync: () => {
+      releaseInitial?.();
+      releaseInitial = null;
+    },
   });
 
   return (): void => {
     stopWatching();
     releaseInitial?.();
+    releaseInitial = null;
   };
 }

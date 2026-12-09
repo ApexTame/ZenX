@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { captureEditorSelection, insertEditorEmote, prefixEditorQuery } from '~/modules/chat/emote-button/emoteEditor';
 import { getMatchingEmotes, getQuickEmoteQuery, getSuggestionIndex } from '~/common/chat/emoteMenuModel';
 import { getQuickCommandQuery } from '~/modules/chat/custom-commands/commandRegistry';
@@ -26,7 +26,7 @@ function consumeKeyboardEvent(event: KeyboardEvent): void {
 }
 
 function getCaretOffset(editor: HTMLElement): number {
-  const selection = window.getSelection();
+  const selection = (editor.ownerDocument.defaultView ?? window).getSelection();
   if (!selection?.rangeCount) return (editor.textContent ?? '').length;
   const range = selection.getRangeAt(0);
   if (!editor.contains(range.endContainer)) return (editor.textContent ?? '').length;
@@ -46,15 +46,23 @@ function readQuery(editor: HTMLElement): SuggestionQuery | null {
   return query ? { text: query, length: query.length + 1 } : null;
 }
 
-function getPosition(editor: HTMLElement, wrapper: HTMLElement): React.CSSProperties {
+function applyPosition(
+  popup: HTMLElement,
+  editor: HTMLElement,
+  wrapper: HTMLElement,
+): { inputBounds: DOMRect; chatBounds: DOMRect } {
   const host = getChatHostFiber(editor)?.stateNode;
   const chat = host instanceof HTMLElement ? host : wrapper;
+  const ownerWindow = wrapper.ownerDocument.defaultView ?? window;
   const inputBounds = wrapper.getBoundingClientRect();
   const chatBounds = chat.getBoundingClientRect();
   const left = Math.max(6, chatBounds.left + 6);
-  const right = Math.min(window.innerWidth - 6, chatBounds.right - 6);
+  const right = Math.min(ownerWindow.innerWidth - 6, chatBounds.right - 6);
 
-  return { left, width: right - left, bottom: window.innerHeight - inputBounds.top + 7 };
+  popup.style.left = `${left}px`;
+  popup.style.width = `${right - left}px`;
+  popup.style.bottom = `${ownerWindow.innerHeight - inputBounds.top + 7}px`;
+  return { inputBounds, chatBounds };
 }
 
 export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapper: HTMLElement) {
@@ -63,111 +71,203 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
   const [editor, setEditor] = useState<KickEditorElement | null>(null);
   const [query, setQuery] = useState<SuggestionQuery | null>(null);
   const [selected, setSelected] = useState(0);
-  const [position, setPosition] = useState<React.CSSProperties>({});
+  const popupRef = useRef<HTMLDivElement | null>(null);
+  const activeEditorRef = useRef<KickEditorElement | null>(null);
   const queryRef = useRef<SuggestionQuery | null>(null);
+  const positionFrameRef = useRef(0);
+  const positionedOpenRef = useRef(false);
+  const activeQuery = enabled && editor ? query : null;
+  const queryText = activeQuery?.text ?? '';
+
+  const suggestions = useMemo(() => (queryText ? getMatchingEmotes(emotes, queryText) : []), [emotes, queryText]);
+  const hasSuggestions = suggestions.length > 0;
+
+  const schedulePosition = useCallback((): void => {
+    if (positionFrameRef.current) return;
+    positionFrameRef.current = requestAnimationFrame(() => {
+      positionFrameRef.current = 0;
+      const activeEditor = activeEditorRef.current;
+      const popup = popupRef.current;
+      if (activeEditor?.isConnected && popup) applyPosition(popup, activeEditor, wrapper);
+    });
+  }, [wrapper]);
+
+  const cancelPosition = useCallback((): void => {
+    if (!positionFrameRef.current) return;
+    cancelAnimationFrame(positionFrameRef.current);
+    positionFrameRef.current = 0;
+  }, []);
 
   const updateQuery = useCallback((next: SuggestionQuery | null): void => {
     queryRef.current = next;
     setQuery(next);
   }, []);
 
-  const syncPosition = useCallback(
-    (target: HTMLElement): void => {
-      const bounds = getPosition(target, wrapper);
-      setPosition((current) =>
-        current.left === bounds.left && current.width === bounds.width && current.bottom === bounds.bottom
-          ? current
-          : bounds,
-      );
-    },
-    [wrapper],
-  );
-
   const refresh = useCallback(
-    (target: HTMLElement, forcePosition = false): void => {
+    (target: HTMLElement): void => {
       const previous = queryRef.current;
       const next = enabled ? readQuery(target) : null;
-      if (next?.text !== previous?.text || next?.length !== previous?.length) {
+      const queryChanged = next?.text !== previous?.text || next?.length !== previous?.length;
+      if (queryChanged) {
         updateQuery(next);
         setSelected(0);
       }
-      if (next && (!previous || forcePosition)) {
-        syncPosition(target);
-      }
     },
-    [enabled, syncPosition, updateQuery],
+    [enabled, updateQuery],
   );
-
-  const suggestions = useMemo(() => (query ? getMatchingEmotes(emotes, query.text) : []), [emotes, query]);
 
   const select = useCallback(
     (emote: ChatEmote, restoreCapturedSelection = false): void => {
-      if (!query) return;
-      insertEditorEmote(emote, { input: editor, replaceBefore: query.length, restoreCapturedSelection });
+      if (!activeQuery) return;
+      insertEditorEmote(emote, { input: editor, replaceBefore: activeQuery.length, restoreCapturedSelection });
       updateQuery(null);
     },
-    [editor, query, updateQuery],
+    [activeQuery, editor, updateQuery],
   );
 
-  useEffect(
-    () =>
-      watchReactHost(
-        (props, fiber) =>
-          props.contentEditable === true && fiber.stateNode instanceof HTMLElement && wrapper.contains(fiber.stateNode),
-        (input) => {
-          setEditor(input as KickEditorElement);
-          return (): void => setEditor(null);
-        },
-        wrapper.ownerDocument,
-      ),
-    [wrapper],
-  );
+  const onEditorAttach = useEffectEvent((nextEditor: KickEditorElement): void => {
+    activeEditorRef.current = nextEditor;
+    setEditor(nextEditor);
+    const activeElement = nextEditor.ownerDocument.activeElement;
+    if (activeElement && nextEditor.contains(activeElement)) {
+      refresh(nextEditor);
+    } else {
+      updateQuery(null);
+      setSelected(0);
+    }
+  });
+
+  const onEditorDetach = useEffectEvent((departing: KickEditorElement): void => {
+    if (activeEditorRef.current !== departing) return;
+    activeEditorRef.current = null;
+    setEditor(null);
+    updateQuery(null);
+    setSelected(0);
+  });
+
+  useEffect(() => {
+    let active = true;
+    const matchedEditors = new Set<KickEditorElement>();
+    const stop = watchReactHost(
+      (props, fiber) =>
+        props['data-testid'] === 'chat-input' &&
+        props.contentEditable === true &&
+        fiber.stateNode instanceof HTMLElement &&
+        wrapper.contains(fiber.stateNode),
+      (input) => {
+        const nextEditor = input as KickEditorElement;
+        matchedEditors.add(nextEditor);
+        onEditorAttach(nextEditor);
+        return (): void => {
+          matchedEditors.delete(nextEditor);
+          if (activeEditorRef.current !== nextEditor) return;
+          const surviving = active ? ([...matchedEditors].at(-1) ?? null) : null;
+          if (surviving) onEditorAttach(surviving);
+          else onEditorDetach(nextEditor);
+        };
+      },
+      wrapper.ownerDocument,
+    );
+    return (): void => {
+      active = false;
+      stop();
+    };
+  }, [wrapper]);
 
   useEffect(() => {
     if (!editor) return;
     const update = (): void => refresh(editor);
-    const updateResize = (): void => refresh(editor, true);
+    const ownerDocument = editor.ownerDocument;
     const updateSelection = (): void => {
-      if (editor.contains(document.activeElement)) refresh(editor);
+      if (editor.contains(ownerDocument.activeElement)) refresh(editor);
     };
+    editor.addEventListener('focus', update);
     editor.addEventListener('input', update);
     editor.addEventListener('keyup', update);
-    document.addEventListener('selectionchange', updateSelection);
-    window.addEventListener('resize', updateResize);
+    ownerDocument.addEventListener('selectionchange', updateSelection);
     return (): void => {
+      editor.removeEventListener('focus', update);
       editor.removeEventListener('input', update);
       editor.removeEventListener('keyup', update);
-      document.removeEventListener('selectionchange', updateSelection);
-      window.removeEventListener('resize', updateResize);
+      ownerDocument.removeEventListener('selectionchange', updateSelection);
     };
   }, [editor, refresh]);
 
-  const hasQuery = Boolean(query);
-
-  // Keep the open suggestion popup aligned when multi-line typing grows the editor or chat resizes.
-  useEffect(() => {
-    if (!editor || !hasQuery) return;
+  // Measure synchronously before first paint when the popup opens, then share one frame across layout, resize, and query updates.
+  useLayoutEffect(() => {
+    if (!editor || !hasSuggestions) return;
+    const popup = popupRef.current;
+    if (!popup) return;
+    cancelPosition();
+    const { inputBounds, chatBounds } = applyPosition(popup, editor, wrapper);
     const host = getChatHostFiber(editor)?.stateNode;
     const chat = host instanceof HTMLElement && host !== wrapper ? host : null;
-    let frame = 0;
-    const schedulePosition = (): void => {
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        syncPosition(editor);
+    const ownerDocument = editor.ownerDocument;
+    const ownerWindow = ownerDocument.defaultView ?? window;
+    const initialSizes = new Map<Element, { width: number; height: number }>([
+      [wrapper, { width: inputBounds.width, height: inputBounds.height }],
+    ]);
+    if (chat) initialSizes.set(chat, { width: chatBounds.width, height: chatBounds.height });
+    const resizeObserver = new ResizeObserver((entries) => {
+      let changed = false;
+      for (const entry of entries) {
+        const initial = initialSizes.get(entry.target);
+        if (!initial) {
+          changed = true;
+          continue;
+        }
+        initialSizes.delete(entry.target);
+        const box = entry.borderBoxSize?.[0];
+        const width = box ? box.inlineSize : entry.contentRect.width;
+        const height = box ? box.blockSize : entry.contentRect.height;
+        if (Math.abs(width - initial.width) > 0.5 || Math.abs(height - initial.height) > 0.5) {
+          changed = true;
+        }
+      }
+      if (changed) schedulePosition();
+    });
+    resizeObserver.observe(wrapper, { box: 'border-box' });
+    if (chat) resizeObserver.observe(chat, { box: 'border-box' });
+    const layoutObserver = new MutationObserver(schedulePosition);
+    if (ownerDocument.documentElement) {
+      layoutObserver.observe(ownerDocument.documentElement, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['data-zenx-chat-left', 'data-theatre'],
       });
+    }
+    const onScroll = (event: Event): void => {
+      const target = event.target;
+      if (target instanceof Node && popupRef.current?.contains(target)) return;
+      if (target instanceof Element && !target.contains(wrapper)) return;
+      schedulePosition();
     };
-    const observer = new ResizeObserver(schedulePosition);
-    observer.observe(wrapper);
-    if (chat) observer.observe(chat);
+    ownerDocument.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    ownerWindow.addEventListener('resize', schedulePosition);
     return (): void => {
-      if (frame) cancelAnimationFrame(frame);
-      observer.disconnect();
+      cancelPosition();
+      resizeObserver.disconnect();
+      layoutObserver.disconnect();
+      ownerDocument.removeEventListener('scroll', onScroll, true);
+      ownerWindow.removeEventListener('resize', schedulePosition);
     };
-  }, [editor, hasQuery, syncPosition, wrapper]);
+  }, [cancelPosition, editor, hasSuggestions, schedulePosition, wrapper]);
+
+  // Share the single pending frame when an already-open query changes, skipping the initial open already measured above.
+  useEffect(() => {
+    if (!editor || !hasSuggestions) {
+      positionedOpenRef.current = false;
+      return;
+    }
+    if (!positionedOpenRef.current) {
+      positionedOpenRef.current = true;
+      return;
+    }
+    schedulePosition();
+  }, [editor, hasSuggestions, queryText, schedulePosition]);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !editor) return;
     return watchReactHost(
       (props, fiber) =>
         props.id === 'chat-emote-suggestion-panel' && Boolean(getChatSuggestionPanel(fiber, wrapper, 'emote')),
@@ -177,14 +277,14 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
       },
       wrapper.ownerDocument,
     );
-  }, [enabled, wrapper]);
+  }, [editor, enabled, wrapper]);
 
   const handleKeyDown = useEffectEvent((event: KeyboardEvent): void => {
     if (!editor || !(event.target instanceof Node) || (event.target !== editor && !editor.contains(event.target))) {
       return;
     }
 
-    if (query && suggestions.length) {
+    if (activeQuery && suggestions.length) {
       if (isSuggestionArrow(event.key)) {
         consumeKeyboardEvent(event);
         const key = event.key;
@@ -207,7 +307,7 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
       event.altKey ||
       event.metaKey ||
       event.isComposing ||
-      query
+      activeQuery
     ) {
       return;
     }
@@ -220,7 +320,6 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
       consumeKeyboardEvent(event);
       updateQuery({ text: quickQuery, length: quickQuery.length + 1 });
       setSelected(0);
-      setPosition(getPosition(editor, wrapper));
       return;
     }
 
@@ -231,15 +330,16 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
 
   useEffect(() => {
     if (!editor) return;
-    window.addEventListener('keydown', handleKeyDown, true);
-    return (): void => window.removeEventListener('keydown', handleKeyDown, true);
+    const ownerWindow = editor.ownerDocument.defaultView ?? window;
+    ownerWindow.addEventListener('keydown', handleKeyDown, true);
+    return (): void => ownerWindow.removeEventListener('keydown', handleKeyDown, true);
   }, [editor]);
 
   return {
-    query,
+    query: activeQuery,
     suggestions,
     selected,
-    position,
+    popupRef,
     select,
     captureSelection: (): void => captureEditorSelection(editor),
   };

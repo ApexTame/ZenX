@@ -88,14 +88,12 @@ export function moveChatToLeft(pageDocument: Document): () => void {
       );
       if (route.kind !== 'channel' && route.kind !== 'vod') return null;
       const mainHost = fiber.stateNode.querySelector('main');
-      const sidebarHost = pageDocument.getElementById('sidebar-wrapper');
-      const chatHost = pageDocument.getElementById('channel-chatroom');
+      const sidebarHost = fiber.stateNode.querySelector('#sidebar-wrapper');
+      const chatHost = fiber.stateNode.querySelector('#channel-chatroom');
       if (
         !(mainHost instanceof HTMLElement) ||
         !(sidebarHost instanceof HTMLElement) ||
-        !(chatHost instanceof HTMLElement) ||
-        !fiber.stateNode.contains(sidebarHost) ||
-        !fiber.stateNode.contains(chatHost)
+        !(chatHost instanceof HTMLElement)
       )
         return null;
       const main = getReactFiber(mainHost);
@@ -106,7 +104,7 @@ export function moveChatToLeft(pageDocument: Document): () => void {
       if (inner.length !== 2 || outer.length !== 2) return null;
       const hosts = [...inner, ...outer];
       return {
-        key: `${pageDocument.location.pathname}:${String(fiber.memoizedProps['data-theatre'])}:${hosts.map(id).join(':')}`,
+        key: `${pageDocument.location.pathname}:${String(fiber.memoizedProps['data-theatre'])}:${hosts.map(id).join(':')}:${id(chatHost)}`,
         data: { hosts, chat: chatHost },
       };
     },
@@ -128,7 +126,7 @@ export function moveChatToLeft(pageDocument: Document): () => void {
       const observer = new ResizeObserver(([entry]) => {
         if (entry) updateWidth(entry.borderBoxSize[0]?.inlineSize ?? entry.contentRect.width);
       });
-      observer.observe(chat);
+      observer.observe(chat, { box: 'border-box' });
       return (): void => {
         observer.disconnect();
         cleanups.forEach((cleanup) => cleanup());

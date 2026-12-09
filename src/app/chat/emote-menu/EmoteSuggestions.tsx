@@ -8,7 +8,7 @@ interface EmoteSuggestionsProps {
 }
 
 export function EmoteSuggestions({ emotes, enabled, wrapper }: EmoteSuggestionsProps): React.JSX.Element | null {
-  const { query, suggestions, selected, position, select, captureSelection } = useEmoteSuggestions(
+  const { query, suggestions, selected, popupRef, select, captureSelection } = useEmoteSuggestions(
     emotes,
     enabled,
     wrapper,
@@ -16,7 +16,7 @@ export function EmoteSuggestions({ emotes, enabled, wrapper }: EmoteSuggestionsP
   if (!enabled || !query || !suggestions.length) return null;
 
   return createPortal(
-    <div className="zenx-autocomplete" style={position} aria-label="Emote suggestions">
+    <div ref={popupRef} className="zenx-autocomplete" aria-label="Emote suggestions">
       <div className="zenx-autocomplete-header">
         <span>Emotes matching :{query.text}</span>
       </div>
@@ -40,6 +40,6 @@ export function EmoteSuggestions({ emotes, enabled, wrapper }: EmoteSuggestionsP
         ))}
       </div>
     </div>,
-    document.body,
+    wrapper.ownerDocument.body,
   );
 }

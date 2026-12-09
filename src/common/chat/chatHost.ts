@@ -22,6 +22,8 @@ export function getChatHostInput(host: HTMLElement): KickEditorElement | null {
   return input?.stateNode instanceof HTMLElement ? (input.stateNode as KickEditorElement) : null;
 }
 
+const chatContainerSelector = '#channel-chatroom, #chatroom';
+
 export function getChatSuggestionPanel(
   fiber: ReactFiber,
   host: HTMLElement,
@@ -31,10 +33,13 @@ export function getChatSuggestionPanel(
     fiber,
     (parent) => parent.memoizedProps?.id === `chat-${kind}-suggestion-panel`,
   );
+  if (!(panel?.stateNode instanceof HTMLElement)) return null;
+  const hostContainer = host.closest(chatContainerSelector);
+  if (hostContainer) {
+    return panel.stateNode.closest(chatContainerSelector) === hostContainer ? panel : null;
+  }
   const chat = getChatHostFiber(host)?.stateNode;
-  return panel?.stateNode instanceof HTMLElement && chat instanceof HTMLElement && chat.contains(panel.stateNode)
-    ? panel
-    : null;
+  return chat instanceof HTMLElement && getChatHostFiber(panel.stateNode)?.stateNode === chat ? panel : null;
 }
 
 export interface NativeChatInput {

@@ -5,6 +5,7 @@ import { appendChatEvent } from '~/common/chat/chatFeed';
 import { getChatHostInput } from '~/common/chat/chatHost';
 import { useToggleSetting } from '~/composables/useModuleSetting';
 import { watchReactHost } from '~/composables/UseReactHook';
+import type { KickEditorElement } from '~/types/editor';
 import { log } from '~/lib/logger';
 import { commandSuggestions, findCommand, readCommand } from './commandRegistry';
 import { parseNukeCommand } from './commands/nuke/parse';
@@ -22,14 +23,14 @@ function claimKey(event: KeyboardEvent): void {
 }
 
 function isCommandNameOnly(text: string): boolean {
-  return /^\/\S*\s*$/u.test(text);
+  return /^\s*\/\S*\s*$/u.test(text);
 }
 
 export function useCustomCommands() {
   const { host, moderation, timeline } = useChatContext();
   const enabled = useToggleSetting(NUKE_ENABLED);
   const { engine, snapshot: nukeSnapshot } = useNuke(enabled);
-  const [input, setInput] = useState<HTMLElement | null>(null);
+  const [input, setInput] = useState<KickEditorElement | null>(null);
   const [list, setList] = useState<HTMLElement | null>(null);
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +43,7 @@ export function useCustomCommands() {
   const knownCommand = findCommand(typedCommand?.name ?? '');
   const choices = useMemo(() => {
     if (error && knownCommand) return [knownCommand];
-    if (!value.startsWith('/')) return [];
+    if (!value.trimStart().startsWith('/')) return [];
     return commandSuggestions(value, moderation.access.canModerate, enabled);
   }, [enabled, error, knownCommand, moderation.access.canModerate, value]);
 
@@ -65,38 +66,58 @@ export function useCustomCommands() {
   }, []);
 
   useEffect(() => {
-    const chatContainer = host.closest('#channel-chatroom, #chatroom');
-    return watchReactHost(
-      (props, fiber) =>
-        props['data-testid'] === 'chat-input' &&
-        fiber.stateNode instanceof HTMLElement &&
-        (chatContainer ? chatContainer.contains(fiber.stateNode) : fiber.stateNode === getChatHostInput(host)),
+    let active = true;
+    const matchedInputs = new Set<KickEditorElement>();
+    const stop = watchReactHost(
+      (props, fiber) => {
+        if (props['data-testid'] !== 'chat-input' || !(fiber.stateNode instanceof HTMLElement)) return false;
+        const chatContainer = host.closest('#channel-chatroom, #chatroom');
+        if (!chatContainer) return fiber.stateNode === getChatHostInput(host);
+        return fiber.stateNode.closest('#channel-chatroom, #chatroom') === chatContainer;
+      },
       (element) => {
-        setInput(element);
-        return (): void => setInput(null);
+        const nextInput = element as KickEditorElement;
+        matchedInputs.add(nextInput);
+        setInput(nextInput);
+        return (): void => {
+          matchedInputs.delete(nextInput);
+          const surviving = active ? ([...matchedInputs].at(-1) ?? null) : null;
+          setInput((current) => (current === nextInput ? surviving : current));
+        };
       },
       host.ownerDocument,
     );
+    return (): void => {
+      active = false;
+      stop();
+    };
   }, [host]);
 
   useEffect(() => {
-    if (!input) return;
+    const resetState = (): void => {
+      setValue('');
+      setError(null);
+      setHelp(null);
+      setSelected(null);
+      setDismissed(false);
+    };
+
+    if (!input) {
+      resetState();
+      return;
+    }
 
     let previousText = '';
-    function onInputChange(): void {
+    function syncInput(forceReset = false): void {
       const text = input?.textContent ?? '';
       // Skip React state updates for normal non-command messages while matching readCommand()'s trimStart() semantics.
       if (!text.trimStart().startsWith('/')) {
-        if (!previousText) return;
+        if (!previousText && !forceReset) return;
         previousText = '';
-        setValue('');
-        setError(null);
-        setHelp(null);
-        setSelected(null);
-        setDismissed(false);
+        resetState();
         return;
       }
-      if (text === previousText) return;
+      if (text === previousText && !forceReset) return;
       previousText = text;
       setValue(text);
       setError(null);
@@ -105,23 +126,35 @@ export function useCustomCommands() {
       setDismissed(false);
     }
 
+    const onInputChange = (): void => syncInput();
     input.addEventListener('input', onInputChange);
-    onInputChange();
-    const editor = getChatHostInput(host)?.__lexicalEditor;
+    syncInput(true);
+    const editor = input.__lexicalEditor;
     const unsubscribeEditor = editor?.registerUpdateListener?.(onInputChange);
     return (): void => {
       input.removeEventListener('input', onInputChange);
       unsubscribeEditor?.();
     };
-  }, [host, input]);
+  }, [input]);
 
-  const open = Boolean(input && value.startsWith('/') && choices.length && !dismissed);
+  const open = Boolean(input && value.trimStart().startsWith('/') && choices.length && !dismissed);
   useEffect(() => {
     if (!open) return;
-    return watchCommandList(host, (element) => {
+    let active = true;
+    const matchedLists = new Set<HTMLElement>();
+    const stop = watchCommandList(host, (element) => {
+      matchedLists.add(element);
       setList(element);
-      return (): void => setList(null);
+      return (): void => {
+        matchedLists.delete(element);
+        const surviving = active ? ([...matchedLists].at(-1) ?? null) : null;
+        setList((current) => (current === element ? surviving : current));
+      };
     });
+    return (): void => {
+      active = false;
+      stop();
+    };
   }, [host, open]);
 
   useEffect(() => {
@@ -148,7 +181,7 @@ export function useCustomCommands() {
     };
 
     const completeCommand = (command: ChatCommand): void => {
-      setEditorText('/' + command.name + ' ', getChatHostInput(host));
+      setEditorText('/' + command.name + ' ', input);
       setSelected(null);
     };
 
@@ -230,7 +263,7 @@ export function useCustomCommands() {
             timeline.update((items) =>
               appendChatEvent(items, { kind: 'system', id: crypto.randomUUID(), text: message }),
             );
-            if (chatInput.textContent === text) setEditorText('', getChatHostInput(host));
+            if (chatInput.textContent === text) setEditorText('', chatInput);
           },
           () => {
             if (mountedRef.current && chatInput.textContent === text) showError('Could not copy. Regex: ' + pattern);
@@ -268,7 +301,7 @@ export function useCustomCommands() {
         else engine.run(nukeCommand.request);
       }
 
-      setEditorText('', getChatHostInput(host));
+      setEditorText('', input);
     } catch (problem) {
       const detail = problem instanceof Error ? problem.message : 'Could not run this command.';
       if (command.name === 'nuke' || command.name === 'undo') {
@@ -312,10 +345,11 @@ export function useCustomCommands() {
   );
 
   function complete(name: string): void {
-    if (isCommandNameOnly(input?.textContent ?? '')) {
-      setEditorText('/' + name + ' ', getChatHostInput(host));
+    const target = input ?? getChatHostInput(host);
+    if (target && isCommandNameOnly(target.textContent ?? '')) {
+      setEditorText('/' + name + ' ', target);
     }
-    getChatHostInput(host)?.focus();
+    target?.focus();
   }
 
   return {

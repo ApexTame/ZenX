@@ -18,15 +18,16 @@ export interface ReactFiber<Props extends object = object> {
 export interface ReactHook {
   memoizedState: unknown;
   next: ReactHook | null;
+  queue?: unknown;
 }
 
 const fiberPrefixes = ['__reactFiber$', '__reactInternalInstance$'];
 
 export function getReactFiber(element: Element): ReactFiber | null {
   for (const key in element) {
-    if (fiberPrefixes.some((prefix) => key.startsWith(prefix))) {
-      return Reflect.get(element, key) as ReactFiber;
-    }
+    if (!fiberPrefixes.some((prefix) => key.startsWith(prefix))) continue;
+    const fiber = Reflect.get(element, key) as ReactFiber | undefined;
+    if (fiber) return fiber;
   }
   return null;
 }
@@ -55,7 +56,7 @@ export function findReactFiberParent<Props extends object>(
   return findFiberParent(getReactFiber(element), matches, traversalLimit);
 }
 
-const reactRootCache = new WeakMap<Document, { node: Node; key: string }>();
+const reactRootCache = new WeakMap<Document, string>();
 
 function readContainerFiber(node: Node, key: string): ReactFiber | null {
   const fiber = Reflect.get(node, key) as ReactFiber | undefined;
@@ -64,10 +65,11 @@ function readContainerFiber(node: Node, key: string): ReactFiber | null {
 }
 
 export function getReactRoot(pageDocument: Document): ReactFiber | null {
-  const cached = reactRootCache.get(pageDocument);
-  if (cached && (cached.node === pageDocument || cached.node.isConnected)) {
-    const root = readContainerFiber(cached.node, cached.key);
+  const cachedKey = reactRootCache.get(pageDocument);
+  if (cachedKey) {
+    const root = readContainerFiber(pageDocument, cachedKey);
     if (root) return root;
+    reactRootCache.delete(pageDocument);
   }
 
   const candidates: Node[] = [pageDocument, pageDocument.documentElement];
@@ -79,12 +81,14 @@ export function getReactRoot(pageDocument: Document): ReactFiber | null {
     ) {
       continue;
     }
-    const key = Object.keys(node).find((name) => name.startsWith('__reactContainer$'));
-    if (!key) continue;
-    const root = readContainerFiber(node, key);
-    if (root) {
-      reactRootCache.set(pageDocument, { node, key });
-      return root;
+    for (const key of Object.keys(node)) {
+      if (!key.startsWith('__reactContainer$')) continue;
+      const root = readContainerFiber(node, key);
+      if (root) {
+        // Only cache the top-priority document root so a fallback root never shadows a later document root.
+        if (node === pageDocument) reactRootCache.set(pageDocument, key);
+        return root;
+      }
     }
   }
   return null;
@@ -148,6 +152,7 @@ export type FiberFilter = 'all' | 'host' | 'function' | 'root';
 interface HookOptions<Props extends object, Data> {
   identify: (fiber: ReactFiber<Props>) => Match<Data> | null;
   hook: (fiber: ReactFiber<Props>, data: Data) => () => void;
+  afterSync?: () => void;
   document?: Document;
   filter?: FiberFilter;
 }
@@ -200,6 +205,7 @@ function createWatcher(pageDocument: Document) {
   let lastScanAt = 0;
   let typingUntil = 0;
   let commitPendingSince = 0;
+  let commitMissedWhileHidden = false;
 
   const defer = (callback: () => void): void => {
     const run = (): void => {
@@ -213,7 +219,14 @@ function createWatcher(pageDocument: Document) {
     else frame = requestAnimationFrame(run);
   };
   const onVisibilityChange = (): void => {
-    if (!pageDocument.hidden || !frame || !scheduled) return;
+    if (!pageDocument.hidden) {
+      if (commitMissedWhileHidden) {
+        commitMissedWhileHidden = false;
+        schedule();
+      }
+      return;
+    }
+    if (!frame || !scheduled) return;
     cancelAnimationFrame(frame);
     frame = 0;
     queueMicrotask(scheduled);
@@ -253,9 +266,11 @@ function createWatcher(pageDocument: Document) {
     if (commitTimer) window.clearTimeout(commitTimer);
     commitTimer = 0;
     commitPendingSince = 0;
+    commitMissedWhileHidden = false;
     const root = getReactRoot(pageDocument);
     const scanned: ScannedFibers = { all: [], host: [], function: [], root: root ? [root] : [] };
-    if (root) {
+    const activeSubscribers = [...subscribers];
+    if (root && activeSubscribers.some((subscriber) => subscriber.filter !== 'root')) {
       visitReactFibers(root, (fiber) => {
         scanned.all.push(fiber);
         const type = typeof fiber.type;
@@ -264,7 +279,7 @@ function createWatcher(pageDocument: Document) {
       });
     }
     scanning = true;
-    synchronize(scanned, [...subscribers]);
+    synchronize(scanned, activeSubscribers);
   };
   const schedule = (immediate = false): void => {
     if (!subscribers.size) return;
@@ -293,13 +308,21 @@ function createWatcher(pageDocument: Document) {
   };
   // DOM changes reveal new hosts immediately; commit-only updates yield briefly while typing with bounded deferral.
   const scheduleCommit = (retryDelay?: number): void => {
-    if (pageDocument.hidden || (!scanning && scheduled) || commitTimer || cooldownTimer) return;
+    if (pageDocument.hidden) {
+      commitMissedWhileHidden = true;
+      return;
+    }
+    if ((!scanning && scheduled) || commitTimer || cooldownTimer) return;
     const now = performance.now();
     if (!commitPendingSince) commitPendingSince = now;
     const delay = retryDelay ?? Math.max(commitScanIntervalMs, Math.ceil(typingUntil - now));
     commitTimer = window.setTimeout(() => {
       commitTimer = 0;
-      if (pageDocument.hidden) return;
+      if (pageDocument.hidden) {
+        commitMissedWhileHidden = true;
+        commitPendingSince = 0;
+        return;
+      }
       const fireAt = performance.now();
       const typingWait = typingUntil - fireAt;
       const remainingDefer = maxCommitDeferMs - (fireAt - commitPendingSince);
@@ -335,9 +358,9 @@ function createWatcher(pageDocument: Document) {
     for (const record of records) {
       const target = record.target instanceof Element ? record.target : record.target.parentElement;
       if (!target || isInsideZenxHost(target)) continue;
-      // Typing in Lexical / contentEditable inputs mutates internal text/span nodes without changing React hosts.
-      if (target instanceof HTMLElement && target.isContentEditable) continue;
       if (record.type === 'childList') {
+        // Typing in Lexical / contentEditable inputs mutates internal text/span nodes without changing React hosts.
+        if (target instanceof HTMLElement && target.isContentEditable) continue;
         let hasElement = false;
         let allZenxPortals = true;
         for (const node of record.addedNodes) {
@@ -435,6 +458,7 @@ function createWatcher(pageDocument: Document) {
         cooldownTimer = 0;
         commitTimer = 0;
         commitPendingSince = 0;
+        commitMissedWhileHidden = false;
         scanning = false;
         pending = false;
         watchers.delete(pageDocument);
@@ -446,6 +470,7 @@ function createWatcher(pageDocument: Document) {
 export function watchReactComponents<Props extends object, Data>({
   identify,
   hook,
+  afterSync,
   document: pageDocument = document,
   filter = 'all',
 }: HookOptions<Props, Data>): () => void {
@@ -489,6 +514,11 @@ export function watchReactComponents<Props extends object, Data>({
     }
     mounted.forEach(unhook);
     mounted = next;
+    try {
+      afterSync?.();
+    } catch (error) {
+      report(error);
+    }
   }, filter);
 
   return (): void => {
@@ -505,16 +535,16 @@ export function patchReactRenderer<Props extends object>(
   if (typeof fiber.type !== 'function') return (): void => undefined;
   const original = fiber.type as Render<Props>;
   const alternate = fiber.alternate;
-  const originalAlternate = alternate?.type;
   const wrapped = wrap(original);
   fiber.type = wrapped;
   if (alternate) alternate.type = wrapped;
 
   return (): void => {
     if (fiber.type === wrapped) fiber.type = original;
+    if (alternate?.type === wrapped) alternate.type = original;
     const currentAlternate = fiber.alternate;
-    if (currentAlternate?.type === wrapped) {
-      currentAlternate.type = currentAlternate === alternate ? originalAlternate : original;
+    if (currentAlternate && currentAlternate !== alternate && currentAlternate.type === wrapped) {
+      currentAlternate.type = original;
     }
   };
 }
