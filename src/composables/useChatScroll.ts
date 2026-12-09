@@ -1,17 +1,17 @@
+import { createChatCatchUp } from '~/composables/chat/chatCatchUp';
 import type { ChatFeedItem } from '~/types/events';
 import type { UIEvent } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 const UserScrollWindowMs = 400;
-const ProgrammaticScrollGraceMs = 250;
 const ScrollUpKeys = new Set(['ArrowUp', 'PageUp', 'Home']);
 
 function getChatItemKey(item: ChatFeedItem): string {
   return `${item.kind}-${item.id}`;
 }
 
-function isChatAtBottom(scroller: HTMLElement, threshold = 32): boolean {
-  return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= threshold;
+function isChatAtBottom(scroller: HTMLElement): boolean {
+  return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 1;
 }
 
 function getPausedChat(
@@ -61,10 +61,6 @@ function getPausedChat(
   return { visible: unchanged ? paused : visible, pending };
 }
 
-function getScrollBottom(element: HTMLElement): number {
-  return Math.max(0, element.scrollHeight - element.clientHeight);
-}
-
 interface ChatScrollState {
   items: ChatFeedItem[];
   paused: boolean;
@@ -72,6 +68,7 @@ interface ChatScrollState {
   pausedScrollTop: number;
   pendingCount: number;
   scroller: React.RefObject<HTMLDivElement | null>;
+  listRef: React.RefObject<HTMLDivElement | null>;
   onScroll: (event: UIEvent<HTMLDivElement>) => void;
   onScrollbarDragChange: (dragging: boolean) => void;
   resume: () => void;
@@ -84,22 +81,15 @@ export function useChatScroll(
   replayVideo: HTMLVideoElement | null = null,
 ): ChatScrollState {
   const scroller = useRef<HTMLDivElement>(null);
-  const scrollAnimation = useRef(0);
-  const resizePinFrame = useRef(0);
-  const lastProgrammaticScrollTop = useRef<number | null>(null);
-  const lastProgrammaticAt = useRef(0);
-  const lastObservedScrollTop = useRef(0);
-  const lastPinnedScrollHeight = useRef(0);
+  const listRef = useRef<HTMLDivElement>(null);
+  const catchUp = useRef<ReturnType<typeof createChatCatchUp> | null>(null);
+  const durationRef = useRef(catchUpDuration);
   const userScrollUntil = useRef(0);
   const scrollbarDragging = useRef(false);
   const touchActive = useRef(false);
-  const snapOnNextLayout = useRef(false);
-  const scrollStart = useRef(0);
-  const scrollStartedAt = useRef(0);
-  const scrollDuration = useRef(0);
-  const initialized = useRef(false);
   const loadingPrevious = useRef(false);
   const seeking = useRef(false);
+  const snapAfterSeek = useRef(false);
   const prependAnchor = useRef<{ firstKey: string; height: number; top: number } | null>(null);
   const pauseSequence = useRef(0);
   const [pausedState, setPausedState] = useState<{ id: number; items: ChatFeedItem[]; scrollTop: number } | null>(null);
@@ -109,6 +99,7 @@ export function useChatScroll(
   const onLoadPreviousRef = useRef(onLoadPrevious);
 
   useLayoutEffect(() => {
+    durationRef.current = catchUpDuration;
     itemsRef.current = items;
     pausedRef.current = pausedItems;
     onLoadPreviousRef.current = onLoadPrevious;
@@ -118,100 +109,6 @@ export function useChatScroll(
     () => getPausedChat(items, pausedItems),
     [items, pausedItems],
   );
-
-  const cancelScrollFrames = useCallback((): void => {
-    if (scrollAnimation.current) {
-      cancelAnimationFrame(scrollAnimation.current);
-      scrollAnimation.current = 0;
-    }
-    if (resizePinFrame.current) {
-      cancelAnimationFrame(resizePinFrame.current);
-      resizePinFrame.current = 0;
-    }
-    scrollStartedAt.current = 0;
-    lastProgrammaticScrollTop.current = null;
-  }, []);
-
-  const writeScrollTop = useCallback((element: HTMLElement, top: number, pinToMax = false): void => {
-    lastProgrammaticAt.current = performance.now();
-    if (pinToMax) {
-      const scrollHeight = element.scrollHeight;
-      const target = Math.max(0, scrollHeight - element.clientHeight);
-      // Setting scrollHeight lets the browser clamp to the exact subpixel bottom under fractional DPI scaling.
-      element.scrollTop = scrollHeight;
-      lastPinnedScrollHeight.current = scrollHeight;
-      lastProgrammaticScrollTop.current = target;
-      lastObservedScrollTop.current = target;
-      return;
-    }
-    const clamped = Math.max(0, top);
-    if (Math.abs(element.scrollTop - clamped) >= 0.5) {
-      element.scrollTop = clamped;
-    }
-    lastProgrammaticScrollTop.current = clamped;
-    lastObservedScrollTop.current = clamped;
-  }, []);
-
-  const scrollToBottom = useCallback(
-    (duration: number): void => {
-      const element = scroller.current;
-      if (!element || pausedRef.current) return;
-
-      const target = getScrollBottom(element);
-      scrollDuration.current = duration;
-      if (duration <= 0 || Math.abs(target - element.scrollTop) < 1) {
-        if (scrollAnimation.current) {
-          cancelAnimationFrame(scrollAnimation.current);
-          scrollAnimation.current = 0;
-        }
-        scrollStartedAt.current = 0;
-        writeScrollTop(element, target, true);
-        return;
-      }
-
-      if (scrollAnimation.current) return;
-
-      scrollStart.current = element.scrollTop;
-      scrollStartedAt.current = performance.now();
-
-      const animate = (time: number): void => {
-        if (pausedRef.current) {
-          scrollAnimation.current = 0;
-          scrollStartedAt.current = 0;
-          lastProgrammaticScrollTop.current = null;
-          return;
-        }
-        const elapsed = time - scrollStartedAt.current;
-        const liveTarget = getScrollBottom(element);
-        if (liveTarget < scrollStart.current) scrollStart.current = liveTarget;
-        const progress = Math.min(1, Math.max(0, elapsed / scrollDuration.current));
-        const nextTop = scrollStart.current + (liveTarget - scrollStart.current) * progress;
-        writeScrollTop(element, nextTop);
-
-        if (elapsed < scrollDuration.current) {
-          scrollAnimation.current = requestAnimationFrame(animate);
-          return;
-        }
-
-        writeScrollTop(element, getScrollBottom(element), true);
-        scrollAnimation.current = 0;
-        scrollStartedAt.current = 0;
-      };
-
-      scrollAnimation.current = requestAnimationFrame(animate);
-    },
-    [writeScrollTop],
-  );
-
-  const scheduleBottomPin = useCallback((): void => {
-    const element = scroller.current;
-    if (resizePinFrame.current || pausedRef.current || scrollAnimation.current || !element) return;
-    if (element.scrollHeight === lastPinnedScrollHeight.current && isChatAtBottom(element, 2)) return;
-    resizePinFrame.current = requestAnimationFrame(() => {
-      resizePinFrame.current = 0;
-      if (!pausedRef.current && !scrollAnimation.current) scrollToBottom(0);
-    });
-  }, [scrollToBottom]);
 
   const maybeLoadPrevious = useCallback((element: HTMLElement): void => {
     const loadPrevious = onLoadPreviousRef.current;
@@ -234,73 +131,66 @@ export function useChatScroll(
     prependAnchor.current = null;
     pausedRef.current = null;
     scrollbarDragging.current = false;
-    snapOnNextLayout.current = true;
+    catchUp.current?.stop();
     setPausedState(null);
   }, []);
+
+  const pause = useCallback((element: HTMLElement): void => {
+    if (pausedRef.current || seeking.current || element.scrollHeight <= element.clientHeight) return;
+    catchUp.current?.stop();
+    pausedRef.current = itemsRef.current;
+    setPausedState({ id: ++pauseSequence.current, items: itemsRef.current, scrollTop: element.scrollTop });
+  }, []);
+
+  const follow = useCallback((): void => {
+    if (pausedRef.current || scrollbarDragging.current || touchActive.current) return;
+    catchUp.current?.follow(listRef.current, seeking.current || snapAfterSeek.current ? 0 : durationRef.current);
+  }, []);
+
+  const finishGesture = useCallback(
+    (element: HTMLElement): void => {
+      userScrollUntil.current = performance.now() + UserScrollWindowMs;
+      if (isChatAtBottom(element) && pausedRef.current) resume();
+      else if (element.scrollTop < (catchUp.current?.getExpectedTop() ?? 0) - 1) pause(element);
+      else follow();
+    },
+    [follow, pause, resume],
+  );
 
   const onScrollbarDragChange = useCallback(
     (dragging: boolean): void => {
       scrollbarDragging.current = dragging;
       userScrollUntil.current = performance.now() + UserScrollWindowMs;
-      if (dragging && scrollAnimation.current) cancelScrollFrames();
+      const element = scroller.current;
+      if (!element) return;
+      if (dragging) catchUp.current?.stop();
+      else finishGesture(element);
     },
-    [cancelScrollFrames],
+    [finishGesture],
   );
 
   const onScroll = useCallback(
     (event: UIEvent<HTMLDivElement>): void => {
       const element = event.currentTarget;
       if (seeking.current || !element.isConnected || !element.clientHeight) return;
-
-      const currentTop = element.scrollTop;
-      const previousTop = lastObservedScrollTop.current;
-      lastObservedScrollTop.current = currentTop;
       if (pausedRef.current) {
-        if (isChatAtBottom(element, 8)) {
-          pausedRef.current = null;
-          scrollbarDragging.current = false;
-          snapOnNextLayout.current = true;
-          setPausedState(null);
-          return;
-        }
-        maybeLoadPrevious(element);
+        if (isChatAtBottom(element) && !scrollbarDragging.current) resume();
+        else maybeLoadPrevious(element);
         return;
       }
 
-      const atBottom = isChatAtBottom(element);
-      if (atBottom) return;
-
-      const now = performance.now();
-      const userScrolling = scrollbarDragging.current || touchActive.current || now <= userScrollUntil.current;
-      const movedUpward = currentTop < previousTop - 1;
-
-      if (scrollAnimation.current) {
-        const expected = lastProgrammaticScrollTop.current;
-        // Let upward user scrolling interrupt smooth catch-up instead of yanking the user back down.
-        if (!userScrolling || (!scrollbarDragging.current && expected !== null && currentTop >= expected - 2)) return;
-        cancelScrollFrames();
-      } else {
-        const recentProgrammatic = now - lastProgrammaticAt.current < ProgrammaticScrollGraceMs;
-        // Ignore non-user scroll events caused by async programmatic pins, new rows/emotes/previews growing scrollHeight,
-        // or fullscreen reparenting resetting scrollTop to 0; re-pin to the bottom instead of falsely pausing chat.
-        const isUserPause =
-          scrollbarDragging.current ||
-          (userScrolling && movedUpward) ||
-          (!recentProgrammatic && movedUpward && currentTop > 0);
-        if (!isUserPause) {
-          scheduleBottomPin();
-          return;
-        }
+      const drift = element.scrollTop - (catchUp.current?.getExpectedTop() ?? 0);
+      if (Math.abs(drift) <= 1) return;
+      const userScrolling =
+        scrollbarDragging.current || touchActive.current || performance.now() < userScrollUntil.current;
+      if (userScrolling && drift < 0) {
+        pause(element);
+        maybeLoadPrevious(element);
+      } else if (!userScrolling && !isChatAtBottom(element)) {
+        follow();
       }
-
-      // Update ref synchronously so a queued ResizeObserver rAF cannot race ahead and unpause chat.
-      cancelScrollFrames();
-      pausedRef.current = itemsRef.current;
-      pauseSequence.current += 1;
-      setPausedState({ id: pauseSequence.current, items: itemsRef.current, scrollTop: currentTop });
-      maybeLoadPrevious(element);
     },
-    [cancelScrollFrames, maybeLoadPrevious, scheduleBottomPin],
+    [follow, maybeLoadPrevious, pause, resume],
   );
 
   // Track real user scroll gestures so async layout/programmatic scrolls never falsely pause auto-scroll.
@@ -314,55 +204,50 @@ export function useChatScroll(
     };
 
     const onWheel = (event: WheelEvent): void => {
-      if (event.deltaY >= 0) return;
+      if (event.deltaY >= 0 || event.ctrlKey || element.scrollTop <= 0) return;
       extendUserScroll();
-      if (scrollAnimation.current) cancelScrollFrames();
+      pause(element);
     };
 
     const onPointerDown = (event: PointerEvent): void => {
       // Clicking the scrollbar track/thumb targets the scroller itself rather than a message descendant.
-      if (event.target !== element && event.button !== 1) return;
+      if (event.pointerType === 'touch' || (event.target !== element && event.button !== 1)) return;
       scrollbarDragging.current = true;
       extendUserScroll();
-      if (scrollAnimation.current) cancelScrollFrames();
+      catchUp.current?.stop();
     };
 
     const onPointerEnd = (): void => {
       if (!scrollbarDragging.current) return;
       scrollbarDragging.current = false;
-      extendUserScroll();
+      finishGesture(element);
     };
 
     // Native scrollbar drags can swallow pointerup in Chromium/Firefox; clear the flag once no buttons are held.
     const onPointerMove = (event: PointerEvent): void => {
-      if (scrollbarDragging.current && event.buttons === 0) scrollbarDragging.current = false;
-    };
-
-    const onTouchStart = (): void => {
-      touchActive.current = true;
-      extendUserScroll();
+      if (event.buttons === 0) onPointerEnd();
     };
 
     const onTouchMove = (): void => {
+      touchActive.current = true;
       extendUserScroll();
-      if (scrollAnimation.current) cancelScrollFrames();
+      catchUp.current?.stop();
     };
 
     const onTouchEnd = (): void => {
       if (!touchActive.current) return;
       touchActive.current = false;
-      extendUserScroll();
+      finishGesture(element);
     };
 
     const onKeyDown = (event: KeyboardEvent): void => {
       if (!ScrollUpKeys.has(event.key) && !(event.key === ' ' && event.shiftKey)) return;
       extendUserScroll();
-      if (scrollAnimation.current) cancelScrollFrames();
+      if (element.scrollTop > 0) pause(element);
     };
 
     element.addEventListener('wheel', onWheel, { passive: true });
     element.addEventListener('pointerdown', onPointerDown, { passive: true });
-    element.addEventListener('touchstart', onTouchStart, { passive: true });
     element.addEventListener('touchmove', onTouchMove, { passive: true });
     element.addEventListener('keydown', onKeyDown, { passive: true });
     ownerWindow.addEventListener('pointermove', onPointerMove, { passive: true });
@@ -377,7 +262,6 @@ export function useChatScroll(
       touchActive.current = false;
       element.removeEventListener('wheel', onWheel);
       element.removeEventListener('pointerdown', onPointerDown);
-      element.removeEventListener('touchstart', onTouchStart);
       element.removeEventListener('touchmove', onTouchMove);
       element.removeEventListener('keydown', onKeyDown);
       ownerWindow.removeEventListener('pointermove', onPointerMove);
@@ -387,18 +271,19 @@ export function useChatScroll(
       ownerWindow.removeEventListener('touchend', onTouchEnd);
       ownerWindow.removeEventListener('touchcancel', onTouchEnd);
     };
-  }, [cancelScrollFrames]);
+  }, [finishGesture, pause]);
 
   useEffect(() => {
     if (!replayVideo) return;
 
     const resetReplayScroll = (event: Event): void => {
       seeking.current = event.type === 'seeking';
+      snapAfterSeek.current = true;
       prependAnchor.current = null;
-      initialized.current = false;
+      catchUp.current?.stop();
       pausedRef.current = null;
       setPausedState(null);
-      scrollToBottom(0);
+      catchUp.current?.follow(listRef.current, 0);
     };
 
     replayVideo.addEventListener('seeking', resetReplayScroll);
@@ -408,29 +293,25 @@ export function useChatScroll(
       replayVideo.removeEventListener('seeking', resetReplayScroll);
       replayVideo.removeEventListener('seeked', resetReplayScroll);
     };
-  }, [replayVideo, scrollToBottom]);
+  }, [replayVideo]);
 
   useLayoutEffect(() => {
     const element = scroller.current;
-    if (pausedItems || !element) return;
-
-    const onResize = (): void => {
-      if (pausedRef.current || scrollAnimation.current) return;
-      if (element.scrollHeight === lastPinnedScrollHeight.current && isChatAtBottom(element, 2)) return;
-      scrollToBottom(0);
-    };
-
-    const observer = new ResizeObserver(onResize);
+    if (!element) return;
+    const controller = createChatCatchUp(element);
+    catchUp.current = controller;
+    const observer = new ResizeObserver(follow);
     observer.observe(element);
     if (element.firstElementChild) observer.observe(element.firstElementChild);
+    const doc = element.ownerDocument;
+    doc.addEventListener('visibilitychange', follow);
     return (): void => {
       observer.disconnect();
-      if (resizePinFrame.current) {
-        cancelAnimationFrame(resizePinFrame.current);
-        resizePinFrame.current = 0;
-      }
+      doc.removeEventListener('visibilitychange', follow);
+      controller.stop();
+      catchUp.current = null;
     };
-  }, [pausedItems, scrollToBottom]);
+  }, [follow]);
 
   useLayoutEffect(() => {
     const anchor = prependAnchor.current;
@@ -438,31 +319,15 @@ export function useChatScroll(
     if (anchor && first && getChatItemKey(first) !== anchor.firstKey && scroller.current) {
       const containsAnchor = visibleItems.some((item) => getChatItemKey(item) === anchor.firstKey);
       if (containsAnchor) {
-        writeScrollTop(scroller.current, anchor.top + Math.max(0, scroller.current.scrollHeight - anchor.height));
+        scroller.current.scrollTop = anchor.top + Math.max(0, scroller.current.scrollHeight - anchor.height);
       }
       prependAnchor.current = null;
       return;
     }
 
-    if (!visibleItems.length) {
-      initialized.current = false;
-      lastObservedScrollTop.current = 0;
-      return;
-    }
-
-    if (!pausedItems && !pausedRef.current) {
-      if (resizePinFrame.current) {
-        cancelAnimationFrame(resizePinFrame.current);
-        resizePinFrame.current = 0;
-      }
-      const instant = !initialized.current || snapOnNextLayout.current;
-      snapOnNextLayout.current = false;
-      scrollToBottom(instant ? 0 : catchUpDuration);
-      initialized.current = true;
-    }
-  }, [catchUpDuration, pausedItems, scrollToBottom, visibleItems, writeScrollTop]);
-
-  useEffect(() => cancelScrollFrames, [cancelScrollFrames]);
+    follow();
+    if (visibleItems.length) snapAfterSeek.current = false;
+  }, [catchUpDuration, follow, pausedItems, visibleItems]);
 
   return {
     items: visibleItems,
@@ -471,6 +336,7 @@ export function useChatScroll(
     pausedScrollTop: pausedState?.scrollTop ?? 0,
     pendingCount,
     scroller,
+    listRef,
     onScroll,
     onScrollbarDragChange,
     resume,

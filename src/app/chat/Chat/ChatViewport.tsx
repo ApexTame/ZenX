@@ -23,6 +23,7 @@ export const ChatViewport = memo(function ChatViewport(): React.JSX.Element {
   const {
     items: visibleItems,
     scroller,
+    listRef,
     onScroll,
     onScrollbarDragChange,
     pendingCount,
@@ -49,6 +50,7 @@ export const ChatViewport = memo(function ChatViewport(): React.JSX.Element {
           {state.chatroomId && (
             <ChatList
               items={visibleItems}
+              listRef={listRef}
               scrollerRef={scroller}
               paused={paused}
               pauseId={pauseId}

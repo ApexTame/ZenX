@@ -9,6 +9,7 @@ import { useBlockedContent } from '~/modules/chat/blocked-content/useBlockedCont
 
 interface ChatListProps {
   items: ChatFeedItem[];
+  listRef: RefObject<HTMLDivElement | null>;
   scrollerRef: RefObject<HTMLDivElement | null>;
   paused: boolean;
   pauseId: number;
@@ -48,6 +49,7 @@ function findFirstIndexAtOffset(offsets: number[], target: number): number {
 export const ChatList = memo(function ChatList({
   items,
   scrollerRef,
+  listRef,
   paused,
   pauseId,
   pausedScrollTop,
@@ -57,7 +59,6 @@ export const ChatList = memo(function ChatList({
   const isBlocked = useBlockedContent(settings.emotes);
   const showModerationState = moderation.access.canModerate || moderationEvents;
   const firstLiveMessageId = useFirstLiveMessageId(timeline);
-  const listRef = useRef<HTMLDivElement>(null);
   const measuredWidthRef = useRef(0);
   const syncedScrollRef = useRef({ pauseId: 0, top: 0 });
   const mountedWindowRef = useRef<{
@@ -163,7 +164,7 @@ export const ChatList = memo(function ChatList({
       if (scrollFrame) cancelAnimationFrame(scrollFrame);
       scroller.removeEventListener('scroll', onPausedScroll);
     };
-  }, [pauseId, paused, pausedScrollTop, scrollerRef]);
+  }, [pauseId, paused, pausedScrollTop, scrollerRef, listRef]);
 
   const setActiveRow = useCallback((nextKey: string | null): void => {
     if (activeRowKeyRef.current === nextKey) return;
@@ -209,7 +210,7 @@ export const ChatList = memo(function ChatList({
       scroller.removeEventListener('wheel', onScrollActivity);
       if (paused) scroller.removeEventListener('scroll', onScrollActivity);
     };
-  }, [activateFromTarget, paused, scrollerRef, setActiveRow]);
+  }, [activateFromTarget, paused, scrollerRef, setActiveRow, listRef]);
 
   const handlePointerOver = useCallback(
     (event: PointerEvent<HTMLDivElement>): void => {
@@ -226,7 +227,7 @@ export const ChatList = memo(function ChatList({
     const active = document.activeElement;
     if (list && active instanceof Element && list.contains(active) && active.matches(':focus-visible')) return;
     setActiveRow(null);
-  }, [setActiveRow]);
+  }, [listRef, setActiveRow]);
 
   const handleFocus = useCallback(
     (event: FocusEvent<HTMLDivElement>): void => {
@@ -241,7 +242,7 @@ export const ChatList = memo(function ChatList({
       if (list && event.relatedTarget instanceof Node && list.contains(event.relatedTarget)) return;
       setActiveRow(null);
     },
-    [setActiveRow],
+    [listRef, setActiveRow],
   );
 
   const visibleItems = useMemo(() => {
@@ -362,7 +363,7 @@ export const ChatList = memo(function ChatList({
         scroller.scrollTop = adjustedTop;
       }
     }
-  }, [heightCache, pauseId, paused, scrollerRef, visibleItems, windowLayout]);
+  }, [heightCache, pauseId, paused, scrollerRef, visibleItems, windowLayout, listRef]);
 
   const renderedItems = visibleItems.slice(windowLayout.startIndex, windowLayout.endIndex);
 
