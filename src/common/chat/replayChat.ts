@@ -8,6 +8,7 @@ interface ReplayChatOptions {
   source: ReplaySource;
   channelId: number;
   historyLimit: number;
+  getClockOffsetMs?: () => number;
   onAppend: (messages: ChatMessage[], limit: number) => void;
   onReplace: (messages: ChatMessage[]) => void;
   onLoadingChange: (loading: boolean) => void;
@@ -66,7 +67,7 @@ export function createReplayChat(options: ReplayChatOptions) {
   const retry = { attempts: 0, after: 0 };
 
   let segment: ReplaySegment | null = null;
-  let request: { kind: 'seek' | 'prefetch' | 'previous'; target: number; controller: AbortController } | null = null;
+  let request: { kind: 'seek' | 'prefetch' | 'previous'; playhead: number; controller: AbortController } | null = null;
   let published: PublishedWindow | null = null;
   let rateEstimate = 2;
   let loading = true;
@@ -93,15 +94,15 @@ export function createReplayChat(options: ReplayChatOptions) {
   };
 
   const updateMeta = (seconds: number, rate: number, durationSeconds?: number): void => {
-    playback.playhead = vodStart + Math.max(0, seconds + options.source.offsetSeconds) * 1_000;
+    const origin = vodStart + (options.getClockOffsetMs?.() ?? 0);
+    playback.playhead = Math.max(vodStart, origin + (seconds + options.source.offsetSeconds) * 1_000);
     if (Number.isFinite(rate) && rate > 0) playback.rate = rate;
-    if (
-      playback.vodEnd === null &&
-      durationSeconds !== undefined &&
-      Number.isFinite(durationSeconds) &&
-      durationSeconds > 0
-    ) {
-      playback.vodEnd = vodStart + (options.source.offsetSeconds + durationSeconds) * 1_000;
+    const duration =
+      durationSeconds !== undefined && Number.isFinite(durationSeconds) && durationSeconds > 0
+        ? durationSeconds
+        : options.source.durationSeconds;
+    if (duration) {
+      playback.vodEnd = Math.max(playback.playhead, origin + (options.source.offsetSeconds + duration) * 1_000);
     }
   };
 
@@ -109,6 +110,10 @@ export function createReplayChat(options: ReplayChatOptions) {
     segment && segment.start <= playback.playhead && playback.playhead <= segment.end
       ? segment
       : buffer.findCovering(playback.playhead);
+
+  // Playback can pass the end of a window while its history pages are in flight.
+  const playbackSegment = (): ReplaySegment | null =>
+    currentSegment() ?? (segment && playback.playhead > segment.end ? segment : null);
 
   const publish = (target: ReplaySegment, forceReplace: boolean): void => {
     const entries = target.entries;
@@ -181,7 +186,7 @@ export function createReplayChat(options: ReplayChatOptions) {
       if (span >= 1_000) rateEstimate = rateEstimate * 0.65 + (messages.length / (span / 1_000)) * 0.35;
       retry.attempts = 0;
     }
-    if (merged.start <= playback.playhead && playback.playhead <= merged.end) {
+    if (merged.start <= playback.playhead && (playback.playhead <= merged.end || request?.kind !== 'previous')) {
       segment = merged;
       clearTimer('loading');
       setLoading(false);
@@ -191,7 +196,7 @@ export function createReplayChat(options: ReplayChatOptions) {
 
   const runFetch = (kind: 'seek' | 'prefetch', target: number, stopAt: number, base: ReplaySegment | null): void => {
     const controller = new AbortController();
-    const active = { kind, target, controller };
+    const active = { kind, playhead: playback.playhead, controller };
     request = active;
 
     (async () => {
@@ -234,7 +239,7 @@ export function createReplayChat(options: ReplayChatOptions) {
           !done && !painted && oldest <= playback.playhead && countAtPlayhead >= Math.min(40, limits.active);
 
         if (done || earlyPaint) {
-          const start = exhausted ? vodStart : Math.max(vodStart, done ? Math.min(oldest, stopAt) : oldest);
+          const start = exhausted ? vodStart : Math.max(vodStart, oldest);
           commitWindow(start, target, collected, cursor, exhausted, kind === 'seek' || !painted, done);
           painted = true;
         }
@@ -255,7 +260,7 @@ export function createReplayChat(options: ReplayChatOptions) {
   const sync = (forceSeek: boolean): void => {
     if (disposed || request || Date.now() < retry.after) return;
 
-    const current = currentSegment();
+    const current = playbackSegment();
     const covered =
       current !== null && buffer.hasHistoryAt(current, playback.playhead, Math.min(40, limits.active), 180_000);
 
@@ -288,7 +293,7 @@ export function createReplayChat(options: ReplayChatOptions) {
     tick(seconds: number, rate = 1, durationSeconds?: number): void {
       if (disposed || !Number.isFinite(seconds)) return;
       updateMeta(seconds, rate, durationSeconds);
-      const current = currentSegment();
+      const current = playbackSegment();
       if (current) {
         segment = current;
         publish(current, false);
@@ -308,7 +313,7 @@ export function createReplayChat(options: ReplayChatOptions) {
       if (cached && buffer.hasHistoryAt(cached, playback.playhead, Math.min(40, limits.active), 180_000)) {
         clearTimer('scrub');
         clearTimer('loading');
-        if (request?.kind === 'seek') cancelRequest();
+        if (cached !== segment || request?.kind === 'seek') cancelRequest();
         segment = cached;
         setLoading(false);
         publish(cached, true);
@@ -316,7 +321,8 @@ export function createReplayChat(options: ReplayChatOptions) {
         return;
       }
 
-      if (request && Math.abs(request.target - playback.playhead) > 180_000) cancelRequest();
+      segment = null;
+      if (request && (request.kind !== 'seek' || request.playhead !== playback.playhead)) cancelRequest();
 
       // Keep existing messages visible while loading so seeking swaps cleanly instead of wiping chat blank.
       if (!loading && !timers.loading) {
@@ -373,7 +379,7 @@ export function createReplayChat(options: ReplayChatOptions) {
 
       limits.active = nextLimit;
       const controller = new AbortController();
-      const active = { kind: 'previous' as const, target: current.start, controller };
+      const active = { kind: 'previous' as const, playhead: playback.playhead, controller };
       request = active;
 
       try {

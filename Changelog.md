@@ -1,5 +1,6 @@
 # unrelease
 
+- Fixed: VOD chat could fall behind, miss the final messages, or appear empty after seeking backward.
 - Improved: Typing in chat, opening the emote menu, and using emote suggestions feel much snappier after Kick's chat update, with lower overall page overhead.
 
 # December 8, 2026

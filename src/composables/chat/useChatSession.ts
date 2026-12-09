@@ -67,6 +67,7 @@ export function useChatSession(route: KickRoute) {
   }, []);
   const replay = useReplayChat({
     enabled: sessionRoute.kind === 'vod' || sessionRoute.kind === 'clip',
+    isVod: sessionRoute.kind === 'vod',
     source: loaded?.replaySource ?? null,
     channelId: channel?.chatroom.channel_id ?? null,
     historyLimit: settings.performance.historyLimit,

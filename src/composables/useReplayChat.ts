@@ -2,11 +2,13 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { createReplayChat } from '~/common/chat/replayChat';
 import type { ReplayChat } from '~/common/chat/replayChat';
 import { watchReactHost } from '~/composables/UseReactHook';
+import { createVodReplayClock } from '~/composables/chat/vodReplayClock';
 import type { ChatMessage } from '~/types/chat';
 import type { ReplaySource } from '~/types/playback';
 
 interface ReplayChatHookOptions {
   enabled: boolean;
+  isVod: boolean;
   source: ReplaySource | null;
   channelId: number | null;
   historyLimit: number;
@@ -18,6 +20,7 @@ interface ReplayChatHookOptions {
 
 export function useReplayChat({
   enabled,
+  isVod,
   source,
   channelId,
   historyLimit,
@@ -60,9 +63,12 @@ export function useReplayChat({
   useEffect(() => {
     if (!source || !channelId || !video) return;
 
+    const clock = isVod ? createVodReplayClock(video, source.startedAt) : null;
+    clock?.connect();
     const replay = createReplayChat({
       source,
       channelId,
+      getClockOffsetMs: clock?.offset,
       historyLimit: initialLimitRef.current,
       onAppend: handleAppend,
       onReplace: handleReplace,
@@ -97,10 +103,12 @@ export function useReplayChat({
 
     const handleSeeking = (): void => replay.seek(video.currentTime, true, video.duration);
     const handleSeeked = (): void => {
+      clock?.sample();
       replay.seek(video.currentTime, false, video.duration);
       syncLoop();
     };
     const handleTick = (): void => {
+      clock?.sample();
       replay.tick(video.currentTime, video.playbackRate, video.duration);
       syncLoop();
     };
@@ -109,6 +117,10 @@ export function useReplayChat({
       syncLoop();
     };
 
+    if (clock) {
+      video.addEventListener('loadedmetadata', clock.connect);
+      video.addEventListener('playing', clock.connect);
+    }
     video.addEventListener('seeking', handleSeeking, { passive: true });
     video.addEventListener('seeked', handleSeeked, { passive: true });
     video.addEventListener('timeupdate', handleTick, { passive: true });
@@ -127,6 +139,10 @@ export function useReplayChat({
       stopLoop();
       replayRef.current = null;
       replay.dispose();
+      if (clock) {
+        video.removeEventListener('loadedmetadata', clock.connect);
+        video.removeEventListener('playing', clock.connect);
+      }
       video.removeEventListener('seeking', handleSeeking);
       video.removeEventListener('seeked', handleSeeked);
       video.removeEventListener('timeupdate', handleTick);
@@ -138,7 +154,7 @@ export function useReplayChat({
       video.removeEventListener('loadedmetadata', handleTick);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [channelId, source, video]);
+  }, [channelId, isVod, source, video]);
 
   return { loadPrevious, video };
 }
