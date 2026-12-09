@@ -163,7 +163,7 @@ interface Match<Data> {
   data: Data;
 }
 
-export type FiberFilter = 'all' | 'host' | 'function' | 'provider' | 'root';
+export type FiberFilter = 'all' | 'host' | 'function' | 'class' | 'provider' | 'root';
 
 interface HookOptions<Props extends object, Data> {
   identify: (fiber: ReactFiber<Props>) => Match<Data> | null;
@@ -171,30 +171,42 @@ interface HookOptions<Props extends object, Data> {
   afterSync?: () => void;
   document?: Document;
   filter?: FiberFilter;
-  hostId?: string;
-  hostTestId?: string;
+  hostId?: string | readonly string[];
+  hostTestId?: string | readonly string[];
+  hostTag?: string | readonly string[];
+  prop?: string;
+  enabled?: () => boolean;
 }
 
 export interface HostWatchOptions {
   document?: Document;
-  id?: string;
-  testId?: string;
+  id?: string | readonly string[];
+  testId?: string | readonly string[];
+  tag?: string | readonly string[];
+  prop?: string;
+  enabled?: () => boolean;
 }
 
 interface ScannedFibers {
   all: ReactFiber[];
   host: ReactFiber[];
   function: ReactFiber[];
+  class: ReactFiber[];
   provider: ReactFiber[];
   root: ReactFiber[];
   byId: Map<string, ReactFiber[]> | null;
   byTestId: Map<string, ReactFiber[]> | null;
+  byTag: Map<string, ReactFiber[]> | null;
+  byProp: Map<string, ReactFiber[]> | null;
 }
 
 interface WatcherSubscription {
   filter: FiberFilter;
-  hostId?: string;
-  hostTestId?: string;
+  hostIds?: readonly string[];
+  hostTestIds?: readonly string[];
+  hostTags?: readonly string[];
+  prop?: string;
+  enabled?: () => boolean;
   sync: (fibers: ReactFiber[]) => void;
 }
 
@@ -203,9 +215,16 @@ const emptyFibers: ReactFiber[] = [];
 const scanStack: ReactFiber[] = [];
 const watcherFrameBudgetMs = 4;
 const minScanIntervalMs = 120;
+const hiddenScanIntervalMs = 250;
+const hiddenChunkYieldMs = 16;
 const commitScanIntervalMs = 2_000;
 const maxCommitDeferMs = 4_000;
 const typingPauseMs = 450;
+
+function normalizeKeys(keys: string | readonly string[] | undefined): readonly string[] | undefined {
+  if (keys === undefined) return undefined;
+  return typeof keys === 'string' ? [keys] : keys.length ? keys : undefined;
+}
 
 function appendIndexEntry(index: Map<string, ReactFiber[]>, key: string, fiber: ReactFiber): void {
   const bucket = index.get(key);
@@ -213,9 +232,24 @@ function appendIndexEntry(index: Map<string, ReactFiber[]>, key: string, fiber: 
   else index.set(key, [fiber]);
 }
 
+function collectIndexedFibers(index: Map<string, ReactFiber[]> | null, keys: readonly string[]): ReactFiber[] {
+  if (!index) return emptyFibers;
+  if (keys.length === 1) return index.get(keys[0]!) ?? emptyFibers;
+  let combined: ReactFiber[] | null = null;
+  for (let i = 0; i < keys.length; i += 1) {
+    const bucket = index.get(keys[i]!);
+    if (!bucket?.length) continue;
+    if (!combined) combined = bucket.slice();
+    else combined.push(...bucket);
+  }
+  return combined ?? emptyFibers;
+}
+
 function getSubscriptionFibers(scanned: ScannedFibers, entry: WatcherSubscription): ReactFiber[] {
-  if (entry.hostTestId !== undefined) return scanned.byTestId?.get(entry.hostTestId) ?? emptyFibers;
-  if (entry.hostId !== undefined) return scanned.byId?.get(entry.hostId) ?? emptyFibers;
+  if (entry.hostTestIds) return collectIndexedFibers(scanned.byTestId, entry.hostTestIds);
+  if (entry.hostIds) return collectIndexedFibers(scanned.byId, entry.hostIds);
+  if (entry.hostTags) return collectIndexedFibers(scanned.byTag, entry.hostTags);
+  if (entry.prop !== undefined) return scanned.byProp?.get(entry.prop) ?? emptyFibers;
   return scanned[entry.filter];
 }
 
@@ -231,8 +265,11 @@ export function watchReactHost(
     filter: 'host',
     hostId: isOptions ? documentOrOptions.id : undefined,
     hostTestId: isOptions ? documentOrOptions.testId : undefined,
+    hostTag: isOptions ? documentOrOptions.tag : undefined,
+    prop: isOptions ? documentOrOptions.prop : undefined,
+    enabled: isOptions ? documentOrOptions.enabled : undefined,
     identify: (fiber) => {
-      if (!fiber.memoizedProps || !matches(fiber.memoizedProps, fiber)) return null;
+      if (typeof fiber.type !== 'string' || !fiber.memoizedProps || !matches(fiber.memoizedProps, fiber)) return null;
       return fiber.stateNode instanceof HTMLElement
         ? { key: pageDocument.location.pathname, data: fiber.stateNode }
         : null;
@@ -284,6 +321,7 @@ function isZenxHostTag(tagName: string | undefined): boolean {
 function createWatcher(pageDocument: Document) {
   const subscribers = new Set<WatcherSubscription>();
   let frame = 0;
+  let hiddenTimer = 0;
   let scheduled: (() => void) | null = null;
   let cooldownTimer = 0;
   let commitTimer = 0;
@@ -294,19 +332,37 @@ function createWatcher(pageDocument: Document) {
   let commitPendingSince = 0;
   let commitMissedWhileHidden = false;
 
-  const defer = (callback: () => void): void => {
+  const cancelDeferred = (): void => {
+    if (frame) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    }
+    if (hiddenTimer) {
+      window.clearTimeout(hiddenTimer);
+      hiddenTimer = 0;
+    }
+  };
+  const defer = (callback: () => void, yieldDelayMs = 0): void => {
+    cancelDeferred();
     const run = (): void => {
       if (scheduled !== run) return;
       scheduled = null;
       frame = 0;
+      hiddenTimer = 0;
       callback();
     };
     scheduled = run;
-    if (pageDocument.hidden) queueMicrotask(run);
+    // Yield via macrotasks when hidden so background tabs never spin in an unbounded microtask chain.
+    if (pageDocument.hidden) hiddenTimer = window.setTimeout(run, yieldDelayMs);
     else frame = requestAnimationFrame(run);
   };
   const onVisibilityChange = (): void => {
     if (!pageDocument.hidden) {
+      if (hiddenTimer && scheduled) {
+        window.clearTimeout(hiddenTimer);
+        hiddenTimer = 0;
+        frame = requestAnimationFrame(scheduled);
+      }
       if (commitMissedWhileHidden) {
         commitMissedWhileHidden = false;
         schedule();
@@ -316,7 +372,7 @@ function createWatcher(pageDocument: Document) {
     if (!frame || !scheduled) return;
     cancelAnimationFrame(frame);
     frame = 0;
-    queueMicrotask(scheduled);
+    hiddenTimer = window.setTimeout(scheduled, hiddenChunkYieldMs);
   };
   const isEditableNode = (node: EventTarget | null): boolean =>
     node instanceof HTMLElement && (node.isContentEditable || node.tagName === 'INPUT' || node.tagName === 'TEXTAREA');
@@ -324,18 +380,24 @@ function createWatcher(pageDocument: Document) {
     if (isEditableNode(event.target)) typingUntil = performance.now() + typingPauseMs;
   };
 
-  const synchronize = (scanned: ScannedFibers, remaining: WatcherSubscription[]): void => {
+  const synchronize = (
+    scanned: ScannedFibers,
+    remaining: WatcherSubscription[],
+    disabled: WeakSet<WatcherSubscription>,
+  ): void => {
     const deadline = performance.now() + watcherFrameBudgetMs;
     try {
       // Reconcile complete integrations, yielding between them so typing and native UI stay responsive.
       while (remaining.length && subscribers.size) {
         const entry = remaining.shift()!;
-        if (subscribers.has(entry)) entry.sync(getSubscriptionFibers(scanned, entry));
+        if (subscribers.has(entry)) {
+          entry.sync(disabled.has(entry) ? emptyFibers : getSubscriptionFibers(scanned, entry));
+        }
         if (performance.now() >= deadline) break;
       }
     } finally {
       if (remaining.length && subscribers.size) {
-        defer(() => synchronize(scanned, remaining));
+        defer(() => synchronize(scanned, remaining, disabled), hiddenChunkYieldMs);
       } else {
         scanning = false;
         lastScanAt = performance.now();
@@ -356,20 +418,45 @@ function createWatcher(pageDocument: Document) {
     commitMissedWhileHidden = false;
     const root = getReactRoot(pageDocument);
     const activeSubscribers = [...subscribers];
+    const disabledSubscribers = new WeakSet<WatcherSubscription>();
 
     let needAll = false;
     let needHost = false;
     let needFunction = false;
+    let needClass = false;
     let needProvider = false;
-    let needById = false;
-    let needByTestId = false;
+    let requestedIds: Set<string> | null = null;
+    let requestedTestIds: Set<string> | null = null;
+    let requestedTags: Set<string> | null = null;
+    let requestedProps: string[] | null = null;
+    let requestedPropsSet: Set<string> | null = null;
+
     for (let i = 0; i < activeSubscribers.length; i += 1) {
       const sub = activeSubscribers[i]!;
-      if (sub.hostTestId !== undefined) needByTestId = true;
-      else if (sub.hostId !== undefined) needById = true;
-      else if (sub.filter === 'all') needAll = true;
+      if (sub.enabled && !sub.enabled()) {
+        disabledSubscribers.add(sub);
+        continue;
+      }
+      if (sub.hostTestIds) {
+        requestedTestIds ??= new Set();
+        for (let j = 0; j < sub.hostTestIds.length; j += 1) requestedTestIds.add(sub.hostTestIds[j]!);
+      } else if (sub.hostIds) {
+        requestedIds ??= new Set();
+        for (let j = 0; j < sub.hostIds.length; j += 1) requestedIds.add(sub.hostIds[j]!);
+      } else if (sub.hostTags) {
+        requestedTags ??= new Set();
+        for (let j = 0; j < sub.hostTags.length; j += 1) requestedTags.add(sub.hostTags[j]!);
+      } else if (sub.prop !== undefined) {
+        requestedPropsSet ??= new Set();
+        if (!requestedPropsSet.has(sub.prop)) {
+          requestedPropsSet.add(sub.prop);
+          requestedProps ??= [];
+          requestedProps.push(sub.prop);
+        }
+      } else if (sub.filter === 'all') needAll = true;
       else if (sub.filter === 'host') needHost = true;
       else if (sub.filter === 'function') needFunction = true;
+      else if (sub.filter === 'class') needClass = true;
       else if (sub.filter === 'provider') needProvider = true;
     }
 
@@ -377,13 +464,27 @@ function createWatcher(pageDocument: Document) {
       all: needAll ? [] : emptyFibers,
       host: needHost ? [] : emptyFibers,
       function: needFunction ? [] : emptyFibers,
+      class: needClass ? [] : emptyFibers,
       provider: needProvider ? [] : emptyFibers,
       root: root ? [root] : emptyFibers,
-      byId: needById ? new Map() : null,
-      byTestId: needByTestId ? new Map() : null,
+      byId: requestedIds ? new Map() : null,
+      byTestId: requestedTestIds ? new Map() : null,
+      byTag: requestedTags ? new Map() : null,
+      byProp: requestedProps ? new Map() : null,
     };
 
-    if (root && (needAll || needHost || needFunction || needProvider || needById || needByTestId)) {
+    if (
+      root &&
+      (needAll ||
+        needHost ||
+        needFunction ||
+        needClass ||
+        needProvider ||
+        requestedIds !== null ||
+        requestedTestIds !== null ||
+        requestedTags !== null ||
+        requestedProps !== null)
+    ) {
       scanStack.push(root);
       try {
         while (scanStack.length) {
@@ -391,30 +492,49 @@ function createWatcher(pageDocument: Document) {
           if (needAll) scanned.all.push(fiber);
           const fiberType = fiber.type;
           const typeOf = typeof fiberType;
+          const props = fiber.memoizedProps as Record<string, unknown> | null;
+
           if (typeOf === 'string') {
             if (needHost) scanned.host.push(fiber);
-            if (needById || needByTestId) {
-              const props = fiber.memoizedProps as Record<string, unknown> | null;
-              if (props) {
-                if (needByTestId && typeof props['data-testid'] === 'string') {
-                  appendIndexEntry(scanned.byTestId!, props['data-testid'], fiber);
+            if (requestedTags?.has(fiberType as string)) {
+              appendIndexEntry(scanned.byTag!, fiberType as string, fiber);
+            }
+            if (props) {
+              if (requestedTestIds) {
+                const testId = props['data-testid'];
+                if (typeof testId === 'string' && requestedTestIds.has(testId)) {
+                  appendIndexEntry(scanned.byTestId!, testId, fiber);
                 }
-                if (needById && typeof props.id === 'string') {
-                  appendIndexEntry(scanned.byId!, props.id, fiber);
+              }
+              if (requestedIds) {
+                const id = props.id;
+                if (typeof id === 'string' && requestedIds.has(id)) {
+                  appendIndexEntry(scanned.byId!, id, fiber);
                 }
               }
             }
           } else if (typeOf === 'function') {
             if (needFunction) scanned.function.push(fiber);
+            if (needClass && fiber.stateNode !== null && typeof fiber.stateNode === 'object') {
+              scanned.class.push(fiber);
+            }
           } else if (
             needProvider &&
             typeOf === 'object' &&
             fiberType !== null &&
-            fiber.memoizedProps !== null &&
-            (fiber.memoizedProps as Record<string, unknown>).value != null
+            props !== null &&
+            props.value != null
           ) {
             scanned.provider.push(fiber);
           }
+
+          if (requestedProps && props) {
+            for (let i = 0; i < requestedProps.length; i += 1) {
+              const key = requestedProps[i]!;
+              if (props[key] !== undefined) appendIndexEntry(scanned.byProp!, key, fiber);
+            }
+          }
+
           for (let child = fiber.child; child; child = child.sibling) scanStack.push(child);
         }
       } finally {
@@ -423,7 +543,7 @@ function createWatcher(pageDocument: Document) {
     }
 
     scanning = true;
-    synchronize(scanned, activeSubscribers);
+    synchronize(scanned, activeSubscribers, disabledSubscribers);
   };
   const schedule = (immediate = false): void => {
     if (!subscribers.size) return;
@@ -432,8 +552,9 @@ function createWatcher(pageDocument: Document) {
       return;
     }
     if (scheduled) return;
-    if (!immediate && !pageDocument.hidden) {
-      const remaining = minScanIntervalMs - (performance.now() - lastScanAt);
+    if (!immediate) {
+      const interval = pageDocument.hidden ? hiddenScanIntervalMs : minScanIntervalMs;
+      const remaining = interval - (performance.now() - lastScanAt);
       if (remaining > 8) {
         if (!cooldownTimer) {
           cooldownTimer = window.setTimeout(() => {
@@ -553,7 +674,7 @@ function createWatcher(pageDocument: Document) {
         record.type === 'attributes' &&
         (record.attributeName === 'id' ||
           record.attributeName === 'data-testid' ||
-          record.attributeName === 'data-state')
+          (record.attributeName === 'data-state' && target.getAttribute('data-state') === 'open'))
       ) {
         schedule();
         return;
@@ -584,13 +705,7 @@ function createWatcher(pageDocument: Document) {
   if (devtools) devtools.onCommitFiberRoot = onCommit;
 
   return {
-    subscribe(
-      sync: (fibers: ReactFiber[]) => void,
-      filter: FiberFilter = 'all',
-      hostId?: string,
-      hostTestId?: string,
-    ): () => void {
-      const entry: WatcherSubscription = { filter, hostId, hostTestId, sync };
+    subscribe(entry: WatcherSubscription): () => void {
       subscribers.add(entry);
       schedule(true);
       return (): void => {
@@ -601,10 +716,9 @@ function createWatcher(pageDocument: Document) {
         pageDocument.removeEventListener('keydown', onTypingActivity, true);
         pageDocument.removeEventListener('input', onTypingActivity, true);
         if (devtools?.onCommitFiberRoot === onCommit) devtools.onCommitFiberRoot = originalCommit;
-        if (frame) cancelAnimationFrame(frame);
+        cancelDeferred();
         if (cooldownTimer) window.clearTimeout(cooldownTimer);
         if (commitTimer) window.clearTimeout(commitTimer);
-        frame = 0;
         scheduled = null;
         cooldownTimer = 0;
         commitTimer = 0;
@@ -626,6 +740,9 @@ export function watchReactComponents<Props extends object, Data>({
   filter = 'all',
   hostId,
   hostTestId,
+  hostTag,
+  prop,
+  enabled,
 }: HookOptions<Props, Data>): () => void {
   let mounted = new Map<ReactFiber, { key: string; unhook: () => void }>();
   let next = new Map<ReactFiber, { key: string; unhook: () => void }>();
@@ -647,8 +764,14 @@ export function watchReactComponents<Props extends object, Data>({
     watchers.set(pageDocument, watcher);
   }
 
-  const unsubscribe = watcher.subscribe(
-    (fibers) => {
+  const unsubscribe = watcher.subscribe({
+    filter,
+    hostIds: normalizeKeys(hostId),
+    hostTestIds: normalizeKeys(hostTestId),
+    hostTags: normalizeKeys(hostTag),
+    prop,
+    enabled,
+    sync: (fibers) => {
       if (fibers.length || mounted.size) {
         for (let i = 0; i < fibers.length; i += 1) {
           const fiber = fibers[i]!;
@@ -680,10 +803,7 @@ export function watchReactComponents<Props extends object, Data>({
         report(error);
       }
     },
-    filter,
-    hostId,
-    hostTestId,
-  );
+  });
 
   return (): void => {
     unsubscribe();

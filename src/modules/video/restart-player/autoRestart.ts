@@ -145,7 +145,7 @@ export function startAutoRestart(pageDocument: Document = document): () => void 
   const stopHosts = watchReactHost(
     (props, fiber) => fiber.type === 'video' && props.id === 'video-player',
     (host) => (host instanceof HTMLVideoElement ? bindVideo(host) : (): void => undefined),
-    pageDocument,
+    { document: pageDocument, id: 'video-player' },
   );
 
   return (): void => {

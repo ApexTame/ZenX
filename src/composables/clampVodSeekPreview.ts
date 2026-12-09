@@ -123,7 +123,7 @@ export function watchNativeVodSeekLabel(
         preview?.classList.remove(previewClass);
       };
     },
-    video.ownerDocument,
+    { document: video.ownerDocument, tag: 'span' },
   );
 
   return {

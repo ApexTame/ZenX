@@ -48,7 +48,11 @@ export function startVodChatHeatmap(pageDocument: Document = document): () => vo
         release();
       };
     },
-    pageDocument,
+    {
+      document: pageDocument,
+      id: 'video-player',
+      enabled: () => getKickRoute(pageDocument.location.pathname).kind === 'vod',
+    },
   );
   const stopTrack = watchReactHost(
     (props, fiber) => {
@@ -92,7 +96,11 @@ export function startVodChatHeatmap(pageDocument: Document = document): () => vo
         release();
       };
     },
-    pageDocument,
+    {
+      document: pageDocument,
+      prop: 'aria-label',
+      enabled: () => getKickRoute(pageDocument.location.pathname).kind === 'vod',
+    },
   );
   return (): void => {
     stopTrack();

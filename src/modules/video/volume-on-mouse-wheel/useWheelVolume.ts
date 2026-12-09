@@ -53,6 +53,7 @@ export function useWheelVolume(host: HTMLElement, player: VolumePlayer) {
 
     const stopControl = watchReactComponents<VolumeControl, VolumeControl>({
       document: host.ownerDocument,
+      prop: 'isVolumeSliding',
       identify: (fiber) => {
         const props = fiber.memoizedProps;
         if (

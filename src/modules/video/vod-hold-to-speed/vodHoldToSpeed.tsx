@@ -18,6 +18,10 @@ export function startVodHoldToSpeed(pageDocument: Document = document): () => vo
         ? mountComponent(player, <VodHoldSpeedIndicator player={player} video={element} />).unmount
         : (): void => undefined;
     },
-    pageDocument,
+    {
+      document: pageDocument,
+      id: 'video-player',
+      enabled: () => getKickRoute(pageDocument.location.pathname, pageDocument.location.search).kind === 'vod',
+    },
   );
 }

@@ -131,6 +131,8 @@ export function mountAdBlockerNotice(): () => void {
   const shownEvents = new WeakSet<AdBlockEvent>();
 
   return watchReactComponents<Record<string, unknown>, NoticePlayer>({
+    filter: 'host',
+    hostId: 'video-player',
     identify: (fiber) => {
       if (fiber.type !== 'video' || fiber.memoizedProps?.id !== 'video-player') return null;
       const video = fiber.stateNode;

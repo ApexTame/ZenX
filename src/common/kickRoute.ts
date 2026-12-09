@@ -12,10 +12,14 @@ const ignoredRoutes = new Set([
   'subscriptions',
 ]);
 
+const unknownRoute: KickRoute = { kind: 'unknown', channelSlug: '' };
+
 export function getKickRoute(pathname: string, search = '', hostname = 'kick.com'): KickRoute {
   if (hostname === 'dashboard.kick.com') {
     return { kind: 'dashboard', channelSlug: '' };
   }
+
+  if (pathname === '/' || pathname === '') return unknownRoute;
 
   const [first = '', second = '', third = ''] = pathname.split('/').filter(Boolean);
 
@@ -24,10 +28,8 @@ export function getKickRoute(pathname: string, search = '', hostname = 'kick.com
   }
 
   if (first === 'events') {
-    const channelSlug = new URLSearchParams(search).get('c')?.trim() ?? '';
-    return second && channelSlug
-      ? { kind: 'event', channelSlug, eventId: second }
-      : { kind: 'unknown', channelSlug: '' };
+    const channelSlug = search ? (new URLSearchParams(search).get('c')?.trim() ?? '') : '';
+    return second && channelSlug ? { kind: 'event', channelSlug, eventId: second } : unknownRoute;
   }
 
   if (first === 'clip' && second) {
@@ -42,7 +44,7 @@ export function getKickRoute(pathname: string, search = '', hostname = 'kick.com
     return { kind: 'clip', channelSlug: first, clipId: third };
   }
 
-  const clipId = new URLSearchParams(search).get('clip');
+  const clipId = search ? new URLSearchParams(search).get('clip') : null;
   if (first && clipId) {
     return { kind: 'clip', channelSlug: first, clipId };
   }
@@ -51,7 +53,7 @@ export function getKickRoute(pathname: string, search = '', hostname = 'kick.com
     return { kind: 'channel', channelSlug: first };
   }
 
-  return { kind: 'unknown', channelSlug: '' };
+  return unknownRoute;
 }
 
 export function getKickRouteKey(route: KickRoute): string {

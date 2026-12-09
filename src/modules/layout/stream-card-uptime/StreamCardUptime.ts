@@ -25,6 +25,7 @@ interface ParentChannelContext {
 }
 
 const MaxTraversalDepth = 12;
+const MaxVisitedNodes = 8_000;
 const ClockSkewToleranceMs = 5 * 60_000;
 const SqlUtcTimestampPattern = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?$/;
 const ExcludedQueryPrefixPattern = /video|clip|vod/i;
@@ -115,15 +116,29 @@ function isNonLiveRecord(record: Record<string, unknown>): boolean {
 export function collectStreamStartTimes(value: unknown, now = Date.now()): StreamStartTimeEntry[] {
   const entries: StreamStartTimeEntry[] = [];
   const visiting = new WeakSet<object>();
+  const visitedUnscoped = new WeakSet<object>();
+  let visitedNodes = 0;
 
   const visit = (current: unknown, depth: number, parentChannel: ParentChannelContext | null): void => {
-    if (depth > MaxTraversalDepth || typeof current !== 'object' || current === null) return;
-    if (visiting.has(current)) return;
+    if (
+      depth > MaxTraversalDepth ||
+      visitedNodes >= MaxVisitedNodes ||
+      typeof current !== 'object' ||
+      current === null
+    ) {
+      return;
+    }
+    if (visiting.has(current) || (!parentChannel && visitedUnscoped.has(current))) return;
+    visitedNodes += 1;
 
     if (Array.isArray(current)) {
       visiting.add(current);
-      for (const item of current) visit(item, depth + 1, null);
+      for (const item of current) {
+        visit(item, depth + 1, null);
+        if (visitedNodes >= MaxVisitedNodes) break;
+      }
       visiting.delete(current);
+      visitedUnscoped.add(current);
       return;
     }
 
@@ -149,8 +164,10 @@ export function collectStreamStartTimes(value: unknown, now = Date.now()): Strea
     for (const [key, entry] of Object.entries(current)) {
       if (typeof entry !== 'object' || entry === null) continue;
       visit(entry, depth + 1, key === 'livestream' ? ownChannelContext : null);
+      if (visitedNodes >= MaxVisitedNodes) break;
     }
     visiting.delete(current);
+    if (!parentChannel) visitedUnscoped.add(current);
   };
 
   visit(value, 0, null);

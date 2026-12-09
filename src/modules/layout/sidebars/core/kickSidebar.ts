@@ -296,9 +296,11 @@ export function findNativeSidebarStore(fiber: ReactFiber): NativeSidebarStore | 
 
 export function findNativeFollowingQuery(owner: ReactFiber): NativeFollowingQuery | null {
   for (let hook = owner.memoizedState; hook; hook = hook.next) {
-    const candidate = asRecord(hook.memoizedState);
+    const raw = hook.memoizedState;
+    if (typeof raw !== 'object' || raw === null) continue;
+    const candidate = raw as Record<string, unknown>;
     if (
-      typeof candidate?.getCurrentQuery !== 'function' ||
+      typeof candidate.getCurrentQuery !== 'function' ||
       typeof candidate.getCurrentResult !== 'function' ||
       typeof candidate.subscribe !== 'function' ||
       typeof candidate.fetchNextPage !== 'function' ||

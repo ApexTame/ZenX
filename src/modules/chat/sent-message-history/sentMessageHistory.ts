@@ -62,7 +62,7 @@ export function startSentMessageHistory(): () => void {
           if (sendButton === button) sendButton = null;
         };
       },
-      host.ownerDocument,
+      { document: host.ownerDocument, id: 'send-message-button' },
     );
 
     const remember = (): void => {

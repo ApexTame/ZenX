@@ -91,25 +91,44 @@ function AnchoredSettingsButton({
 }
 
 export function mountSettingsButton(): () => void {
-  return watchReactHost(
-    (props) =>
-      props['data-testid'] === 'kicks-top-nav' ||
-      props['data-testid'] === 'login' ||
-      (window.location.hostname === 'dashboard.kick.com' && props.href === 'https://live.kick.com') ||
-      (window.location.pathname.includes('/popout/') && props.id === 'chatroom-messages'),
-    (anchor, fiber) => {
-      const navigation = findFiberParent(fiber, (parent) => parent.type === 'nav', 100);
-      let actions: HTMLElement | null;
-      if (navigation) {
-        let child = fiber;
-        while (child.return && child.return !== navigation) child = child.return;
-        actions = getReactHost(child);
-      } else if (anchor.dataset.testid === 'login') return (): void => undefined;
-      else actions = anchor.parentElement?.parentElement?.previousElementSibling as HTMLElement | null;
-      if (!actions) return (): void => undefined;
-      const popout = anchor.id === 'chatroom-messages' && window.location.pathname.startsWith('/popout/');
-      return mountComponent(null, <AnchoredSettingsButton container={actions} anchor={anchor} popout={popout} />)
-        .unmount;
-    },
+  const mountAnchor = (
+    anchor: HTMLElement,
+    fiber: Parameters<Parameters<typeof watchReactHost>[1]>[1],
+  ): (() => void) => {
+    const navigation = findFiberParent(fiber, (parent) => parent.type === 'nav', 100);
+    let actions: HTMLElement | null;
+    if (navigation) {
+      let child = fiber;
+      while (child.return && child.return !== navigation) child = child.return;
+      actions = getReactHost(child);
+    } else if (anchor.dataset.testid === 'login') return (): void => undefined;
+    else actions = anchor.parentElement?.parentElement?.previousElementSibling as HTMLElement | null;
+    if (!actions) return (): void => undefined;
+    const popout = anchor.id === 'chatroom-messages' && window.location.pathname.startsWith('/popout/');
+    return mountComponent(null, <AnchoredSettingsButton container={actions} anchor={anchor} popout={popout} />).unmount;
+  };
+
+  const stopNav = watchReactHost(
+    (props) => props['data-testid'] === 'kicks-top-nav' || props['data-testid'] === 'login',
+    mountAnchor,
+    { testId: ['kicks-top-nav', 'login'] },
   );
+
+  if (window.location.hostname === 'dashboard.kick.com') {
+    const stopDashboard = watchReactHost((props) => props.href === 'https://live.kick.com', mountAnchor, { tag: 'a' });
+    return (): void => {
+      stopDashboard();
+      stopNav();
+    };
+  }
+
+  const stopPopout = watchReactHost(
+    (props) => props.id === 'chatroom-messages' && window.location.pathname.includes('/popout/'),
+    mountAnchor,
+    { id: 'chatroom-messages', enabled: () => window.location.pathname.includes('/popout/') },
+  );
+  return (): void => {
+    stopPopout();
+    stopNav();
+  };
 }

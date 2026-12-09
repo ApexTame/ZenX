@@ -134,7 +134,7 @@ export function startActionOnClick(action: ClickAction, pageDocument: Document =
         hostEvents.abort();
       };
     },
-    pageDocument,
+    { document: pageDocument, id: 'video-player' },
   );
 
   const onKeyDown = (event: KeyboardEvent): void => {

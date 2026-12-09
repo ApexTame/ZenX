@@ -1,3 +1,4 @@
+import { getKickRoute } from '~/common/kickRoute';
 import { asRecord } from '~/common/objects';
 import { findFiberParent, watchReactComponents } from '~/composables/UseReactHook';
 
@@ -35,6 +36,9 @@ export function startAllowDuplicateMessages(pageDocument: Document = document): 
   return watchReactComponents<object, { observers: SendObserver[]; chat: HTMLElement }>({
     document: pageDocument,
     filter: 'function',
+    enabled: () =>
+      getKickRoute(pageDocument.location.pathname, pageDocument.location.search, pageDocument.location.hostname)
+        .kind !== 'unknown',
     identify: (fiber) => {
       if (typeof fiber.type !== 'function') return null;
       const observers: SendObserver[] = [];

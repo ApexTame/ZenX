@@ -30,6 +30,39 @@ export function normalizeKickAccentColor(value: unknown): string {
   return typeof value === 'string' ? (normalizeHexColor(value) ?? DefaultKickAccentColor) : DefaultKickAccentColor;
 }
 
+function isExternalStylesheetNode(node: Node, ownStyle: HTMLStyleElement): boolean {
+  if (node === ownStyle || !(node instanceof Element)) return false;
+  if (node.hasAttribute('data-zenx-style') || node.hasAttribute('data-vite-dev-id')) return false;
+  if (node.tagName === 'STYLE') return true;
+  if (node.tagName === 'LINK') {
+    const rel = node.getAttribute('rel');
+    return typeof rel === 'string' && rel.toLowerCase().split(/\s+/u).includes('stylesheet');
+  }
+  return false;
+}
+
+function hasStylesheetMutation(mutations: MutationRecord[], ownStyle: HTMLStyleElement): boolean {
+  for (let i = 0; i < mutations.length; i += 1) {
+    const mutation = mutations[i]!;
+    if (mutation.target === ownStyle || ownStyle.contains(mutation.target)) continue;
+    if (
+      mutation.target instanceof Element &&
+      mutation.target.tagName === 'STYLE' &&
+      !mutation.target.hasAttribute('data-zenx-style') &&
+      !mutation.target.hasAttribute('data-vite-dev-id')
+    ) {
+      return true;
+    }
+    for (const node of mutation.addedNodes) {
+      if (isExternalStylesheetNode(node, ownStyle)) return true;
+    }
+    for (const node of mutation.removedNodes) {
+      if (isExternalStylesheetNode(node, ownStyle)) return true;
+    }
+  }
+  return false;
+}
+
 export function applyKickAccentColor(pageDocument: Document, value: string): () => void {
   let color = normalizeKickAccentColor(value);
   // Color previews can update the active controller without replacing the module's cleanup.
@@ -47,6 +80,7 @@ export function applyKickAccentColor(pageDocument: Document, value: string): () 
   const pageWindow = pageDocument.defaultView ?? window;
   const variables = new Set(kickBrandVariables);
   const style = pageDocument.createElement('style');
+  style.setAttribute('data-zenx-style', 'kick-accent');
 
   const render = (): void => {
     const declarations = [...variables].map((name) => `${name}:${color}!important`).join(';');
@@ -62,19 +96,52 @@ export function applyKickAccentColor(pageDocument: Document, value: string): () 
 
   const synchronizeVariables = (): void => {
     const computed = pageWindow.getComputedStyle(pageDocument.documentElement);
-    for (const property of computed) {
+    let added = false;
+    for (let i = 0; i < computed.length; i += 1) {
+      const property = computed[i]!;
       if (
         property.startsWith('--') &&
         !property.startsWith('--zenx-') &&
+        !variables.has(property) &&
         isDefaultKickGreen(computed.getPropertyValue(property))
       ) {
         variables.add(property);
+        added = true;
       }
     }
-    render();
+    if (added || !style.isConnected) render();
   };
 
   let stopped = false;
+  let syncIdle = 0;
+  let syncTimer = 0;
+
+  const cancelPendingSync = (): void => {
+    if (syncIdle && typeof pageWindow.cancelIdleCallback === 'function') {
+      pageWindow.cancelIdleCallback(syncIdle);
+      syncIdle = 0;
+    }
+    if (syncTimer) {
+      pageWindow.clearTimeout(syncTimer);
+      syncTimer = 0;
+    }
+  };
+
+  const scheduleSynchronize = (): void => {
+    if (stopped || syncIdle || syncTimer) return;
+    const run = (): void => {
+      syncIdle = 0;
+      syncTimer = 0;
+      if (!stopped) synchronizeVariables();
+    };
+    // Defer custom-property discovery past the current paint so it never forces a pre-paint style recalc.
+    if (!pageDocument.hidden && typeof pageWindow.requestIdleCallback === 'function') {
+      syncIdle = pageWindow.requestIdleCallback(run, { timeout: 1_000 });
+    } else {
+      syncTimer = pageWindow.setTimeout(run, 150);
+    }
+  };
+
   const controller: KickAccentController = {
     update: (nextValue): void => {
       if (stopped) return;
@@ -90,18 +157,18 @@ export function applyKickAccentColor(pageDocument: Document, value: string): () 
     stop: (): void => {
       if (stopped) return;
       stopped = true;
+      cancelPendingSync();
       if (activeControllers.get(pageDocument) === controller) activeControllers.delete(pageDocument);
       themeObserver.disconnect();
       style.remove();
     },
   };
 
-  synchronizeVariables();
+  // Apply known Kick brand variables immediately without forcing a synchronous style recalc during startup.
+  render();
+  scheduleSynchronize();
   const themeObserver = new pageWindow.MutationObserver((mutations) => {
-    const hasExternalChange = mutations.some(
-      (mutation) => mutation.target !== style && !style.contains(mutation.target),
-    );
-    if (hasExternalChange) synchronizeVariables();
+    if (hasStylesheetMutation(mutations, style)) scheduleSynchronize();
   });
   themeObserver.observe(pageDocument.head ?? pageDocument.documentElement, { childList: true, subtree: true });
   activeControllers.set(pageDocument, controller);

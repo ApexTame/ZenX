@@ -1,3 +1,4 @@
+import { getKickRoute } from '~/common/kickRoute';
 import { asRecord } from '~/common/objects';
 import type { MountedComponent } from '~/modules/mountComponent';
 import { mountComponent } from '~/modules/mountComponent';
@@ -46,20 +47,38 @@ function getActiveClipId(state: DownloadClipModalState | null): string {
   return typeof id === 'string' && id.trim() ? id.trim() : '';
 }
 
+const checkedModalHosts = new WeakMap<object, boolean>();
+
 function isNativeModalHost(fiber: ReactFiber<Record<string, unknown>>, patchedRenderers: WeakSet<object>): boolean {
   if (typeof fiber.type !== 'function') return false;
   if (patchedRenderers.has(fiber.type)) return true;
   if (fiber.memoizedProps && 'clipId' in fiber.memoizedProps) return false;
+  const cached = checkedModalHosts.get(fiber.type);
+  if (cached !== undefined) return cached;
+  let matched = false;
   try {
-    return Function.prototype.toString.call(fiber.type).includes('useDownloadClipModalStore');
+    matched = Function.prototype.toString.call(fiber.type).includes('useDownloadClipModalStore');
   } catch {
-    return false;
+    // Ignore functions whose toString() throws.
   }
+  checkedModalHosts.set(fiber.type, matched);
+  return matched;
 }
 
-function attachClipModalStore(store: DownloadClipModalStore, pageDocument: Document): () => void {
+function attachClipModalStore(
+  store: DownloadClipModalStore,
+  pageDocument: Document,
+  onOpenChange: (open: boolean) => void,
+): () => void {
   let mount: MountedComponent | null = null;
   let activeClipId = '';
+  let isOpen = false;
+
+  const setOpenState = (next: boolean): void => {
+    if (isOpen === next) return;
+    isOpen = next;
+    onOpenChange(next);
+  };
 
   const close = (): void => {
     const current = asDownloadClipState(store.getState());
@@ -70,6 +89,7 @@ function attachClipModalStore(store: DownloadClipModalStore, pageDocument: Docum
     mount?.unmount();
     mount = null;
     activeClipId = '';
+    setOpenState(false);
   };
 
   const sync = (state: DownloadClipModalState | null): void => {
@@ -83,6 +103,7 @@ function attachClipModalStore(store: DownloadClipModalStore, pageDocument: Docum
     const target = pageDocument.body;
     if (!target) return;
     activeClipId = clipId;
+    setOpenState(true);
     mount = mountComponent(
       target,
       <CleanClipDownload key={clipId} clipId={clipId} pageDocument={pageDocument} onClose={close} />,
@@ -102,12 +123,17 @@ export function mountCleanClips(pageDocument: Document = document): () => void {
   const stores = new WeakMap<DownloadClipModalStore, { users: number; dispose: () => void }>();
   const patchedRenderers = new WeakSet<object>();
   let activeStore: DownloadClipModalStore | null = null;
+  let openClipModals = 0;
+
+  const onOpenChange = (open: boolean): void => {
+    openClipModals = Math.max(0, openClipModals + (open ? 1 : -1));
+  };
 
   const retainStore = (store: DownloadClipModalStore): (() => void) => {
     activeStore = store;
     let entry = stores.get(store);
     if (!entry) {
-      entry = { users: 0, dispose: attachClipModalStore(store, pageDocument) };
+      entry = { users: 0, dispose: attachClipModalStore(store, pageDocument, onOpenChange) };
       stores.set(store, entry);
     }
     entry.users += 1;
@@ -125,7 +151,11 @@ export function mountCleanClips(pageDocument: Document = document): () => void {
 
   const initialStore = asDownloadClipStore(
     findReactComponent<Record<string, unknown>>(
-      (fiber) => asDownloadClipStore(fiber.memoizedProps?.value) !== null,
+      (fiber) =>
+        typeof fiber.type === 'object' &&
+        fiber.type !== null &&
+        fiber.memoizedProps?.value != null &&
+        asDownloadClipStore(fiber.memoizedProps.value) !== null,
       getReactRoot(pageDocument),
     )?.memoizedProps?.value,
   );
@@ -133,6 +163,7 @@ export function mountCleanClips(pageDocument: Document = document): () => void {
 
   const stopStoreWatch = watchReactComponents<Record<string, unknown>, DownloadClipModalStore>({
     document: pageDocument,
+    filter: 'provider',
     identify: (fiber) => {
       const store = asDownloadClipStore(fiber.memoizedProps?.value);
       return store ? { key: 'kick-download-clip-store', data: store } : null;
@@ -143,6 +174,12 @@ export function mountCleanClips(pageDocument: Document = document): () => void {
   // Suppress Kick's native watermarked download dialog while keeping its React hooks intact.
   const stopModalPatch = watchReactComponents<Record<string, unknown>, null>({
     document: pageDocument,
+    filter: 'function',
+    enabled: () =>
+      openClipModals > 0 ||
+      pageDocument.location.pathname.endsWith('/clips') ||
+      getKickRoute(pageDocument.location.pathname, pageDocument.location.search, pageDocument.location.hostname)
+        .kind === 'clip',
     identify: (fiber) =>
       isNativeModalHost(fiber, patchedRenderers) ? { key: 'kick-download-clip-modal-host', data: null } : null,
     hook: (fiber) => {

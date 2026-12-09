@@ -3,6 +3,7 @@ import { getKickRoute } from '~/common/kickRoute';
 export const VodProgressMaxAge = 28 * 24 * 60 * 60 * 1_000;
 
 export function getVodIdFromUrl(value: string, baseUrl = 'https://kick.com'): string | null {
+  if (!value.includes('/videos/')) return null;
   try {
     const url = new URL(value, baseUrl);
     const route = getKickRoute(url.pathname, url.search, url.hostname);

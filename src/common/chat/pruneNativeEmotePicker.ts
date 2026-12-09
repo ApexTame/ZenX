@@ -1,3 +1,4 @@
+import { getKickRoute } from '~/common/kickRoute';
 import { asRecord } from '~/common/objects';
 import { patchReactRenderer, watchReactComponents } from '~/composables/UseReactHook';
 import type { ReactFiber, ReactHook } from '~/composables/UseReactHook';
@@ -150,6 +151,9 @@ export function watchClosedNativeEmotePicker(pageDocument: Document = document):
   return watchReactComponents<object, { owner: ReactFiber; tracked: TrackedOwner }>({
     document: pageDocument,
     filter: 'function',
+    enabled: () =>
+      getKickRoute(pageDocument.location.pathname, pageDocument.location.search, pageDocument.location.hostname)
+        .kind !== 'unknown',
     identify: (fiber) => {
       let tracked = trackedOwners.get(fiber) ?? (fiber.alternate ? trackedOwners.get(fiber.alternate) : undefined);
       if (!tracked) {

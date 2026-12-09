@@ -189,12 +189,18 @@ export function mountStreamCardUptime(): () => void {
 
   // Attach immediately when enabled on an already-hydrated page so initial badges resolve on the first scan.
   const initialClient = asQueryClient(
-    findReactComponent<Record<string, unknown>>((fiber) => asQueryClient(fiber.memoizedProps?.value) !== null)
-      ?.memoizedProps?.value,
+    findReactComponent<Record<string, unknown>>(
+      (fiber) =>
+        typeof fiber.type === 'object' &&
+        fiber.type !== null &&
+        fiber.memoizedProps?.value != null &&
+        asQueryClient(fiber.memoizedProps.value) !== null,
+    )?.memoizedProps?.value,
   );
   const releaseInitialClient = initialClient ? retainClient(initialClient) : null;
 
   const stopClients = watchReactComponents<Record<string, unknown>, KickQueryClient>({
+    filter: 'provider',
     identify: (fiber) => {
       const client = asQueryClient(fiber.memoizedProps?.value);
       return client ? { key: 'kick-query-client', data: client } : null;
@@ -203,6 +209,8 @@ export function mountStreamCardUptime(): () => void {
   });
 
   const stopCards = watchReactComponents<Record<string, unknown>, ThumbnailCardMatch>({
+    filter: 'host',
+    hostTestId: 'media-card-thumbnail',
     identify: identifyThumbnailCard,
     hook: (_fiber, { host, identity }) => {
       // Custom zenx-* tag name lets UseReactHook's MutationObserver ignore our own mount/unmount mutations.

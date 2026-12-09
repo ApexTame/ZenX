@@ -4,6 +4,7 @@ import { findReactComponent, watchReactComponents } from '~/composables/UseReact
 const hiddenViewerFlagKeys = ['showViewCount', 'show_view_count'] as const;
 const viewerCountKeys = ['viewerCount', 'viewer_count', 'viewers', 'count'] as const;
 const maxTraversalDepth = 12;
+const maxVisitedNodes = 8_000;
 
 interface QueryState {
   data: unknown;
@@ -46,10 +47,21 @@ function hasNumericViewerCount(record: Record<string, unknown>): boolean {
 
 export function revealHiddenViewerCounts(value: unknown): unknown {
   const visiting = new WeakSet<object>();
+  const resolved = new WeakMap<object, unknown>();
+  let visitedNodes = 0;
 
   const visit = (current: unknown, depth: number): unknown => {
-    if (depth > maxTraversalDepth || typeof current !== 'object' || current === null) return current;
+    if (
+      depth > maxTraversalDepth ||
+      visitedNodes >= maxVisitedNodes ||
+      typeof current !== 'object' ||
+      current === null
+    ) {
+      return current;
+    }
+    if (resolved.has(current)) return resolved.get(current);
     if (visiting.has(current)) return current;
+    visitedNodes += 1;
 
     if (Array.isArray(current)) {
       visiting.add(current);
@@ -61,9 +73,12 @@ export function revealHiddenViewerCounts(value: unknown): unknown {
           next ??= current.slice();
           next[index] = updated;
         }
+        if (visitedNodes >= maxVisitedNodes) break;
       }
       visiting.delete(current);
-      return next ?? current;
+      const output = next ?? current;
+      resolved.set(current, output);
+      return output;
     }
 
     if (!isPlainObject(current)) return current;
@@ -81,10 +96,13 @@ export function revealHiddenViewerCounts(value: unknown): unknown {
         next ??= { ...current };
         next[key] = updated;
       }
+      if (visitedNodes >= maxVisitedNodes) break;
     }
 
     visiting.delete(current);
-    return next ?? current;
+    const output = next ?? current;
+    resolved.set(current, output);
+    return output;
   };
 
   return visit(value, 0);
@@ -179,12 +197,18 @@ export function showHiddenViewerCount(): () => void {
 
   // Attach immediately when re-enabled on a hydrated page without waiting for the next watcher scan.
   const initialClient = asQueryClient(
-    findReactComponent<Record<string, unknown>>((fiber) => asQueryClient(fiber.memoizedProps?.value) !== null)
-      ?.memoizedProps?.value,
+    findReactComponent<Record<string, unknown>>(
+      (fiber) =>
+        typeof fiber.type === 'object' &&
+        fiber.type !== null &&
+        fiber.memoizedProps?.value != null &&
+        asQueryClient(fiber.memoizedProps.value) !== null,
+    )?.memoizedProps?.value,
   );
   const releaseInitial = initialClient ? retain(initialClient) : null;
 
   const stopWatching = watchReactComponents<Record<string, unknown>, KickQueryClient>({
+    filter: 'provider',
     identify: (fiber) => {
       const client = asQueryClient(fiber.memoizedProps?.value);
       return client ? { key: 'kick-query-client', data: client } : null;

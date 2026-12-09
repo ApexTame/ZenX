@@ -148,74 +148,32 @@ export function startNativeAdBlocker(
 ): { dispose: () => void } {
   let active = true;
 
-  const stopWatching = watchReactComponents<Record<string, unknown>, NativeAdPlacement>({
+  // 1. Kick native ad player component (pre-roll / post-roll).
+  const stopPlayers = watchReactComponents<
+    Record<string, unknown>,
+    Extract<NativeAdPlacement, { kind: 'live' | 'vod' | 'endStream' }>
+  >({
     document: page.document,
+    prop: 'config',
     identify: (fiber) => {
       if (typeof fiber.type !== 'function' || !fiber.memoizedProps) return null;
       const props = fiber.memoizedProps;
-      const config = asRecord(props.config);
-
-      // 1. Kick native ad player component (pre-roll / post-roll).
       if (
-        config &&
-        typeof props.enabled === 'boolean' &&
-        typeof props.contentVolume === 'number' &&
-        asRecord(props.controlLabels)
+        !props.config ||
+        typeof props.enabled !== 'boolean' ||
+        typeof props.contentVolume !== 'number' ||
+        !asRecord(props.controlLabels)
       ) {
-        const kind = classifyAdPlayerKind(config);
-        if (!kind) return null;
-        const channel = resolvePlacementChannel(config, page);
-        if (!policy(channel)[kind]) return null;
-        return { key: `${kind}:${channel}`, data: { kind, channel } };
-      }
-
-      // 2. GPT banner slot wrapped by an error boundary.
-      const bannerSlot = findBannerSlotProps(props.children);
-      const instance = asRecord(fiber.stateNode);
-      if (!bannerSlot || typeof instance?.render !== 'function' || typeof instance.forceUpdate !== 'function') {
         return null;
       }
-
-      const channel = resolvePlacementChannel(bannerSlot, page);
-      if (!policy(channel).banners) return null;
-
-      return {
-        key: `banner:${channel}`,
-        data: { kind: 'banners', channel, boundary: instance as unknown as BannerErrorBoundary },
-      };
+      const config = asRecord(props.config);
+      const kind = config && classifyAdPlayerKind(config);
+      if (!kind) return null;
+      const channel = resolvePlacementChannel(config, page);
+      if (!policy(channel)[kind]) return null;
+      return { key: `${kind}:${channel}`, data: { kind, channel } };
     },
     hook: (fiber, placement) => {
-      if (placement.kind === 'banners') {
-        const { boundary } = placement;
-        const originalRender = boundary.render;
-        const hasOwnRender = Object.hasOwn(boundary, 'render');
-        let counted = false;
-
-        const suppressedRender = (): unknown => {
-          const slot = findBannerSlotProps(boundary.props.children);
-          const channel = slot ? resolvePlacementChannel(slot, page) : placement.channel;
-          if (!active || !slot || !policy(channel).banners) return originalRender.call(boundary);
-
-          if (!counted && hasFilledGptBanner(page, slot)) {
-            counted = true;
-            queueMicrotask(() => {
-              if (active) onBlocked('banners', channel);
-            });
-          }
-          return null;
-        };
-
-        boundary.render = suppressedRender;
-        boundary.forceUpdate();
-
-        return (): void => {
-          if (boundary.render !== suppressedRender) return;
-          if (hasOwnRender) boundary.render = originalRender;
-          else Reflect.deleteProperty(boundary, 'render');
-          boundary.forceUpdate();
-        };
-      }
-
       let suppressed = false;
       const restoreRenderer = patchReactRenderer(
         fiber,
@@ -244,10 +202,64 @@ export function startNativeAdBlocker(
     },
   });
 
+  // 2. GPT banner slot wrapped by a class error boundary.
+  const stopBanners = watchReactComponents<Record<string, unknown>, Extract<NativeAdPlacement, { kind: 'banners' }>>({
+    document: page.document,
+    filter: 'class',
+    identify: (fiber) => {
+      if (!fiber.memoizedProps || !fiber.stateNode || typeof fiber.stateNode !== 'object') return null;
+      const instance = asRecord(fiber.stateNode);
+      if (typeof instance?.render !== 'function' || typeof instance.forceUpdate !== 'function') {
+        return null;
+      }
+      const bannerSlot = findBannerSlotProps(fiber.memoizedProps.children);
+      if (!bannerSlot) return null;
+
+      const channel = resolvePlacementChannel(bannerSlot, page);
+      if (!policy(channel).banners) return null;
+
+      return {
+        key: `banner:${channel}`,
+        data: { kind: 'banners', channel, boundary: instance as unknown as BannerErrorBoundary },
+      };
+    },
+    hook: (_fiber, placement) => {
+      const { boundary } = placement;
+      const originalRender = boundary.render;
+      const hasOwnRender = Object.hasOwn(boundary, 'render');
+      let counted = false;
+
+      const suppressedRender = (): unknown => {
+        const slot = findBannerSlotProps(boundary.props.children);
+        const channel = slot ? resolvePlacementChannel(slot, page) : placement.channel;
+        if (!active || !slot || !policy(channel).banners) return originalRender.call(boundary);
+
+        if (!counted && hasFilledGptBanner(page, slot)) {
+          counted = true;
+          queueMicrotask(() => {
+            if (active) onBlocked('banners', channel);
+          });
+        }
+        return null;
+      };
+
+      boundary.render = suppressedRender;
+      boundary.forceUpdate();
+
+      return (): void => {
+        if (boundary.render !== suppressedRender) return;
+        if (hasOwnRender) boundary.render = originalRender;
+        else Reflect.deleteProperty(boundary, 'render');
+        boundary.forceUpdate();
+      };
+    },
+  });
+
   return {
     dispose: () => {
       active = false;
-      stopWatching();
+      stopBanners();
+      stopPlayers();
     },
   };
 }

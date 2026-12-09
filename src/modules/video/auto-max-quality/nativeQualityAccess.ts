@@ -1,5 +1,6 @@
 import { asRecord } from '~/common/objects';
 import { patchReactRenderer, watchReactComponents } from '~/composables/UseReactHook';
+import type { ReactFiber } from '~/composables/UseReactHook';
 
 interface QualityAccess {
   minQualityHeight: number;
@@ -19,15 +20,17 @@ function isQualityAccess(value: unknown): value is QualityAccess {
 }
 
 export function allowNativeMaxQuality(pageDocument: Document): () => void {
-  return watchReactComponents<Record<string, unknown>, QualityAccess>({
+  return watchReactComponents<Record<string, unknown>, { owner: ReactFiber; access: QualityAccess }>({
     document: pageDocument,
+    filter: 'provider',
     identify: (fiber) => {
-      const access = asRecord(fiber.child?.memoizedProps)?.value;
-      return typeof fiber.type === 'function' && fiber.child?.tag === 10 && isQualityAccess(access)
-        ? { key: pageDocument.location.pathname, data: access }
+      if (fiber.tag !== 10 || typeof fiber.return?.type !== 'function') return null;
+      const access = fiber.memoizedProps?.value;
+      return isQualityAccess(access)
+        ? { key: pageDocument.location.pathname, data: { owner: fiber.return, access } }
         : null;
     },
-    hook: (fiber, access) => {
+    hook: (_fiber, { owner, access }) => {
       let active = true;
       const limits = new Map<QualityAccess, number>();
       const unlock = (value: QualityAccess): void => {
@@ -36,7 +39,7 @@ export function allowNativeMaxQuality(pageDocument: Document): () => void {
         value.minQualityHeight = Infinity;
       };
       unlock(access);
-      const restoreRenderer = patchReactRenderer(fiber, (original) => {
+      const restoreRenderer = patchReactRenderer(owner, (original) => {
         return function zenxQualityAccess(this: unknown, props): unknown {
           const element = original.call(this, props);
           const value = asRecord(asRecord(element)?.props)?.value;

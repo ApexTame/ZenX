@@ -116,8 +116,12 @@ export function startLocalTime(): () => void {
         startedAt = null;
       };
     },
+    { id: 'video-player', enabled: () => getKickRoute(window.location.pathname).kind === 'vod' },
   );
   const stopLabels = watchReactComponents<Record<string, unknown>, TimeLabel>({
+    filter: 'host',
+    hostTag: 'span',
+    enabled: () => Boolean(video) && getKickRoute(window.location.pathname).kind === 'vod',
     identify: (fiber) => {
       if (fiber.type !== 'span' || !(fiber.stateNode instanceof HTMLElement) || !video) return null;
       const owner = fiber.return;

@@ -47,6 +47,7 @@ export function startAudioCompressor(pageDocument: Document = document): () => v
     { native: CompressorNativePlayer; video: HTMLVideoElement; host: HTMLElement }
   >({
     document: pageDocument,
+    prop: 'videoPlayer',
     identify: (fiber) => {
       const native = fiber.memoizedProps?.videoPlayer;
       if (!hasMethods<CompressorNativePlayer>(native, nativePlayerMethods)) return null;

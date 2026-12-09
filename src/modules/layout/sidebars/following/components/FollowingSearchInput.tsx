@@ -32,6 +32,7 @@ export function FollowingSearchInput(): React.JSX.Element | null {
           setHost(nextHost);
           return (): void => setHost((current) => (current === nextHost ? null : current));
         },
+        { testId: 'sidebar-drops' },
       ),
     [],
   );

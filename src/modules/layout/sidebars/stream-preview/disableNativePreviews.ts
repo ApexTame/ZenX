@@ -26,6 +26,7 @@ function readPreviewGuard(fiber: ReactFiber): PreviewGuardHook | null {
 
 export function disableNativeSidebarPreviews(): () => void {
   return watchReactComponents<Record<string, unknown>, true>({
+    prop: 'slug',
     identify: (fiber) =>
       isNativeOnlineRow(fiber) && 'channelId' in (fiber.memoizedProps ?? {})
         ? { key: 'disable-native-preview', data: true }

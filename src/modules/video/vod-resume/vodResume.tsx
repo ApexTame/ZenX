@@ -30,6 +30,7 @@ export function startVodResume(pageDocument: Document = document): () => void {
   const stopCards = watchReactComponents<Record<string, unknown>, { element: HTMLAnchorElement; videoId: string }>({
     document: pageDocument,
     filter: 'host',
+    hostTag: 'a',
     identify: (fiber) => {
       if (
         fiber.type !== 'a' ||
@@ -42,7 +43,7 @@ export function startVodResume(pageDocument: Document = document): () => void {
       return { key: videoId, data: { element: fiber.stateNode, videoId } };
     },
     hook: (_fiber, { element, videoId }) =>
-      mountComponent(element, <VodResumeProgress videoId={videoId} store={progressStore} />).unmount,
+      mountComponent(element, <VodResumeProgress host={element} videoId={videoId} store={progressStore} />).unmount,
   });
 
   const rememberProgress = (videoId: string, video: HTMLVideoElement): void => {
@@ -128,7 +129,11 @@ export function startVodResume(pageDocument: Document = document): () => void {
         state.detachVideo = null;
       };
     },
-    pageDocument,
+    {
+      document: pageDocument,
+      id: 'video-player',
+      enabled: () => getKickRoute(pageWindow.location.pathname).kind === 'vod',
+    },
   );
 
   const progressCutoff = Date.now() - VodProgressMaxAge;

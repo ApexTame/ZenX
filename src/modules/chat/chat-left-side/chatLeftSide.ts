@@ -46,6 +46,7 @@ function markHost(element: HTMLElement, role: string): () => void {
 
 export function moveChatToLeft(pageDocument: Document): () => void {
   const style = pageDocument.createElement('style');
+  style.setAttribute('data-zenx-style', 'chat-left-side');
   style.textContent = `
     @media (min-width: 1024px) {
       [data-zenx-chat-left='sidebar'] { order: 2 !important; }
@@ -99,9 +100,19 @@ export function moveChatToLeft(pageDocument: Document): () => void {
     }
     return true;
   };
+  const isChannelOrVod = (): boolean => {
+    const { kind } = getKickRoute(
+      pageDocument.location.pathname,
+      pageDocument.location.search,
+      pageDocument.location.hostname,
+    );
+    return kind === 'channel' || kind === 'vod';
+  };
   const stopLayout = watchReactComponents<Record<string, unknown>, { hosts: HTMLElement[]; chat: HTMLElement }>({
     document: pageDocument,
     filter: 'host',
+    prop: 'data-theatre',
+    enabled: isChannelOrVod,
     identify: (fiber) => {
       if (
         typeof fiber.type !== 'string' ||
@@ -189,7 +200,7 @@ export function moveChatToLeft(pageDocument: Document): () => void {
       const host = controls && getReactHost(controls);
       return host ? markHost(host, 'controls') : (): void => undefined;
     },
-    pageDocument,
+    { document: pageDocument, prop: 'aria-label', enabled: isChannelOrVod },
   );
   return (): void => {
     stopControls();

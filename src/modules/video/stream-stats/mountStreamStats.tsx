@@ -56,7 +56,7 @@ export function mountStreamStats(pageDocument: Document = document): () => void 
         mount.unmount();
       };
     },
-    pageDocument,
+    { document: pageDocument, id: 'video-player' },
   );
 
   const stopControls = mountControl(pageDocument, {

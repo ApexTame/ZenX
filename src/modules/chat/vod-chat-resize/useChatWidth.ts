@@ -95,12 +95,13 @@ export function useChatWidth(resizeEnabled: boolean) {
       render();
     };
 
+    const isChannelOrVod = (): boolean => {
+      const route = getKickRoute(window.location.pathname, window.location.search, window.location.hostname);
+      return route.kind === 'channel' || route.kind === 'vod';
+    };
+
     const stopChat = watchReactHost(
-      (props) => {
-        if (props.id !== 'channel-chatroom') return false;
-        const route = getKickRoute(window.location.pathname, window.location.search, window.location.hostname);
-        return route.kind === 'channel' || route.kind === 'vod';
-      },
+      (props) => props.id === 'channel-chatroom' && isChannelOrVod(),
       (chat) => {
         const parent = chat.parentElement;
         if (!parent) return (): void => undefined;
@@ -113,6 +114,7 @@ export function useChatWidth(resizeEnabled: boolean) {
         applyWidth();
         return clear;
       },
+      { id: 'channel-chatroom', enabled: isChannelOrVod },
     );
     const stopHandle = watchReactHost(
       (props, fiber) =>
@@ -137,6 +139,7 @@ export function useChatWidth(resizeEnabled: boolean) {
           else handle.style.removeProperty('display');
         };
       },
+      { prop: 'aria-label', enabled: isChannelOrVod },
     );
     const stopWidths = watchReactHost(
       (props, fiber) =>
@@ -155,6 +158,7 @@ export function useChatWidth(resizeEnabled: boolean) {
         button.addEventListener('click', click);
         return (): void => button.removeEventListener('click', click);
       },
+      { prop: 'role', enabled: isChannelOrVod },
     );
     const unsubscribeDefaultWidth = subscribeModuleSetting(VodChatDefaultWidthSettingId, (value): void => {
       const nextWidth = readStoredWidth(value);

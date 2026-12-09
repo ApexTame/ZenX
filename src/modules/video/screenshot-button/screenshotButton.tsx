@@ -42,7 +42,7 @@ export function mountScreenshotButton(mode: ScreenshotMode, pageDocument: Docume
         videos.delete(element);
       };
     },
-    pageDocument,
+    { document: pageDocument, id: 'video-player' },
   );
 
   const triggerShortcutCapture = async (video: HTMLVideoElement): Promise<void> => {

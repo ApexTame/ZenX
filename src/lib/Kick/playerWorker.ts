@@ -184,6 +184,8 @@ export function getKickPlayerWorkerController(page: Window): KickPlayerWorkerCon
 
   watchReactComponents<Record<string, unknown>, null>({
     document: page.document,
+    filter: 'host',
+    hostId: 'video-player',
     identify: (fiber) =>
       fiber.type === 'video' && fiber.memoizedProps?.id === 'video-player'
         ? { key: `${page.location.pathname}${page.location.search}`, data: null }

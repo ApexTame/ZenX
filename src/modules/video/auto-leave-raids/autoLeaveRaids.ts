@@ -20,6 +20,6 @@ export function startAutoLeaveRaids(pageDocument: Document = document): () => vo
       button.click();
       return (): void => undefined;
     },
-    pageDocument,
+    { document: pageDocument, tag: 'button' },
   );
 }

@@ -25,6 +25,6 @@ export function startAutoTheatreMode(pageDocument: Document = document): () => v
       }
       return (): void => undefined;
     },
-    pageDocument,
+    { document: pageDocument, testId: 'video-player-theatre-mode' },
   );
 }

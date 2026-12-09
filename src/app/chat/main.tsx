@@ -89,9 +89,10 @@ export function mountChat(chatModules: ChatModule[]): () => void {
   const originalPushState = history.pushState;
   const originalReplaceState = history.replaceState;
   const handleNavigation = (): void => {
+    const route = getKickRoute(location.pathname, location.search, location.hostname);
     if (mountedContainer?.isConnected) renderChat(mountedContainer);
-    else if (getKickRouteKey(getKickRoute(location.pathname, location.search, location.hostname)) !== mountedRoute)
-      clearMount();
+    else if (getKickRouteKey(route) !== mountedRoute) clearMount();
+    chatHook.sync();
   };
   const pushState: History['pushState'] = function (...args): void {
     originalPushState.apply(history, args);

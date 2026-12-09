@@ -58,7 +58,8 @@ export function getPlayerVideo(element: HTMLElement): HTMLVideoElement | null {
     );
   if (!root) return null;
   const player = findReactComponent<{ videoPlayer?: { getHTMLVideoElement?: () => HTMLVideoElement } }>(
-    (fiber) => typeof fiber.memoizedProps?.videoPlayer?.getHTMLVideoElement === 'function',
+    (fiber) =>
+      typeof fiber.type !== 'string' && typeof fiber.memoizedProps?.videoPlayer?.getHTMLVideoElement === 'function',
     root,
   )?.memoizedProps?.videoPlayer;
   const nativeVideo = getNativeVideo(player);
@@ -67,6 +68,7 @@ export function getPlayerVideo(element: HTMLElement): HTMLVideoElement | null {
   if (host instanceof HTMLElement) {
     const portaledPlayer = findReactComponent<{ videoPlayer?: { getHTMLVideoElement?: () => HTMLVideoElement } }>(
       (fiber) => {
+        if (typeof fiber.type === 'string') return false;
         const video = getNativeVideo(fiber.memoizedProps?.videoPlayer);
         return video !== null && host.contains(video);
       },
@@ -88,8 +90,9 @@ export function getNativePlayer<Player>(
 ): Player | null {
   // Kick's reverse portal gives the video a different React owner from its player API.
   const fiber = findReactComponent<{ videoPlayer?: { getHTMLVideoElement?: () => HTMLVideoElement } }>((candidate) => {
+    if (typeof candidate.type === 'string') return false;
     const player = candidate.memoizedProps?.videoPlayer;
-    return matches(player) && getNativeVideo(player) === video;
+    return player != null && matches(player) && getNativeVideo(player) === video;
   }, getReactRoot(video.ownerDocument));
   const player = fiber?.memoizedProps?.videoPlayer;
   return matches(player) ? player : null;

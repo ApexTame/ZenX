@@ -51,9 +51,10 @@ const timestampListeners = new Set<TimestampListener>();
 
 let timestampObserver: MutationObserver | null = null;
 
-let enabledSnapshot = typeof document === 'undefined' ? true : readTimestampVisibility();
+let enabledSnapshot: boolean | null = null;
 
 function readTimestampVisibility(): boolean {
+  if (typeof document === 'undefined') return true;
   const display = getComputedStyle(document.documentElement).getPropertyValue('--chatroom-timestamps-display').trim();
   return display !== 'none';
 }
@@ -70,6 +71,7 @@ export function normalizeTimestampFormat(value: unknown): TimestampFormat {
 }
 
 export function getTimestampVisibility(): boolean {
+  enabledSnapshot ??= readTimestampVisibility();
   return enabledSnapshot;
 }
 

@@ -32,6 +32,7 @@ export function forceCompressorVolume(player: CompressorNativePlayer, host: HTML
 
   const stopControls = watchReactComponents<NativeVolumeControlProps, HTMLElement>({
     document: video.ownerDocument,
+    prop: 'isVolumeSliding',
     identify: (fiber) => {
       const props = fiber.memoizedProps;
       if (

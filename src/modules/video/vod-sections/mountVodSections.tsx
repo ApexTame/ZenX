@@ -34,8 +34,11 @@ export function startVodSections(pageDocument: Document = document): () => void 
   // Reconcile on route, video, and track identity so replaced players cleanly rebind listeners.
   return watchReactComponents<Record<string, unknown>, VodSectionsHostData>({
     document: pageDocument,
+    filter: 'host',
+    prop: 'aria-label',
+    enabled: () => currentRoute().kind === 'vod',
     identify(fiber) {
-      if (fiber.memoizedProps?.['aria-label'] !== 'Loaded progress') return null;
+      if (typeof fiber.type !== 'string' || fiber.memoizedProps?.['aria-label'] !== 'Loaded progress') return null;
       const route = currentRoute();
       if (route.kind !== 'vod') return null;
 

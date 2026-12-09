@@ -24,7 +24,7 @@ export function mountKickAccentLogo(pageDocument: Document): () => void {
         else image.style.removeProperty('display');
       };
     },
-    pageDocument,
+    { document: pageDocument, tag: 'img' },
   );
 
   const stop = (): void => {

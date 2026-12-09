@@ -1,4 +1,4 @@
-a:has(> .zenx-vod-resume-time) {
+a[data-zenx-vod-resume] {
   position: relative;
 
   .zenx-vod-resume-time {

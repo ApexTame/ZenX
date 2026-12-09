@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
-import { findReactComponent, getReactHost, watchReactComponents } from '~/composables/UseReactHook';
+import { findReactComponent, getReactFiber, getReactHost, watchReactComponents } from '~/composables/UseReactHook';
+import type { ReactFiber } from '~/composables/UseReactHook';
+import { createObjectId } from '~/composables/usePlayerHost';
 import { readModuleSetting } from '~/db/moduleSettings';
 import {
   findNativeFollowing,
@@ -76,8 +78,9 @@ function hasNewTemplateSlot(current: NativeSidebarRows | undefined, next: Native
 
 function watchSidebar(): () => void {
   let activeFollowing: NativeFollowing | null = null;
+  const identifyObserver = createObjectId();
   return watchReactComponents<
-    { enabled?: boolean },
+    Record<string, unknown>,
     {
       following: NativeFollowing;
       observer: NativeFollowingQuery;
@@ -85,20 +88,31 @@ function watchSidebar(): () => void {
       template: NativeSidebar | null;
     }
   >({
-    identify: (fiber) => {
-      if (typeof fiber.type !== 'function' || fiber.memoizedProps?.enabled === false) return null;
-      const observer = findNativeFollowingQuery(fiber);
-      if (!observer) return null;
+    filter: 'host',
+    hostId: 'sidebar-wrapper',
+    identify: (wrapper) => {
+      let observer: NativeFollowingQuery | null = null;
+      let owner: ReactFiber | null = null;
+      findReactComponent<{ enabled?: boolean }>((candidate) => {
+        if (typeof candidate.type !== 'function' || candidate.memoizedProps?.enabled === false) return false;
+        const found = findNativeFollowingQuery(candidate);
+        if (!found) return false;
+        observer = found;
+        owner = candidate;
+        return true;
+      }, wrapper);
+      if (!owner || !observer) return null;
 
-      const section = findReactComponent((child) => child.type === 'section', fiber);
+      const ownerFiber: ReactFiber = owner;
+      const section = findReactComponent((child) => child.type === 'section', ownerFiber);
       const following = section && findNativeFollowing(section);
-      if (!following || (following.owner !== fiber && following.owner.alternate !== fiber)) return null;
+      if (!following || (following.owner !== ownerFiber && following.owner.alternate !== ownerFiber)) return null;
 
-      const store = findNativeSidebarStore(fiber);
+      const store = findNativeSidebarStore(ownerFiber);
       if (!store) return null;
 
       const sameOwner =
-        activeFollowing && (activeFollowing.owner === fiber || activeFollowing.owner.alternate === fiber);
+        activeFollowing && (activeFollowing.owner === ownerFiber || activeFollowing.owner.alternate === ownerFiber);
       const template =
         sameOwner && hasAllNativeSidebarRows(sidebarSnapshot.template?.rows)
           ? sidebarSnapshot.template
@@ -114,7 +128,7 @@ function watchSidebar(): () => void {
           },
         });
       }
-      return { key: 'following', data: { following, observer, store, template } };
+      return { key: `following:${identifyObserver(observer)}`, data: { following, observer, store, template } };
     },
     hook: (_fiber, { following, observer, store, template }) => {
       activeFollowing = following;
@@ -193,6 +207,7 @@ function watchSidebarRows(): () => void {
   };
 
   const stop = watchReactComponents<Record<string, unknown>, SidebarRowHost>({
+    prop: 'slug',
     identify: (fiber) => {
       if (typeof fiber.type !== 'function' || !fiber.memoizedProps) return null;
       const channel = readSidebarChannel(fiber.memoizedProps);
@@ -315,22 +330,27 @@ function startSidebarReadyGate(): () => void {
   const fallbackTimer = window.setTimeout(clearPending, ReadyFallbackMs);
 
   const stop = watchReactComponents<Record<string, unknown>, HTMLElement>({
+    filter: 'host',
+    hostId: 'sidebar-wrapper',
     identify: (fiber) => {
-      const host = fiber.stateNode;
-      if (
-        !(host instanceof HTMLElement) ||
-        host.parentElement?.id !== 'sidebar-wrapper' ||
-        !host.classList.contains('no-scrollbar')
-      ) {
-        return null;
+      const wrapper = fiber.stateNode;
+      if (!(wrapper instanceof HTMLElement)) return null;
+      let host: HTMLElement | null = null;
+      for (let child = wrapper.firstElementChild; child; child = child.nextElementSibling) {
+        if (child instanceof HTMLElement && child.classList.contains('no-scrollbar')) {
+          host = child;
+          break;
+        }
       }
+      if (!host) return null;
       if (revealed.has(host)) return { key: 'ready', data: host };
 
+      const hostFiber = getReactFiber(host) ?? fiber;
       const hasSkeleton = findReactComponent<{ className?: string }>(
         (child) =>
           typeof child.memoizedProps?.className === 'string' &&
           child.memoizedProps.className.split(' ').includes('animate-pulse'),
-        fiber,
+        hostFiber,
       );
       if (hasSkeleton) return null;
 
@@ -339,7 +359,7 @@ function startSidebarReadyGate(): () => void {
           typeof child.type === 'function' &&
           child.memoizedProps?.enabled !== false &&
           findNativeFollowingQuery(child) !== null,
-        fiber,
+        hostFiber,
       );
       if (following) {
         const hasEnhancedFeature = EnhancedSidebarSettingIds.some((id) => readModuleSetting(id) === true);
@@ -347,7 +367,7 @@ function startSidebarReadyGate(): () => void {
           hasEnhancedFeature &&
           !findReactComponent<{ 'data-zenx-sidebar-view-ready'?: string }>(
             (child) => child.memoizedProps?.['data-zenx-sidebar-view-ready'] === '',
-            fiber,
+            hostFiber,
           )
         ) {
           return null;

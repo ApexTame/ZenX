@@ -25,10 +25,13 @@ export function startLatency(placement: LatencyPlacement, pageDocument: Document
         render();
       };
     },
-    pageDocument,
+    { document: pageDocument, id: 'video-player' },
   );
   const stopTargets = watchReactComponents<Record<string, unknown>, { host: HTMLElement; before: Node | null }>({
     document: pageDocument,
+    filter: 'host',
+    hostTag: 'span',
+    enabled: () => getKickRoute(pageDocument.location.pathname, pageDocument.location.search).kind === 'channel',
     identify: (fiber) => {
       if (fiber.type !== 'span' || !(fiber.stateNode instanceof HTMLElement)) return null;
       const route = getKickRoute(pageDocument.location.pathname, pageDocument.location.search);

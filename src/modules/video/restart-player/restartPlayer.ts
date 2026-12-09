@@ -189,6 +189,8 @@ export async function restartPlayer(host: HTMLElement, signal: AbortSignal): Pro
 
         stopVideoWatch = watchReactComponents<Record<string, unknown>, HTMLVideoElement>({
           document: video.ownerDocument,
+          filter: 'host',
+          hostTag: 'video',
           identify: (fiber) =>
             fiber.type === 'video' && fiber.stateNode === video
               ? { key: video.ownerDocument.location.pathname, data: video }

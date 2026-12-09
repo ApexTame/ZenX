@@ -89,6 +89,7 @@ export function startRememberVolume(pageDocument: Document = document): () => vo
   const watchPlayers = (): (() => void) =>
     watchReactComponents<PlayerProps, { player: VolumePlayer; host: HTMLElement }>({
       document: pageDocument,
+      prop: 'videoPlayer',
       identify: (fiber) => {
         const props = fiber.memoizedProps;
         if (props?.isCarousel !== false || !hasMethods<VolumePlayer>(props.videoPlayer, volumePlayerMethods))
@@ -208,6 +209,7 @@ export function startRememberVolume(pageDocument: Document = document): () => vo
 
         const stopControl = watchReactComponents<VolumeControl, VolumeControl>({
           document: pageDocument,
+          prop: 'isVolumeSliding',
           identify: (fiber) => {
             const props = fiber.memoizedProps;
             if (

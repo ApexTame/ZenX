@@ -98,7 +98,7 @@ function isZenxRoot(fiber: ReactFiber | null): boolean {
 function isZenxHost(element: Element): boolean {
   return (
     element.localName.startsWith('zenx-') ||
-    element.id.startsWith('zenx-') ||
+    (typeof element.id === 'string' && element.id.startsWith('zenx-')) ||
     Boolean(element.closest('zenx-root, zenx-container'))
   );
 }
@@ -147,7 +147,12 @@ function getComponentName(fiber: ReactFiber): string | null {
 
 function canHideElement(element: HTMLElement): boolean {
   if (!element.isConnected || isZenxHost(element)) return false;
-  if (element.localName === 'html' || element.localName === 'body' || ProtectedIds.has(element.id)) return false;
+  if (
+    element.localName === 'html' ||
+    element.localName === 'body' ||
+    (typeof element.id === 'string' && ProtectedIds.has(element.id))
+  )
+    return false;
   const zenxRoot = element.ownerDocument.getElementById('zenx-root');
   return !zenxRoot || !element.contains(zenxRoot);
 }
@@ -545,15 +550,18 @@ export function startCustomHiddenElements(): () => void {
       else rulesByTag.set(rule.tag, [rule]);
     }
     stopWatcher = rulesByTag.size
-      ? hideElement((props, fiber) => {
-          const rules = typeof fiber.type === 'string' ? rulesByTag.get(fiber.type) : undefined;
-          return Boolean(
-            rules &&
-            fiber.stateNode instanceof HTMLElement &&
-            rules.some((rule) => matchesCustomHiddenRule(rule, props, fiber)) &&
-            canHideElement(fiber.stateNode),
-          );
-        })
+      ? hideElement(
+          (props, fiber) => {
+            const rules = typeof fiber.type === 'string' ? rulesByTag.get(fiber.type) : undefined;
+            return Boolean(
+              rules &&
+              fiber.stateNode instanceof HTMLElement &&
+              rules.some((rule) => matchesCustomHiddenRule(rule, props, fiber)) &&
+              canHideElement(fiber.stateNode),
+            );
+          },
+          { tag: [...rulesByTag.keys()] },
+        )
       : null;
   };
 

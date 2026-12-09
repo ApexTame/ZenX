@@ -79,6 +79,7 @@ function ActiveChatSearch(): React.JSX.Element {
           setAnchor({ element, replay: element.textContent === 'Chat Replay' });
           return (): void => setAnchor((current) => (current?.element === element ? null : current));
         },
+        { document: host.ownerDocument, enabled: () => host.isConnected },
       ),
     [host],
   );

@@ -253,41 +253,13 @@ function createControlGroup(pageDocument: Document, target: ControlOptions['targ
         <Fragment key={entry.id}>{typeof entry.content === 'function' ? entry.content(host) : entry.content}</Fragment>
       ));
   const refresh = (): void => mounts.forEach((host, mount) => mount.render(render(host)));
-  const stop = watchReactComponents<Record<string, unknown>, HTMLElement | null>({
+  const stopAnchor = watchReactComponents<Record<string, unknown>, HTMLElement>({
     document: pageDocument,
-    identify: (fiber) => {
-      if (target === 'player') {
-        const player = asRecord(fiber.memoizedProps?.videoPlayer);
-        const video = fiber.type === 'video' && fiber.memoizedProps?.id === 'video-player';
-        const source = video ? fiber.stateNode : player;
-        if (source && typeof source === 'object' && (video || typeof player?.getHTMLVideoElement === 'function')) {
-          return {
-            key: `${pageDocument.location.pathname}:${identify(source)}`,
-            data: video && source instanceof HTMLVideoElement ? source : null,
-          };
-        }
-      }
-      const testId = target === 'player' ? 'video-player-pip' : 'sub-button';
-      if (typeof fiber.type !== 'string' || fiber.memoizedProps?.['data-testid'] !== testId) return null;
-      return fiber.stateNode instanceof HTMLElement
-        ? { key: pageDocument.location.pathname, data: fiber.stateNode }
-        : null;
-    },
+    filter: 'host',
+    hostTestId: target === 'player' ? 'video-player-pip' : 'sub-button',
+    identify: (fiber) =>
+      fiber.stateNode instanceof HTMLElement ? { key: pageDocument.location.pathname, data: fiber.stateNode } : null,
     hook: (_fiber, anchor) => {
-      if (anchor instanceof HTMLVideoElement) {
-        const lifetime = new AbortController();
-        for (const event of ['loadedmetadata', 'playing'])
-          anchor.addEventListener(event, refresh, { signal: lifetime.signal });
-        refresh();
-        return (): void => {
-          lifetime.abort();
-          refresh();
-        };
-      }
-      if (!anchor) {
-        refresh();
-        return refresh;
-      }
       if (!anchor.parentElement) return (): void => undefined;
       const mount = mountComponent(anchor.parentElement, render(anchor), anchor);
       mounts.set(mount, anchor);
@@ -297,6 +269,53 @@ function createControlGroup(pageDocument: Document, target: ControlOptions['targ
       };
     },
   });
+
+  const stopVideo =
+    target === 'player'
+      ? watchReactComponents<Record<string, unknown>, HTMLVideoElement>({
+          document: pageDocument,
+          filter: 'host',
+          hostId: 'video-player',
+          identify: (fiber) =>
+            fiber.type === 'video' && fiber.stateNode instanceof HTMLVideoElement
+              ? { key: `${pageDocument.location.pathname}:${identify(fiber.stateNode)}`, data: fiber.stateNode }
+              : null,
+          hook: (_fiber, video) => {
+            const lifetime = new AbortController();
+            for (const event of ['loadedmetadata', 'playing'])
+              video.addEventListener(event, refresh, { signal: lifetime.signal });
+            refresh();
+            return (): void => {
+              lifetime.abort();
+              refresh();
+            };
+          },
+        })
+      : null;
+
+  const stopPlayer =
+    target === 'player'
+      ? watchReactComponents<Record<string, unknown>, null>({
+          document: pageDocument,
+          prop: 'videoPlayer',
+          identify: (fiber) => {
+            const player = asRecord(fiber.memoizedProps?.videoPlayer);
+            return player && typeof player.getHTMLVideoElement === 'function'
+              ? { key: `${pageDocument.location.pathname}:${identify(player)}`, data: null }
+              : null;
+          },
+          hook: () => {
+            refresh();
+            return refresh;
+          },
+        })
+      : null;
+
+  const stop = (): void => {
+    stopPlayer?.();
+    stopVideo?.();
+    stopAnchor();
+  };
 
   return {
     add(options: ControlOptions): () => void {

@@ -52,6 +52,7 @@ export function useReplayChat({
         setVideo(host);
         return (): void => setVideo((current) => (current === host ? null : current));
       },
+      { id: 'video-player' },
     );
   }, [enabled]);
 

@@ -30,6 +30,7 @@ interface KickChatHookOptions {
 
 export interface KickChatHook {
   actions: KickChatActions;
+  sync: () => void;
   stop: () => void;
 }
 
@@ -57,8 +58,15 @@ export function hookKickChat({ onMessages, onSurface }: KickChatHookOptions): Ki
   };
   const observer = new MutationObserver(schedule);
 
+  const isSupportedRoute = (): boolean =>
+    getKickRoute(location.pathname, location.search, location.hostname).kind !== 'unknown';
+
   const watchForChat = (): void => {
     if (abortController.signal.aborted) return;
+    if (!isSupportedRoute()) {
+      observer.disconnect();
+      return;
+    }
     observer.observe(document.documentElement, { childList: true, subtree: true });
     schedule();
   };
@@ -73,6 +81,9 @@ export function hookKickChat({ onMessages, onSurface }: KickChatHookOptions): Ki
     const fallbackOwner = {};
     return function zenxChatRenderer(this: unknown, props: KickMessageListProps, ref?: unknown): unknown {
       if (abortController.signal.aborted || !isKickMessageListProps(props)) return original.call(this, props, ref);
+
+      const route = getKickRoute(location.pathname, location.search, location.hostname);
+      if (route.kind === 'unknown') return original.call(this, props, ref);
 
       const owner = getMessageListOwner(ref, fallbackOwner);
       if (owner !== mainMessageListOwner) {
@@ -89,7 +100,6 @@ export function hookKickChat({ onMessages, onSurface }: KickChatHookOptions): Ki
       );
       const symbol = findReactElementSymbol(nativeElement);
       const replacements = [];
-      const route = getKickRoute(location.pathname, location.search, location.hostname);
       if (route.kind !== 'vod' || !surfaces.ownsVodChat()) {
         replacements.push(createChatSurfaceElement(symbol, surfaces.messageRef(owner)));
       }
@@ -111,6 +121,10 @@ export function hookKickChat({ onMessages, onSurface }: KickChatHookOptions): Ki
   const synchronize = (): void => {
     syncPending = false;
     if (abortController.signal.aborted) return;
+    if (!isSupportedRoute()) {
+      observer.disconnect();
+      return;
+    }
     const chatroom = surfaces.active()?.closest('#chatroom-messages') ?? document.getElementById('chatroom-messages');
     if (!chatroom) return;
     const messageList = chatroom.firstElementChild instanceof HTMLElement ? chatroom.firstElementChild : chatroom;
@@ -144,6 +158,10 @@ export function hookKickChat({ onMessages, onSurface }: KickChatHookOptions): Ki
 
   return {
     actions: messageBridge.actions,
+    sync: (): void => {
+      if (!surfaces.active()) watchForChat();
+      else if (!isSupportedRoute()) observer.disconnect();
+    },
     stop: (): void => {
       abortController.abort();
       messageBridge.clear();

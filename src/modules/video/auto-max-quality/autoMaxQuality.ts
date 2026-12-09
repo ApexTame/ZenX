@@ -83,6 +83,7 @@ export function startAutoMaxQuality(pageDocument: Document = document): () => vo
   const players = new Map<QualityPlayer, { owners: number; dispose: () => void }>();
   return watchReactComponents<{ videoPlayer?: unknown }, QualityPlayer>({
     document: pageDocument,
+    prop: 'videoPlayer',
     identify: (fiber) => {
       const player = fiber.memoizedProps?.videoPlayer;
       if (!hasMethods<QualityPlayer>(player, qualityPlayerMethods)) return null;

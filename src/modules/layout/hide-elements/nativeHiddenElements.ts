@@ -7,6 +7,7 @@ export function isNavigationSearch(_props: Record<string, unknown>, fiber: React
 
 export function isRecommendedChannels(_props: Record<string, unknown>, fiber: ReactFiber): boolean {
   if (fiber.type !== 'section') return false;
+  if (!(fiber.stateNode instanceof HTMLElement) || !fiber.stateNode.closest('#sidebar-wrapper')) return false;
   return Boolean(
     findReactComponent<Record<string, unknown>>(
       (child) =>

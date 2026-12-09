@@ -57,6 +57,9 @@ export function mountEmoteButton(placement: EmoteButtonPlacement): () => void {
     { wrapper: HTMLElement; target: HTMLElement; settings: HTMLElement | null; native: NativeEmoteButton | null }
   >({
     filter: 'host',
+    hostId: 'chat-input-wrapper',
+    enabled: () =>
+      getKickRoute(window.location.pathname, window.location.search, window.location.hostname).kind !== 'unknown',
     identify: (fiber) => {
       if (
         fiber.type !== 'div' ||

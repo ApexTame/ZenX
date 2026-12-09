@@ -38,6 +38,7 @@ export function mountFavoriteQuickEmotes(): () => void {
           else target.style.removeProperty('display');
         };
       },
+      { id: 'quick-emotes-holder' },
     );
     return (): void => {
       stopQuickEmotes();

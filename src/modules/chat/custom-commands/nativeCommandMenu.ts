@@ -60,7 +60,7 @@ export function watchCommandList(host: HTMLElement, attach: (list: HTMLElement) 
             row.hidden = wasHidden;
           };
         },
-        host.ownerDocument,
+        { document: host.ownerDocument, tag: 'li' },
       );
       const detach = attach(list);
       return (): void => {
@@ -68,6 +68,6 @@ export function watchCommandList(host: HTMLElement, attach: (list: HTMLElement) 
         restoreEmpty();
       };
     },
-    host.ownerDocument,
+    { document: host.ownerDocument, tag: 'ul' },
   );
 }

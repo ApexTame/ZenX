@@ -42,7 +42,7 @@ export function useVodHoldSpeed(player: HTMLElement, video: HTMLVideoElement) {
           timelines.delete(timeline);
         };
       },
-      pageDocument,
+      { document: pageDocument, prop: 'aria-label' },
     );
 
     const release = (suppressClick: boolean): void => {

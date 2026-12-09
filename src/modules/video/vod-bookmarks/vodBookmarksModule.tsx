@@ -107,7 +107,7 @@ function startVodBookmarks(pageDocument: Document = document): () => void {
         mount.unmount();
       };
     },
-    pageDocument,
+    { document: pageDocument, prop: 'aria-label', enabled: () => currentRoute().kind === 'vod' },
   );
 
   return (): void => {

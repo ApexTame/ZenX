@@ -1,6 +1,6 @@
 import { asRecord } from '~/common/objects';
-import { watchReactHost } from '~/composables/UseReactHook';
-import { getNativePlayer } from '~/composables/usePlayerHost';
+import { watchReactComponents, watchReactHost } from '~/composables/UseReactHook';
+import { createObjectId, getNativePlayer } from '~/composables/usePlayerHost';
 import { readModuleSetting, setModuleSetting } from '~/db/moduleSettings';
 
 const qualityPreferenceSettingId = 'remember-stream-quality-value';
@@ -11,6 +11,7 @@ interface KickQuality {
 }
 
 interface KickVideoPlayer {
+  getHTMLVideoElement?: () => HTMLVideoElement;
   getQualities: () => KickQuality[];
   getQuality: () => KickQuality | null;
   isAutoQualityMode: () => boolean;
@@ -102,38 +103,76 @@ export function startRememberStreamQuality(pageWindow: Window & typeof globalThi
   };
   storagePrototype.setItem = synchronizedSetItem;
 
+  const identifyPlayer = createObjectId();
+  const playersByVideo = new WeakMap<HTMLVideoElement, KickVideoPlayer>();
+  const videoListeners = new Map<HTMLVideoElement, () => void>();
+
+  const stopPlayers = watchReactComponents<
+    { videoPlayer?: unknown },
+    { video: HTMLVideoElement; player: KickVideoPlayer }
+  >({
+    document: pageWindow.document,
+    prop: 'videoPlayer',
+    identify: (fiber) => {
+      const candidate = fiber.memoizedProps?.videoPlayer;
+      if (!isKickVideoPlayer(candidate) || typeof candidate.getHTMLVideoElement !== 'function') return null;
+      try {
+        const video = candidate.getHTMLVideoElement();
+        if (!(video instanceof HTMLVideoElement) || video.id !== 'video-player') return null;
+        return { key: `${identifyPlayer(candidate)}:${identifyPlayer(video)}`, data: { video, player: candidate } };
+      } catch {
+        return null;
+      }
+    },
+    hook: (_fiber, { video, player }) => {
+      playersByVideo.set(video, player);
+      videoListeners.get(video)?.();
+      return (): void => {
+        if (playersByVideo.get(video) === player) playersByVideo.delete(video);
+      };
+    },
+  });
+
   const bindVideo = (video: HTMLVideoElement): (() => void) => {
     let restoreTimer = 0;
     let restoreRun = 0;
     let player: KickVideoPlayer | null = null;
+    let fallbackLookups = 0;
 
     const restart = (): void => {
       restoreRun += 1;
       if (restoreTimer) pageWindow.clearTimeout(restoreTimer);
-      player = null;
+      player = playersByVideo.get(video) ?? null;
+      fallbackLookups = 0;
       const currentRun = restoreRun;
       let attempts = 0;
       let stableChecks = 0;
 
       const restore = (): void => {
         restoreTimer = 0;
-        if (currentRun !== restoreRun || preferredHeight === null) return;
+        if (currentRun !== restoreRun || preferredHeight === null || !video.isConnected) return;
         attempts += 1;
 
-        player ??= getNativePlayer(video, isKickVideoPlayer);
+        player ??= playersByVideo.get(video) ?? null;
+        // Avoid repeating full React fiber walks if this video (e.g. a home carousel preview) exposes no IVS player.
+        if (!player && fallbackLookups < 2) {
+          fallbackLookups += 1;
+          player = getNativePlayer(video, isKickVideoPlayer);
+        }
         if (player && isQualityPreferenceApplied(player, preferredHeight)) stableChecks += 1;
         else {
           stableChecks = 0;
           if (player) applyQualityPreference(player, preferredHeight);
         }
 
-        if (stableChecks >= 3 || attempts >= 40) return;
-        restoreTimer = pageWindow.setTimeout(restore, 250);
+        if (stableChecks >= 3 || attempts >= 40 || (!player && attempts >= 3)) return;
+        restoreTimer = pageWindow.setTimeout(restore, player ? 250 : 750);
       };
 
       restore();
     };
 
+    videoListeners.set(video, restart);
     video.addEventListener('loadedmetadata', restart);
     video.addEventListener('playing', restart);
     video.addEventListener('seeked', restart);
@@ -142,6 +181,7 @@ export function startRememberStreamQuality(pageWindow: Window & typeof globalThi
     return (): void => {
       restoreRun += 1;
       if (restoreTimer) pageWindow.clearTimeout(restoreTimer);
+      if (videoListeners.get(video) === restart) videoListeners.delete(video);
       video.removeEventListener('loadedmetadata', restart);
       video.removeEventListener('playing', restart);
       video.removeEventListener('seeked', restart);
@@ -151,11 +191,13 @@ export function startRememberStreamQuality(pageWindow: Window & typeof globalThi
   const stopHosts = watchReactHost(
     (props, fiber) => fiber.type === 'video' && props.id === 'video-player',
     (host) => (host instanceof HTMLVideoElement ? bindVideo(host) : (): void => undefined),
-    pageWindow.document,
+    { document: pageWindow.document, id: 'video-player' },
   );
 
   return (): void => {
     stopHosts();
+    stopPlayers();
+    videoListeners.clear();
     if (storagePrototype.setItem === synchronizedSetItem) storagePrototype.setItem = nativeSetItem;
   };
 }

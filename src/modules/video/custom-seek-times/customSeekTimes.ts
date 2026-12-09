@@ -27,7 +27,7 @@ export function startCustomSeekTimes(seconds: number, pageDocument: Document = d
         if (video === host) video = null;
       };
     },
-    pageDocument,
+    { document: pageDocument, id: 'video-player' },
   );
 
   const seek = (event: KeyboardEvent): void => {

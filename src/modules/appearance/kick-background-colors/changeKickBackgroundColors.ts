@@ -60,6 +60,7 @@ function applyKickSurfaceColor(
   }
 
   const style = pageDocument.createElement('style');
+  style.setAttribute('data-zenx-style', 'kick-surface');
   let stopped = false;
 
   const render = (): void => {

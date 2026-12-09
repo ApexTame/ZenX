@@ -48,7 +48,7 @@ export function useModLogger() {
           setMount({ footer, target, before });
           return (): void => setMount((current) => (current?.footer === footer ? null : current));
         },
-        host.ownerDocument,
+        { document: host.ownerDocument, id: 'chatroom-footer' },
       ),
     [host],
   );

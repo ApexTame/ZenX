@@ -16,6 +16,7 @@ export function startVolumeOnMouseWheel(pageDocument: Document = document): () =
 
   return watchReactComponents<PlayerProps, { host: HTMLElement; player: VolumePlayer }>({
     document: pageDocument,
+    prop: 'videoPlayer',
     identify: (fiber) => {
       const props = fiber.memoizedProps;
       if (typeof props?.isCarousel !== 'boolean' || !hasMethods<VolumePlayer>(props.videoPlayer, volumePlayerMethods))

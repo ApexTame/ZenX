@@ -172,6 +172,7 @@ export function startAutoClaimDailyRewards(pageDocument: Document = document): (
   };
   const stopDialog = watchReactComponents<RewardDialogProps, RewardDialogProps>({
     document: pageDocument,
+    prop: 'challenges',
     identify: (fiber) => {
       const props = fiber.memoizedProps;
       if (
@@ -203,6 +204,8 @@ export function startAutoClaimDailyRewards(pageDocument: Document = document): (
   });
   const stopClaim = watchReactComponents<RewardClaimProps, { props: RewardClaimProps; rewardId: string }>({
     document: pageDocument,
+    prop: 'isClaimEnabled',
+    enabled: () => openedByModule,
     identify: (fiber) => {
       const props = fiber.memoizedProps;
       if (!props?.isClaimEnabled || props.isClaimLoading || typeof props.onClaim !== 'function') return null;
@@ -234,6 +237,8 @@ export function startAutoClaimDailyRewards(pageDocument: Document = document): (
   });
   const stopReveal = watchReactComponents<RewardRevealProps, string>({
     document: pageDocument,
+    prop: 'dispatchReveal',
+    enabled: () => openedByModule && Boolean(pendingRewardId),
     identify: (fiber) => {
       const props = fiber.memoizedProps;
       if (

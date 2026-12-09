@@ -22,6 +22,11 @@ export function startAdaptiveSpeed(pageDocument: Document = document): () => voi
   const bindings = new Map<string, { owners: number; dispose: () => void }>();
   const stopHosts = watchReactComponents<{ videoPlayer?: unknown }, AdaptiveSpeedPlayer>({
     document: pageDocument,
+    prop: 'videoPlayer',
+    enabled: () => {
+      const { kind } = route();
+      return kind === 'channel' || kind === 'event';
+    },
     identify: (fiber) => {
       const player = fiber.memoizedProps?.videoPlayer;
       if (!isAdaptiveSpeedPlayer(player)) return null;
