@@ -41,7 +41,7 @@ export function isChatPanel(_props: Record<string, unknown>, fiber: ReactFiber):
 export function isPinnedKicks(_props: Record<string, unknown>, fiber: ReactFiber): boolean {
   if (fiber.type !== 'div') return false;
   const banner = fiber.return?.type as { displayName?: string } | undefined;
-  if (banner?.displayName !== 'ChatroomBanner.Root') return false;
+  if (banner?.displayName !== 'ChatBannerRoot' && banner?.displayName !== 'ChatroomBanner.Root') return false;
   return Boolean(
     findReactComponent<Record<string, unknown>>(
       (child) =>

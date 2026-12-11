@@ -1,5 +1,6 @@
 # unrelease
 
+- Fixed: The pinned KICKs banner could still appear above chat messages with Hide Pinned KICKs enabled under Layout > Chat.
 - Fixed: Kick's home page freezing or becoming unresponsive, especially when loading in a background tab or returning from a stream.
 - Improved: Kick's home page loads faster with much lower CPU usage while browsing and scrolling streams, including with Kick Accent Color under Appearance > Colors and many ZenX features enabled.
 
