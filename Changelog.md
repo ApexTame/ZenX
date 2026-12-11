@@ -1,3 +1,7 @@
+# unrelease
+
+- Fixed: When a viewer redeemed the same channel points reward more than once, only the first redemption appeared in chat.
+
 # December 11, 2026
 
 - Fixed: The pinned KICKs banner could still appear above chat messages with Hide Pinned KICKs enabled under Layout > Chat.

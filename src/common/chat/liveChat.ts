@@ -194,6 +194,10 @@ export function connectLiveChat({
   const handleChatEvent = (event: RealtimeEvent, receivedAt: number): void => {
     const chatEvent = parseChatEvent(event.name, event.data);
     if (!chatEvent) return;
+    // The same viewer can redeem a reward repeatedly with an identical payload.
+    if (chatEvent.kind === 'reward') {
+      chatEvent.id = `reward-${chatEvent.redemptionId || crypto.randomUUID()}`;
+    }
     if (
       chatEvent.kind === 'ban' ||
       chatEvent.kind === 'timeout' ||

@@ -200,6 +200,7 @@ function parseReward(record: Record<string, unknown>): ChatEvent | null {
   return {
     kind: 'reward',
     id: getEventId('reward', record, username),
+    redemptionId: getString(record, 'redemption_id') || getString(record, 'reward_redemption_id'),
     username,
     title,
     input: getString(record, 'user_input'),
