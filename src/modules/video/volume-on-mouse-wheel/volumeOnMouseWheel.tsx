@@ -14,7 +14,7 @@ const volumePlayerMethods = ['getHTMLVideoElement', 'getVolume', 'isMuted', 'set
 export function startVolumeOnMouseWheel(pageDocument: Document = document): () => void {
   const identify = createObjectId();
 
-  return watchReactComponents<PlayerProps, { host: HTMLElement; player: VolumePlayer }>({
+  return watchReactComponents<PlayerProps, { host: HTMLElement; popupHost: HTMLElement; player: VolumePlayer }>({
     document: pageDocument,
     prop: 'videoPlayer',
     identify: (fiber) => {
@@ -26,11 +26,14 @@ export function startVolumeOnMouseWheel(pageDocument: Document = document): () =
       if (!(video instanceof HTMLVideoElement) || !video.isConnected) return null;
       const host = getPlayerHost(video);
       if (!host) return null;
+      // Kick fullscreens the video's wrapper inside the host that handles wheel input.
+      const popupHost = video.parentElement ?? host;
       return {
-        key: `${pageDocument.location.pathname}:${identify(player)}:${identify(video)}:${identify(host)}`,
-        data: { host, player },
+        key: `${pageDocument.location.pathname}:${identify(player)}:${identify(video)}:${identify(host)}:${identify(popupHost)}`,
+        data: { host, popupHost, player },
       };
     },
-    hook: (_fiber, { host, player }) => mountComponent(host, <VolumePopup host={host} player={player} />).unmount,
+    hook: (_fiber, { host, popupHost, player }) =>
+      mountComponent(popupHost, <VolumePopup host={host} player={player} />).unmount,
   });
 }
