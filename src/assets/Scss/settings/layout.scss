@@ -1,4 +1,4 @@
-@use '../theme/surfaces';
+@use '../ui/window';
 
 .zenx-options-layer {
   position: fixed;
@@ -23,17 +23,13 @@
     --zenx-settings-gutter: 26px;
     --zenx-settings-focus: var(--zenx-text-disabled);
     --zenx-settings-sidebar-motion: 180ms ease;
-    --zenx-radius: 7px;
-    --zenx-radius-large: 10px;
 
     position: fixed;
     width: min(960px, 100vw - 48px);
     height: min(680px, 100dvh - 48px);
     overflow: hidden;
     color: var(--zenx-text);
-    @include surfaces.panel;
-    border: 1px solid var(--zenx-settings-divider);
-    border-radius: 14px;
+    @include window.frame;
     box-shadow: 0 0 0 1px rgb(0 0 0 / 45%);
     animation: zenx-settings-menu-in 160ms ease-out;
 
@@ -54,18 +50,17 @@
         }
       }
     }
-
-    .zenx-select .zenx-select-trigger:focus {
-      background: var(--zenx-settings-hover);
-      border-color: var(--zenx-border);
-      outline: 0;
-    }
   }
 
   :where(button, input, select, textarea, a):focus-visible {
     outline: 2px solid var(--zenx-accent);
     outline-offset: -2px;
   }
+}
+
+.zenx-options-header {
+  @include window.header;
+  background: var(--zenx-settings-chrome);
 }
 
 @media (width > 680px) {

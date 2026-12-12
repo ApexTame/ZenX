@@ -25,7 +25,6 @@ export function ChatSearchHeader({
       <Tooltip content={transparent ? 'Opaque' : 'Transparent'}>
         <button
           type="button"
-          data-active={transparent || undefined}
           aria-label="Toggle window transparency"
           aria-pressed={transparent}
           onClick={onToggleTransparency}

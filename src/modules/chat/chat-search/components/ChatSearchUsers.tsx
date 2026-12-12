@@ -48,7 +48,7 @@ export function ChatSearchUsers({ channel, onCopy, onSeek }: ChatSearchUsersProp
         }}
       >
         <div className="search-row">
-          <div className="search-bar">
+          <div className="zenx-input search-bar">
             <ProfileIcon aria-hidden="true" />
             <input
               autoFocus
@@ -78,6 +78,7 @@ export function ChatSearchUsers({ channel, onCopy, onSeek }: ChatSearchUsersProp
         </div>
         <div className="search-filters">
           <input
+            className="zenx-input"
             aria-label="Channel"
             placeholder={scope === 'channel' ? channel : 'Channel'}
             maxLength={100}

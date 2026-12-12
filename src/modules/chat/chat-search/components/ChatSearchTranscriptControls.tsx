@@ -35,7 +35,7 @@ export function ChatSearchTranscriptControls({
 
   return (
     <div className="zenx-search-controls">
-      <div className="search-bar">
+      <div className="zenx-input search-bar">
         <SearchIcon aria-hidden="true" />
         <input
           autoFocus

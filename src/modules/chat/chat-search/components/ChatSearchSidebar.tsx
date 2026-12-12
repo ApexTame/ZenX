@@ -29,22 +29,15 @@ export function ChatSearchSidebar({
   const exportLabel = tab === 'transcript' ? 'Export transcript as text' : 'Export matching messages as JSON';
 
   return (
-    <div className="zenx-search-sidebar">
+    <div className="zenx-search-sidebar" role="group" aria-label="Stream Search">
       {tabs.map(({ id, label, ariaLabel, Icon }) => (
-        <Tooltip key={id} content={label}>
-          <button
-            type="button"
-            data-active={tab === id || undefined}
-            aria-label={ariaLabel}
-            aria-pressed={tab === id}
-            onClick={() => onTabChange(id)}
-          >
+        <Tooltip key={id} content={label} placement="right">
+          <button type="button" aria-label={ariaLabel} aria-pressed={tab === id} onClick={() => onTabChange(id)}>
             <Icon aria-hidden="true" />
           </button>
         </Tooltip>
       ))}
-      <div className="spacer" aria-hidden="true" />
-      <Tooltip content={exportLabel}>
+      <Tooltip content={exportLabel} placement="right">
         <button type="button" aria-label={exportLabel} disabled={!canExport} onClick={onExport}>
           <DownloadIcon aria-hidden="true" />
         </button>

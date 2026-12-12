@@ -95,7 +95,7 @@ export function ChatSearchResults({
   const hasContext = selectedId !== null && context.some((entry) => entry.message.id === selectedId);
 
   return (
-    <div className="zenx-search-timeline" ref={scroller} onScroll={onScroll}>
+    <div className="zenx-search-timeline zenx-search-results" ref={scroller} onScroll={onScroll}>
       {emptyState ? (
         <div className="zenx-search-empty">
           <span className="empty-icon" aria-hidden="true">

@@ -13,7 +13,7 @@ function ChatSearchTimeInput({ field, range }: { field: 'from' | 'to'; range: Ti
   const from = field === 'from';
 
   return (
-    <div className="time-input" data-invalid={Boolean(range.error) || undefined}>
+    <div className="zenx-input time-input" data-invalid={Boolean(range.error) || undefined}>
       <input
         aria-label={`VOD search ${from ? 'start' : 'end'} time`}
         aria-invalid={Boolean(range.error)}
@@ -51,6 +51,11 @@ export function ChatSearchTimeRange({ range }: { range: TimeRange }): React.JSX.
           range.apply();
         }}
       >
+        <ChatSearchTimeInput field="from" range={range} />
+        <span className="time-sep" aria-hidden="true">
+          –
+        </span>
+        <ChatSearchTimeInput field="to" range={range} />
         <SelectBox
           ariaLabel="Search time mode"
           options={timeModes}
@@ -58,11 +63,6 @@ export function ChatSearchTimeRange({ range }: { range: TimeRange }): React.JSX.
           disabled={!range.available}
           onChange={range.setMode}
         />
-        <ChatSearchTimeInput field="from" range={range} />
-        <span className="time-sep" aria-hidden="true">
-          –
-        </span>
-        <ChatSearchTimeInput field="to" range={range} />
         <button className="search-submit" disabled={!range.canApply} type="submit">
           Apply
         </button>

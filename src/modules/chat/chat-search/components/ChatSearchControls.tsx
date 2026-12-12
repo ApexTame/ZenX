@@ -25,7 +25,7 @@ export function ChatSearchControls({ query, vod, onChange }: ChatSearchControlsP
 
   return (
     <div className="zenx-search-controls">
-      <div className="search-bar">
+      <div className="zenx-input search-bar">
         <SearchIcon aria-hidden="true" />
         <input
           autoFocus
@@ -47,7 +47,7 @@ export function ChatSearchControls({ query, vod, onChange }: ChatSearchControlsP
         )}
       </div>
       <div className="search-filters">
-        <div className="filter-input">
+        <div className="zenx-input filter-input">
           <input
             aria-label="Search username"
             placeholder="Username"
@@ -78,7 +78,6 @@ export function ChatSearchControls({ query, vod, onChange }: ChatSearchControlsP
               type="button"
               className="time-range-toggle"
               aria-expanded={timeRangeOpen}
-              data-open={timeRangeOpen || undefined}
               data-filtered={!vod.wholeVod || undefined}
               onClick={() => setTimeRangeOpen((open) => !open)}
             >

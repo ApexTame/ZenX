@@ -1,12 +1,29 @@
-.zenx-options-header {
+@use '../theme/surfaces';
+
+@mixin frame {
+  @include surfaces.panel;
+  --zenx-radius: 7px;
+  --zenx-radius-large: 10px;
+  --zenx-radius-window: 14px;
+
+  border: 1px solid var(--zenx-border-subtle);
+  border-radius: var(--zenx-radius-window);
+
+  .zenx-select .zenx-select-trigger:focus {
+    background: var(--zenx-settings-hover);
+    border-color: var(--zenx-border);
+    outline: 0;
+  }
+}
+
+@mixin header {
   flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   padding: 9px 12px 9px 16px;
-  background: var(--zenx-settings-chrome);
-  border-bottom: 1px solid var(--zenx-settings-divider);
+  border-bottom: 1px solid var(--zenx-border-subtle);
   cursor: move;
   touch-action: none;
   user-select: none;
@@ -31,7 +48,8 @@
     cursor: pointer;
 
     &:hover,
-    &:focus-visible {
+    &:focus-visible,
+    &[aria-pressed='true'] {
       color: var(--zenx-text);
       background: var(--zenx-settings-hover);
     }

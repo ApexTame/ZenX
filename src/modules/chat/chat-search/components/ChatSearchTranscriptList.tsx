@@ -79,7 +79,7 @@ export function ChatSearchTranscriptList({
   const hasQuery = Boolean(transcript.query.trim());
 
   return (
-    <div ref={listRef} className="zenx-search-timeline" onScroll={onScroll}>
+    <div ref={listRef} className="zenx-search-timeline zenx-search-results" onScroll={onScroll}>
       {transcript.status === 'unavailable' && (
         <div className="zenx-search-empty">
           <span className="empty-icon" aria-hidden="true">
