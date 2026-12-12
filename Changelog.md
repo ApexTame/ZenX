@@ -1,4 +1,4 @@
-# unrelease
+# December 12, 2026
 
 - Improved: Stream Search now matches ZenX Settings, with filters that fit smaller windows and tooltips beside each sidebar icon.
 - Improved: VOD chapter titles in Stream Search and the seek preview use short sentences from the captions when they describe the moment more clearly.
