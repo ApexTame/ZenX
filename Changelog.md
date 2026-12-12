@@ -1,5 +1,6 @@
 # unrelease
 
+- Improved: VOD chapter titles in Stream Search and the seek preview use short sentences from the captions when they describe the moment more clearly.
 - Fixed: When a viewer redeemed the same channel points reward more than once, only the first redemption appeared in chat.
 
 # December 11, 2026

@@ -1,4 +1,5 @@
 export const TranscriptSeekLeadInSeconds = 4;
+export const TranscriptSeekTitleLimit = 44;
 
 export type TranscriptSpeechKind = 'speech' | 'lyrics' | 'unknown';
 export type TranscriptSectionKind = 'speech' | 'lyrics';

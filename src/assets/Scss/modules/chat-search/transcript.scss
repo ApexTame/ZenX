@@ -154,6 +154,9 @@
   }
 
   .section-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
     flex: 1;
     min-width: 0;
     color: var(--zenx-text);
@@ -161,8 +164,7 @@
     font-weight: 500;
     line-height: 1.35;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   &[data-playing] .section-title {

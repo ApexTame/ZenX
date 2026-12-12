@@ -1,6 +1,7 @@
 import {
   capitalizeFirstLetter,
   foldInflection,
+  isGrammarWord,
   isLexicalToken,
   normalizeWord,
 } from '~/modules/chat/chat-search/core/transcript/transcriptText';
@@ -301,6 +302,33 @@ const Correction =
 const VerbAuxLead =
   /^(?:am|are|can|could|did|do|does|gonna|gotta|had|has|have|i|is|it|its|let|lets|might|must|need|should|they|to|want|was|we|were|will|would|you)$/iu;
 const ContrastCue = /\b(?:other|secondary|different|versus|instead|between|original|default)\b/iu;
+
+const StatementVerb = /^(?:is|are|was|were|has|have|had|got|met|says?|needs?|wins?|won|loses?|lost)$/u;
+const Speculation = /\b(?:maybe|might|could|possibly|probably|perhaps|allegedly)\b/iu;
+
+export function isSpecificChapterAction(title: string): boolean {
+  if (ChapterRules.some(({ prefix }) => prefix && title.startsWith(prefix))) return true;
+  const [verb, object] = title.split(' ', 2);
+  if (!verb || !object) return false;
+  if (verb.endsWith('ing')) return true;
+  if (!Determiner.test(object) && isGrammarWord(normalizeWord(object))) return false;
+  return StatementVerb.test(verb.toLowerCase()) || resolveActionRoot(verb) !== null;
+}
+
+export function isChapterStatement(text: string, words: string[], next: string): boolean {
+  if (words.length < 3 || Uncertain.test(text) || Speculation.test(text) || Correction.test(next)) return false;
+  const first = words[0]!;
+  const last = words[words.length - 1]!;
+  const hasArticle = first === 'the' || first === 'a' || first === 'an';
+  if ((!hasArticle && isGrammarWord(first)) || Filler.test(first) || Filler.test(last)) return false;
+  if (Determiner.test(last) || Preposition.test(last) || ClauseBreak.test(last)) return false;
+
+  for (let i = hasArticle ? 2 : 1; i < words.length - 1; i += 1) {
+    const word = words[i]!;
+    if (StatementVerb.test(word) || (!word.endsWith('ing') && resolveActionRoot(word))) return true;
+  }
+  return false;
+}
 
 export function toGerund(root: string): string {
   const lower = root.toLowerCase();

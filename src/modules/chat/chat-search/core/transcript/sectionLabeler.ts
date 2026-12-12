@@ -1,13 +1,17 @@
+import { isChapterStatement, isSpecificChapterAction } from '~/modules/chat/chat-search/core/transcript/chapterPhrases';
 import { isProfaneToken } from '~/modules/chat/chat-search/core/transcript/profanityFilter';
 import {
   capitalizeFirstLetter,
   extractRawClauses,
   foldInflection,
   isLexicalToken,
+  normalizeTranscriptText,
   PhraseConnectors,
+  tokenizeNormalized,
   wordsShareRoot,
 } from '~/modules/chat/chat-search/core/transcript/transcriptText';
 import type { ClauseTokenPair } from '~/modules/chat/chat-search/core/transcript/transcriptText';
+import { TranscriptSeekTitleLimit } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
 import type {
   SectionSpan,
   TranscriptLine,
@@ -226,6 +230,53 @@ function selectPreviewAndMoments(
   }));
 
   return { preview: truncateClean(bestPreview, 130), moments };
+}
+
+function selectSentenceTitle(
+  title: string,
+  keywords: string[],
+  span: SectionSpan,
+  lines: TranscriptLine[],
+  lineTokens: string[][],
+  previousTitle: string,
+): string {
+  if (keywords.length < 2) return title;
+  const topics = keywords.map((keyword) => ` ${normalizeTranscriptText(keyword)} `);
+  const countTopics = (text: string): number => {
+    const padded = ` ${text} `;
+    let count = 0;
+    for (const topic of topics) {
+      if (padded.includes(topic)) count += 1;
+    }
+    return count;
+  };
+
+  const minimum = Math.max(2, countTopics(normalizeTranscriptText(title)) + 1);
+  if (minimum > topics.length) return title;
+  let best = '';
+  let bestCount = minimum;
+  for (let i = span.firstLine; i <= span.lastLine; i += 1) {
+    const line = lines[i]!;
+    if (line.kind === 'lyrics' || line.start < span.start || line.end > span.end) continue;
+    if (countTopics(lineTokens[i]!.join(' ')) < bestCount) continue;
+    const sentences = line.text.split(/(?<=[.!?])\s+/u);
+    for (const [index, sentence] of sentences.entries()) {
+      if (sentence.length > TranscriptSeekTitleLimit + 1 || !/^[\p{L}\p{M}\p{N}'’ -]+[.!]$/u.test(sentence)) continue;
+      const previous = lines[i - 1];
+      if (!index && previous && previous.kind !== 'lyrics' && !/[.!?]$/u.test(previous.text)) continue;
+      const next = sentences[index + 1] ?? lines[i + 1]?.text ?? '';
+      const text = sentence.slice(0, -1);
+      const normalized = normalizeTranscriptText(text);
+      const count = countTopics(normalized);
+      if (count < bestCount || (count === bestCount && best && text.length >= best.length)) continue;
+      if (normalized === previousTitle) continue;
+      const words = tokenizeNormalized(normalized);
+      if (words.some(isProfaneToken) || !isChapterStatement(text, words, next)) continue;
+      best = text;
+      bestCount = count;
+    }
+  }
+  return best ? capitalizeFirstLetter(best) : title;
 }
 
 function collectSectionStats(
@@ -464,6 +515,7 @@ export function labelSectionSpans(
   const { stats, rootSectionFreq, rootGlobalLines } = collectSectionStats(spans, lines);
   const totalSections = Math.max(1, spans.length);
   const totalVodLines = Math.max(1, lines.length);
+  let previousTitle = '';
 
   return spans.map((span, index) => {
     const isLyricsSection = span.kind === 'lyrics';
@@ -644,18 +696,21 @@ export function labelSectionSpans(
       addKeyword(pickObservedSurface(surfaceForms, root), [root]);
     }
 
-    // Keep a strongly attested observed gerund phrase (e.g. "Switching sides") over a softer cross-cue synthesis.
-    const hasAttestedGerundTitle =
-      !isLyricsSection &&
-      !isPostIntroStart &&
-      rankedPhrases[0] !== undefined &&
-      rankedPhrases[0].lineCount >= 2 &&
-      /^[a-z]{3,}ing\s+/iu.test(rankedPhrases[0].raw) &&
-      title.toLowerCase().startsWith(rankedPhrases[0].raw.toLowerCase());
+    if (!isLyricsSection && !isPostIntroStart) {
+      const phrase = rankedPhrases[0];
+      const repeatedActivity =
+        phrase &&
+        phrase.lineCount >= 2 &&
+        /^[a-z]{3,}ing\s+/iu.test(phrase.raw) &&
+        title.toLowerCase().startsWith(phrase.raw.toLowerCase());
+      if (span.actionTitle && (span.actionDirect || !repeatedActivity)) title = span.actionTitle;
 
-    if (!isLyricsSection && !isPostIntroStart && span.actionTitle && (span.actionDirect || !hasAttestedGerundTitle)) {
-      title = span.actionTitle;
+      const explicitAction = span.actionDirect && isSpecificChapterAction(title);
+      if (!explicitAction && !repeatedActivity) {
+        title = selectSentenceTitle(title, keywords, span, lines, lineTokens, previousTitle);
+      }
     }
+    previousTitle = normalizeTranscriptText(title);
 
     return {
       id: `section-${index}`,

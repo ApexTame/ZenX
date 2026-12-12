@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { watchNativeVodSeekLabel } from '~/composables/clampVodSeekPreview';
 import { findSectionAtTime } from '~/modules/chat/chat-search/core/transcript/sectionDetector';
+import { TranscriptSeekTitleLimit } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
 import { getVodTranscriptEntry } from '~/modules/chat/chat-search/core/transcript/vodTranscriptHub';
 
 interface VodSectionsTimelineProps {
@@ -73,7 +74,8 @@ export function VodSectionsTimeline({
       const section = findSectionAtTime(sections, seconds);
       if (!section) return null;
       const label = section.kind === 'lyrics' ? `${section.title} (Lyrics)` : section.title;
-      const compact = label.length > 44 ? `${label.slice(0, 43).trimEnd()}…` : label;
+      const compact =
+        label.length > TranscriptSeekTitleLimit ? `${label.slice(0, TranscriptSeekTitleLimit - 1).trimEnd()}…` : label;
       return ` \u00b7 ${compact}`;
     }).stop;
   }, [sections, track, video]);
