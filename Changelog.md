@@ -1,3 +1,7 @@
+# unrelease
+
+- Added: With Local Time enabled under Video > VODs & Clips, hover over a live stream's seek bar to see when that moment happened in your time zone.
+
 # December 12, 2026
 
 - Improved: Stream Search now matches ZenX Settings, with filters that fit smaller windows and tooltips beside each sidebar icon.

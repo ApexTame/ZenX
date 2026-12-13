@@ -4,7 +4,7 @@ import '~/assets/Scss/ui/vod-seek-preview.scss';
 
 const captions = new WeakMap<HTMLElement, { users: number; dispose: () => void }>();
 
-export function clampVodSeekPreview(label: HTMLElement): () => void {
+export function clampVodSeekPreview(label: HTMLElement, getHoverPx?: () => number | undefined): () => void {
   let caption = captions.get(label);
   if (!caption) {
     const preview = label.parentElement;
@@ -13,19 +13,23 @@ export function clampVodSeekPreview(label: HTMLElement): () => void {
     const attribute = 'data-zenx-vod-seek-bound';
     const thumbnail = Array.from(preview.children).find((child) => child instanceof HTMLImageElement);
     const parts = thumbnail ? [label, thumbnail] : [label];
-    const limits = new Map<HTMLElement, number>();
+    const widths = new Map<HTMLElement, number>();
+    let trackWidth = 0;
     const position = (part: HTMLElement): void => {
       // Kick writes each preview element's inline transform on seek hover.
       const match = /^translateX\((-?[\d.]+)px\)$/.exec(part.style.transform);
       const left = match ? Number(match[1]) : 0;
-      const maxLeft = limits.get(part) ?? 0;
-      const shift = Math.max(0, Math.min(left, maxLeft)) - left;
-      const value = shift ? `${shift}px` : '';
+      const width = widths.get(part) ?? 0;
+      // Kick positions a newly visible caption before it can measure the expanded text.
+      const hover = part === label ? getHoverPx?.() : undefined;
+      const target = hover === undefined ? left : hover - width / 2;
+      const shift = Math.max(0, Math.min(target, trackWidth - width)) - left;
+      const value = Math.abs(shift) < 0.01 ? '' : `${shift}px`;
       if (part.style.getPropertyValue(offset) !== value) part.style.setProperty(offset, value);
     };
     const measure = (): void => {
-      const width = preview.clientWidth;
-      for (const part of parts) limits.set(part, Math.max(0, width - part.offsetWidth));
+      trackWidth = preview.clientWidth;
+      for (const part of parts) widths.set(part, part.offsetWidth);
       parts.forEach(position);
     };
     const resize = new ResizeObserver(measure);
