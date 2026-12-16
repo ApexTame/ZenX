@@ -220,8 +220,8 @@ export function createChatTimeline() {
     },
     appendMessages,
     update: (update: FeedUpdate): void => publish(update(items)),
-    markLive: (messageId: string): void => {
-      firstLiveMessageId ??= messageId;
+    markLive: (messageId: string, replacesId?: string): void => {
+      if (!firstLiveMessageId || (replacesId && firstLiveMessageId === replacesId)) firstLiveMessageId = messageId;
     },
     replaceMessages: (messages: ChatMessage[]): void => {
       const previous = new Map(items.map((item) => [item.id, item]));

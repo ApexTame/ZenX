@@ -95,6 +95,14 @@ export function getWireEventName(name: string): string {
   return name.replace(/^\./u, '').split('\\').at(-1) ?? name;
 }
 
+export function getMessageRef(value: unknown): string | null {
+  const envelope = asRecord(value);
+  const message = asRecord(envelope?.data) ?? envelope;
+  const metadata = parseMetadata(message?.metadata);
+  const reference = metadata?.message_ref;
+  return typeof reference === 'string' && reference.trim() ? reference : null;
+}
+
 export function parseLiveChatMessage(name: string, value: unknown): ChatMessage | null {
   if (getWireEventName(name) !== 'ChatMessageEvent') return null;
 

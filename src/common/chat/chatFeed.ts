@@ -101,6 +101,30 @@ export function appendChatMessages(items: ChatFeedItem[], messages: ChatMessage[
   return [...items, ...additions].slice(-maximumFeedItems);
 }
 
+export function replaceChatMessage(items: ChatFeedItem[], replacesId: string, message: ChatMessage): ChatFeedItem[] {
+  const hasConfirmed = items.some((item) => item.kind === 'message' && item.id === message.id);
+  if (hasConfirmed) {
+    const filtered = items.filter(
+      (item) => !(item.kind === 'message' && item.id === replacesId && item.message.sender.id === message.sender.id),
+    );
+    return filtered.length === items.length ? items : filtered;
+  }
+  let replaced = false;
+  const next = items.map((item) => {
+    if (
+      !replaced &&
+      item.kind === 'message' &&
+      item.id === replacesId &&
+      item.message.sender.id === message.sender.id
+    ) {
+      replaced = true;
+      return { kind: 'message' as const, id: message.id, message };
+    }
+    return item;
+  });
+  return replaced ? next : appendChatMessages(items, [message]);
+}
+
 export function appendChatEvent(items: ChatFeedItem[], event: ChatEvent): ChatFeedItem[] {
   if (items.some((item) => item.kind === 'event' && item.id === event.id)) return items;
   const item: ChatFeedItem = { kind: 'event', id: event.id, event };

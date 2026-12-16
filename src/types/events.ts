@@ -5,6 +5,7 @@ export interface RealtimeEvent {
   name: string;
   data: unknown;
   message?: ChatMessage;
+  replacesMessageId?: string;
 }
 
 export type ChatEvent =

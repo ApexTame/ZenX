@@ -4,6 +4,7 @@ import {
   applyModerationEvent,
   filterModeratedMessages,
   mergeChatHistory,
+  replaceChatMessage,
   setMessageDeletion,
 } from '~/common/chat/chatFeed';
 import type { ChatChannel } from '~/common/chat/chatChannel';
@@ -127,10 +128,19 @@ export function connectLiveChat({
     updates.push(update);
     scheduleFlush();
   };
-  const handleMessage = (message: ChatMessage): void => {
-    if (clearedMessageIds.has(message.id) || Date.parse(message.createdAt) < clearedAt) return;
-    timeline.markLive(message.id);
+  const handleMessage = (message: ChatMessage, replacesMessageId?: string): void => {
+    if (
+      clearedMessageIds.has(message.id) ||
+      (replacesMessageId && clearedMessageIds.has(replacesMessageId)) ||
+      Date.parse(message.createdAt) < clearedAt
+    )
+      return;
+    timeline.markLive(message.id, replacesMessageId);
     const prepared = prepareMessage(message);
+    if (replacesMessageId) {
+      queue((items) => replaceChatMessage(items, replacesMessageId, prepared));
+      return;
+    }
     const previous = updates.at(-1);
     if (Array.isArray(previous)) previous.push(prepared);
     else updates.push([prepared]);
@@ -228,7 +238,7 @@ export function connectLiveChat({
     const receivedAt = Date.now();
     const message = event.message ?? parseLiveChatMessage(event.name, event.data);
     if (message) {
-      handleMessage(message);
+      handleMessage(message, event.replacesMessageId);
       return;
     }
     if (isMessageDeleted(event.name)) {

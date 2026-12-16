@@ -1,14 +1,29 @@
 import { asRecord } from '~/common/objects';
 import { raceAbort } from '~/lib/http';
-import { hasChatSession, publishSentChatMessage } from '~/lib/Kick/realtime';
+import {
+  hasAnyChatSession,
+  hasChatSession,
+  ignoreOptimisticChatMessageId,
+  publishSentChatMessage,
+} from '~/lib/Kick/realtime';
 import { KickApi, kickJson } from '~/lib/Kick/request';
 
 const sendTimeout = 15_000;
+const v1SendPathPattern = /^\/api\/v1\/channels\/\d+\/chat\/messages(?:\/[^/]+\/reply)?$/u;
 let lastMessageReference = 0;
 
 interface PendingSend {
   body: string;
   response: Promise<Response>;
+}
+
+function parseJsonRecord(body: string | null): Record<string, unknown> | null {
+  if (!body) return null;
+  try {
+    return asRecord(JSON.parse(body));
+  } catch {
+    return null;
+  }
 }
 
 function createMessageReference(): string {
@@ -25,23 +40,36 @@ export function interceptChatSender(): () => void {
     if (lifecycle.signal.aborted) return previousFetch.call(this, input, init);
     const request = input instanceof Request ? input : null;
     const callerSignal = init?.signal ?? request?.signal;
+    if ((init?.method ?? request?.method ?? 'GET').toUpperCase() !== 'POST')
+      return previousFetch.call(this, input, init);
     const url = new URL(request?.url ?? String(input), location.href);
+    const isV1Send = url.origin === KickApi.webOrigin && v1SendPathPattern.test(url.pathname);
+    if (isV1Send) {
+      if (!hasAnyChatSession()) return previousFetch.call(this, input, init);
+      const body = typeof init?.body === 'string' ? init.body : request ? await request.clone().text() : null;
+      lifecycle.signal.throwIfAborted();
+      callerSignal?.throwIfAborted();
+      const payload = parseJsonRecord(body);
+      const reference =
+        typeof payload?.client_ref === 'string'
+          ? payload.client_ref
+          : typeof payload?.message_ref === 'string'
+            ? payload.message_ref
+            : '';
+      if (reference) ignoreOptimisticChatMessageId(reference);
+      return previousFetch.call(this, input, init);
+    }
     const match = url.origin === KickApi.origin ? url.pathname.match(/^\/api\/v2\/messages\/send\/(\d+)$/u) : null;
     const chatroomId = Number(match?.[1]);
-    if ((init?.method ?? request?.method ?? 'GET').toUpperCase() !== 'POST' || !hasChatSession(chatroomId))
-      return previousFetch.call(this, input, init);
+    if (!hasChatSession(chatroomId)) return previousFetch.call(this, input, init);
     const body = typeof init?.body === 'string' ? init.body : request ? await request.clone().text() : null;
     lifecycle.signal.throwIfAborted();
     callerSignal?.throwIfAborted();
-    let payload: Record<string, unknown> | null = null;
-    try {
-      payload = body ? asRecord(JSON.parse(body)) : null;
-    } catch {
-      /* Leave unfamiliar requests to Kick. */
-    }
+    const payload = parseJsonRecord(body);
     if (!body || !payload || (payload.type !== 'message' && payload.type !== 'reply'))
       return previousFetch.call(this, input, init);
     const reference = typeof payload.message_ref === 'string' ? payload.message_ref : '';
+    if (reference) ignoreOptimisticChatMessageId(reference);
     const key = `${chatroomId}/${reference}`;
     const existing = reference ? pending.get(key) : null;
     if (existing?.body === body) return (await raceAbort(existing.response, callerSignal)).clone();

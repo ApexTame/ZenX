@@ -1,5 +1,10 @@
 import { asRecord } from '~/common/objects';
-import { getConfirmedReactChatMessage, getWireEventName, parseLiveChatMessage } from '~/common/chat/messages';
+import {
+  getConfirmedReactChatMessage,
+  getMessageRef,
+  getWireEventName,
+  parseLiveChatMessage,
+} from '~/common/chat/messages';
 import { createPusherConnection } from '~/lib/Kick/pusher';
 import { log } from '~/lib/logger';
 import type { ConfirmedReactChatMessage } from '~/common/chat/messages';
@@ -8,10 +13,12 @@ import type { ChatConnectionStatus } from '~/types/chat';
 import type { RealtimeEvent } from '~/types/events';
 
 const maximumMessageIds = 2_000;
+const maximumOptimisticIds = 500;
 const rooms = new Map<string, ChatRoom>();
 const channelRooms = new Map<string, Set<ChatRoom>>();
 const nativeSnapshots = new Map<string, ConfirmedReactChatMessage[]>();
 const seenNativeIds = new Map<string, Set<string>>();
+const ignoredOptimisticIds = new Set<string>();
 let connection: PusherConnection | null = null;
 
 interface ChatConnectionOptions {
@@ -58,16 +65,21 @@ function deliver(room: ChatRoom, channel: string, event: RealtimeEvent): void {
     const payload = asRecord(envelope?.data) ?? envelope;
     if (payload?.type !== 'celebration') return;
   }
+  const messageRef = message ? getMessageRef(event.data) : null;
+  const optimisticId = message && messageRef && messageRef !== message.id ? messageRef : null;
+  if (optimisticId) ignoreOptimisticChatMessageId(optimisticId);
   notify(room, (session) => {
+    let replacesMessageId: string | undefined;
     if (message) {
       if (session.messageIds.has(message.id)) return;
+      if (optimisticId && session.messageIds.has(optimisticId)) replacesMessageId = optimisticId;
       session.messageIds.add(message.id);
       if (session.messageIds.size > maximumMessageIds) {
         const oldest = session.messageIds.values().next().value;
         if (oldest) session.messageIds.delete(oldest);
       }
     }
-    session.onEvent(message ? { ...event, message } : event);
+    session.onEvent(message ? { ...event, message, ...(replacesMessageId ? { replacesMessageId } : {}) } : event);
   });
 }
 
@@ -163,13 +175,27 @@ function allSessionsHaveMessage(room: ChatRoom, id: string): boolean {
   return room.sessions.size > 0;
 }
 
+/** Kick now inserts optimistic native entries using the client UUID message_ref before server confirmation. */
+export function ignoreOptimisticChatMessageId(id: string): void {
+  if (!id) return;
+  ignoredOptimisticIds.add(id);
+  if (ignoredOptimisticIds.size > maximumOptimisticIds) {
+    const oldest = ignoredOptimisticIds.values().next().value;
+    if (oldest) ignoredOptimisticIds.delete(oldest);
+  }
+  for (const [channel, snapshot] of nativeSnapshots) {
+    const next = snapshot.filter((entry) => entry.id !== id);
+    if (next.length !== snapshot.length) nativeSnapshots.set(channel, next);
+  }
+}
+
 /** Confirmed native delivery is useful even while the independent ZenX socket is healthy. */
 export function publishNativeChatMessages(messages: unknown[]): void {
   const touchedChannels = new Set<string>();
 
   for (const message of messages) {
     const meta = getRawNativeMessageMeta(message);
-    if (!meta) continue;
+    if (!meta || ignoredOptimisticIds.has(meta.id)) continue;
     touchedChannels.add(meta.channel);
 
     // Skip already-processed native entries in O(1) without re-parsing Kick's entire message array.
@@ -206,6 +232,10 @@ export function publishNativeChatMessages(messages: unknown[]): void {
 
 export function hasChatSession(chatroomId: number): boolean {
   return rooms.has('chatrooms.' + chatroomId + '.v2');
+}
+
+export function hasAnyChatSession(): boolean {
+  return rooms.size > 0;
 }
 
 /** An accepted POST is a delivery source, not an optimistic message. */
@@ -282,6 +312,7 @@ export function connectChatEvents(options: ChatConnectionOptions): () => void {
       connection = null;
       nativeSnapshots.clear();
       seenNativeIds.clear();
+      ignoredOptimisticIds.clear();
     }
   };
 }
