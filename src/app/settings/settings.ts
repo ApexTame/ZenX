@@ -98,6 +98,7 @@ const ModuleOrder = new Map<string, number>(
     'kick-accent-color',
     'kick-background-color',
     'kick-sub-ui-color',
+    'disable-ambient-mode',
     // Appearance > Chat Style
     'message-style',
     'timestamp-format',
