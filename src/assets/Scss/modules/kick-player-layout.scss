@@ -1,3 +1,14 @@
+[data-theatre='true'] #injected-channel-player {
+  [data-testid='viewer-count'] {
+    transition: opacity 150ms var(--default-transition-timing-function, ease);
+  }
+
+  // Kick collapses the controls row when it hides the seekbar.
+  &:has(.grid-row-2[style*='height: 0px']) [data-testid='viewer-count'] {
+    opacity: 0;
+  }
+}
+
 @media (min-width: 1024px) {
   :root[data-theme='next'] [data-theatre='false'] {
     [data-theatre-mode-container='true'] {
