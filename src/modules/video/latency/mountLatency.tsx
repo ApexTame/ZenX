@@ -30,10 +30,11 @@ export function startLatency(placement: LatencyPlacement, pageDocument: Document
   const stopTargets = watchReactComponents<Record<string, unknown>, { host: HTMLElement; before: Node | null }>({
     document: pageDocument,
     filter: 'host',
-    hostTag: 'span',
+    hostTag: placement === 'player' ? 'span' : ['span', 'h2'],
     enabled: () => getKickRoute(pageDocument.location.pathname, pageDocument.location.search).kind === 'channel',
     identify: (fiber) => {
-      if (fiber.type !== 'span' || !(fiber.stateNode instanceof HTMLElement)) return null;
+      if (!(fiber.stateNode instanceof HTMLElement)) return null;
+      if (placement === 'player' ? fiber.type !== 'span' : fiber.type !== 'span' && fiber.type !== 'h2') return null;
       const route = getKickRoute(pageDocument.location.pathname, pageDocument.location.search);
       if (route.kind !== 'channel') return null;
       const label = fiber.memoizedProps?.children;

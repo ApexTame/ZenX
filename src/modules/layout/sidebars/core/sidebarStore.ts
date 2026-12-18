@@ -91,22 +91,23 @@ function watchSidebar(): () => void {
     filter: 'host',
     hostId: 'sidebar-wrapper',
     identify: (wrapper) => {
-      let observer: NativeFollowingQuery | null = null;
-      let owner: ReactFiber | null = null;
-      findReactComponent<{ enabled?: boolean }>((candidate) => {
-        if (typeof candidate.type !== 'function' || candidate.memoizedProps?.enabled === false) return false;
-        const found = findNativeFollowingQuery(candidate);
+      let section: ReactFiber | null = null;
+      let following: NativeFollowing | null = null;
+      findReactComponent((candidate) => {
+        if (candidate.type !== 'section') return false;
+        const found = findNativeFollowing(candidate);
         if (!found) return false;
-        observer = found;
-        owner = candidate;
+        section = candidate;
+        following = found;
         return true;
       }, wrapper);
-      if (!owner || !observer) return null;
+      if (!section || !following) return null;
 
-      const ownerFiber: ReactFiber = owner;
-      const section = findReactComponent((child) => child.type === 'section', ownerFiber);
-      const following = section && findNativeFollowing(section);
-      if (!following || (following.owner !== ownerFiber && following.owner.alternate !== ownerFiber)) return null;
+      const resolvedSection: ReactFiber = section;
+      const resolvedFollowing: NativeFollowing = following;
+      const ownerFiber = resolvedFollowing.owner;
+      const observer = findNativeFollowingQuery(ownerFiber);
+      if (!observer) return null;
 
       const store = findNativeSidebarStore(ownerFiber);
       if (!store) return null;
@@ -116,7 +117,7 @@ function watchSidebar(): () => void {
       const template =
         sameOwner && hasAllNativeSidebarRows(sidebarSnapshot.template?.rows)
           ? sidebarSnapshot.template
-          : findNativeSidebar(section!);
+          : findNativeSidebar(resolvedSection);
 
       if (sameOwner && template && hasNewTemplateSlot(sidebarSnapshot.template?.rows, template.rows)) {
         publishSidebar({
@@ -128,7 +129,10 @@ function watchSidebar(): () => void {
           },
         });
       }
-      return { key: `following:${identifyObserver(observer)}`, data: { following, observer, store, template } };
+      return {
+        key: `following:${identifyObserver(observer)}`,
+        data: { following: resolvedFollowing, observer, store, template },
+      };
     },
     hook: (_fiber, { following, observer, store, template }) => {
       activeFollowing = following;

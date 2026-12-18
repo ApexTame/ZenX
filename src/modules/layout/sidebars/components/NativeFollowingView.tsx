@@ -271,7 +271,22 @@ export class NativeFollowingView extends Component<NativeFollowingViewProps, Nat
     const searchLoading = searching && !view.complete && !view.error;
     const showControls = view.expanded && !searching && (view.tabs || view.sort);
     const statusNode = this.renderStatus(view, model, ready, searching, searchLoading, visibleRows.length);
-    const followingContent = [searchLoading ? null : visibleRows, statusNode];
+    const rawFollowingContent = [searchLoading ? null : visibleRows, statusNode];
+    // Preserve Kick's "next" resizable scrollable Following viewport unless Auto Expand or search is active.
+    const viewportWrapper =
+      !isDirectContainer &&
+      !view.autoExpand &&
+      !searching &&
+      items.length === 1 &&
+      items[0] &&
+      typeof items[0].type === 'function' &&
+      !isSidebarViewerCountProp(items[0].props.viewerCount) &&
+      items[0].props.gaEvent !== 'click_sidebar_offline_channel'
+        ? items[0]
+        : null;
+    const followingContent = viewportWrapper
+      ? replaceNativeSidebarChildren({ ...viewportWrapper, key: 'following-viewport' }, rawFollowingContent)
+      : rawFollowingContent;
     const targetContainer = isDirectContainer ? children : this.props.container;
 
     return replaceNativeSidebarChildren(

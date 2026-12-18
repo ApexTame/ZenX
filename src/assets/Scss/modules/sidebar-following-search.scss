@@ -27,6 +27,25 @@
     border-color: var(--zenx-border);
   }
 
+  &[data-sidebar-surface='next'] {
+    height: 36px;
+    gap: 10px;
+    padding: 4px 10px;
+    border-color: var(--zenx-border-subtle);
+    border-radius: 10px;
+    font-size: 14px;
+
+    > svg {
+      width: 15px;
+      height: 15px;
+      color: var(--zenx-text-muted);
+    }
+
+    input::placeholder {
+      color: var(--zenx-text-muted);
+    }
+  }
+
   > svg {
     width: 18px;
     height: 18px;

@@ -3,6 +3,7 @@ import type { HostWatchOptions, ReactFiber } from '~/composables/UseReactHook';
 import { hideElement } from '~/modules/layout/hide-elements/HideElement';
 import {
   isChatPanel,
+  isChatSendButton,
   isNavigationSearch,
   isPinnedKicks,
   isRecommendedChannels,
@@ -36,7 +37,7 @@ export default defineModules({
     'Hides the search bar.',
     isNavigationSearch,
     false,
-    { tag: 'form' },
+    { tag: ['form', 'div', 'a'] },
   ),
   'hide-left-sidebar': hideToggle(
     ['Layout', 'Sidebar'],
@@ -66,9 +67,9 @@ export default defineModules({
     ['Layout', 'Browse'],
     'Hide Top Categories',
     'Hides the top live categories.',
-    (props) => props['data-testid'] === 'top-live-categories',
+    (props) => props['data-testid'] === 'top-live-categories' || props['data-testid'] === 'categories-for-you',
     false,
-    { testId: 'top-live-categories' },
+    { testId: ['top-live-categories', 'categories-for-you'] },
   ),
   'hide-floating-player': hideToggle(
     ['Layout', 'Browse'],
@@ -98,9 +99,9 @@ export default defineModules({
     ['Layout', 'Chat'],
     'Hide Chat Button',
     'Hides the chat send button.',
-    (props) => props.id === 'send-message-button',
+    isChatSendButton,
     false,
-    { id: 'send-message-button' },
+    { tag: 'button', enabled: isChatRoute },
   ),
   'hide-channel-points': hideToggle(
     ['Layout', 'Chat'],

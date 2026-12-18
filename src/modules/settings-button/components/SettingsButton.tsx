@@ -95,14 +95,19 @@ export function mountSettingsButton(): () => void {
     anchor: HTMLElement,
     fiber: Parameters<Parameters<typeof watchReactHost>[1]>[1],
   ): (() => void) => {
-    const navigation = findFiberParent(fiber, (parent) => parent.type === 'nav', 100);
+    const navigation = findFiberParent(fiber, (parent) => parent.type === 'header' || parent.type === 'nav', 100);
+    const navigationHost = navigation && getReactHost(navigation);
     let actions: HTMLElement | null;
-    if (navigation) {
-      let child = fiber;
-      while (child.return && child.return !== navigation) child = child.return;
-      actions = getReactHost(child);
-    } else if (anchor.dataset.testid === 'login') return (): void => undefined;
-    else actions = anchor.parentElement?.parentElement?.previousElementSibling as HTMLElement | null;
+    if (navigationHost && navigationHost.contains(anchor)) {
+      const directChild = findDirectChild(navigationHost, anchor);
+      actions = directChild instanceof HTMLElement ? directChild : navigationHost;
+    } else if (anchor.id === 'chatroom-messages') {
+      actions =
+        anchor.closest('#channel-chatroom')?.querySelector<HTMLElement>('[data-header="true"]') ??
+        (anchor.parentElement?.parentElement?.previousElementSibling as HTMLElement | null);
+    } else {
+      return (): void => undefined;
+    }
     if (!actions) return (): void => undefined;
     const popout = anchor.id === 'chatroom-messages' && window.location.pathname.startsWith('/popout/');
     return mountComponent(null, <AnchoredSettingsButton container={actions} anchor={anchor} popout={popout} />).unmount;

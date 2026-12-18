@@ -1,8 +1,27 @@
 import { findFiberParent, findReactComponent } from '~/composables/UseReactHook';
 import type { ReactFiber } from '~/composables/UseReactHook';
 
-export function isNavigationSearch(_props: Record<string, unknown>, fiber: ReactFiber): boolean {
-  return fiber.type === 'form' && Boolean(findFiberParent(fiber.return, (parent) => parent.type === 'nav'));
+export function isNavigationSearch(props: Record<string, unknown>, fiber: ReactFiber): boolean {
+  if (fiber.type === 'form') {
+    return Boolean(findFiberParent(fiber.return, (parent) => parent.type === 'nav' || parent.type === 'header'));
+  }
+  if (fiber.type === 'a') {
+    return (
+      (props.href === '/search' || props['aria-label'] === 'Search') &&
+      Boolean(findFiberParent(fiber.return, (parent) => parent.type === 'nav'))
+    );
+  }
+  if (
+    fiber.type === 'div' &&
+    fiber.stateNode instanceof HTMLElement &&
+    fiber.stateNode.parentElement?.tagName === 'NAV' &&
+    fiber.stateNode.parentElement.parentElement?.tagName === 'HEADER'
+  ) {
+    return Boolean(
+      fiber.stateNode.querySelector('button[aria-label="Search"], input[type="search"], input[role="combobox"]'),
+    );
+  }
+  return false;
 }
 
 export function isRecommendedChannels(_props: Record<string, unknown>, fiber: ReactFiber): boolean {
@@ -35,6 +54,15 @@ export function isChatPanel(_props: Record<string, unknown>, fiber: ReactFiber):
       (child) => child.memoizedProps?.id === 'channel-chatroom' || child.memoizedProps?.id === 'chatroom-messages',
       fiber,
     ),
+  );
+}
+
+export function isChatSendButton(props: Record<string, unknown>, fiber: ReactFiber): boolean {
+  if (props.id === 'send-message-button') return true;
+  if (fiber.type !== 'button' || !(fiber.stateNode instanceof HTMLElement)) return false;
+  return Boolean(
+    fiber.stateNode.querySelector('svg[data-ds-icon="Send"]') &&
+    fiber.stateNode.parentElement?.querySelector('#chat-input-wrapper'),
   );
 }
 

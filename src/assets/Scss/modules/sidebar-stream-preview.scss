@@ -1,5 +1,9 @@
 @use '../theme/surfaces';
 
+html[data-zenx-stream-preview-open] [data-scope='hover-card'][data-part='positioner'] {
+  display: none !important;
+}
+
 .zenx-stream-preview {
   position: fixed;
   z-index: 99997;

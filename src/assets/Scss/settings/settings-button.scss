@@ -16,7 +16,7 @@
   place-items: center;
   padding: 0;
   color: var(--edge-color-neutral-fg-default, #fff);
-  background: var(--edge-color-neutral-bg-default, #3a3d43);
+  background: transparent;
   border: 0;
   border-radius: var(--edge-radius-md, 8px);
   cursor: pointer;
@@ -24,34 +24,29 @@
 
   &:hover,
   &:focus-visible {
-    background: var(--edge-color-kick-asphaltBlack-700, #454950);
+    background: var(--edge-color-state-hovered, rgb(255 255 255 / 5%));
   }
 
   &:active {
-    background: var(--edge-color-kick-asphaltBlack-800, #2e3237);
+    background: var(--edge-color-state-pressed, rgb(255 255 255 / 10%));
   }
 
   &:focus-visible {
     outline: none;
   }
 
-  &[data-popout] {
-    margin-left: auto;
-    background: transparent;
-
-    &:hover,
-    &:focus-visible {
-      background: var(--edge-color-state-hovered, rgb(255 255 255 / 5%));
-    }
-
-    &:active {
-      background: var(--edge-color-state-pressed, rgb(255 255 255 / 10%));
-    }
+  svg {
+    width: 18px;
+    height: 18px;
   }
 
-  svg {
-    width: 16px;
-    height: 16px;
+  &[data-popout] {
+    margin-left: auto;
+
+    svg {
+      width: 16px;
+      height: 16px;
+    }
   }
 
   > .zenx-update-dot {

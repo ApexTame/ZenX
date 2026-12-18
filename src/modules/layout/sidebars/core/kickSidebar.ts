@@ -37,6 +37,99 @@ export interface NativeSidebarStore {
   subscribe: (listener: () => void) => () => void;
 }
 
+export interface NativeSidebarHoverCardStoreState {
+  cards: Record<string, unknown>;
+  isMoving: boolean;
+  enterRow: (value: string, card: unknown, isMoving: boolean) => void;
+}
+
+export interface NativeSidebarHoverCardStore {
+  getState: () => NativeSidebarHoverCardStoreState;
+  setState: (
+    partial:
+      | Partial<NativeSidebarHoverCardStoreState>
+      | ((state: NativeSidebarHoverCardStoreState) => Partial<NativeSidebarHoverCardStoreState>),
+  ) => void;
+  subscribe: (listener: () => void) => () => void;
+}
+
+export interface NativeHoverCardApi {
+  open: boolean;
+  triggerValue: string | null;
+  setOpen: (open: boolean) => void;
+}
+
+export interface SidebarHoverCardHook {
+  stripPreview?: () => boolean;
+  suppressOpen?: () => boolean;
+}
+
+interface SidebarHoverCardController {
+  originalEnterRow: NativeSidebarHoverCardStoreState['enterRow'];
+  wrappedEnterRow: NativeSidebarHoverCardStoreState['enterRow'];
+  hooks: Set<SidebarHoverCardHook>;
+}
+
+const hoverCardControllers = new WeakMap<NativeSidebarHoverCardStore, SidebarHoverCardController>();
+
+function stripHoverCardPreview(card: unknown): unknown {
+  const record = asRecord(card);
+  if (!record || (record.hasPreview !== true && record.channelId === undefined)) return card;
+  return { ...record, channelId: undefined, hasPreview: false };
+}
+
+/** Coordinates multiple sidebar HoverCard consumers so interleaved enable/disable always restores cleanly. */
+export function registerSidebarHoverCardHook(
+  store: NativeSidebarHoverCardStore,
+  hook: SidebarHoverCardHook,
+): () => void {
+  let controller = hoverCardControllers.get(store);
+  if (!controller) {
+    const originalEnterRow = store.getState().enterRow;
+    const hooks = new Set<SidebarHoverCardHook>();
+    const wrappedEnterRow: NativeSidebarHoverCardStoreState['enterRow'] = (value, card, isMoving) => {
+      let strip = false;
+      for (const entry of hooks) {
+        if (entry.suppressOpen?.()) return;
+        if (entry.stripPreview?.()) strip = true;
+      }
+      originalEnterRow(value, strip ? stripHoverCardPreview(card) : card, isMoving);
+    };
+    controller = { originalEnterRow, wrappedEnterRow, hooks };
+    hoverCardControllers.set(store, controller);
+    store.setState({ enterRow: wrappedEnterRow });
+  }
+
+  controller.hooks.add(hook);
+  if (hook.stripPreview?.()) {
+    store.setState((state) => {
+      const nextCards: Record<string, unknown> = {};
+      for (const [key, card] of Object.entries(state.cards)) {
+        nextCards[key] = stripHoverCardPreview(card);
+      }
+      return { cards: nextCards };
+    });
+  }
+
+  let released = false;
+  return (): void => {
+    if (released) return;
+    released = true;
+    const active = hoverCardControllers.get(store);
+    if (!active) return;
+    active.hooks.delete(hook);
+    if (active.hooks.size > 0) {
+      store.setState({ cards: {} });
+      return;
+    }
+    hoverCardControllers.delete(store);
+    store.setState((state) => ({
+      cards: {},
+      ...(state.enterRow === active.wrappedEnterRow ? { enterRow: active.originalEnterRow } : {}),
+    }));
+  };
+}
+
 interface NativeFollowingResult {
   data?: unknown;
   isSuccess?: boolean;
@@ -210,8 +303,7 @@ export function findNativeFollowing(section: ReactFiber): NativeFollowing | null
 
   const owner = findFiberParent(
     container.return,
-    (fiber) =>
-      typeof fiber.type === 'function' && readRowLimitState(fiber) !== null && findNativeFollowingQuery(fiber) !== null,
+    (fiber) => typeof fiber.type === 'function' && findNativeFollowingQuery(fiber) !== null,
   );
   if (!owner) return null;
 
@@ -238,16 +330,22 @@ export function findNativeFollowing(section: ReactFiber): NativeFollowing | null
     heading,
     body,
     trailing,
-    rowLimit: () => readRowLimitState(owner)?.count ?? 5,
+    rowLimit: () => readRowLimitState(owner)?.count ?? Number.MAX_SAFE_INTEGER,
     setRowLimit: (limit) => {
       const state = readRowLimitState(owner);
       if (state && state.count !== limit) state.queue.dispatch(limit);
     },
     refresh: (onMounted) => {
       const state = readRowLimitState(owner);
-      if (!state) return;
-      onMounted(() => state.queue.dispatch((current) => (current === state.count + 1 ? state.count : current)));
-      state.queue.dispatch(state.count + 1);
+      if (state) {
+        onMounted(() => state.queue.dispatch((current) => (current === state.count + 1 ? state.count : current)));
+        state.queue.dispatch(state.count + 1);
+        return;
+      }
+      // Kick's "next" Following owner uses infinite scroll without a local row-limit state hook.
+      findNativeFollowingQuery(owner)
+        ?.refetch({ cancelRefetch: false })
+        .catch(() => undefined);
     },
   };
 }
@@ -278,6 +376,51 @@ export function findNativeSidebar(section: ReactFiber): NativeSidebar | null {
     link: cloneFiberElement(linkFiber),
   };
   return hasNativeSidebarRow(rows) ? { ...following, rows } : null;
+}
+
+export function asSidebarHoverCardStore(value: unknown): NativeSidebarHoverCardStore | null {
+  const store = asRecord(value);
+  if (
+    typeof store?.getState !== 'function' ||
+    typeof store.setState !== 'function' ||
+    typeof store.subscribe !== 'function'
+  ) {
+    return null;
+  }
+  const state = asRecord(store.getState());
+  if (!state || !asRecord(state.cards) || typeof state.enterRow !== 'function') return null;
+  return store as unknown as NativeSidebarHoverCardStore;
+}
+
+export function asNativeHoverCardApi(value: unknown): NativeHoverCardApi | null {
+  const api = asRecord(value);
+  if (
+    typeof api?.open !== 'boolean' ||
+    typeof api.setOpen !== 'function' ||
+    !('triggerValue' in api) ||
+    typeof api.getContentProps !== 'function'
+  ) {
+    return null;
+  }
+  return api as unknown as NativeHoverCardApi;
+}
+
+export function findSidebarHoverCardStore(fiber: ReactFiber): NativeSidebarHoverCardStore | null {
+  const provider = findFiberParent<{ value?: unknown }>(
+    fiber,
+    (parent) => asSidebarHoverCardStore(parent.memoizedProps?.value) !== null,
+    80,
+  );
+  return asSidebarHoverCardStore(provider?.memoizedProps?.value);
+}
+
+export function findNativeHoverCardApi(fiber: ReactFiber): NativeHoverCardApi | null {
+  const provider = findFiberParent<{ value?: unknown }>(
+    fiber,
+    (parent) => asNativeHoverCardApi(parent.memoizedProps?.value) !== null,
+    80,
+  );
+  return asNativeHoverCardApi(provider?.memoizedProps?.value);
 }
 
 export function findNativeSidebarStore(fiber: ReactFiber): NativeSidebarStore | null {

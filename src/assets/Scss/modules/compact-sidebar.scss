@@ -6,8 +6,15 @@
   #sidebar-wrapper section {
     gap: 0;
 
-    a:has(> div > img) {
-      > div:first-child {
+    a:has(> div > img),
+    a:has(> [data-scope='avatar']) {
+      height: 40px;
+      gap: 8px;
+      padding-top: 2px;
+      padding-bottom: 2px;
+
+      > div:first-child,
+      > [data-scope='avatar'] {
         width: 28px;
         height: 28px;
       }

@@ -1,7 +1,14 @@
 import { createElement } from 'react';
-import { findReactComponent, patchReactRenderer } from '~/composables/UseReactHook';
+import { findReactComponent, patchReactRenderer, watchReactComponents } from '~/composables/UseReactHook';
 import type { ReactFiber } from '~/composables/UseReactHook';
 import { mountComponent } from '~/modules/mountComponent';
+import {
+  asNativeHoverCardApi,
+  findNativeHoverCardApi,
+  findSidebarHoverCardStore,
+  registerSidebarHoverCardHook,
+} from '~/modules/layout/sidebars/core/kickSidebar';
+import type { NativeHoverCardApi, NativeSidebarHoverCardStore } from '~/modules/layout/sidebars/core/kickSidebar';
 import { getSidebarRowsSnapshot, subscribeSidebarRows } from '~/modules/layout/sidebars/core/sidebarStore';
 import type { SidebarRowHost } from '~/modules/layout/sidebars/core/sidebarTypes';
 import { StreamPreviewCard } from '~/modules/layout/sidebars/stream-preview/components/StreamPreviewCard';
@@ -62,6 +69,8 @@ function computePreviewPosition(
 export function startSidebarStreamPreview(): () => void {
   const mount = mountComponent(null);
   const bindings = new Map<HTMLElement, RowBinding>();
+  const hoverCardProviders = new Set<ReactFiber<Record<string, unknown>>>();
+  const suppressedHoverStores = new Map<NativeSidebarHoverCardStore, { count: number; restore: () => void }>();
   const windowListeners = new AbortController();
   const listenerOptions = { signal: windowListeners.signal };
 
@@ -71,8 +80,43 @@ export function startSidebarStreamPreview(): () => void {
   let isOpen = false;
   let cardNode: HTMLDivElement | null = null;
 
+  const setOpenFlag = (open: boolean): void => {
+    if (open) document.documentElement.setAttribute('data-zenx-stream-preview-open', '');
+    else document.documentElement.removeAttribute('data-zenx-stream-preview-open');
+  };
+
+  const acquireHoverCardSuppression = (store: NativeSidebarHoverCardStore): (() => void) => {
+    let entry = suppressedHoverStores.get(store);
+    if (!entry) {
+      entry = {
+        count: 0,
+        restore: registerSidebarHoverCardHook(store, { suppressOpen: () => isOpen || activeRow !== null }),
+      };
+      suppressedHoverStores.set(store, entry);
+    }
+    entry.count += 1;
+    let released = false;
+    return (): void => {
+      if (released) return;
+      released = true;
+      entry.count -= 1;
+      if (entry.count > 0) return;
+      suppressedHoverStores.delete(store);
+      entry.restore();
+    };
+  };
+
   const closeNativeTooltips = (): void => {
-    for (const [row, { tooltipFiber }] of bindings) {
+    const hoverApis = new Set<NativeHoverCardApi>();
+    for (const provider of hoverCardProviders) {
+      const current = asNativeHoverCardApi(provider.memoizedProps?.value);
+      const alternate = asNativeHoverCardApi(provider.alternate?.memoizedProps?.value);
+      if (current) hoverApis.add(current);
+      if (alternate) hoverApis.add(alternate);
+    }
+    for (const [row, { fiber, tooltipFiber }] of bindings) {
+      const live = findNativeHoverCardApi(fiber.alternate ?? fiber) ?? findNativeHoverCardApi(fiber);
+      if (live) hoverApis.add(live);
       if (!tooltipFiber) continue;
       const props = tooltipFiber.memoizedProps;
       const alternateProps = tooltipFiber.alternate?.memoizedProps;
@@ -80,7 +124,32 @@ export function startSidebarStreamPreview(): () => void {
       const onOpenChange = props?.onOpenChange ?? alternateProps?.onOpenChange;
       if (typeof onOpenChange === 'function') onOpenChange(false);
     }
+    for (const api of hoverApis) {
+      api.setOpen(false);
+    }
+    for (const store of suppressedHoverStores.keys()) {
+      if (Object.keys(store.getState().cards).length > 0) store.setState({ cards: {} });
+    }
   };
+
+  // Watch live sidebar HoverCard providers so delayed native open timers (320ms) are closed immediately.
+  const stopHoverProviders = watchReactComponents<Record<string, unknown>, NativeHoverCardApi>({
+    filter: 'provider',
+    identify: (fiber) => {
+      const api = asNativeHoverCardApi(fiber.memoizedProps?.value);
+      if (!api || !findSidebarHoverCardStore(fiber)) return null;
+      return { key: `hover-api:${api.open ? 'open' : 'closed'}`, data: api };
+    },
+    hook: (fiber, api) => {
+      hoverCardProviders.add(fiber);
+      if (api.open && (isOpen || activeRow !== null)) {
+        queueMicrotask(() => api.setOpen(false));
+      }
+      return (): void => {
+        hoverCardProviders.delete(fiber);
+      };
+    },
+  });
 
   const keepOpen = (): void => {
     window.clearTimeout(closeTimer);
@@ -92,6 +161,7 @@ export function startSidebarStreamPreview(): () => void {
     openTimer = 0;
     keepOpen();
     activeRow = null;
+    setOpenFlag(false);
     if (!isOpen) return;
     isOpen = false;
     mount.render(null);
@@ -146,11 +216,14 @@ export function startSidebarStreamPreview(): () => void {
     }
     hide();
     activeRow = row;
+    setOpenFlag(true);
+    closeNativeTooltips();
 
     const show = (): void => {
       openTimer = 0;
       if (activeRow !== row) return;
       isOpen = true;
+      setOpenFlag(true);
       closeNativeTooltips();
       renderCard();
     };
@@ -171,8 +244,10 @@ export function startSidebarStreamPreview(): () => void {
     const onEnter = (): void => activateRow(row.element);
     const onLeave = (event: PointerEvent | FocusEvent): void => leaveRow(row.element, event.relatedTarget);
 
-    // Keep Kick's native Radix tooltip closed while ZenX's preview card is open.
+    // Keep Kick's native Radix tooltip or "next" HoverCard closed while ZenX's preview card is open.
     const tooltipFiber = findNativeTooltip(row.fiber);
+    const hoverCardStore = findSidebarHoverCardStore(row.fiber);
+    const releaseHoverStore = hoverCardStore ? acquireHoverCardSuppression(hoverCardStore) : null;
     const restoreTooltip = tooltipFiber
       ? patchReactRenderer<NativeTooltipProps>(
           tooltipFiber,
@@ -207,6 +282,7 @@ export function startSidebarStreamPreview(): () => void {
       dispose: (): void => {
         controller.abort();
         restoreTooltip?.();
+        releaseHoverStore?.();
         if (activeRow === row.element) hide();
       },
     };
@@ -261,12 +337,14 @@ export function startSidebarStreamPreview(): () => void {
   );
 
   return (): void => {
+    stopHoverProviders();
     stopConfig();
     stopRows();
     hide();
     windowListeners.abort();
     for (const binding of bindings.values()) binding.dispose();
     bindings.clear();
+    hoverCardProviders.clear();
     mount.unmount();
   };
 }

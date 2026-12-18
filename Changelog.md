@@ -1,3 +1,10 @@
+# December 18, 2026
+
+- Fixed: The ZenX Settings button missing after Kick's interface update, blending it into the new top navigation bar and restoring it in pop-out chat.
+- Fixed: Sidebar features after Kick's redesign, including Following search, Compact Sidebar, Auto Expand Following, Disable Native Sidebar Previews, and ZenX Stream Previews without overlapping Kick's native preview card.
+- Fixed: Hide Search Bar, Hide Top Categories, and Hide Chat Button under Layout after Kick's redesign.
+- Fixed: Live Latency not appearing in the chat header and duplicate VOD Download buttons showing on video pages after Kick's update.
+
 # December 16, 2026
 
 - Fixed: Messages you send in chat appearing twice after Kick's chat update.

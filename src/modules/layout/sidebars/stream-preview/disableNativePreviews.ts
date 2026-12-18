@@ -1,7 +1,14 @@
 import { asRecord } from '~/common/objects';
+import { createObjectId } from '~/composables/usePlayerHost';
 import { patchReactRenderer, watchReactComponents } from '~/composables/UseReactHook';
 import type { ReactFiber } from '~/composables/UseReactHook';
-import { isNativeOnlineRow } from '~/modules/layout/sidebars/core/kickSidebar';
+import {
+  asSidebarHoverCardStore,
+  findSidebarHoverCardStore,
+  isNativeOnlineRow,
+  registerSidebarHoverCardHook,
+} from '~/modules/layout/sidebars/core/kickSidebar';
+import type { NativeSidebarHoverCardStore } from '~/modules/layout/sidebars/core/kickSidebar';
 
 interface PreviewGuardHook {
   value: boolean;
@@ -25,10 +32,22 @@ function readPreviewGuard(fiber: ReactFiber): PreviewGuardHook | null {
 }
 
 export function disableNativeSidebarPreviews(): () => void {
-  return watchReactComponents<Record<string, unknown>, true>({
+  const identifyStore = createObjectId();
+  // Kick's "next" sidebar stores hover card data in a section-level Zustand store (enterRow/cards).
+  const stopHoverCards = watchReactComponents<Record<string, unknown>, NativeSidebarHoverCardStore>({
+    filter: 'provider',
+    identify: (fiber) => {
+      const store = asSidebarHoverCardStore(fiber.memoizedProps?.value);
+      return store ? { key: `disable-native-hover-card:${identifyStore(store)}`, data: store } : null;
+    },
+    hook: (_fiber, store) => registerSidebarHoverCardHook(store, { stripPreview: () => true }),
+  });
+
+  // Keep legacy sidebar row patching for pre-"next" layouts that lack a section HoverCard store.
+  const stopLegacyRows = watchReactComponents<Record<string, unknown>, true>({
     prop: 'slug',
     identify: (fiber) =>
-      isNativeOnlineRow(fiber) && 'channelId' in (fiber.memoizedProps ?? {})
+      isNativeOnlineRow(fiber) && 'channelId' in (fiber.memoizedProps ?? {}) && !findSidebarHoverCardStore(fiber)
         ? { key: 'disable-native-preview', data: true }
         : null,
     hook: (fiber) => {
@@ -61,4 +80,9 @@ export function disableNativeSidebarPreviews(): () => void {
       };
     },
   });
+
+  return (): void => {
+    stopHoverCards();
+    stopLegacyRows();
+  };
 }

@@ -257,8 +257,17 @@ function createControlGroup(pageDocument: Document, target: ControlOptions['targ
     document: pageDocument,
     filter: 'host',
     hostTestId: target === 'player' ? 'video-player-pip' : 'sub-button',
-    identify: (fiber) =>
-      fiber.stateNode instanceof HTMLElement ? { key: pageDocument.location.pathname, data: fiber.stateNode } : null,
+    identify: (fiber) => {
+      if (!(fiber.stateNode instanceof HTMLElement)) return null;
+      // Kick renders desktop and mobile Subscribe buttons as siblings inside one display:contents wrapper.
+      if (
+        target === 'channel' &&
+        fiber.stateNode.parentElement?.querySelector(':scope > [data-testid="sub-button"]') !== fiber.stateNode
+      ) {
+        return null;
+      }
+      return { key: pageDocument.location.pathname, data: fiber.stateNode };
+    },
     hook: (_fiber, anchor) => {
       if (!anchor.parentElement) return (): void => undefined;
       const mount = mountComponent(anchor.parentElement, render(anchor), anchor);
