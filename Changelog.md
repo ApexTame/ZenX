@@ -1,3 +1,7 @@
+# December 19, 2026
+
+- Improved: The ZenX Settings button now has a larger hover area that matches the other buttons in Kick's header.
+
 # December 18, 2026
 
 - Added: Disable Ambient Mode under Appearance > Colors to turn off Kick's ambient glow and translucent backdrop around streams on channel pages and Home.

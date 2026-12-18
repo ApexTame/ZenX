@@ -56,6 +56,17 @@
   }
 }
 
+:root[data-theme='next'] header .zenx-options-button:not([data-popout]) {
+  width: 48px;
+  height: 48px;
+  margin-inline: -8px;
+
+  > .zenx-update-dot {
+    top: 11px;
+    right: 11px;
+  }
+}
+
 .ml-auto ~ .zenx-options-button[data-popout] {
   margin-left: 6px;
 }
