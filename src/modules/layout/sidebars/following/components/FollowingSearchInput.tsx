@@ -3,6 +3,7 @@ import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import SearchIcon from '~/assets/Icons/ControlIcons/SearchIcon';
 import { findFiberParent, getReactHost, watchReactHost } from '~/composables/UseReactHook';
 import { ComponentPortal } from '~/modules/mountComponent';
+import { findNativeFollowing } from '~/modules/layout/sidebars/core/kickSidebar';
 import { setSidebarSearchQuery, useNativeSidebar } from '~/modules/layout/sidebars/core/sidebarStore';
 
 interface SearchHost {
@@ -15,9 +16,19 @@ function resolveBeforeNode(host: SearchHost): Node | null {
   if (host.listItem) {
     return host.anchor?.parentElement === host.target ? host.anchor.nextSibling : null;
   }
-  for (let child = host.target.firstChild; child; child = child.nextSibling) {
-    if (child instanceof HTMLElement && child.classList.contains('zenx-sidebar-search')) continue;
-    return child;
+  for (let child = host.target.firstElementChild; child; child = child.nextElementSibling) {
+    if (
+      (child.tagName === 'SPAN' && (child as HTMLElement).hidden) ||
+      child.classList.contains('zenx-sidebar-favorites') ||
+      child.classList.contains('zenx-sidebar-search')
+    ) {
+      continue;
+    }
+    let next = child.nextSibling;
+    while (next instanceof HTMLElement && next.classList.contains('zenx-sidebar-search')) {
+      next = next.nextSibling;
+    }
+    return next;
   }
   return null;
 }
@@ -65,20 +76,19 @@ export function FollowingSearchInput(): React.JSX.Element | null {
       { testId: 'sidebar-drops' },
     );
 
-    const stopSidebar = watchReactHost(
-      (props) => props.id === 'sidebar-wrapper',
-      (wrapper) => {
-        let scroller: HTMLElement | null = null;
-        for (let child = wrapper.firstElementChild; child; child = child.nextElementSibling) {
-          if (child instanceof HTMLElement && child.classList.contains('no-scrollbar')) {
-            scroller = child;
-            break;
-          }
-        }
-        const target = scroller?.firstElementChild instanceof HTMLElement ? scroller.firstElementChild : scroller;
-        if (!target) return (): void => undefined;
-
-        const candidate: SearchHost = { target, anchor: null, listItem: false };
+    const stopFollowingSection = watchReactHost(
+      (_props, fiber) => {
+        if (fiber.type !== 'section' || !(fiber.stateNode instanceof HTMLElement)) return false;
+        const section = fiber.stateNode;
+        if (!section.closest('#sidebar-wrapper')) return false;
+        return (
+          Boolean(section.querySelector(':scope > [data-zenx-sidebar-view-ready]')) ||
+          section.previousElementSibling?.hasAttribute('data-zenx-sidebar-view-ready') === true ||
+          Boolean(findNativeFollowing(fiber))
+        );
+      },
+      (section) => {
+        const candidate: SearchHost = { target: section, anchor: null, listItem: false };
         nextHost = candidate;
         sync();
         return (): void => {
@@ -86,12 +96,12 @@ export function FollowingSearchInput(): React.JSX.Element | null {
           sync();
         };
       },
-      { id: 'sidebar-wrapper' },
+      { tag: 'section' },
     );
 
     return (): void => {
       stopDrops();
-      stopSidebar();
+      stopFollowingSection();
     };
   }, []);
 

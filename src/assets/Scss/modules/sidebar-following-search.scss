@@ -28,12 +28,17 @@
   }
 
   &[data-sidebar-surface='next'] {
-    height: 36px;
+    height: 34px;
     gap: 10px;
+    margin: -4px 0 8px;
     padding: 4px 10px;
     border-color: var(--zenx-border-subtle);
     border-radius: 10px;
-    font-size: 14px;
+    font-size: 13px;
+
+    &:has(+ :not(.zenx-sidebar-controls)) {
+      margin-bottom: 18px;
+    }
 
     > svg {
       width: 15px;

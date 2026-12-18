@@ -47,8 +47,26 @@
   }
 }
 
+.zenx-sidebar-favorites {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 16px;
+
+  > div:not(.zenx-sidebar-fav-group):has(+ .zenx-sidebar-fav-group) {
+    margin-bottom: 8px;
+  }
+}
+
 .zenx-sidebar-fav-group {
   container-type: inline-size;
+
+  & + .zenx-sidebar-fav-group {
+    margin-top: 10px;
+  }
+
+  > :first-child {
+    margin-bottom: 4px;
+  }
 
   .zenx-sidebar-fav-chevron {
     transition: transform 130ms ease;
@@ -62,6 +80,7 @@
 .zenx-sidebar-fav-list {
   display: flex;
   flex-direction: column;
+  gap: 2px;
 }
 
 .zenx-sidebar-fav-heading {

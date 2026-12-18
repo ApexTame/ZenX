@@ -1,0 +1,15 @@
+@media (min-width: 1024px) {
+  :root[data-theme='next'] [data-theatre='false'] {
+    [data-theatre-mode-container='true'] {
+      --channel-info-height: 96px;
+    }
+
+    [data-stream-zoom-target='true'] {
+      --player-side-gap: 0px;
+      width: 100% !important;
+      max-height: calc(var(--content-viewport-height, calc(100dvh - 80px)) - 96px) !important;
+      margin: 0 !important;
+      border-radius: 0 !important;
+    }
+  }
+}

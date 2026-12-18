@@ -62,35 +62,39 @@ export function NativeFavoritesSection({ heading, body, templates, view, onToggl
   const ungrouped = byGroup.get('') ?? [];
   const ungroupedRows = renderFavoriteRows(ungrouped, channels, templates, error);
 
-  return [
-    settings.channels.length > 0
-      ? renderNativeSidebarHeading(heading, PinIcon, `Pinned (${settings.channels.length})`, 'favorites')
-      : null,
-    ungroupedRows.length > 0
-      ? body
-        ? replaceNativeSidebarChildren({ ...body, key: 'favorites-ungrouped' }, ungroupedRows)
-        : ungroupedRows
-      : null,
-    ...settings.groups.map((group) => (
-      <div key={group.id} className="zenx-sidebar-fav-group" data-collapsed={group.collapsed || undefined}>
-        {renderNativeSidebarHeading(
-          heading,
-          FolderIcon,
-          <button
-            type="button"
-            className="zenx-sidebar-fav-heading"
-            aria-expanded={!group.collapsed}
-            onClick={() => onToggleGroup(group.id)}
-          >
-            <FolderIcon aria-hidden="true" />
-            <span>{group.name}</span>
-            <ChevronDownIcon className="zenx-sidebar-fav-chevron" aria-hidden="true" />
-          </button>,
-        )}
-        <div className="zenx-sidebar-fav-list">
-          {renderFavoriteRows(byGroup.get(group.id) ?? [], channels, templates, error)}
+  if (settings.channels.length === 0 && settings.groups.length === 0) return null;
+
+  return (
+    <div className="zenx-sidebar-favorites">
+      {settings.channels.length > 0
+        ? renderNativeSidebarHeading(heading, PinIcon, `Pinned (${settings.channels.length})`, 'favorites')
+        : null}
+      {ungroupedRows.length > 0
+        ? body
+          ? replaceNativeSidebarChildren({ ...body, key: 'favorites-ungrouped' }, ungroupedRows)
+          : ungroupedRows
+        : null}
+      {settings.groups.map((group) => (
+        <div key={group.id} className="zenx-sidebar-fav-group" data-collapsed={group.collapsed || undefined}>
+          {renderNativeSidebarHeading(
+            heading,
+            FolderIcon,
+            <button
+              type="button"
+              className="zenx-sidebar-fav-heading"
+              aria-expanded={!group.collapsed}
+              onClick={() => onToggleGroup(group.id)}
+            >
+              <FolderIcon aria-hidden="true" />
+              <span>{group.name}</span>
+              <ChevronDownIcon className="zenx-sidebar-fav-chevron" aria-hidden="true" />
+            </button>,
+          )}
+          <div className="zenx-sidebar-fav-list">
+            {renderFavoriteRows(byGroup.get(group.id) ?? [], channels, templates, error)}
+          </div>
         </div>
-      </div>
-    )),
-  ];
+      ))}
+    </div>
+  );
 }
