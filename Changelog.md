@@ -1,6 +1,7 @@
 # December 19, 2026
 
 - Improved: The ZenX Settings button now has a larger hover area that matches the other buttons in Kick's header.
+- Fixed: Auto Claim Daily Rewards now opens and claims your daily chest in Kick's new Rewards Hub, including in theatre mode.
 
 # December 18, 2026
 

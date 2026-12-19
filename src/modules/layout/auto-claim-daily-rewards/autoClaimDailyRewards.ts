@@ -24,10 +24,57 @@ interface RewardDialogProps {
   setIsOpen: (open: boolean) => void;
 }
 
+interface RewardHubProps {
+  variant: 'hub';
+  challenges: unknown[];
+  isRewardsOpen: boolean;
+  onOpen: (challengeId: string) => void;
+}
+
+interface RewardDialog {
+  reward: DailyReward | null;
+  isLoading: boolean;
+  isOpen: boolean;
+  open: (challengeId: string) => void;
+  close: () => void;
+  panel: ReactFiber;
+  isHub: boolean;
+}
+
+interface ActiveDialog extends RewardDialog {
+  refetch: (() => Promise<unknown>) | null;
+  refreshTimer: number;
+  refreshing: boolean;
+}
+
+interface RewardPreview {
+  panel: ReactFiber;
+  rewardId: string;
+  phase: 'opening' | 'claiming' | 'claimed';
+  resultVisible: boolean;
+  closeTimer: number;
+}
+
+interface HubClaimProps {
+  mode: string;
+  reward: {
+    challenge: unknown;
+    presentation: { isClaimEnabled: boolean };
+    isClaimPending: boolean;
+    hasClaimStarted: boolean;
+    claim: () => void;
+  };
+}
+
 interface RewardClaimProps {
   isClaimEnabled: boolean;
   isClaimLoading: boolean;
   onClaim: () => void;
+}
+
+interface ClaimAction {
+  rewardId: string;
+  claim: () => void;
 }
 
 interface RewardRevealProps {
@@ -73,6 +120,48 @@ export function getRewardRefreshDelay(reward: DailyReward | null, now = Date.now
   return Math.min(maximumRefreshDelay, Math.max(minute, delay));
 }
 
+function getRewardDialog(fiber: ReactFiber<RewardDialogProps | RewardHubProps>): RewardDialog | null {
+  const props = fiber.memoizedProps;
+  if (!Array.isArray(props?.challenges)) return null;
+  if ('setIsOpen' in props) {
+    if (typeof props.setIsOpen !== 'function' || typeof props.isOpen !== 'boolean') return null;
+    return {
+      reward: getDailyReward(props.challenges),
+      isLoading: props.isLoading,
+      isOpen: props.isOpen,
+      panel: fiber,
+      isHub: false,
+      open: () => props.setIsOpen(true),
+      close: () => props.setIsOpen(false),
+    };
+  }
+
+  // The hub keeps its launcher mounted even when theatre mode hides the announcement.
+  // Its sibling ClaimDialog owns the close callback.
+  const hubPanel = fiber.sibling;
+  const panel = asRecord(hubPanel?.memoizedProps);
+  const setIsOpen = panel?.onIsOpenChange;
+  if (
+    !hubPanel ||
+    props.variant !== 'hub' ||
+    typeof props.onOpen !== 'function' ||
+    typeof props.isRewardsOpen !== 'boolean' ||
+    panel?.isOpen !== props.isRewardsOpen ||
+    typeof setIsOpen !== 'function'
+  )
+    return null;
+
+  return {
+    reward: getDailyReward(props.challenges),
+    isLoading: false,
+    isOpen: props.isRewardsOpen,
+    open: props.onOpen,
+    close: () => setIsOpen(false),
+    panel: hubPanel,
+    isHub: true,
+  };
+}
+
 function getRewardRefetch(fiber: ReactFiber): (() => Promise<unknown>) | null {
   for (let parent = fiber.return, depth = 0; parent && depth < 5; parent = parent.return, depth += 1) {
     for (let hook = parent.memoizedState; hook; hook = hook.next) {
@@ -96,65 +185,60 @@ export function startAutoClaimDailyRewards(pageDocument: Document = document): (
   const pageWindow = pageDocument.defaultView ?? window;
   if (pageWindow.self !== pageWindow.top) return (): void => undefined;
 
-  let dialog: RewardDialogProps | null = null;
-  let refetch: (() => Promise<unknown>) | null = null;
-  let refreshTimer = 0;
-  let closeTimer = 0;
-  let refreshing = false;
-  let stopped = false;
-  let openedByModule = false;
+  let dialog: ActiveDialog | null = null;
+  let preview: RewardPreview | null = null;
   let nextAttemptAt = 0;
-  let pendingRewardId: string | null = null;
-  let claimConfirmed = false;
-  let resultVisible = false;
 
+  const resetPreview = (): void => {
+    if (!preview) return;
+    pageWindow.clearTimeout(preview.closeTimer);
+    preview = null;
+  };
   const closePreview = (): void => {
-    if (openedByModule) dialog?.setIsOpen(false);
-    openedByModule = false;
-    pendingRewardId = null;
-    claimConfirmed = false;
-    resultVisible = false;
-    pageWindow.clearTimeout(closeTimer);
-    closeTimer = 0;
+    if (!preview) return;
+    resetPreview();
+    dialog?.close();
   };
   const scheduleResultClose = (): void => {
-    pageWindow.clearTimeout(closeTimer);
-    closeTimer =
-      resultVisible && pageDocument.visibilityState === 'visible'
-        ? pageWindow.setTimeout(closePreview, rewardResultDuration)
-        : 0;
+    if (!preview?.resultVisible) return;
+    pageWindow.clearTimeout(preview.closeTimer);
+    preview.closeTimer =
+      pageDocument.visibilityState === 'visible' ? pageWindow.setTimeout(closePreview, rewardResultDuration) : 0;
   };
   const scheduleRefresh = (delay: number): void => {
-    pageWindow.clearTimeout(refreshTimer);
-    if (!stopped && refetch) refreshTimer = pageWindow.setTimeout(() => refresh(), delay);
+    if (!dialog?.refetch) return;
+    pageWindow.clearTimeout(dialog.refreshTimer);
+    dialog.refreshTimer = pageWindow.setTimeout(refresh, delay);
   };
   const refresh = async (): Promise<void> => {
-    if (stopped || refreshing || !refetch) return;
+    const current = dialog;
+    if (!current?.refetch || current.refreshing) return;
     if (pageDocument.visibilityState !== 'visible') {
       scheduleRefresh(minute);
       return;
     }
-    refreshing = true;
+    current.refreshing = true;
     try {
-      await refetch();
+      await current.refetch();
     } catch (error: unknown) {
-      if (!stopped) log.warn('Could not refresh daily rewards', error);
+      if (dialog === current) log.warn('Could not refresh daily rewards', error);
     } finally {
-      refreshing = false;
-      if (!stopped) synchronize();
+      current.refreshing = false;
+      if (dialog === current) synchronize();
     }
   };
   const synchronize = (): void => {
-    if (!dialog || stopped) return;
-    const reward = getDailyReward(dialog.challenges);
-    if (reward?.id === pendingRewardId && reward.status === 'claimed' && !claimConfirmed) {
+    if (!dialog) return;
+    const { reward } = dialog;
+    if (preview?.phase === 'claiming' && reward?.id === preview.rewardId && reward.status === 'claimed') {
       log.info('Daily reward claimed');
-      claimConfirmed = true;
+      preview.phase = 'claimed';
       scheduleResultClose();
     }
     scheduleRefresh(getRewardRefreshDelay(reward));
     if (
       reward?.status === 'claimable' &&
+      !preview &&
       !dialog.isLoading &&
       !dialog.isOpen &&
       pageDocument.visibilityState === 'visible' &&
@@ -164,117 +248,152 @@ export function startAutoClaimDailyRewards(pageDocument: Document = document): (
         getReactRoot(pageDocument),
       )
     ) {
-      openedByModule = true;
       nextAttemptAt = Date.now() + minute;
-      dialog.setIsOpen(true);
-      closeTimer = pageWindow.setTimeout(closePreview, rewardPreviewDuration);
+      preview = {
+        panel: dialog.panel,
+        rewardId: reward.id,
+        phase: 'opening',
+        resultVisible: false,
+        closeTimer: pageWindow.setTimeout(closePreview, rewardPreviewDuration),
+      };
+      dialog.open(reward.id);
     }
   };
-  const stopDialog = watchReactComponents<RewardDialogProps, RewardDialogProps>({
+  const stopDialog = watchReactComponents<RewardDialogProps | RewardHubProps, RewardDialog>({
     document: pageDocument,
     prop: 'challenges',
     identify: (fiber) => {
-      const props = fiber.memoizedProps;
-      if (
-        !Array.isArray(props?.challenges) ||
-        typeof props.setIsOpen !== 'function' ||
-        typeof props.isOpen !== 'boolean'
-      )
-        return null;
-      if (!getReactHost(fiber)) return null;
-      const reward = getDailyReward(props.challenges);
+      const props = getRewardDialog(fiber);
+      if (!props || !getReactHost(fiber)) return null;
       return {
-        key: JSON.stringify([props.isOpen, props.isLoading, reward]),
+        key: JSON.stringify([props.isOpen, props.isLoading, props.reward]),
         data: props,
       };
     },
     hook: (fiber, props) => {
-      dialog = props;
-      refetch = getRewardRefetch(fiber);
-      if (!props.isOpen) closePreview();
+      const current = { ...props, refetch: getRewardRefetch(fiber), refreshTimer: 0, refreshing: false };
+      dialog = current;
+      if (!props.isOpen || (preview?.panel !== props.panel && preview?.panel !== props.panel.alternate)) resetPreview();
       synchronize();
-      if (props.isLoading && !props.challenges.length) refresh();
+      if (props.isLoading && !props.reward) refresh();
       return (): void => {
-        if (dialog !== props) return;
-        dialog = null;
-        refetch = null;
-        pageWindow.clearTimeout(refreshTimer);
+        pageWindow.clearTimeout(current.refreshTimer);
+        if (dialog === current) dialog = null;
       };
     },
+    afterSync: () => {
+      if (!dialog) resetPreview();
+    },
   });
-  const stopClaim = watchReactComponents<RewardClaimProps, { props: RewardClaimProps; rewardId: string }>({
+  const belongsToPreview = (fiber: ReactFiber): boolean => {
+    const panel = preview?.panel;
+    return Boolean(panel && findFiberParent(fiber, (parent) => parent === panel || parent.alternate === panel, 100));
+  };
+  const claimReward = (_fiber: ReactFiber, { rewardId, claim }: ClaimAction): (() => void) => {
+    if (
+      preview?.phase === 'opening' &&
+      preview.rewardId === rewardId &&
+      dialog?.isOpen &&
+      dialog.reward?.id === rewardId &&
+      dialog.reward.status === 'claimable'
+    ) {
+      preview.phase = 'claiming';
+      try {
+        claim();
+      } catch (error: unknown) {
+        log.warn('Could not claim the daily reward', error);
+        closePreview();
+      }
+    }
+    return (): void => undefined;
+  };
+  const stopHubClaim = watchReactComponents<HubClaimProps, ClaimAction>({
     document: pageDocument,
-    prop: 'isClaimEnabled',
-    enabled: () => openedByModule,
+    prop: 'reward',
+    enabled: () => preview?.phase === 'opening' && dialog?.isHub === true,
     identify: (fiber) => {
       const props = fiber.memoizedProps;
-      if (!props?.isClaimEnabled || props.isClaimLoading || typeof props.onClaim !== 'function') return null;
+      const reward = props?.reward;
+      if (
+        props?.mode !== 'idle' ||
+        reward?.presentation?.isClaimEnabled !== true ||
+        reward.isClaimPending ||
+        reward.hasClaimStarted ||
+        typeof reward.claim !== 'function'
+      )
+        return null;
+      const daily = getDailyReward([reward.challenge]);
+      if (daily?.status !== 'claimable' || !belongsToPreview(fiber)) return null;
+      return { key: daily.id, data: { rewardId: daily.id, claim: reward.claim } };
+    },
+    hook: claimReward,
+  });
+  const stopClaim = watchReactComponents<RewardClaimProps, ClaimAction>({
+    document: pageDocument,
+    prop: 'isClaimEnabled',
+    enabled: () => preview?.phase === 'opening' && dialog?.isHub === false,
+    identify: (fiber) => {
+      const props = fiber.memoizedProps;
+      if (
+        !props?.isClaimEnabled ||
+        props.isClaimLoading ||
+        typeof props.onClaim !== 'function' ||
+        !belongsToPreview(fiber)
+      )
+        return null;
       const parent = findFiberParent<{ challenge?: unknown }>(fiber, (candidate) =>
         Boolean(candidate.memoizedProps?.challenge),
       );
       const reward = getDailyReward([parent?.memoizedProps?.challenge]);
       if (!reward || reward.status !== 'claimable') return null;
-      return { key: reward.id, data: { props, rewardId: reward.id } };
+      return { key: reward.id, data: { rewardId: reward.id, claim: props.onClaim } };
     },
-    hook: (_fiber, { props, rewardId }) => {
-      if (
-        !stopped &&
-        openedByModule &&
-        !pendingRewardId &&
-        dialog?.isOpen &&
-        getDailyReward(dialog.challenges)?.id === rewardId
-      ) {
-        pendingRewardId = rewardId;
-        try {
-          props.onClaim();
-        } catch (error: unknown) {
-          log.warn('Could not claim the daily reward', error);
-          closePreview();
-        }
-      }
-      return (): void => undefined;
-    },
+    hook: claimReward,
   });
   const stopReveal = watchReactComponents<RewardRevealProps, string>({
     document: pageDocument,
     prop: 'dispatchReveal',
-    enabled: () => openedByModule && Boolean(pendingRewardId),
+    enabled: () => Boolean(preview && preview.phase !== 'opening'),
     identify: (fiber) => {
       const props = fiber.memoizedProps;
       if (
-        !openedByModule ||
-        !pendingRewardId ||
+        !preview ||
         typeof props?.dispatchReveal !== 'function' ||
-        (props.reveal?.phase !== 'celebrate' && props.reveal?.phase !== 'instant')
+        (props.reveal?.phase !== 'celebrate' && props.reveal?.phase !== 'instant') ||
+        !belongsToPreview(fiber)
       )
         return null;
       const parent = findFiberParent<{ challenge?: unknown }>(fiber, (candidate) =>
         Boolean(candidate.memoizedProps?.challenge),
       );
       const reward = getDailyReward([parent?.memoizedProps?.challenge]);
-      return reward?.id === pendingRewardId ? { key: reward.id, data: reward.id } : null;
+      return reward?.id === preview.rewardId ? { key: reward.id, data: reward.id } : null;
     },
     hook: () => {
-      resultVisible = true;
+      const current = preview;
+      if (!current) return (): void => undefined;
+      current.resultVisible = true;
       scheduleResultClose();
       return (): void => {
-        resultVisible = false;
-        pageWindow.clearTimeout(closeTimer);
-        closeTimer = 0;
+        current.resultVisible = false;
+        pageWindow.clearTimeout(current.closeTimer);
+        current.closeTimer = 0;
       };
     },
   });
   const onVisibilityChange = (): void => {
-    if (resultVisible) scheduleResultClose();
-    if (pageDocument.visibilityState === 'visible') refresh();
+    scheduleResultClose();
+    if (pageDocument.visibilityState === 'visible') {
+      if (dialog?.refetch) refresh();
+      else synchronize();
+    }
   };
   pageDocument.addEventListener('visibilitychange', onVisibilityChange);
 
   return (): void => {
-    stopped = true;
-    pageWindow.clearTimeout(refreshTimer);
     closePreview();
     stopReveal();
+    stopHubClaim();
     stopClaim();
     stopDialog();
     pageDocument.removeEventListener('visibilitychange', onVisibilityChange);
