@@ -1,0 +1,26 @@
+@media (min-width: 1024px) {
+  :root[data-zenx-chat-left] {
+    [data-page-content] #sidebar-wrapper {
+      order: 2 !important;
+    }
+
+    // Put the player after both the loading placeholder and the finished chat.
+    // VODs wrap the player one level deeper than live channels.
+    .under-header > [data-page-scroll],
+    .under-header > div:has(> [data-theatre-mode-container]) {
+      order: 1 !important;
+    }
+
+    [data-theatre='true'] .under-header {
+      :fullscreen {
+        --zenx-chat-left-width: 0px;
+      }
+
+      [data-controls-bar] {
+        right: 0 !important;
+        left: var(--zenx-chat-left-width, var(--chat-column-width, 0px)) !important;
+        width: auto !important;
+      }
+    }
+  }
+}

@@ -27,7 +27,7 @@
 }
 
 @media (min-width: 1024px) {
-  [data-zenx-chat-left='chat'] .zenx-vod-resize-handle {
+  :root[data-zenx-chat-left] .under-header .zenx-vod-resize-handle {
     right: 0;
     left: auto;
   }

@@ -1,8 +1,19 @@
+import { loadModuleSettings, readToggleSetting } from '~/db/moduleSettings';
 import { defineModule } from '~/modules/moduleDefinition';
-import { moveChatToLeft } from '~/modules/chat/chat-left-side/chatLeftSide';
+import { setChatOnLeft, syncChatLeftRoute } from '~/modules/chat/chat-left-side/chatLeftSide';
+import '~/assets/Scss/modules/chat-left-side.scss';
 
-export default defineModule('chat-left-side', ['Chat', 'General'], {
+const ModuleId = 'chat-left-side';
+
+// Apply the saved layout to Kick's loading placeholders before the React app mounts.
+if (typeof document !== 'undefined') {
+  loadModuleSettings().then(() => {
+    if (readToggleSetting(ModuleId)) syncChatLeftRoute(document);
+  });
+}
+
+export default defineModule(ModuleId, ['Chat', 'General'], {
   label: 'Chat on Left',
   description: 'Moves chat to the left side of the page.',
-  start: () => moveChatToLeft(document),
+  effect: (enabled) => setChatOnLeft(document, enabled),
 });

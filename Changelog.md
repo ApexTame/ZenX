@@ -1,6 +1,7 @@
 # December 19, 2026
 
 - Improved: The ZenX Settings button now has a larger hover area that matches the other buttons in Kick's header.
+- Fixed: Chat on the Left not staying on the left while in theatre mode.
 - Fixed: Chat replay could fail to load on some clips.
 - Fixed: Auto Claim Daily Rewards now opens and claims your daily chest in Kick's new Rewards Hub, including in theatre mode.
 
