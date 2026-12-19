@@ -1,6 +1,6 @@
-import { asRecord, readString, unwrapRecord } from '~/common/objects';
+import { asRecord, readPositiveInteger, readString } from '~/common/objects';
 import { createPromiseCache } from '~/lib/http';
-import { fetchKickClipRecord } from '~/lib/Kick/getClips';
+import { getKickClipPlayback, getLegacyKickClipPlayback } from '~/lib/Kick/getClips';
 import { KickApi, kickJson, kickOptionalJson } from '~/lib/Kick/request';
 import { extractIvsManifestUrl, normalizeVodPlayback } from '~/store/vodPlayback';
 import type { ReplaySource } from '~/types/playback';
@@ -26,19 +26,6 @@ export function parseKickTimestamp(value: string): number {
   const timestamp = Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(isoValue) ? isoValue : `${isoValue}Z`);
   if (!Number.isFinite(timestamp)) throw new Error(`Kick returned an invalid playback timestamp: ${value}`);
   return timestamp;
-}
-
-function getPositiveNumber(...values: unknown[]): number | null {
-  for (const value of values) {
-    const number = Number(value);
-    if (Number.isSafeInteger(number) && number > 0) return number;
-  }
-  return null;
-}
-
-function getOffsetSeconds(value: unknown): number {
-  const seconds = Number(value);
-  return Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
 }
 
 function normalizeVodDurationSeconds(rawDuration: unknown): number {
@@ -124,15 +111,12 @@ export async function getClipReplaySource(
   signal?: AbortSignal,
 ): Promise<ReplaySource> {
   try {
-    const clip = unwrapRecord(
-      await kickJson(`${KickApi.webOrigin}/api/v1/clips/${encodeURIComponent(clipId)}`, { signal }),
-    );
-    const channelSlug = readString(clip?.channel, 'slug') || routeChannelSlug;
-    const startedAt = readString(clip, 'started_at');
-    if (clip?.id === clipId && channelSlug && startedAt) {
-      // Web v1 timestamps the first frame. Keep earlier VOD chat without adding the offset twice.
-      const offsetSeconds = getOffsetSeconds(asRecord(clip.video)?.offset);
-      return { channelSlug, startedAt: parseKickTimestamp(startedAt) - offsetSeconds * 1_000, offsetSeconds };
+    const clip = await getKickClipPlayback(clipId, signal);
+    const channelSlug = clip?.channelSlug ?? routeChannelSlug;
+    if (clip && channelSlug) {
+      // Recover the stream start so replay can include earlier chat without applying the offset twice.
+      const { firstFrameAt, offsetSeconds } = clip;
+      return { channelSlug, startedAt: parseKickTimestamp(firstFrameAt) - offsetSeconds * 1_000, offsetSeconds };
     }
   } catch (error) {
     if (signal?.aborted) throw error;
@@ -146,18 +130,11 @@ async function getLegacyClipReplaySource(
   routeChannelSlug: string,
   signal?: AbortSignal,
 ): Promise<ReplaySource> {
-  const clip = await fetchKickClipRecord(clipId, signal);
-  const channel = asRecord(clip?.channel);
-  const vod = asRecord(clip?.vod);
-  const channelSlug = routeChannelSlug || readString(channel, 'slug') || readString(channel, 'username');
-  const channelId = getPositiveNumber(clip?.channel_id, channel?.id);
-  const vodId = vod?.id === undefined || vod.id === null ? null : String(vod.id);
-  const offsetSeconds = getOffsetSeconds(clip?.vod_starts_at);
-  const createdAt = readString(clip, 'created_at');
-  const streamStartedAt = readString(clip, 'started_at');
+  const clip = await getLegacyKickClipPlayback(clipId, signal);
+  const channelSlug = routeChannelSlug || clip?.channelSlug;
+  if (!clip || !channelSlug) throw new Error('Kick returned incomplete clip playback details.');
 
-  if (!clip || !channelSlug || !createdAt) throw new Error('Kick returned incomplete clip playback details.');
-
+  const { channelId, vodId, offsetSeconds, createdAt, streamStartedAt } = clip;
   let startedAt: number | null = null;
   let resolvedVodStart = false;
   if (vodId && channelId) {
@@ -249,7 +226,7 @@ async function resolveVodManifestFromListings(
     }
   }
 
-  const channelId = v2Videos.map((entry) => getPositiveNumber(entry.channel_id)).find((id) => id !== null) ?? null;
+  const channelId = v2Videos.map((entry) => readPositiveInteger(entry.channel_id)).find((id) => id !== null) ?? null;
   if (channelId === null) return null;
 
   const v1Videos = await getChannelVideos(channelId, signal);

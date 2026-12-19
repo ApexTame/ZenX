@@ -12,6 +12,14 @@ export function readString(value: unknown, key: string): string | null {
   return typeof property === 'string' && property.trim() ? property.trim() : null;
 }
 
+export function readPositiveInteger(...values: unknown[]): number | null {
+  for (const value of values) {
+    const number = Number(value);
+    if (Number.isSafeInteger(number) && number > 0) return number;
+  }
+  return null;
+}
+
 export function readHttpsUrl(value: unknown, key: string, base?: string): string | null {
   const raw = readString(value, key);
   if (!raw) return null;

@@ -1,4 +1,4 @@
-import { asRecord, readHttpsUrl, readString } from '~/common/objects';
+import { asRecord, readHttpsUrl, readPositiveInteger, readString, unwrapRecord } from '~/common/objects';
 import { createPromiseCache } from '~/lib/http';
 import { KickApi, kickJson } from '~/lib/Kick/request';
 
@@ -18,6 +18,21 @@ export interface KickClipSource {
   duration: number;
 }
 
+interface KickClipPlayback {
+  channelSlug: string | null;
+  firstFrameAt: string;
+  offsetSeconds: number;
+}
+
+interface LegacyKickClipPlayback {
+  channelSlug: string | null;
+  channelId: number | null;
+  vodId: string | null;
+  createdAt: string;
+  streamStartedAt: string | null;
+  offsetSeconds: number;
+}
+
 const clipPreviewCache = createPromiseCache<string, KickClipPreview>({ limit: 100 });
 
 export function getKickClipId(value: string): string | null {
@@ -35,7 +50,7 @@ export function unwrapKickClipRecord(value: unknown): Record<string, unknown> | 
   return asRecord(payload?.clip) ?? payload;
 }
 
-export async function fetchKickClipRecord(
+async function fetchKickClipRecord(
   clipId: string,
   signal?: AbortSignal,
   errorLabel = 'Could not load the Kick clip',
@@ -46,6 +61,44 @@ export async function fetchKickClipRecord(
     errorLabel,
   });
   return unwrapKickClipRecord(payload);
+}
+
+function getOffsetSeconds(value: unknown): number {
+  const seconds = Number(value);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
+}
+
+export async function getKickClipPlayback(clipId: string, signal?: AbortSignal): Promise<KickClipPlayback | null> {
+  const payload = await kickJson(`${KickApi.webOrigin}/api/v1/clips/${encodeURIComponent(clipId)}`, { signal });
+  const clip = unwrapRecord(payload);
+  const firstFrameAt = readString(clip, 'started_at');
+  if (clip?.id !== clipId || !firstFrameAt) return null;
+
+  return {
+    channelSlug: readString(clip.channel, 'slug'),
+    firstFrameAt,
+    offsetSeconds: getOffsetSeconds(asRecord(clip.video)?.offset),
+  };
+}
+
+export async function getLegacyKickClipPlayback(
+  clipId: string,
+  signal?: AbortSignal,
+): Promise<LegacyKickClipPlayback | null> {
+  const clip = await fetchKickClipRecord(clipId, signal);
+  const createdAt = readString(clip, 'created_at');
+  if (!clip || !createdAt) return null;
+
+  const channel = asRecord(clip.channel);
+  const vodId = asRecord(clip.vod)?.id;
+  return {
+    channelSlug: readString(channel, 'slug') ?? readString(channel, 'username'),
+    channelId: readPositiveInteger(clip.channel_id, channel?.id),
+    vodId: vodId === undefined || vodId === null ? null : String(vodId),
+    createdAt,
+    streamStartedAt: readString(clip, 'started_at'),
+    offsetSeconds: getOffsetSeconds(clip.vod_starts_at),
+  };
 }
 
 export function normalizeKickClipPreview(value: unknown): KickClipPreview | null {
