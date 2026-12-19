@@ -1,4 +1,4 @@
-import { asRecord, readString } from '~/common/objects';
+import { asRecord, readString, unwrapRecord } from '~/common/objects';
 import { createPromiseCache } from '~/lib/http';
 import { fetchKickClipRecord } from '~/lib/Kick/getClips';
 import { KickApi, kickJson, kickOptionalJson } from '~/lib/Kick/request';
@@ -119,6 +119,29 @@ export async function getVodReplaySource(
 }
 
 export async function getClipReplaySource(
+  clipId: string,
+  routeChannelSlug: string,
+  signal?: AbortSignal,
+): Promise<ReplaySource> {
+  try {
+    const clip = unwrapRecord(
+      await kickJson(`${KickApi.webOrigin}/api/v1/clips/${encodeURIComponent(clipId)}`, { signal }),
+    );
+    const channelSlug = readString(clip?.channel, 'slug') || routeChannelSlug;
+    const startedAt = readString(clip, 'started_at');
+    if (clip?.id === clipId && channelSlug && startedAt) {
+      // Web v1 timestamps the first frame. Keep earlier VOD chat without adding the offset twice.
+      const offsetSeconds = getOffsetSeconds(asRecord(clip.video)?.offset);
+      return { channelSlug, startedAt: parseKickTimestamp(startedAt) - offsetSeconds * 1_000, offsetSeconds };
+    }
+  } catch (error) {
+    if (signal?.aborted) throw error;
+  }
+
+  return getLegacyClipReplaySource(clipId, routeChannelSlug, signal);
+}
+
+async function getLegacyClipReplaySource(
   clipId: string,
   routeChannelSlug: string,
   signal?: AbortSignal,

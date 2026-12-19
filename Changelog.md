@@ -1,3 +1,7 @@
+# unrelease
+
+- Fixed: Chat replay could fail to load on some clips.
+
 # December 19, 2026
 
 - Improved: The ZenX Settings button now has a larger hover area that matches the other buttons in Kick's header.
