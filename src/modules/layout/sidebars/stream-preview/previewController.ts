@@ -4,6 +4,7 @@ import type { ReactFiber } from '~/composables/UseReactHook';
 import { mountComponent } from '~/modules/mountComponent';
 import {
   asNativeHoverCardApi,
+  clearSidebarHoverCards,
   findNativeHoverCardApi,
   findSidebarHoverCardStore,
   registerSidebarHoverCardHook,
@@ -128,7 +129,7 @@ export function startSidebarStreamPreview(): () => void {
       api.setOpen(false);
     }
     for (const store of suppressedHoverStores.keys()) {
-      if (Object.keys(store.getState().cards).length > 0) store.setState({ cards: {} });
+      clearSidebarHoverCards(store);
     }
   };
 

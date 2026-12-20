@@ -37,10 +37,13 @@ export interface NativeSidebarStore {
   subscribe: (listener: () => void) => () => void;
 }
 
+export type NativeSidebarHoverCards = Map<string, unknown> | Record<string, unknown>;
+
 export interface NativeSidebarHoverCardStoreState {
-  cards: Record<string, unknown>;
+  cards: NativeSidebarHoverCards;
+  cardVersion?: number;
   isMoving: boolean;
-  enterRow: (value: string, card: unknown, isMoving: boolean) => void;
+  enterRow: (value: string, card: unknown, isMoving?: boolean) => void;
 }
 
 export interface NativeSidebarHoverCardStore {
@@ -78,6 +81,51 @@ function stripHoverCardPreview(card: unknown): unknown {
   return { ...record, channelId: undefined, hasPreview: false };
 }
 
+function hasHoverCards(cards: NativeSidebarHoverCards): boolean {
+  return cards instanceof Map ? cards.size > 0 : Object.keys(cards).length > 0;
+}
+
+function createEmptyHoverCards(cards: NativeSidebarHoverCards): NativeSidebarHoverCards {
+  return cards instanceof Map ? new Map<string, unknown>() : {};
+}
+
+function mapHoverCards(
+  cards: NativeSidebarHoverCards,
+  transform: (card: unknown) => unknown,
+): { cards: NativeSidebarHoverCards; changed: boolean } {
+  if (cards instanceof Map) {
+    let changed = false;
+    const next = new Map<string, unknown>();
+    for (const [key, card] of cards) {
+      const updated = transform(card);
+      if (updated !== card) changed = true;
+      next.set(key, updated);
+    }
+    return { cards: changed ? next : cards, changed };
+  }
+
+  let changed = false;
+  const next: Record<string, unknown> = {};
+  for (const [key, card] of Object.entries(cards)) {
+    const updated = transform(card);
+    if (updated !== card) changed = true;
+    next[key] = updated;
+  }
+  return { cards: changed ? next : cards, changed };
+}
+
+function nextCardVersion(state: NativeSidebarHoverCardStoreState): Partial<NativeSidebarHoverCardStoreState> {
+  return typeof state.cardVersion === 'number' ? { cardVersion: state.cardVersion + 1 } : {};
+}
+
+export function clearSidebarHoverCards(store: NativeSidebarHoverCardStore): void {
+  if (!hasHoverCards(store.getState().cards)) return;
+  store.setState((state) => ({
+    cards: createEmptyHoverCards(state.cards),
+    ...nextCardVersion(state),
+  }));
+}
+
 /** Coordinates multiple sidebar HoverCard consumers so interleaved enable/disable always restores cleanly. */
 export function registerSidebarHoverCardHook(
   store: NativeSidebarHoverCardStore,
@@ -93,7 +141,9 @@ export function registerSidebarHoverCardHook(
         if (entry.suppressOpen?.()) return;
         if (entry.stripPreview?.()) strip = true;
       }
-      originalEnterRow(value, strip ? stripHoverCardPreview(card) : card, isMoving);
+      const nextCard = strip ? stripHoverCardPreview(card) : card;
+      if (isMoving === undefined) originalEnterRow(value, nextCard);
+      else originalEnterRow(value, nextCard, isMoving);
     };
     controller = { originalEnterRow, wrappedEnterRow, hooks };
     hoverCardControllers.set(store, controller);
@@ -101,13 +151,11 @@ export function registerSidebarHoverCardHook(
   }
 
   controller.hooks.add(hook);
-  if (hook.stripPreview?.()) {
+  if (hook.stripPreview?.() && hasHoverCards(store.getState().cards)) {
     store.setState((state) => {
-      const nextCards: Record<string, unknown> = {};
-      for (const [key, card] of Object.entries(state.cards)) {
-        nextCards[key] = stripHoverCardPreview(card);
-      }
-      return { cards: nextCards };
+      const mapped = mapHoverCards(state.cards, stripHoverCardPreview);
+      if (!mapped.changed) return state;
+      return { cards: mapped.cards, ...nextCardVersion(state) };
     });
   }
 
@@ -119,14 +167,19 @@ export function registerSidebarHoverCardHook(
     if (!active) return;
     active.hooks.delete(hook);
     if (active.hooks.size > 0) {
-      store.setState({ cards: {} });
+      clearSidebarHoverCards(store);
       return;
     }
     hoverCardControllers.delete(store);
-    store.setState((state) => ({
-      cards: {},
-      ...(state.enterRow === active.wrappedEnterRow ? { enterRow: active.originalEnterRow } : {}),
-    }));
+    store.setState((state) => {
+      const clearCards = hasHoverCards(state.cards);
+      const restoreEnterRow = state.enterRow === active.wrappedEnterRow;
+      if (!clearCards && !restoreEnterRow) return state;
+      return {
+        ...(clearCards ? { cards: createEmptyHoverCards(state.cards), ...nextCardVersion(state) } : {}),
+        ...(restoreEnterRow ? { enterRow: active.originalEnterRow } : {}),
+      };
+    });
   };
 }
 
@@ -388,7 +441,8 @@ export function asSidebarHoverCardStore(value: unknown): NativeSidebarHoverCardS
     return null;
   }
   const state = asRecord(store.getState());
-  if (!state || !asRecord(state.cards) || typeof state.enterRow !== 'function') return null;
+  const validCards = state?.cards instanceof Map || asRecord(state?.cards) !== null;
+  if (!state || !validCards || typeof state.enterRow !== 'function') return null;
   return store as unknown as NativeSidebarHoverCardStore;
 }
 

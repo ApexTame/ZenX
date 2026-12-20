@@ -1,3 +1,7 @@
+# December 20, 2026
+
+- Fixed: Hovering over live channels in the sidebar no longer makes your Following list disappear or crashes Kick to an error page.
+
 # December 19, 2026
 
 - Improved: The ZenX Settings button now has a larger hover area that matches the other buttons in Kick's header.
