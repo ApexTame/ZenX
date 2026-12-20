@@ -1,3 +1,7 @@
+# unrelease
+
+- Improved: Removed Disable Ambient Mode under Appearance > Colors now that Kick no longer uses ambient mode.
+
 # December 20, 2026
 
 - Fixed: The viewer count in the top-left of the video player now fades out with the seek bar in theatre and fullscreen mode.

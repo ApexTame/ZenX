@@ -1,9 +1,0 @@
-:root.zenx-disable-ambient {
-  [data-page-background] {
-    display: none !important;
-  }
-
-  [data-theatre='true'] [data-theatre-mode-container] .theatre-glow\:bg-transparent {
-    background-color: var(--edge-color-surface-bg-lowest, #0b0e0f);
-  }
-}
