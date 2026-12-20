@@ -1,10 +1,14 @@
-[data-theatre='true'] #injected-channel-player {
+#injected-channel-player {
   [data-testid='viewer-count'] {
-    transition: opacity 150ms var(--default-transition-timing-function, ease);
+    transition:
+      opacity 150ms var(--default-transition-timing-function, ease),
+      visibility 150ms var(--default-transition-timing-function, ease);
   }
 
-  // Kick collapses the controls row when it hides the seekbar.
-  &:has(.grid-row-2[style*='height: 0px']) [data-testid='viewer-count'] {
+  // Kick renders the player viewer count in theatre and fullscreen without
+  // tying it to controls visibility, and collapses the controls row when hiding the seekbar.
+  &:has(.row-start-2[style*='height: 0px'], .grid-row-2[style*='height: 0px']) [data-testid='viewer-count'] {
+    visibility: hidden;
     opacity: 0;
   }
 }

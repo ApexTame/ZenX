@@ -1,5 +1,6 @@
 # December 20, 2026
 
+- Fixed: The viewer count in the top-left of the video player now fades out with the seek bar in theatre and fullscreen mode.
 - Fixed: Hovering over live channels in the sidebar no longer makes your Following list disappear or crashes Kick to an error page.
 
 # December 19, 2026
