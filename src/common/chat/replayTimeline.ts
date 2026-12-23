@@ -17,6 +17,7 @@ export interface ReplaySegment {
 export interface ReplaySegmentInput {
   start: number;
   end: number;
+  /** Oldest first, in Kick's order. */
   messages: ChatMessage[];
   nextCursor: string | null;
   exhausted: boolean;
@@ -27,8 +28,12 @@ export function parseReplayTime(createdAt: string): number {
   return Number.isFinite(time) ? time : 0;
 }
 
-function compareEntries(first: ReplayEntry, second: ReplayEntry): number {
-  return first.time - second.time || first.message.id.localeCompare(second.message.id);
+/** Kick pages run newest first. created_at ties cannot be sorted later, so page order is the only record of them. */
+export function toOldestFirst(messages: readonly ChatMessage[]): ChatMessage[] {
+  const first = messages[0];
+  const last = messages.at(-1);
+  if (first && last && parseReplayTime(first.createdAt) < parseReplayTime(last.createdAt)) return [...messages];
+  return messages.toReversed();
 }
 
 /**
@@ -45,8 +50,12 @@ function assignDisplayTimes(entries: ReplayEntry[]): void {
     if (count === 1) {
       entries[index]!.displayAt = baseTime;
     } else {
-      for (let offset = 0; offset < count; offset += 1) {
-        entries[index + offset]!.displayAt = baseTime + Math.floor((offset * 950) / count);
+      // A page can add messages to a second that is already on screen. Never push a shown row back into the future.
+      let latest = Infinity;
+      for (let offset = count - 1; offset >= 0; offset -= 1) {
+        const entry = entries[index + offset]!;
+        latest = Math.min(latest, entry.displayAt, baseTime + Math.floor((offset * 950) / count));
+        entry.displayAt = latest;
       }
     }
     index = end;
@@ -155,18 +164,28 @@ export function createReplayBuffer(vodStart: number, maxCachedMessages = 4_000) 
       }
 
       // Preserve existing ChatMessage references so React memo and row-height caches stay warm.
-      const entriesById = new Map<string, ReplayEntry>();
+      const cached = new Map<string, ReplayEntry>();
       for (const segment of overlapping) {
-        for (const entry of segment.entries) entriesById.set(entry.message.id, entry);
+        for (const entry of segment.entries) cached.set(entry.message.id, entry);
       }
+      const incoming: ReplayEntry[] = [];
       for (const message of input.messages) {
-        if (entriesById.has(message.id)) continue;
         const time = parseReplayTime(message.createdAt);
         if (time < vodStart) continue;
-        entriesById.set(message.id, { message, time, displayAt: time });
+        incoming.push(cached.get(message.id) ?? { message, time, displayAt: Infinity });
       }
 
-      const entries = [...entriesById.values()].sort(compareEntries);
+      // Each run is already in Kick's order. Adding the earliest run first and sorting stably keeps ties in that order.
+      const runs = [{ start: rangeStart, entries: incoming }, ...overlapping].sort(
+        (first, second) => first.start - second.start,
+      );
+      const entriesById = new Map<string, ReplayEntry>();
+      for (const run of runs) {
+        for (const entry of run.entries) {
+          if (!entriesById.has(entry.message.id)) entriesById.set(entry.message.id, entry);
+        }
+      }
+      const entries = [...entriesById.values()].sort((first, second) => first.time - second.time);
       assignDisplayTimes(entries);
 
       let mergedStart = rangeStart;
@@ -185,9 +204,6 @@ export function createReplayBuffer(vodStart: number, maxCachedMessages = 4_000) 
         mergedStart = Math.min(mergedStart, segment.start);
       }
 
-      if (entries.length > 0 && entries[0]!.time < mergedStart) {
-        mergedStart = Math.max(vodStart, entries[0]!.time);
-      }
       if (mergedStart <= vodStart) exhausted = true;
 
       const merged: ReplaySegment = {

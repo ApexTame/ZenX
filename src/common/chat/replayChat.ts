@@ -1,5 +1,5 @@
 import { getReplayChatHistory, getReplayRetryDelayMs, isRetryableReplayError } from '~/lib/Kick/getChat';
-import { createReplayBuffer, parseReplayTime, upperBoundDisplayAt } from '~/common/chat/replayTimeline';
+import { createReplayBuffer, parseReplayTime, toOldestFirst, upperBoundDisplayAt } from '~/common/chat/replayTimeline';
 import type { ReplaySegment } from '~/common/chat/replayTimeline';
 import type { ChatMessage } from '~/types/chat';
 import type { ReplaySource } from '~/types/playback';
@@ -24,6 +24,10 @@ interface PublishedWindow {
 }
 
 type TimerKey = 'scrub' | 'loading' | 'retry';
+
+const SeekPaintCount = 40;
+const SeekBurstMs = 600;
+const PrefetchMessages = 200;
 
 function toCursorUs(ms: number): string {
   return String(BigInt(Math.max(0, Math.floor(ms))) * 1_000n);
@@ -69,7 +73,9 @@ export function createReplayChat(options: ReplayChatOptions) {
   let segment: ReplaySegment | null = null;
   let request: { kind: 'seek' | 'prefetch' | 'previous'; playhead: number; controller: AbortController } | null = null;
   let published: PublishedWindow | null = null;
-  let rateEstimate = 2;
+  let messagesPerSecond = 2;
+  let lastSeekAt = -Infinity;
+  let seekBurst = false;
   let loading = true;
   let disposed = false;
 
@@ -174,17 +180,11 @@ export function createReplayChat(options: ReplayChatOptions) {
     cursor: string | null,
     exhausted: boolean,
     forceReplace: boolean,
-    updateRate: boolean,
   ): void => {
     const merged = buffer.merge(
       { start, end, messages, nextCursor: exhausted ? null : cursor, exhausted },
       playback.playhead,
     );
-    if (updateRate) {
-      const span = end - Math.max(vodStart, start);
-      if (span >= 1_000) rateEstimate = rateEstimate * 0.65 + (messages.length / (span / 1_000)) * 0.35;
-      retry.attempts = 0;
-    }
     if (merged.start <= playback.playhead && (playback.playhead <= merged.end || request?.kind !== 'previous')) {
       segment = merged;
       clearTimer('loading');
@@ -199,12 +199,30 @@ export function createReplayChat(options: ReplayChatOptions) {
     request = active;
 
     (async () => {
-      const collected: ChatMessage[] = [];
+      let collected: ChatMessage[] = [];
       let cursor: string | null = toCursorUs(target);
       let oldest = target;
       let exhausted = false;
       let painted = base !== null;
       let countAtPlayhead = 0;
+
+      const commit = (forceReplace: boolean): void =>
+        commitWindow(
+          exhausted ? vodStart : Math.max(vodStart, oldest),
+          target,
+          collected,
+          cursor,
+          exhausted,
+          forceReplace,
+        );
+      const measureRate = (): number =>
+        collected.length / (Math.max(250, target - (exhausted ? vodStart : oldest)) / 1_000);
+      const finish = (forceReplace: boolean): void => {
+        // A seek lands in unrelated chat, so its own density replaces the estimate instead of nudging it.
+        messagesPerSecond = base ? (messagesPerSecond + measureRate()) / 2 : measureRate();
+        retry.attempts = 0;
+        commit(forceReplace);
+      };
 
       for (let pageIndex = 0; pageIndex < 24; pageIndex += 1) {
         if (!cursor) {
@@ -215,7 +233,7 @@ export function createReplayChat(options: ReplayChatOptions) {
         const page = await getReplayChatHistory(options.channelId, cursor, controller.signal);
         controller.signal.throwIfAborted();
 
-        collected.push(...page.messages);
+        collected = [...toOldestFirst(page.messages), ...collected];
         for (const message of page.messages) {
           const time = parseReplayTime(message.createdAt);
           if (time >= vodStart && time <= playback.playhead) countAtPlayhead += 1;
@@ -232,21 +250,27 @@ export function createReplayChat(options: ReplayChatOptions) {
           cursor = next;
         }
 
-        const enough = base !== null || countAtPlayhead >= Math.min(limits.active, 40);
-        const done = exhausted || (oldest <= stopAt && enough) || (base === null && countAtPlayhead >= limits.active);
-        const earlyPaint =
-          !done && !painted && oldest <= playback.playhead && countAtPlayhead >= Math.min(40, limits.active);
+        const paintable = countAtPlayhead >= Math.min(limits.active, SeekPaintCount);
+        // Fast chat refills the list from playback in seconds. Load what comes next before older history.
+        const refillsQuickly = measureRate() * 10 >= limits.active;
+        const done =
+          exhausted ||
+          (base
+            ? oldest <= stopAt
+            : countAtPlayhead >= limits.active || (paintable && (refillsQuickly || oldest <= stopAt)));
 
-        if (done || earlyPaint) {
-          const start = exhausted ? vodStart : Math.max(vodStart, oldest);
-          commitWindow(start, target, collected, cursor, exhausted, kind === 'seek' || !painted, done);
+        if (done) {
+          finish(base === null);
+          return;
+        }
+        if (!painted && paintable) {
+          commit(true);
           painted = true;
         }
-        if (done) return;
       }
 
       // Reached page budget (e.g., mega-raid): commit what loaded instead of failing chat.
-      commitWindow(exhausted ? vodStart : Math.max(vodStart, oldest), target, collected, cursor, exhausted, true, true);
+      finish(true);
     })()
       .catch((error: unknown) => handleError(error, controller.signal))
       .finally(() => {
@@ -260,22 +284,23 @@ export function createReplayChat(options: ReplayChatOptions) {
     if (disposed || request || Date.now() < retry.after) return;
 
     const current = playbackSegment();
+    // Once playback outruns the cache by a full list, filling the gap would only load rows that scroll straight off.
+    const missed = current ? ((playback.playhead - current.end) / 1_000) * messagesPerSecond : 0;
     const covered =
-      current !== null && buffer.hasHistoryAt(current, playback.playhead, Math.min(40, limits.active), 180_000);
+      current !== null &&
+      missed < limits.active &&
+      buffer.hasHistoryAt(current, playback.playhead, Math.min(SeekPaintCount, limits.active), 180_000);
 
     if (covered) {
       if (forceSeek || (playback.vodEnd !== null && current.end >= playback.vodEnd)) return;
-      const horizon = Math.round(Math.min(90_000, Math.max(12_000, (120 / Math.max(0.05, rateEstimate)) * 1_000)));
-      const threshold = Math.min(
-        horizon * 0.75,
-        Math.max(8_000, Math.min(horizon * 0.45, 25_000) * Math.max(1, playback.rate)),
-      );
-      if (current.end - playback.playhead >= threshold) return;
+      // Pages load newest to oldest, so nothing ahead can show until the whole step arrives. Size steps by message
+      // count, starting small and growing with the buffer, so fast chat never waits on dozens of pages.
+      const step = Math.min(90_000, Math.max(1_500, (PrefetchMessages / Math.max(0.05, messagesPerSecond)) * 1_000));
+      const ahead = current.end - playback.playhead;
+      if (ahead >= Math.max(8_000, Math.min(step * 0.45, 25_000)) * Math.max(1, playback.rate)) return;
 
-      const target = Math.min(
-        playback.vodEnd ?? Infinity,
-        Math.max(current.end + horizon, playback.playhead + horizon),
-      );
+      const horizon = Math.round(Math.max(step, Math.min(ahead, step * 4)));
+      const target = Math.min(playback.vodEnd ?? Infinity, Math.max(current.end, playback.playhead) + horizon);
       if (target <= current.end) return;
 
       // Overlap 1 full second into the existing segment so whole-second ties at the boundary are never skipped.
@@ -305,11 +330,17 @@ export function createReplayChat(options: ReplayChatOptions) {
       updateMeta(seconds, playback.rate, durationSeconds);
       limits.active = limits.base;
       retry.attempts = 0;
-      retry.after = 0;
-      clearTimer('retry');
+      // Leave a scheduled retry in place so repeated skips cannot hammer Kick through a rate limit.
+      if (!timers.retry) retry.after = 0;
+
+      if (dragging) {
+        const now = performance.now();
+        seekBurst = now - lastSeekAt < SeekBurstMs;
+        lastSeekAt = now;
+      }
 
       const cached = buffer.findCovering(playback.playhead);
-      if (cached && buffer.hasHistoryAt(cached, playback.playhead, Math.min(40, limits.active), 180_000)) {
+      if (cached && buffer.hasHistoryAt(cached, playback.playhead, Math.min(SeekPaintCount, limits.active), 180_000)) {
         clearTimer('scrub');
         clearTimer('loading');
         if (cached !== segment || request?.kind === 'seek') cancelRequest();
@@ -321,7 +352,10 @@ export function createReplayChat(options: ReplayChatOptions) {
       }
 
       segment = null;
-      if (request && (request.kind !== 'seek' || request.playhead !== playback.playhead)) cancelRequest();
+      // seeked can settle slightly off the requested time. A seek already loading that second still covers it.
+      if (request && (request.kind !== 'seek' || Math.abs(playback.playhead - request.playhead) >= 1_000)) {
+        cancelRequest();
+      }
 
       // Keep existing messages visible while loading so seeking swaps cleanly instead of wiping chat blank.
       if (!loading && !timers.loading) {
@@ -332,11 +366,13 @@ export function createReplayChat(options: ReplayChatOptions) {
       }
 
       clearTimer('scrub');
-      if (dragging) {
+      // During rapid skips each press would cancel the previous page, so wait for the presses to settle.
+      const delay = seekBurst ? 250 : dragging ? 120 : 0;
+      if (delay) {
         timers.scrub = setTimeout(() => {
           delete timers.scrub;
           if (!disposed) sync(true);
-        }, 120);
+        }, delay);
         return;
       }
       sync(true);
@@ -383,7 +419,7 @@ export function createReplayChat(options: ReplayChatOptions) {
 
       try {
         let cursor: string | null = current.nextCursor ?? toCursorUs(current.start);
-        const collected: ChatMessage[] = [];
+        let collected: ChatMessage[] = [];
         let oldest = current.start;
         let exhausted = false;
 
@@ -395,7 +431,7 @@ export function createReplayChat(options: ReplayChatOptions) {
           const currentCursor = BigInt(cursor);
           const page = await getReplayChatHistory(options.channelId, cursor, controller.signal);
           controller.signal.throwIfAborted();
-          collected.push(...page.messages);
+          collected = [...toOldestFirst(page.messages), ...collected];
 
           const rawOldest = pageOldestMs(page.messages, page.cursor);
           if (rawOldest !== null && rawOldest < oldest) oldest = rawOldest;
@@ -409,7 +445,7 @@ export function createReplayChat(options: ReplayChatOptions) {
           cursor = next;
         }
 
-        commitWindow(exhausted ? vodStart : oldest, current.end, collected, cursor, exhausted, true, false);
+        commitWindow(exhausted ? vodStart : oldest, current.end, collected, cursor, exhausted, true);
       } catch (error) {
         handleError(error, controller.signal);
       } finally {

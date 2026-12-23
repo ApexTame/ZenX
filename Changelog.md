@@ -8,6 +8,7 @@
 - Fixed: Highlighted messages losing their color when Alternate Backgrounds is on.
 - Fixed: The VOD Download button staying grayed out on finished VODs.
 - Fixed: Downloaded VODs including Kick's ads, freezing partway through, or starting at the wrong time.
+- Fixed: Chat on busy VODs freezing, dumping a wall of messages, or showing messages out of order when you skip around a lot.
 - Improved: Removed Disable Ambient Mode under Appearance > Colors now that Kick no longer uses ambient mode.
 
 # December 20, 2026
