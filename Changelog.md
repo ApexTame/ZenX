@@ -7,7 +7,7 @@
 - Fixed: VOD transcripts in Stream Search repeating the same words twice.
 - Improved: ZenX has a cleaner new look across settings, chat, the emote menu, user cards, mod logs, Stream Search, and the VOD and clip downloaders, with smoother pop-ups.
 - Improved: The emote menu shows larger emotes, has a clearer search bar, and widens to fit your chat.
-- Improved: Mentions of your name stand out in chat, replies have a small icon, and deleted messages are easier to spot.
+- Improved: Mentions of your name stand out in chat, and replies have a small icon.
 - Improved: Sub, gift, raid, reward, and celebration messages in chat share a tidier card with a slim color bar.
 - Improved: VOD chapters are named after the people, places, and activities talked about in that part of the stream, and song sections are detected more reliably.
 - Improved: Text on buttons and highlights stays readable with any color you pick for ZenX Accent Color or your mention highlight.
