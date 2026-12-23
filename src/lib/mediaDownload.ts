@@ -70,6 +70,7 @@ interface Mp4Duration {
 }
 
 const parallelSegmentRequests = 4;
+const recordingPathPattern = /\/ivs\/v1\//u;
 
 function parseAttributes(value: string): Record<string, string> {
   const attributes: Record<string, string> = {};
@@ -129,6 +130,8 @@ export function parseMediaPlaylist(playlist: string, playlistUrl: string): Media
   let pendingDuration = 0;
   let elapsed = 0;
   let range: { offset?: number; length: number } | undefined;
+  // Kick stitches ads between recording segments. They shift the selected range and break the output timeline.
+  const hasStitchedAds = lines.some((line) => !line.startsWith('#') && recordingPathPattern.test(line));
 
   for (const rawLine of lines) {
     const line = rawLine.trim();
@@ -149,6 +152,11 @@ export function parseMediaPlaylist(playlist: string, playlistUrl: string): Media
       continue;
     }
     if (!line || line.startsWith('#') || pendingDuration <= 0) continue;
+    if (hasStitchedAds && !recordingPathPattern.test(line)) {
+      pendingDuration = 0;
+      range = undefined;
+      continue;
+    }
 
     const start = elapsed;
     elapsed += pendingDuration;

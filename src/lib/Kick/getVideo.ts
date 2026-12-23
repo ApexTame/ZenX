@@ -3,6 +3,7 @@ import { createPromiseCache } from '~/lib/http';
 import { getKickClipPlayback, getLegacyKickClipPlayback } from '~/lib/Kick/getClips';
 import { KickApi, kickJson, kickOptionalJson } from '~/lib/Kick/request';
 import { extractIvsManifestUrl, normalizeVodPlayback } from '~/store/vodPlayback';
+import type { VodPlayback } from '~/store/vodPlayback';
 import type { ReplaySource } from '~/types/playback';
 
 export interface ResolvedVodManifest {
@@ -161,14 +162,21 @@ async function getLegacyClipReplaySource(
   };
 }
 
+export async function getVodPlayback(videoId: string, signal?: AbortSignal): Promise<VodPlayback | null> {
+  const payload = await kickOptionalJson(`${KickApi.webOrigin}/api/v1/stream/${encodeURIComponent(videoId)}/playback`, {
+    method: 'POST',
+    // Kick rejects the request without a player name and page type.
+    json: { video_player: { player: { player_name: 'web' } }, video_session: { page_type: 'video' }, user_session: {} },
+    signal,
+  });
+  return normalizeVodPlayback(payload, videoId);
+}
+
 async function resolveVodManifestFromPlayback(
   videoId: string,
   signal?: AbortSignal,
 ): Promise<ResolvedVodManifest | null> {
-  const payload = await kickOptionalJson(`${KickApi.webOrigin}/api/v1/stream/${encodeURIComponent(videoId)}/playback`, {
-    signal,
-  });
-  const normalized = normalizeVodPlayback(payload, videoId);
+  const normalized = await getVodPlayback(videoId, signal);
   if (!normalized) return null;
   return {
     manifestUrl: normalized.manifestUrl,

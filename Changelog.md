@@ -6,6 +6,8 @@
 - Improved: Sub, gift, raid, reward, and celebration messages in chat share a tidier card with a slim color bar.
 - Improved: Text on buttons and highlights stays readable with any color you pick for ZenX Accent Color or your mention highlight.
 - Fixed: Highlighted messages losing their color when Alternate Backgrounds is on.
+- Fixed: The VOD Download button staying grayed out on finished VODs.
+- Fixed: Downloaded VODs including Kick's ads, freezing partway through, or starting at the wrong time.
 - Improved: Removed Disable Ambient Mode under Appearance > Colors now that Kick no longer uses ambient mode.
 
 # December 20, 2026

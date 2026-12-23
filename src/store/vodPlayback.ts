@@ -91,6 +91,7 @@ function updatePlayback(playback: VodPlayback): void {
 export const vodPlayback = {
   getSnapshot: (): VodPlayback | null => currentPlayback,
   getByVideoId: (videoId: string): VodPlayback | null => playbackByVideoId.get(videoId.toLowerCase()) ?? null,
+  update: updatePlayback,
   subscribe(listener: VodPlaybackListener): () => void {
     listeners.add(listener);
     return (): void => {
