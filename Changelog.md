@@ -4,11 +4,13 @@
 - Improved: The emote menu shows larger emotes, has a clearer search bar, and widens to fit your chat.
 - Improved: Mentions of your name stand out in chat, replies have a small icon, and deleted messages are easier to spot.
 - Improved: Sub, gift, raid, reward, and celebration messages in chat share a tidier card with a slim color bar.
+- Improved: VOD chapters are named after the people, places, and activities talked about in that part of the stream, and song sections are detected more reliably.
 - Improved: Text on buttons and highlights stays readable with any color you pick for ZenX Accent Color or your mention highlight.
 - Fixed: Highlighted messages losing their color when Alternate Backgrounds is on.
 - Fixed: The VOD Download button staying grayed out on finished VODs.
 - Fixed: Downloaded VODs including Kick's ads, freezing partway through, or starting at the wrong time.
 - Fixed: Chat on busy VODs freezing, dumping a wall of messages, or showing messages out of order when you skip around a lot.
+- Fixed: VOD transcripts in Stream Search repeating the same words twice.
 - Improved: Removed Disable Ambient Mode under Appearance > Colors now that Kick no longer uses ambient mode.
 
 # December 20, 2026

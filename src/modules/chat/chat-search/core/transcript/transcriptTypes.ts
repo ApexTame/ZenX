@@ -1,7 +1,7 @@
 export const TranscriptSeekLeadInSeconds = 4;
 export const TranscriptSeekTitleLimit = 44;
 
-export type TranscriptSpeechKind = 'speech' | 'lyrics' | 'unknown';
+export type TranscriptSpeechKind = 'speech' | 'lyrics';
 export type TranscriptSectionKind = 'speech' | 'lyrics';
 
 export interface SubtitleTrack {
@@ -54,8 +54,6 @@ export interface SectionSpan {
   firstLine: number;
   lastLine: number;
   kind: TranscriptSectionKind;
-  actionTitle?: string;
-  actionDirect?: boolean;
 }
 
 export interface TranscriptSection {
@@ -74,7 +72,7 @@ export interface TranscriptSection {
 
 export interface TranscriptIndex {
   cues: TranscriptCue[];
-  /** Compact per-cue classification: 0 = speech, 1 = lyrics, 2 = unknown. */
+  /** Compact per-cue classification: 0 = speech, 1 = lyrics. */
   cueKinds: Uint8Array;
   lines: TranscriptLine[];
   normLines: string[];
@@ -121,12 +119,9 @@ export interface TranscriptLoadProgress {
 
 export const CueKindSpeech = 0;
 export const CueKindLyrics = 1;
-export const CueKindUnknown = 2;
 
 export function decodeCueKind(code: number | undefined): TranscriptSpeechKind {
-  if (code === CueKindLyrics) return 'lyrics';
-  if (code === CueKindUnknown) return 'unknown';
-  return 'speech';
+  return code === CueKindLyrics ? 'lyrics' : 'speech';
 }
 
 export const EmptyTranscriptIndex: TranscriptIndex = {

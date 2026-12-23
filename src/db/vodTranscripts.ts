@@ -6,14 +6,15 @@ export interface VodTranscriptCacheRecord {
   videoId: string;
   trackId: string;
   language: string;
+  title: string;
   duration: number;
   cues: RawVttCue[];
   updatedAt: number;
 }
 
 const MaxCachedVodTranscripts = 40;
-// v5 preserves repeated cues across >4s gaps so refrain/lyrics detection works on warm cache hits.
-const CacheSchemaVersion = 5;
+// v6 stores roll-up captions without repeated rows. Older records contain every row twice.
+const CacheSchemaVersion = 6;
 
 function createVodTranscriptCacheKey(videoId: string, trackId: string): string {
   return `v${CacheSchemaVersion}:${videoId.toLowerCase()}:${trackId.toLowerCase()}`;

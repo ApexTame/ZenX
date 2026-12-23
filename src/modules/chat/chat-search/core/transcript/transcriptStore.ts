@@ -1,5 +1,7 @@
-import { classifyCueSpeechKinds } from '~/modules/chat/chat-search/core/transcript/lyricsClassifier';
-import { detectTranscriptSections } from '~/modules/chat/chat-search/core/transcript/sectionDetector';
+import { decodeRollUpCaptions } from '~/modules/chat/chat-search/core/transcript/captionDecoder';
+import { createChapters } from '~/modules/chat/chat-search/core/transcript/chapters';
+import type { StreamNames } from '~/modules/chat/chat-search/core/transcript/chapterTopics';
+import { classifySongCues } from '~/modules/chat/chat-search/core/transcript/songDetector';
 import {
   CueKindLyrics,
   CueKindSpeech,
@@ -13,167 +15,12 @@ import type {
   TranscriptIndex,
   TranscriptLine,
 } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
-import {
-  normalizeTranscriptText,
-  normalizeWord,
-  tokenizeNormalized,
-} from '~/modules/chat/chat-search/core/transcript/transcriptText';
+import { normalizeTranscriptText, tokenizeNormalized } from '~/modules/chat/chat-search/core/transcript/transcriptText';
 
 const LineWindowSeconds = 18;
 const LineGapBreakSeconds = 3.5;
 const LineMaxChars = 240;
 const LineSentenceBreakChars = 130;
-const MaxChainGapSeconds = 6;
-const MaxDuplicateCollapseGapSeconds = 4;
-
-function splitWords(text: string): string[] {
-  return text.split(' ').filter(Boolean);
-}
-
-function isExactPrefixContinuation(prev: RawVttCue, next: RawVttCue): boolean {
-  return (
-    next.start - prev.end <= MaxChainGapSeconds &&
-    next.text.length > prev.text.length &&
-    next.text.startsWith(prev.text)
-  );
-}
-
-function isNormalizedPrefixContinuation(prev: RawVttCue, next: RawVttCue): boolean {
-  if (next.start - prev.end > MaxChainGapSeconds) return false;
-  const prevWords = splitWords(prev.text).map(normalizeWord).filter(Boolean);
-  const nextWords = splitWords(next.text).map(normalizeWord).filter(Boolean);
-  if (prevWords.length === 0 || nextWords.length < prevWords.length) return false;
-
-  for (let i = 0; i < prevWords.length - 1; i += 1) {
-    if (prevWords[i] !== nextWords[i]) return false;
-  }
-
-  const lastPrev = prevWords[prevWords.length - 1]!;
-  const matchingNext = nextWords[prevWords.length - 1]!;
-  return matchingNext === lastPrev ? nextWords.length > prevWords.length : matchingNext.startsWith(lastPrev);
-}
-
-/**
- * Deduplicates Kick's rolling IVS live-ASR WebVTT cues while preserving repeated lyric lines across gaps:
- * 1. Sorts chronologically and collapses identical overlapping/adjacent updates (within 4s).
- * 2. Walks growing prefix chains, holding back unfinished trailing words until completed.
- * 3. Strips Kick ASR's single-word echo across speech pauses.
- */
-export function deduplicateVttCues(rawCues: RawVttCue[]): TranscriptCue[] {
-  if (!rawCues.length) return [];
-
-  const sorted = [...rawCues].sort((a, b) => a.start - b.start || a.end - b.end);
-  const unique: RawVttCue[] = [];
-
-  for (const cue of sorted) {
-    const prev = unique[unique.length - 1];
-    if (prev && prev.text === cue.text && cue.start - prev.end <= MaxDuplicateCollapseGapSeconds) {
-      prev.end = Math.max(prev.end, cue.end);
-    } else {
-      unique.push({ start: cue.start, end: cue.end, text: cue.text });
-    }
-  }
-
-  const result: TranscriptCue[] = [];
-  let i = 0;
-
-  while (i < unique.length) {
-    let end = i;
-    while (
-      end + 1 < unique.length &&
-      (isExactPrefixContinuation(unique[end]!, unique[end + 1]!) ||
-        isNormalizedPrefixContinuation(unique[end]!, unique[end + 1]!))
-    ) {
-      end += 1;
-    }
-
-    if (end === i) {
-      const only = unique[i]!;
-      result.push({ start: only.start, end: only.end, text: only.text });
-      i += 1;
-      continue;
-    }
-
-    let allExact = true;
-    for (let k = i; k < end; k += 1) {
-      if (!isExactPrefixContinuation(unique[k]!, unique[k + 1]!)) {
-        allExact = false;
-        break;
-      }
-    }
-
-    if (allExact) {
-      let charCursor = 0;
-      for (let k = i; k <= end; k += 1) {
-        const cur = unique[k]!;
-        const next = k < end ? unique[k + 1] : undefined;
-        let cutEnd = cur.text.length;
-
-        if (next && !/\s/u.test(next.text[cur.text.length] ?? ' ') && !/\s$/u.test(cur.text)) {
-          const lastSpace = cur.text.lastIndexOf(' ');
-          cutEnd = lastSpace > charCursor ? lastSpace : charCursor;
-        }
-
-        const piece = cur.text.slice(charCursor, cutEnd).trim();
-        if (piece) result.push({ start: cur.start, end: cur.end, text: piece });
-        charCursor = cutEnd;
-      }
-    } else {
-      let wordCursor = 0;
-      for (let k = i; k <= end; k += 1) {
-        const cur = unique[k]!;
-        const next = k < end ? unique[k + 1] : undefined;
-        const curWords = splitWords(cur.text);
-        let cutWord = curWords.length;
-
-        if (next && curWords.length > wordCursor) {
-          const nextWords = splitWords(next.text);
-          const lastWordNorm = normalizeWord(curWords[curWords.length - 1]!);
-          const nextAlignedNorm = normalizeWord(nextWords[curWords.length - 1] ?? '');
-          if (
-            lastWordNorm &&
-            nextAlignedNorm &&
-            nextAlignedNorm !== lastWordNorm &&
-            nextAlignedNorm.startsWith(lastWordNorm)
-          ) {
-            cutWord = Math.max(wordCursor, curWords.length - 1);
-          }
-        }
-
-        const piece = curWords.slice(wordCursor, cutWord).join(' ').trim();
-        if (piece) result.push({ start: cur.start, end: cur.end, text: piece });
-        wordCursor = cutWord;
-      }
-    }
-
-    i = end + 1;
-  }
-
-  for (let k = 1; k < result.length; k += 1) {
-    const prev = result[k - 1]!;
-    const cur = result[k]!;
-    if (cur.start - prev.end < 1.2) continue;
-    const prevWords = splitWords(prev.text);
-    const curWords = splitWords(cur.text);
-    if (!prevWords.length || curWords.length < 2) continue;
-    const lastPrevNorm = normalizeWord(prevWords[prevWords.length - 1]!);
-    const firstCurNorm = normalizeWord(curWords[0]!);
-    if (lastPrevNorm && lastPrevNorm === firstCurNorm) {
-      cur.text = curWords.slice(1).join(' ').trim();
-    }
-  }
-
-  const cleaned = result.filter((cue) => cue.text.length > 0);
-  for (let k = 0; k < cleaned.length - 1; k += 1) {
-    const cur = cleaned[k]!;
-    const next = cleaned[k + 1]!;
-    if (cur.end > next.start || cur.end <= cur.start) {
-      cur.end = Math.max(cur.start, next.start);
-    }
-  }
-
-  return cleaned;
-}
 
 export function buildTranscriptLines(cues: TranscriptCue[], cueKinds?: Uint8Array): TranscriptLine[] {
   if (!cues.length) return [];
@@ -236,15 +83,14 @@ export function buildTranscriptLines(cues: TranscriptCue[], cueKinds?: Uint8Arra
 
 export function buildTranscriptIndexFromCues(
   cues: TranscriptCue[],
-  durationSeconds = 0,
-  includeSections = true,
+  durationSeconds: number,
+  names: StreamNames,
 ): TranscriptIndex {
   if (!cues.length) return EmptyTranscriptIndex;
 
-  const cueKinds = includeSections ? classifyCueSpeechKinds(cues) : new Uint8Array(cues.length);
+  const cueKinds = classifySongCues(cues);
   const lines = buildTranscriptLines(cues, cueKinds);
   const normLines = new Array<string>(lines.length);
-  const lineTokens = new Array<string[]>(lines.length);
   const invertedIndex = new Map<string, number[]>();
   const lineTokenCounts = new Uint16Array(lines.length);
   let totalTokens = 0;
@@ -253,7 +99,6 @@ export function buildTranscriptIndexFromCues(
     const norm = normalizeTranscriptText(lines[i]!.text);
     normLines[i] = norm;
     const tokens = tokenizeNormalized(norm);
-    lineTokens[i] = tokens;
     lineTokenCounts[i] = Math.min(65_535, tokens.length);
     totalTokens += tokens.length;
 
@@ -272,7 +117,7 @@ export function buildTranscriptIndexFromCues(
 
   const lastCueEnd = cues[cues.length - 1]?.end ?? 0;
   const duration = Math.max(durationSeconds, lastCueEnd);
-  const sections = includeSections ? detectTranscriptSections(lines, cues, lineTokens, invertedIndex, duration) : [];
+  const sections = createChapters(lines, cues, duration, names);
 
   return {
     cues,
@@ -289,18 +134,20 @@ export function buildTranscriptIndexFromCues(
 
 /**
  * Buffers segment WebVTT cues during high-concurrency fetching and builds the full
- * deduplicated index with chapters once all segments are available.
+ * decoded index with chapters once all segments are available.
  */
 export class IncrementalTranscriptStore {
   readonly segments: SubtitleSegment[];
   readonly duration: number;
+  private readonly names: StreamNames;
   private readonly cuesBySegment = new Map<number, RawVttCue[]>();
   private cachedSnapshot: TranscriptIndex = EmptyTranscriptIndex;
   private dirty = false;
 
-  constructor(segments: SubtitleSegment[], duration = 0) {
+  constructor(segments: SubtitleSegment[], duration: number, names: StreamNames) {
     this.segments = segments;
     this.duration = duration;
+    this.names = names;
   }
 
   hasSegment(index: number): boolean {
@@ -332,8 +179,7 @@ export class IncrementalTranscriptStore {
       return this.cachedSnapshot;
     }
 
-    const deduped = deduplicateVttCues(rawCues);
-    this.cachedSnapshot = buildTranscriptIndexFromCues(deduped, this.duration, true);
+    this.cachedSnapshot = buildTranscriptIndexFromCues(decodeRollUpCaptions(rawCues), this.duration, this.names);
     return this.cachedSnapshot;
   }
 }

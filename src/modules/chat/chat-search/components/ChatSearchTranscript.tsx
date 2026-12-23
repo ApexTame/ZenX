@@ -4,7 +4,7 @@ import CaptionsIcon from '~/assets/Icons/ModuleIcons/CaptionsIcon';
 import { ChatSearchTranscriptControls } from '~/modules/chat/chat-search/components/ChatSearchTranscriptControls';
 import { ChatSearchTranscriptList } from '~/modules/chat/chat-search/components/ChatSearchTranscriptList';
 import { formatSearchTime } from '~/modules/chat/chat-search/core/searchTime';
-import { findSectionIndexAtTime } from '~/modules/chat/chat-search/core/transcript/sectionDetector';
+import { findSectionIndexAtTime } from '~/modules/chat/chat-search/core/transcript/chapters';
 import { TranscriptSeekLeadInSeconds } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
 import type { TranscriptMatch, TranscriptSection } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
 import type { SearchPanelState } from '~/modules/chat/chat-search/hooks/useSearchPanel';

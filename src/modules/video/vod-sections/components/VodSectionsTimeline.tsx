@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { watchNativeVodSeekLabel } from '~/composables/clampVodSeekPreview';
-import { findSectionAtTime } from '~/modules/chat/chat-search/core/transcript/sectionDetector';
+import { findSectionAtTime } from '~/modules/chat/chat-search/core/transcript/chapters';
 import { TranscriptSeekTitleLimit } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
 import { getVodTranscriptEntry } from '~/modules/chat/chat-search/core/transcript/vodTranscriptHub';
 

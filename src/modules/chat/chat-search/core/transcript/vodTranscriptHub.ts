@@ -89,6 +89,13 @@ export interface VodTranscriptHubSnapshot {
 
 type Listener = () => void;
 
+interface TranscriptSource {
+  manifestUrl: string;
+  duration: number;
+  language: string | null;
+  title: string;
+}
+
 const MaxRetainedVideos = 6;
 
 function createInitialSnapshot(channelSlug: string, videoId: string): VodTranscriptHubSnapshot {
@@ -112,6 +119,7 @@ class VodTranscriptEntry {
   private controller: AbortController | null = null;
   private manifestUrl: string | null = null;
   private vodLanguage: string | null = null;
+  private vodTitle = '';
   private activePlaylistUrl: string | null = null;
 
   constructor(channelSlug: string, videoId: string) {
@@ -185,19 +193,21 @@ class VodTranscriptEntry {
     channelSlug: string,
     videoId: string,
     signal: AbortSignal,
-  ): Promise<{ manifestUrl: string; duration: number; language: string | null } | null> {
+  ): Promise<TranscriptSource | null> {
     const base = {
       duration: this.snapshot.duration,
       language: this.vodLanguage,
+      title: this.vodTitle,
     };
     const pick = (
-      source: { manifestUrl: string; duration?: number; language?: string | null } | null,
-    ): { manifestUrl: string; duration: number; language: string | null } | null =>
+      source: (Pick<TranscriptSource, 'manifestUrl'> & Partial<TranscriptSource>) | null,
+    ): TranscriptSource | null =>
       source
         ? {
             manifestUrl: source.manifestUrl,
             duration: source.duration && source.duration > 0 ? source.duration : base.duration,
             language: source.language ?? base.language,
+            title: source.title || base.title,
           }
         : null;
 
@@ -229,7 +239,7 @@ class VodTranscriptEntry {
       if (signal.aborted) return;
       if (cached && cached.cues.length > 0) {
         const duration = Math.max(this.snapshot.duration, cached.duration);
-        const index = buildTranscriptIndexFromCues(cached.cues, duration, true);
+        const index = buildTranscriptIndexFromCues(cached.cues, duration, { channelSlug, title: cached.title });
         this.clearController(controller);
         this.emit({
           status: 'ready',
@@ -245,7 +255,7 @@ class VodTranscriptEntry {
       }
     }
 
-    let source: { manifestUrl: string; duration: number; language: string | null } | null;
+    let source: TranscriptSource | null;
     try {
       source = await this.resolveManifest(channelSlug, videoId, signal);
       if (signal.aborted) return;
@@ -262,6 +272,7 @@ class VodTranscriptEntry {
 
     this.manifestUrl = source.manifestUrl;
     this.vodLanguage = source.language;
+    this.vodTitle = source.title;
 
     let tracks: SubtitleTrack[];
     try {
@@ -309,6 +320,7 @@ class VodTranscriptEntry {
         this.snapshot.videoId,
         track,
         this.snapshot.duration,
+        { channelSlug: this.snapshot.channelSlug, title: this.vodTitle },
         (progress) => {
           if (signal.aborted) return;
           this.emit({

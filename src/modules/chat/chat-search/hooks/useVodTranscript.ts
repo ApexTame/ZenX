@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { getKickRoute } from '~/common/kickRoute';
 import { formatSearchTime } from '~/modules/chat/chat-search/core/searchTime';
-import { findSectionAtTime } from '~/modules/chat/chat-search/core/transcript/sectionDetector';
+import { findSectionAtTime } from '~/modules/chat/chat-search/core/transcript/chapters';
 import { exportTranscriptAsText } from '~/modules/chat/chat-search/core/transcript/transcriptLoader';
 import { searchTranscript } from '~/modules/chat/chat-search/core/transcript/transcriptSearch';
 import { EmptyTranscriptIndex } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';

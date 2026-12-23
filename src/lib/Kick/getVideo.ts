@@ -10,6 +10,7 @@ export interface ResolvedVodManifest {
   manifestUrl: string;
   duration: number;
   language: string | null;
+  title: string;
 }
 
 const channelVideosCache = createPromiseCache<number, Record<string, unknown>[]>({
@@ -182,6 +183,7 @@ async function resolveVodManifestFromPlayback(
     manifestUrl: normalized.manifestUrl,
     duration: normalized.duration,
     language: normalized.language ?? null,
+    title: normalized.title,
   };
 }
 
@@ -206,6 +208,7 @@ async function resolveVodManifestFromVideoApi(
     manifestUrl,
     duration: normalizeVodDurationSeconds(livestream?.duration ?? payload?.duration),
     language: readString(livestream, 'language') ?? readString(payload, 'language'),
+    title: readString(livestream, 'session_title') ?? '',
   };
 }
 
@@ -230,6 +233,7 @@ async function resolveVodManifestFromListings(
         manifestUrl,
         duration: normalizeVodDurationSeconds(directMatch.duration),
         language: readString(directMatch, 'language'),
+        title: readString(directMatch, 'session_title') ?? '',
       };
     }
   }
@@ -266,6 +270,7 @@ async function resolveVodManifestFromListings(
     manifestUrl,
     duration: normalizeVodDurationSeconds(target.duration ?? byStartTime?.duration),
     language: readString(target, 'language') ?? readString(byStartTime ?? null, 'language'),
+    title: readString(byStartTime ?? null, 'session_title') ?? '',
   };
 }
 

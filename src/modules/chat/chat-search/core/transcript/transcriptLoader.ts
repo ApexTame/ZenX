@@ -1,4 +1,5 @@
 import { getCachedVodTranscript, saveCachedVodTranscript } from '~/db/vodTranscripts';
+import type { StreamNames } from '~/modules/chat/chat-search/core/transcript/chapterTopics';
 import {
   buildTranscriptIndexFromCues,
   IncrementalTranscriptStore,
@@ -46,6 +47,7 @@ function getOrCreateTrackStore(
   playlistUrl: string,
   segments: SubtitleSegment[],
   duration: number,
+  names: StreamNames,
 ): IncrementalTranscriptStore {
   const existing = trackCache.get(playlistUrl);
   if (existing) {
@@ -54,7 +56,7 @@ function getOrCreateTrackStore(
     return existing;
   }
 
-  const store = new IncrementalTranscriptStore(segments, duration);
+  const store = new IncrementalTranscriptStore(segments, duration, names);
   trackCache.set(playlistUrl, store);
   if (trackCache.size > MaxCachedTracks) {
     const oldest = trackCache.keys().next().value;
@@ -100,6 +102,7 @@ export async function loadVodTranscript(
   videoId: string,
   track: SubtitleTrack,
   knownDuration: number,
+  names: StreamNames,
   onProgress: (progress: TranscriptLoadProgress) => void,
   signal: AbortSignal,
 ): Promise<void> {
@@ -108,7 +111,7 @@ export async function loadVodTranscript(
   signal.throwIfAborted();
   if (cached && cached.cues.length > 0) {
     const duration = Math.max(knownDuration, cached.duration);
-    const index = buildTranscriptIndexFromCues(cached.cues, duration, true);
+    const index = buildTranscriptIndexFromCues(cached.cues, duration, { ...names, title: names.title || cached.title });
     onProgress({
       index,
       loadedSegments: index.cues.length,
@@ -127,7 +130,7 @@ export async function loadVodTranscript(
 
     const parsed = parseSubtitlePlaylist(await playlistResponse.text(), track.playlistUrl);
     const duration = Math.max(knownDuration, parsed.totalSeconds);
-    store = getOrCreateTrackStore(track.playlistUrl, parsed.segments, duration);
+    store = getOrCreateTrackStore(track.playlistUrl, parsed.segments, duration, names);
   }
 
   const totalSegments = store.segments.length;
@@ -220,6 +223,7 @@ export async function loadVodTranscript(
       videoId,
       trackId: cacheTrackId,
       language: track.language,
+      title: names.title,
       duration: finalIndex.duration,
       cues: finalIndex.cues,
     }).catch(() => undefined);

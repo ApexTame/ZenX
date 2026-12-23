@@ -5,7 +5,7 @@ import ChevronRightIcon from '~/assets/Icons/ControlIcons/ChevronRightIcon';
 import LoadingIcon from '~/assets/Icons/ControlIcons/LoadingIcon';
 import CaptionsIcon from '~/assets/Icons/ModuleIcons/CaptionsIcon';
 import { formatCompactSearchTime } from '~/modules/chat/chat-search/core/searchTime';
-import { findSectionAtTime } from '~/modules/chat/chat-search/core/transcript/sectionDetector';
+import { findSectionAtTime } from '~/modules/chat/chat-search/core/transcript/chapters';
 import { TranscriptSeekLeadInSeconds } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
 import type {
   TranscriptHighlight,
