@@ -12,7 +12,7 @@
     outline: 0;
 
     &:focus {
-      border-color: var(--zenx-border);
+      border-color: var(--zenx-accent);
     }
   }
 
@@ -21,14 +21,14 @@
     align-items: center;
     gap: 10px;
     padding: 10px 12px;
-    border: 1px solid var(--zenx-border-subtle);
-    border-radius: var(--zenx-radius);
-    background: var(--zenx-input-background);
-    transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease;
+    border-radius: var(--zenx-radius-large);
+    background: var(--zenx-background-elevated);
+    transition:
+      background-color 120ms ease,
+      opacity 120ms ease;
 
     &:hover {
-      border-color: var(--zenx-input-border);
-      background: var(--zenx-settings-hover);
+      background: var(--zenx-surface-active);
     }
 
     &[data-disabled] {
@@ -60,15 +60,14 @@
 
   .zenx-keywords-pill {
     padding: 1px 6px;
-    border: 1px solid var(--zenx-border-subtle);
     border-radius: var(--zenx-radius);
-    background: var(--zenx-settings-hover);
+    background: var(--zenx-surface-active);
     color: var(--zenx-text-muted);
     font-size: 11px;
     font-weight: 600;
 
     &[data-action='ban'] {
-      border-color: color-mix(in srgb, var(--zenx-accent) 40%, transparent);
+      background: color-mix(in srgb, var(--zenx-accent) 17%, transparent);
       color: var(--zenx-accent);
     }
   }
@@ -147,25 +146,23 @@
 
   .zenx-keywords-preset {
     padding: 4px 10px;
-    border: 1px solid var(--zenx-input-border);
+    border: 0;
     border-radius: var(--zenx-radius);
-    background: var(--zenx-input-background);
-    color: var(--zenx-text-muted);
+    background: var(--zenx-surface-active);
+    color: var(--zenx-text);
     font: inherit;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     cursor: pointer;
 
     &:hover,
     &:focus-visible {
-      border-color: var(--zenx-border);
-      color: var(--zenx-text);
+      background: var(--zenx-surface-hover);
     }
 
     &[data-active] {
-      border-color: var(--zenx-accent);
-      background: color-mix(in srgb, var(--zenx-accent) 18%, transparent);
-      color: var(--zenx-text);
+      background: var(--zenx-accent);
+      color: var(--zenx-accent-contrast);
     }
   }
 
@@ -203,11 +200,10 @@
     align-items: center;
     gap: 6px;
     padding: 3px 8px;
-    border: 1px solid var(--zenx-border);
     border-radius: var(--zenx-radius);
-    background: var(--zenx-settings-hover);
+    background: var(--zenx-surface-active);
     color: var(--zenx-text);
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .zenx-keywords-chip-remove {

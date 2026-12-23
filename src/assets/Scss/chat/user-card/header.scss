@@ -7,10 +7,9 @@
     grid-template-columns: 44px minmax(0, 1fr) auto;
     grid-template-rows: auto auto;
     align-items: center;
-    gap: 2px 9px;
-    padding: 10px 12px;
+    gap: 3px 11px;
+    padding: 12px;
     border-bottom: 1px solid var(--zenx-border-subtle);
-    background: var(--zenx-background-elevated);
     cursor: move;
     touch-action: none;
 
@@ -27,11 +26,10 @@
       height: 44px;
       place-items: center;
       overflow: visible;
-      border: 1px solid var(--zenx-border);
       border-radius: 50%;
-      background: var(--zenx-settings-hover);
+      background: var(--zenx-surface-active);
       font-size: 18px;
-      font-weight: 750;
+      font-weight: 700;
       grid-row: 1/3;
       align-self: start;
 
@@ -60,7 +58,6 @@
         padding: 1px 5px;
         border-radius: 3px;
         background: var(--zenx-kick-accent-color, #53fc18);
-        box-shadow: 0 1px 4px rgb(0 0 0 / 50%);
         color: var(--zenx-text-contrast);
         font-size: 8px;
         font-weight: 800;
@@ -84,8 +81,8 @@
         align-items: center;
         overflow: hidden;
         border-radius: 2px;
-        font-size: 14px;
-        font-weight: 800;
+        font-size: 15px;
+        font-weight: 700;
         text-decoration: none;
         text-overflow: ellipsis;
         white-space: nowrap;

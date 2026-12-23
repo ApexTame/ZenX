@@ -29,4 +29,12 @@
       text-decoration: underline;
     }
   }
+
+  [data-user-highlight] .zenx-mention-token[data-self] {
+    padding: 1px 5px;
+    color: var(--zenx-highlight-contrast) !important;
+    background: var(--zenx-highlight-color);
+    border-radius: 4px;
+    font-weight: 600;
+  }
 }

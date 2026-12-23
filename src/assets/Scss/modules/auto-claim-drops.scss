@@ -9,8 +9,7 @@
 .zenx-drops-campaign {
   overflow: hidden;
   background: var(--zenx-background-elevated);
-  border: 1px solid var(--zenx-border-subtle);
-  border-radius: var(--zenx-radius);
+  border-radius: var(--zenx-radius-large);
 }
 
 .zenx-drops-heading {
@@ -25,12 +24,12 @@
   }
 
   > div > span:first-child {
-    font-weight: 650;
+    font-weight: 600;
   }
 
   > div > span:last-child {
     color: var(--zenx-text-muted);
-    font-size: 11px;
+    font-size: 12px;
   }
 }
 
@@ -72,7 +71,7 @@
   > span:last-child {
     flex: none;
     color: var(--zenx-text-secondary);
-    font-size: 11px;
+    font-size: 12px;
     font-variant-numeric: tabular-nums;
   }
 
@@ -84,13 +83,13 @@
 .zenx-drops-time,
 .zenx-drops-empty {
   color: var(--zenx-text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .zenx-drops-progress {
-  height: 3px;
+  height: 4px;
   overflow: hidden;
-  background: var(--zenx-border);
+  background: var(--zenx-control-track);
   border-radius: 2px;
 
   > span {
@@ -102,7 +101,7 @@
 
 .zenx-drops-error {
   color: var(--zenx-accent);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 @media (max-width: 680px) {

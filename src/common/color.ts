@@ -6,6 +6,19 @@ export function normalizeHexColor(value: string): string | null {
   return /^(?:[\da-f]{6}|[\da-f]{8})$/i.test(compact) ? `#${compact.toUpperCase()}` : null;
 }
 
+function toLinearChannel(value: number): number {
+  return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+}
+
+/** Black or near-white, whichever reads better on top of the given fill. */
+export function getContrastColor(value: string): string {
+  const hex = normalizeHexColor(value) ?? '#000000';
+  const [red, green, blue] = [1, 3, 5].map((start) =>
+    toLinearChannel(Number.parseInt(hex.slice(start, start + 2), 16) / 255),
+  );
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.179 ? '#000000' : '#F4F4F4';
+}
+
 export interface HsvColor {
   hue: number;
   saturation: number;

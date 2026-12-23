@@ -4,6 +4,14 @@ import { useEmoteMenu } from '~/app/chat/emote-menu/useEmoteMenu';
 import { EmoteMenuHeader } from '~/app/chat/emote-menu/EmoteMenuHeader';
 import { EmoteMenuTabs } from '~/app/chat/emote-menu/EmoteMenuTabs';
 import { EmoteSet } from '~/app/chat/emote-menu/EmoteSet';
+import {
+  GridColumns,
+  GridPadding,
+  RowGap,
+  RowHeight,
+  RowStride,
+  SetHeaderHeight,
+} from '~/app/chat/emote-menu/emoteGrid';
 
 interface EmoteMenuProps {
   emotes: ChatEmote[];
@@ -12,17 +20,8 @@ interface EmoteMenuProps {
   onSelect: (emote: ChatEmote) => void;
 }
 
-const SET_HEADER_HEIGHT = 36;
-const GRID_PADDING = 8;
-const ROW_HEIGHT = 73;
-const ROW_GAP = 4;
-const ROW_STRIDE = ROW_HEIGHT + ROW_GAP;
 const OVERSCAN_ROWS = 3;
 const DEFAULT_VIEWPORT_HEIGHT = 340;
-
-function getGridColumns(): number {
-  return typeof window !== 'undefined' && window.innerWidth <= 390 ? 5 : 6;
-}
 
 export function EmoteMenu({ emotes, loading, onClose, onSelect }: EmoteMenuProps): React.JSX.Element {
   const { filter, query, collapsedSets, favorites, searchInput, sets, setFilter, setQuery, toggleSet, toggleFavorite } =
@@ -30,7 +29,6 @@ export function EmoteMenu({ emotes, loading, onClose, onSelect }: EmoteMenuProps
   const bodyRef = useRef<HTMLDivElement>(null);
   const [scrollRow, setScrollRow] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(DEFAULT_VIEWPORT_HEIGHT);
-  const [columns, setColumns] = useState(getGridColumns);
 
   useLayoutEffect(() => {
     const body = bodyRef.current;
@@ -39,7 +37,7 @@ export function EmoteMenu({ emotes, loading, onClose, onSelect }: EmoteMenuProps
 
     const syncScroll = (): void => {
       frame = 0;
-      const nextRow = Math.floor(body.scrollTop / ROW_STRIDE);
+      const nextRow = Math.floor(body.scrollTop / RowStride);
       setScrollRow((current) => (current === nextRow ? current : nextRow));
     };
     const scheduleScroll = (): void => {
@@ -47,20 +45,16 @@ export function EmoteMenu({ emotes, loading, onClose, onSelect }: EmoteMenuProps
     };
     const syncSize = (): void => {
       const nextHeight = body.clientHeight || DEFAULT_VIEWPORT_HEIGHT;
-      const nextColumns = getGridColumns();
       setViewportHeight((current) => (current === nextHeight ? current : nextHeight));
-      setColumns((current) => (current === nextColumns ? current : nextColumns));
     };
 
     syncSize();
     body.addEventListener('scroll', scheduleScroll, { passive: true });
-    window.addEventListener('resize', syncSize);
     const resizeObserver = new ResizeObserver(syncSize);
     resizeObserver.observe(body);
     return (): void => {
       window.cancelAnimationFrame(frame);
       body.removeEventListener('scroll', scheduleScroll);
-      window.removeEventListener('resize', syncSize);
       resizeObserver.disconnect();
     };
   }, []);
@@ -80,22 +74,22 @@ export function EmoteMenu({ emotes, loading, onClose, onSelect }: EmoteMenuProps
     setFilter(nextFilter);
   };
 
-  const scrollTop = scrollRow * ROW_STRIDE;
-  const overscanPx = OVERSCAN_ROWS * ROW_STRIDE;
+  const scrollTop = scrollRow * RowStride;
+  const overscanPx = OVERSCAN_ROWS * RowStride;
   const visibleTop = scrollTop - overscanPx;
-  const visibleBottom = scrollTop + viewportHeight + ROW_STRIDE + overscanPx;
+  const visibleBottom = scrollTop + viewportHeight + RowStride + overscanPx;
 
   let offsetY = 0;
   const virtualSets = sets.map((set) => {
     const collapsed = collapsedSets.has(set.key);
-    const totalRows = collapsed ? 0 : Math.ceil(set.emotes.length / columns);
-    const gridHeight = totalRows > 0 ? GRID_PADDING * 2 + totalRows * ROW_HEIGHT + (totalRows - 1) * ROW_GAP : 0;
-    const gridTop = offsetY + SET_HEADER_HEIGHT + GRID_PADDING;
+    const totalRows = collapsed ? 0 : Math.ceil(set.emotes.length / GridColumns);
+    const gridHeight = totalRows > 0 ? GridPadding * 2 + totalRows * RowHeight + (totalRows - 1) * RowGap : 0;
+    const gridTop = offsetY + SetHeaderHeight + GridPadding;
     const startRow =
-      totalRows > 0 ? Math.max(0, Math.min(totalRows, Math.floor((visibleTop - gridTop) / ROW_STRIDE))) : 0;
+      totalRows > 0 ? Math.max(0, Math.min(totalRows, Math.floor((visibleTop - gridTop) / RowStride))) : 0;
     const endRow =
-      totalRows > 0 ? Math.max(startRow, Math.min(totalRows, Math.ceil((visibleBottom - gridTop) / ROW_STRIDE))) : 0;
-    offsetY += SET_HEADER_HEIGHT + gridHeight;
+      totalRows > 0 ? Math.max(startRow, Math.min(totalRows, Math.ceil((visibleBottom - gridTop) / RowStride))) : 0;
+    offsetY += SetHeaderHeight + gridHeight;
     return { set, collapsed, totalRows, gridHeight, startRow, endRow };
   });
 
@@ -112,7 +106,6 @@ export function EmoteMenu({ emotes, loading, onClose, onSelect }: EmoteMenuProps
               key={set.key}
               set={set}
               collapsed={collapsed}
-              columns={columns}
               totalRows={totalRows}
               gridHeight={gridHeight}
               startRow={startRow}

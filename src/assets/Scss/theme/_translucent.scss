@@ -6,6 +6,7 @@
   --zenx-theme-card: color-mix(in srgb, var(--zenx-background-elevated) 58%, transparent);
   --zenx-theme-hover: color-mix(in srgb, var(--zenx-settings-hover) 70%, transparent);
   --zenx-theme-active: color-mix(in srgb, var(--zenx-surface-active) 74%, transparent);
+  --zenx-theme-surface-hover: color-mix(in srgb, var(--zenx-surface-hover) 78%, transparent);
   --zenx-theme-inset: color-mix(in srgb, var(--zenx-surface-inset) 58%, transparent);
   --zenx-theme-panel-filter: blur(24px) saturate(150%);
   --zenx-theme-popover-filter: blur(20px) saturate(145%);
@@ -19,6 +20,7 @@
     --zenx-theme-card: var(--zenx-background-elevated);
     --zenx-theme-hover: var(--zenx-settings-hover);
     --zenx-theme-active: var(--zenx-surface-active);
+    --zenx-theme-surface-hover: var(--zenx-surface-hover);
     --zenx-theme-inset: var(--zenx-surface-inset);
     --zenx-theme-panel-filter: none;
     --zenx-theme-popover-filter: none;

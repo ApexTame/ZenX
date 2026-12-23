@@ -1,0 +1,28 @@
+@mixin card {
+  width: auto;
+  margin: 3px 8px;
+  padding: 9px 12px;
+  border-radius: var(--zenx-radius-large);
+  background: var(--zenx-event-bg-color);
+  color: var(--zenx-text);
+  font-size: inherit;
+  line-height: 1.45;
+}
+
+// A separate bar stays straight; a real border-left would bend around the rounded corners.
+@mixin accent-card {
+  @include card;
+  position: relative;
+  padding-left: 15px;
+
+  &::after {
+    position: absolute;
+    inset-block: 9px;
+    left: 5px;
+    width: 3px;
+    border-radius: 999px;
+    background: var(--zenx-event-accent, var(--zenx-kick-accent-color, var(--zenx-kick-green)));
+    content: '';
+    pointer-events: none;
+  }
+}

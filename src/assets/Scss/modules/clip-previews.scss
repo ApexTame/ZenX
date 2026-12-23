@@ -11,18 +11,13 @@ zenx-container {
     color: var(--zenx-text);
     text-decoration: none;
     background: var(--zenx-background-elevated);
-    border: 1px solid var(--zenx-border-subtle);
     border-radius: var(--zenx-radius-large);
-    box-shadow: 0 4px 12px rgb(0 0 0 / 28%);
-    transition:
-      background-color 140ms ease,
-      border-color 140ms ease;
+    transition: background-color 140ms ease;
 
     &:hover,
     &:focus-visible {
       color: var(--zenx-text);
-      background: var(--zenx-settings-hover);
-      border-color: var(--zenx-border);
+      background: var(--zenx-surface-active);
     }
 
     &:focus-visible {
@@ -55,7 +50,7 @@ zenx-container {
     }
 
     .zenx-clip-embed-title {
-      font-weight: 650;
+      font-weight: 600;
     }
 
     .zenx-clip-embed-author {

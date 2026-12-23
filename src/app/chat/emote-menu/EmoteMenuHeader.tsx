@@ -28,7 +28,7 @@ export function EmoteMenuHeader({
         <button className="zenx-emote-menu-logo" aria-label="Open ZenX settings" onClick={showSettings}>
           <ZenXIcon />
         </button>
-        <button className="zenx-emote-menu-close" aria-label="emote menu" onClick={onClose}>
+        <button className="zenx-emote-menu-close" aria-label="Close emote menu" onClick={onClose}>
           <CloseIcon />
         </button>
       </div>
@@ -38,10 +38,10 @@ export function EmoteMenuHeader({
           ref={searchInput}
           className="zenx-emote-menu-search-input"
           value={query}
-          placeholder="emotes"
+          placeholder="Search emotes"
+          aria-label="Search emotes"
           onChange={(event) => onQueryChange(event.target.value)}
         />
-        <kbd>ESC</kbd>
       </label>
     </>
   );

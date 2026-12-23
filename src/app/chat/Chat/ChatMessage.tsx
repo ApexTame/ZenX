@@ -7,6 +7,7 @@ import { ChatReply } from '~/app/chat/Chat/ChatReply';
 import { ChatUser } from '~/app/chat/Chat/ChatUser';
 import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
 import { useChatContext, useOptionalChatDisplay } from '~/app/chat/ChatContext';
+import { getContrastColor } from '~/common/color';
 import { formatChatTimestamp } from '~/store/timestamps';
 import { DragToModerate } from '~/modules/chat/drag-to-moderate/components/DragToModerate';
 import { getMessageHighlight } from '~/modules/chat/highlight-users/highlightUsers';
@@ -23,6 +24,7 @@ interface ChatMessageProps {
 
 interface HighlightStyle extends CSSProperties {
   '--zenx-highlight-color'?: string;
+  '--zenx-highlight-contrast'?: string;
 }
 
 function getModerationLabel(state: ChatMessageValue['moderationState']): string | null {
@@ -54,7 +56,7 @@ export const ChatMessage = memo(function ChatMessage({
   );
 
   const containerStyle: HighlightStyle | undefined = highlight
-    ? { '--zenx-highlight-color': highlight.color }
+    ? { '--zenx-highlight-color': highlight.color, '--zenx-highlight-contrast': getContrastColor(highlight.color) }
     : undefined;
   const onDelete = messageId ? () => moderation.delete(message) : undefined;
   const timestamps = display?.timestamps;
@@ -71,7 +73,7 @@ export const ChatMessage = memo(function ChatMessage({
       tabIndex={0}
     >
       {message.keywordMatch && (
-        <span className="zenx-chat-message-keyword-label">{message.keywordMatch.label || 'Phrase Matched'}</span>
+        <span className="zenx-chat-message-keyword-label">{message.keywordMatch.label || 'Phrase matched'}</span>
       )}
       {!message.keywordMatch && highlight && (
         <span className="zenx-chat-message-highlight-label">{highlight.label}</span>

@@ -33,7 +33,7 @@
     margin: -4px 0 8px;
     padding: 4px 10px;
     border-color: var(--zenx-border-subtle);
-    border-radius: 10px;
+    border-radius: var(--zenx-radius-large);
     font-size: 13px;
 
     &:has(+ :not(.zenx-sidebar-controls)) {

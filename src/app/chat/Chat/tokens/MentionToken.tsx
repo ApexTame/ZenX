@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import { useChatContext, useChatInteractions } from '~/app/chat/ChatContext';
+import { normalizeChatUsername } from '~/common/chat/mentions';
 
 export function MentionToken({ username, content }: { username: string; content: string }): React.JSX.Element {
-  const { timeline } = useChatContext();
+  const { timeline, settings } = useChatContext();
   const { onMentionClick } = useChatInteractions();
   const participant = useSyncExternalStore(
     (listener) => timeline.subscribeParticipant(username, listener),
@@ -10,11 +11,15 @@ export function MentionToken({ username, content }: { username: string; content:
     () => timeline.getParticipantName(username),
   );
   const name = participant?.username ?? username;
+  const currentUsername = settings.currentUser?.username;
+  const isSelf =
+    Boolean(currentUsername) && normalizeChatUsername(username) === normalizeChatUsername(currentUsername ?? '');
   const style = participant?.color ? { color: participant.color } : undefined;
   return (
     <button
       className="zenx-mention-token"
       data-clickable=""
+      data-self={isSelf || undefined}
       style={style}
       aria-label={`Open ${name} user card`}
       title={`@${name}`}

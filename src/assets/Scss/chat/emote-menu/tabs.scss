@@ -1,8 +1,7 @@
 .zenx-emote-menu-float .zenx-emote-menu .zenx-emote-menu-tabs {
   display: flex;
-  min-height: 39px;
-  gap: 5px;
-  padding: 0 10px 8px;
+  gap: 6px;
+  padding: 0 12px 12px;
   border-bottom: 1px solid var(--zenx-border-subtle);
   overflow-x: auto;
   scrollbar-width: none;
@@ -13,34 +12,30 @@
 
   button {
     min-width: max-content;
-    height: 29px;
+    height: 32px;
     flex: none;
-    padding: 0 10px;
-    border: 1px solid var(--zenx-border-subtle);
+    padding: 0 11px;
+    border: 0;
     border-radius: var(--zenx-radius);
-    background: var(--zenx-background-elevated);
+    background: var(--zenx-surface-active);
     color: var(--zenx-text);
-    font-size: 12px;
-    font-weight: 650;
+    font-size: 13px;
+    font-weight: 600;
     white-space: nowrap;
     cursor: pointer;
 
-    &:hover,
-    &:focus-visible {
-      border-color: var(--zenx-border);
-      background: var(--zenx-settings-hover);
-      color: var(--zenx-text);
+    &:hover {
+      background: var(--zenx-surface-hover);
     }
 
     &:focus-visible {
-      outline: 1px solid var(--zenx-accent);
-      outline-offset: -1px;
+      outline: 2px solid var(--zenx-text);
+      outline-offset: -2px;
     }
 
     &.active {
-      border-color: var(--zenx-accent);
       background: var(--zenx-accent);
-      color: #fff;
+      color: var(--zenx-accent-contrast);
     }
   }
 }

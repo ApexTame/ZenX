@@ -4,13 +4,18 @@ import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
 
 const rewardEmotes: EmoteMap = new Map();
 
+interface RewardStyle extends React.CSSProperties {
+  '--zenx-event-accent'?: string;
+}
+
 interface RewardEventProps {
   event: Extract<ChatEvent, { kind: 'reward' }>;
 }
 
 export function RewardEvent({ event }: RewardEventProps): React.JSX.Element {
+  const style: RewardStyle = { '--zenx-event-accent': event.color };
   return (
-    <div className="zenx-event-reward" style={{ borderLeftColor: event.color }}>
+    <div className="zenx-event-reward" style={style}>
       <div className="reward-content">
         <div className="reward-username" style={{ color: event.color }}>
           {event.username}

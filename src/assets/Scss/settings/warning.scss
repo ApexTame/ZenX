@@ -7,12 +7,12 @@
   color: var(--zenx-text);
   @include surfaces.panel;
   border: 1px solid var(--zenx-border);
-  border-radius: var(--zenx-radius);
+  border-radius: var(--zenx-radius-window);
   box-shadow: var(--zenx-shadow-elevated);
   font-family: var(--zenx-font-family);
   outline: 0;
   pointer-events: auto;
-  animation: zenx-settings-warning-in 120ms ease-out;
+  animation: zenx-settings-warning-in 200ms var(--zenx-ease);
 
   &::backdrop {
     background: var(--zenx-theme-scrim-fill, rgb(0 0 0 / 72%));
@@ -33,7 +33,7 @@
     h3 {
       margin: 0;
       font-size: 15px;
-      font-weight: 750;
+      font-weight: 600;
       line-height: 1.35;
     }
   }
@@ -46,7 +46,7 @@
     p {
       margin: 0;
       color: var(--zenx-text-secondary);
-      font-size: 12px;
+      font-size: 13px;
       line-height: 1.5;
 
       + p {
@@ -66,26 +66,22 @@
       min-height: 36px;
       padding: 0 12px;
       color: var(--zenx-text);
-      background: var(--zenx-input-background);
-      border: 1px solid var(--zenx-input-border);
-      border-radius: var(--zenx-radius);
+      background: var(--zenx-surface-active);
+      border: 0;
+      border-radius: var(--zenx-radius-large);
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
       transition:
-        color 120ms ease,
-        background-color 120ms ease,
-        border-color 120ms ease;
+        color 140ms ease,
+        background-color 140ms ease;
 
       &:hover {
-        background: var(--zenx-settings-hover);
-        border-color: var(--zenx-border);
+        background: var(--zenx-surface-hover);
       }
 
       &:focus-visible {
-        background: var(--zenx-settings-hover);
-        border-color: var(--zenx-accent);
-        outline: 1px solid var(--zenx-accent);
+        outline: 2px solid var(--zenx-accent);
         outline-offset: 1px;
       }
     }

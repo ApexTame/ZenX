@@ -2,18 +2,9 @@
 
 @mixin frame {
   @include surfaces.panel;
-  --zenx-radius: 7px;
-  --zenx-radius-large: 10px;
-  --zenx-radius-window: 14px;
 
-  border: 1px solid var(--zenx-border-subtle);
+  border: 1px solid var(--zenx-border);
   border-radius: var(--zenx-radius-window);
-
-  .zenx-select .zenx-select-trigger:focus {
-    background: var(--zenx-settings-hover);
-    border-color: var(--zenx-border);
-    outline: 0;
-  }
 }
 
 @mixin header {
@@ -22,21 +13,22 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 9px 12px 9px 16px;
+  min-height: 44px;
+  padding: 4px 6px 4px 14px;
   border-bottom: 1px solid var(--zenx-border-subtle);
   cursor: move;
   touch-action: none;
   user-select: none;
 
   > svg {
-    width: 26px;
-    height: 26px;
+    width: 21px;
+    height: 21px;
     flex: none;
   }
 
   > button {
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
     display: grid;
     flex: none;
     place-items: center;
@@ -51,12 +43,12 @@
     &:focus-visible,
     &[aria-pressed='true'] {
       color: var(--zenx-text);
-      background: var(--zenx-settings-hover);
+      background: var(--zenx-surface-active);
     }
 
     svg {
-      width: 18px;
-      height: 18px;
+      width: 16px;
+      height: 16px;
     }
   }
 }

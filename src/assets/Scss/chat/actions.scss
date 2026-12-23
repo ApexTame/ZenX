@@ -6,7 +6,7 @@ zenx-container {
     right: 8px;
     bottom: calc(100% - 2px);
     display: inline-flex;
-    overflow: hidden;
+    padding: 2px;
     border: 1px solid var(--zenx-border);
     border-radius: var(--zenx-radius-large);
     @include surfaces.popover;
@@ -30,6 +30,7 @@ zenx-container {
     justify-content: center;
     padding: 0;
     border: 0;
+    border-radius: 4px;
     background: transparent;
     color: var(--zenx-text-muted);
     cursor: pointer;

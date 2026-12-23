@@ -29,8 +29,7 @@
       border-color 120ms ease;
 
     &:hover:not(:disabled) {
-      background: var(--zenx-settings-hover);
-      border-color: var(--zenx-text-muted);
+      border-color: var(--zenx-text-disabled);
     }
 
     &:focus-visible {
@@ -40,11 +39,10 @@
     }
 
     &[aria-expanded='true'] {
-      background: var(--zenx-settings-hover);
       border-color: var(--zenx-accent);
 
       > svg {
-        color: var(--zenx-accent);
+        color: var(--zenx-text);
         transform: rotate(180deg);
       }
     }
@@ -66,13 +64,13 @@
 
       > span:first-child {
         font-size: 12px;
-        font-weight: 650;
+        font-weight: 500;
         line-height: 1;
       }
 
       > span:last-child {
-        color: var(--zenx-text-muted);
-        font-size: 10px;
+        color: var(--zenx-text-subtle);
+        font-size: 11px;
         line-height: 1;
       }
     }
@@ -83,7 +81,7 @@
       color: var(--zenx-text-muted);
       transition:
         color 120ms ease,
-        transform 120ms ease;
+        transform 220ms var(--zenx-ease);
     }
   }
 
@@ -125,7 +123,7 @@
   color: var(--zenx-text);
   @include surfaces.popover;
   border: 1px solid var(--zenx-border);
-  border-radius: var(--zenx-radius);
+  border-radius: var(--zenx-radius-window);
   box-shadow: var(--zenx-shadow-elevated);
   transform-origin: top right;
   animation: zenx-settings-popover-in 120ms ease-out;
@@ -157,7 +155,7 @@
       flex-direction: column;
       gap: 4px;
       color: var(--zenx-text-muted);
-      font: 500 10px/1 var(--zenx-font-family);
+      font: 500 11px/1 var(--zenx-font-family);
 
       > span:last-child {
         min-height: 28px;
@@ -170,11 +168,10 @@
         border: 1px solid var(--zenx-input-border);
         border-radius: var(--zenx-radius);
         font-size: 12px;
-        font-weight: 650;
+        font-weight: 600;
 
         &:focus-within {
           border-color: var(--zenx-accent);
-          outline: 1px solid var(--zenx-accent);
         }
 
         &[data-invalid] {

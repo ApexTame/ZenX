@@ -8,9 +8,8 @@
 
 .zenx-options-profile {
   display: grid;
-  min-height: 100%;
-  grid-template-rows: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
-  row-gap: 12px;
+  align-content: start;
+  row-gap: 20px;
   user-select: text;
 
   > div:first-child > div {
@@ -25,8 +24,7 @@
       flex: none;
       place-items: center;
       overflow: hidden;
-      background: var(--zenx-settings-hover);
-      border: 1px solid var(--zenx-border);
+      background: var(--zenx-surface-active);
       border-radius: 50%;
       font-size: 16px;
       font-weight: 700;
@@ -51,12 +49,12 @@
       > span:first-child {
         color: var(--zenx-text);
         font-size: 16px;
-        font-weight: 650;
+        font-weight: 600;
       }
 
       > span:last-child {
         color: var(--zenx-text-muted);
-        font-size: 12px;
+        font-size: 13px;
       }
     }
   }
@@ -64,27 +62,25 @@
   > div:nth-child(2) {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
     gap: 8px;
 
     button {
       min-width: 88px;
-      min-height: 40px;
+      min-height: 38px;
       display: grid;
       place-items: center;
       padding: 0 16px;
-      color: var(--zenx-text-secondary);
-      background: var(--zenx-input-background);
-      border: 1px solid var(--zenx-border);
-      border-radius: var(--zenx-radius);
+      color: var(--zenx-text);
+      background: var(--zenx-surface-active);
+      border: 0;
+      border-radius: var(--zenx-radius-large);
+      font-weight: 600;
       text-align: center;
       cursor: pointer;
 
       &:hover,
       &:focus-visible {
-        color: var(--zenx-text);
-        background: var(--zenx-settings-hover);
-        border-color: var(--zenx-border);
+        background: var(--zenx-surface-hover);
       }
     }
   }
@@ -93,6 +89,5 @@
     align-self: start;
     color: var(--zenx-accent);
     font-size: 13px;
-    text-align: center;
   }
 }

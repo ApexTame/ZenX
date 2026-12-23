@@ -1,21 +1,31 @@
+// Line up row separators with the row text instead of the wider focus background.
+@mixin divider {
+  position: relative;
+
+  &::before {
+    position: absolute;
+    top: 0;
+    right: 12px;
+    left: 12px;
+    height: 1px;
+    background: var(--zenx-settings-divider);
+    content: '';
+  }
+}
+
 .zenx-options-tabs {
   position: relative;
   display: grid;
-  gap: 24px;
+  gap: 28px;
+  // Rows carry their own inset so a focused row keeps its text aligned with the page heading.
+  margin-inline: -12px;
 
   > div {
     content-visibility: auto;
     contain-intrinsic-block-size: auto var(--zenx-subcategory-height, 360px);
 
-    > div {
-      background: var(--zenx-background);
-      border: 0;
-      border-top: 1px solid var(--zenx-settings-divider);
-      border-radius: 0;
-
-      > * + * {
-        border-top: 1px solid var(--zenx-settings-divider);
-      }
+    > div > * + * {
+      @include divider;
     }
   }
 
@@ -29,30 +39,29 @@
   }
 
   h3 {
-    margin: 0 0 8px;
-    color: var(--zenx-text-secondary);
-    font-size: 14px;
-    font-weight: 650;
+    margin: 0 0 2px;
+    padding-inline: 12px;
+    color: var(--zenx-text-subtle);
+    font-size: 13px;
+    font-weight: 600;
     line-height: 1.35;
   }
 }
 
 .zenx-options-item {
-  min-height: 62px;
+  min-height: 64px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 18px;
-  padding: 11px 14px;
+  gap: 20px;
+  padding: 12px;
+  border-radius: var(--zenx-radius-large);
   contain: layout style;
   transition: background-color 140ms ease;
 
-  &:hover,
-  &:focus-within {
-    background: var(--zenx-background-elevated);
-  }
-
+  // Search results jump here, so mark the row the user picked.
   &:focus {
+    background: var(--zenx-surface-active);
     outline: 0;
   }
 
@@ -64,7 +73,7 @@
   > div:first-child {
     min-width: 0;
     display: grid;
-    gap: 4px;
+    gap: 2px;
     overflow-wrap: anywhere;
     user-select: text;
 
@@ -76,8 +85,8 @@
       > span:first-child {
         color: var(--zenx-text);
         font-size: 14px;
-        font-weight: 650;
-        line-height: 1.35;
+        font-weight: 600;
+        line-height: 1.4;
       }
     }
 
@@ -85,7 +94,7 @@
       max-width: 64ch;
       color: var(--zenx-text-muted);
       font-size: 13px;
-      line-height: 1.4;
+      line-height: 1.45;
     }
   }
 }
@@ -97,7 +106,7 @@
   flex: none;
   place-items: center;
   padding: 0;
-  color: var(--zenx-text-muted);
+  color: var(--zenx-text-subtle);
   background: transparent;
   border: 0;
   border-radius: var(--zenx-radius);
@@ -106,7 +115,7 @@
   &:hover:not(:disabled),
   &:focus-visible {
     color: var(--zenx-text);
-    background: var(--zenx-input-background);
+    background: var(--zenx-surface-hover);
   }
 
   &:disabled {
@@ -125,7 +134,7 @@
   grid-template-rows: 0fr;
   visibility: hidden;
   transition:
-    grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    grid-template-rows 220ms var(--zenx-ease),
     visibility 0s linear 220ms;
 
   > div {
@@ -133,34 +142,26 @@
     overflow: hidden;
 
     > div {
-      margin: 2px 0 10px 18px;
-      padding-left: 8px;
-      border-left: 2px solid var(--zenx-settings-divider);
+      margin: 0 0 10px 12px;
+      padding-left: 4px;
+      border-left: 1px solid var(--zenx-border);
       opacity: 0;
       transform: translateY(-6px);
       transition:
         opacity 150ms ease,
-        transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-        border-color 140ms ease;
-
-      &:hover,
-      &:focus-within {
-        border-left-color: var(--zenx-border);
-      }
+        transform 220ms var(--zenx-ease);
 
       > * + * {
-        border-top: 1px solid var(--zenx-settings-divider);
+        @include divider;
       }
     }
   }
 
   .zenx-options-item {
     min-height: 54px;
-    padding: 9px 14px 9px 12px;
+    padding: 9px 12px;
 
     > div:first-child {
-      gap: 3px;
-
       > div > span:first-child {
         font-size: 13px;
         font-weight: 600;
@@ -177,7 +178,7 @@
   grid-template-rows: 1fr;
   visibility: visible;
   transition:
-    grid-template-rows 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    grid-template-rows 240ms var(--zenx-ease),
     visibility 0s linear 0s;
 
   > div > div {
@@ -185,7 +186,6 @@
     transform: translateY(0);
     transition:
       opacity 180ms ease 40ms,
-      transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
-      border-color 140ms ease;
+      transform 240ms var(--zenx-ease);
   }
 }

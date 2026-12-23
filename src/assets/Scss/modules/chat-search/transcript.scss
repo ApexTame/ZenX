@@ -13,26 +13,25 @@
   max-width: 100%;
   padding: 3px;
   gap: 2px;
-  background: var(--zenx-input-background);
-  border: 1px solid var(--zenx-input-border);
-  border-radius: var(--zenx-radius);
+  background: var(--zenx-surface-active);
+  border-radius: var(--zenx-radius-large);
 
   button {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    height: 28px;
+    height: 30px;
     padding: 0 10px;
     color: var(--zenx-text-muted);
     background: transparent;
     border: 0;
-    border-radius: calc(var(--zenx-radius) - 2px);
+    border-radius: 4px;
     font-size: 13px;
     font-weight: 500;
     cursor: pointer;
 
     .count {
-      color: var(--zenx-text-muted);
+      color: inherit;
       font-size: 11px;
       font-variant-numeric: tabular-nums;
     }
@@ -43,16 +42,11 @@
     }
 
     &[data-active] {
-      color: var(--zenx-text);
-      background: var(--zenx-surface-active);
-      font-weight: 600;
-
-      .count {
-        color: var(--zenx-text-secondary);
-      }
-
+      &,
       &:hover:not(:disabled) {
-        background: var(--zenx-surface-active);
+        color: var(--zenx-text);
+        background: var(--zenx-surface-hover);
+        font-weight: 600;
       }
     }
   }
@@ -77,8 +71,8 @@
   .progress-bar {
     height: 6px;
     overflow: hidden;
-    border-radius: var(--zenx-radius);
-    background: var(--zenx-search-surface);
+    border-radius: 999px;
+    background: var(--zenx-control-track);
 
     > div {
       height: 100%;
@@ -125,10 +119,9 @@
   .timestamp {
     flex-shrink: 0;
     min-width: 54px;
-    padding: 2px 7px;
-    border: 1px solid var(--zenx-border-subtle);
+    padding: 3px 7px;
     border-radius: var(--zenx-radius);
-    background: var(--zenx-search-surface);
+    background: var(--zenx-surface-active);
     color: var(--zenx-text-secondary);
     font-size: 11px;
     font-weight: 600;
@@ -136,19 +129,17 @@
     text-align: center;
     transition:
       background-color 100ms ease,
-      border-color 100ms ease,
       color 100ms ease;
   }
 
   &:hover .timestamp,
   &[data-selected] .timestamp {
-    border-color: var(--zenx-border);
+    background: var(--zenx-surface-hover);
     color: var(--zenx-text);
   }
 
   &[data-playing] .timestamp {
-    border-color: color-mix(in srgb, var(--zenx-accent) 40%, transparent);
-    background: color-mix(in srgb, var(--zenx-accent) 12%, transparent);
+    background: var(--zenx-surface-hover);
     color: var(--zenx-text);
   }
 
@@ -280,21 +271,19 @@
   .topic-chip {
     height: 22px;
     padding: 0 8px;
-    border: 1px solid var(--zenx-border-subtle);
+    border: 0;
     border-radius: var(--zenx-radius);
-    background: var(--zenx-settings-hover);
+    background: var(--zenx-surface-active);
     color: var(--zenx-text-secondary);
     font-size: 11px;
     font-weight: 500;
     cursor: pointer;
     transition:
-      border-color 100ms ease,
       color 100ms ease,
       background-color 100ms ease;
 
     &:hover:not(:disabled) {
-      border-color: var(--zenx-border);
-      background: var(--zenx-surface-active);
+      background: var(--zenx-surface-hover);
       color: var(--zenx-text);
     }
   }

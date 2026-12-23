@@ -99,7 +99,7 @@
     box-shadow: var(--zenx-shadow-elevated);
     scrollbar-color: var(--zenx-border) transparent;
     scrollbar-width: thin;
-    animation: zenx-vod-downloader-panel-in 160ms ease-out;
+    animation: zenx-vod-downloader-panel-in 200ms var(--zenx-ease);
 
     .zenx-downloader-header {
       display: flex;
@@ -135,17 +135,16 @@
         flex: none;
         place-items: center;
         padding: 0;
-        color: var(--zenx-text);
+        color: var(--zenx-text-muted);
         background: transparent;
-        border: 1px solid transparent;
+        border: 0;
         border-radius: var(--zenx-radius);
         cursor: pointer;
 
         &:hover:not(:disabled),
         &:focus-visible {
           color: var(--zenx-text);
-          background: var(--zenx-settings-hover);
-          border-color: var(--zenx-border-subtle);
+          background: var(--zenx-surface-active);
         }
 
         &:focus-visible {
@@ -186,10 +185,8 @@
     .zenx-downloader-field > span,
     .zenx-downloader-group > span {
       color: var(--zenx-text-muted);
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.3px;
-      text-transform: uppercase;
+      font-size: 13px;
+      font-weight: 600;
     }
 
     .zenx-downloader-field {
@@ -198,26 +195,23 @@
         height: 38px;
         padding: 0 12px;
         color: var(--zenx-text);
-        background: var(--zenx-background-elevated);
-        border: 1px solid var(--zenx-border);
+        background: var(--zenx-input-background);
+        border: 1px solid var(--zenx-input-border);
         border-radius: var(--zenx-radius-large);
         font-size: 13px;
         outline: 0;
-        transition:
-          border-color 120ms ease,
-          box-shadow 120ms ease;
+        transition: border-color 120ms ease;
 
         &::placeholder {
-          color: var(--zenx-text-muted);
+          color: var(--zenx-text-subtle);
         }
 
         &:hover:not(:disabled) {
-          border-color: var(--zenx-text-muted);
+          border-color: var(--zenx-text-disabled);
         }
 
         &:focus {
           border-color: var(--zenx-accent);
-          box-shadow: 0 0 0 1px color-mix(in srgb, var(--zenx-accent) 22%, transparent);
         }
       }
     }
@@ -237,8 +231,8 @@
         gap: 2px;
         padding: 8px 10px;
         color: var(--zenx-text);
-        background: var(--zenx-background-elevated);
-        border: 1px solid var(--zenx-border-subtle);
+        background: transparent;
+        border: 1px solid var(--zenx-border);
         border-radius: var(--zenx-radius-large);
         text-align: left;
         cursor: pointer;
@@ -247,7 +241,6 @@
         &:focus-visible {
           color: var(--zenx-text);
           background: var(--zenx-settings-hover);
-          border-color: var(--zenx-border);
         }
 
         &:focus-visible {
@@ -257,8 +250,8 @@
 
         &.selected {
           color: var(--zenx-text);
-          background: color-mix(in srgb, var(--zenx-kick-accent-color) 10%, var(--zenx-background-elevated));
-          border-color: var(--zenx-kick-accent-color);
+          background: color-mix(in srgb, var(--zenx-accent) 10%, transparent);
+          border-color: var(--zenx-accent);
         }
 
         > span {
@@ -269,14 +262,14 @@
 
           &:not(.zenx-downloader-quality-info) {
             font-size: 13px;
-            font-weight: 700;
+            font-weight: 600;
           }
         }
 
         .zenx-downloader-quality-info {
           color: var(--zenx-text-muted);
-          font-size: 11px;
-          font-weight: 600;
+          font-size: 12px;
+          font-weight: 500;
           font-variant-numeric: tabular-nums;
         }
       }
@@ -304,8 +297,7 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 3px;
       padding: 3px;
-      background: var(--zenx-background-elevated);
-      border: 1px solid var(--zenx-border-subtle);
+      background: var(--zenx-surface-active);
       border-radius: var(--zenx-radius-large);
 
       button {
@@ -313,12 +305,12 @@
         height: 32px;
         padding: 0 8px;
         overflow: hidden;
-        color: var(--zenx-text);
+        color: var(--zenx-text-muted);
         background: transparent;
         border: 0;
-        border-radius: var(--zenx-radius);
-        font-size: 12px;
-        font-weight: 650;
+        border-radius: 4px;
+        font-size: 13px;
+        font-weight: 600;
         text-overflow: ellipsis;
         white-space: nowrap;
         cursor: pointer;
@@ -326,7 +318,6 @@
         &:hover:not(:disabled),
         &:focus-visible {
           color: var(--zenx-text);
-          background: var(--zenx-settings-hover);
         }
 
         &:focus-visible {
@@ -335,8 +326,8 @@
         }
 
         &.selected {
-          color: var(--zenx-text-contrast);
-          background: var(--zenx-kick-accent-color);
+          color: var(--zenx-accent-contrast);
+          background: var(--zenx-accent);
         }
       }
     }
@@ -351,7 +342,7 @@
         position: relative;
         height: 6px;
         margin: 8px 6px 14px;
-        background: var(--zenx-surface-active);
+        background: var(--zenx-control-track);
         border-radius: 999px;
         cursor: pointer;
 
@@ -359,7 +350,7 @@
           position: absolute;
           top: 0;
           bottom: 0;
-          background: var(--zenx-kick-accent-color);
+          background: var(--zenx-accent);
           border-radius: inherit;
           pointer-events: none;
         }
@@ -371,10 +362,9 @@
           width: 16px;
           height: 16px;
           padding: 0;
-          background: var(--zenx-kick-accent-color);
-          border: 2px solid var(--zenx-background);
+          background: var(--zenx-accent);
+          border: 0;
           border-radius: 50%;
-          box-shadow: 0 0 0 1px var(--zenx-kick-accent-color);
           cursor: ew-resize;
           transform: translate(-50%, -50%);
           touch-action: none;
@@ -396,8 +386,8 @@
         display: grid;
         grid-template-columns: 1fr auto 1fr;
         color: var(--zenx-text-muted);
-        font-size: 11px;
-        font-weight: 600;
+        font-size: 12px;
+        font-weight: 500;
         font-variant-numeric: tabular-nums;
 
         span:nth-child(2) {
@@ -426,20 +416,19 @@
       gap: 16px;
       color: var(--zenx-text-muted);
       font-size: 12px;
-      font-weight: 600;
       font-variant-numeric: tabular-nums;
     }
 
     .zenx-downloader-progress {
       height: 4px;
       overflow: hidden;
-      background: var(--zenx-surface-active);
+      background: var(--zenx-control-track);
       border-radius: 999px;
 
       span {
         height: 100%;
         display: block;
-        background: var(--zenx-kick-accent-color);
+        background: var(--zenx-accent);
         border-radius: inherit;
         transition: width 120ms linear;
       }
@@ -462,9 +451,9 @@
         cursor: pointer;
 
         &.download {
-          color: var(--zenx-text-contrast);
-          background: var(--zenx-kick-accent-color);
-          border: 1px solid var(--zenx-kick-accent-color);
+          color: var(--zenx-accent-contrast);
+          background: var(--zenx-accent);
+          border: 0;
 
           &:hover:not(:disabled),
           &:focus-visible {
@@ -479,13 +468,12 @@
 
         &.cancel {
           color: var(--zenx-text);
-          background: var(--zenx-background-elevated);
-          border: 1px solid var(--zenx-border);
+          background: var(--zenx-surface-active);
+          border: 0;
 
           &:hover:not(:disabled),
           &:focus-visible {
-            background: var(--zenx-settings-hover);
-            border-color: var(--zenx-text-muted);
+            background: var(--zenx-surface-hover);
           }
 
           &:focus-visible {
@@ -495,7 +483,8 @@
         }
 
         &:disabled {
-          opacity: 0.4;
+          color: var(--zenx-text-muted);
+          background: var(--zenx-surface-active);
           cursor: default;
           filter: none;
         }
@@ -541,12 +530,12 @@
 @keyframes zenx-vod-downloader-panel-in {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.985);
+    transform: translateY(6px);
   }
 
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 

@@ -19,15 +19,18 @@
     }
 
     &[data-primary] {
-      color: var(--zenx-text-contrast);
+      color: var(--zenx-accent-contrast);
       background: var(--zenx-accent);
-      border-color: var(--zenx-accent);
 
       &:hover:not(:disabled),
       &:focus-visible {
-        color: var(--zenx-text-contrast);
-        background: color-mix(in srgb, var(--zenx-accent) 88%, var(--zenx-text-contrast));
-        border-color: color-mix(in srgb, var(--zenx-accent) 88%, var(--zenx-text-contrast));
+        color: var(--zenx-accent-contrast);
+        background: color-mix(in srgb, var(--zenx-accent) 86%, #fff);
+      }
+
+      &:disabled {
+        color: var(--zenx-text);
+        background: var(--zenx-surface-active);
       }
     }
   }
@@ -49,22 +52,27 @@
 
   .zenx-editor-title {
     color: var(--zenx-text);
-    font-size: 13px;
-    font-weight: 700;
+    font-size: 14px;
+    font-weight: 600;
   }
 
   .zenx-editor-description {
     color: var(--zenx-text-muted);
-    font-size: 11px;
+    font-size: 13px;
     line-height: 1.4;
   }
 }
 
 .zenx-editor-panel {
-  padding: 12px;
+  padding: 14px;
   background: var(--zenx-input-background);
   border: 1px solid var(--zenx-border-subtle);
   border-radius: var(--zenx-radius-large);
+
+  > .zenx-editor-heading:first-child {
+    min-height: 0;
+    margin-bottom: 10px;
+  }
 }
 
 .zenx-editor-actions {
@@ -95,18 +103,17 @@
   gap: 12px;
   padding: 12px;
   color: var(--zenx-text-muted);
-  background: var(--zenx-input-background);
-  border: 1px solid var(--zenx-border-subtle);
-  border-radius: var(--zenx-radius);
+  background: var(--zenx-background-elevated);
+  border: 0;
+  border-radius: var(--zenx-radius-large);
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   text-align: left;
   cursor: pointer;
 
   &:hover,
   &:focus-visible {
-    background: var(--zenx-settings-hover);
-    border-color: var(--zenx-input-border);
+    background: var(--zenx-surface-active);
   }
 
   > span:first-child {
@@ -126,7 +133,7 @@
 
 .zenx-editor-empty {
   color: var(--zenx-text-muted);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.4;
 }
 
@@ -161,8 +168,10 @@
       font: inherit;
       outline: 0;
 
-      &:focus {
-        border-color: var(--zenx-border);
+      &:focus,
+      &:focus-visible {
+        border-color: var(--zenx-accent);
+        outline: 0;
       }
     }
   }

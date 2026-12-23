@@ -1,5 +1,5 @@
 .zenx-highlight-editor {
-  animation: zenx-highlight-message-in 160ms ease-out;
+  animation: zenx-highlight-message-in 160ms var(--zenx-ease);
 
   .zenx-highlight-roles {
     display: grid;
@@ -16,15 +16,11 @@
     gap: 12px;
     padding: 9px 10px;
     background: var(--zenx-background-elevated);
-    border: 1px solid var(--zenx-border-subtle);
-    border-radius: var(--zenx-radius);
-    transition:
-      background-color 140ms ease,
-      border-color 140ms ease;
+    border-radius: var(--zenx-radius-large);
+    transition: background-color 140ms ease;
 
     &[data-active] {
-      background: color-mix(in srgb, var(--zenx-accent) 8%, var(--zenx-background-elevated));
-      border-color: color-mix(in srgb, var(--zenx-accent) 42%, var(--zenx-border-subtle));
+      background: var(--zenx-surface-active);
     }
 
     > div {
@@ -35,14 +31,14 @@
     }
 
     > div > span:not(.zenx-highlight-desc) {
-      font-size: 12px;
-      font-weight: 700;
+      font-size: 13px;
+      font-weight: 600;
     }
 
     > div > .zenx-highlight-desc {
       overflow: hidden;
       color: var(--zenx-text-muted);
-      font-size: 10px;
+      font-size: 12px;
       line-height: 1.3;
       text-overflow: ellipsis;
       white-space: nowrap;

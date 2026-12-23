@@ -16,9 +16,9 @@
     position: absolute;
     top: 50%;
     right: 12px;
-    color: var(--zenx-text-muted);
+    color: var(--zenx-text-subtle);
     font-size: 13px;
-    font-weight: 600;
+    font-weight: 500;
     pointer-events: none;
     transform: translateY(-50%);
   }
@@ -39,12 +39,15 @@
     background-color 120ms ease;
 
   &::placeholder {
-    color: var(--zenx-text-muted);
+    color: var(--zenx-text-subtle);
   }
 
-  &:hover,
+  &:hover:not(:disabled) {
+    border-color: var(--zenx-text-disabled);
+  }
+
   &:focus {
-    border-color: var(--zenx-border);
+    border-color: var(--zenx-accent);
   }
 
   &:disabled {

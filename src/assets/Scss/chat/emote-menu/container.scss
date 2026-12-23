@@ -29,7 +29,7 @@
     @include surfaces.panel;
     box-shadow: var(--zenx-shadow-elevated);
     color: var(--zenx-text);
-    animation: zenx-settings-popover-in 120ms ease-out;
+    animation: zenx-settings-popover-in 180ms var(--zenx-ease);
   }
 
   button {

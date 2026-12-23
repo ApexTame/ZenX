@@ -15,7 +15,7 @@
   color: var(--zenx-text);
   font-family: var(--zenx-font-family);
   font-size: 12px;
-  animation: zenx-settings-popover-in 120ms ease-out;
+  animation: zenx-settings-popover-in 160ms var(--zenx-ease);
 
   &.dragging {
     user-select: none;

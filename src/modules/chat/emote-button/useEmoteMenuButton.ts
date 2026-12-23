@@ -4,7 +4,7 @@ import { captureEditorSelection, getEmoteInput, insertEditorEmote } from '~/modu
 
 function getMenuPosition(wrapper: HTMLElement): React.CSSProperties {
   const bounds = wrapper.getBoundingClientRect();
-  const width = Math.min(316, window.innerWidth - 20);
+  const width = Math.min(Math.max(bounds.width, 316), 380, window.innerWidth - 20);
 
   return {
     width,

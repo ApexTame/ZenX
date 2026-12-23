@@ -31,7 +31,7 @@
 
   .zenx-user-message[data-deleted] .zenx-emote-box,
   .zenx-user-card-message[data-deleted] .zenx-emote-box {
-    opacity: 0.55;
+    opacity: 0.4;
   }
 
   .zenx-user-message[data-deleted] .zenx-emote-box::after,
@@ -40,8 +40,8 @@
     top: 50%;
     right: 0;
     left: 0;
-    height: 1px;
-    background: currentColor;
+    height: 2px;
+    background: var(--zenx-accent);
     content: '';
     pointer-events: none;
     transform: translateY(-50%);
@@ -64,7 +64,7 @@
 
   .zenx-emote-tooltip-name {
     font-size: 13px;
-    font-weight: 700;
+    font-weight: 600;
     overflow-wrap: anywhere;
   }
 }

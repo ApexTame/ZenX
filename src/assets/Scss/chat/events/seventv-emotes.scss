@@ -1,19 +1,19 @@
+@use 'card' as event;
+
 zenx-container {
   .zenx-event-emote-set {
-    width: 100%;
-    margin-bottom: 5px;
+    @include event.card;
+    padding: 0;
     overflow: hidden;
-    background: var(--zenx-event-bg-color);
-    color: var(--zenx-text);
 
     .seventv-update-title {
       display: flex;
       width: 100%;
       align-items: center;
       gap: 8px;
-      padding: 8px 10px;
+      padding: 9px 12px;
       border: 0;
-      background: var(--zenx-event-bg-elevated);
+      background: transparent;
       color: inherit;
       cursor: pointer;
       font: inherit;
@@ -35,7 +35,6 @@ zenx-container {
 
       .seventv-action {
         flex: none;
-        font-size: 13px;
         font-weight: 700;
       }
 
@@ -45,7 +44,7 @@ zenx-container {
         overflow: hidden;
         color: var(--zenx-text-muted);
         font-size: 12px;
-        font-weight: 600;
+        font-weight: 500;
         text-overflow: ellipsis;
         white-space: nowrap;
       }
@@ -80,8 +79,7 @@ zenx-container {
         align-items: center;
         gap: 8px;
         overflow: hidden;
-        padding: 8px 10px;
-        font-size: 13px;
+        padding: 0 12px 9px;
       }
 
       > div img {

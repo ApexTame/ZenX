@@ -27,9 +27,8 @@ $mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', monospace;
   justify-content: space-between;
   gap: 12px;
   padding: 10px 12px;
-  background: var(--zenx-input-background);
-  border: 1px solid var(--zenx-border-subtle);
-  border-radius: var(--zenx-radius);
+  background: var(--zenx-background-elevated);
+  border-radius: var(--zenx-radius-large);
 
   &[data-enabled='false'] .zenx-hidden-details {
     opacity: 0.55;
@@ -54,7 +53,7 @@ $mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', monospace;
   border: 1px solid transparent;
   border-radius: var(--zenx-radius);
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 600;
   outline: 0;
 
   &:hover:not(:disabled) {
@@ -62,8 +61,7 @@ $mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', monospace;
   }
 
   &:focus {
-    background: var(--zenx-background);
-    border-color: var(--zenx-border);
+    border-color: var(--zenx-accent);
   }
 }
 
@@ -78,8 +76,7 @@ $mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', monospace;
   flex: none;
   padding: 1px 6px;
   color: var(--zenx-text-secondary);
-  background: var(--zenx-background-elevated);
-  border: 1px solid var(--zenx-border-subtle);
+  background: var(--zenx-surface-active);
   border-radius: var(--zenx-radius);
   font-family: $mono;
   font-size: 11px;
@@ -118,7 +115,7 @@ $mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', monospace;
   &:hover:not(:disabled),
   &:focus-visible {
     color: var(--zenx-text);
-    background: var(--zenx-settings-hover);
+    background: var(--zenx-surface-active);
   }
 
   &:disabled {
@@ -226,7 +223,7 @@ html.zenx-picking .zenx-picker-hud button:not(:disabled) * {
   overflow: hidden;
   color: var(--zenx-text);
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -242,8 +239,7 @@ html.zenx-picking .zenx-picker-hud button:not(:disabled) * {
 
 .zenx-picker-tag {
   color: var(--zenx-text-secondary);
-  background: var(--zenx-background-elevated);
-  border: 1px solid var(--zenx-border-subtle);
+  background: var(--zenx-surface-active);
   font-family: $mono;
 }
 
@@ -275,24 +271,23 @@ html.zenx-picking .zenx-picker-hud button:not(:disabled) * {
 }
 
 .zenx-picker-button {
-  height: 30px;
+  height: 32px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  padding: 0 10px;
+  padding: 0 12px;
   color: var(--zenx-text);
-  background: var(--zenx-input-background);
-  border: 1px solid var(--zenx-input-border);
+  background: var(--zenx-surface-active);
+  border: 0;
   border-radius: var(--zenx-radius);
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
   white-space: nowrap;
 
   &:hover:not(:disabled),
   &:focus-visible {
-    background: var(--zenx-settings-hover);
-    border-color: var(--zenx-border);
+    background: var(--zenx-surface-hover);
   }
 
   &:focus-visible {
@@ -305,15 +300,12 @@ html.zenx-picking .zenx-picker-hud button:not(:disabled) * {
   }
 
   &[data-primary] {
-    color: var(--zenx-text-contrast);
+    color: var(--zenx-accent-contrast);
     background: var(--zenx-accent);
-    border-color: var(--zenx-accent);
 
     &:hover:not(:disabled),
     &:focus-visible {
-      background: var(--zenx-accent);
-      border-color: var(--zenx-accent);
-      opacity: 0.9;
+      background: color-mix(in srgb, var(--zenx-accent) 86%, #fff);
     }
   }
 

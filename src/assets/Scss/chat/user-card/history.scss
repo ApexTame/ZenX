@@ -5,7 +5,6 @@
     min-height: 0;
     flex: 0 1 auto;
     flex-direction: column;
-    background: var(--zenx-background);
 
     .zenx-user-card-timeline-list {
       min-height: 96px;
@@ -27,7 +26,7 @@
       .zenx-user-card-message {
         display: block;
         width: 100%;
-        padding: 4px 10px;
+        padding: 4px 12px;
         font-family: var(--zenx-font-family);
         font-size: 13px;
         line-height: 1.5;
@@ -40,8 +39,13 @@
         &[data-deleted] {
           .zenx-user-card-message-content,
           .zenx-user-card-message-moderated {
-            color: var(--zenx-text-muted);
+            color: var(--zenx-text-subtle);
+          }
+
+          .zenx-user-card-message-content {
             text-decoration: line-through;
+            text-decoration-color: var(--zenx-accent);
+            text-decoration-thickness: 2px;
           }
         }
 
@@ -49,8 +53,8 @@
           display: inline-block;
           width: 48px;
           margin-right: 4px;
-          color: var(--zenx-text-muted);
-          font-size: 10px;
+          color: var(--zenx-text-subtle);
+          font-size: 11px;
           font-variant-numeric: tabular-nums;
           user-select: none;
           vertical-align: baseline;
@@ -121,7 +125,7 @@
 
           .zenx-chat-user-username {
             font-size: 13px;
-            font-weight: 650;
+            font-weight: 600;
             line-height: 1.2;
             white-space: nowrap;
           }
@@ -151,7 +155,7 @@
 
         .zenx-user-card-message-moderated {
           display: inline-block;
-          color: var(--zenx-text-muted);
+          color: var(--zenx-text-subtle);
           font-weight: 500;
           vertical-align: middle;
           white-space: nowrap;
@@ -163,12 +167,10 @@
         grid-template-columns: minmax(12px, 1fr) auto;
         align-items: center;
         gap: 8px;
-        padding: 9px 10px 6px;
-        color: var(--zenx-text-muted);
-        font-size: 10px;
+        padding: 10px 12px 6px;
+        color: var(--zenx-text-subtle);
+        font-size: 11px;
         font-weight: 600;
-        letter-spacing: 0.3px;
-        text-transform: uppercase;
 
         &::after {
           grid-column: 1;
@@ -185,8 +187,6 @@
 
         &[data-live] {
           color: var(--zenx-accent);
-          font-size: 11px;
-          font-weight: 700;
 
           &::after {
             background: color-mix(in srgb, var(--zenx-accent) 45%, transparent);

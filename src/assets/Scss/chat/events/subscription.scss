@@ -1,14 +1,8 @@
+@use 'card' as event;
+
 zenx-container {
   .zenx-event-sub {
-    width: 100%;
-    padding: 8px 12px;
-    margin-bottom: 5px;
-    border-left: 5px solid var(--zenx-kick-accent-color, var(--zenx-kick-green));
-    background: var(--zenx-event-bg-color);
-
-    &[data-gift-recipient] {
-      margin-top: 3px;
-    }
+    @include event.accent-card;
 
     .sub-part {
       display: grid;
@@ -24,9 +18,7 @@ zenx-container {
 
       .sub-username {
         color: var(--zenx-kick-accent-color, var(--zenx-kick-green));
-        font-size: 12px;
         font-weight: 700;
-        line-height: 1.2;
       }
 
       .sub-message-text {
@@ -37,8 +29,6 @@ zenx-container {
 
       .sub-message-text .sub-message {
         color: var(--zenx-text);
-        font-size: 12px;
-        line-height: 1.35;
       }
 
       .sub-message-text .sub-message .bold {

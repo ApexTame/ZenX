@@ -1,9 +1,8 @@
 .zenx-user-card {
   .zenx-user-card-mod {
     flex: none;
-    padding: 6px 10px;
+    padding: 8px 12px;
     border-bottom: 1px solid var(--zenx-border-subtle);
-    background: var(--zenx-background);
 
     > div {
       display: grid;
@@ -26,10 +25,7 @@
       grid-column: 2;
       grid-row: 1;
       grid-template-columns: repeat(9, minmax(0, 1fr));
-      overflow: hidden;
-      border: 1px solid var(--zenx-border-subtle);
-      border-radius: var(--zenx-radius);
-      background: var(--zenx-background-elevated);
+      gap: 2px;
 
       button {
         display: grid;
@@ -38,16 +34,13 @@
         place-items: center;
         padding: 0;
         border: 0;
+        border-radius: var(--zenx-radius);
         background: transparent;
-        color: var(--zenx-text);
-        font-size: 10px;
-        font-weight: 650;
+        color: var(--zenx-text-muted);
+        font-size: 11px;
+        font-weight: 600;
         font-variant-numeric: tabular-nums;
         cursor: pointer;
-
-        + button {
-          border-left: 1px solid var(--zenx-border-subtle);
-        }
 
         &:hover:not(:disabled),
         &:focus-visible {
@@ -79,7 +72,7 @@
       height: 26px;
       place-items: center;
       padding: 0;
-      border: 1px solid transparent;
+      border: 0;
       border-radius: var(--zenx-radius);
       background: transparent;
       color: var(--zenx-text);
@@ -87,8 +80,7 @@
 
       &:hover:not(:disabled),
       &:focus-visible {
-        border-color: var(--zenx-border-subtle);
-        background: var(--zenx-settings-hover);
+        background: var(--zenx-surface-active);
       }
 
       &:focus-visible {
@@ -102,7 +94,6 @@
 
         &:hover:not(:disabled),
         &:focus-visible {
-          border-color: color-mix(in srgb, var(--zenx-accent) 32%, transparent);
           background: color-mix(in srgb, var(--zenx-accent) 14%, transparent);
         }
       }
@@ -114,7 +105,6 @@
 
         &:hover:not(:disabled),
         &:focus-visible {
-          border-color: color-mix(in srgb, var(--zenx-kick-green) 32%, transparent);
           background: color-mix(in srgb, var(--zenx-kick-green) 14%, transparent);
         }
       }
@@ -125,8 +115,8 @@
       }
 
       svg {
-        width: 13px;
-        height: 13px;
+        width: 14px;
+        height: 14px;
       }
     }
 

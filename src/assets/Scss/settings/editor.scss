@@ -1,18 +1,18 @@
 .zenx-editor-button {
   min-width: 76px;
+  min-height: 34px;
   justify-self: end;
-  padding: 7px 16px;
+  padding: 6px 14px;
   color: var(--zenx-text);
-  background: var(--zenx-input-background);
-  border: 1px solid var(--zenx-input-border);
-  border-radius: var(--zenx-radius);
-  font-size: 12px;
-  font-weight: 700;
+  background: var(--zenx-surface-active);
+  border: 0;
+  border-radius: var(--zenx-radius-large);
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
   transition:
     color 140ms ease,
-    background-color 140ms ease,
-    border-color 140ms ease;
+    background-color 140ms ease;
 
   &:disabled {
     opacity: 0.4;
@@ -22,8 +22,7 @@
   &:hover:not(:disabled),
   &:focus-visible {
     color: var(--zenx-text);
-    background: var(--zenx-settings-hover);
-    border-color: var(--zenx-input-border);
+    background: var(--zenx-surface-hover);
   }
 }
 
@@ -40,15 +39,10 @@
 
   > div:first-child {
     flex: none;
-    min-height: 58px;
     display: flex;
     align-items: center;
-    gap: 12px;
-    margin: 22px var(--zenx-settings-gutter) 12px;
-    padding: 10px 12px;
-    background: var(--zenx-theme-sticky, var(--zenx-settings-card));
-    border: 1px solid var(--zenx-settings-divider);
-    border-radius: var(--zenx-radius-large);
+    gap: 10px;
+    padding: 18px var(--zenx-settings-gutter) 14px calc(var(--zenx-settings-gutter) - 8px);
 
     > button {
       width: 32px;
@@ -57,7 +51,7 @@
       flex: none;
       place-items: center;
       padding: 0;
-      color: var(--zenx-text);
+      color: var(--zenx-text-muted);
       background: transparent;
       border: 0;
       border-radius: var(--zenx-radius);
@@ -65,7 +59,8 @@
 
       &:hover,
       &:focus-visible {
-        background: var(--zenx-settings-hover);
+        color: var(--zenx-text);
+        background: var(--zenx-surface-active);
       }
 
       svg {
@@ -83,8 +78,10 @@
       h2 {
         margin: 0;
         color: var(--zenx-text);
-        font-size: 17px;
+        font-size: 18px;
         font-weight: 700;
+        letter-spacing: -0.4px;
+        line-height: 1.3;
       }
 
       span {

@@ -17,9 +17,8 @@
       border: 0;
       border-radius: var(--zenx-radius);
       background: transparent;
-      color: var(--zenx-text);
+      color: var(--zenx-text-muted);
       cursor: pointer;
-      opacity: 0.7;
       transition:
         background-color 120ms ease,
         color 120ms ease,
@@ -27,9 +26,8 @@
 
       &:hover:not(:disabled),
       &:focus-visible {
-        background: var(--zenx-settings-hover);
+        background: var(--zenx-surface-active);
         color: var(--zenx-text);
-        opacity: 1;
       }
 
       &:focus-visible {
@@ -46,17 +44,13 @@
         opacity: 1;
       }
 
-      &[data-close] {
-        color: var(--zenx-text);
-      }
-
       &[data-active] {
         opacity: 1;
       }
 
       &[data-close] svg {
-        width: 18px;
-        height: 18px;
+        width: 16px;
+        height: 16px;
       }
 
       &:disabled {
@@ -69,11 +63,6 @@
         height: 14px;
       }
     }
-  }
-
-  &:hover .zenx-user-card-action,
-  &:focus-within .zenx-user-card-action {
-    opacity: 1;
   }
 
   .zenx-user-card-role-error {

@@ -73,7 +73,7 @@
     padding-top: 16px;
     border-top: 1px solid var(--zenx-settings-divider);
     font-size: 15px;
-    font-weight: 650;
+    font-weight: 600;
 
     &:first-of-type {
       margin-top: 0;
@@ -85,7 +85,7 @@
   h4 {
     margin: 14px 0 7px;
     font-size: 14px;
-    font-weight: 650;
+    font-weight: 600;
   }
 
   ul {
@@ -100,7 +100,7 @@
     }
 
     &::marker {
-      color: var(--zenx-text-muted);
+      color: var(--zenx-text-subtle);
       font-size: 10px;
     }
   }
@@ -112,13 +112,13 @@
   code {
     padding: 1px 4px;
     color: var(--zenx-text);
-    background: var(--zenx-input-background);
+    background: var(--zenx-surface-active);
     border-radius: var(--zenx-radius);
     font-size: 12px;
   }
 
   b {
-    color: var(--zenx-text-secondary);
-    font-weight: 700;
+    color: var(--zenx-text);
+    font-weight: 600;
   }
 }

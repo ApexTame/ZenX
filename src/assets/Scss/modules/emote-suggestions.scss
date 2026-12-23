@@ -15,7 +15,7 @@
   color: var(--zenx-text);
   font: 12px/1.25 var(--zenx-font-family);
   transform-origin: bottom center;
-  animation: zenx-emote-suggestions-open 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: zenx-emote-suggestions-open 160ms var(--zenx-ease);
 
   *,
   *::before,
@@ -31,47 +31,39 @@
     gap: 8px;
     padding: 0 10px;
     border-bottom: 1px solid var(--zenx-border-subtle);
-    background: var(--zenx-background-elevated);
     color: var(--zenx-text-muted);
-    font-size: 11px;
+    font-size: 12px;
+    font-weight: 600;
     white-space: nowrap;
   }
 
   .zenx-autocomplete-list {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 4px;
+    gap: 2px;
     padding: 6px;
 
     button {
       display: grid;
       min-width: 0;
-      min-height: 62px;
+      min-height: 56px;
       grid-template: auto auto/38px minmax(0, 1fr);
       align-content: center;
       align-items: center;
       column-gap: 6px;
       padding: 5px 6px;
       overflow: hidden;
-      border: 1px solid transparent;
-      border-radius: var(--zenx-radius-large);
+      border: 0;
+      border-radius: var(--zenx-radius);
       background: transparent;
       color: inherit;
       text-align: left;
       cursor: pointer;
-      transition:
-        background-color 140ms ease,
-        border-color 140ms ease,
-        box-shadow 140ms ease;
+      transition: background-color 140ms ease;
 
       &:hover,
       &.active {
-        border-color: var(--zenx-border);
-        background: var(--zenx-settings-hover);
-      }
-
-      &.active {
-        box-shadow: 0 0 0 1px var(--zenx-accent) inset;
+        background: var(--zenx-surface-active);
       }
 
       img {
@@ -91,14 +83,14 @@
       .zenx-autocomplete-name {
         align-self: end;
         font-size: 12px;
-        font-weight: 700;
+        font-weight: 600;
         line-height: 1.2;
       }
 
       .zenx-autocomplete-provider {
         align-self: start;
         color: var(--zenx-text-muted);
-        font-size: 10px;
+        font-size: 11px;
         line-height: 1.2;
       }
 
@@ -112,12 +104,12 @@
 @keyframes zenx-emote-suggestions-open {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.98);
+    transform: translateY(4px);
   }
 
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 

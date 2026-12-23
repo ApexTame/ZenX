@@ -16,7 +16,7 @@
 .zenx-search-hint {
   margin-bottom: 8px;
   color: var(--zenx-text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .zenx-search-error {
@@ -50,8 +50,8 @@
   .progress-bar {
     height: 6px;
     overflow: hidden;
-    border-radius: var(--zenx-radius);
-    background: var(--zenx-search-surface);
+    border-radius: 999px;
+    background: var(--zenx-control-track);
 
     > div {
       height: 100%;
@@ -94,8 +94,8 @@
 
   .empty-title {
     color: var(--zenx-text);
-    font-size: 16px;
-    font-weight: 650;
+    font-size: 15px;
+    font-weight: 600;
     line-height: 1.35;
   }
 
@@ -147,7 +147,7 @@
 
   .timestamp {
     flex-shrink: 0;
-    color: var(--zenx-text-muted);
+    color: var(--zenx-text-subtle);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
 
@@ -169,8 +169,8 @@
 
   .reply-preview {
     margin-bottom: 2px;
-    color: var(--zenx-text-muted);
-    font-size: 11px;
+    color: var(--zenx-text-subtle);
+    font-size: 12px;
   }
 
   .zenx-chat-user {
@@ -215,7 +215,7 @@
     padding: 6px 12px;
     border-bottom: 1px solid var(--zenx-border-subtle);
     color: var(--zenx-text-secondary);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
 
     button {

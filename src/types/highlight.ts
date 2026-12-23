@@ -18,5 +18,5 @@ export type HighlightMessageSettings = Record<HighlightMessageRole, boolean>;
 
 export interface MessageHighlight {
   color: string;
-  label: 'Mentioned You' | 'Replying To You' | `${string} Sent a Message`;
+  label: 'Mentions you' | 'Replying to you' | `${string} sent a message`;
 }

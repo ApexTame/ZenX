@@ -5,6 +5,7 @@
   --zenx-background-elevated: var(--zenx-theme-card);
   --zenx-settings-hover: var(--zenx-theme-hover);
   --zenx-surface-active: var(--zenx-theme-active);
+  --zenx-surface-hover: var(--zenx-theme-surface-hover);
   --zenx-surface-inset: var(--zenx-theme-inset);
 
   background: var(--zenx-theme-panel-fill);
@@ -15,6 +16,7 @@
   --zenx-background-elevated: var(--zenx-theme-card);
   --zenx-settings-hover: var(--zenx-theme-hover);
   --zenx-surface-active: var(--zenx-theme-active);
+  --zenx-surface-hover: var(--zenx-theme-surface-hover);
 
   background: var(--zenx-theme-popover-fill, #{$fill});
   backdrop-filter: var(--zenx-theme-popover-filter, #{$filter});

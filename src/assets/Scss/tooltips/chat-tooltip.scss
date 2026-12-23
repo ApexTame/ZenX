@@ -9,9 +9,9 @@
     color: var(--zenx-text);
     @include surfaces.popover(var(--zenx-tooltip-surface));
     border: 1px solid var(--zenx-tooltip-border);
-    border-radius: var(--zenx-radius-large);
+    border-radius: var(--zenx-radius);
     box-shadow: var(--zenx-shadow-elevated);
-    font: 600 11px/1.4 var(--zenx-font-family);
+    font: 600 12px/1.4 var(--zenx-font-family);
 
     .zenx-reply-tooltip {
       display: block;

@@ -2,44 +2,50 @@
 
 :root {
   --zenx-accent: #ff3131;
+  --zenx-accent-contrast: #000;
   --zenx-kick-green: #53fc18;
   --zenx-background: #0a0a0a;
-  --zenx-background-elevated: #0f0f0f;
-  --zenx-settings-hover: #131314;
+  --zenx-background-elevated: #131313;
+  --zenx-settings-hover: #1a1a1a;
   --zenx-player-menu-background: rgb(0 0 0 / 95%);
-  --zenx-surface-inset: #09090a;
-  --zenx-surface-active: #202023;
+  --zenx-surface-inset: #050505;
+  --zenx-surface-active: #1f1f1f;
+  --zenx-surface-hover: #2e2e2e;
+  --zenx-control-track: #3a3a3a;
   --zenx-theme-panel-fill: var(--zenx-background);
   --zenx-theme-panel-content: var(--zenx-background);
   --zenx-theme-card: var(--zenx-background-elevated);
   --zenx-theme-hover: var(--zenx-settings-hover);
   --zenx-theme-active: var(--zenx-surface-active);
+  --zenx-theme-surface-hover: var(--zenx-surface-hover);
   --zenx-theme-inset: var(--zenx-surface-inset);
-  --zenx-event-bg-color: #0d0f14;
-  --zenx-event-bg-elevated: #12141a;
+  --zenx-event-bg-color: #131313;
+  --zenx-event-bg-elevated: #1f1f1f;
   --zenx-provider-seventv: #9d7bff;
   --zenx-chat-input-background: #090b0f;
   --zenx-border: rgb(255 255 255 / 12%);
-  --zenx-border-subtle: rgb(255 255 255 / 6%);
-  --zenx-input-background: #2320202e;
-  --zenx-input-border: rgb(71 67 67 / 18%);
+  --zenx-border-subtle: rgb(255 255 255 / 7%);
+  --zenx-input-background: transparent;
+  --zenx-input-border: var(--zenx-border);
   --zenx-chat-alternate-background-color: #0f0f0f;
   --zenx-chat-emote-height: 20px;
   --zenx-chat-emote-spacing: 2px;
   --zenx-favorite: #ffd02f;
   --zenx-warning: #ffd02f;
   --zenx-kick-accent-color: var(--zenx-kick-green);
-  --zenx-text: #f0f0f0;
+  --zenx-text: #f4f4f4;
   --zenx-text-contrast: #0a0a0a;
-  --zenx-text-secondary: rgb(240 240 240 / 70%);
-  --zenx-text-muted: rgb(240 240 240 / 50%);
-  --zenx-text-disabled: rgb(240 240 240 / 38%);
+  --zenx-text-secondary: #c8c8c8;
+  --zenx-text-muted: #a3a3a3;
+  --zenx-text-subtle: #858585;
+  --zenx-text-disabled: rgb(244 244 244 / 38%);
   --zenx-player-control-icon: #fff;
   --zenx-font-family: 'Inter', 'Inter Fallback', system-ui, -apple-system, blinkmacsystemfont, 'Segoe UI', sans-serif;
-  --zenx-radius: 4px;
+  --zenx-radius: 5px;
   --zenx-radius-large: 6px;
   --zenx-radius-window: 8px;
-  --zenx-shadow-elevated: 0 12px 28px rgb(0 0 0 / 60%), 0 0 0 1px rgb(0 0 0 / 35%);
+  --zenx-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --zenx-shadow-elevated: 0 12px 28px rgb(0 0 0 / 60%);
   --zenx-player-menu-shadow: 0 10px 38px -10px rgb(22 23 24 / 35%), 0 10px 20px -15px rgb(22 23 24 / 20%);
 }
 
@@ -53,12 +59,12 @@
 @keyframes zenx-settings-popover-in {
   from {
     opacity: 0;
-    transform: translateY(-3px) scale(0.985);
+    transform: translateY(4px);
   }
 
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 

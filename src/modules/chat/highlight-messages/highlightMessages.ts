@@ -153,5 +153,5 @@ export function getRoleMessageHighlight(
     ({ id, badgeKeys: roleBadgeKeys }) =>
       settings[id] && (isBot ? id === 'bot' : id !== 'bot' && roleBadgeKeys.some((key) => badgeKeys.has(key))),
   );
-  return role ? { color: role.color, label: `${role.label} Sent a Message` } : null;
+  return role ? { color: role.color, label: `${role.label} sent a message` } : null;
 }

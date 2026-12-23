@@ -98,7 +98,7 @@ html[data-zenx-stream-preview-open] [data-scope='hover-card'][data-part='positio
 
       > span:not(.zenx-stream-preview-title) {
         font-size: 12px;
-        font-weight: 650;
+        font-weight: 600;
         line-height: 1.15;
       }
 
@@ -117,7 +117,7 @@ html[data-zenx-stream-preview-open] [data-scope='hover-card'][data-part='positio
       margin-left: auto;
       color: var(--zenx-text);
       font-size: 12px;
-      font-weight: 650;
+      font-weight: 600;
       font-variant-numeric: tabular-nums;
 
       > span {
@@ -205,7 +205,7 @@ html[data-zenx-stream-preview-open] [data-scope='hover-card'][data-part='positio
 .zenx-preview-size-unit {
   color: var(--zenx-text-muted);
   font-size: 11px;
-  font-weight: 650;
+  font-weight: 600;
   user-select: none;
 }
 

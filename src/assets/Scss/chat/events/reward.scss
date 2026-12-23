@@ -1,14 +1,9 @@
+@use 'card' as event;
+
 zenx-container {
   .zenx-event-reward {
-    display: flex;
-    width: 100%;
-    align-items: flex-start;
-    gap: 10px;
-    padding: 10px 12px;
-    border-left: 5px solid var(--zenx-kick-accent-color, var(--zenx-kick-green));
-    background: var(--zenx-event-bg-color);
+    @include event.accent-card;
     word-break: break-word;
-    margin-bottom: 5px;
 
     .reward-content {
       display: flex;
@@ -17,16 +12,11 @@ zenx-container {
       flex-direction: column;
 
       .reward-username {
-        margin-bottom: 2px;
-        font-size: 15px;
         font-weight: 700;
-        line-height: 1.2;
       }
 
       .reward-message {
         color: var(--zenx-text);
-        font-size: 14px;
-        line-height: 1.35;
       }
 
       .reward-message .bold {
@@ -41,9 +31,6 @@ zenx-container {
         border-radius: var(--zenx-radius);
         background: var(--zenx-event-bg-elevated);
         color: var(--zenx-text);
-        font-size: 13px;
-        font-weight: 600;
-        line-height: 1.3;
         word-break: break-word;
       }
     }

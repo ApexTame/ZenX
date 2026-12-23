@@ -26,17 +26,14 @@ zenx-container {
     --zenx-kicks-username: var(--zenx-text);
     position: relative;
     display: flex;
-    width: 100%;
+    width: auto;
     min-height: 64px;
     align-items: stretch;
     overflow: hidden;
-    margin-bottom: 2px;
-    padding: 8px;
-    border: 1px solid color-mix(in srgb, var(--zenx-kicks-accent) 85%, transparent);
+    margin: 3px 8px;
+    padding: 9px 12px;
     border-radius: var(--zenx-radius-large);
-    background:
-      linear-gradient(110deg, var(--zenx-kicks-background), rgb(20 17 13 / 92%) 48%, rgb(7 8 9 / 98%)),
-      var(--zenx-event-bg-color);
+    background: linear-gradient(110deg, var(--zenx-kicks-background), var(--zenx-event-bg-color) 70%);
     color: var(--zenx-text);
     animation: zenx-kicks-event-enter 320ms cubic-bezier(0.22, 0.8, 0.28, 1) both;
 
@@ -59,13 +56,6 @@ zenx-container {
       bottom: 0;
       width: min(46%, 170px);
       pointer-events: none;
-
-      &::after {
-        position: absolute;
-        inset: 0;
-        background: linear-gradient(90deg, var(--zenx-kicks-background), transparent 48%);
-        content: '';
-      }
 
       img {
         display: block;
@@ -109,7 +99,7 @@ zenx-container {
 
     .kicks-username {
       color: var(--zenx-kicks-username);
-      font-weight: 800;
+      font-weight: 700;
     }
 
     .kicks-gift {
@@ -119,8 +109,7 @@ zenx-container {
 
     .kicks-message {
       color: var(--zenx-text);
-      font-size: 12px;
-      line-height: 1.35;
+      line-height: 1.4;
     }
 
     .kicks-message-body {
@@ -133,7 +122,6 @@ zenx-container {
       align-items: center;
       gap: 5px;
       color: var(--zenx-text);
-      font-size: 12px;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
       line-height: 1;

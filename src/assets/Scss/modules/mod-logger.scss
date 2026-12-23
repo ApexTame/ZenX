@@ -50,8 +50,8 @@
   gap: 6px;
   min-width: 0;
   padding: 0 8px;
-  border-radius: var(--edge-radius-md, var(--zenx-radius));
-  color: var(--color-surface-fg-default, var(--zenx-text));
+  border-radius: var(--zenx-radius);
+  color: var(--color-surface-fg-subtle, var(--zenx-text-muted));
   transition:
     background-color 140ms ease,
     color 140ms ease;
@@ -64,38 +64,19 @@
     width: 14px;
     height: 14px;
   }
-  & + &::before {
-    position: absolute;
-    top: 9px;
-    bottom: 9px;
-    left: -3px;
-    width: 1px;
-    background: var(--color-surface-fg-decorative, var(--zenx-border));
-    content: '';
-  }
   &:hover {
     background: var(--edge-color-state-hovered, rgb(255 255 255 / 5%));
     color: var(--color-surface-fg-default, var(--zenx-text));
   }
   &[aria-expanded='true'] {
     color: var(--color-surface-fg-default, var(--zenx-text));
-    background: var(--edge-color-state-hovered, rgb(255 255 255 / 5%));
-    &::after {
-      position: absolute;
-      right: 30%;
-      bottom: -4px;
-      left: 30%;
-      height: 2px;
-      border-radius: 2px;
-      background: var(--color-surface-fg-brand, var(--zenx-accent));
-      content: '';
-    }
+    background: var(--zenx-surface-active);
   }
 }
 
 .zenx-mod-logger-count {
   color: var(--color-surface-fg-subtle, var(--zenx-text-muted));
-  font-size: 10px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 .zenx-mod-logger-drawer {
@@ -107,7 +88,7 @@
   display: grid;
   grid-template-rows: 0fr;
   pointer-events: none;
-  transition: grid-template-rows 280ms ease;
+  transition: grid-template-rows 240ms var(--zenx-ease);
   &[data-open] {
     grid-template-rows: 1fr;
     pointer-events: auto;
@@ -138,8 +119,8 @@
   flex: none;
   padding: 0 8px 0 12px;
   border-bottom: 1px solid var(--zenx-border-subtle);
+  font-size: 13px;
   font-weight: 600;
-  background: var(--zenx-background-elevated);
 }
 .zenx-mod-logger-tools {
   display: flex;
@@ -151,13 +132,13 @@
     height: 28px;
     padding: 6px;
     border-radius: var(--zenx-radius);
-    color: var(--zenx-text);
+    color: var(--zenx-text-muted);
     transition:
       background-color 120ms ease,
       color 120ms ease;
   }
   button:hover:enabled {
-    background: var(--zenx-settings-hover);
+    background: var(--zenx-surface-active);
     color: var(--zenx-text);
   }
   svg {
@@ -173,16 +154,13 @@
   flex: none;
   margin: 8px 10px;
   padding: 0 8px;
-  border: 1px solid var(--zenx-border);
-  border-radius: var(--zenx-radius-large);
+  border: 1px solid var(--zenx-input-border);
+  border-radius: var(--zenx-radius);
   color: var(--zenx-text-muted);
-  background: var(--zenx-background-elevated);
-  transition:
-    border-color 120ms ease,
-    box-shadow 120ms ease;
+  background: var(--zenx-input-background);
+  transition: border-color 120ms ease;
   &:focus-within {
     border-color: var(--zenx-accent);
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--zenx-accent) 22%, transparent);
   }
   svg {
     width: 12px;
@@ -199,7 +177,7 @@
     outline: 0;
 
     &::placeholder {
-      color: var(--zenx-text-muted);
+      color: var(--zenx-text-subtle);
     }
   }
 }
@@ -230,10 +208,9 @@
   flex: none;
   padding: 7px 10px;
   border-top: 1px solid var(--zenx-border-subtle);
-  color: var(--zenx-text-muted);
-  font-size: 10px;
+  color: var(--zenx-text-subtle);
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
-  background: var(--zenx-background-elevated);
 }
 .zenx-mod-logger-row {
   padding: 5px 10px;

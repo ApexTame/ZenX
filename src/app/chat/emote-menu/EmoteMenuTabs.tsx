@@ -9,7 +9,7 @@ const filters: Array<{ value: EmoteFilter; label: string }> = [
   { value: 'all', label: 'All' },
   { value: 'channel', label: 'Channel' },
   { value: 'seventv', label: '7TV' },
-  { value: 'other', label: 'Other Channels' },
+  { value: 'other', label: 'Other' },
 ];
 
 export function EmoteMenuTabs({ selected, onSelect }: EmoteMenuTabsProps): React.JSX.Element {

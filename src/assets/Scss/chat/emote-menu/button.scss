@@ -6,7 +6,7 @@
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: var(--zenx-radius);
+  border-radius: var(--zenx-radius-large);
   background: transparent;
   color: var(--zenx-text);
   cursor: pointer;
@@ -14,7 +14,7 @@
 
   &:hover,
   &[aria-expanded='true'] {
-    background: var(--zenx-settings-hover);
+    background: var(--zenx-surface-active);
   }
 
   svg {

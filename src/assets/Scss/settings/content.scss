@@ -31,9 +31,9 @@
 .zenx-options-changelog h2 {
   margin: 0 0 18px;
   color: var(--zenx-text);
-  font-size: 25px;
+  font-size: 24px;
   font-weight: 700;
-  letter-spacing: -0.5px;
+  letter-spacing: -0.7px;
   line-height: 1.2;
 }
 
@@ -55,10 +55,7 @@
   }
 
   > div {
-    overflow: hidden;
-    background: var(--zenx-settings-card);
-    border: 1px solid var(--zenx-settings-divider);
-    border-radius: var(--zenx-radius-large);
+    margin-inline: -12px;
   }
 
   button {
@@ -68,42 +65,35 @@
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
     gap: 2px;
-    padding: 8px 12px;
+    padding: 10px 12px;
     color: var(--zenx-text);
     background: transparent;
     border: 0;
+    border-radius: var(--zenx-radius-large);
     overflow-wrap: anywhere;
     text-align: left;
     cursor: pointer;
 
     &:hover,
     &:focus-visible {
-      background: var(--zenx-settings-hover);
-    }
-
-    &:focus-visible {
-      outline: 0;
-    }
-
-    + button {
-      border-top: 1px solid var(--zenx-border-subtle);
+      background: var(--zenx-surface-active);
     }
 
     mark {
-      color: inherit;
+      color: var(--zenx-accent);
       background: transparent;
-      font-weight: 700;
+      font-weight: inherit;
     }
 
     > span:first-child {
       font-size: 14px;
-      font-weight: 650;
+      font-weight: 600;
     }
 
     > span:nth-child(2),
     > p {
       color: var(--zenx-text-muted);
-      font-size: 12px;
+      font-size: 13px;
     }
 
     > p {

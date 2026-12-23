@@ -5,12 +5,12 @@ import StarIcon from '~/assets/Icons/ChatIcons/StarIcon';
 import ChevronDownIcon from '~/assets/Icons/ControlIcons/ChevronDownIcon';
 import { memo, useState } from 'react';
 import { getEmoteKey } from '~/common/emotes';
+import { GridColumns, GridPadding, RowStride } from '~/app/chat/emote-menu/emoteGrid';
 import type { ChatEmote, EmoteSet as EmoteSetValue } from '~/types/emotes';
 
 interface EmoteSetProps {
   set: EmoteSetValue;
   collapsed: boolean;
-  columns: number;
   totalRows: number;
   gridHeight: number;
   startRow: number;
@@ -20,9 +20,6 @@ interface EmoteSetProps {
   onToggleFavorite: (emote: ChatEmote) => void;
   onToggle: (key: string) => void;
 }
-
-const GRID_PADDING = 8;
-const ROW_STRIDE = 77;
 
 function SetAvatar({ set }: { set: EmoteSetValue }): React.JSX.Element {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
@@ -41,7 +38,6 @@ function SetAvatar({ set }: { set: EmoteSetValue }): React.JSX.Element {
 export const EmoteSet = memo(function EmoteSet({
   set,
   collapsed,
-  columns,
   totalRows,
   gridHeight,
   startRow,
@@ -53,19 +49,19 @@ export const EmoteSet = memo(function EmoteSet({
 }: EmoteSetProps): React.JSX.Element {
   const provider = set.emotes[0]?.provider ?? 'kick';
   const hasVisibleRows = !collapsed && endRow > startRow;
-  const visibleEmotes = hasVisibleRows ? set.emotes.slice(startRow * columns, endRow * columns) : [];
-  const paddingTop = GRID_PADDING + startRow * ROW_STRIDE;
-  const paddingBottom = GRID_PADDING + (totalRows - endRow) * ROW_STRIDE;
+  const visibleEmotes = hasVisibleRows ? set.emotes.slice(startRow * GridColumns, endRow * GridColumns) : [];
+  const paddingTop = GridPadding + startRow * RowStride;
+  const paddingBottom = GridPadding + (totalRows - endRow) * RowStride;
 
   return (
     <div className="zenx-emote-set">
       <button className="zenx-emote-set-header" aria-expanded={!collapsed} onClick={() => onToggle(set.key)}>
-        <ChevronDownIcon className={collapsed ? 'collapsed' : ''} />
         <span className="zenx-emote-set-avatar" data-provider={set.key === 'favorites' ? 'favorite' : provider}>
           <SetAvatar set={set} />
         </span>
         <span className="zenx-emote-set-name">{set.name}</span>
         <span className="zenx-emote-set-count">{set.emotes.length}</span>
+        <ChevronDownIcon className={collapsed ? 'collapsed' : ''} />
       </button>
       {!collapsed &&
         (hasVisibleRows ? (

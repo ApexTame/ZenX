@@ -1,7 +1,7 @@
 @use '../theme/surfaces';
 
 .zenx-tooltip[data-variant='settings'] {
-  --zenx-tooltip-surface: var(--zenx-settings-hover);
+  --zenx-tooltip-surface: var(--zenx-background-elevated);
 
   .zenx-tooltip-content {
     width: 272px;
@@ -9,9 +9,9 @@
     color: var(--zenx-text-secondary);
     @include surfaces.popover(var(--zenx-tooltip-surface));
     border: 1px solid var(--zenx-border);
-    border-radius: var(--zenx-radius);
-    box-shadow: 0 4px 12px rgb(0 0 0 / 50%);
-    font: 550 13px/1.4 var(--zenx-font-family);
+    border-radius: var(--zenx-radius-large);
+    box-shadow: var(--zenx-shadow-elevated);
+    font: 500 13px/1.4 var(--zenx-font-family);
     white-space: normal;
   }
 }

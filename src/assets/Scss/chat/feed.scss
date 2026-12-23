@@ -114,9 +114,9 @@ zenx-container {
     gap: 8px;
     padding: 7px 5px;
     color: var(--zenx-kick-accent-color, #53fc18);
-    font-size: 14px;
+    font-size: 12px;
     font-weight: 600;
-    line-height: 20px;
+    line-height: 18px;
 
     &::before,
     &::after {
@@ -124,6 +124,7 @@ zenx-container {
       flex: 1;
       background: currentColor;
       content: '';
+      opacity: 0.4;
     }
 
     span {
@@ -135,22 +136,22 @@ zenx-container {
     position: absolute;
     bottom: 10px;
     left: 50%;
-    padding: 6px 12px;
+    min-height: 34px;
+    padding: 0 14px;
     border: 1px solid var(--zenx-border);
     border-radius: var(--zenx-radius-large);
     @include surfaces.popover;
     color: var(--zenx-text);
     box-shadow: var(--zenx-shadow-elevated);
     cursor: pointer;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 600;
     transform: translateX(-50%);
     z-index: 3;
 
     &:hover,
     &:focus-visible {
-      border-color: var(--zenx-text-muted);
-      background: var(--zenx-theme-popover-fill, var(--zenx-settings-hover));
+      background: var(--zenx-theme-popover-fill, var(--zenx-surface-active));
     }
 
     &:focus-visible {

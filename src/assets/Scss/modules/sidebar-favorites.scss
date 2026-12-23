@@ -127,7 +127,7 @@
     color: var(--zenx-text);
     background: var(--zenx-input-background);
     border: 1px solid var(--zenx-input-border);
-    border-radius: 4px;
+    border-radius: var(--zenx-radius);
     font: inherit;
 
     &:focus {
@@ -144,12 +144,12 @@
       flex: none;
       place-items: center;
       color: var(--zenx-text-secondary);
-      border-radius: 4px;
+      border-radius: var(--zenx-radius);
       cursor: pointer;
     }
 
     &:hover {
-      background: var(--zenx-settings-hover);
+      background: var(--zenx-surface-active);
     }
 
     &:disabled {
@@ -168,7 +168,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 700;
+  font-weight: 600;
 
   > input,
   > span {
@@ -210,9 +210,8 @@
   align-items: center;
   gap: 8px;
   padding: 6px 8px;
-  background: var(--zenx-input-background);
-  border: 1px solid var(--zenx-border-subtle);
-  border-radius: var(--zenx-radius);
+  background: var(--zenx-background-elevated);
+  border-radius: var(--zenx-radius-large);
 
   .zenx-select {
     min-width: 0;
@@ -225,7 +224,7 @@
   align-items: center;
   gap: 8px;
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .zenx-favorites-details {
@@ -308,7 +307,7 @@
 }
 
 .zenx-favorites-label {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .zenx-favorites-status {

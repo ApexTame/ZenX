@@ -4,7 +4,6 @@
 
     width: calc(100vw - 20px);
     height: calc(100dvh - 20px);
-    border-radius: 12px;
 
     > [role='dialog'] > div:last-child,
     > [role='dialog'] > div:last-child[data-collapsed] {
@@ -14,7 +13,7 @@
   }
 
   .zenx-options-header {
-    padding: 7px 9px 7px 12px;
+    padding-left: 12px;
   }
 
   .zenx-options-sidebar {
@@ -103,7 +102,7 @@
   }
 
   .zenx-options-editor > div:first-child {
-    margin-top: 16px;
+    padding-block: 12px;
   }
 
   .zenx-options-editor > div:last-child {

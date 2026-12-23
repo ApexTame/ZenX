@@ -39,8 +39,7 @@
 
     &:focus-within {
       color: var(--zenx-text);
-      background: var(--zenx-search-surface);
-      border-color: var(--zenx-border);
+      border-color: var(--zenx-accent);
     }
 
     input {
@@ -55,7 +54,7 @@
       font: inherit;
 
       &::placeholder {
-        color: var(--zenx-text-muted);
+        color: var(--zenx-text-subtle);
       }
     }
   }
@@ -111,8 +110,7 @@
     &:hover:not(:disabled),
     &:focus-visible,
     &[aria-expanded='true'] {
-      border-color: var(--zenx-border);
-      background: var(--zenx-settings-hover);
+      background: var(--zenx-surface-active);
     }
   }
 

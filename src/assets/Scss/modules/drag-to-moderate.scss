@@ -23,11 +23,10 @@ zenx-container {
       display: grid;
       min-width: 0;
       place-items: center;
-      border-right: 1px solid var(--zenx-border-subtle);
       background: var(--zenx-background-elevated);
       color: var(--zenx-text-muted);
-      font-size: 10px;
-      font-weight: 700;
+      font-size: 11px;
+      font-weight: 600;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
 
@@ -51,7 +50,7 @@ zenx-container {
 
         &[data-action='ban'] {
           background: var(--zenx-accent);
-          color: #fff;
+          color: var(--zenx-accent-contrast);
         }
 
         &[data-action='unban'] {

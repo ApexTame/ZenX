@@ -24,7 +24,7 @@
       right: 0;
       left: 0;
       height: 5px;
-      background: var(--zenx-text-disabled);
+      background: var(--zenx-control-track);
       border-radius: 999px;
       content: '';
       transform: translateY(-50%);
@@ -50,14 +50,16 @@
       background: var(--zenx-text);
       border: 0;
       border-radius: 50%;
-      box-shadow: 0 1px 3px rgb(0 0 0 / 45%);
       transform: translate(-50%, -50%);
-      transition: background-color 140ms ease;
+      transition:
+        background-color 140ms ease,
+        scale 180ms var(--zenx-ease);
     }
 
-    &:hover > span:last-child,
-    &:active > span:last-child {
+    &:hover:not(:disabled) > span:last-child,
+    &:active:not(:disabled) > span:last-child {
       background: #fff;
+      scale: 1.12;
     }
 
     &:focus-visible {
@@ -80,7 +82,7 @@
     width: 48px;
     color: var(--zenx-text);
     font-size: 12px;
-    font-weight: 650;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     line-height: 1;
     text-align: center;

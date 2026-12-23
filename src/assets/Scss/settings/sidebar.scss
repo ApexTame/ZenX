@@ -3,16 +3,12 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 14px 10px 10px;
+  gap: 10px;
+  padding: 12px 10px 10px;
   overflow: hidden;
   background: var(--zenx-settings-chrome);
   border-right: 1px solid var(--zenx-settings-divider);
   user-select: none;
-
-  button:focus-visible {
-    outline-color: var(--zenx-settings-focus);
-  }
 
   > div:first-child {
     min-width: 0;
@@ -27,15 +23,16 @@
       display: flex;
       align-items: center;
       gap: 6px;
-      padding: 0 4px 0 9px;
+      padding: 0 4px 0 10px;
       color: var(--zenx-text-muted);
       background: transparent;
       border: 1px solid var(--zenx-input-border);
       border-radius: var(--zenx-radius);
 
+      transition: border-color 140ms ease;
+
       &:focus-within {
-        color: var(--zenx-text);
-        background: var(--zenx-background-elevated);
+        border-color: var(--zenx-accent);
       }
 
       label {
@@ -56,7 +53,7 @@
         appearance: none;
 
         &::placeholder {
-          color: var(--zenx-text-muted);
+          color: var(--zenx-text-subtle);
         }
 
         &::-webkit-search-cancel-button {
@@ -90,7 +87,7 @@
       &:hover,
       &:focus-visible {
         color: var(--zenx-text);
-        background: var(--zenx-settings-hover);
+        background: var(--zenx-surface-active);
       }
     }
 
@@ -123,7 +120,7 @@
     display: flex;
     flex: 1;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
     overflow-y: auto;
     overscroll-behavior: contain;
     background: var(--zenx-settings-chrome);
@@ -138,16 +135,14 @@
       border-radius: var(--zenx-radius);
       text-align: left;
       cursor: pointer;
+      transition:
+        background-color 140ms ease,
+        color 140ms ease;
 
       &[aria-current='page'],
-      &:hover,
-      &:focus-visible {
+      &:hover {
         color: var(--zenx-text);
-        background: var(--zenx-settings-hover);
-      }
-
-      &:focus-visible {
-        outline: 0;
+        background: var(--zenx-surface-active);
       }
 
       > span {
@@ -161,22 +156,18 @@
 
     > div > button {
       position: relative;
-      min-height: 38px;
+      min-height: 40px;
       display: flex;
       align-items: center;
       gap: 10px;
       padding: 7px 10px;
-      color: var(--zenx-text);
-      font-size: 13px;
-      font-weight: 650;
+      border-radius: var(--zenx-radius-large);
+      font-weight: 600;
 
       > svg {
         width: 17px;
         height: 17px;
         flex: none;
-      }
-
-      > svg:first-child {
         color: var(--zenx-text);
       }
 
@@ -184,7 +175,7 @@
         width: 14px;
         height: 14px;
         margin-left: auto;
-        color: var(--zenx-text-muted);
+        color: var(--zenx-text-subtle);
         transition: rotate var(--zenx-settings-sidebar-motion);
       }
 
@@ -196,7 +187,9 @@
     > div > div {
       display: grid;
       grid-template-rows: 1fr;
-      margin: 4px 0 7px 29px;
+      margin: 4px 0 8px 18px;
+      padding-left: 9px;
+      border-left: 1px solid var(--zenx-settings-divider);
 
       > div {
         min-height: 0;
@@ -208,12 +201,11 @@
       }
 
       button {
-        min-height: 32px;
-        padding: 5px 9px;
-        font-size: 13px;
+        min-height: 30px;
+        padding: 4px 9px;
 
         &[aria-current='page'] > span {
-          font-weight: 650;
+          font-weight: 600;
         }
       }
     }
@@ -221,7 +213,7 @@
 
   > button {
     width: 100%;
-    min-height: 46px;
+    min-height: 44px;
     display: grid;
     flex: none;
     grid-template-columns: 28px minmax(0, 1fr) 15px;
@@ -229,21 +221,17 @@
     gap: 9px;
     padding: 6px 8px;
     color: var(--zenx-text);
-    background: var(--zenx-settings-card);
-    border: 1px solid var(--zenx-settings-divider);
-    border-radius: var(--zenx-radius);
+    background: transparent;
+    border: 0;
+    border-radius: var(--zenx-radius-large);
     text-align: left;
     cursor: pointer;
+    transition: background-color 140ms ease;
 
     &[aria-current='page'],
     &:hover,
     &:focus-visible {
-      color: var(--zenx-text);
-      background: var(--zenx-settings-hover);
-    }
-
-    &:focus-visible {
-      outline: 0;
+      background: var(--zenx-surface-active);
     }
 
     > span:first-child {
@@ -253,8 +241,7 @@
       place-items: center;
       overflow: hidden;
       color: var(--zenx-text);
-      background: var(--zenx-settings-hover);
-      border: 1px solid var(--zenx-settings-divider);
+      background: var(--zenx-surface-hover);
       border-radius: 50%;
       font-size: 12px;
       font-weight: 700;
@@ -273,7 +260,7 @@
     > span:last-of-type {
       overflow: hidden;
       font-size: 13px;
-      font-weight: 650;
+      font-weight: 600;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
@@ -281,7 +268,7 @@
     > svg {
       width: 15px;
       height: 15px;
-      color: var(--zenx-text-muted);
+      color: var(--zenx-text-subtle);
     }
   }
 }

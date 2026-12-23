@@ -72,7 +72,7 @@
   box-shadow: var(--zenx-shadow-elevated);
   color: var(--zenx-text);
   font: 13px/1.5 var(--zenx-font-family);
-  animation: zenx-search-fade-in 160ms ease-out;
+  animation: zenx-search-fade-in 160ms var(--zenx-ease);
 
   &[data-closing] {
     pointer-events: none;
@@ -99,7 +99,7 @@
     }
 
     &:where(:hover, :focus-visible):not(:disabled) {
-      background: var(--zenx-settings-hover);
+      background: var(--zenx-surface-active);
     }
 
     &:focus-visible {
@@ -124,8 +124,8 @@
 
   .title {
     flex: 1;
-    font-size: 15px;
-    font-weight: 650;
+    font-size: 14px;
+    font-weight: 600;
   }
 }
 
@@ -141,7 +141,7 @@
   flex-direction: column;
   gap: 4px;
   width: 52px;
-  padding: 14px 6px 10px;
+  padding: 12px 6px 10px;
   overflow-y: auto;
   border-right: 1px solid var(--zenx-border-subtle);
   user-select: none;
@@ -151,7 +151,7 @@
     place-items: center;
     min-height: 38px;
     padding: 0;
-    color: var(--zenx-text-secondary);
+    color: var(--zenx-text-muted);
 
     svg {
       width: 17px;
@@ -160,15 +160,17 @@
 
     &:last-child {
       margin-top: auto;
-      border: 1px solid var(--zenx-border-subtle);
-      background-color: var(--zenx-search-surface);
     }
 
     &:hover:not(:disabled),
-    &:focus-visible,
-    &[aria-pressed='true'] {
+    &:focus-visible {
       color: var(--zenx-text);
       background: var(--zenx-settings-hover);
+    }
+
+    &[aria-pressed='true'] {
+      color: var(--zenx-text);
+      background: var(--zenx-surface-active);
     }
   }
 }
@@ -213,8 +215,7 @@
   }
 
   button {
-    padding: 3px 8px;
-    border: 1px solid var(--zenx-border-subtle);
+    padding: 4px 8px;
     color: var(--zenx-text-secondary);
 
     &:hover:not(:disabled) {

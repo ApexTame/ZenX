@@ -1,30 +1,15 @@
+@use 'card' as event;
+
 zenx-container {
   .zenx-event-raid {
-    width: 100%;
-    padding: 5px;
-    margin-bottom: 5px;
-    border-left: 3px solid var(--zenx-kick-accent-color, var(--zenx-kick-green));
-    background: var(--zenx-event-bg-color);
+    @include event.accent-card;
 
-    .raid-part {
-      margin-left: 10px;
+    .raid-username {
+      color: var(--zenx-kick-accent-color, var(--zenx-kick-green));
+    }
 
-      .raid-username {
-        color: var(--zenx-text);
-        font-size: 12px;
-        font-weight: 700;
-        line-height: 1.2;
-      }
-
-      .raid-text {
-        color: var(--zenx-text);
-        font-size: 12px;
-        line-height: 1.35;
-      }
-
-      .bold {
-        font-weight: 700;
-      }
+    .bold {
+      font-weight: 700;
     }
   }
 }

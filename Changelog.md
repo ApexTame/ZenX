@@ -1,5 +1,11 @@
 # unrelease
 
+- Improved: ZenX has a cleaner new look across settings, chat, the emote menu, user cards, mod logs, Stream Search, and the VOD and clip downloaders, with smoother pop-ups.
+- Improved: The emote menu shows larger emotes, has a clearer search bar, and widens to fit your chat.
+- Improved: Mentions of your name stand out in chat, replies have a small icon, and deleted messages are easier to spot.
+- Improved: Sub, gift, raid, reward, and celebration messages in chat share a tidier card with a slim color bar.
+- Improved: Text on buttons and highlights stays readable with any color you pick for ZenX Accent Color or your mention highlight.
+- Fixed: Highlighted messages losing their color when Alternate Backgrounds is on.
 - Improved: Removed Disable Ambient Mode under Appearance > Colors now that Kick no longer uses ambient mode.
 
 # December 20, 2026

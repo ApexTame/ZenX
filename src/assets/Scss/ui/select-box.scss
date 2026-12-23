@@ -11,11 +11,10 @@
   }
 
   &[data-open] .zenx-select-trigger {
-    background: var(--zenx-settings-hover);
     border-color: var(--zenx-accent);
 
     svg {
-      color: var(--zenx-accent);
+      color: var(--zenx-text);
       transform: rotate(180deg);
     }
   }
@@ -33,7 +32,7 @@
   background: var(--zenx-input-background);
   border: 1px solid var(--zenx-input-border);
   border-radius: var(--zenx-radius);
-  font: 600 13px/1.2 var(--zenx-font-family);
+  font: 500 13px/1.2 var(--zenx-font-family);
   text-align: left;
   cursor: pointer;
   transition:
@@ -52,22 +51,17 @@
     color: var(--zenx-text-muted);
     transition:
       color 120ms ease,
-      transform 120ms ease;
+      transform 220ms var(--zenx-ease);
   }
 
   &:hover:not(:disabled) {
-    background: var(--zenx-settings-hover);
-    border-color: var(--zenx-border);
+    border-color: var(--zenx-text-disabled);
   }
 
   &:focus-visible {
     border-color: var(--zenx-accent);
     outline: 1px solid var(--zenx-accent);
     outline-offset: 1px;
-  }
-
-  &:focus:not(:focus-visible) {
-    border-color: var(--zenx-accent);
   }
 }
 
@@ -82,7 +76,7 @@
   border: 1px solid var(--zenx-border);
   border-radius: var(--zenx-radius-large);
   box-shadow: var(--zenx-shadow-elevated);
-  scrollbar-color: var(--zenx-input-border) transparent;
+  scrollbar-color: var(--zenx-border) transparent;
   scrollbar-width: thin;
   transform-origin: top center;
   animation: zenx-settings-popover-in 120ms ease-out;
@@ -104,7 +98,7 @@
   background: transparent;
   border: 0;
   border-radius: var(--zenx-radius);
-  font: 550 13px/1.25 var(--zenx-font-family);
+  font: 500 13px/1.25 var(--zenx-font-family);
   text-align: left;
   cursor: pointer;
 
@@ -121,13 +115,11 @@
   }
 
   &[data-highlighted] {
-    color: var(--zenx-text);
-    background: var(--zenx-settings-hover);
+    background: var(--zenx-surface-active);
   }
 
   &[data-selected] {
-    color: var(--zenx-text);
-    font-weight: 650;
+    font-weight: 600;
   }
 
   &:focus-visible {
