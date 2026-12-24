@@ -34,9 +34,11 @@ Exercise the cases that apply and name the browsers and surfaces you actually ch
 | Install dependencies | `npm ci --include=optional` with a separate `node_modules` per checkout. |
 | Watch Chromium and Firefox | `npm run dev` serves both browsers on `5173` and generates `dist/chrome-mv3-dev` and `dist/firefox-mv3-dev`. |
 | Check source changes | `npm run check` runs TypeScript, ESLint, and Sass validation. |
+| Release | Date the `# unrelease` changelog heading and stage it, run `npm version patch --force -m "chore(release): Bump ZenX to %s"`, then `npm run package` and `git push --follow-tags`. |
 
 - Reuse this checkout's running dev server. Start it only when generation is needed and port 5173 is available. Wait for generation, and explain which entry point or manifest change requires an addon reload.
-- Fix source check failures and recheck. For lint errors, use `npx eslint <changed-directory> --fix`. Keep `npm run build` and other production builds out of agent sessions. Use controlled checks without adding test files or a runner.
+- Fix source check failures and recheck. For lint errors, use `npx eslint <changed-directory> --fix`. Keep `npm run build` and other production builds out of agent sessions, except `npm run package` for a requested release. Use controlled checks without adding test files or a runner.
+- Release only when asked. `--force` lets the version commit include the staged changelog, so commit or set aside everything else first. Hand over the ZIPs in `release/` for the store uploads. Building them locally is faster than downloading them from the GitHub release, which the pushed `v*` tag creates for everyone else (`.github/workflows/release.yml`).
 - Verify the integrated candidate with focused checks. For browser work, use [browser-skill](.agents/skills/browser-skill/SKILL.md) for Chromium/Helium and [test-zenx-firefox](.agents/skills/test-zenx-firefox/SKILL.md) for Firefox. For authorized live chat tests, confirm the user's Kick channel and send only essential, clearly marked test messages there. Use other streams for reading or playback.
 - For performance or UX work, use [performance](.agents/skills/performance/SKILL.md) and its four review guides. The gate requires separate, evidence-backed scores of at least 8/10 for performance and UX. Mark missing validation as unverified.
 - Run `git diff --check` before handoff and review links for doc-only edits. Distinguish controlled checks from live results. Report gaps in browser coverage, ad delivery, audible sync, or intermittent behavior where relevant.
