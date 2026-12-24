@@ -22,6 +22,7 @@ const sourcePaths = [
   'tsconfig.app.json',
   'tsconfig.node.json',
   'README.md',
+  'LICENSE',
   'Changelog.md',
 ];
 
