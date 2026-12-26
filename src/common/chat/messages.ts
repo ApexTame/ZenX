@@ -1,18 +1,6 @@
-import type { ChatMessage, ChatReply, KickChatSender } from '~/types/chat';
+import type { ChatMessage, ChatReply, KickChatBadge, KickChatBadgeImage, KickChatSender } from '~/types/chat';
 import { asRecord } from '~/common/objects';
 import { getMessageModerationDetails } from '~/common/chat/moderation';
-
-export interface KickChatMessageResponse {
-  id: string;
-  chat_id: number;
-  user_id: number;
-  content: string;
-  type: string;
-  metadata: unknown;
-  created_at: string;
-  thread_parent_id: string | null;
-  sender: KickChatSender | null;
-}
 
 function parseMetadata(value: unknown): Record<string, unknown> | null {
   if (typeof value !== 'string') return asRecord(value);
@@ -29,9 +17,10 @@ function getString(value: unknown, key: string): string | null {
   return typeof property === 'string' ? property : null;
 }
 
-function getReply(message: KickChatMessageResponse): ChatReply | null {
-  if (message.thread_parent_id === message.id) return null;
-  if (message.type !== 'reply' && !message.thread_parent_id) return null;
+function getReply(message: Record<string, unknown>): ChatReply | null {
+  const threadId = getString(message, 'thread_parent_id');
+  if (threadId === message.id) return null;
+  if (message.type !== 'reply' && !threadId) return null;
 
   const metadata = parseMetadata(message.metadata);
   const originalMessage = metadata?.original_message;
@@ -45,46 +34,88 @@ function getReply(message: KickChatMessageResponse): ChatReply | null {
     username: getString(originalSender, 'username') ?? 'Unknown',
     content,
     ...(originalId ? { messageId: originalId } : {}),
-    ...(message.thread_parent_id ? { threadId: message.thread_parent_id } : {}),
+    ...(threadId ? { threadId } : {}),
   };
 }
 
-function isSender(value: KickChatSender | null): value is KickChatSender {
-  return Boolean(value?.id && value.username && value.identity);
+function isImageBadge(value: unknown): value is KickChatBadgeImage {
+  const badge = asRecord(value);
+  return (
+    typeof badge?.name === 'string' &&
+    typeof badge.badge_type === 'string' &&
+    typeof badge.image_url === 'string' &&
+    Boolean(badge.image_url.trim())
+  );
 }
 
 export function parseChatSender(value: unknown): KickChatSender | null {
   const sender = asRecord(value);
   const identity = asRecord(sender?.identity);
-  const id = Number(sender?.id);
+  const id = typeof sender?.id === 'string' ? Number(sender.id) : sender?.id;
   const username = sender?.username;
 
-  if (!sender || !Number.isFinite(id) || typeof username !== 'string' || !identity) return null;
+  if (
+    !sender ||
+    typeof id !== 'number' ||
+    !Number.isSafeInteger(id) ||
+    id <= 0 ||
+    typeof username !== 'string' ||
+    !username.trim() ||
+    !identity
+  )
+    return null;
 
+  // Missing artwork or labels must not remove a protected role from moderation checks.
+  const badges: KickChatBadge[] = [];
+  const badgesV2: KickChatBadgeImage[] = [];
+  if (Array.isArray(identity.badges)) {
+    for (const entry of identity.badges) {
+      const type = getString(entry, 'type');
+      if (!type) continue;
+      badges.push(typeof entry.text === 'string' ? entry : { type, text: type });
+    }
+  }
+  if (Array.isArray(identity.badges_v2)) {
+    for (const entry of identity.badges_v2) {
+      if (isImageBadge(entry)) badgesV2.push(entry);
+      else {
+        const type = getString(entry, 'badge_type') || getString(entry, 'name');
+        if (type) badges.push({ type, text: getString(entry, 'name') || type });
+      }
+    }
+  }
   return {
     id,
     username,
     slug: typeof sender.slug === 'string' ? sender.slug : username.toLowerCase(),
     identity: {
       color: typeof identity.color === 'string' ? identity.color : '#ffffff',
-      badges: Array.isArray(identity.badges) ? (identity.badges as KickChatSender['identity']['badges']) : [],
-      ...(Array.isArray(identity.badges_v2)
-        ? { badges_v2: identity.badges_v2 as KickChatSender['identity']['badges_v2'] }
-        : {}),
+      badges,
+      ...(Array.isArray(identity.badges_v2) ? { badges_v2: badgesV2 } : {}),
     },
   };
 }
 
-function normalizeMessage(message: KickChatMessageResponse, moderationSource: unknown = message): ChatMessage | null {
-  if (!message.id || !message.content.trim() || !message.created_at || !isSender(message.sender)) return null;
-
-  const moderation = getMessageModerationDetails(moderationSource);
+function normalizeMessage(message: Record<string, unknown>): ChatMessage | null {
+  const { id, content, created_at: createdAt } = message;
+  if (
+    typeof id !== 'string' ||
+    !id.trim() ||
+    typeof content !== 'string' ||
+    !content.trim() ||
+    typeof createdAt !== 'string' ||
+    !createdAt
+  )
+    return null;
+  const sender = parseChatSender(message.sender);
+  if (!sender) return null;
+  const moderation = getMessageModerationDetails(message);
 
   return {
-    id: message.id,
-    content: message.content,
-    createdAt: message.created_at,
-    sender: message.sender,
+    id,
+    content,
+    createdAt,
+    sender,
     reply: getReply(message),
     ...(moderation ? { moderationState: 'deleted' as const } : {}),
     ...(moderation?.autoModeration ? { autoModeration: moderation.autoModeration } : {}),
@@ -108,44 +139,26 @@ export function parseLiveChatMessage(name: string, value: unknown): ChatMessage 
 
   const envelope = asRecord(value);
   const message = asRecord(envelope?.data) ?? envelope;
-  if (!message) return null;
-
-  const sender = parseChatSender(message.sender);
-  const id = typeof message.id === 'string' ? message.id : '';
-  const content = typeof message.content === 'string' ? message.content : '';
-  const createdAt = typeof message.created_at === 'string' ? message.created_at : '';
-  if (message.type === 'celebration') return null;
-  if (!id || !content.trim() || !createdAt || !sender) return null;
-
-  return normalizeMessage(
-    {
-      id,
-      chat_id: Number(message.chat_id ?? message.chatroom_id) || 0,
-      user_id: Number(message.user_id ?? sender.id),
-      content,
-      type: typeof message.type === 'string' ? message.type : 'message',
-      metadata: message.metadata,
-      created_at: createdAt,
-      thread_parent_id: typeof message.thread_parent_id === 'string' ? message.thread_parent_id : null,
-      sender,
-    },
-    message,
-  );
+  return message && message.type !== 'celebration' ? normalizeMessage(message) : null;
 }
 
-export function normalizeChatHistory(messages: KickChatMessageResponse[]): ChatMessage[] {
-  const normalized: Array<{ source: KickChatMessageResponse; message: ChatMessage }> = [];
+export function normalizeChatHistory(messages: unknown[]): ChatMessage[] {
+  const normalized: Array<{ threadId: string | null; message: ChatMessage }> = [];
 
-  for (const source of messages) {
+  for (const value of messages) {
+    const source = asRecord(value);
+    if (!source) continue;
     const message = normalizeMessage(source);
-    if (message) normalized.push({ source, message });
+    if (message && Number.isFinite(Date.parse(message.createdAt))) {
+      normalized.push({ threadId: getString(source, 'thread_parent_id'), message });
+    }
   }
 
   const messagesById = new Map(normalized.map(({ message }) => [message.id, message]));
 
-  return normalized.map(({ source, message }) => {
+  return normalized.map(({ threadId, message }) => {
     if (message.reply) return message;
-    const parent = source.thread_parent_id ? messagesById.get(source.thread_parent_id) : null;
+    const parent = threadId ? messagesById.get(threadId) : null;
     if (!parent || parent.id === message.id) return message;
 
     return {
@@ -154,7 +167,7 @@ export function normalizeChatHistory(messages: KickChatMessageResponse[]): ChatM
         username: parent.sender.username,
         content: parent.content,
         messageId: parent.id,
-        threadId: source.thread_parent_id ?? parent.id,
+        threadId: parent.id,
       },
     };
   });
@@ -165,7 +178,7 @@ const serverMessageIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu
 export interface ConfirmedReactChatMessage {
   channel: string;
   id: string;
-  message: unknown;
+  message: ChatMessage;
 }
 
 export function getConfirmedReactChatMessage(value: unknown): ConfirmedReactChatMessage | null {
@@ -179,8 +192,8 @@ export function getConfirmedReactChatMessage(value: unknown): ConfirmedReactChat
   if (!Number.isSafeInteger(chatroomId) || chatroomId <= 0) return null;
   if (message.type !== 'message' && message.type !== 'reply') return null;
   if (message.user_id !== undefined && Number(sender?.id) !== Number(message.user_id)) return null;
-  if (!parseLiveChatMessage('ChatMessageEvent', message) || !Number.isFinite(Date.parse(String(message.created_at))))
-    return null;
+  const parsed = parseLiveChatMessage('ChatMessageEvent', message);
+  if (!parsed || !Number.isFinite(Date.parse(parsed.createdAt))) return null;
 
-  return { channel: `chatrooms.${String(chatroomId)}.v2`, id, message: value };
+  return { channel: `chatrooms.${String(chatroomId)}.v2`, id, message: parsed };
 }

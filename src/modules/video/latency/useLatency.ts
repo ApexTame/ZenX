@@ -16,6 +16,7 @@ export function useLatency(video: HTMLVideoElement): number | null {
         const seconds = player ? readLatency(player) : null;
         if (seconds === null) {
           player = null;
+          setSample(null);
           return;
         }
         setSample((current) =>
@@ -23,6 +24,7 @@ export function useLatency(video: HTMLVideoElement): number | null {
         );
       } catch {
         player = null;
+        setSample(null);
       }
     };
     update();

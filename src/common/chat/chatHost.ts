@@ -1,6 +1,7 @@
 import { findReactComponent, findFiberParent, getReactFiber, watchReactComponents } from '~/composables/UseReactHook';
 import { getKickRoute } from '~/common/kickRoute';
 import type { KickEditorElement } from '~/types/editor';
+import type { KickRoute } from '~/types/playback';
 import type { ReactFiber } from '~/composables/UseReactHook';
 
 /** Resolve the editor belonging to this Kick chat, including event chats. */
@@ -51,7 +52,11 @@ export interface NativeChatInput {
 }
 
 /** Keep input features attached to their native chat, including event chats. */
-export function watchChatInputs(mount: (chat: NativeChatInput) => () => void, pageDocument: Document = document) {
+export function watchChatInputs(
+  mount: (chat: NativeChatInput) => () => void,
+  pageDocument: Document = document,
+  routeKey?: (route: KickRoute) => string,
+) {
   return watchReactComponents<Record<string, unknown>, NativeChatInput>({
     document: pageDocument,
     filter: 'host',
@@ -73,7 +78,8 @@ export function watchChatInputs(mount: (chat: NativeChatInput) => () => void, pa
         80,
       );
       const channelSlug = channel?.memoizedProps?.channelSlug ?? route.channelSlug;
-      return { key: `${pageDocument.location.pathname}:${channelSlug}`, data: { input, host, channelSlug } };
+      const key = `${pageDocument.location.pathname}:${channelSlug}`;
+      return { key: routeKey ? `${key}:${routeKey(route)}` : key, data: { input, host, channelSlug } };
     },
     hook: (_fiber, chat) => mount(chat),
   });

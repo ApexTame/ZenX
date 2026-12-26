@@ -92,23 +92,21 @@ function guardAgainstBacktracking(source: string): void {
     }
 
     if (ch === '(') {
-      if (source[i + 1] === '?' && source.slice(i, i + 3) !== '(?:') {
-        const look = source[i + 2];
-        if (look === '<' && source[i + 3] !== '=' && source[i + 3] !== '!') {
-          throw new Error('Named capture groups are not supported.');
-        }
-      }
+      const prefix = /^\(\?(?:[:=!]|<[=!])/u.exec(source.slice(i));
+      if (!prefix && source.startsWith('(?<', i)) throw new Error('Named capture groups are not supported.');
       groupStack.push({ hasQuantifier: false, hasAlternation: false });
       lastClosedGroup = null;
-      i += 1;
+      i += prefix?.[0].length ?? 1;
       continue;
     }
 
     if (ch === ')') {
       const closed = groupStack.pop();
       if (!closed) throw new Error('Unmatched closing parenthesis.');
-      if (closed.hasQuantifier && groupStack.length > 0) {
-        groupStack[groupStack.length - 1]!.hasQuantifier = true;
+      const parent = groupStack.at(-1);
+      if (parent) {
+        parent.hasQuantifier ||= closed.hasQuantifier;
+        parent.hasAlternation ||= closed.hasAlternation;
       }
       lastClosedGroup = closed;
       i += 1;

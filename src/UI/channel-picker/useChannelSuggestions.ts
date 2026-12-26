@@ -8,31 +8,24 @@ interface CacheEntry<Value> {
   fetchedAt: number;
 }
 
-interface SearchState {
+interface SearchRequest {
   query: string;
+  cached: KickChannelSuggestion[] | undefined;
+}
+
+interface SearchResult {
+  request: SearchRequest;
   channels: KickChannelSuggestion[];
-  status: 'idle' | 'loading' | 'ready' | 'error';
+  status: 'ready' | 'error';
 }
 
 const cacheTtlMs = 30_000;
 const searchCache = new Map<string, CacheEntry<KickChannelSuggestion[]>>();
 const viewerCountCache = new Map<string, CacheEntry<number | null>>();
 
-function peekCache<Value>(cache: Map<string, CacheEntry<Value>>, key: string): Value | undefined {
+function peekCache<Value>(cache: Map<string, CacheEntry<Value>>, key: string): CacheEntry<Value> | undefined {
   const entry = cache.get(key);
-  return entry && Date.now() - entry.fetchedAt < cacheTtlMs ? entry.value : undefined;
-}
-
-function touchCache<Value>(cache: Map<string, CacheEntry<Value>>, key: string): Value | undefined {
-  const entry = cache.get(key);
-  if (!entry) return undefined;
-  if (Date.now() - entry.fetchedAt >= cacheTtlMs) {
-    cache.delete(key);
-    return undefined;
-  }
-  cache.delete(key);
-  cache.set(key, entry);
-  return entry.value;
+  return entry && Date.now() - entry.fetchedAt < cacheTtlMs ? entry : undefined;
 }
 
 function setCache<Value>(cache: Map<string, CacheEntry<Value>>, key: string, value: Value, limit: number): void {
@@ -46,57 +39,65 @@ function setCache<Value>(cache: Map<string, CacheEntry<Value>>, key: string, val
 
 export function useChannelSuggestions(rawQuery: string, expanded: boolean, excluded: readonly string[]) {
   const query = rawQuery.trim().toLowerCase();
-  const [search, setSearch] = useState<SearchState>({ query: '', channels: [], status: 'idle' });
+  const [result, setResult] = useState<SearchResult>();
   const [countRevision, setCountRevision] = useState(0);
+  // Keep the active result stable across cache expiry. Reopening or changing the query checks freshness again.
+  const request = useMemo(
+    () => (expanded && query ? { query, cached: peekCache(searchCache, query)?.value } : null),
+    [expanded, query],
+  );
 
   useEffect(() => {
-    if (!expanded || !query || touchCache(searchCache, query)) return;
+    if (!request) return;
+    const { query, cached } = request;
+    if (cached) {
+      const entry = searchCache.get(query);
+      if (entry) {
+        searchCache.delete(query);
+        searchCache.set(query, entry);
+      }
+      return;
+    }
 
-    const request = new AbortController();
+    const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      setSearch((current) => ({ ...current, status: 'loading' }));
-      searchChannels(query, request.signal).then(
+      searchChannels(query, controller.signal).then(
         (channels) => {
-          if (request.signal.aborted) return;
+          if (controller.signal.aborted) return;
           setCache(searchCache, query, channels, 32);
-          setSearch({ query, channels, status: 'ready' });
+          setResult({ request, channels, status: 'ready' });
         },
         () => {
-          if (!request.signal.aborted) setSearch({ query, channels: [], status: 'error' });
+          if (!controller.signal.aborted) setResult({ request, channels: [], status: 'error' });
         },
       );
     }, 180);
 
     return (): void => {
       window.clearTimeout(timer);
-      request.abort();
+      controller.abort();
     };
-  }, [query, expanded]);
+  }, [request]);
 
-  const cachedChannels = expanded && query ? peekCache(searchCache, query) : undefined;
+  const current = result?.request === request ? result : undefined;
+  const channels = request?.cached ?? current?.channels;
   const excludedSet = useMemo(() => new Set(excluded), [excluded]);
 
-  const suggestions = useMemo(() => {
-    if (!expanded || !query) return [];
-    const source = cachedChannels ?? search.channels;
-    return source.filter((channel) => !excludedSet.has(channel.slug)).slice(0, 8);
-  }, [expanded, query, cachedChannels, search.channels, excludedSet]);
+  const suggestions = useMemo(
+    () => channels?.filter((channel) => !excludedSet.has(channel.slug)).slice(0, 8) ?? [],
+    [channels, excludedSet],
+  );
 
-  const isCurrent = !query || cachedChannels !== undefined || search.query === query;
-  const status: SearchState['status'] =
-    !expanded || !query ? 'idle' : cachedChannels !== undefined ? 'ready' : isCurrent ? search.status : 'loading';
-  const updating =
-    expanded && Boolean(query) && cachedChannels === undefined && (!isCurrent || search.status === 'loading');
+  const status = !request ? 'idle' : request.cached ? 'ready' : (current?.status ?? 'loading');
+  const updating = status === 'loading';
 
   const liveSlugs = useMemo(
     () =>
-      expanded && isCurrent
-        ? suggestions
-            .filter((channel) => channel.isLive)
-            .map((channel) => channel.slug)
-            .join(',')
-        : '',
-    [expanded, isCurrent, suggestions],
+      suggestions
+        .filter((channel) => channel.isLive)
+        .map((channel) => channel.slug)
+        .join(','),
+    [suggestions],
   );
 
   useEffect(() => {
@@ -124,17 +125,25 @@ export function useChannelSuggestions(rawQuery: string, expanded: boolean, exclu
     return (): void => request.abort();
   }, [liveSlugs]);
 
-  const counts = useMemo(() => {
-    const next = new Map<string, number | null>();
-    if (!expanded) return next;
+  const { counts, nextExpiry } = useMemo(() => {
+    const counts = new Map<string, number | null>();
+    let nextExpiry = Infinity;
     for (const channel of suggestions) {
       if (!channel.isLive) continue;
-      const cached = viewerCountCache.get(channel.slug);
-      if (cached) next.set(channel.slug, cached.value);
+      const cached = peekCache(viewerCountCache, channel.slug);
+      if (!cached) continue;
+      counts.set(channel.slug, cached.value);
+      nextExpiry = Math.min(nextExpiry, cached.fetchedAt + cacheTtlMs);
     }
-    return next;
+    return { counts, nextExpiry };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [expanded, suggestions, countRevision]);
+  }, [suggestions, countRevision]);
 
-  return { suggestions, status, updating, counts };
+  useEffect(() => {
+    if (!Number.isFinite(nextExpiry)) return;
+    const timer = window.setTimeout(() => setCountRevision((revision) => revision + 1), nextExpiry - Date.now());
+    return () => window.clearTimeout(timer);
+  }, [nextExpiry]);
+
+  return { suggestions, status, updating, counts } as const;
 }

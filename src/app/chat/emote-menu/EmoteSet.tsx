@@ -5,6 +5,7 @@ import StarIcon from '~/assets/Icons/ChatIcons/StarIcon';
 import ChevronDownIcon from '~/assets/Icons/ControlIcons/ChevronDownIcon';
 import { memo, useState } from 'react';
 import { getEmoteKey } from '~/common/emotes';
+import { getEmoteIdentity } from '~/store/emotes/emoteStore';
 import { GridColumns, GridPadding, RowStride } from '~/app/chat/emote-menu/emoteGrid';
 import type { ChatEmote, EmoteSet as EmoteSetValue } from '~/types/emotes';
 
@@ -69,7 +70,7 @@ export const EmoteSet = memo(function EmoteSet({
             {visibleEmotes.map((emote) => {
               const favorite = favorites.has(getEmoteKey(emote));
               return (
-                <div key={`${emote.provider}:${emote.id}:${emote.name}`} className="zenx-emote-item">
+                <div key={getEmoteIdentity(emote)} className="zenx-emote-item">
                   <button
                     className="zenx-emote"
                     data-locked={emote.locked || undefined}
@@ -83,13 +84,15 @@ export const EmoteSet = memo(function EmoteSet({
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => onSelect(emote)}
                   >
-                    {emote.locked && <LockIcon className="zenx-emote-lock" />}
+                    {emote.locked && (
+                      <LockIcon className="zenx-emote-lock" style={favorite ? { left: 2, right: 'auto' } : undefined} />
+                    )}
                     <span className="zenx-emote-image">
                       <img src={emote.imageUrl} alt="" decoding="async" />
                     </span>
                     <span>{emote.name}</span>
                   </button>
-                  {!emote.locked && (
+                  {(!emote.locked || favorite) && (
                     <button
                       className="zenx-emote-favorite"
                       data-active={favorite || undefined}

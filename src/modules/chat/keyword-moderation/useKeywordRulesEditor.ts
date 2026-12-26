@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { getKickRoute } from '~/common/kickRoute';
-import { deleteKeywordRule, getKeywordRules, saveKeywordRule, subscribeKeywordRules } from '~/db/chatData';
+import { deleteKeywordRule, readKeywordRules, saveKeywordRule, subscribeKeywordRules } from '~/db/chatData';
 import type { KeywordModerationRule } from '~/types/moderation';
 import { createKeywordRule, getRuleChannels, getRuleProtectRoles, validateKeywordRule } from './rules';
 
@@ -9,35 +9,21 @@ function currentChannel(): string {
   return getKickRoute(pathname, search, hostname).channelSlug;
 }
 
+const emptyRules: KeywordModerationRule[] = [];
+
 export function useKeywordRulesEditor() {
   const lifetime = useRef<AbortController | null>(null);
-  const [rules, setRules] = useState<KeywordModerationRule[]>([]);
+  const snapshot = useSyncExternalStore(subscribeKeywordRules, readKeywordRules);
+  const rules = snapshot ?? emptyRules;
   const [draft, setDraft] = useState<KeywordModerationRule | null>(null);
   const [query, setQuery] = useState('');
-  const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
     lifetime.current = controller;
-    let revision = 0;
-
-    const load = (): void => {
-      const request = ++revision;
-      getKeywordRules().then((items) => {
-        if (controller.signal.aborted || request !== revision) return;
-        setRules(items);
-        setReady(true);
-      });
-    };
-
-    load();
-    const unsubscribe = subscribeKeywordRules(load);
-    return (): void => {
-      controller.abort();
-      unsubscribe();
-    };
+    return (): void => controller.abort();
   }, []);
 
   const filteredRules = useMemo(() => {
@@ -83,8 +69,8 @@ export function useKeywordRulesEditor() {
     setDraft((current) => {
       if (!current) return null;
       const next: KeywordModerationRule = { ...current, ...changes };
-      if (next.scope !== current.scope) {
-        next.channelSlug = next.scope === 'channel' ? channel : '';
+      if (next.scope === 'channel' && current.scope !== next.scope && !getRuleChannels(next).length) {
+        next.channelSlug = channel;
       }
       return next;
     });
@@ -111,7 +97,7 @@ export function useKeywordRulesEditor() {
       ...draft,
       phrase: draft.phrase.trim(),
       note: draft.note.trim(),
-      reason: draft.reason?.trim() ?? '',
+      reason: draft.action === 'delete' ? '' : (draft.reason?.trim() ?? ''),
       protectRoles: getRuleProtectRoles(draft),
       channelSlug: draft.scope === 'shared' ? '' : getRuleChannels(draft).join(', '),
     };
@@ -157,7 +143,8 @@ export function useKeywordRulesEditor() {
     draft,
     isExistingDraft,
     query,
-    ready,
+    ready: Boolean(snapshot),
+    loadFailed: snapshot === null,
     busy,
     status,
     setQuery,

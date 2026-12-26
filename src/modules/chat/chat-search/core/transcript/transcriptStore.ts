@@ -7,6 +7,7 @@ import {
   CueKindSpeech,
   decodeCueKind,
   EmptyTranscriptIndex,
+  LineGapBreakSeconds,
 } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
 import type {
   RawVttCue,
@@ -18,7 +19,6 @@ import type {
 import { normalizeTranscriptText, tokenizeNormalized } from '~/modules/chat/chat-search/core/transcript/transcriptText';
 
 const LineWindowSeconds = 18;
-const LineGapBreakSeconds = 3.5;
 const LineMaxChars = 240;
 const LineSentenceBreakChars = 130;
 
@@ -140,32 +140,57 @@ export class IncrementalTranscriptStore {
   readonly segments: SubtitleSegment[];
   readonly duration: number;
   private readonly names: StreamNames;
-  private readonly cuesBySegment = new Map<number, RawVttCue[]>();
+  private cuesBySegment: Map<number, RawVttCue[]> | null = new Map();
   private cachedSnapshot: TranscriptIndex = EmptyTranscriptIndex;
   private dirty = false;
 
-  constructor(segments: SubtitleSegment[], duration: number, names: StreamNames) {
+  constructor(
+    segments: SubtitleSegment[],
+    duration: number,
+    names: StreamNames,
+    previous?: IncrementalTranscriptStore,
+  ) {
     this.segments = segments;
     this.duration = duration;
     this.names = names;
+    if (!previous?.cuesBySegment) return;
+
+    // A refreshed playlist may replace URLs or shift the playback timeline at the same index.
+    for (const segment of segments) {
+      const old = previous.segments[segment.index];
+      const cues = previous.cuesBySegment.get(segment.index);
+      if (
+        cues &&
+        old?.url === segment.url &&
+        old.start === segment.start &&
+        old.end === segment.end &&
+        old.gap === segment.gap
+      ) {
+        this.setSegmentCues(segment.index, cues);
+      }
+    }
   }
 
   hasSegment(index: number): boolean {
-    return this.cuesBySegment.has(index);
+    return this.cuesBySegment?.has(index) ?? this.segments[index] !== undefined;
   }
 
   get loadedCount(): number {
-    return this.cuesBySegment.size;
+    return this.cuesBySegment?.size ?? this.segments.length;
+  }
+
+  get complete(): boolean {
+    return this.cuesBySegment === null;
   }
 
   setSegmentCues(index: number, cues: RawVttCue[]): void {
+    if (!this.cuesBySegment || !this.segments[index]) return;
     this.cuesBySegment.set(index, cues);
     this.dirty = true;
   }
 
   getSnapshot(): TranscriptIndex {
-    if (!this.dirty) return this.cachedSnapshot;
-    this.dirty = false;
+    if (!this.dirty || !this.cuesBySegment) return this.cachedSnapshot;
 
     const rawCues: RawVttCue[] = [];
     for (let i = 0; i < this.segments.length; i += 1) {
@@ -174,12 +199,12 @@ export class IncrementalTranscriptStore {
       for (const cue of cues) rawCues.push(cue);
     }
 
-    if (!rawCues.length) {
-      this.cachedSnapshot = EmptyTranscriptIndex;
-      return this.cachedSnapshot;
-    }
-
-    this.cachedSnapshot = buildTranscriptIndexFromCues(decodeRollUpCaptions(rawCues), this.duration, this.names);
+    this.cachedSnapshot = rawCues.length
+      ? buildTranscriptIndexFromCues(decodeRollUpCaptions(rawCues), this.duration, this.names)
+      : EmptyTranscriptIndex;
+    this.dirty = false;
+    // Seal only a successfully indexed, complete track. Late writes must not replace it with a partial index.
+    if (this.loadedCount === this.segments.length) this.cuesBySegment = null;
     return this.cachedSnapshot;
   }
 }

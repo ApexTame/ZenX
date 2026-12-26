@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { HttpError, sleepAbortable, withTimeoutSignal } from '~/lib/http';
 import { getChannelLastLiveTime } from '~/lib/Kick/getVideo';
 import { useNativeSidebar, useSidebarRows } from '~/modules/layout/sidebars/core/sidebarStore';
 
@@ -6,6 +7,8 @@ export const SidebarLastLiveSettingId = 'sidebar-last-live';
 export const SidebarLastLiveFormatSettingId = 'sidebar-last-live-format';
 
 const RequestTimeoutMs = 10_000;
+const RetryDelayMs = 2_000;
+const EditorCacheLifetimeMs = 5 * 60_000;
 const MaxConcurrentRequests = 6;
 const ClockIntervalMs = 60_000;
 
@@ -37,13 +40,14 @@ interface PendingRequest {
   consumers: number;
 }
 
-const cachedTimes = new Map<string, number | null>();
+const cachedTimes = new Map<string, { timestamp: number | null; fetchedAt: number }>();
 const pendingRequests = new Map<string, PendingRequest>();
 
 function readCachedTimes(slugs: readonly string[]): Map<string, number | null> {
   const result = new Map<string, number | null>();
   for (const slug of slugs) {
-    if (cachedTimes.has(slug)) result.set(slug, cachedTimes.get(slug)!);
+    const cached = cachedTimes.get(slug);
+    if (cached) result.set(slug, cached.timestamp);
   }
   return result;
 }
@@ -60,12 +64,19 @@ async function fetchLastLiveTime(channelSlug: string, signal: AbortSignal): Prom
   let request = pendingRequests.get(channelSlug);
   if (!request) {
     const controller = new AbortController();
-    const promise = getChannelLastLiveTime(
-      channelSlug,
-      AbortSignal.any([controller.signal, AbortSignal.timeout(RequestTimeoutMs)]),
-    )
+    const load = (): Promise<number | null> =>
+      getChannelLastLiveTime(channelSlug, withTimeoutSignal(RequestTimeoutMs, controller.signal));
+    const promise = load()
+      .catch(async (error: unknown) => {
+        if (error instanceof HttpError && error.status < 500 && error.status !== 408 && error.status !== 429) {
+          throw error;
+        }
+        const delay = error instanceof HttpError ? error.retryAfterMs : null;
+        await sleepAbortable(delay ?? RetryDelayMs, controller.signal);
+        return load();
+      })
       .then((timestamp) => {
-        if (!controller.signal.aborted) cachedTimes.set(channelSlug, timestamp);
+        if (!controller.signal.aborted) cachedTimes.set(channelSlug, { timestamp, fetchedAt: Date.now() });
       })
       .catch(() => undefined)
       .finally(() => {
@@ -167,32 +178,21 @@ function useLastLiveTimes(
     key: '',
     times: new Map(),
   });
-  const lifetime = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    if (!key) return;
     const controller = new AbortController();
-    lifetime.current = controller;
-    return (): void => {
-      controller.abort();
-      lifetime.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
-    const controller = lifetime.current;
-    if (!controller || !key) return;
 
     const allSlugs = key.split('\0');
     const visibleSet = new Set(visibleKey ? visibleKey.split('\0') : []);
     const orderedSlugs = [...visibleSet, ...allSlugs.filter((slug) => !visibleSet.has(slug))];
 
-    let active = true;
     const publish = (times: Map<string, number | null>): void => {
-      if (active && !controller.signal.aborted) setResult({ key, times });
+      if (!controller.signal.aborted) setResult({ key, times });
     };
     loadBatchedTimes(orderedSlugs, controller.signal, visibleSet.size, publish).then(publish);
     return (): void => {
-      active = false;
+      controller.abort();
     };
   }, [key, visibleKey]);
 
@@ -200,6 +200,13 @@ function useLastLiveTimes(
 }
 
 export function useLastLiveTime(channelSlug: string | undefined): number | null {
+  // The editor can be used without the sidebar's live-transition observer.
+  useEffect(() => {
+    if (!channelSlug) return;
+    const cached = cachedTimes.get(channelSlug);
+    if (cached && Date.now() - cached.fetchedAt >= EditorCacheLifetimeMs) cachedTimes.delete(channelSlug);
+  }, [channelSlug]);
+
   const times = useLastLiveTimes(channelSlug ? [channelSlug] : []);
   return channelSlug ? (times.get(channelSlug) ?? null) : null;
 }

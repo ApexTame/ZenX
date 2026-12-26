@@ -1,7 +1,7 @@
 @use '../theme/surfaces';
 
 .zenx-tooltip[data-variant='chat'] {
-  --zenx-tooltip-surface: var(--zenx-background-elevated);
+  --zenx-tooltip-surface: var(--zenx-theme-popover-fill, var(--zenx-background-elevated));
   --zenx-tooltip-border: var(--zenx-border);
 
   .zenx-tooltip-content {

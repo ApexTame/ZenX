@@ -3,7 +3,14 @@ import { asRecord } from '~/common/objects';
 import type { MountedComponent } from '~/modules/mountComponent';
 import { mountComponent } from '~/modules/mountComponent';
 import type { ReactFiber } from '~/composables/UseReactHook';
-import { findReactComponent, getReactRoot, patchReactRenderer, watchReactComponents } from '~/composables/UseReactHook';
+import {
+  findFiberParent,
+  findReactComponent,
+  getReactRoot,
+  patchReactRenderer,
+  watchReactComponents,
+} from '~/composables/UseReactHook';
+import { createObjectId } from '~/composables/usePlayerHost';
 import CleanClipDownload from '~/modules/video/clean-clips/components/CleanClipDownload';
 
 interface DownloadClipPayload {
@@ -44,7 +51,8 @@ function asDownloadClipStore(value: unknown): DownloadClipModalStore | null {
 function getActiveClipId(state: DownloadClipModalState | null): string {
   if (!state?.open) return '';
   const id = asRecord(state.payload)?.id;
-  return typeof id === 'string' && id.trim() ? id.trim() : '';
+  // Other Kick dialogs can use the same open/payload/setOpen store shape.
+  return typeof id === 'string' && /^clip_[a-z\d]+$/iu.test(id.trim()) ? id.trim() : '';
 }
 
 const checkedModalHosts = new WeakMap<object, boolean>();
@@ -68,28 +76,14 @@ function isNativeModalHost(fiber: ReactFiber<Record<string, unknown>>, patchedRe
 function attachClipModalStore(
   store: DownloadClipModalStore,
   pageDocument: Document,
-  onOpenChange: (open: boolean) => void,
+  openClips: Map<DownloadClipModalStore, string>,
 ): () => void {
   let mount: MountedComponent | null = null;
-  let activeClipId = '';
-  let isOpen = false;
-
-  const setOpenState = (next: boolean): void => {
-    if (isOpen === next) return;
-    isOpen = next;
-    onOpenChange(next);
-  };
-
-  const close = (): void => {
-    const current = asDownloadClipState(store.getState());
-    if (current?.open) current.setOpen(null);
-  };
 
   const unmountModal = (): void => {
     mount?.unmount();
     mount = null;
-    activeClipId = '';
-    setOpenState(false);
+    openClips.delete(store);
   };
 
   const sync = (state: DownloadClipModalState | null): void => {
@@ -98,16 +92,19 @@ function attachClipModalStore(
       unmountModal();
       return;
     }
-    if (clipId === activeClipId && mount) return;
+    if (clipId === openClips.get(store)) return;
     unmountModal();
     const target = pageDocument.body;
     if (!target) return;
-    activeClipId = clipId;
-    setOpenState(true);
+    const close = (): void => {
+      const current = asDownloadClipState(store.getState());
+      if (current && openClips.get(store) === clipId && getActiveClipId(current) === clipId) current.setOpen(null);
+    };
     mount = mountComponent(
       target,
       <CleanClipDownload key={clipId} clipId={clipId} pageDocument={pageDocument} onClose={close} />,
     );
+    openClips.set(store, clipId);
   };
 
   sync(asDownloadClipState(store.getState()));
@@ -120,20 +117,15 @@ function attachClipModalStore(
 }
 
 export function mountCleanClips(pageDocument: Document = document): () => void {
-  const stores = new WeakMap<DownloadClipModalStore, { users: number; dispose: () => void }>();
+  const stores = new WeakMap<object, { store: DownloadClipModalStore; users: number; dispose: () => void }>();
+  const storeId = createObjectId();
+  const openClips = new Map<DownloadClipModalStore, string>();
   const patchedRenderers = new WeakSet<object>();
-  let activeStore: DownloadClipModalStore | null = null;
-  let openClipModals = 0;
-
-  const onOpenChange = (open: boolean): void => {
-    openClipModals = Math.max(0, openClipModals + (open ? 1 : -1));
-  };
 
   const retainStore = (store: DownloadClipModalStore): (() => void) => {
-    activeStore = store;
     let entry = stores.get(store);
     if (!entry) {
-      entry = { users: 0, dispose: attachClipModalStore(store, pageDocument, onOpenChange) };
+      entry = { store, users: 0, dispose: attachClipModalStore(store, pageDocument, openClips) };
       stores.set(store, entry);
     }
     entry.users += 1;
@@ -144,7 +136,6 @@ export function mountCleanClips(pageDocument: Document = document): () => void {
       entry.users -= 1;
       if (entry.users > 0) return;
       stores.delete(store);
-      if (activeStore === store) activeStore = null;
       entry.dispose();
     };
   };
@@ -159,42 +150,60 @@ export function mountCleanClips(pageDocument: Document = document): () => void {
       getReactRoot(pageDocument),
     )?.memoizedProps?.value,
   );
-  const releaseInitial = initialStore ? retainStore(initialStore) : null;
+  let releaseInitial = initialStore ? retainStore(initialStore) : null;
 
   const stopStoreWatch = watchReactComponents<Record<string, unknown>, DownloadClipModalStore>({
     document: pageDocument,
     filter: 'provider',
     identify: (fiber) => {
       const store = asDownloadClipStore(fiber.memoizedProps?.value);
-      return store ? { key: 'kick-download-clip-store', data: store } : null;
+      return store ? { key: `kick-download-clip-store:${storeId(store)}`, data: store } : null;
     },
     hook: (_fiber, store) => retainStore(store),
+    afterSync: () => {
+      releaseInitial?.();
+      releaseInitial = null;
+    },
   });
 
   // Suppress Kick's native watermarked download dialog while keeping its React hooks intact.
-  const stopModalPatch = watchReactComponents<Record<string, unknown>, null>({
+  const stopModalPatch = watchReactComponents<Record<string, unknown>, DownloadClipModalStore>({
     document: pageDocument,
     filter: 'function',
     enabled: () =>
-      openClipModals > 0 ||
+      openClips.size > 0 ||
       pageDocument.location.pathname.endsWith('/clips') ||
       getKickRoute(pageDocument.location.pathname, pageDocument.location.search, pageDocument.location.hostname)
         .kind === 'clip',
-    identify: (fiber) =>
-      isNativeModalHost(fiber, patchedRenderers) ? { key: 'kick-download-clip-modal-host', data: null } : null,
-    hook: (fiber) => {
+    identify: (fiber) => {
+      if (!isNativeModalHost(fiber, patchedRenderers)) return null;
+      const provider = findFiberParent<{ value?: object }>(
+        fiber.return,
+        (parent) => Boolean(parent.memoizedProps?.value && stores.has(parent.memoizedProps.value)),
+        80,
+      );
+      const value = provider?.memoizedProps?.value;
+      const store = value && stores.get(value)?.store;
+      return store ? { key: `kick-download-clip-modal-host:${storeId(store)}`, data: store } : null;
+    },
+    hook: (fiber, store) => {
       const restoreRenderer = patchReactRenderer(
         fiber,
         (original) =>
-          function zenxCleanClipModal(this: unknown, props): null {
-            original.call(this, props);
-            return null;
+          function zenxCleanClipModal(this: unknown, props): unknown {
+            const native = original.call(this, props);
+            const clipId = openClips.get(store);
+            if (!clipId || clipId !== getActiveClipId(asDownloadClipState(store.getState()))) return native;
+            const nativeId = asRecord(asRecord(native)?.props)?.clipId;
+            return nativeId === undefined || nativeId === clipId ? null : native;
           },
       );
       const wrapped = typeof fiber.type === 'function' ? fiber.type : null;
       if (wrapped) patchedRenderers.add(wrapped);
-      const current = activeStore ? asDownloadClipState(activeStore.getState()) : null;
-      if (current?.open && current.payload) current.setOpen({ ...current.payload });
+      const current = asDownloadClipState(store.getState());
+      if (current?.payload && openClips.get(store) === getActiveClipId(current)) {
+        current.setOpen({ ...current.payload });
+      }
       return (): void => {
         if (wrapped) patchedRenderers.delete(wrapped);
         restoreRenderer();
@@ -204,7 +213,16 @@ export function mountCleanClips(pageDocument: Document = document): () => void {
 
   return (): void => {
     stopModalPatch();
+    for (const [store, clipId] of openClips) {
+      try {
+        const current = asDownloadClipState(store.getState());
+        if (current && getActiveClipId(current) === clipId) current.setOpen(null);
+      } catch {
+        // A detached provider must not prevent the remaining dialogs and transfers from unmounting.
+      }
+    }
     stopStoreWatch();
     releaseInitial?.();
+    releaseInitial = null;
   };
 }

@@ -14,8 +14,7 @@ export interface StreamStartTimeEntry {
   startedAt: number;
 }
 
-interface StoredStartTime {
-  startedAt: number;
+interface StoredStartTime extends StreamStartTimeEntry {
   updatedAt: number;
 }
 
@@ -175,62 +174,98 @@ export function collectStreamStartTimes(value: unknown, now = Date.now()): Strea
 }
 
 export interface StreamStartTimeIndex {
-  indexQuery: (queryKey: readonly unknown[], data: unknown, updatedAt?: number, now?: number) => boolean;
+  indexQuery: (
+    queryKey: readonly unknown[],
+    data: unknown,
+    updatedAt?: number,
+    now?: number,
+    source?: object,
+  ) => boolean;
+  removeQuery: (source: object) => boolean;
   resolve: (identity: StreamCardIdentity) => number | null;
   clear: () => void;
 }
 
 export function createStreamStartTimeIndex(): StreamStartTimeIndex {
-  const byStreamId = new Map<string, StoredStartTime>();
-  const byChannelId = new Map<string, StoredStartTime>();
-  const byChannelSlug = new Map<string, StoredStartTime>();
+  const byQuery = new Map<object, StoredStartTime[]>();
+  const index = {
+    streamId: new Map<string, Set<StoredStartTime>>(),
+    channelId: new Map<string, Set<StoredStartTime>>(),
+    channelSlug: new Map<string, Set<StoredStartTime>>(),
+  };
+  const fields = ['streamId', 'channelId', 'channelSlug'] as const;
 
-  const upsert = (
-    map: Map<string, StoredStartTime>,
-    key: string | null,
-    startedAt: number,
-    updatedAt: number,
-  ): boolean => {
-    if (!key) return false;
-    const previous = map.get(key);
-    if (previous) {
-      if (updatedAt < previous.updatedAt) return false;
-      if (updatedAt === previous.updatedAt && previous.startedAt === startedAt) return false;
+  // Multiple live queries can supply timing for the same card. Evict only this query's entries.
+  const removeQuery = (source: object): boolean => {
+    const entries = byQuery.get(source);
+    if (!entries) return false;
+    byQuery.delete(source);
+    for (const entry of entries) {
+      for (const field of fields) {
+        const key = entry[field];
+        if (!key) continue;
+        const matches = index[field].get(key);
+        matches?.delete(entry);
+        if (!matches?.size) index[field].delete(key);
+      }
     }
-    map.set(key, { startedAt, updatedAt });
-    return previous?.startedAt !== startedAt;
+    return true;
   };
 
   return {
-    indexQuery(queryKey, data, updatedAt = 0, now = Date.now()): boolean {
-      if (data === undefined || data === null || isExcludedStreamQueryKey(queryKey)) return false;
-      const entries = collectStreamStartTimes(data, now);
-      let changed = false;
-      for (const entry of entries) {
-        if (upsert(byStreamId, entry.streamId, entry.startedAt, updatedAt)) changed = true;
-        if (upsert(byChannelId, entry.channelId, entry.startedAt, updatedAt)) changed = true;
-        if (upsert(byChannelSlug, entry.channelSlug, entry.startedAt, updatedAt)) changed = true;
+    indexQuery(queryKey, data, updatedAt = 0, now = Date.now(), source = queryKey): boolean {
+      if (data == null || isExcludedStreamQueryKey(queryKey)) return removeQuery(source);
+      const times = collectStreamStartTimes(data, now);
+      if (!times.length) return removeQuery(source);
+      const previous = byQuery.get(source);
+      if (
+        previous?.length === times.length &&
+        previous.every(
+          (entry, i) =>
+            entry.startedAt === times[i].startedAt && fields.every((field) => entry[field] === times[i][field]),
+        )
+      ) {
+        // Count updates often keep all timing data unchanged. Only competing sources can change the winner.
+        if (previous[0].updatedAt === updatedAt) return false;
+        for (const entry of previous) entry.updatedAt = updatedAt;
+        return previous.some((entry) => fields.some((field) => (index[field].get(entry[field] ?? '')?.size ?? 0) > 1));
       }
-      return changed;
+      removeQuery(source);
+      const entries = times.map((entry) => ({ ...entry, updatedAt }));
+      byQuery.set(source, entries);
+      for (const entry of entries) {
+        for (const field of fields) {
+          const key = entry[field];
+          if (!key) continue;
+          const matches = index[field].get(key);
+          if (matches) matches.add(entry);
+          else index[field].set(key, new Set([entry]));
+        }
+      }
+      return true;
     },
+
+    removeQuery,
 
     resolve(identity): number | null {
       if (identity.directStartedAt !== null) return identity.directStartedAt;
-      if (identity.streamId) {
-        const match = byStreamId.get(identity.streamId);
-        if (match) return match.startedAt;
+      for (const field of fields) {
+        const key = identity[field];
+        const matches = key && index[field].get(key);
+        if (!matches) continue;
+        let latest: StoredStartTime | undefined;
+        for (const entry of matches) {
+          if (identity.streamId && entry.streamId && entry.streamId !== identity.streamId) continue;
+          if (!latest || entry.updatedAt >= latest.updatedAt) latest = entry;
+        }
+        if (latest) return latest.startedAt;
       }
-      if (identity.channelId) {
-        const match = byChannelId.get(identity.channelId);
-        if (match) return match.startedAt;
-      }
-      return byChannelSlug.get(identity.channelSlug)?.startedAt ?? null;
+      return null;
     },
 
     clear(): void {
-      byStreamId.clear();
-      byChannelId.clear();
-      byChannelSlug.clear();
+      byQuery.clear();
+      for (const field of fields) index[field].clear();
     },
   };
 }

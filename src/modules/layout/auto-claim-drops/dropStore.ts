@@ -2,6 +2,7 @@ import { canClaimDrop, mergeDropProgress } from '~/modules/layout/auto-claim-dro
 import type { DropCampaign } from '~/types/drops';
 import { claimDrop, getDropCampaigns, getDropInventory } from '~/lib/Kick/getDrops';
 import { findReactComponent } from '~/composables/UseReactHook';
+import { log } from '~/lib/logger';
 
 interface DropsSnapshot {
   campaigns: DropCampaign[];
@@ -114,7 +115,9 @@ async function claimReadyDrops(signal: AbortSignal): Promise<void> {
     }
     if (claimed && !signal.aborted) {
       publish({ campaigns: mergeDropProgress(state.campaigns, await getDropInventory(signal)) });
-      await refreshNativeDrops();
+      await refreshNativeDrops().catch((error: unknown) =>
+        log.warn('Could not refresh the native Drops cache.', error),
+      );
     }
   });
 }
@@ -160,6 +163,7 @@ export async function refreshDrops(refreshCampaigns = false): Promise<void> {
       publish({
         ready: true,
         campaigns: needsLogin ? [] : state.snapshot.campaigns,
+        claimErrors: needsLogin ? {} : state.snapshot.claimErrors,
         error: needsLogin ? 'Sign in to Kick to see your Drop progress.' : 'Could not load your Drops. Try refreshing.',
       });
     }

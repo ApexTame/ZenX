@@ -8,6 +8,8 @@ import type { EmoteMap } from '~/types/emotes';
 interface ChatSearchResultsProps {
   total: number;
   start: number;
+  newestFirst: boolean;
+  orderRevision: number;
   messages: SearchMessage[];
   context: SearchMessage[];
   selectedId: string | null;
@@ -81,6 +83,8 @@ function ChatSearchResult({
 export function ChatSearchResults({
   total,
   start,
+  newestFirst,
+  orderRevision,
   messages,
   context,
   selectedId,
@@ -91,7 +95,14 @@ export function ChatSearchResults({
   onSeek,
   onCopy,
 }: ChatSearchResultsProps): React.JSX.Element {
-  const { scroller, rows, onScroll, top, bottom } = useSearchScroll(total, start, messages, onWindow);
+  const { scroller, rows, onScroll, top, bottom } = useSearchScroll(
+    total,
+    start,
+    messages,
+    onWindow,
+    newestFirst,
+    orderRevision,
+  );
   const hasContext = selectedId !== null && context.some((entry) => entry.message.id === selectedId);
 
   return (

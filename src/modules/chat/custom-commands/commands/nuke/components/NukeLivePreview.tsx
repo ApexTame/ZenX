@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import { formatLocaleNumber } from '~/common/locale';
 import { formatDurationShort, formatTimeoutShort } from '../settings';
 import type { NukePreview } from '../types';
@@ -14,6 +15,10 @@ function formatPreviewAction(preview: NukePreview): string {
 }
 
 export function NukeLivePreview({ preview }: NukeLivePreviewProps): React.JSX.Element | null {
+  const { userCount, messageCount, protectedCount, sampleUsers } = useSyncExternalStore(
+    preview.subscribe,
+    preview.getSnapshot,
+  );
   if (preview.error) return null;
 
   const { pastSeconds, futureSeconds } = preview.request;
@@ -27,15 +32,15 @@ export function NukeLivePreview({ preview }: NukeLivePreviewProps): React.JSX.El
       <div className="zenx-nuke-preview-row">
         <span className="zenx-nuke-preview-badge">{formatPreviewAction(preview)}</span>
         <span className="zenx-nuke-preview-count">
-          {formatLocaleNumber(preview.userCount)} {preview.userCount === 1 ? 'user' : 'users'} ·{' '}
-          {formatLocaleNumber(preview.messageCount)} {preview.messageCount === 1 ? 'msg' : 'msgs'}
+          {formatLocaleNumber(userCount)} {userCount === 1 ? 'user' : 'users'} · {formatLocaleNumber(messageCount)}{' '}
+          {messageCount === 1 ? 'msg' : 'msgs'}
         </span>
         <span className="zenx-nuke-preview-window">{windowLabel}</span>
       </div>
-      {(preview.sampleUsers.length > 0 || preview.protectedCount > 0) && (
+      {(sampleUsers.length > 0 || protectedCount > 0) && (
         <div className="zenx-nuke-preview-meta">
-          {preview.sampleUsers.length > 0 && <span>Targets: {preview.sampleUsers.join(', ')}</span>}
-          {preview.protectedCount > 0 && <span>{formatLocaleNumber(preview.protectedCount)} protected skipped</span>}
+          {sampleUsers.length > 0 && <span>Targets: {sampleUsers.join(', ')}</span>}
+          {protectedCount > 0 && <span>{formatLocaleNumber(protectedCount)} protected skipped</span>}
         </div>
       )}
     </div>

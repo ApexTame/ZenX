@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import SelectBox from '~/app/settings/components/inputs/SelectBox';
 import type { SelectOption } from '~/app/settings/components/inputs/SelectBox';
+import { compileFlexibleChatRegex } from '~/common/chat/chatPatterns';
 import type { KeywordModerationRule, KeywordRuleMatchMode } from '~/types/moderation';
 import { buildKeywordRegex, getPhraseError, testKeywordRule } from '../rules';
 
@@ -25,9 +26,7 @@ export function KeywordPatternField({ rule, onChange }: KeywordPatternFieldProps
 
   const copyRegex = async (): Promise<void> => {
     try {
-      const trimmed = rule.phrase.trim();
-      const formatted = trimmed.startsWith('/') ? trimmed : `/${trimmed}/iu`;
-      await navigator.clipboard.writeText(formatted);
+      await navigator.clipboard.writeText(compileFlexibleChatRegex(rule.phrase).toString());
       setCopyStatus('Regex copied.');
     } catch {
       setCopyStatus('Could not copy regex.');

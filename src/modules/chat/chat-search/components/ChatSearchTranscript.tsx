@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, MouseEvent, UIEvent } from 'react';
 import CaptionsIcon from '~/assets/Icons/ModuleIcons/CaptionsIcon';
 import { ChatSearchTranscriptControls } from '~/modules/chat/chat-search/components/ChatSearchTranscriptControls';
 import { ChatSearchTranscriptList } from '~/modules/chat/chat-search/components/ChatSearchTranscriptList';
 import { formatSearchTime } from '~/modules/chat/chat-search/core/searchTime';
-import { findSectionIndexAtTime } from '~/modules/chat/chat-search/core/transcript/chapters';
+import { findSectionAtTime } from '~/modules/chat/chat-search/core/transcript/chapters';
 import { TranscriptSeekLeadInSeconds } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
 import type { TranscriptMatch, TranscriptSection } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
 import type { SearchPanelState } from '~/modules/chat/chat-search/hooks/useSearchPanel';
@@ -21,17 +21,27 @@ interface ChatSearchTranscriptProps {
 const InitialVisibleCount = 120;
 const VisiblePageSize = 120;
 
-function findPlayingRowIndex(matches: TranscriptMatch[], playbackTime: number | null): number {
-  if (playbackTime === null || !matches.length) return -1;
-
+function findMatchIndex(matches: TranscriptMatch[], time: number, closest = false): number {
   let bestIndex = -1;
+  let bestRank = Infinity;
   let bestDistance = Infinity;
 
   for (let i = 0; i < matches.length; i += 1) {
     const match = matches[i]!;
-    if (playbackTime >= match.time - TranscriptSeekLeadInSeconds && playbackTime <= match.end + 2) return i;
-    const distance = playbackTime - (match.time - TranscriptSeekLeadInSeconds);
-    if (distance >= 0 && distance <= 16 && distance < bestDistance) {
+    const elapsed = time - Math.max(0, match.time - TranscriptSeekLeadInSeconds);
+    const playing = time >= match.time && time <= match.end;
+    const nearby = elapsed >= 0 && time <= match.end + 2;
+    if (!closest && !nearby && (elapsed < 0 || elapsed > 16)) continue;
+
+    // A seek includes the lead-in, but an actual spoken line takes precedence in either sort order.
+    const rank = playing ? 0 : nearby ? 1 : 2;
+    const distance = nearby ? Math.abs(time - match.time) : Math.abs(elapsed);
+    if (
+      rank < bestRank ||
+      (rank === bestRank &&
+        (distance < bestDistance || (distance === bestDistance && match.id < matches[bestIndex]!.id)))
+    ) {
+      bestRank = rank;
       bestDistance = distance;
       bestIndex = i;
     }
@@ -40,28 +50,9 @@ function findPlayingRowIndex(matches: TranscriptMatch[], playbackTime: number | 
   return bestIndex;
 }
 
-function findPlayingSectionIndex(sections: TranscriptSection[], playbackTime: number | null): number {
-  return playbackTime === null ? -1 : findSectionIndexAtTime(sections, playbackTime);
-}
-
-function findClosestMatchIndex(matches: TranscriptMatch[], targetTime: number): number {
-  if (!matches.length) return -1;
-
-  let bestIndex = 0;
-  let bestDistance = Infinity;
-
-  for (let i = 0; i < matches.length; i += 1) {
-    const match = matches[i]!;
-    const effectiveStart = Math.max(0, match.time - TranscriptSeekLeadInSeconds);
-    if (targetTime >= effectiveStart && targetTime <= match.end + 2) return i;
-    const distance = Math.abs(effectiveStart - targetTime);
-    if (distance < bestDistance) {
-      bestDistance = distance;
-      bestIndex = i;
-    }
-  }
-
-  return bestIndex;
+function findPlayingSectionIndex(sections: TranscriptSection[], visible: TranscriptSection[], time: number): number {
+  const owner = findSectionAtTime(sections, time);
+  return owner ? visible.findIndex((section) => section.id === owner.id) : -1;
 }
 
 export function ChatSearchTranscript({
@@ -75,24 +66,29 @@ export function ChatSearchTranscript({
   const viewKey = `${transcript.query}\0${transcript.newestFirst ? 1 : 0}\0${transcript.activeTrack?.id ?? ''}\0${showingSections ? 1 : 0}`;
   const [viewState, setViewState] = useState({ key: viewKey, selected: 0, visible: InitialVisibleCount });
   const [expandedSectionId, setExpandedSectionId] = useState<string | null>(null);
-  const [playbackTime, setPlaybackTime] = useState<number | null>(() =>
-    video && Number.isFinite(video.currentTime) ? video.currentTime : null,
-  );
+  const [playingIndex, setPlayingIndex] = useState(-1);
   const listRef = useRef<HTMLDivElement>(null);
   const scrollTargetRef = useRef<{ index: number; block: ScrollLogicalPosition } | null>(null);
 
-  const selectedIndex = viewState.key === viewKey ? viewState.selected : 0;
-  const visibleCount = viewState.key === viewKey ? viewState.visible : InitialVisibleCount;
+  if (viewState.key !== viewKey) setViewState({ key: viewKey, selected: 0, visible: InitialVisibleCount });
+  const { selected: selectedIndex, visible: visibleCount } = viewState;
+  const visibleMatches = useMemo(() => transcript.matches.slice(0, visibleCount), [transcript.matches, visibleCount]);
+  const { sections, visibleSections, matchMode } = transcript;
+  const totalItems = showingSections ? visibleSections.length : transcript.matches.length;
+  const renderedItems = showingSections ? visibleSections.length : visibleMatches.length;
+  const activeIndex = renderedItems ? Math.min(selectedIndex, renderedItems - 1) : -1;
+  const highlightPlayback = isVod && (showingSections || matchMode === 'browse');
 
   useEffect(() => {
-    if (!isVod || !video) return;
+    if (!highlightPlayback || !video) return;
     const sync = (): void => {
       if (!Number.isFinite(video.currentTime)) return;
       const time = video.currentTime;
-      const next = showingSections
-        ? (transcript.visibleSections[findSectionIndexAtTime(transcript.visibleSections, time)]?.start ?? time)
-        : Math.floor(time);
-      setPlaybackTime((current) => (current === next ? current : next));
+      setPlayingIndex(
+        showingSections
+          ? findPlayingSectionIndex(sections, visibleSections, time)
+          : findMatchIndex(visibleMatches, time),
+      );
     };
     sync();
     video.addEventListener('timeupdate', sync);
@@ -101,36 +97,23 @@ export function ChatSearchTranscript({
       video.removeEventListener('timeupdate', sync);
       video.removeEventListener('seeked', sync);
     };
-  }, [isVod, video, showingSections, transcript.visibleSections]);
+  }, [highlightPlayback, sections, showingSections, video, visibleMatches, visibleSections]);
 
-  const visibleMatches = useMemo(() => transcript.matches.slice(0, visibleCount), [transcript.matches, visibleCount]);
-  const visibleSections = transcript.visibleSections;
-  const totalItems = showingSections ? visibleSections.length : transcript.matches.length;
-  const renderedItems = showingSections ? visibleSections.length : visibleMatches.length;
-  const activeIndex = renderedItems ? Math.min(selectedIndex, renderedItems - 1) : -1;
-
-  const playingIndex = useMemo(() => {
-    if (showingSections) return findPlayingSectionIndex(visibleSections, playbackTime);
-    return transcript.matchMode === 'browse' ? findPlayingRowIndex(visibleMatches, playbackTime) : -1;
-  }, [playbackTime, showingSections, transcript.matchMode, visibleMatches, visibleSections]);
-
-  useEffect(() => {
-    const pending = scrollTargetRef.current;
-    const targetIndex = pending ? pending.index : activeIndex;
-    const block = pending ? pending.block : 'nearest';
+  useLayoutEffect(() => {
     scrollTargetRef.current = null;
-    if (targetIndex < 0) return;
+    if (listRef.current) listRef.current.scrollTop = 0;
+  }, [viewKey]);
 
-    const item = listRef.current?.querySelector<HTMLElement>(`[data-index="${targetIndex}"]`);
-    item?.scrollIntoView({ block });
-  }, [activeIndex, visibleCount]);
+  useLayoutEffect(() => {
+    const pending = scrollTargetRef.current;
+    if (!pending) return;
+    scrollTargetRef.current = null;
+    const item = listRef.current?.querySelector<HTMLElement>(`[data-index="${pending.index}"]`);
+    item?.scrollIntoView({ block: pending.block });
+  }, [viewState]);
 
   const setSelectedIndex = (next: number): void => {
-    setViewState((current) => ({
-      key: viewKey,
-      selected: next,
-      visible: current.key === viewKey ? current.visible : InitialVisibleCount,
-    }));
+    setViewState((current) => ({ ...current, selected: next }));
   };
 
   const seekToSpokenMatch = (time: number): void => {
@@ -152,37 +135,30 @@ export function ChatSearchTranscript({
   const jumpToCurrent = (): void => {
     if (!video || !Number.isFinite(video.currentTime) || !totalItems) return;
     const targetIndex = showingSections
-      ? findPlayingSectionIndex(visibleSections, video.currentTime)
-      : findClosestMatchIndex(transcript.matches, video.currentTime);
+      ? findPlayingSectionIndex(sections, visibleSections, video.currentTime)
+      : findMatchIndex(transcript.matches, video.currentTime, true);
     if (targetIndex < 0) return;
 
     scrollTargetRef.current = { index: targetIndex, block: 'center' };
-    setViewState((current) => {
-      const currentVisible = current.key === viewKey ? current.visible : InitialVisibleCount;
-      return { key: viewKey, selected: targetIndex, visible: Math.max(currentVisible, targetIndex + 24) };
-    });
+    setViewState((current) => ({
+      ...current,
+      selected: targetIndex,
+      visible: Math.max(current.visible, targetIndex + 24),
+    }));
   };
 
   const handleInputKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (!renderedItems) return;
 
-    if (event.key === 'ArrowDown') {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      const next = Math.min(totalItems - 1, activeIndex + 1);
-      setViewState((current) => {
-        const currentVisible = current.key === viewKey ? current.visible : InitialVisibleCount;
-        return {
-          key: viewKey,
-          selected: next,
-          visible: !showingSections && next >= currentVisible ? currentVisible + VisiblePageSize : currentVisible,
-        };
-      });
-      return;
-    }
-
-    if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      setSelectedIndex(Math.max(0, activeIndex - 1));
+      const next = event.key === 'ArrowDown' ? Math.min(totalItems - 1, activeIndex + 1) : Math.max(0, activeIndex - 1);
+      scrollTargetRef.current = { index: next, block: 'nearest' };
+      setViewState((current) => ({
+        ...current,
+        selected: next,
+        visible: !showingSections && next >= current.visible ? current.visible + VisiblePageSize : current.visible,
+      }));
       return;
     }
 
@@ -202,15 +178,10 @@ export function ChatSearchTranscript({
     if (showingSections || visibleCount >= transcript.matches.length) return;
     const node = event.currentTarget;
     if (node.scrollTop + node.clientHeight >= node.scrollHeight - 240) {
-      setViewState((current) => {
-        const currentVisible = current.key === viewKey ? current.visible : InitialVisibleCount;
-        const currentSelected = current.key === viewKey ? current.selected : 0;
-        return {
-          key: viewKey,
-          selected: currentSelected,
-          visible: Math.min(transcript.matches.length, currentVisible + VisiblePageSize),
-        };
-      });
+      setViewState((current) => ({
+        ...current,
+        visible: Math.min(transcript.matches.length, current.visible + VisiblePageSize),
+      }));
     }
   };
 
@@ -260,7 +231,7 @@ export function ChatSearchTranscript({
         visibleSections={visibleSections}
         visibleMatches={visibleMatches}
         activeIndex={activeIndex}
-        playingIndex={playingIndex}
+        playingIndex={highlightPlayback && video ? playingIndex : -1}
         expandedSectionId={expandedSectionId}
         onScroll={handleListScroll}
         onHoverIndex={setSelectedIndex}

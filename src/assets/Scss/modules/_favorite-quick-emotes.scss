@@ -2,13 +2,12 @@
   box-sizing: border-box;
   display: flex;
   width: 100%;
-  height: 28px;
-  flex: 0 0 28px;
-  flex-wrap: wrap;
+  flex: none;
   align-items: center;
   gap: 2px;
   margin-bottom: 4px;
-  overflow: hidden;
+  overflow: auto hidden;
+  scrollbar-width: thin;
 
   &[data-empty] {
     display: none;

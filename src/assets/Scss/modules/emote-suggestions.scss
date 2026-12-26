@@ -7,6 +7,9 @@
 .zenx-autocomplete {
   position: fixed;
   z-index: 2147483190;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--zenx-border);
   border-radius: var(--zenx-radius-window);
@@ -42,6 +45,9 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 2px;
     padding: 6px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
 
     button {
       display: grid;

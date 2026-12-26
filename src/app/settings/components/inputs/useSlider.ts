@@ -4,7 +4,7 @@ import {
   normalizeSliderValue,
 } from '~/app/settings/components/inputs/sliderValue';
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffectEvent, useLayoutEffect, useRef } from 'react';
 
 export interface SliderProps {
   value: number;
@@ -30,23 +30,26 @@ export function useSlider({
 }: Omit<SliderProps, 'label'>) {
   const sliderRef = useRef<HTMLButtonElement>(null);
   const outputRef = useRef<HTMLOutputElement>(null);
-  const valueRef = useRef(normalizeSliderValue(value, min, max, step));
+  const normalizedValue = normalizeSliderValue(value, min, max, step);
+  const valueRef = useRef(normalizedValue);
   const pendingValueRef = useRef<number | null>(null);
-  const draggingRef = useRef(false);
+  const pointerRef = useRef<number | null>(null);
+  const previewedRef = useRef(false);
   const boundsRef = useRef<DOMRect | null>(null);
   const frameRef = useRef(0);
-  const normalizedValue = normalizeSliderValue(value, min, max, step);
 
   const renderValue = useCallback(
     (nextValue: number): void => {
       valueRef.current = nextValue;
       const slider = sliderRef.current;
+      const formatted = formatValue?.(nextValue);
       if (slider) {
         const progress = getSliderProgress(nextValue, min, max) * 100;
         slider.style.setProperty('--zenx-slider-progress', `${progress}%`);
         slider.setAttribute('aria-valuenow', String(nextValue));
+        if (formatted !== undefined) slider.setAttribute('aria-valuetext', formatted);
       }
-      if (outputRef.current) outputRef.current.value = formatValue?.(nextValue) ?? String(nextValue);
+      if (outputRef.current) outputRef.current.value = formatted ?? String(nextValue);
     },
     [formatValue, max, min],
   );
@@ -58,7 +61,10 @@ export function useSlider({
     pendingValueRef.current = null;
     if (nextValue === null) return;
     renderValue(nextValue);
-    if (shouldPreview) onPreview?.(nextValue);
+    if (shouldPreview && onPreview) {
+      previewedRef.current = true;
+      onPreview(nextValue);
+    }
   };
 
   const scheduleValue = (nextValue: number): void => {
@@ -67,20 +73,26 @@ export function useSlider({
     frameRef.current = window.requestAnimationFrame(() => flushFrame(true));
   };
 
-  useEffect(() => {
-    if (draggingRef.current) return;
+  const resetDrag = (): void => {
+    const pointerId = pointerRef.current;
+    pointerRef.current = null;
+    const slider = sliderRef.current;
+    if (pointerId !== null && slider?.hasPointerCapture(pointerId)) slider.releasePointerCapture(pointerId);
+    boundsRef.current = null;
     pendingValueRef.current = null;
     window.cancelAnimationFrame(frameRef.current);
     frameRef.current = 0;
-    if (!Object.is(valueRef.current, normalizedValue)) renderValue(normalizedValue);
-  }, [normalizedValue, renderValue]);
+    if (previewedRef.current) onPreview?.(normalizedValue);
+    previewedRef.current = false;
+  };
 
-  useEffect(
-    () => (): void => {
-      window.cancelAnimationFrame(frameRef.current);
-    },
-    [],
-  );
+  const disposeDrag = useEffectEvent(resetDrag);
+  useLayoutEffect(() => () => disposeDrag(), [disabled]);
+
+  useLayoutEffect(() => {
+    if (pointerRef.current !== null) return;
+    if (!Object.is(valueRef.current, normalizedValue)) renderValue(normalizedValue);
+  }, [disabled, normalizedValue, renderValue]);
 
   const updateFromPointer = (event: ReactPointerEvent<HTMLButtonElement>): void => {
     const bounds = boundsRef.current ?? event.currentTarget.getBoundingClientRect();
@@ -88,24 +100,33 @@ export function useSlider({
   };
 
   const startDragging = (event: ReactPointerEvent<HTMLButtonElement>): void => {
-    if (disabled) return;
-    draggingRef.current = true;
+    if (disabled || event.button !== 0 || !event.isPrimary || pointerRef.current !== null) return;
+    pointerRef.current = event.pointerId;
     boundsRef.current = event.currentTarget.getBoundingClientRect();
     event.currentTarget.setPointerCapture(event.pointerId);
     updateFromPointer(event);
   };
 
   const continueDragging = (event: ReactPointerEvent<HTMLButtonElement>): void => {
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) updateFromPointer(event);
+    if (event.pointerId === pointerRef.current && event.currentTarget.hasPointerCapture(event.pointerId)) {
+      updateFromPointer(event);
+    }
   };
 
-  const commitDrag = (): void => {
-    if (!draggingRef.current) return;
-    draggingRef.current = false;
+  const cancelDrag = (event: ReactPointerEvent<HTMLButtonElement>): void => {
+    if (event.pointerId !== pointerRef.current) return;
+    resetDrag();
+    renderValue(normalizedValue);
+  };
+
+  const commitDrag = (event: ReactPointerEvent<HTMLButtonElement>): void => {
+    if (event.pointerId !== pointerRef.current) return;
+    pointerRef.current = null;
     boundsRef.current = null;
     flushFrame(false);
-    if (!Object.is(valueRef.current, normalizedValue)) onChange(valueRef.current);
-    else onPreview?.(valueRef.current);
+    if (!Object.is(valueRef.current, value)) onChange(valueRef.current);
+    else if (previewedRef.current) onPreview?.(normalizedValue);
+    previewedRef.current = false;
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>): void => {
@@ -123,8 +144,17 @@ export function useSlider({
     const direction = event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? -1 : 1;
     const nextValue = normalizeSliderValue(valueRef.current + step * direction, min, max, step);
     renderValue(nextValue);
-    if (!Object.is(nextValue, normalizedValue)) onChange(nextValue);
+    if (!Object.is(nextValue, value)) onChange(nextValue);
   };
 
-  return { sliderRef, outputRef, normalizedValue, startDragging, continueDragging, commitDrag, handleKeyDown };
+  return {
+    sliderRef,
+    outputRef,
+    normalizedValue,
+    startDragging,
+    continueDragging,
+    commitDrag,
+    cancelDrag,
+    handleKeyDown,
+  };
 }

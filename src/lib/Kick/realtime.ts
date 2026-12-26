@@ -1,4 +1,5 @@
 import { asRecord } from '~/common/objects';
+import { getDeletedMessageUpdate } from '~/common/chat/moderation';
 import {
   getConfirmedReactChatMessage,
   getMessageRef,
@@ -7,16 +8,15 @@ import {
 } from '~/common/chat/messages';
 import { createPusherConnection } from '~/lib/Kick/pusher';
 import { log } from '~/lib/logger';
-import type { ConfirmedReactChatMessage } from '~/common/chat/messages';
 import type { PusherConnection } from '~/lib/Kick/pusher';
-import type { ChatConnectionStatus } from '~/types/chat';
+import type { ChatConnectionStatus, ChatMessage } from '~/types/chat';
 import type { RealtimeEvent } from '~/types/events';
 
 const maximumMessageIds = 2_000;
 const maximumOptimisticIds = 500;
 const rooms = new Map<string, ChatRoom>();
 const channelRooms = new Map<string, Set<ChatRoom>>();
-const nativeSnapshots = new Map<string, ConfirmedReactChatMessage[]>();
+const nativeSnapshots = new Map<string, ChatMessage[]>();
 const seenNativeIds = new Map<string, Set<string>>();
 const ignoredOptimisticIds = new Set<string>();
 let connection: PusherConnection | null = null;
@@ -25,6 +25,7 @@ interface ChatConnectionOptions {
   chatroomId: number;
   channelId: number;
   initialMessageIds: string[];
+  onSnapshot?: (messages: ChatMessage[]) => void;
   onEvent: (event: RealtimeEvent) => void;
   onConnectionChange: (status: ChatConnectionStatus) => void;
   onRecovery: () => void;
@@ -38,6 +39,7 @@ interface ChatRoom {
   channel: string;
   channels: string[];
   sessions: Set<ChatSession>;
+  deletedMessageIds: Set<string>;
   status: Exclude<ChatConnectionStatus, 'fallback'>;
   nativeAvailable: boolean;
   recoveryTimer: number;
@@ -55,11 +57,33 @@ function notify(room: ChatRoom, callback: (session: ChatSession) => void): void 
   });
 }
 
+function rememberMessageId(ids: Set<string>, id: string): void {
+  ids.add(id);
+  if (ids.size > maximumMessageIds) {
+    const oldest = ids.values().next().value;
+    if (oldest) ids.delete(oldest);
+  }
+}
+
+function applyRoomDeletion(room: ChatRoom, message: ChatMessage): ChatMessage {
+  return room.deletedMessageIds.has(message.id) ? { ...message, moderationState: 'deleted' } : message;
+}
+
 function deliver(room: ChatRoom, channel: string, event: RealtimeEvent): void {
-  const isMessage = getWireEventName(event.name) === 'ChatMessageEvent';
+  const name = getWireEventName(event.name);
+  const isMessage = name === 'ChatMessageEvent';
   if (isMessage && channel !== room.channel) return;
+  if (name === 'MessageDeletedEvent') {
+    // Independent automation sessions must also see deletions that arrive before the message.
+    const deletion = getDeletedMessageUpdate(event.data);
+    if (deletion) rememberMessageId(room.deletedMessageIds, deletion.messageId);
+  } else if (name === 'ChatroomClearEvent') {
+    // Keep seen IDs so the next native array cannot repopulate the cleared snapshot.
+    nativeSnapshots.delete(room.channel);
+  }
   // Validate before remembering an ID: incomplete native/HTTP payloads cannot suppress Pusher.
-  const message = isMessage ? parseLiveChatMessage(event.name, event.data) : null;
+  const parsed = isMessage ? (event.message ?? parseLiveChatMessage(event.name, event.data)) : null;
+  const message = parsed && applyRoomDeletion(room, parsed);
   if (isMessage && !message) {
     const envelope = asRecord(event.data);
     const payload = asRecord(envelope?.data) ?? envelope;
@@ -73,19 +97,9 @@ function deliver(room: ChatRoom, channel: string, event: RealtimeEvent): void {
     if (message) {
       if (session.messageIds.has(message.id)) return;
       if (optimisticId && session.messageIds.has(optimisticId)) replacesMessageId = optimisticId;
-      session.messageIds.add(message.id);
-      if (session.messageIds.size > maximumMessageIds) {
-        const oldest = session.messageIds.values().next().value;
-        if (oldest) session.messageIds.delete(oldest);
-      }
+      rememberMessageId(session.messageIds, message.id);
     }
     session.onEvent(message ? { ...event, message, ...(replacesMessageId ? { replacesMessageId } : {}) } : event);
-  });
-}
-
-function deliverSnapshot(room: ChatRoom): void {
-  nativeSnapshots.get(room.channel)?.forEach(({ message }) => {
-    deliver(room, room.channel, { name: 'App\\Events\\ChatMessageEvent', data: message });
   });
 }
 
@@ -121,7 +135,6 @@ function setStatus(room: ChatRoom, status: ChatRoom['status']): void {
     }
   } else {
     room.needsRecovery = true;
-    deliverSnapshot(room);
     scheduleRecovery(room);
   }
 }
@@ -196,29 +209,32 @@ export function publishNativeChatMessages(messages: unknown[]): void {
   for (const message of messages) {
     const meta = getRawNativeMessageMeta(message);
     if (!meta || ignoredOptimisticIds.has(meta.id)) continue;
-    touchedChannels.add(meta.channel);
-
     // Skip already-processed native entries in O(1) without re-parsing Kick's entire message array.
-    if (seenNativeIds.get(meta.channel)?.has(meta.id)) continue;
+    if (seenNativeIds.get(meta.channel)?.has(meta.id)) {
+      touchedChannels.add(meta.channel);
+      continue;
+    }
 
     const room = rooms.get(meta.channel);
     if (room && room.status === 'connected' && allSessionsHaveMessage(room, meta.id)) {
       rememberSeenNativeId(meta.channel, meta.id);
+      touchedChannels.add(meta.channel);
       continue;
     }
 
     const entry = getConfirmedReactChatMessage(message);
     if (!entry) continue;
+    touchedChannels.add(entry.channel);
     rememberSeenNativeId(entry.channel, entry.id);
 
     const snapshot = nativeSnapshots.get(entry.channel) ?? [];
-    snapshot.push(entry);
+    snapshot.push(entry.message);
     if (snapshot.length > maximumMessageIds) snapshot.splice(0, snapshot.length - maximumMessageIds);
     nativeSnapshots.set(entry.channel, snapshot);
     if (nativeSnapshots.size > 20) nativeSnapshots.delete(nativeSnapshots.keys().next().value!);
 
     if (room) {
-      deliver(room, entry.channel, { name: 'App\\Events\\ChatMessageEvent', data: entry.message });
+      deliver(room, entry.channel, { name: 'App\\Events\\ChatMessageEvent', data: message, message: entry.message });
     }
   }
 
@@ -244,10 +260,11 @@ export function publishSentChatMessage(chatroomId: number, value: unknown): void
   if (asRecord(envelope?.status)?.error === true) return;
   const message = asRecord(envelope?.data);
   if (Number(message?.chatroom_id ?? message?.chat_id) !== chatroomId) return;
-  if (!getConfirmedReactChatMessage({ type: 'message', data: message })) return;
-  const channel = 'chatrooms.' + chatroomId + '.v2';
-  const room = rooms.get(channel);
-  if (room) deliver(room, channel, { name: 'App\\Events\\ChatMessageEvent', data: message });
+  const entry = getConfirmedReactChatMessage({ type: 'message', data: message });
+  if (!entry) return;
+  const room = rooms.get(entry.channel);
+  if (room)
+    deliver(room, entry.channel, { name: 'App\\Events\\ChatMessageEvent', data: message, message: entry.message });
 }
 
 /** Sessions share transport; IDs, recovery and callback lifetimes remain session-local. */
@@ -268,6 +285,7 @@ export function connectChatEvents(options: ChatConnectionOptions): () => void {
         'channel.' + channelId,
       ],
       sessions: new Set(),
+      deletedMessageIds: new Set(),
       status: 'connecting',
       nativeAvailable: navigator.onLine && Boolean(nativeSnapshots.get(channel)?.length),
       recoveryTimer: 0,
@@ -284,6 +302,17 @@ export function connectChatEvents(options: ChatConnectionOptions): () => void {
   };
   room.sessions.add(session);
   options.onConnectionChange(getSessionStatus(room));
+  // Reconcile the history/subscription gap only for displays. Never run live automations on cached messages.
+  if (options.onSnapshot) {
+    const missing = nativeSnapshots.get(channel)?.filter((message) => !session.messageIds.has(message.id));
+    if (missing?.length) {
+      for (const [index, message] of missing.entries()) {
+        rememberMessageId(session.messageIds, message.id);
+        missing[index] = applyRoomDeletion(room, message);
+      }
+      options.onSnapshot(missing);
+    }
+  }
   if (newRoom) {
     const socket = getConnection();
     room.channels.forEach((name) => {

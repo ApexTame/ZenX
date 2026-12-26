@@ -1,7 +1,6 @@
 import { getBackgroundReplayChatHistory } from '~/lib/Kick/getChat';
 import type { VodSearchProgress } from '~/modules/chat/chat-search/core/searchTypes';
 import type { ChatMessage } from '~/types/chat';
-import type { ReplaySource } from '~/types/playback';
 
 const ProgressThrottleMs = 200;
 const MaxSplitRanges = 96;
@@ -23,10 +22,11 @@ interface TimeSlice {
   done: boolean;
 }
 
-interface CompletedSpan {
+interface Scan {
   channelId: number;
   from: number;
   to: number;
+  slices: TimeSlice[];
 }
 
 function createSlice(from: number, to: number): TimeSlice {
@@ -84,8 +84,7 @@ function stealWork(slices: TimeSlice[]): TimeSlice | undefined {
 export class VodChatLoader {
   private readonly options: VodLoaderOptions;
   private controller: AbortController | null = null;
-  private resumeState: { key: string; slices: TimeSlice[] } | null = null;
-  private readonly completed: CompletedSpan[] = [];
+  private resumeState: Scan | null = null;
   private lastProgressAt = 0;
 
   constructor(options: VodLoaderOptions) {
@@ -102,35 +101,33 @@ export class VodChatLoader {
   reset(): void {
     this.cancel();
     this.resumeState = null;
-    this.completed.length = 0;
   }
 
-  async load(channelId: number, source: ReplaySource, from: number, to: number): Promise<void> {
+  async load(channelId: number, beginning: number, ending: number): Promise<void> {
     this.cancel();
     const request = new AbortController();
     this.controller = request;
 
-    const beginning = source.startedAt + (source.offsetSeconds + from) * 1_000;
-    const ending = source.startedAt + (source.offsetSeconds + to) * 1_000;
-    const key = `${channelId}:${beginning}:${ending}`;
-
-    if (this.isCompleted(channelId, beginning, ending)) {
-      this.controller = null;
-      this.options.onProgress({ loading: false, progress: 1, error: null, range: { from: beginning, to: ending } });
-      return;
+    const previous = this.resumeState;
+    const resume = previous && previous.channelId === channelId && beginning <= previous.from && ending >= previous.to;
+    const slices = resume ? previous.slices : [createSlice(beginning, ending)];
+    if (resume) {
+      if (beginning < previous.from) slices.unshift(createSlice(beginning, previous.from));
+      if (ending > previous.to) slices.push(createSlice(previous.to, ending));
+      if (slices.every((slice) => slice.done) && !this.options.isFull()) {
+        this.controller = null;
+        this.options.onProgress({ loading: false, progress: 1, error: null, range: { from: beginning, to: ending } });
+        return;
+      }
     }
-
-    const fresh = this.resumeState?.key !== key;
-    const slices = fresh ? [createSlice(beginning, ending)] : this.resumeState!.slices;
-    // Retain per-slice cursors so retries or paused loads resume where they left off.
-    this.resumeState = { key, slices };
+    this.resumeState = { channelId, from: beginning, to: ending, slices };
 
     const span = ending - beginning;
     this.lastProgressAt = performance.now();
     this.options.onProgress({ loading: true, progress: computeProgress(slices, span), error: null, range: null });
 
     try {
-      if (fresh && !this.options.isFull()) {
+      if (!resume && !this.options.isFull()) {
         await this.readPage(channelId, slices[0], slices, span, request.signal);
         if (!this.options.isFull()) {
           const split = splitInitialSlice(slices[0], beginning, ending);
@@ -142,10 +139,8 @@ export class VodChatLoader {
       request.signal.throwIfAborted();
 
       const complete = slices.every((slice) => slice.done) && !this.options.isFull();
-      if (complete) {
-        this.completed.push({ channelId, from: beginning, to: ending });
-        this.resumeState = null;
-      }
+      if (complete)
+        this.resumeState.slices = [{ ...createSlice(beginning, ending), loadedFrom: beginning, done: true }];
 
       this.options.onProgress({
         loading: false,
@@ -227,9 +222,5 @@ export class VodChatLoader {
       this.lastProgressAt = now;
       this.options.onProgress({ progress: computeProgress(allSlices, span) });
     }
-  }
-
-  private isCompleted(channelId: number, beginning: number, ending: number): boolean {
-    return this.completed.some((span) => span.channelId === channelId && span.from <= beginning && span.to >= ending);
   }
 }

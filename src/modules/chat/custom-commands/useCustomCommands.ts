@@ -45,7 +45,7 @@ export function useCustomCommands() {
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [help, setHelp] = useState<ChatCommand | null>(null);
-  const [selected, setSelected] = useState<number | null>(null);
+  const [selection, setSelection] = useState<{ choices: ChatCommand[]; index: number } | null>(null);
   const [dismissed, setDismissed] = useState(false);
   const mountedRef = useRef(true);
 
@@ -56,6 +56,7 @@ export function useCustomCommands() {
     if (!startsWithSlash(value)) return [];
     return commandSuggestions(value, moderation.access.canModerate, enabled);
   }, [enabled, error, knownCommand, moderation.access.canModerate, value]);
+  const selected = selection?.choices === choices ? selection.index : null;
 
   const nukePreview = useMemo<NukePreview | null>(() => {
     if (!enabled || !engine || !moderation.access.canModerate) return null;
@@ -93,7 +94,7 @@ export function useCustomCommands() {
       setValue('');
       setError(null);
       setHelp(null);
-      setSelected(null);
+      setSelection(null);
       setDismissed(false);
     };
 
@@ -117,7 +118,7 @@ export function useCustomCommands() {
       setValue(text);
       setError(null);
       setHelp(null);
-      setSelected(null);
+      setSelection(null);
       setDismissed(false);
     }
 
@@ -158,7 +159,8 @@ export function useCustomCommands() {
     const text = input.textContent ?? '';
     if (!startsWithSlash(text)) return;
     const menu = list ? nativeCommandMenu(list) : null;
-    const nameOnly = isCommandNameOnly(text);
+    const canSelect = open && text === value;
+    const nameOnly = canSelect && isCommandNameOnly(text);
 
     const showError = (message: string): void => {
       setError(message);
@@ -168,35 +170,38 @@ export function useCustomCommands() {
 
     const completeCommand = (command: ChatCommand): void => {
       setEditorText('/' + command.name + ' ', input);
-      setSelected(null);
+      setSelection(null);
     };
 
     if (event.key === 'Escape') {
+      setSelection(null);
       setDismissed(true);
       return;
     }
-    if (event.key === 'Tab' && nameOnly && choices.length && (selected !== null || choices.length === 1)) {
+    const choice = selected === null ? undefined : choices[selected];
+    const completion = choice ?? (choices.length === 1 ? choices[0] : undefined);
+    if (event.key === 'Tab' && nameOnly && completion) {
       claimKey(event);
-      completeCommand(choices[selected ?? 0]!);
+      completeCommand(completion);
       return;
     }
-    if (menu && choices.length && event.key === 'ArrowUp') {
+    if (canSelect && menu && event.key === 'ArrowUp') {
       const rows = menu.rows();
       const atFirstNativeRow = rows.length > 0 && menu.selected(rows[0]!);
       const nativeHasSelection = rows.some(menu.selected);
       if (selected !== null || !nativeHasSelection || atFirstNativeRow) {
         claimKey(event);
-        setSelected(selected === null ? choices.length - 1 : Math.max(0, selected - 1));
+        setSelection({ choices, index: selected === null ? choices.length - 1 : Math.max(0, selected - 1) });
         menu.select(-1);
         return;
       }
     }
-    if (menu && event.key === 'ArrowDown' && selected !== null) {
+    if (canSelect && menu && event.key === 'ArrowDown' && selected !== null) {
       claimKey(event);
       if (selected + 1 < choices.length) {
-        setSelected(selected + 1);
+        setSelection({ choices, index: selected + 1 });
       } else {
-        setSelected(null);
+        setSelection(null);
         menu.select(0);
       }
       return;
@@ -204,9 +209,9 @@ export function useCustomCommands() {
 
     const plainEnter = event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
     if (!plainEnter) return;
-    if (selected !== null && nameOnly && choices[selected]) {
+    if (nameOnly && choice) {
       claimKey(event);
-      completeCommand(choices[selected]!);
+      completeCommand(choice);
       return;
     }
 
@@ -350,6 +355,7 @@ export function useCustomCommands() {
     nukeSnapshot,
     stopNuke,
     undoNuke,
+    cancelUndo: engine?.cancelUndo,
     complete,
   };
 }

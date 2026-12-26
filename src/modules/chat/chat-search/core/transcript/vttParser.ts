@@ -88,6 +88,7 @@ export function parseSubtitlePlaylist(playlist: string, playlistUrl: string): Pa
   const lines = playlist.replace(/\r\n?/gu, '\n').split('\n');
   const segments: SubtitleSegment[] = [];
   let pendingDuration = 0;
+  let gap = false;
   let elapsed = 0;
   let totalSeconds = 0;
 
@@ -107,19 +108,22 @@ export function parseSubtitlePlaylist(playlist: string, playlistUrl: string): Pa
       continue;
     }
 
+    if (line === '#EXT-X-GAP') gap = true;
     if (line.startsWith('#')) continue;
 
     let url: string;
     try {
       url = new URL(line, playlistUrl).href;
     } catch {
+      gap = false;
       continue;
     }
 
     const duration = pendingDuration || 10;
-    segments.push({ index: segments.length, url, start: elapsed, end: elapsed + duration });
+    segments.push({ index: segments.length, url, start: elapsed, end: elapsed + duration, ...(gap && { gap }) });
     elapsed += duration;
     pendingDuration = 0;
+    gap = false;
   }
 
   return { segments, totalSeconds: totalSeconds > 0 ? totalSeconds : elapsed };

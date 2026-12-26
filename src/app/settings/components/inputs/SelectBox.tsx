@@ -27,21 +27,25 @@ export default function SelectBox<T extends string>({
     closeMenu,
     openMenu,
     selectOption,
-    setHighlightedIndex,
+    highlightPointerOption,
     handleKeyDown,
   } = useSelectBox({ value, options, onChange, disabled });
+  const expanded = isOpen && Boolean(position);
 
   return (
     <div className="zenx-select" data-disabled={disabled || undefined} data-open={isOpen || undefined}>
       <button
         ref={triggerRef}
         type="button"
+        role="combobox"
         className="zenx-select-trigger"
         aria-label={ariaLabel}
         aria-haspopup="listbox"
-        aria-expanded={isOpen}
-        aria-controls={menuId}
-        aria-activedescendant={isOpen ? `${baseId}-option-${highlightedIndex}` : undefined}
+        aria-expanded={expanded}
+        aria-controls={expanded ? menuId : undefined}
+        aria-activedescendant={
+          expanded && options[highlightedIndex] ? `${baseId}-option-${highlightedIndex}` : undefined
+        }
         disabled={disabled}
         onClick={() => (isOpen ? closeMenu() : openMenu())}
         onKeyDown={handleKeyDown}
@@ -56,6 +60,7 @@ export default function SelectBox<T extends string>({
           <div
             ref={menuRef}
             id={menuId}
+            role="listbox"
             className="zenx-select-menu"
             data-zenx-settings-popover=""
             data-top={position.placement === 'top' || undefined}
@@ -75,12 +80,15 @@ export default function SelectBox<T extends string>({
                 <button
                   key={option.value}
                   type="button"
+                  role="option"
+                  tabIndex={-1}
                   id={`${baseId}-option-${index}`}
                   className="zenx-select-option"
                   data-highlighted={index === highlightedIndex || undefined}
                   data-selected={selected || undefined}
                   aria-selected={selected}
-                  onPointerMove={() => setHighlightedIndex(index)}
+                  onPointerDown={(event) => event.preventDefault()}
+                  onPointerMove={() => highlightPointerOption(index)}
                   onClick={() => selectOption(index)}
                 >
                   <span>{option.label}</span>

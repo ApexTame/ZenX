@@ -53,7 +53,8 @@ function resolvePlacementChannel(config: Record<string, unknown>, page: Window):
     try {
       const url = new URL(config.pageUrl);
       if (url.hostname === 'kick.com') {
-        return getKickRoute(url.pathname, url.search).channelSlug.toLowerCase();
+        const channel = getKickRoute(url.pathname, url.search).channelSlug;
+        if (channel) return channel.toLowerCase();
       }
     } catch {
       // Fall back to slot metadata or current route when pageUrl is absent or malformed.
@@ -180,8 +181,10 @@ export function startNativeAdBlocker(
         (original) =>
           function patchedAdPlayer(props): unknown {
             const config = asRecord(props.config);
-            const channel = config ? resolvePlacementChannel(config, page) : placement.channel;
-            const shouldBlock = active && policy(channel)[placement.kind] && props.enabled === true;
+            if (!config) return original.call(this, props);
+            const kind = classifyAdPlayerKind(config);
+            const shouldBlock =
+              active && props.enabled === true && kind !== null && policy(resolvePlacementChannel(config, page))[kind];
             suppressed ||= shouldBlock;
             // Preserve hook order and Kick's native SDK cleanup across toggle changes and SPA reuse.
             return original.call(this, shouldBlock ? { ...props, enabled: false } : props);

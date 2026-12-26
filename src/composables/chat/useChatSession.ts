@@ -16,12 +16,18 @@ export function useChatSession(route: KickRoute) {
   const [sessionRoute] = useState(route);
   const [timeline] = useState(createChatTimeline);
   const [loaded, setLoaded] = useState<ChatChannel | null>(null);
+  const [channelAttempt, setChannelAttempt] = useState(0);
   const [status, setStatus] = useState<{ loading: boolean; error: string | null; connection: ChatConnectionStatus }>({
     loading: true,
     error: null,
     connection: 'idle',
   });
   const settings = useChatSettings();
+  const retryChannel = useCallback((): void => {
+    if (loaded || status.loading || !status.error) return;
+    setStatus({ loading: true, error: null, connection: 'idle' });
+    setChannelAttempt((attempt) => attempt + 1);
+  }, [loaded, status.error, status.loading]);
   const channel = loaded?.channel;
   const channelSlug = loaded?.replaySource?.channelSlug ?? channel?.slug ?? route.channelSlug;
   const markModerated = useCallback(
@@ -40,26 +46,19 @@ export function useChatSession(route: KickRoute) {
   const handleReplayAppend = useCallback(
     (messages: ChatMessage[], limit: number): void => {
       timeline.appendMessages(messages, limit);
-      setStatus((current) =>
-        current.loading || current.error ? { ...current, loading: false, error: null } : current,
-      );
     },
     [timeline],
   );
   const handleReplayReplace = useCallback(
     (messages: ChatMessage[]): void => {
       timeline.replaceMessages(messages);
-      setStatus((current) =>
-        current.loading || current.error ? { ...current, loading: false, error: null } : current,
-      );
     },
     [timeline],
   );
   const handleReplayLoading = useCallback((loading: boolean): void => {
+    // Cached rows can still arrive after a terminal fetch error. Only the request lifecycle clears it.
     setStatus((current) =>
-      current.loading === loading && (loading ? current.error === null : true)
-        ? current
-        : { ...current, loading, ...(loading ? { error: null } : {}) },
+      current.loading === loading && current.error === null ? current : { ...current, loading, error: null },
     );
   }, []);
   const handleReplayError = useCallback((error: string): void => {
@@ -68,6 +67,8 @@ export function useChatSession(route: KickRoute) {
   const replay = useReplayChat({
     enabled: sessionRoute.kind === 'vod' || sessionRoute.kind === 'clip',
     isVod: sessionRoute.kind === 'vod',
+    replayId:
+      sessionRoute.kind === 'vod' ? sessionRoute.videoId : sessionRoute.kind === 'clip' ? sessionRoute.clipId : '',
     source: loaded?.replaySource ?? null,
     channelId: channel?.chatroom.channel_id ?? null,
     historyLimit: settings.performance.historyLimit,
@@ -99,7 +100,7 @@ export function useChatSession(route: KickRoute) {
         });
       });
     return (): void => controller.abort();
-  }, [sessionRoute, timeline]);
+  }, [channelAttempt, sessionRoute, timeline]);
   useEffect(() => {
     if (!loaded || loaded.replaySource) return;
     return connectLiveChat({
@@ -137,9 +138,11 @@ export function useChatSession(route: KickRoute) {
       timeline,
       settings,
       moderation,
+      retryChannel,
       loadPreviousReplayMessages: replay.loadPrevious,
       replayVideo: replay.video,
+      replayClock: replay.clock,
     }),
-    [moderation, replay.loadPrevious, replay.video, settings, state, timeline],
+    [moderation, replay.clock, replay.loadPrevious, replay.video, retryChannel, settings, state, timeline],
   );
 }

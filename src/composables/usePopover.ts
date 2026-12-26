@@ -63,7 +63,11 @@ interface PopoverDismissOptions {
 
 export function usePopoverDismiss({ open, trigger, content, onDismiss, onEscape }: PopoverDismissOptions): void {
   const dismiss = useEffectEvent(onDismiss);
-  const escape = useEffectEvent(() => onEscape?.());
+  const escape = useEffectEvent((event: KeyboardEvent) => {
+    if (!onEscape || event.defaultPrevented) return;
+    event.preventDefault();
+    onEscape();
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -74,7 +78,7 @@ export function usePopoverDismiss({ open, trigger, content, onDismiss, onEscape 
       if (target instanceof Node && !trigger.current?.contains(target) && !content.current?.contains(target)) dismiss();
     };
     const keyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') escape();
+      if (event.key === 'Escape') escape(event);
     };
     pageDocument.addEventListener('pointerdown', outside, true);
     pageDocument.addEventListener('keydown', keyDown);

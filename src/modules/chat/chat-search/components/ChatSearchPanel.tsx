@@ -20,12 +20,22 @@ interface ChatSearchPanelProps {
   onClose: () => void;
 }
 
-function getEmptyState(results: SearchResults, isVod: boolean): { title: string; description: string } | null {
+function getEmptyState(
+  results: SearchResults,
+  isVod: boolean,
+  isClip: boolean,
+): { title: string; description: string } | null {
   if (results.total || results.error) return null;
   if (results.indexed) {
     return {
       title: 'No matching messages',
       description: 'Try a different phrase, username, or emote name.',
+    };
+  }
+  if (isClip) {
+    return {
+      title: 'No replay messages yet',
+      description: 'Messages collected during clip playback will appear here.',
     };
   }
   return isVod
@@ -40,11 +50,12 @@ function getEmptyState(results: SearchResults, isVod: boolean): { title: string;
 }
 
 export default function ChatSearchPanel({ session, closing, onClose }: ChatSearchPanelProps): React.JSX.Element {
-  const search = useSearchPanel(session);
+  const search = useSearchPanel(session, closing);
   const transcript = useVodTranscript(search.tab === 'transcript', search.isVod, search.pageDocument);
   const [transparent, setTransparent] = useState(false);
   const { element, style, startDragging } = useDraggable({
     initialPosition: { x: Math.max(8, (window.innerWidth - 780) / 2), y: Math.max(8, (window.innerHeight - 560) / 2) },
+    keepInViewport: true,
     viewportPadding: 8,
     closeOnOutside: false,
     onClose,
@@ -60,7 +71,7 @@ export default function ChatSearchPanel({ session, closing, onClose }: ChatSearc
     search.tab === 'transcript' ? transcript.canExport : search.ready && results.total > 0 && !results.error;
   const handleExport = search.tab === 'transcript' ? transcript.exportTranscript : session.export;
   const hasFilter = Boolean(query.text || query.username.trim());
-  const emptyState = getEmptyState(results, search.isVod);
+  const emptyState = getEmptyState(results, search.isVod, search.isClip);
   const resultsKey = `${query.text}\0${query.username}\0${query.newestFirst ? 1 : 0}\0${range.from}\0${range.to}`;
 
   const renderMainContent = (): React.JSX.Element => {
@@ -81,6 +92,12 @@ export default function ChatSearchPanel({ session, closing, onClose }: ChatSearc
     }
 
     if (search.tab === 'stats') {
+      if (results.error)
+        return (
+          <div className="zenx-search-error" role="alert">
+            {results.error}
+          </div>
+        );
       if (!search.ready) {
         return (
           <ChatSearchLoading
@@ -100,13 +117,18 @@ export default function ChatSearchPanel({ session, closing, onClose }: ChatSearc
     return (
       <>
         <ChatSearchControls query={query} vod={search.vod} onChange={search.changeQuery} />
-        {!range.valid && <span className="zenx-search-hint">Loading VOD timestamps…</span>}
-        {results.error && <div className="zenx-search-error">{results.error}</div>}
-        {search.ready ? (
+        {!range.valid && !snapshot.error && <span className="zenx-search-hint">Loading VOD timestamps…</span>}
+        {results.error ? (
+          <div className="zenx-search-error" role="alert">
+            {results.error}
+          </div>
+        ) : search.ready ? (
           <ChatSearchResults
             key={resultsKey}
             total={results.total}
             start={results.start}
+            newestFirst={query.newestFirst}
+            orderRevision={results.orderRevision}
             messages={search.messages}
             context={search.context}
             selectedId={query.contextId}
@@ -149,6 +171,7 @@ export default function ChatSearchPanel({ session, closing, onClose }: ChatSearc
           <ChatSearchFooter
             channel={search.channel}
             isVod={search.isVod}
+            isClip={search.isClip}
             wholeVod={search.wholeVod}
             tab={search.tab}
             hasFilter={hasFilter}

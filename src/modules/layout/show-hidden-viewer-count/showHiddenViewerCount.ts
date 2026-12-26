@@ -1,5 +1,6 @@
 import { asRecord } from '~/common/objects';
 import { findReactComponent, watchReactComponents } from '~/composables/UseReactHook';
+import { createObjectId } from '~/composables/usePlayerHost';
 
 const hiddenViewerFlagKeys = ['showViewCount', 'show_view_count'] as const;
 const viewerCountKeys = ['viewerCount', 'viewer_count', 'viewers', 'count'] as const;
@@ -20,6 +21,12 @@ interface KickQuery {
 interface KickQueryCacheEvent {
   type: string;
   query?: KickQuery;
+  action?: { type: string; manual?: boolean };
+}
+
+interface ViewerBackup {
+  patched: unknown;
+  original: unknown;
 }
 
 interface KickQueryCache {
@@ -45,12 +52,43 @@ function hasNumericViewerCount(record: Record<string, unknown>): boolean {
   });
 }
 
-export function revealHiddenViewerCounts(value: unknown): unknown {
+function copiedViewerRecord(
+  current: Record<string, unknown>,
+  previous: Record<string, unknown>,
+  manual: boolean,
+): boolean {
+  if (current === previous) return true;
+  if (manual) {
+    for (const key of [
+      'livestreamId',
+      'livestream_id',
+      'streamId',
+      'stream_id',
+      'id',
+      'channelId',
+      'channel_id',
+      'slug',
+    ]) {
+      if (previous[key] != null || current[key] != null) return previous[key] === current[key];
+    }
+  }
+  // Without a known client-side edit and an ID, only carry a patch across a count-only update.
+  const keys = Object.keys(previous);
+  return (
+    viewerCountKeys.some((key) => previous[key] !== current[key]) &&
+    keys.length === Object.keys(current).length &&
+    keys.every((key) => viewerCountKeys.some((count) => key === count) || previous[key] === current[key])
+  );
+}
+
+function mapViewerFlags(value: unknown, restore?: ViewerBackup, manual = false): unknown {
   const visiting = new WeakSet<object>();
   const resolved = new WeakMap<object, unknown>();
   let visitedNodes = 0;
 
-  const visit = (current: unknown, depth: number): unknown => {
+  const visit = (current: unknown, depth: number, patched?: unknown, original?: unknown): unknown => {
+    if (restore && patched === original) return current;
+    if (restore && current === patched) return original;
     if (
       depth > maxTraversalDepth ||
       visitedNodes >= maxVisitedNodes ||
@@ -68,7 +106,12 @@ export function revealHiddenViewerCounts(value: unknown): unknown {
       let next: unknown[] | null = null;
       for (let index = 0; index < current.length; index += 1) {
         const item: unknown = current[index];
-        const updated = visit(item, depth + 1);
+        const updated = visit(
+          item,
+          depth + 1,
+          Array.isArray(patched) ? patched[index] : undefined,
+          Array.isArray(original) ? original[index] : undefined,
+        );
         if (updated !== item) {
           next ??= current.slice();
           next[index] = updated;
@@ -84,14 +127,26 @@ export function revealHiddenViewerCounts(value: unknown): unknown {
     if (!isPlainObject(current)) return current;
 
     visiting.add(current);
+    const previous = asRecord(patched);
+    const source = asRecord(original);
     const canReveal = hasNumericViewerCount(current);
     let next: Record<string, unknown> | null = null;
 
     for (const [key, entry] of Object.entries(current)) {
-      const updated =
-        canReveal && (key === hiddenViewerFlagKeys[0] || key === hiddenViewerFlagKeys[1]) && entry === false
-          ? true
-          : visit(entry, depth + 1);
+      let updated = entry;
+      if (canReveal && (key === hiddenViewerFlagKeys[0] || key === hiddenViewerFlagKeys[1])) {
+        if (!restore && entry === false) updated = true;
+        if (
+          entry === true &&
+          source?.[key] === false &&
+          previous?.[key] === true &&
+          copiedViewerRecord(current, previous, manual)
+        ) {
+          updated = false;
+        }
+      } else {
+        updated = visit(entry, depth + 1, previous?.[key], source?.[key]);
+      }
       if (updated !== entry) {
         next ??= { ...current };
         next[key] = updated;
@@ -105,7 +160,11 @@ export function revealHiddenViewerCounts(value: unknown): unknown {
     return output;
   };
 
-  return visit(value, 0);
+  return visit(value, 0, restore?.patched, restore?.original);
+}
+
+export function revealHiddenViewerCounts(value: unknown): unknown {
+  return mapViewerFlags(value);
 }
 
 function asQueryClient(value: unknown): KickQueryClient | null {
@@ -122,7 +181,7 @@ function asQueryClient(value: unknown): KickQueryClient | null {
 
 function attachQueryClient(client: KickQueryClient): () => void {
   const cache = client.getQueryCache();
-  const originals = new Map<KickQuery, { patched: unknown; original: unknown }>();
+  const originals = new Map<KickQuery, ViewerBackup>();
   let syncing = false;
 
   const writeQuery = (query: KickQuery, data: unknown): void => {
@@ -137,21 +196,23 @@ function attachQueryClient(client: KickQueryClient): () => void {
     }
   };
 
-  const reveal = (query: KickQuery): void => {
+  const reveal = (query: KickQuery, manual = false): void => {
     const data = query.state.data;
     if (data === undefined || data === null) {
       originals.delete(query);
       return;
     }
-    if (originals.get(query)?.patched === data) return;
+    const previous = originals.get(query);
+    if (previous?.patched === data) return;
+    const original = previous ? mapViewerFlags(data, previous, manual) : data;
     const next = revealHiddenViewerCounts(data);
-    if (next === data) {
+    if (next === data && original === data) {
       originals.delete(query);
       return;
     }
-    writeQuery(query, next);
+    if (next !== data) writeQuery(query, next);
     // TanStack Query's structural sharing may store a different reference than `next`.
-    originals.set(query, { patched: query.state.data, original: data });
+    originals.set(query, { patched: query.state.data, original });
   };
 
   for (const query of cache.getAll()) reveal(query);
@@ -162,7 +223,9 @@ function attachQueryClient(client: KickQueryClient): () => void {
       originals.delete(event.query);
       return;
     }
-    if (event.type === 'added' || event.type === 'updated') reveal(event.query);
+    // A server response is authoritative even if structural sharing kept the patched reference.
+    if (event.action?.type === 'success' && !event.action.manual) originals.delete(event.query);
+    if (event.type === 'added' || event.type === 'updated') reveal(event.query, event.action?.manual);
   });
 
   return (): void => {
@@ -205,15 +268,20 @@ export function showHiddenViewerCount(): () => void {
         asQueryClient(fiber.memoizedProps.value) !== null,
     )?.memoizedProps?.value,
   );
-  const releaseInitial = initialClient ? retain(initialClient) : null;
+  let releaseInitial = initialClient ? retain(initialClient) : null;
+  const clientId = createObjectId();
 
   const stopWatching = watchReactComponents<Record<string, unknown>, KickQueryClient>({
     filter: 'provider',
     identify: (fiber) => {
       const client = asQueryClient(fiber.memoizedProps?.value);
-      return client ? { key: 'kick-query-client', data: client } : null;
+      return client ? { key: String(clientId(client)), data: client } : null;
     },
     hook: (_fiber, client) => retain(client),
+    afterSync: () => {
+      releaseInitial?.();
+      releaseInitial = null;
+    },
   });
 
   return (): void => {

@@ -1,28 +1,24 @@
+import { getBadgeLookupKeys } from '~/common/chat/badgePresentation';
 import type { ChatMessage } from '~/types/chat';
 
 export type ProtectedRoleLevel = 'mods' | 'vips' | 'subs';
 
-const StaffBadgePattern = /^(?:moderator|mod|broadcaster|staff|admin|super_admin)$/iu;
-const VipBadgePattern = /^(?:vip|og|founder)$/iu;
-const SubBadgePattern = /^(?:subscriber|sub_gifter)$/iu;
-
-function hasMatchingBadge(message: ChatMessage, pattern: RegExp): boolean {
-  const { badges, badges_v2 } = message.sender.identity;
-  if (badges.some((badge) => pattern.test(badge.type))) return true;
-  return badges_v2?.some((badge) => pattern.test(badge.badge_type) || pattern.test(badge.name)) ?? false;
-}
+const staffRoles = new Set(['moderator', 'mod', 'broadcaster', 'staff', 'admin', 'superadmin']);
+const vipRoles = new Set(['vip', 'og', 'founder']);
+const subscriberRoles = new Set(['subscriber', 'subgifter']);
 
 export function isStaffOrMod(message: ChatMessage): boolean {
-  return hasMatchingBadge(message, StaffBadgePattern);
+  return isProtectedChatter(message, 'mods');
 }
 
 export function isProtectedChatter(message: ChatMessage, level: ProtectedRoleLevel): boolean {
-  if (isStaffOrMod(message)) return true;
-  if (level === 'vips' || level === 'subs') {
-    if (hasMatchingBadge(message, VipBadgePattern)) return true;
-  }
-  if (level === 'subs') {
-    if (hasMatchingBadge(message, SubBadgePattern)) return true;
-  }
-  return false;
+  const { badges, badges_v2 } = message.sender.identity;
+  const matches = (key: string): boolean =>
+    staffRoles.has(key) || (level !== 'mods' && vipRoles.has(key)) || (level === 'subs' && subscriberRoles.has(key));
+  // Legacy badge text is a display label, not an authoritative role.
+  if (badges.some(({ type }) => getBadgeLookupKeys({ type, text: '' }).some(matches))) return true;
+  return (
+    badges_v2?.some(({ badge_type, name }) => getBadgeLookupKeys({ type: badge_type, text: name }).some(matches)) ??
+    false
+  );
 }

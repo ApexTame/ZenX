@@ -16,9 +16,10 @@ function formatTime(seconds: number): string {
 }
 
 export function VodTimelinePreview({ id, bin, marker, fraction }: VodTimelinePreviewProps) {
-  const emotes = bin?.emotes.slice(0, 3) ?? [];
+  const eventLabel = marker && marker.kind !== 'emote' ? marker.label : null;
+  const emotes = eventLabel ? [] : (bin?.emotes.slice(0, 3) ?? []);
   const largest = Math.max(1, ...emotes.map((emote) => emote.count));
-  if (!emotes.length) return null;
+  if (!eventLabel && !emotes.length) return null;
   return (
     <div
       id={id}
@@ -27,6 +28,7 @@ export function VodTimelinePreview({ id, bin, marker, fraction }: VodTimelinePre
       style={{ left: `clamp(0px, calc(${fraction * 100}% - 102px), max(0px, 100% - 204px))` }}
     >
       <span className="zenx-heatmap-time">{formatTime(marker?.time ?? (bin ? (bin.start + bin.end) / 2 : 0))}</span>
+      {eventLabel && <span>{eventLabel}</span>}
       <div className="zenx-heatmap-emotes">
         {emotes.map((emote) => (
           <div key={`${emote.provider}:${emote.id}`} className="zenx-heatmap-emote">

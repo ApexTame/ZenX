@@ -78,7 +78,7 @@ export function tokenizeChatMessage(content: string, emotes: EmoteMap = emptyEmo
 
       if (linkPattern.test(part)) {
         flushText();
-        const url = part.startsWith('http') ? part : `https://${part}`;
+        const url = /^www\./iu.test(part) ? `https://${part}` : part;
         tokens.push({ kind: 'link', url, content: part });
         continue;
       }

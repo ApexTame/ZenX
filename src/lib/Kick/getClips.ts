@@ -38,8 +38,10 @@ const clipPreviewCache = createPromiseCache<string, KickClipPreview>({ limit: 10
 export function getKickClipId(value: string): string | null {
   try {
     const url = new URL(value);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
     if (url.hostname !== 'kick.com' && url.hostname !== 'www.kick.com') return null;
-    return url.pathname.match(/\/(?:clip|clips)\/(clip_[a-z\d]+)(?:\/|$)/iu)?.[1] ?? null;
+    const pathId = url.pathname.match(/\/(?:clip|clips)\/(clip_[a-z\d]+)(?:\/|$)/iu)?.[1];
+    return pathId ?? url.searchParams.get('clip')?.match(/^clip_[a-z\d]+$/iu)?.[0] ?? null;
   } catch {
     return null;
   }

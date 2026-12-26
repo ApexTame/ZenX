@@ -7,6 +7,7 @@ import { Tooltip } from '~/UI/Tooltip';
 interface ChatSearchFooterProps {
   channel: string;
   isVod: boolean;
+  isClip: boolean;
   wholeVod: boolean;
   tab: SearchTab;
   hasFilter: boolean;
@@ -18,6 +19,7 @@ interface ChatSearchFooterProps {
 export function ChatSearchFooter({
   channel,
   isVod,
+  isClip,
   wholeVod,
   tab,
   hasFilter,
@@ -35,7 +37,7 @@ export function ChatSearchFooter({
   return (
     <div className="zenx-search-footer">
       <span className="channel-info">
-        {channel} · {isVod ? 'VOD' : 'Live'}
+        {channel} · {isVod ? 'VOD' : isClip ? 'Clip' : 'Live'}
         {!isTranscript && snapshot.limitReached && ' · Message limit reached'}
         {!isTranscript && snapshot.error && ' · Could not load chat'}
         {isTranscript && isVod && transcript.activeTrack && ` · ${transcript.activeTrack.name} captions`}
@@ -85,7 +87,7 @@ export function ChatSearchFooter({
             </span>
           </Tooltip>
         )}
-        {(isTranscript ? Boolean(transcript.error) : Boolean(snapshot.error)) && (
+        {(isTranscript ? Boolean(transcript.error) : tab !== 'users' && Boolean(snapshot.error || results.error)) && (
           <button type="button" onClick={isTranscript ? transcript.retry : onRetry}>
             Retry
           </button>

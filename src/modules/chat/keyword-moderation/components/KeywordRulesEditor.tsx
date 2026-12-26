@@ -1,4 +1,5 @@
 import AddIcon from '~/assets/Icons/ControlIcons/AddIcon';
+import { retryKeywordRules } from '~/db/chatData';
 import { EditorPanel } from '~/UI/EditorPanel';
 import { useKeywordRulesEditor } from '../useKeywordRulesEditor';
 import { KeywordRuleForm } from './KeywordRuleForm';
@@ -26,13 +27,21 @@ export function KeywordRulesEditor(): React.JSX.Element {
         )
       }
     >
+      {editor.loadFailed && (
+        <div className="zenx-keywords-error" role="alert">
+          Could not load rules. Keyword moderation is paused.{' '}
+          <button type="button" className="zenx-editor-button" onClick={retryKeywordRules}>
+            Retry
+          </button>
+        </div>
+      )}
       {editor.draft ? (
         <KeywordRuleForm
           key={editor.draft.id}
           draft={editor.draft}
           isExisting={editor.isExistingDraft}
           status={editor.status}
-          busy={editor.busy}
+          busy={editor.busy || !editor.ready}
           onChange={editor.updateRule}
           onDuplicate={() => editor.duplicateRule(editor.draft!)}
           onDelete={() => editor.removeRule()}
@@ -46,7 +55,7 @@ export function KeywordRulesEditor(): React.JSX.Element {
               {editor.status}
             </div>
           )}
-          {editor.ready && editor.rules.length > 3 && (
+          {editor.ready && (editor.rules.length > 3 || editor.query !== '') && (
             <input
               type="search"
               className="zenx-keywords-search"
@@ -56,7 +65,7 @@ export function KeywordRulesEditor(): React.JSX.Element {
               onChange={(event) => editor.setQuery(event.target.value)}
             />
           )}
-          {!editor.ready ? (
+          {editor.loadFailed ? null : !editor.ready ? (
             <p className="zenx-editor-empty">Loading rules…</p>
           ) : editor.filteredRules.length ? (
             <div className="zenx-editor-list">

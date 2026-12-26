@@ -254,6 +254,13 @@ function compareRootModules(first: SettingsModule, second: SettingsModule): numb
   return first.label.localeCompare(second.label);
 }
 
+export function isSettingsGroupEnabled(parent: ModuleDefinition, storedValue: unknown): boolean {
+  if (parent.control === 'SELECT') {
+    return (typeof storedValue === 'string' ? storedValue : parent.defaultValue) !== 'disabled';
+  }
+  return typeof storedValue === 'boolean' ? storedValue : Boolean(parent.defaultValue);
+}
+
 function isCollapsibleParent(parent: SettingsModule, condition: SettingsModule['disabledIf']): boolean {
   if (!condition) return false;
   if (parent.control === 'TOGGLE') return condition.equals === false;

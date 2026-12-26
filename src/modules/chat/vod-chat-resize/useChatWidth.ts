@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react';
-import { watchReactHost, findFiberParent, findReactComponent } from '~/composables/UseReactHook';
+import {
+  createActiveElementTracker,
+  watchReactHost,
+  findFiberParent,
+  findReactComponent,
+} from '~/composables/UseReactHook';
 import { getKickRoute } from '~/common/kickRoute';
 import { readModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import {
@@ -43,7 +48,7 @@ export function useChatWidth(resizeEnabled: boolean) {
 
     const getEffectiveWidth = (chat: HTMLElement): number => {
       if (defaultWidth === null) {
-        defaultWidth = readKickWidth(chat);
+        defaultWidth = customWidth ?? readKickWidth(chat);
         setModuleSetting(VodChatDefaultWidthSettingId, String(defaultWidth));
       }
 
@@ -55,25 +60,14 @@ export function useChatWidth(resizeEnabled: boolean) {
       return customWidth;
     };
 
-    const restoreChat = (mounted: MountedChat): void => {
-      const { chat, parent, previousWidth, previousWidthPriority } = mounted;
-      chat.classList.remove('zenx-vod-resizing');
-      document.body.classList.remove('zenx-vod-resizing');
+    const restoreWidth = (mounted: MountedChat): void => {
+      const { parent, previousWidth, previousWidthPriority } = mounted;
       if (previousWidth) parent.style.setProperty('--chat-width', previousWidth, previousWidthPriority);
       else parent.style.removeProperty('--chat-width');
     };
 
-    const clear = (): void => {
-      if (!mountedChat) return;
-      restoreChat(mountedChat);
-      mountedChat = null;
-      setHandle(null);
-    };
-
     const saveDefaultWidth = (width: number): void => {
       const normalizedWidth = clampVodChatWidth(width);
-      defaultWidth = normalizedWidth;
-      customWidth = normalizedWidth;
       mountedChat?.parent.style.setProperty('--chat-width', `${normalizedWidth}px`);
       setModuleSetting(VodChatDefaultWidthSettingId, String(normalizedWidth));
       setModuleSetting(VodChatWidthSettingId, String(normalizedWidth));
@@ -100,19 +94,38 @@ export function useChatWidth(resizeEnabled: boolean) {
       return route.kind === 'channel' || route.kind === 'vod';
     };
 
+    const chats = createActiveElementTracker<HTMLElement>((chat) => {
+      if (mountedChat) {
+        mountedChat.chat.classList.remove('zenx-vod-resizing');
+        document.body.classList.remove('zenx-vod-resizing');
+        restoreWidth(mountedChat);
+      }
+      const parent = chat?.parentElement;
+      if (!chat || !parent) {
+        mountedChat = null;
+        setHandle(null);
+        return;
+      }
+      mountedChat = {
+        chat,
+        parent,
+        previousWidth: parent.style.getPropertyValue('--chat-width'),
+        previousWidthPriority: parent.style.getPropertyPriority('--chat-width'),
+      };
+      applyWidth();
+    });
+    const owners = new WeakMap<HTMLElement, () => void>();
     const stopChat = watchReactHost(
       (props) => props.id === 'channel-chatroom' && isChannelOrVod(),
       (chat) => {
-        const parent = chat.parentElement;
-        if (!parent) return (): void => undefined;
-        mountedChat = {
-          chat,
-          parent,
-          previousWidth: parent.style.getPropertyValue('--chat-width'),
-          previousWidthPriority: parent.style.getPropertyPriority('--chat-width'),
+        // A replacement fiber can claim the same element before the old fiber unhooks.
+        const detach = chats.attach(chat);
+        owners.set(chat, detach);
+        return (): void => {
+          if (owners.get(chat) !== detach) return;
+          owners.delete(chat);
+          detach();
         };
-        applyWidth();
-        return clear;
       },
       { id: 'channel-chatroom', enabled: isChannelOrVod },
     );
@@ -160,22 +173,21 @@ export function useChatWidth(resizeEnabled: boolean) {
       },
       { prop: 'role', enabled: isChannelOrVod },
     );
-    const unsubscribeDefaultWidth = subscribeModuleSetting(VodChatDefaultWidthSettingId, (value): void => {
-      const nextWidth = readStoredWidth(value);
-      if (nextWidth === null) return;
-      defaultWidth = nextWidth;
+    const syncWidths = (): void => {
+      // A backup replaces both keys before either notification. Measure without our override.
+      const nextDefault = readStoredWidth(readModuleSetting(VodChatDefaultWidthSettingId));
+      const nextCustom = readStoredWidth(readModuleSetting(VodChatWidthSettingId));
+      if (nextDefault === defaultWidth && nextCustom === customWidth) return;
+      defaultWidth = nextDefault;
+      customWidth = nextCustom;
+      if (mountedChat && defaultWidth === null && customWidth === null) restoreWidth(mountedChat);
       applyWidth();
-    });
-    const unsubscribeCustomWidth = subscribeModuleSetting(VodChatWidthSettingId, (value): void => {
-      customWidth = readStoredWidth(value);
-      if (customWidth === null && defaultWidth !== null) {
-        customWidth = defaultWidth;
-        setModuleSetting(VodChatWidthSettingId, String(customWidth));
-      }
-      applyWidth();
-    });
+    };
+    const unsubscribeDefaultWidth = subscribeModuleSetting(VodChatDefaultWidthSettingId, syncWidths);
+    const unsubscribeCustomWidth = subscribeModuleSetting(VodChatWidthSettingId, syncWidths);
 
     return (): void => {
+      chats.dispose();
       stopChat();
       stopHandle();
       stopWidths();

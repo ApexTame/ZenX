@@ -1,15 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import RefreshIcon from '~/assets/Icons/ModuleIcons/RefreshIcon';
 import { getPlayerVideo } from '~/composables/usePlayerHost';
 import { log } from '~/lib/logger';
 import {
   getActivePlayerRestart,
-  isRestartingPlayer,
   restartPlayer,
+  subscribePlayerRestart,
 } from '~/modules/video/restart-player/restartPlayer';
 import { Tooltip } from '~/UI/Tooltip';
-
-type RestartStatus = 'idle' | 'restarting' | 'failed';
 
 interface RestartPlayerButtonProps {
   host: HTMLElement;
@@ -17,56 +15,45 @@ interface RestartPlayerButtonProps {
 }
 
 export function RestartPlayerButton({ host, signal }: RestartPlayerButtonProps): React.JSX.Element {
-  const [status, setStatus] = useState<RestartStatus>(() => {
-    const video = getPlayerVideo(host);
-    return video && isRestartingPlayer(video) ? 'restarting' : 'idle';
-  });
-  const activeRequest = useRef<Promise<void> | null>(null);
-  const mounted = useRef(true);
+  const video = getPlayerVideo(host);
+  const subscribe = useCallback(
+    (listener: () => void) => (video ? subscribePlayerRestart(video, listener) : (): void => undefined),
+    [video],
+  );
+  const request = useSyncExternalStore(subscribe, () => video && getActivePlayerRestart(video));
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    mounted.current = true;
-    const video = getPlayerVideo(host);
-    const existing = video && getActivePlayerRestart(video);
-    if (existing) {
-      activeRequest.current = existing;
-      existing.then(
-        () => {
-          if (mounted.current && !signal.aborted) setStatus('idle');
-          if (activeRequest.current === existing) activeRequest.current = null;
-        },
-        () => {
-          if (mounted.current && !signal.aborted) setStatus('failed');
-          if (activeRequest.current === existing) activeRequest.current = null;
-        },
-      );
-    }
+    if (!request) return;
+    let current = true;
+    request.then(
+      () => {
+        if (current) setFailed(false);
+      },
+      () => {
+        if (current && !signal.aborted) setFailed(true);
+      },
+    );
     return (): void => {
-      mounted.current = false;
-      activeRequest.current = null;
+      current = false;
     };
-  }, [host, signal]);
+  }, [request, signal]);
 
   const handleRestart = async (): Promise<void> => {
-    if (activeRequest.current || signal.aborted) return;
-    const request = restartPlayer(host, signal);
-    activeRequest.current = request;
-    setStatus('restarting');
+    if (request || signal.aborted) return;
+    setFailed(false);
     try {
-      await request;
-      if (mounted.current && !signal.aborted) setStatus('idle');
+      await restartPlayer(host, signal);
     } catch (error: unknown) {
       if (!signal.aborted) {
-        if (mounted.current) setStatus('failed');
+        setFailed(true);
         log.warn('Player restart failed', error);
       }
-    } finally {
-      if (activeRequest.current === request) activeRequest.current = null;
     }
   };
 
-  const busy = status === 'restarting';
-  const label = busy ? 'Restarting player' : status === 'failed' ? 'Restart failed · Try again' : 'Restart player';
+  const busy = Boolean(request);
+  const label = busy ? 'Restarting player' : failed ? 'Restart failed · Try again' : 'Restart player';
 
   return (
     <Tooltip variant="player" content={label} placement="top">

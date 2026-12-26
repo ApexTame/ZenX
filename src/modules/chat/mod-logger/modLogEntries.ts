@@ -2,7 +2,7 @@ import { formatAutoModRules } from '~/common/chat/moderation';
 import type { ChatModerationAction } from '~/types/events';
 
 export type ModerationLogTab = 'all' | 'deleted' | 'sanctions';
-export type ModerationLogEntry = ChatModerationAction;
+export type ModerationLogEntry = ChatModerationAction & { nukeDispatchedAt?: number };
 
 export function formatLogAction(entry: ModerationLogEntry): string {
   switch (entry.kind) {
@@ -51,8 +51,8 @@ export function filterModerationLogs(
 }
 
 function formatLogDuration(seconds: number): string {
-  if (seconds < 60) return `${Math.max(1, Math.round(seconds))}s`;
-  if (seconds < 3_600) return `${Math.round(seconds / 60)}m`;
-  if (seconds < 86_400) return `${Math.round(seconds / 3_600)}h`;
-  return `${Math.round(seconds / 86_400)}d`;
+  if (seconds % 86_400 === 0) return `${seconds / 86_400}d`;
+  if (seconds % 3_600 === 0) return `${seconds / 3_600}h`;
+  if (seconds % 60 === 0) return `${seconds / 60}m`;
+  return `${seconds}s`;
 }

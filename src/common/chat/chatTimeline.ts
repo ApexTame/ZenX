@@ -3,6 +3,7 @@ import type { ChatFeedItem, ChatModerationAction } from '~/types/events';
 import type { UserCardMessage } from '~/types/user';
 
 type Listener = () => void;
+type MessageListener = (messages: ChatMessage[], replacements?: ReadonlyMap<string, string>) => void;
 type FeedUpdate = (items: ChatFeedItem[]) => ChatFeedItem[];
 
 const maximumFeedItems = 1_000;
@@ -12,19 +13,36 @@ export function createChatTimeline() {
   let items: ChatFeedItem[] = [];
   let knownMessageIds = new Set<string>();
   let firstLiveMessageId: string | null = null;
-  let participants = new Map<string, KickChatSender>();
+  let liveBoundaryPassed = false;
+  let participants = new Map<string, ChatMessage>();
   let participantNames = new Map<string, { username: string; color: string }>();
   const listeners = new Set<Listener>();
   const moderationListeners = new Set<(action: ChatModerationAction) => void>();
-  const messageListeners = new Set<(messages: ChatMessage[]) => void>();
+  const messageListeners = new Set<MessageListener>();
+  const pendingReplacements = new Map<string, string>();
   let messageReferences = new Map<string, ChatMessage>();
   const participantListeners = new Map<string, Set<Listener>>();
   const histories = new Map<number, { messages: UserCardMessage[]; items: ChatMessage[]; listeners: Set<Listener> }>();
 
+  const notifyMessages = (messages: ChatMessage[]): void => {
+    if (!messageListeners.size || !messages.length) return;
+    let replacements: Map<string, string> | undefined;
+    if (pendingReplacements.size) {
+      for (const { id } of messages) {
+        const previous = pendingReplacements.get(id);
+        if (!previous) continue;
+        replacements ??= new Map();
+        replacements.set(id, previous);
+        pendingReplacements.delete(id);
+      }
+    }
+    messageListeners.forEach((listener) => listener(messages, replacements));
+  };
+
   const updateHistory = (userId: number): void => {
     const history = histories.get(userId);
     if (!history) return;
-    let live = false;
+    let live = liveBoundaryPassed;
     const messages: UserCardMessage[] = [];
     const sources: ChatMessage[] = [];
     for (const item of items) {
@@ -61,25 +79,36 @@ export function createChatTimeline() {
     if (nextItems === items) return;
     items = nextItems;
     const nextKnownIds = new Set<string>();
-    const nextParticipants = new Map<string, KickChatSender>();
+    const nextParticipants = new Map<string, ChatMessage>();
     const nextReferences = messageListeners.size ? new Map<string, ChatMessage>() : messageReferences;
     const changedMessages: ChatMessage[] = [];
     for (const item of items) {
       if (item.kind !== 'message') continue;
       nextKnownIds.add(item.id);
-      nextParticipants.set(item.message.sender.username.toLowerCase(), item.message.sender);
+      nextParticipants.set(item.message.sender.username.toLowerCase(), item.message);
       if (messageListeners.size) {
         nextReferences.set(item.id, item.message);
-        if (messageReferences.get(item.id) !== item.message) changedMessages.push(item.message);
+        if (messageReferences.get(item.id) !== item.message || pendingReplacements.has(item.id)) {
+          changedMessages.push(item.message);
+        }
       }
     }
+    // markLive can run before the first live batch is published.
+    if (
+      firstLiveMessageId &&
+      !nextKnownIds.has(firstLiveMessageId) &&
+      (!items.length || knownMessageIds.has(firstLiveMessageId))
+    ) {
+      liveBoundaryPassed = true;
+    }
+    if (!items.length) pendingReplacements.clear();
     knownMessageIds = nextKnownIds;
     messageReferences = nextReferences;
-    if (changedMessages.length) messageListeners.forEach((listener) => listener(changedMessages));
+    notifyMessages(changedMessages);
     participants = nextParticipants;
     const previousNames = participantNames;
     participantNames = new Map();
-    for (const [key, sender] of participants) {
+    for (const [key, { sender }] of participants) {
       const previous = previousNames.get(key);
       participantNames.set(
         key,
@@ -110,7 +139,7 @@ export function createChatTimeline() {
       addedMessages.push(message);
 
       const key = message.sender.username.toLowerCase();
-      participants.set(key, message.sender);
+      participants.set(key, message);
       const previous = participantNames.get(key);
       if (
         !previous ||
@@ -129,12 +158,19 @@ export function createChatTimeline() {
     const total = items.length + additions.length;
     if (total > cap) {
       const overflow = total - cap;
-      const evictedCount = Math.min(overflow, items.length);
-      for (let index = 0; index < evictedCount; index++) {
-        const evicted = items[index];
+      for (let index = 0; index < overflow; index++) {
+        const evicted = index < items.length ? items[index] : additions[index - items.length];
         if (evicted?.kind === 'message') {
+          if (evicted.id === firstLiveMessageId) liveBoundaryPassed = true;
           knownMessageIds.delete(evicted.id);
           if (messageListeners.size) messageReferences.delete(evicted.id);
+          // Evictions run oldest first, so losing a sender's latest message removes their last row.
+          const key = evicted.message.sender.username.toLowerCase();
+          if (participants.get(key) === evicted.message) {
+            participants.delete(key);
+            participantNames.delete(key);
+            if (changedParticipants && participantListeners.has(key)) changedParticipants.add(key);
+          }
           if (touchedUsers && histories.has(evicted.message.sender.id)) touchedUsers.add(evicted.message.sender.id);
         }
       }
@@ -144,9 +180,7 @@ export function createChatTimeline() {
       items = items.concat(additions);
     }
 
-    if (messageListeners.size && addedMessages.length) {
-      messageListeners.forEach((listener) => listener(addedMessages));
-    }
+    notifyMessages(addedMessages);
     if (changedParticipants) {
       for (const username of changedParticipants) {
         participantListeners.get(username)?.forEach((listener) => listener());
@@ -169,7 +203,7 @@ export function createChatTimeline() {
         moderationListeners.delete(listener);
       };
     },
-    subscribeMessages: (listener: (messages: ChatMessage[]) => void): (() => void) => {
+    subscribeMessages: (listener: MessageListener): (() => void) => {
       if (!messageListeners.size)
         messageReferences = new Map(
           items.flatMap((item) => (item.kind === 'message' ? [[item.id, item.message] as const] : [])),
@@ -178,11 +212,14 @@ export function createChatTimeline() {
       listener([...messageReferences.values()]);
       return (): void => {
         messageListeners.delete(listener);
-        if (!messageListeners.size) messageReferences.clear();
+        if (!messageListeners.size) {
+          messageReferences.clear();
+          pendingReplacements.clear();
+        }
       };
     },
     getFirstLiveMessageId: (): string | null => firstLiveMessageId,
-    getParticipant: (username: string): KickChatSender | undefined => participants.get(username.toLowerCase()),
+    getParticipant: (username: string): KickChatSender | undefined => participants.get(username.toLowerCase())?.sender,
     getParticipantName: (username: string) => participantNames.get(username.toLowerCase()),
     getUserMessages: (userId: number): UserCardMessage[] => {
       if (!histories.has(userId)) {
@@ -222,6 +259,12 @@ export function createChatTimeline() {
     update: (update: FeedUpdate): void => publish(update(items)),
     markLive: (messageId: string, replacesId?: string): void => {
       if (!firstLiveMessageId || (replacesId && firstLiveMessageId === replacesId)) firstLiveMessageId = messageId;
+      if (messageListeners.size && replacesId && replacesId !== messageId) {
+        pendingReplacements.set(messageId, replacesId);
+        // A confirmation can fall out of a mixed batch before the batch is published.
+        if (pendingReplacements.size > maximumFeedItems)
+          pendingReplacements.delete(pendingReplacements.keys().next().value!);
+      }
     },
     replaceMessages: (messages: ChatMessage[]): void => {
       const previous = new Map(items.map((item) => [item.id, item]));

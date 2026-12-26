@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import ZenXIcon from '~/assets/Icons/BrandIcons/ZenXIcon';
 import { asRecord } from '~/common/objects';
@@ -64,7 +64,7 @@ function AdBlockerNoticeOverlay({
   const lastEvent = useSyncExternalStore(adBlockerStats.subscribe, () => adBlockerStats.getSnapshot().last);
   const [target, setTarget] = useState<Element | null>(() => resolvePortalTarget(player));
   const [display, setDisplay] = useState<NoticeDisplay | null>(null);
-  const timers = useRef<{ hide: number; remove: number }>({ hide: 0, remove: 0 });
+  const displayedEvent = display?.event;
 
   useEffect(() => {
     const pageDocument = player.video.ownerDocument;
@@ -74,42 +74,40 @@ function AdBlockerNoticeOverlay({
   }, [player]);
 
   useEffect(() => {
-    const clearTimers = (): void => {
-      window.clearTimeout(timers.current.hide);
-      window.clearTimeout(timers.current.remove);
-      timers.current.hide = 0;
-      timers.current.remove = 0;
-    };
-
     if (!lastEvent) {
-      clearTimers();
       queueMicrotask(() => setDisplay(null));
-      return clearTimers;
+      return;
     }
 
     if (!isNoticeEligible(lastEvent, player) || shownEvents.has(lastEvent) || !resolvePortalTarget(player)) {
-      return undefined;
+      return;
     }
 
     shownEvents.add(lastEvent);
-    clearTimers();
     queueMicrotask(() => setDisplay({ event: lastEvent, closing: false }));
+  }, [lastEvent, player, shownEvents]);
 
-    const remainingMs = Math.max(0, NoticeDurationMs - (Date.now() - lastEvent.occurredAt));
-    timers.current.hide = window.setTimeout(() => {
+  useEffect(() => {
+    if (!displayedEvent) return;
+    let remove: number | undefined;
+    const remainingMs = Math.max(0, NoticeDurationMs - (Date.now() - displayedEvent.occurredAt));
+    const hide = window.setTimeout(() => {
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (reducedMotion) {
-        setDisplay(null);
+        setDisplay((current) => (current?.event === displayedEvent ? null : current));
         return;
       }
-      setDisplay((current) => (current?.event === lastEvent ? { event: lastEvent, closing: true } : current));
-      timers.current.remove = window.setTimeout(() => {
-        setDisplay((current) => (current?.event === lastEvent ? null : current));
+      setDisplay((current) => (current?.event === displayedEvent ? { event: displayedEvent, closing: true } : current));
+      remove = window.setTimeout(() => {
+        setDisplay((current) => (current?.event === displayedEvent ? null : current));
       }, ExitAnimationMs);
     }, remainingMs);
 
-    return clearTimers;
-  }, [lastEvent, player, shownEvents]);
+    return (): void => {
+      window.clearTimeout(hide);
+      window.clearTimeout(remove);
+    };
+  }, [displayedEvent]);
 
   if (!target || !display) return null;
 

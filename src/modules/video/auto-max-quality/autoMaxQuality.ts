@@ -56,8 +56,8 @@ function bindPlayer(player: QualityPlayer): () => void {
         const current = player.getQuality();
         if (player.isAutoQualityMode() || !current || compareQuality(current, highest) !== 0) {
           if (requested && compareQuality(requested, highest) === 0) return;
-          requested = highest;
           player.setQuality(highest);
+          requested = highest;
         }
       } catch {
         // A loading or replaced player can be unavailable until its next readiness event.

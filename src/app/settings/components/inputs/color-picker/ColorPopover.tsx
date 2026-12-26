@@ -13,6 +13,7 @@ interface ColorPopoverProps {
   onColorChange: (color: HsvColor) => void;
   onHexChange: (value: string) => void;
   onCommit: () => void;
+  onCancel: () => void;
 }
 
 function sanitizeHexDraft(value: string): string {
@@ -32,6 +33,7 @@ export function ColorPopover({
   onColorChange,
   onHexChange,
   onCommit,
+  onCancel,
 }: ColorPopoverProps): React.JSX.Element {
   const focusInput = useCallback((input: HTMLInputElement | null): void => {
     input?.focus();
@@ -53,12 +55,10 @@ export function ColorPopover({
               id={`${pickerId}-hex`}
               value={hexDraft.replace(/^#/, '')}
               aria-label={`${label} hex color`}
+              aria-invalid={!validDraft}
               maxLength={9}
               spellCheck={false}
               onChange={(event) => onHexChange(sanitizeHexDraft(event.target.value))}
-              onBlur={() => {
-                if (!validDraft) onHexChange(currentHex);
-              }}
               onKeyDown={(event) => {
                 if (event.key !== 'Enter') return;
                 onCommit();
@@ -69,8 +69,13 @@ export function ColorPopover({
         </label>
       </div>
 
-      <ColorField color={color} hueColor={hueColor} onChange={onColorChange} onCommit={onCommit} />
-      <ColorHue hue={color.hue} onChange={(hue) => onColorChange({ ...color, hue })} onCommit={onCommit} />
+      <ColorField color={color} hueColor={hueColor} onChange={onColorChange} onCommit={onCommit} onCancel={onCancel} />
+      <ColorHue
+        hue={color.hue}
+        onChange={(hue) => onColorChange({ ...color, hue })}
+        onCommit={onCommit}
+        onCancel={onCancel}
+      />
     </>
   );
 }

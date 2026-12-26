@@ -8,7 +8,9 @@ import Toggle from '~/app/settings/components/inputs/Toggle';
 import { ModuleWarning } from '~/app/settings/components/ModuleWarning';
 import { formatSliderValue } from '~/modules/moduleDefinition';
 import type { ModuleDefinition, ValueModuleDefinition } from '~/modules/moduleDefinition';
-import { previewModuleSetting, readModuleSetting, setModuleSetting } from '~/db/moduleSettings';
+import { previewModuleSetting, readModuleSetting, saveModuleSetting, setModuleSetting } from '~/db/moduleSettings';
+import { AdBlockerSettingIds } from '~/modules/video/ad-blocker/core/types';
+import { normalizeSliderValue } from '~/app/settings/components/inputs/sliderValue';
 import type { StoredSettingValue } from '~/db/moduleSettings';
 import { useModuleSetting } from '~/composables/useModuleSetting';
 import { useModuleDisabled } from '~/app/settings/useModuleDisabled';
@@ -27,7 +29,7 @@ function isValidValue(
   value: StoredSettingValue | undefined,
 ): value is StoredSettingValue {
   if (control === 'TOGGLE') return typeof value === 'boolean';
-  if (control === 'SLIDER') return typeof value === 'number';
+  if (control === 'SLIDER') return typeof value === 'number' && Number.isFinite(value);
   return typeof value === 'string';
 }
 
@@ -41,11 +43,14 @@ export const ModuleControl = memo(function ModuleControl({
   const storedValue = useModuleSetting(module.id);
   const storedDefault = useModuleSetting(module.defaultSetting);
   const value = isValidValue(module.control, storedValue) ? storedValue : module.defaultValue;
-  const defaultValue = isValidValue(module.control, storedDefault) ? storedDefault : module.defaultValue;
+  const rawDefault = isValidValue(module.control, storedDefault) ? storedDefault : module.defaultValue;
   const conditionDisabled = useModuleDisabled(module, definitions);
   const disabled = parentDisabled || conditionDisabled;
   const warning = module.control === 'TOGGLE' ? module.enableWarning : undefined;
   const sliderOptions = module.control === 'SLIDER' ? module.options : null;
+  const defaultValue = sliderOptions
+    ? normalizeSliderValue(Number(rawDefault), sliderOptions.min, sliderOptions.max, sliderOptions.step)
+    : rawDefault;
 
   const formatSlider = useCallback(
     (nextValue: number): string => (sliderOptions ? formatSliderValue(sliderOptions, nextValue) : String(nextValue)),
@@ -126,10 +131,15 @@ export const ModuleControl = memo(function ModuleControl({
             label={module.label}
             placeholder={module.placeholder}
             disabled={disabled}
-            onChange={(nextValue) => setModuleSetting(module.id, nextValue)}
+            onChange={(nextValue) =>
+              module.id === AdBlockerSettingIds.whitelist
+                ? saveModuleSetting(module.id, nextValue)
+                : setModuleSetting(module.id, nextValue)
+            }
           />
         ) : (
           <TextInput
+            settingId={module.id}
             value={String(value)}
             label={module.label}
             placeholder={module.placeholder}

@@ -1,6 +1,7 @@
 import type { ChatTimeline } from '~/common/chat/chatTimeline';
 import { formatLocaleNumber } from '~/common/locale';
 import { clearModeratedUser, hideModeratedMessage, hideModeratedUser } from '~/db/moderation';
+import { HttpError } from '~/lib/http';
 import { banUser, deleteMessage, timeoutUser, unbanUser } from '~/lib/Kick/moderation';
 import { log } from '~/lib/logger';
 import type { ChatMessage, ChatModerationState } from '~/types/chat';
@@ -31,8 +32,13 @@ interface ActiveWatch {
   undoBatch: UndoBatch | null;
 }
 
+interface NukeHost {
+  options: NukeEngineOptions;
+  history: NukeHistoryStore;
+}
+
 interface ChannelSession {
-  attachedHosts: number;
+  hosts: Set<NukeHost>;
   nextRunId: number;
   watches: Map<number, ActiveWatch>;
   undoStore: NukeUndoStore;
@@ -46,12 +52,19 @@ interface ChannelSession {
 export interface NukeEngineOptions {
   channel: string;
   chatroomId: number;
+  operatorId: number;
   timeline: ChatTimeline;
   canRun: () => boolean;
   canModerate: (message: ChatMessage) => boolean;
   moderator: () => string;
   notice: (message: string) => void;
-  onAction: (message: ChatMessage, state: ChatModerationState | null, request: NukeRequest, id: string) => void;
+  onAction: (
+    message: ChatMessage,
+    state: ChatModerationState | null,
+    request: NukeRequest,
+    id: string,
+    dispatchedAt: number,
+  ) => void;
 }
 
 const sessions = new Map<string, ChannelSession>();
@@ -80,12 +93,12 @@ function buildSnapshot(session: ChannelSession): NukeSnapshot {
   return { watches, undoStack: session.undoStore.getSummaries(), undoing: session.undoing };
 }
 
-function getOrCreateSession(channel: string): ChannelSession {
-  const existing = sessions.get(channel);
+function getOrCreateSession(key: string): ChannelSession {
+  const existing = sessions.get(key);
   if (existing) return existing;
 
   const session: ChannelSession = {
-    attachedHosts: 0,
+    hosts: new Set(),
     nextRunId: 1,
     watches: new Map(),
     undoStore: new NukeUndoStore(),
@@ -95,7 +108,7 @@ function getOrCreateSession(channel: string): ChannelSession {
     listeners: new Set(),
     snapshot: { watches: [], undoStack: [], undoing: false },
   };
-  sessions.set(channel, session);
+  sessions.set(key, session);
   return session;
 }
 
@@ -104,7 +117,7 @@ function notifySession(session: ChannelSession): void {
   session.listeners.forEach((listener) => listener());
 }
 
-function formatCompletionNotice(watch: ActiveWatch): string {
+function formatCompletionNotice(watch: ActiveWatch, undoStore: NukeUndoStore): string {
   const { action, timeoutMinutes, pattern } = watch.request;
   const count = formatLocaleNumber(watch.succeeded);
   let summary: string;
@@ -117,38 +130,56 @@ function formatCompletionNotice(watch: ActiveWatch): string {
     summary = `Timed out ${count} ${watch.succeeded === 1 ? 'user' : 'users'} matching ${pattern} for ${formatTimeoutShort(timeoutMinutes)}.`;
   }
 
-  if (action !== 'delete' && watch.undoBatch && watch.undoBatch.restrictions.size > 0) {
-    return `${summary} Undo with /undo.`;
+  if (watch.undoBatch?.restrictions.size && undoStore.findBatch(watch.id) === watch.undoBatch) {
+    return `${summary} Undo with /undo #${watch.id}.`;
   }
   return summary;
 }
 
 export function createNukeEngine(options: NukeEngineOptions) {
   const channel = options.channel.toLowerCase();
-  const session = getOrCreateSession(channel);
-  session.attachedHosts += 1;
-
+  const sessionKey = `${options.operatorId}:${channel}`;
+  const session = getOrCreateSession(sessionKey);
   const history = new NukeHistoryStore();
+  const host = { options, history };
+  session.hosts.add(host);
   let disposed = false;
 
-  const persistModeration = async (message: ChatMessage, state: ChatModerationState | null): Promise<void> => {
-    if (state === null) await clearModeratedUser(channel, message.sender.username);
-    else if (state === 'deleted') await hideModeratedMessage(channel, message.id);
-    else await hideModeratedUser(channel, message.sender.username);
+  // Work belongs to the operator. If its original host closes, use another live host for that same operator.
+  const activeHost = (): NukeHost | undefined => {
+    if (!disposed) return options.canRun() ? host : undefined;
+    for (const other of session.hosts) {
+      if (other.options.canRun()) return other;
+    }
   };
 
-  const canTargetMessage = (message: ChatMessage, request: NukeRequest): boolean => {
-    const current = history.get(message.id) ?? message;
-    return (
-      !current.moderationState && !isProtectedChatter(current, request.protectRoles) && options.canModerate(current)
-    );
+  const confirmAction: NukeEngineOptions['onAction'] = (message, state, request, id, dispatchedAt) => {
+    const owner = activeHost();
+    if (!owner) return;
+    try {
+      owner.options.onAction(message, state, request, id, dispatchedAt);
+    } catch (error) {
+      log.warn(`[Nuke] Local chat update failed in #${channel}`, error);
+    }
+    const write =
+      state === null
+        ? clearModeratedUser(channel, message.sender.username)
+        : state === 'deleted'
+          ? hideModeratedMessage(channel, message.id)
+          : hideModeratedUser(channel, message.sender.username);
+    write.catch((error) => log.warn(`[Nuke] Failed to persist local ${state ?? 'undo'} in #${channel}`, error));
   };
+
+  const canTargetMessage = (message: ChatMessage, request: NukeRequest, owner: NukeHost): boolean =>
+    !message.moderationState &&
+    !isProtectedChatter(message, request.protectRoles) &&
+    owner.options.canModerate(message);
 
   function receiveMessages(messages: ChatMessage[]): void {
     if (disposed) return;
     const now = Date.now();
     history.archive(messages, now);
-    if (!session.watches.size) return;
+    if (!session.watches.size || !options.canRun()) return;
 
     let enqueuedAny = false;
     for (const watch of session.watches.values()) {
@@ -160,7 +191,7 @@ export function createNukeEngine(options: NukeEngineOptions) {
         const timestamp = Date.parse(message.createdAt);
         if (timestamp < startedFloor || timestamp > now + 5000 || !watch.matcher(message)) continue;
         const key = watch.request.action === 'delete' ? message.id : String(message.sender.id);
-        if (watch.seenTargets.has(key) || !canTargetMessage(message, watch.request)) continue;
+        if (watch.seenTargets.has(key) || !canTargetMessage(message, watch.request, host)) continue;
         watch.seenTargets.add(key);
         watch.queue.push(message);
         newlyQueued.push(message.sender.username);
@@ -190,12 +221,18 @@ export function createNukeEngine(options: NukeEngineOptions) {
     }
   }
 
-  async function applyWithRetry(request: NukeRequest, message: ChatMessage, signal: AbortSignal): Promise<void> {
-    const { id, username } = message.sender;
-
+  async function applyWithRetry(
+    controller: AbortController,
+    dispatch: (signal: AbortSignal, dispatchedAt: number) => Promise<void> | null,
+  ): Promise<number | null> {
+    const { signal } = controller;
     for (let attempt = 0; attempt <= MaxRetriesOn429; attempt += 1) {
       const acquired = await session.limiter.acquire(signal);
-      if (!acquired || signal.aborted) throw new Error('Cancelled.');
+      if (!acquired || signal.aborted) return null;
+      if (!activeHost()) {
+        controller.abort();
+        return null;
+      }
 
       const perRequest = new AbortController();
       const abort = (): void => perRequest.abort();
@@ -203,21 +240,24 @@ export function createNukeEngine(options: NukeEngineOptions) {
       const timer = setTimeout(abort, RequestTimeoutMs);
 
       try {
-        if (request.action === 'delete') await deleteMessage(options.chatroomId, message.id, perRequest.signal);
-        else if (request.action === 'ban') await banUser(channel, id, username, perRequest.signal, request.reason);
-        else await timeoutUser(channel, id, username, request.timeoutMinutes, perRequest.signal, request.reason);
+        const dispatchedAt = Date.now();
+        const result = dispatch(perRequest.signal, dispatchedAt);
+        if (!result) return null;
+        await result;
+        if (perRequest.signal.aborted || !activeHost()) return null;
         session.limiter.recordSuccess();
-        return;
+        return dispatchedAt;
       } catch (error) {
-        const detail = error instanceof Error ? error.message : 'Kick rejected the action.';
-        if (!signal.aborted && /\(429\)/u.test(detail) && attempt < MaxRetriesOn429) {
-          const delayMs = session.limiter.recordRateLimit();
+        if (!perRequest.signal.aborted && error instanceof DOMException && error.name === 'AbortError') return null;
+        if (signal.aborted || !(error instanceof HttpError)) throw error;
+        if (error.status === 401 || error.status === 403) controller.abort();
+        if (error.status === 429) {
+          const delayMs = session.limiter.recordRateLimit(error.retryAfterMs);
           log.info(`[Nuke] Rate limited (429) in #${channel}; backing off ${delayMs}ms`, {
-            username,
             attempt: attempt + 1,
           });
           notifySession(session);
-          continue;
+          if (attempt < MaxRetriesOn429) continue;
         }
         throw error;
       } finally {
@@ -225,62 +265,88 @@ export function createNukeEngine(options: NukeEngineOptions) {
         signal.removeEventListener('abort', abort);
       }
     }
+    return null;
   }
 
   async function processTarget(watch: ActiveWatch, message: ChatMessage): Promise<boolean> {
-    if (!canTargetMessage(message, watch.request)) {
+    const { request } = watch;
+    const { id, username } = message.sender;
+    const eligible = (): boolean => {
+      const owner = activeHost();
+      if (!owner) return false;
+      let current = owner.history.get(message.id);
+      // Another host in this channel can supply a live match before it reaches this timeline.
+      if (!current) {
+        for (const other of session.hosts) {
+          current = other.history.get(message.id);
+          if (current) break;
+        }
+      }
+      return (
+        !!current &&
+        current.sender.id === id &&
+        canTargetMessage(current, request, owner) &&
+        (current.content === message.content || watch.matcher(current))
+      );
+    };
+    if (!eligible()) {
       watch.skipped += 1;
       return true;
     }
 
-    const restriction: UndoRestriction = {
-      message,
-      state: watch.request.action === 'ban' ? 'banned' : 'timedout',
-      duration: watch.request.timeoutMinutes * 60,
-      startedAt: Date.now(),
-      echo: null,
-      replaced: false,
-    };
-    if (watch.request.action !== 'delete') session.undoStore.addPending(message.sender.id, restriction);
+    const restriction: UndoRestriction | null =
+      request.action === 'delete'
+        ? null
+        : {
+            message,
+            state: request.action === 'ban' ? 'banned' : 'timedout',
+            duration: request.timeoutMinutes * 60,
+            dispatchedAt: null,
+            echo: null,
+            replaced: false,
+          };
+    if (restriction) session.undoStore.pending.add(restriction);
 
     try {
-      await applyWithRetry(watch.request, message, watch.abortController.signal);
+      const canDispatch = (): boolean => !restriction?.replaced && eligible();
+      const dispatchedAt = await applyWithRetry(watch.abortController, (signal, now) => {
+        if (!canDispatch()) return null;
+        if (!restriction) return deleteMessage(options.chatroomId, message.id, signal, canDispatch);
+        restriction.dispatchedAt = now;
+        if (request.action === 'ban') return banUser(channel, id, username, signal, request.reason, canDispatch);
+        return timeoutUser(channel, id, username, request.timeoutMinutes, signal, request.reason, canDispatch);
+      });
+      if (dispatchedAt === null || restriction?.replaced || !activeHost()) {
+        watch.skipped += 1;
+        if (watch.watchUntil > 0) notifySession(session);
+        return !watch.abortController.signal.aborted;
+      }
       watch.succeeded += 1;
 
-      const state: ChatModerationState =
-        watch.request.action === 'delete' ? 'deleted' : watch.request.action === 'ban' ? 'banned' : 'timedout';
-
-      if (watch.request.action !== 'delete') {
+      if (restriction && request.action !== 'delete') {
         watch.undoBatch ??= {
           id: watch.id,
-          pattern: watch.request.pattern,
-          action: watch.request.action,
+          pattern: request.pattern,
+          action: request.action,
           createdAt: Date.now(),
           restrictions: new Map(),
         };
-        session.undoStore.recordRestriction(watch.undoBatch, message.sender.id, restriction);
+        session.undoStore.recordRestriction(watch.undoBatch, id, restriction);
       }
 
-      try {
-        options.onAction(message, state, watch.request, `zenx-nuke-${watch.startedAt}-${message.id}`);
-      } catch (uiError) {
-        log.info(`[Nuke #${watch.id}] Local chat view update skipped for ${message.sender.username}`, uiError);
-      }
-      persistModeration(message, state).catch(() => undefined);
+      const actionId = restriction ? `zenx-nuke-${watch.id}-${watch.startedAt}-${message.id}` : `deleted-${message.id}`;
+      confirmAction(message, restriction?.state ?? 'deleted', request, actionId, dispatchedAt);
       notifySession(session);
       return true;
     } catch (error) {
       watch.failed += 1;
       const detail = error instanceof Error ? error.message : 'Kick rejected the action.';
       log.info(`[Nuke #${watch.id}] Skipped target ${message.sender.username} (${watch.request.action})`, { detail });
-      if (watch.abortController.signal.aborted || /\((?:401|403)\)/u.test(detail)) {
-        watch.abortController.abort();
-        return false;
-      }
+      if (watch.abortController.signal.aborted) return false;
       notifySession(session);
       return true;
     } finally {
-      session.undoStore.removePending(message.sender.id);
+      if (restriction) session.undoStore.pending.delete(restriction);
     }
   }
 
@@ -288,7 +354,7 @@ export function createNukeEngine(options: NukeEngineOptions) {
     const signal = watch.abortController.signal;
     const worker = async (): Promise<void> => {
       while (!signal.aborted) {
-        if (!options.canRun()) {
+        if (!activeHost()) {
           log.info(`[Nuke #${watch.id}] Stopping: moderator access unavailable in #${channel}`);
           watch.abortController.abort();
           break;
@@ -326,8 +392,7 @@ export function createNukeEngine(options: NukeEngineOptions) {
         aborted: watch.abortController.signal.aborted,
         durationMs: Date.now() - watch.startedAt,
       });
-      if (!disposed) options.notice(formatCompletionNotice(watch));
-      if (!session.attachedHosts && !session.watches.size && !session.undoing) sessions.delete(channel);
+      activeHost()?.options.notice(formatCompletionNotice(watch, session.undoStore));
     }
   }
 
@@ -347,23 +412,14 @@ export function createNukeEngine(options: NukeEngineOptions) {
 
     preview(request: NukeRequest, canModerate: (message: ChatMessage) => boolean = options.canModerate): NukePreview {
       try {
-        const matcher = compileNukeMatcher(request.pattern);
-        const scan = history.scan(request, matcher, canModerate);
-        return {
-          request,
-          userCount: scan.uniqueUserCount,
-          messageCount: scan.matchedMessages,
-          protectedCount: scan.protectedCount,
-          sampleUsers: scan.sampleUsers,
-          error: null,
-        };
+        return history.preview(request, compileNukeMatcher(request.pattern), canModerate);
       } catch (error) {
+        const empty = { userCount: 0, messageCount: 0, protectedCount: 0, sampleUsers: [] };
         return {
+          ...empty,
           request,
-          userCount: 0,
-          messageCount: 0,
-          protectedCount: 0,
-          sampleUsers: [],
+          getSnapshot: () => empty,
+          subscribe: () => () => {},
           error: error instanceof Error ? error.message : 'Invalid pattern.',
         };
       }
@@ -415,7 +471,8 @@ export function createNukeEngine(options: NukeEngineOptions) {
       if (request.futureSeconds > 0) {
         watch.watchTimer = setTimeout(() => {
           watch.watchUntil = 0;
-          watch.notifyQueue?.();
+          if (watch.notifyQueue) watch.notifyQueue();
+          else notifySession(session);
         }, request.futureSeconds * 1000);
       }
 
@@ -441,6 +498,10 @@ export function createNukeEngine(options: NukeEngineOptions) {
         watch.abortController.abort();
         watch.notifyQueue?.();
       }
+      session.undoAbort?.abort();
+    },
+
+    cancelUndo(): void {
       session.undoAbort?.abort();
     },
 
@@ -471,9 +532,13 @@ export function createNukeEngine(options: NukeEngineOptions) {
       const batch = session.undoStore.findBatch(id);
       if (!batch) throw new Error('There are no confirmed bans or timeouts to undo.');
 
-      const targets = [...batch.restrictions.values()].filter(
-        (record) => !record.replaced && !isStaffOrMod(record.message) && options.canModerate(record.message),
-      );
+      const canUndo = (record: UndoRestriction): boolean => {
+        const owner = activeHost();
+        if (!owner || record.replaced) return false;
+        const current = owner.history.get(record.message.id) ?? record.message;
+        return !isStaffOrMod(current) && owner.options.canModerate(current);
+      };
+      const targets = [...batch.restrictions.values()].filter(canUndo);
       if (!targets.length) throw new Error('There are no remaining restrictions from that nuke to undo.');
 
       session.undoing = true;
@@ -500,19 +565,39 @@ export function createNukeEngine(options: NukeEngineOptions) {
         let failed = 0;
         try {
           for (const record of targets) {
-            if (controller.signal.aborted || !options.canRun()) break;
-            if (!(await session.limiter.acquire(controller.signal)) || controller.signal.aborted) break;
+            if (controller.signal.aborted || !activeHost() || session.undoStore.findBatch(batch.id) !== batch) break;
+            if (record.replaced) continue;
+            const { id, username } = record.message.sender;
             try {
-              await unbanUser(channel, record.message.sender.id, record.message.sender.username, controller.signal);
-              batch.restrictions.delete(record.message.sender.id);
+              // Kick removes the current restriction. Check ownership on retries, fallback and confirmation.
+              const canDispatch = (): boolean =>
+                session.undoStore.findBatch(batch.id) === batch &&
+                batch.restrictions.get(id) === record &&
+                canUndo(record);
+              const dispatchedAt = await applyWithRetry(controller, (signal) =>
+                canDispatch() ? unbanUser(channel, id, username, signal, canDispatch) : null,
+              );
+              if (dispatchedAt === null) continue;
+              if (!canDispatch()) {
+                // A live reversal may have already applied our successful undo before the HTTP response.
+                if (record.ownReversalAt !== undefined && record.ownReversalAt >= dispatchedAt) succeeded += 1;
+                continue;
+              }
+              batch.restrictions.delete(id);
               succeeded += 1;
-              options.onAction(record.message, null, undoRequest, `zenx-nuke-undo-${Date.now()}-${record.message.id}`);
-              persistModeration(record.message, null).catch(() => undefined);
+              confirmAction(
+                record.message,
+                null,
+                undoRequest,
+                `zenx-nuke-undo-${batch.id}-${dispatchedAt}-${record.message.id}`,
+                dispatchedAt,
+              );
             } catch (error) {
               failed += 1;
               log.info(`[Nuke #${batch.id}] Undo skipped ${record.message.sender.username}`, {
                 detail: error instanceof Error ? error.message : 'Kick rejected unban.',
               });
+              if (error instanceof HttpError && error.status === 429) break;
             }
           }
         } finally {
@@ -521,11 +606,9 @@ export function createNukeEngine(options: NukeEngineOptions) {
           session.undoAbort = null;
           notifySession(session);
           log.info(`[Nuke #${batch.id}] Undo finished in #${channel}`, { succeeded, failed });
-          if (!disposed) {
-            options.notice(
-              `Removed timeout/ban on ${formatLocaleNumber(succeeded)} ${succeeded === 1 ? 'user' : 'users'}.`,
-            );
-          }
+          activeHost()?.options.notice(
+            `Removed timeout/ban on ${formatLocaleNumber(succeeded)} ${succeeded === 1 ? 'user' : 'users'}.`,
+          );
         }
       };
 
@@ -538,16 +621,16 @@ export function createNukeEngine(options: NukeEngineOptions) {
       unsubscribeMessages();
       unsubscribeModeration();
       clearInterval(historyTimer);
-      history.clear();
-      session.attachedHosts -= 1;
-      if (session.attachedHosts <= 0) {
+      history.dispose();
+      session.hosts.delete(host);
+      if (!session.hosts.size) {
         for (const watch of session.watches.values()) {
           watch.watchUntil = 0;
           watch.abortController.abort();
           watch.notifyQueue?.();
         }
         session.undoAbort?.abort();
-        sessions.delete(channel);
+        sessions.delete(sessionKey);
       }
     },
   };

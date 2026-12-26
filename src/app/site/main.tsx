@@ -10,7 +10,17 @@ const ZenxClickUi =
 // Keep document/window third-party click trackers off ZenX UI while leaving document.body portals to React.
 function isolateZenxClicks(): () => void {
   const { addEventListener: nativeAdd, removeEventListener: nativeRemove } = EventTarget.prototype;
-  const guards = new WeakMap<EventListenerOrEventListenerObject, EventListener>();
+  const guards = new Set<{
+    target: EventTarget;
+    listener: EventListenerOrEventListenerObject;
+    options: AddEventListenerOptions;
+    remove: () => void;
+  }>();
+  const findGuard = (target: EventTarget, listener: EventListenerOrEventListenerObject, capture: boolean) => {
+    for (const guard of guards) {
+      if (guard.target === target && guard.listener === listener && guard.options.capture === capture) return guard;
+    }
+  };
   const isPageRoot = (target: EventTarget): boolean =>
     target === window || target === document || target === document.documentElement;
 
@@ -19,28 +29,42 @@ function isolateZenxClicks(): () => void {
       nativeAdd.call(this, type, listener, options);
       return;
     }
-    const once = typeof options === 'object' && options !== null && Boolean(options.once);
-    const nativeOptions = once ? { ...options, once: false } : options;
-    let guard = once ? undefined : guards.get(listener);
-    if (!guard) {
-      const wrapped: EventListener = function (this: EventTarget, event: Event): void {
-        if (event.target instanceof Element && event.target.closest(ZenxClickUi)) return;
-        if (once) nativeRemove.call(this, type, wrapped, nativeOptions);
-        if (typeof listener === 'function') listener.call(this, event);
-        else listener.handleEvent(event);
-      };
-      guard = wrapped;
-      if (!once) guards.set(listener, guard);
-    }
-    nativeAdd.call(this, type, guard, nativeOptions);
+    const capture = typeof options === 'boolean' ? options : Boolean(options?.capture);
+    const { once, passive, signal } = typeof options === 'object' && options ? options : {};
+    if (signal?.aborted || findGuard(this, listener, capture)) return;
+
+    const wrapped: EventListener = (event) => {
+      if (event.target instanceof Element && event.target.closest(ZenxClickUi)) return;
+      if (once) remove();
+      if (typeof listener === 'function') listener.call(this, event);
+      else listener.handleEvent(event);
+    };
+    const remove = (): void => {
+      guards.delete(guard);
+      signal?.removeEventListener('abort', remove);
+      nativeRemove.call(this, type, wrapped, { capture });
+    };
+    const guard = { target: this, listener, options: { capture, once, passive, signal }, remove };
+    // A previous hot reload may have handed this exact listener back to the browser.
+    nativeRemove.call(this, type, listener, { capture });
+    nativeAdd.call(this, type, wrapped, { capture, passive, signal });
+    guards.add(guard);
+    signal?.addEventListener('abort', remove, { once: true });
   };
 
   EventTarget.prototype.removeEventListener = function removeEventListener(type, listener, options): void {
-    const guard = type === 'click' && listener && isPageRoot(this) ? guards.get(listener) : undefined;
-    nativeRemove.call(this, type, guard ?? listener, options);
+    if (type === 'click' && listener) {
+      const capture = typeof options === 'boolean' ? options : Boolean(options?.capture);
+      findGuard(this, listener, capture)?.remove();
+    }
+    nativeRemove.call(this, type, listener, options);
   };
 
   return (): void => {
+    for (const { target, listener, options, remove } of guards) {
+      remove();
+      nativeAdd.call(target, 'click', listener, options);
+    }
     EventTarget.prototype.addEventListener = nativeAdd;
     EventTarget.prototype.removeEventListener = nativeRemove;
   };

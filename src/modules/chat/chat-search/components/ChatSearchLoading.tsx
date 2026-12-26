@@ -16,7 +16,7 @@ export function ChatSearchLoading({ progress, indexed, error }: ChatSearchLoadin
       <div className="progress-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
         <div style={{ transform: `scaleX(${percent / 100})` }} />
       </div>
-      <span>{error ? 'Retry to continue loading.' : `${indexed.toLocaleString()} messages loaded`}</span>
+      <span>{error ?? `${indexed.toLocaleString()} messages loaded`}</span>
     </div>
   );
 }

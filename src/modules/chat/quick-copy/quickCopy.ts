@@ -8,7 +8,7 @@ import type { ChatEmote } from '~/types/emotes';
 import type { KickEditorElement } from '~/types/editor';
 
 const messageBodySelector = '.zenx-chat-message-body';
-const zeroWidthCharacters = /[\u200B-\u200D\u2060\uFEFF]/gu;
+const zeroWidthCharacters = /[\u200B\u2060\uFEFF]/gu;
 
 export type QuickCopyMode = 'disabled' | 'emote-only' | 'emote-text' | 'text-only';
 
@@ -59,7 +59,7 @@ function collectMessageParts(node: Node, parts: MessagePart[]): void {
     return;
   }
 
-  if (!(node instanceof HTMLElement)) return;
+  if (!(node instanceof HTMLElement) || node.classList.contains('zenx-clip-embed')) return;
   if (node instanceof HTMLImageElement) {
     const emote = readEmote(node);
     if (emote) {
@@ -77,7 +77,8 @@ function collectTextParts(node: Node, parts: MessagePart[]): void {
     return;
   }
 
-  if (!(node instanceof HTMLElement) || node instanceof HTMLImageElement) return;
+  if (!(node instanceof HTMLElement) || node instanceof HTMLImageElement || node.classList.contains('zenx-clip-embed'))
+    return;
   node.childNodes.forEach((child) => collectTextParts(child, parts));
 }
 

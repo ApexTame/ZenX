@@ -2,10 +2,12 @@ import { createChatSearchIndex, runChatSearchWorker } from '~/modules/chat/chat-
 import type { SearchResults, SearchSyncRequest } from '~/modules/chat/chat-search/core/searchTypes';
 
 const WorkerWatchdogMs = 8_000;
+const StartupError = 'Could not start the chat search worker.';
+const ExecutionError = 'The chat search worker stopped unexpectedly.';
 
 interface WorkerCallbacks {
   onResult: (results: SearchResults) => void;
-  onError: () => void;
+  onError: (message: string) => void;
 }
 
 /** Single-flight Blob Web Worker transport with timeout watchdog. */
@@ -32,18 +34,23 @@ export class SearchWorkerClient {
     try {
       this.ensureWorker();
       this.busy = true;
-      this.watchdog = setTimeout(() => this.fail(), WorkerWatchdogMs);
+      this.watchdog = setTimeout(() => this.fail('Chat search timed out.'), WorkerWatchdogMs);
       this.worker?.postMessage(request);
       return true;
     } catch {
-      this.fail();
+      this.fail(this.worker ? ExecutionError : StartupError);
       return false;
     }
   }
 
   terminate(): void {
     this.clearWatchdog();
-    this.worker?.terminate();
+    if (this.worker) {
+      this.worker.onmessage = null;
+      this.worker.onerror = null;
+      this.worker.onmessageerror = null;
+      this.worker.terminate();
+    }
     this.worker = null;
     this.busy = false;
   }
@@ -58,17 +65,21 @@ export class SearchWorkerClient {
       URL.revokeObjectURL(url);
     }
 
-    this.worker.onmessage = (event: MessageEvent<SearchResults>): void => {
+    let started = false;
+    this.worker.onmessage = (event: MessageEvent<SearchResults | 'ready'>): void => {
+      started = true;
+      if (event.data === 'ready') return;
       this.clearWatchdog();
       this.busy = false;
       this.callbacks.onResult(event.data);
     };
-    this.worker.onerror = (): void => this.fail();
+    this.worker.onerror = (): void => this.fail(started ? ExecutionError : StartupError);
+    this.worker.onmessageerror = (): void => this.fail(ExecutionError);
   }
 
-  private fail(): void {
+  private fail(message: string): void {
     this.terminate();
-    this.callbacks.onError();
+    this.callbacks.onError(message);
   }
 
   private clearWatchdog(): void {

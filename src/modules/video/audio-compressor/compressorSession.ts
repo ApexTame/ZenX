@@ -40,6 +40,11 @@ const paramSmoothingSeconds = 0.015;
 // and cache each captured video's graph so re-enabling or re-attaching reuses it safely.
 const documentContexts = new WeakMap<Document, AudioContext>();
 const videoGraphs = new WeakMap<HTMLVideoElement, AudioGraph>();
+const gainWheelRules = new WeakMap<HTMLElement, (event: WheelEvent) => boolean>();
+
+export function isGainWheelEvent(host: HTMLElement, event: WheelEvent): boolean {
+  return gainWheelRules.get(host)?.(event) ?? false;
+}
 
 function getDocumentAudioContext(pageDocument: Document): AudioContext {
   const existing = documentContexts.get(pageDocument);
@@ -252,13 +257,16 @@ export function createCompressorSession(video: HTMLVideoElement, initialConfig: 
     if (!preview) publish({ gain: clamped });
   };
 
-  const handleWheel = (event: WheelEvent): boolean => {
+  const canHandleWheel = (event: WheelEvent): boolean => {
     const rule = config.gainScroll;
     if (!snapshot.active || !config.gainEnabled || !rule || !event.deltaY || !Number.isFinite(event.deltaY)) {
       return false;
     }
-    if (!matchesGainScrollRule(event, rule)) return false;
+    return matchesGainScrollRule(event, rule);
+  };
 
+  const handleWheel = (event: WheelEvent): boolean => {
+    if (!canHandleWheel(event)) return false;
     const currentGain = manualGain ?? snapshot.gain;
     setGain(currentGain + (event.deltaY < 0 ? 1 : -1) * config.scrollStep);
     if ((event.buttons & 2) !== 0) suppressContextMenu = true;
@@ -286,6 +294,10 @@ export function createCompressorSession(video: HTMLVideoElement, initialConfig: 
         video.addEventListener(event, refresh, { signal });
       }
       nextHost.addEventListener('contextmenu', onContextMenu, { signal, capture: true });
+      gainWheelRules.set(nextHost, canHandleWheel);
+      signal.addEventListener('abort', () => {
+        if (gainWheelRules.get(nextHost) === canHandleWheel) gainWheelRules.delete(nextHost);
+      });
       nextHost.addEventListener('wheel', handleWheel, { signal, capture: true, passive: false });
 
       const pageDocument = video.ownerDocument;

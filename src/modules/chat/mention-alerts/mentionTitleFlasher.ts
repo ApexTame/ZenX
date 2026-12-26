@@ -52,13 +52,17 @@ export function createMentionTitleFlasher(pageDocument: Document = document): Me
   return {
     flash: (username): void => {
       if (!pageDocument.hidden && windowFocused) return;
-      if (interval === null) baseTitle = pageDocument.title;
-      else clearTimers();
+      if (!showingAlert || pageDocument.title !== alertTitle) baseTitle = pageDocument.title;
+      clearTimers();
 
       alertTitle = `@${username} mentioned you`;
       showingAlert = true;
       writeTitle(alertTitle);
       interval = pageWindow.setInterval((): void => {
+        if (pageDocument.title !== (showingAlert ? alertTitle : baseTitle)) {
+          stop();
+          return;
+        }
         showingAlert = !showingAlert;
         writeTitle(showingAlert ? alertTitle : baseTitle);
       }, FlashInterval);

@@ -27,6 +27,7 @@ export interface TimelineBin {
   sampleCount: number;
   sampleStart: number | null;
   sampleEnd: number | null;
+  emoteSamples: { content: string; time: number }[];
   emotes: TimelineEmote[];
   events: TimelineMarker[];
   loaded: boolean;
@@ -69,6 +70,7 @@ export function createTimelineBin(start: number, end: number): TimelineBin {
     sampleCount: 0,
     sampleStart: null,
     sampleEnd: null,
+    emoteSamples: [],
     emotes: [],
     events: [],
     loaded: false,
@@ -94,17 +96,44 @@ export function analyzeTimelineSample(
     }
     samples.push({ message, time });
   }
-  const counts = new Map<string, TimelineEmote>();
   const events = new Map<string, TimelineMarker>();
   const times = samples.map((sample) => sample.time);
-  let chatMessages = 0;
+  const emoteSamples: TimelineBin['emoteSamples'] = [];
   for (const { message, time } of samples) {
-    const event = readEvent(message, time);
-    if (event && events.size < 16) events.set(event.id, event);
+    try {
+      const event = readEvent(message, time);
+      if (event && events.size < 16) events.set(event.id, event);
+    } catch {
+      // A malformed event must not discard the rest of a successful chat sample.
+    }
     if (typeof message.content !== 'string' || !message.content.trim()) continue;
     if (message.type !== 'message' && message.type !== 'reply') continue;
-    chatMessages += 1;
-    for (const token of tokenizeChatMessage(message.content, emotes)) {
+    emoteSamples.push({ content: message.content, time });
+  }
+  const sampleStart = times.length ? Math.min(...times) : null;
+  const sampleEnd = times.length ? Math.max(...times) : null;
+  // A page wholly inside a busy interval observes its tail, not the whole interval.
+  const span =
+    samples.length > 1 && samples.length === messages.length && sampleStart !== null
+      ? bin.end - sampleStart
+      : bin.end - bin.start;
+  return {
+    ...bin,
+    loaded: true,
+    rate: (emoteSamples.length / Math.max(1, span)) * 60,
+    sampleCount: emoteSamples.length,
+    sampleStart,
+    sampleEnd,
+    emoteSamples,
+    emotes: getTimelineEmotes(emoteSamples, emotes),
+    events: [...events.values()].sort((left, right) => left.time - right.time),
+  };
+}
+
+export function getTimelineEmotes(samples: TimelineBin['emoteSamples'], emotes: EmoteMap): TimelineEmote[] {
+  const counts = new Map<string, TimelineEmote>();
+  for (const { content, time } of samples) {
+    for (const token of tokenizeChatMessage(content, emotes)) {
       if (token.kind !== 'emote') continue;
       const provider = token.provider ?? 'kick';
       const key = `${provider}:${token.id}`;
@@ -123,25 +152,9 @@ export function analyzeTimelineSample(
         });
     }
   }
-  const sampleStart = times.length ? Math.min(...times) : null;
-  const sampleEnd = times.length ? Math.max(...times) : null;
-  // A page wholly inside a busy interval observes its tail, not the whole interval.
-  const span =
-    samples.length > 1 && samples.length === messages.length && sampleStart !== null
-      ? bin.end - sampleStart
-      : bin.end - bin.start;
-  return {
-    ...bin,
-    loaded: true,
-    rate: (chatMessages / Math.max(1, span)) * 60,
-    sampleCount: chatMessages,
-    sampleStart,
-    sampleEnd,
-    emotes: [...counts.values()]
-      .sort((left, right) => right.count - left.count || left.name.localeCompare(right.name))
-      .slice(0, 4),
-    events: [...events.values()].sort((left, right) => left.time - right.time),
-  };
+  return [...counts.values()]
+    .sort((left, right) => right.count - left.count || left.name.localeCompare(right.name))
+    .slice(0, 4);
 }
 
 export function getTimelineMarkers(bins: TimelineBin[]): TimelineMarker[] {

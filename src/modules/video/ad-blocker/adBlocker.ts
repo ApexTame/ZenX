@@ -48,7 +48,7 @@ export function getAdBlockerController(page: Window): AdBlockerController {
   const policy = (channel: string) => resolveChannelPolicy(early.getPreferences(), channel);
 
   early.setSegmentListener((kind, channel, segments) =>
-    recordAdSegments(kind, channel, segments, 'preroll', page.location.pathname),
+    recordAdSegments(kind, channel, segments, page.location.pathname),
   );
 
   const syncNativeBlocker = (changed: boolean): void => {
@@ -99,13 +99,7 @@ export function getAdBlockerController(page: Window): AdBlockerController {
       unsubscribeWorker?.();
       unsubscribeWorker = worker.subscribeAdBlocks((report) => {
         if (!policy(report.channel)[report.kind]) return;
-        recordAdSegments(
-          report.kind,
-          report.channel,
-          report.segments,
-          report.kind === 'vod' ? 'preroll' : 'stream',
-          page.location.pathname,
-        );
+        recordAdSegments(report.kind, report.channel, report.segments, report.path);
       });
 
       refresh();

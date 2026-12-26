@@ -38,7 +38,7 @@ export function useVodTranscript(active: boolean, isVod: boolean, pageDocument: 
     query: '',
     view: 'transcript',
   });
-  const retriedPlaybackKeyRef = useRef<string | null>(null);
+  const attemptedManifest = useRef<string | null>(null);
 
   const route = getKickRoute(pageDocument.location.pathname, pageDocument.location.search);
   const vodChannelSlug = isVod && route.kind === 'vod' ? route.channelSlug : '';
@@ -58,18 +58,18 @@ export function useVodTranscript(active: boolean, isVod: boolean, pageDocument: 
 
   useEffect(() => {
     if (!active || !entry) return;
+    attemptedManifest.current = vodPlayback.getByVideoId(vodVideoId)?.manifestUrl ?? null;
     entry.ensureLoaded();
-  }, [active, entry]);
+  }, [active, entry, vodVideoId]);
 
   // Retry once when new matching playback metadata arrives after an initial resolution failure.
   useEffect(() => {
-    if (!active || !entry || !vodVideoId || !playback || hubSnapshot.status !== 'error') return;
+    if (!active || !entry || !playback || hubSnapshot.status !== 'error' || !hubSnapshot.resolutionFailed) return;
     if (playback.videoId.toLowerCase() !== vodVideoId.toLowerCase()) return;
-    const playbackKey = `${playback.videoId.toLowerCase()}:${playback.manifestUrl}`;
-    if (retriedPlaybackKeyRef.current === playbackKey) return;
-    retriedPlaybackKeyRef.current = playbackKey;
+    if (attemptedManifest.current === playback.manifestUrl || entry.getSnapshot().status !== 'error') return;
+    attemptedManifest.current = playback.manifestUrl;
     entry.ensureLoaded(true);
-  }, [active, entry, hubSnapshot.status, playback, vodVideoId]);
+  }, [active, entry, hubSnapshot.resolutionFailed, hubSnapshot.status, playback, vodVideoId]);
 
   const searchResult = useMemo(
     () => searchTranscript(hubSnapshot.index, query, newestFirst),
@@ -126,8 +126,9 @@ export function useVodTranscript(active: boolean, isVod: boolean, pageDocument: 
     sections.length > 0 && desiredView === 'sections' ? 'sections' : 'transcript';
 
   const retry = useCallback((): void => {
+    attemptedManifest.current = vodPlayback.getByVideoId(vodVideoId)?.manifestUrl ?? null;
     entry?.ensureLoaded(true);
-  }, [entry]);
+  }, [entry, vodVideoId]);
 
   const exportTranscript = useCallback((): void => {
     if (!hubSnapshot.index.lines.length) return;

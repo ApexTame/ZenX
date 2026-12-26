@@ -6,8 +6,9 @@ export interface UndoRestriction {
   message: ChatMessage;
   state: 'banned' | 'timedout';
   duration: number;
-  startedAt: number;
+  dispatchedAt: number | null;
   echo: string | null;
+  ownReversalAt?: number;
   replaced: boolean;
 }
 
@@ -25,22 +26,19 @@ const EchoWindowMs = 15_000;
 /** Tracks up to 5 recent ban/timeout nuke batches per channel and detects external moderator overrides. */
 export class NukeUndoStore {
   readonly batches: UndoBatch[] = [];
-  readonly pending = new Map<number, UndoRestriction>();
-
-  addPending(userId: number, restriction: UndoRestriction): void {
-    this.pending.set(userId, restriction);
-  }
-
-  removePending(userId: number): void {
-    this.pending.delete(userId);
-  }
+  readonly pending = new Set<UndoRestriction>();
 
   recordRestriction(batch: UndoBatch, userId: number, restriction: UndoRestriction): void {
     if (restriction.replaced) return;
     batch.restrictions.set(userId, restriction);
     if (!this.batches.includes(batch)) {
       this.batches.unshift(batch);
-      if (this.batches.length > MaxUndoBatches) this.batches.pop();
+      if (this.batches.length > MaxUndoBatches) {
+        // A running watch can reinsert this batch after we stop tracking overrides for it.
+        const evicted = this.batches.pop()!;
+        for (const record of evicted.restrictions.values()) record.replaced = true;
+        evicted.restrictions.clear();
+      }
     }
   }
 
@@ -78,32 +76,35 @@ export class NukeUndoStore {
     let changed = false;
 
     const isOwnEcho = (restriction: UndoRestriction): boolean => {
-      if (state !== restriction.state || !moderator || action.moderator.toLowerCase() !== moderator) return false;
+      if (restriction.dispatchedAt === null || state !== restriction.state) return false;
+      if (!moderator || action.moderator.toLowerCase() !== moderator) return false;
       if ('duration' in action && action.duration !== restriction.duration) return false;
       return (
-        action.receivedAt >= restriction.startedAt - 1000 && action.receivedAt <= restriction.startedAt + EchoWindowMs
+        action.receivedAt >= restriction.dispatchedAt && action.receivedAt <= restriction.dispatchedAt + EchoWindowMs
       );
     };
 
-    const inspectMap = (records: Map<number, UndoRestriction>, deleteOnReplace: boolean): void => {
-      for (const [userId, restriction] of records) {
-        if (restriction.message.sender.username.toLowerCase() !== username) continue;
-        if (restriction.echo === action.id) continue;
-
-        if (isOwnEcho(restriction) && !restriction.echo) {
-          restriction.echo = action.id;
-        } else {
-          restriction.replaced = true;
-          if (deleteOnReplace) {
-            records.delete(userId);
-            changed = true;
-          }
+    const inspect = (restriction: UndoRestriction): void => {
+      if (restriction.message.sender.username.toLowerCase() !== username || restriction.echo === action.id) return;
+      if (isOwnEcho(restriction) && !restriction.echo) {
+        restriction.echo = action.id;
+      } else {
+        if (state === null && moderator && action.moderator.toLowerCase() === moderator) {
+          restriction.ownReversalAt = action.receivedAt;
         }
+        restriction.replaced = true;
       }
     };
 
-    inspectMap(this.pending, false);
-    for (const batch of this.batches) inspectMap(batch.restrictions, true);
+    this.pending.forEach(inspect);
+    for (const batch of this.batches) {
+      for (const [userId, restriction] of batch.restrictions) {
+        inspect(restriction);
+        if (!restriction.replaced) continue;
+        batch.restrictions.delete(userId);
+        changed = true;
+      }
+    }
     return changed;
   }
 }

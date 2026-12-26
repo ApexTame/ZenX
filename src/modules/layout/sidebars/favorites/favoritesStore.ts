@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { asRecord } from '~/common/objects';
 import { useModuleSetting } from '~/composables/useModuleSetting';
-import { getModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
+import { getModuleSetting, subscribeModuleSetting, updateModuleSetting } from '~/db/moduleSettings';
+import { withTimeoutSignal } from '~/lib/http';
 import { getChannel, normalizeChannelSlug } from '~/lib/Kick/getChannel';
 import { log } from '~/lib/logger';
 import type {
@@ -14,7 +15,10 @@ import type { FollowedChannel } from '~/types/channel';
 export const SidebarFavoritesSettingId = 'sidebar-favorites-data';
 
 const PollIntervalMs = 60_000;
-let pendingWrite = Promise.resolve();
+const RequestTimeoutMs = 10_000;
+let pendingWrite: Promise<string> | undefined;
+
+class FavoriteEditError extends Error {}
 
 export function parseSidebarFavorites(value: unknown): SidebarFavoritesSettings {
   if (typeof value === 'string') {
@@ -58,19 +62,77 @@ export function parseSidebarFavorites(value: unknown): SidebarFavoritesSettings 
   return { channels, groups };
 }
 
-export function updateSidebarFavorites(update: (settings: SidebarFavoritesSettings) => SidebarFavoritesSettings): void {
-  pendingWrite = pendingWrite
-    .then(async () => {
-      const settings = parseSidebarFavorites(await getModuleSetting(SidebarFavoritesSettingId));
-      await setModuleSetting(SidebarFavoritesSettingId, JSON.stringify(update(settings)));
-    })
-    .catch((error: unknown) => log.warn('Could not save sidebar favorites.', error));
+export function updateSidebarFavorites(
+  update: (settings: SidebarFavoritesSettings) => SidebarFavoritesSettings,
+): Promise<string> {
+  const write = (pendingWrite ?? Promise.resolve())
+    .then(() =>
+      updateModuleSetting(SidebarFavoritesSettingId, (value) => {
+        const source = asRecord(typeof value === 'string' ? JSON.parse(value) : value);
+        const settings = parseSidebarFavorites(source);
+        // A tolerant read can omit damaged records. Never save that partial view over a backup.
+        if (value !== undefined) {
+          const { channels, groups } = source ?? {};
+          if (
+            (channels === undefined && groups === undefined) ||
+            (channels !== undefined && (!Array.isArray(channels) || channels.length !== settings.channels.length)) ||
+            (groups !== undefined && (!Array.isArray(groups) || groups.length !== settings.groups.length))
+          ) {
+            throw new FavoriteEditError('Could not read all saved favorites. No changes were saved.');
+          }
+        }
+        return JSON.stringify({ ...source, ...update(settings) });
+      }),
+    )
+    .then(() => '')
+    .catch((error: unknown) => {
+      if (error instanceof FavoriteEditError) return error.message;
+      log.warn('Could not save sidebar favorites.', error);
+      return 'Could not save favorites. Try again.';
+    });
+  pendingWrite = write;
+  write.then(() => {
+    if (pendingWrite === write) pendingWrite = undefined;
+  });
+  return write;
 }
 
-export function toggleSidebarFavorite(channel: Omit<SidebarFavorite, 'groupId'>): void {
+// Clicking Done can blur a group name and queue a rename in the same interaction.
+export async function finishSidebarFavoriteEdits(): Promise<boolean> {
+  while (pendingWrite) {
+    if (await pendingWrite) return false;
+  }
+  return true;
+}
+
+export function saveSidebarFavoriteGroup(name: string, groupId?: string): Promise<string> {
+  const label = name.trim();
+  const id = groupId ?? crypto.randomUUID();
+  return updateSidebarFavorites((current) => {
+    const normalized = label.toLowerCase();
+    if (!normalized) throw new FavoriteEditError('Enter a group name.');
+    if (
+      normalized === 'favorites' ||
+      current.groups.some((group) => group.id !== groupId && group.name.toLowerCase() === normalized)
+    ) {
+      throw new FavoriteEditError('This group already exists.');
+    }
+    if (groupId && !current.groups.some((group) => group.id === groupId)) {
+      throw new FavoriteEditError('This group no longer exists.');
+    }
+    return {
+      ...current,
+      groups: groupId
+        ? current.groups.map((group) => (group.id === groupId ? { ...group, name: label } : group))
+        : [...current.groups, { id, name: label, collapsed: false }],
+    };
+  });
+}
+
+export function toggleSidebarFavorite(channel: Omit<SidebarFavorite, 'groupId'>): Promise<string> {
   const slug = normalizeChannelSlug(channel.slug);
-  if (!slug) return;
-  updateSidebarFavorites((settings) => ({
+  if (!slug) return Promise.resolve('Invalid channel.');
+  return updateSidebarFavorites((settings) => ({
     ...settings,
     channels: settings.channels.some((favorite) => favorite.slug === slug)
       ? settings.channels.filter((favorite) => favorite.slug !== slug)
@@ -147,15 +209,18 @@ export function useFavoriteChannels(
 
     const controller = new AbortController();
     let loading = false;
-    let refreshedAt = 0;
+    let startedAt: number | undefined;
 
     const refresh = async (): Promise<void> => {
-      if (loading || controller.signal.aborted || Date.now() - refreshedAt < PollIntervalMs) return;
+      const now = Date.now();
+      if (loading || controller.signal.aborted || (startedAt !== undefined && now - startedAt < PollIntervalMs)) return;
       loading = true;
+      startedAt = now;
+      const signal = withTimeoutSignal(RequestTimeoutMs, controller.signal);
 
       const responses = await Promise.allSettled(
         missing.map(async (favorite): Promise<FollowedChannel> => {
-          const channel = await getChannel(favorite.slug, controller.signal);
+          const channel = await getChannel(favorite.slug, signal);
           const stream = asRecord(channel.livestream);
           const category = Array.isArray(stream?.categories) ? asRecord(stream.categories[0]) : null;
           return {
@@ -174,7 +239,6 @@ export function useFavoriteChannels(
 
       loading = false;
       if (controller.signal.aborted) return;
-      refreshedAt = Date.now();
       setResult({
         key: requestKey,
         channels: new Map(

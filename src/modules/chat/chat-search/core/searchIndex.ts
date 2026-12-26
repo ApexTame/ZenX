@@ -104,6 +104,7 @@ export function createChatSearchIndex() {
 
     private ordered: IndexedDoc[] = [];
     private matches: IndexedDoc[] = [];
+    private orderRevision = 0;
     private emoteNames = new Set<string>();
     private query: SearchQuery = {
       text: '',
@@ -121,7 +122,8 @@ export function createChatSearchIndex() {
     private cachedStats: CachedStats | null = null;
 
     process(request: SearchSyncRequest): SearchResults {
-      if (request.documents?.length) this.ingest(request.documents);
+      if (request.documents?.length || request.removedIds?.length)
+        this.ingest(request.documents ?? [], request.removedIds);
       if (request.emotes) {
         this.cachedStats = null;
         this.emoteNames = new Set(request.emotes);
@@ -144,6 +146,7 @@ export function createChatSearchIndex() {
       const stats = this.readStats();
       const response: SearchResults = {
         ids: page.map((doc) => doc.id),
+        orderRevision: this.orderRevision,
         contextIds: this.readContextIds(),
         total: this.matches.length,
         indexed: this.docs.size,
@@ -224,12 +227,27 @@ export function createChatSearchIndex() {
       return !this.needle || doc.lower.includes(this.needle);
     }
 
-    private ingest(incoming: SearchDocument[]): void {
+    private ingest(incoming: SearchDocument[], removedIds: string[] = []): void {
       const batch = new Map<string, IndexedDoc>();
       const replaced = new Set<string>();
       const replacedByUser = new Map<string, Set<string>>();
 
+      const remove = (doc: IndexedDoc): void => {
+        replaced.add(doc.id);
+        const bucket = replacedByUser.get(doc.userKey) ?? new Set<string>();
+        bucket.add(doc.id);
+        replacedByUser.set(doc.userKey, bucket);
+        this.countDoc(doc, -1);
+      };
+      for (const id of removedIds) {
+        const previous = this.docs.get(id);
+        if (!previous) continue;
+        remove(previous);
+        this.docs.delete(id);
+      }
+
       for (const source of incoming) {
+        if (!Number.isFinite(source.time)) continue;
         const previous = this.docs.get(source.id);
         if (
           previous &&
@@ -239,13 +257,7 @@ export function createChatSearchIndex() {
         )
           continue;
 
-        if (previous) {
-          replaced.add(source.id);
-          const bucket = replacedByUser.get(previous.userKey) ?? new Set<string>();
-          bucket.add(source.id);
-          replacedByUser.set(previous.userKey, bucket);
-          this.countDoc(previous, -1);
-        }
+        if (previous) remove(previous);
 
         const doc = this.parse(source);
         this.docs.set(source.id, doc);
@@ -253,7 +265,7 @@ export function createChatSearchIndex() {
         this.countDoc(doc, 1);
       }
 
-      if (!batch.size) return;
+      if (!batch.size && !replaced.size) return;
       this.cachedStats = null;
 
       const additions = [...batch.values()].sort(compareDocs);
@@ -279,6 +291,10 @@ export function createChatSearchIndex() {
       }
 
       const replacedSet = replaced.size ? replaced : null;
+      const last = this.matches.at(-1);
+      if (replacedSet || (last && matchedAdditions.length && compareDocs(last, matchedAdditions[0]) >= 0)) {
+        this.orderRevision += 1;
+      }
       this.ordered = mergeSorted(this.ordered, additions, replacedSet);
       this.matches = mergeSorted(this.matches, matchedAdditions, replacedSet);
     }
@@ -377,6 +393,7 @@ export function createChatSearchIndex() {
 
 export function runChatSearchWorker(factory: typeof createChatSearchIndex): void {
   const index = factory();
+  self.postMessage('ready');
   self.onmessage = (event: MessageEvent<SearchSyncRequest>): void => {
     self.postMessage(index.process(event.data));
   };

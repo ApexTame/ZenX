@@ -76,19 +76,26 @@ export function parseAutoMessageEvent(event: RealtimeEvent): AutoMessageEvent | 
   return null;
 }
 
+function nextCodePoint(text: string, index: number): number {
+  return index + (text.codePointAt(index)! > 0xffff ? 2 : 1);
+}
+
 /** Wildcards use a bounded text walk; user patterns never execute as regular expressions. */
 function matchesPattern(pattern: string, value: string): boolean {
   const cursor = { pattern: 0, value: 0, star: -1, retry: 0 };
   while (cursor.value < value.length) {
-    if (pattern[cursor.pattern] === '?' || pattern[cursor.pattern] === value[cursor.value]) {
-      cursor.pattern += 1;
-      cursor.value += 1;
-    } else if (pattern[cursor.pattern] === '*') {
+    if (pattern[cursor.pattern] === '*') {
       cursor.star = cursor.pattern++;
       cursor.retry = cursor.value;
+    } else if (
+      pattern[cursor.pattern] === '?' ||
+      pattern.codePointAt(cursor.pattern) === value.codePointAt(cursor.value)
+    ) {
+      cursor.pattern = nextCodePoint(pattern, cursor.pattern);
+      cursor.value = nextCodePoint(value, cursor.value);
     } else if (cursor.star >= 0) {
       cursor.pattern = cursor.star + 1;
-      cursor.value = ++cursor.retry;
+      cursor.value = cursor.retry = nextCodePoint(value, cursor.retry);
     } else return false;
   }
   while (pattern[cursor.pattern] === '*') cursor.pattern += 1;
@@ -120,6 +127,5 @@ export function formatAutoMessage(
   return template
     .replace(/\{(user|channel|message|count)\}/gu, (_, key: keyof typeof values) => values[key])
     .replace(/[\r\n]+/gu, ' ')
-    .trim()
-    .slice(0, 500);
+    .trim();
 }

@@ -62,7 +62,7 @@ export function useDraggable({
     const move = (event: PointerEvent): void => {
       const current = drag.current;
       const card = element.current;
-      if (!current || !card) return;
+      if (!current || current.pointerId !== event.pointerId || !card) return;
       if (!current.moved) {
         if (Math.hypot(event.clientX - current.pointerX, event.clientY - current.pointerY) < 3) return;
         current.moved = true;
@@ -83,9 +83,9 @@ export function useDraggable({
       current.y = nextY;
       if (!frame) frame = requestAnimationFrame(paint);
     };
-    const stop = (): void => {
+    const stop = (event?: PointerEvent): void => {
       const current = drag.current;
-      if (!current) return;
+      if (!current || (event && current.pointerId !== event.pointerId)) return;
       cancelAnimationFrame(frame);
       frame = 0;
       try {

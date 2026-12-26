@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import type { SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
 import CopyIcon from '~/assets/Icons/ActionIcons/CopyIcon';
+import AlertIcon from '~/assets/Icons/ChatIcons/AlertIcon';
 import CheckIcon from '~/assets/Icons/ControlIcons/CheckIcon';
 import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import { getPlayerHost } from '~/composables/usePlayerHost';
@@ -20,7 +21,14 @@ const stopPropagation = (event: SyntheticEvent): void => {
 
 export function StreamStatsOverlay({ video, onClose }: StreamStatsOverlayProps): React.JSX.Element {
   const panelRef = useRef<HTMLDivElement>(null);
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const CopyStatusIcon = copyState === 'failed' ? AlertIcon : copyState === 'copied' ? CheckIcon : CopyIcon;
+  const copyLabel =
+    copyState === 'failed'
+      ? 'Copy failed · Try again'
+      : copyState === 'copied'
+        ? 'Copied stream stats'
+        : 'Copy stream stats';
   const { tone, groups } = useStreamStats(video);
 
   useEffect(() => {
@@ -28,19 +36,24 @@ export function StreamStatsOverlay({ video, onClose }: StreamStatsOverlayProps):
   }, []);
 
   useEffect(() => {
-    if (!copied) return;
+    if (copyState === 'idle') return;
     const pageWindow = video.ownerDocument.defaultView ?? window;
-    const timer = pageWindow.setTimeout(() => setCopied(false), 1_500);
+    const timer = pageWindow.setTimeout(() => setCopyState('idle'), 1_500);
     return (): void => pageWindow.clearTimeout(timer);
-  }, [copied, video]);
+  }, [copyState, video]);
 
-  const copyStats = (): void => {
-    const clipboard = video.ownerDocument.defaultView?.navigator.clipboard ?? navigator.clipboard;
-    if (!clipboard?.writeText) return;
-    clipboard
-      .writeText(formatStreamStatsText(groups))
-      .then(() => setCopied(true))
-      .catch(() => undefined);
+  const copyStats = async (): Promise<void> => {
+    try {
+      const clipboard = (video.ownerDocument.defaultView ?? window).navigator.clipboard;
+      if (!clipboard?.writeText) {
+        setCopyState('failed');
+        return;
+      }
+      await clipboard.writeText(formatStreamStatsText(groups));
+      setCopyState('copied');
+    } catch {
+      setCopyState('failed');
+    }
   };
 
   return (
@@ -62,11 +75,11 @@ export function StreamStatsOverlay({ video, onClose }: StreamStatsOverlayProps):
         <div className="zenx-stream-stats-actions">
           <button
             type="button"
-            aria-label={copied ? 'Copied stream stats' : 'Copy stream stats'}
-            title={copied ? 'Copied' : 'Copy stats'}
+            aria-label={copyLabel}
+            title={copyState === 'failed' ? copyLabel : copyState === 'copied' ? 'Copied' : 'Copy stats'}
             onClick={copyStats}
           >
-            {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
+            <CopyStatusIcon aria-hidden="true" />
           </button>
           <button type="button" aria-label="Close stream stats" title="Close" onClick={onClose}>
             <CloseIcon aria-hidden="true" />

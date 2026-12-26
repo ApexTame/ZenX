@@ -1,7 +1,7 @@
 import { messageMentionsUsername } from '~/common/chat/mentions';
 import { normalizeHexColor } from '~/common/color';
 import { asRecord } from '~/common/objects';
-import { getModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
+import { getModuleSetting, saveModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import {
   DefaultZenXAccentColor,
   normalizeZenXAccentColor,
@@ -109,11 +109,12 @@ export async function getHighlightUsersSettings(): Promise<HighlightUsersSetting
 }
 
 export async function saveHighlightUsersSettings(settings: HighlightUsersSettings): Promise<void> {
-  await setModuleSetting(HighlightUsersSettingId, JSON.stringify({ version: 5, ...settings }));
+  await saveModuleSetting(HighlightUsersSettingId, JSON.stringify({ version: 5, ...settings }));
 }
 
 export async function hasHighlightUsersSettings(): Promise<boolean> {
-  return parseHighlightUsersSettings(await getModuleSetting(HighlightUsersSettingId)) !== null;
+  const settings = parseHighlightUsersSettings(await getModuleSetting(HighlightUsersSettingId));
+  return Boolean(settings?.users.length);
 }
 
 export function subscribeHighlightUsersSettings(listener: () => void): () => void {

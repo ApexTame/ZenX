@@ -8,7 +8,7 @@ interface HistoryState {
   scope: HistoryScope;
   messages: UserCardMessage[];
   cursor: number | null;
-  status: 'loading' | 'ready' | 'loading-more';
+  status: 'loading' | 'ready' | 'loading-more' | 'error';
   version: number;
 }
 
@@ -54,7 +54,7 @@ export function useUserCardHistory(
           setHistory({ scope, messages: page.messages, cursor: page.cursor, status: 'ready', version: 0 });
       })
       .catch(() => {
-        if (!next.signal.aborted) setHistory({ scope, ...emptyHistory, status: 'ready' });
+        if (!next.signal.aborted) setHistory({ scope, ...emptyHistory, status: 'error', cursor: 0 });
       })
       .finally(() => {
         session.busy = false;
@@ -79,7 +79,10 @@ export function useUserCardHistory(
       return;
     session.busy = true;
     const { signal } = session.controller;
-    setHistory((current) => (current?.scope === scope ? { ...current, status: 'loading-more' } : current));
+    const initial = history.cursor === 0;
+    setHistory((current) =>
+      current?.scope === scope ? { ...current, status: initial ? 'loading' : 'loading-more' } : current,
+    );
     getUserMessageHistory(channelId, userId, history.cursor, signal)
       .then((page) => {
         if (!signal.aborted)
@@ -88,7 +91,7 @@ export function useUserCardHistory(
               ? {
                   scope,
                   messages: mergeUserCardMessages(page.messages, current.messages),
-                  cursor: page.cursor,
+                  cursor: page.cursor === current.cursor ? null : page.cursor,
                   status: 'ready',
                   version: current.version + 1,
                 }
@@ -98,7 +101,7 @@ export function useUserCardHistory(
       .catch(() => {
         if (!signal.aborted)
           setHistory((current) =>
-            current?.scope === scope ? { ...current, status: 'ready', version: current.version + 1 } : current,
+            current?.scope === scope ? { ...current, status: 'error', version: current.version + 1 } : current,
           );
       })
       .finally(() => {
@@ -115,7 +118,9 @@ export function useUserCardHistory(
     loading: canViewHistory && history.status === 'loading',
     loadingMore: canViewHistory && history.status === 'loading-more',
     historyVersion: history.version,
-    hasMore: canViewHistory && history.cursor !== null,
+    hasMore: canViewHistory && history.status !== 'error' && history.cursor !== null && history.cursor > 0,
+    error: canViewHistory && history.status === 'error',
+    retry: loadMore,
     loadMore,
   };
 }

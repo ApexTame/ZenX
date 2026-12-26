@@ -41,25 +41,25 @@ export default function MentionAlerts(): null {
     const nextContextKey = `${getKickRouteKey(route)}:${username}`;
     const allMessages = items.flatMap((item) => (item.kind === 'message' ? [item.message] : []));
 
-    if (
-      contextKey.current !== nextContextKey ||
-      !enabled ||
-      !username ||
-      route.kind === 'vod' ||
-      route.kind === 'clip'
-    ) {
+    const contextChanged = contextKey.current !== nextContextKey;
+    if (contextChanged) liveStartedAt.current = null;
+    const canAlert = enabled && username && route.kind !== 'vod' && route.kind !== 'clip';
+    // The timeline keeps the first live ID even after that message leaves the feed.
+    const liveStart =
+      firstLiveMessageId && (canAlert || liveStartedAt.current === null)
+        ? allMessages.findIndex((message) => message.id === firstLiveMessageId)
+        : -1;
+    if (liveStart >= 0 && liveStartedAt.current === null) {
+      const timestamp = Date.parse(allMessages[liveStart]?.createdAt ?? '');
+      if (Number.isFinite(timestamp)) liveStartedAt.current = timestamp;
+    }
+    if (contextChanged || !canAlert) {
       contextKey.current = nextContextKey;
-      liveStartedAt.current = null;
       seenMessageIds.current = new Set(allMessages.map((message) => message.id));
       flasher.current?.stop();
       return;
     }
 
-    const liveStart = firstLiveMessageId ? allMessages.findIndex((message) => message.id === firstLiveMessageId) : -1;
-    if (liveStart >= 0 && liveStartedAt.current === null) {
-      const timestamp = Date.parse(allMessages[liveStart]?.createdAt ?? '');
-      if (Number.isFinite(timestamp)) liveStartedAt.current = timestamp;
-    }
     const firstLiveTimestamp = liveStartedAt.current;
     const messages =
       liveStart >= 0

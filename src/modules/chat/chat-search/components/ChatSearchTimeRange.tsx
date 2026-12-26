@@ -29,7 +29,7 @@ function ChatSearchTimeInput({ field, range }: { field: 'from' | 'to'; range: Ti
           type="button"
           className="time-now"
           aria-label={`Use current playback time as ${from ? 'start' : 'end'}`}
-          disabled={!range.available}
+          disabled={!range.canUseCurrent}
           onClick={() => range.useCurrent(field)}
         >
           Now

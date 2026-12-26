@@ -12,7 +12,7 @@ import type { KickEditorElement } from '~/types/editor';
 
 interface SuggestionQuery {
   text: string;
-  length: number;
+  offset: number;
 }
 
 function isSuggestionArrow(key: string): key is SuggestionArrow {
@@ -47,7 +47,18 @@ function readQuery(editor: HTMLElement): SuggestionQuery | null {
   const beforeCaret = text.slice(0, getCaretOffset(editor, text));
   const match = beforeCaret.match(/(?:^|\s):([\w-]{1,40})$/u);
   const query = match?.[1];
-  return query ? { text: query, length: query.length + 1 } : null;
+  return query ? { text: query, offset: beforeCaret.length } : null;
+}
+
+function revealSelection(popup: HTMLElement): void {
+  const list = popup.querySelector<HTMLElement>('.zenx-autocomplete-list');
+  if (!list || list.scrollHeight <= list.clientHeight) return;
+  const button = list.querySelector('button.active');
+  if (!button) return;
+  const viewport = list.getBoundingClientRect();
+  const item = button.getBoundingClientRect();
+  if (item.top < viewport.top) list.scrollTop += item.top - viewport.top;
+  else if (item.bottom > viewport.bottom) list.scrollTop += item.bottom - viewport.bottom;
 }
 
 function applyPosition(
@@ -64,6 +75,7 @@ function applyPosition(
   popup.style.left = `${left}px`;
   popup.style.width = `${right - left}px`;
   popup.style.bottom = `${ownerWindow.innerHeight - inputBounds.top + 7}px`;
+  popup.style.maxHeight = `${Math.max(0, inputBounds.top - 7 - 6)}px`;
   return { inputBounds, chatBounds };
 }
 
@@ -86,7 +98,9 @@ function observePopupAnchor(
     frame = requestAnimationFrame(() => {
       frame = 0;
       const currentPopup = getPopup();
-      if (editor.isConnected && currentPopup) applyPosition(currentPopup, chat.isConnected ? chat : wrapper, wrapper);
+      if (!editor.isConnected || !currentPopup) return;
+      applyPosition(currentPopup, chat.isConnected ? chat : wrapper, wrapper);
+      revealSelection(currentPopup);
     });
   };
 
@@ -174,7 +188,7 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
     (target: HTMLElement): void => {
       const previous = queryRef.current;
       const next = enabled ? readQuery(target) : null;
-      const queryChanged = next?.text !== previous?.text || next?.length !== previous?.length;
+      const queryChanged = next?.text !== previous?.text || next?.offset !== previous?.offset;
       if (queryChanged) {
         updateQuery(next);
         setSelected(0);
@@ -186,7 +200,7 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
   const select = useCallback(
     (emote: ChatEmote, restoreCapturedSelection = false): void => {
       if (!activeQuery) return;
-      insertEditorEmote(emote, { input: editor, replaceBefore: activeQuery.length, restoreCapturedSelection });
+      insertEditorEmote(emote, { input: editor, replaceBefore: activeQuery.text.length + 1, restoreCapturedSelection });
       updateQuery(null);
     },
     [activeQuery, editor, updateQuery],
@@ -194,12 +208,11 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
 
   const onEditorChange = useEffectEvent((nextEditor: KickEditorElement | null): void => {
     setEditor(nextEditor);
+    updateQuery(null);
+    setSelected(0);
     const activeElement = nextEditor?.ownerDocument.activeElement;
     if (nextEditor && activeElement && nextEditor.contains(activeElement)) {
       refresh(nextEditor);
-    } else {
-      updateQuery(null);
-      setSelected(0);
     }
   });
 
@@ -247,6 +260,10 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
     };
   }, [editor, hasSuggestions, wrapper]);
 
+  useLayoutEffect(() => {
+    if (popupRef.current) revealSelection(popupRef.current);
+  }, [selected, suggestions]);
+
   // Share the single pending frame when an already-open query changes, skipping the initial open already measured above.
   useEffect(() => {
     if (!editor || !hasSuggestions) {
@@ -273,9 +290,7 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
   }, [editor, enabled, wrapper]);
 
   const handleKeyDown = useEffectEvent((event: KeyboardEvent): void => {
-    if (!editor || !(event.target instanceof Node) || (event.target !== editor && !editor.contains(event.target))) {
-      return;
-    }
+    if (event.isComposing || !editor || !(event.target instanceof Node) || !editor.contains(event.target)) return;
 
     if (activeQuery && suggestions.length) {
       if (isSuggestionArrow(event.key)) {
@@ -287,7 +302,8 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
         select(suggestions[selected] ?? suggestions[0]);
       } else if (event.key === 'Escape') {
         event.preventDefault();
-        updateQuery(null);
+        // Keep the last observed query so keyup and selectionchange cannot reopen it at the same caret.
+        setQuery(null);
       }
       return;
     }
@@ -299,7 +315,6 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
       event.ctrlKey ||
       event.altKey ||
       event.metaKey ||
-      event.isComposing ||
       activeQuery
     ) {
       return;
@@ -311,7 +326,7 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
     if (quickQuery && getMatchingEmotes(emotes, quickQuery).length) {
       if (!prefixEditorQuery(quickQuery, ':', editor)) return;
       consumeKeyboardEvent(event);
-      updateQuery({ text: quickQuery, length: quickQuery.length + 1 });
+      updateQuery({ text: quickQuery, offset: beforeCaret.length + 1 });
       setSelected(0);
       return;
     }

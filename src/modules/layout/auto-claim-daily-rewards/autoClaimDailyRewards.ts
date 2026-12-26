@@ -227,7 +227,7 @@ export function startAutoClaimDailyRewards(pageDocument: Document = document): (
       if (dialog === current) synchronize();
     }
   };
-  const synchronize = (): void => {
+  const synchronize = (retryBlocked = true): void => {
     if (!dialog) return;
     const { reward } = dialog;
     if (preview?.phase === 'claiming' && reward?.id === preview.rewardId && reward.status === 'claimed') {
@@ -242,12 +242,23 @@ export function startAutoClaimDailyRewards(pageDocument: Document = document): (
       !dialog.isLoading &&
       !dialog.isOpen &&
       pageDocument.visibilityState === 'visible' &&
-      Date.now() >= nextAttemptAt &&
-      !findReactComponent<{ role?: string }>(
+      Date.now() >= nextAttemptAt
+    ) {
+      const blocked = findReactComponent<{ role?: string }>(
         (fiber) => fiber.memoizedProps?.role === 'dialog' || fiber.memoizedProps?.role === 'alertdialog',
         getReactRoot(pageDocument),
-      )
-    ) {
+      );
+      if (!dialog.refetch) {
+        pageWindow.clearTimeout(dialog.refreshTimer);
+        // Without a query refresh, dismissing another dialog need not change the reward props.
+        if (blocked && retryBlocked) {
+          const current = dialog;
+          current.refreshTimer = pageWindow.setTimeout(() => {
+            if (dialog === current) synchronize(false);
+          }, minute);
+        }
+      }
+      if (blocked) return;
       nextAttemptAt = Date.now() + minute;
       preview = {
         panel: dialog.panel,
@@ -376,8 +387,10 @@ export function startAutoClaimDailyRewards(pageDocument: Document = document): (
       scheduleResultClose();
       return (): void => {
         current.resultVisible = false;
-        pageWindow.clearTimeout(current.closeTimer);
-        current.closeTimer = 0;
+        // Keep the pending close when Kick leaves the reveal phase with the panel still open.
+        if (preview === current && !current.closeTimer) {
+          current.closeTimer = pageWindow.setTimeout(closePreview, rewardPreviewDuration);
+        }
       };
     },
   });

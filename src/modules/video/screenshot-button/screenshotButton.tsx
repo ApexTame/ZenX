@@ -1,9 +1,9 @@
-import { matchesKeyboardShortcut } from '~/common/shortcut';
 import { watchReactHost } from '~/composables/UseReactHook';
 import { getActivePlayerVideo } from '~/composables/usePlayerHost';
 import { readModuleSetting, subscribeModuleSetting, subscribeModuleSettingPreview } from '~/db/moduleSettings';
 import { log } from '~/lib/logger';
 import { mountControl } from '~/modules/mountComponent';
+import { bindPlayerShortcut } from '~/modules/video/custom-seek-times/customSeekTimes';
 import ScreenshotControl from '~/modules/video/screenshot-button/components/ScreenshotControl';
 import { captureScreenshot } from '~/modules/video/screenshot-button/screenshotCapture';
 import type { ScreenshotMode } from '~/modules/video/screenshot-button/screenshotCapture';
@@ -58,7 +58,6 @@ export function mountScreenshotButton(mode: ScreenshotMode, pageDocument: Docume
   };
 
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (!shortcut || !matchesKeyboardShortcut(event, shortcut)) return;
     const video = getActivePlayerVideo(videos, pageDocument);
     if (!video) return;
     event.preventDefault();
@@ -66,11 +65,10 @@ export function mountScreenshotButton(mode: ScreenshotMode, pageDocument: Docume
     triggerShortcutCapture(video);
   };
 
-  const events = new AbortController();
-  pageDocument.addEventListener('keydown', onKeyDown, { signal: events.signal, capture: true });
+  const stopShortcut = bindPlayerShortcut(pageDocument, () => shortcut, onKeyDown);
 
   return (): void => {
-    events.abort();
+    stopShortcut();
     stopVideos();
     stopSetting();
     stopPreview();

@@ -64,11 +64,13 @@ export function decodeRollUpCaptions(rawCues: RawVttCue[]): TranscriptCue[] {
     const pause = raw.start - screen.end;
     const visible = pause < RedrawSeconds ? screen.words : [];
     const shown = countShownWords(visible, words);
-    const overlap = shown.count || countRevisedWords(visible, words);
+    // One or two coincidentally repeated words can hide a longer row with a correction.
+    const revised = shown.count < MinRedrawWords ? countRevisedWords(visible, words) : 0;
+    const overlap = revised || shown.count;
     const count = pause < ContinuousSeconds || overlap >= MinRedrawWords ? overlap : 0;
     const last = cues[cues.length - 1];
 
-    if (count && shown.finishesWord && last) {
+    if (count && !revised && shown.finishesWord && last) {
       last.text = `${last.text.slice(0, last.text.lastIndexOf(' ') + 1)}${words[count - 1]!}`;
     }
     if (count < words.length) cues.push({ start: raw.start, end: raw.end, text: words.slice(count).join(' ') });

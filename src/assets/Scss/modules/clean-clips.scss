@@ -285,7 +285,7 @@
       font-weight: 600;
       cursor: pointer;
 
-      &:hover:not(:disabled),
+      &:hover:not(:disabled, .selected),
       &:focus-visible {
         color: var(--zenx-text);
       }

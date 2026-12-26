@@ -1,5 +1,5 @@
 import type { ChatMessage } from '~/types/chat';
-import { normalizeChatHistory, type KickChatMessageResponse } from '~/common/chat/messages';
+import { normalizeChatHistory } from '~/common/chat/messages';
 import { asRecord, readString } from '~/common/objects';
 import { HttpError, sleepAbortable } from '~/lib/http';
 import { KickApi, kickJson } from '~/lib/Kick/request';
@@ -11,7 +11,7 @@ export interface ReplayHistoryPage {
 }
 
 interface ParsedChatHistory {
-  messages: KickChatMessageResponse[];
+  messages: unknown[];
   cursor: string | null;
 }
 
@@ -20,8 +20,8 @@ const replayIdleListeners = new Set<() => void>();
 
 function parseChatHistoryPayload(value: unknown): ParsedChatHistory {
   const data = asRecord(asRecord(value)?.data);
-  const messages = Array.isArray(data?.messages) ? (data.messages as KickChatMessageResponse[]) : [];
-  return { messages, cursor: readString(data, 'cursor') };
+  if (!Array.isArray(data?.messages)) throw new Error('Kick returned an invalid chat history response.');
+  return { messages: data.messages, cursor: readString(data, 'cursor') };
 }
 
 export async function getChatHistory(channelId: number, signal?: AbortSignal): Promise<ChatMessage[]> {
@@ -46,8 +46,8 @@ export async function getReplayChatHistory(
     log.debug('VOD chat history response', {
       cursor: cursorUs,
       messages: history.messages.length,
-      firstTimestamp: history.messages[0]?.created_at ?? null,
-      lastTimestamp: history.messages.at(-1)?.created_at ?? null,
+      firstTimestamp: readString(history.messages[0], 'created_at'),
+      lastTimestamp: readString(history.messages.at(-1), 'created_at'),
       hasNextPage: Boolean(history.cursor),
     });
     return { messages: normalizeChatHistory(history.messages), cursor: history.cursor };

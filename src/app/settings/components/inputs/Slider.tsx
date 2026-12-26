@@ -18,9 +18,18 @@ export default function Slider({
   onPreview,
   onChange,
 }: SliderProps): React.JSX.Element {
-  const { sliderRef, outputRef, normalizedValue, startDragging, continueDragging, commitDrag, handleKeyDown } =
-    useSlider({ value, min, max, step, disabled, formatValue, onPreview, onChange });
+  const {
+    sliderRef,
+    outputRef,
+    normalizedValue,
+    startDragging,
+    continueDragging,
+    commitDrag,
+    cancelDrag,
+    handleKeyDown,
+  } = useSlider({ value, min, max, step, disabled, formatValue, onPreview, onChange });
 
+  const formattedValue = formatValue?.(normalizedValue);
   const sliderStyle: SliderStyle = {
     '--zenx-slider-progress': `${getSliderProgress(normalizedValue, min, max) * 100}%`,
   };
@@ -30,23 +39,25 @@ export default function Slider({
       <button
         ref={sliderRef}
         type="button"
+        role="slider"
         aria-label={label}
         aria-valuemin={min}
         aria-valuemax={max}
         aria-valuenow={normalizedValue}
+        aria-valuetext={formattedValue}
         disabled={disabled}
         style={sliderStyle}
         onKeyDown={handleKeyDown}
         onPointerDown={startDragging}
         onPointerMove={continueDragging}
         onPointerUp={commitDrag}
-        onPointerCancel={commitDrag}
+        onPointerCancel={cancelDrag}
         onLostPointerCapture={commitDrag}
       >
         <span />
         <span />
       </button>
-      <output ref={outputRef}>{formatValue?.(normalizedValue) ?? normalizedValue}</output>
+      <output ref={outputRef}>{formattedValue ?? normalizedValue}</output>
     </div>
   );
 }

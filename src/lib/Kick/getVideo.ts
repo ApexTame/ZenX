@@ -30,11 +30,11 @@ export function parseKickTimestamp(value: string): number {
   return timestamp;
 }
 
-function normalizeVodDurationSeconds(rawDuration: unknown): number {
-  const value = Number(rawDuration);
+function vodDurationSeconds(rawDuration: unknown, unit: 'seconds' | 'milliseconds'): number {
+  const value = typeof rawDuration === 'string' ? Number(rawDuration) : rawDuration;
+  if (typeof value !== 'number') return 0;
   if (!Number.isFinite(value) || value <= 0) return 0;
-  // v2 `/channels/{slug}/videos` reports duration in milliseconds; web v1 reports seconds.
-  return value > 100_000 ? Math.round(value / 1_000) : value;
+  return unit === 'milliseconds' ? value / 1_000 : value;
 }
 
 async function getChannelVideoRecords(channelSlug: string, signal?: AbortSignal): Promise<Record<string, unknown>[]> {
@@ -96,7 +96,10 @@ export async function getVodReplaySource(
   const video = videos.find((item) => String(item.id ?? '') === videoId) ?? null;
   const startedAt = readString(video, 'start_time');
 
-  if (!video || !startedAt) throw new Error(`Kick did not return playback details for VOD ${videoId}.`);
+  if (!video || !startedAt) {
+    channelVideosCache.delete(channelId);
+    throw new Error(`Kick did not return playback details for VOD ${videoId}.`);
+  }
 
   const duration = Number(video.duration);
   return {
@@ -206,7 +209,7 @@ async function resolveVodManifestFromVideoApi(
   if (!manifestUrl) return null;
   return {
     manifestUrl,
-    duration: normalizeVodDurationSeconds(livestream?.duration ?? payload?.duration),
+    duration: vodDurationSeconds(livestream?.duration ?? payload?.duration, 'milliseconds'),
     language: readString(livestream, 'language') ?? readString(payload, 'language'),
     title: readString(livestream, 'session_title') ?? '',
   };
@@ -231,7 +234,7 @@ async function resolveVodManifestFromListings(
     if (manifestUrl) {
       return {
         manifestUrl,
-        duration: normalizeVodDurationSeconds(directMatch.duration),
+        duration: vodDurationSeconds(directMatch.duration, 'milliseconds'),
         language: readString(directMatch, 'language'),
         title: readString(directMatch, 'session_title') ?? '',
       };
@@ -253,24 +256,33 @@ async function resolveVodManifestFromListings(
     return null;
   }
 
-  const byStartTime = v2Videos.find((entry) => {
+  let closest: { entry: Record<string, unknown>; manifestUrl: string } | null = null;
+  let closestDistance = 90_000;
+  for (const entry of v2Videos) {
     const startRaw = readString(entry, 'start_time');
-    if (!startRaw || !extractIvsManifestUrl(entry.source)) return false;
+    const manifestUrl = extractIvsManifestUrl(entry.source);
+    if (!startRaw || !manifestUrl) continue;
+    let distance: number;
     try {
-      return Math.abs(parseKickTimestamp(startRaw) - targetStartMs) < 90_000;
+      distance = Math.abs(parseKickTimestamp(startRaw) - targetStartMs);
     } catch {
-      return false;
+      continue;
     }
-  });
-
-  const manifestUrl = byStartTime ? extractIvsManifestUrl(byStartTime.source) : null;
-  if (!manifestUrl) return null;
+    if (distance < closestDistance) {
+      closest = { entry, manifestUrl };
+      closestDistance = distance;
+    } else if (distance === closestDistance && closest?.manifestUrl !== manifestUrl) {
+      closest = null;
+    }
+  }
+  if (!closest) return null;
 
   return {
-    manifestUrl,
-    duration: normalizeVodDurationSeconds(target.duration ?? byStartTime?.duration),
-    language: readString(target, 'language') ?? readString(byStartTime ?? null, 'language'),
-    title: readString(byStartTime ?? null, 'session_title') ?? '',
+    manifestUrl: closest.manifestUrl,
+    duration:
+      vodDurationSeconds(target.duration, 'seconds') || vodDurationSeconds(closest.entry.duration, 'milliseconds'),
+    language: readString(target, 'language') ?? readString(closest.entry, 'language'),
+    title: readString(closest.entry, 'session_title') ?? '',
   };
 }
 
@@ -283,8 +295,10 @@ export function resolveVodManifest(
   channelSlug: string,
   videoId: string,
   signal?: AbortSignal,
+  refresh = false,
 ): Promise<ResolvedVodManifest | null> {
   const normalizedId = videoId.toLowerCase();
+  if (refresh && !signal?.aborted) resolvedManifestCache.delete(normalizedId);
   return resolvedManifestCache.getOrLoad(
     normalizedId,
     async () => {

@@ -27,6 +27,7 @@ export interface SearchQuery {
 
 export interface SearchResults {
   ids: string[];
+  orderRevision: number;
   contextIds: string[];
   total: number;
   indexed: number;
@@ -42,6 +43,7 @@ export interface SearchResults {
 export interface SearchSyncRequest {
   type: 'sync';
   documents?: SearchDocument[];
+  removedIds?: string[];
   emotes?: string[];
   window?: SearchWindow;
   query?: SearchQuery;
@@ -83,6 +85,7 @@ export const InitialSearchQuery: SearchQuery = {
 
 export const EmptySearchResults: SearchResults = {
   ids: [],
+  orderRevision: 0,
   contextIds: [],
   total: 0,
   indexed: 0,

@@ -5,25 +5,26 @@ import VodDownloaderPanel from '~/modules/video/vod-downloader/components/VodDow
 import { useVodDownloaderButton } from '~/modules/video/vod-downloader/useVodDownloaderButton';
 
 export default function VodDownloaderButton({ host }: { host: HTMLElement }): React.JSX.Element {
-  const { currentPlayback, downloadHint, open, close, toggle } = useVodDownloaderButton(host.ownerDocument);
+  const { currentPlayback, downloadHint, canRetry, open, close, toggle } = useVodDownloaderButton(host.ownerDocument);
+  const disabled = !currentPlayback && !canRetry;
   return (
     <>
       <Tooltip content={downloadHint}>
         <span
           className="zenx-downloader-trigger"
-          tabIndex={!currentPlayback ? 0 : undefined}
-          aria-label={!currentPlayback ? downloadHint : undefined}
+          tabIndex={disabled ? 0 : undefined}
+          aria-label={disabled ? downloadHint : undefined}
         >
           <button
             type="button"
             className="zenx-downloader-button"
             aria-label={downloadHint}
             aria-expanded={open}
-            disabled={!currentPlayback}
+            disabled={disabled}
             onClick={toggle}
           >
             <DownloadIcon />
-            Download
+            {canRetry ? 'Retry' : 'Download'}
           </button>
         </span>
       </Tooltip>
@@ -35,7 +36,12 @@ export default function VodDownloaderButton({ host }: { host: HTMLElement }): Re
             className="zenx-downloader-layer"
             onPointerDown={(event) => event.target === event.currentTarget && close()}
           >
-            <VodDownloaderPanel key={currentPlayback.videoId} playback={currentPlayback} host={host} onClose={close} />
+            <VodDownloaderPanel
+              key={currentPlayback.videoId.toLowerCase()}
+              playback={currentPlayback}
+              host={host}
+              onClose={close}
+            />
           </div>,
           host.ownerDocument.body,
         )}

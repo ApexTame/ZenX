@@ -147,11 +147,16 @@ export function getDeletedMessageUpdate(value: unknown): DeletedMessageUpdate | 
 
 type ModerationEventValue = Extract<ChatEvent, { kind: 'ban' | 'unban' | 'timeout' | 'untimeout' | 'clear-prevented' }>;
 
+function formatDurationUnit(value: number, unit: string): string {
+  const count = Math.max(1, Math.round(value));
+  return `${count} ${unit}${count === 1 ? '' : 's'}`;
+}
+
 export function formatModerationDuration(seconds: number): string {
-  if (seconds < 60) return `${Math.max(1, Math.round(seconds))} seconds`;
-  if (seconds < 3_600) return `${Math.round(seconds / 60)} minutes`;
-  if (seconds < 86_400) return `${Math.round(seconds / 3_600)} hours`;
-  return `${Math.round(seconds / 86_400)} days`;
+  if (seconds < 60) return formatDurationUnit(seconds, 'second');
+  if (seconds < 3_600) return formatDurationUnit(seconds / 60, 'minute');
+  if (seconds < 86_400) return formatDurationUnit(seconds / 3_600, 'hour');
+  return formatDurationUnit(seconds / 86_400, 'day');
 }
 
 export function formatModerationEvent(event: ModerationEventValue): string {

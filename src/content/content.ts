@@ -4,7 +4,8 @@ import type { SettingValue } from '~/common/settings';
 import { log } from '~/lib/logger';
 
 const LegacyRestoreChannel = 'zenx:legacy-storage';
-const LegacyRestoredKey = '__idb_restored';
+const LegacyRestoredKey = `__idb_restored:${window.location.origin}`;
+const LegacyAttemptKey = `__idb_restore_started:${window.location.origin}`;
 
 function inject(): void {
   // Firefox dev injects `/@zenx/dev.js` from `dev-loader.js` in the page's MAIN world.
@@ -44,7 +45,7 @@ function restoreLegacyExtensionStorage(): void {
 
   storage
     .get(null)
-    .then((raw) => {
+    .then(async (raw) => {
       if (raw[LegacyRestoredKey] === true) return;
 
       const settings: Record<string, SettingValue> = {};
@@ -59,12 +60,23 @@ function restoreLegacyExtensionStorage(): void {
         return;
       }
 
+      const retry = raw[LegacyAttemptKey] === true;
+      if (!retry) await storage.set({ [LegacyAttemptKey]: true });
       const send = (): void => {
-        window.postMessage({ channel: LegacyRestoreChannel, type: 'restore', settings }, window.location.origin);
+        window.postMessage(
+          {
+            channel: LegacyRestoreChannel,
+            type: 'restore',
+            settings,
+            previousRestore: raw.__idb_restored === true,
+            retry,
+          },
+          window.location.origin,
+        );
       };
 
       const onMessage = (event: MessageEvent): void => {
-        if (event.origin !== window.location.origin) return;
+        if (event.origin !== window.location.origin || (event.source && event.source !== window)) return;
         const message = asRecord(event.data);
         if (!message || message.channel !== LegacyRestoreChannel) return;
         if (message.type === 'ready') send();

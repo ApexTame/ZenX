@@ -14,6 +14,8 @@ interface VodDownloaderPanelProps {
 export default function VodDownloaderPanel({ playback, host, onClose }: VodDownloaderPanelProps): React.JSX.Element {
   const {
     variants,
+    qualityError,
+    retryQualities,
     selectedVariantId,
     selectedVariant,
     format,
@@ -22,7 +24,7 @@ export default function VodDownloaderPanel({ playback, host, onClose }: VodDownl
     end,
     state,
     error,
-    validRange,
+    rangeError,
     estimatedSize,
     progressPercent,
     disabledReason,
@@ -59,6 +61,8 @@ export default function VodDownloaderPanel({ playback, host, onClose }: VodDownl
 
       <VodDownloadQualities
         variants={variants}
+        error={qualityError}
+        onRetry={retryQualities}
         selectedId={selectedVariantId}
         disabled={state === 'downloading'}
         onSelect={selectQuality}
@@ -67,6 +71,7 @@ export default function VodDownloaderPanel({ playback, host, onClose }: VodDownl
       <VodDownloadOptions
         format={format}
         disabled={state === 'downloading'}
+        hasDuration={playback.duration > 0}
         onFormatChange={setFormat}
         onFullVod={selectFullVod}
         onCurrentTime={selectCurrentTime}
@@ -78,18 +83,24 @@ export default function VodDownloaderPanel({ playback, host, onClose }: VodDownl
           duration={playback.duration}
           start={start}
           end={end}
-          disabled={state === 'downloading'}
+          disabled={state === 'downloading' || !playback.duration}
           onChange={(nextStart, nextEnd) => {
             setRange({ start: nextStart, end: nextEnd });
           }}
         />
       </div>
 
-      {!validRange && <div className="zenx-downloader-error">Use a valid range within this VOD.</div>}
+      {rangeError && <div className="zenx-downloader-error">{rangeError}</div>}
       {error && <div className="zenx-downloader-error">{error}</div>}
 
       <div className="zenx-downloader-summary">
-        <span>{selectedVariant ? `${estimatedSize} estimated` : 'Reading VOD source…'}</span>
+        <span>
+          {estimatedSize
+            ? `${estimatedSize} estimated`
+            : selectedVariant || qualityError
+              ? 'Size unavailable'
+              : 'Reading VOD source…'}
+        </span>
         <span>{format === 'mp4' ? 'Player-friendly MP4 · source-segment range' : 'Audio-only MP3 · 192 kbps'}</span>
       </div>
 

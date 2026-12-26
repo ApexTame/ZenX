@@ -10,6 +10,7 @@ interface MessageTokensProps {
   emotes: EmoteMap;
   showUrlPreviews?: boolean;
   interactiveMentions?: boolean;
+  interactiveLinks?: boolean;
 }
 
 export const MessageTokens = memo(function MessageTokens({
@@ -17,6 +18,7 @@ export const MessageTokens = memo(function MessageTokens({
   emotes,
   showUrlPreviews = false,
   interactiveMentions = false,
+  interactiveLinks = true,
 }: MessageTokensProps): React.JSX.Element {
   const tokens = useMemo(() => tokenizeChatMessage(content, emotes), [content, emotes]);
 
@@ -38,8 +40,12 @@ export const MessageTokens = memo(function MessageTokens({
         }
 
         if (token.kind === 'link') {
-          return (
+          return interactiveLinks ? (
             <LinkToken key={`link-${index}`} url={token.url} content={token.content} showUrlPreview={showUrlPreviews} />
+          ) : (
+            <span key={`link-${index}`} className="zenx-link-token">
+              {token.content}
+            </span>
           );
         }
 

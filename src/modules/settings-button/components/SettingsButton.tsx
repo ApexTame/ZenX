@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { UpdateDot } from '~/app/settings/components/UpdateDot';
 import ZenXIcon from '~/assets/Icons/BrandIcons/ZenXIcon';
 import { useUpdateNotices } from '~/composables/useUpdateNotices';
-import { findFiberParent, getReactHost, watchReactHost } from '~/composables/UseReactHook';
+import { findFiberParent, getReactHost, watchReactComponents, watchReactHost } from '~/composables/UseReactHook';
+import { createObjectId } from '~/composables/usePlayerHost';
 import { ComponentPortal, mountComponent } from '~/modules/mountComponent';
 import { openSettings } from '~/store/settings';
 import { Tooltip } from '~/UI/Tooltip';
@@ -97,20 +98,10 @@ export function mountSettingsButton(): () => void {
   ): (() => void) => {
     const navigation = findFiberParent(fiber, (parent) => parent.type === 'header' || parent.type === 'nav', 100);
     const navigationHost = navigation && getReactHost(navigation);
-    let actions: HTMLElement | null;
-    if (navigationHost && navigationHost.contains(anchor)) {
-      const directChild = findDirectChild(navigationHost, anchor);
-      actions = directChild instanceof HTMLElement ? directChild : navigationHost;
-    } else if (anchor.id === 'chatroom-messages') {
-      actions =
-        anchor.closest('#channel-chatroom')?.querySelector<HTMLElement>('[data-header="true"]') ??
-        (anchor.parentElement?.parentElement?.previousElementSibling as HTMLElement | null);
-    } else {
-      return (): void => undefined;
-    }
-    if (!actions) return (): void => undefined;
-    const popout = anchor.id === 'chatroom-messages' && window.location.pathname.startsWith('/popout/');
-    return mountComponent(null, <AnchoredSettingsButton container={actions} anchor={anchor} popout={popout} />).unmount;
+    if (!navigationHost?.contains(anchor)) return (): void => undefined;
+    const directChild = findDirectChild(navigationHost, anchor);
+    const actions = directChild instanceof HTMLElement ? directChild : navigationHost;
+    return mountComponent(null, <AnchoredSettingsButton container={actions} anchor={anchor} popout={false} />).unmount;
   };
 
   const stopNav = watchReactHost(
@@ -127,11 +118,30 @@ export function mountSettingsButton(): () => void {
     };
   }
 
-  const stopPopout = watchReactHost(
-    (props) => props.id === 'chatroom-messages' && window.location.pathname.includes('/popout/'),
-    mountAnchor,
-    { id: 'chatroom-messages', enabled: () => window.location.pathname.includes('/popout/') },
-  );
+  const headerId = createObjectId();
+  const stopPopout = watchReactComponents<{ id?: string }, { anchor: HTMLElement; header: HTMLElement }>({
+    filter: 'host',
+    hostId: 'chatroom-messages',
+    enabled: () => window.location.pathname.includes('/popout/'),
+    identify: (fiber) => {
+      const anchor = fiber.stateNode;
+      if (!(anchor instanceof HTMLElement) || fiber.memoizedProps?.id !== 'chatroom-messages') return null;
+      const header =
+        anchor.closest('#channel-chatroom')?.querySelector('[data-header="true"]') ??
+        anchor.parentElement?.parentElement?.previousElementSibling;
+      if (!(header instanceof HTMLElement)) return null;
+      return { key: `${window.location.pathname}:${headerId(header)}`, data: { anchor, header } };
+    },
+    hook: (_fiber, { anchor, header }) =>
+      mountComponent(
+        null,
+        <AnchoredSettingsButton
+          container={header}
+          anchor={anchor}
+          popout={window.location.pathname.startsWith('/popout/')}
+        />,
+      ).unmount,
+  });
   return (): void => {
     stopPopout();
     stopNav();

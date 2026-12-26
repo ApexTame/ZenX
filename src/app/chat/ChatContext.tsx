@@ -3,7 +3,10 @@ import type { useChatSession } from '~/composables/chat/useChatSession';
 import type { KickChatActions } from '~/common/chat/kickChatHook';
 import type { ChatTimeline } from '~/common/chat/chatTimeline';
 import type { TimestampSettings } from '~/store/timestamps';
-import type { MentionClickHandler } from '~/types/chat';
+import { formatLocaleNumber } from '~/common/locale';
+import type { ChatMessage, KickChatSender, MentionClickHandler } from '~/types/chat';
+import type { ChatEvent } from '~/types/events';
+import type { KicksAppearanceSettings } from '~/modules/chat/kicks-appearance/kicksAppearance';
 import type { UserCardRequest } from '~/types/user';
 
 export interface ChatContextValue extends ReturnType<typeof useChatSession> {
@@ -21,6 +24,7 @@ export interface ChatDisplayConfig {
   timestamps: TimestampSettings;
   replayStartedAt?: number;
   delegatedTooltips: boolean;
+  kicks?: KicksAppearanceSettings;
   usernamePaints: boolean;
   sevenTvBadges: boolean;
   showAllBadges: boolean;
@@ -49,6 +53,30 @@ export function useOptionalChatDisplay(): ChatDisplayConfig | null {
 
 export function useChatItems(timeline: ChatTimeline) {
   return useSyncExternalStore(timeline.subscribe, timeline.getItems, timeline.getItems);
+}
+
+export function getKicksMessage(
+  event: Extract<ChatEvent, { kind: 'kicks' }>,
+  sender: KickChatSender | null | undefined = event.sender,
+): ChatMessage {
+  return {
+    id: event.messageId ?? event.id,
+    content: `sent ${formatLocaleNumber(event.amount)} KICKs${event.message ? ` — ${event.message}` : ''}`,
+    createdAt: event.createdAt,
+    sender: {
+      id: sender?.id ?? 0,
+      username: sender?.username ?? event.username,
+      slug: sender?.slug ?? event.username.toLocaleLowerCase(),
+      identity: {
+        ...sender?.identity,
+        color: event.usernameColor || sender?.identity.color || '#ffffff',
+        badges: sender?.identity.badges ?? [],
+      },
+    },
+    reply: null,
+    moderationState: event.moderationState,
+    moderationActive: event.moderationActive,
+  };
 }
 
 export function useFirstLiveMessageId(timeline: ChatTimeline): string | null {

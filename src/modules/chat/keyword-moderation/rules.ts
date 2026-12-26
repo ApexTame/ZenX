@@ -13,6 +13,7 @@ export interface KeywordRuleMatch {
   action: KeywordRuleAction;
   timeoutMinutes: number;
   reason: string;
+  sharedReason: string;
   protectRoles: ProtectedRoleLevel;
   channelSlugs: string[];
   crossChannelAction: boolean;
@@ -27,19 +28,23 @@ export function supportsCrossChannelAction(action: KeywordRuleAction): boolean {
   return action === 'timeout' || action === 'ban';
 }
 
+export function normalizeRuleChannel(input: string): string {
+  const slug = input
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\/(?:www\.)?kick\.com\//u, '')
+    .replace(/^@+/u, '')
+    .split(/[/?#]/u)[0];
+  return /^[a-z0-9_-]{2,40}$/u.test(slug) ? slug : '';
+}
+
 export function normalizeChannelList(input: string): string[] {
   return [
     ...new Set(
       input
-        .toLocaleLowerCase()
         .split(/[\s,]+/u)
-        .map((entry) =>
-          entry
-            .replace(/^https?:\/\/(?:www\.)?kick\.com\//u, '')
-            .replace(/^@+/u, '')
-            .replace(/\/.*$/u, ''),
-        )
-        .filter((slug) => /^[a-z0-9_-]{2,40}$/u.test(slug)),
+        .map(normalizeRuleChannel)
+        .filter(Boolean),
     ),
   ];
 }
@@ -131,7 +136,7 @@ export function validateKeywordRule(rule: KeywordModerationRule): string | null 
   ) {
     return 'Timeout must be between 1 minute and 7 days.';
   }
-  if ((rule.reason?.trim().length ?? 0) > 200) {
+  if (rule.action !== 'delete' && (rule.reason?.trim().length ?? 0) > 200) {
     return 'Reason can contain at most 200 characters.';
   }
   return null;
@@ -225,6 +230,7 @@ export function createKeywordRuleEngine(rules: KeywordModerationRule[]) {
           action: rule.action,
           timeoutMinutes: rule.timeoutMinutes,
           reason: rule.reason?.trim() || label,
+          sharedReason: rule.reason?.trim() ?? '',
           protectRoles,
           channelSlugs: rule.scope === 'channel' ? channels : [],
           crossChannelAction: rule.scope === 'shared' && supportsCrossChannelAction(rule.action),
@@ -239,7 +245,7 @@ export function createKeywordRuleEngine(rules: KeywordModerationRule[]) {
       message: ChatMessage,
       channelSlug: string,
     ): { match: KeywordRuleMatch | null; protectedSkip: boolean } {
-      const channel = channelSlug.toLocaleLowerCase();
+      const channel = channelSlug.toLowerCase();
       let protectedSkip = false;
 
       for (const rule of compiled) {

@@ -8,31 +8,30 @@ interface CopyButtonProps {
 }
 
 export function CopyButton({ content }: CopyButtonProps): React.JSX.Element {
-  const [copied, setCopied] = useState(false);
-  const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [feedback, setFeedback] = useState<'Copied' | 'Copy failed' | null>(null);
+  const attempt = useRef(0);
 
-  useEffect(
-    () => (): void => {
-      if (resetTimer.current) clearTimeout(resetTimer.current);
-    },
-    [],
-  );
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = setTimeout(() => setFeedback(null), 2000);
+    return (): void => clearTimeout(timer);
+  }, [feedback]);
 
-  const copyMessage = (): void => {
-    navigator.clipboard
-      .writeText(content)
-      .then(() => {
-        setCopied(true);
-        if (resetTimer.current) clearTimeout(resetTimer.current);
-        resetTimer.current = setTimeout(() => setCopied(false), 2000);
-      })
-      .catch(() => undefined);
+  const copyMessage = async (): Promise<void> => {
+    const current = ++attempt.current;
+    setFeedback(null);
+    try {
+      await navigator.clipboard.writeText(content);
+      if (attempt.current === current) setFeedback('Copied');
+    } catch {
+      if (attempt.current === current) setFeedback('Copy failed');
+    }
   };
 
   return (
-    <Tooltip content={copied ? 'Copied' : 'Copy'} variant="chat">
-      <button type="button" className="zenx-button" aria-label="Copy message" onClick={copyMessage}>
-        {copied ? <CheckIcon /> : <CopyIcon />}
+    <Tooltip content={feedback ?? 'Copy'} variant="chat">
+      <button type="button" className="zenx-button" aria-label={feedback ?? 'Copy message'} onClick={copyMessage}>
+        {feedback === 'Copied' ? <CheckIcon /> : <CopyIcon />}
       </button>
     </Tooltip>
   );

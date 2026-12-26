@@ -129,17 +129,27 @@ export function ChatHoverTooltip({
   }, [containerRef]);
 
   useEffect(() => {
-    if (!active) return;
+    const container = containerRef.current;
+    if (!active || !container) return;
+    const dismissDetached = (): void => {
+      if (!active.anchor.isConnected || !container.contains(active.anchor)) {
+        setActive((current) => (current === active ? null : current));
+      }
+    };
+    const observer = new MutationObserver(dismissDetached);
+    observer.observe(container, { childList: true, subtree: active.anchor.parentElement !== container });
     const update = (): void => {
+      dismissDetached();
       if (tooltipRef.current) updatePosition(tooltipRef.current, active);
     };
     const frame = requestAnimationFrame(update);
     window.addEventListener('resize', update);
     return (): void => {
+      observer.disconnect();
       cancelAnimationFrame(frame);
       window.removeEventListener('resize', update);
     };
-  }, [active, updatePosition]);
+  }, [active, containerRef, updatePosition]);
 
   if (!active) return null;
 

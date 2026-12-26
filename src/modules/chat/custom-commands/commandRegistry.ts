@@ -10,7 +10,8 @@ export const commands: ChatCommand[] = [
     moderatorOnly: true,
     help: [
       'Usage: /nuke <phrase or /regex/i> [action] [past:future] [reason] (or /nuke <action> <pattern> [past:future] [reason])',
-      'Examples: /nuke free nitro 10m 5m:2m · /nuke /(scam|phish)/i ban 5m:5m raid · /nuke ban free kicks 3m',
+      'Examples: /nuke free nitro 10m 5m:2m · /nuke /(scam|phish)/i ban 5m:5m raid · /nuke ban free kicks 3m raid',
+      'Quote phrases containing commands or durations, e.g. /nuke "stop now" delete 5m.',
       'Actions: delete, ban, timeout, or 1m–7d (omitting uses your default action and duration). Windows: up to 30m past and 30m follow-up.',
       'Controls: /nuke status · /nuke stop [#id] · /undo [#id] (keeps your last 5 nukes; deletions cannot be restored).',
     ],
@@ -110,18 +111,16 @@ function placeholder(text: string, complete: boolean, partial = 0): CommandPart 
 }
 
 function nukeArgumentParts(argumentsText: string): CommandPart[] {
-  const trimmed = argumentsText.trim().toLowerCase();
-  if (trimmed === 'stop' || trimmed === 'cancel' || trimmed === 'clear') return [placeholder(trimmed, true)];
-  if (trimmed === 'status' || trimmed === 'list') return [placeholder(trimmed, true)];
-  if (trimmed.startsWith('undo')) return [placeholder('undo', true)];
-
   const parsed = parseNukeCommand(argumentsText, getNukeDefaults());
-  const entered = parsed.kind === 'run' || parsed.kind === 'error' ? parsed.entered : null;
+  if (parsed.kind === 'stop' || parsed.kind === 'status' || parsed.kind === 'undo') {
+    return [placeholder(argumentsText.trim().toLowerCase(), true)];
+  }
+  const { entered } = parsed;
 
   return [
-    placeholder('<pattern>', Boolean(entered?.pattern)),
-    placeholder('[action]', Boolean(entered?.action)),
-    placeholder('[past:future]', Boolean(entered?.time) && parsed.error === null),
+    placeholder('<pattern>', Boolean(entered.pattern)),
+    placeholder('[action]', Boolean(entered.action)),
+    placeholder('[past:future]', Boolean(entered.time) && parsed.error === null),
   ];
 }
 

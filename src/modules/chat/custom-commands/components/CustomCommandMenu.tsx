@@ -12,7 +12,12 @@ export function CustomCommandMenu(): React.JSX.Element {
 
   return (
     <>
-      <NukeStatusBar snapshot={menu.nukeSnapshot} onStop={menu.stopNuke} onUndo={menu.undoNuke} />
+      <NukeStatusBar
+        snapshot={menu.nukeSnapshot}
+        onStop={menu.stopNuke}
+        onUndo={menu.undoNuke}
+        onCancelUndo={menu.cancelUndo}
+      />
       {menu.open && menu.list?.isConnected && (
         <ComponentPortal target={menu.list} before={anchor}>
           <li className="zenx-command-group">

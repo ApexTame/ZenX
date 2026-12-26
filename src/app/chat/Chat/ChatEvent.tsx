@@ -9,7 +9,13 @@ import { RewardEvent } from '~/app/chat/events/RewardEvent';
 import { Subscription } from '~/app/chat/events/Subscription';
 import { SeventvEmoteUpdate } from '~/app/chat/events/SeventvEmoteUpdate';
 
-export function ChatEvent({ event }: { event: ChatEventValue }): React.JSX.Element {
+export function ChatEvent({
+  event,
+  showModerationState,
+}: {
+  event: ChatEventValue;
+  showModerationState: boolean;
+}): React.JSX.Element {
   const { settings } = useChatContext();
   switch (event.kind) {
     case 'system':
@@ -27,7 +33,7 @@ export function ChatEvent({ event }: { event: ChatEventValue }): React.JSX.Eleme
     case 'raid':
       return <RaidEvent event={event} />;
     case 'kicks':
-      return <KicksEvent event={event} emotes={settings.emotes} />;
+      return <KicksEvent event={event} emotes={settings.emotes} showModerationState={showModerationState} />;
     case 'reward':
       return <RewardEvent event={event} />;
     case 'seventv-emote':

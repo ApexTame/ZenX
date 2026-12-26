@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { FocusEvent, KeyboardEvent } from 'react';
 import DeleteIcon from '~/assets/Icons/ActionIcons/DeleteIcon';
 import Toggle from '~/app/settings/components/inputs/Toggle';
@@ -14,7 +15,13 @@ import type { CustomHiddenRule } from '~/modules/layout/hide-elements/custom/cus
 import type { ModuleEditorProps } from '~/modules/moduleDefinition';
 import { EditorPanel } from '~/UI/EditorPanel';
 
-function CustomHiddenRuleRow({ rule }: { rule: CustomHiddenRule }): React.JSX.Element {
+function CustomHiddenRuleRow({
+  rule,
+  save,
+}: {
+  rule: CustomHiddenRule;
+  save: (write: Promise<void>) => void;
+}): React.JSX.Element {
   const reactId = formatReactIdentifier(rule);
   const commitRename = (event: FocusEvent<HTMLInputElement>): void => {
     const trimmed = event.currentTarget.value.trim();
@@ -22,7 +29,7 @@ function CustomHiddenRuleRow({ rule }: { rule: CustomHiddenRule }): React.JSX.El
       event.currentTarget.value = rule.label;
       return;
     }
-    if (trimmed !== rule.label) renameCustomHiddenRule(rule.id, trimmed);
+    if (trimmed !== rule.label) save(renameCustomHiddenRule(rule.id, trimmed));
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
@@ -59,14 +66,14 @@ function CustomHiddenRuleRow({ rule }: { rule: CustomHiddenRule }): React.JSX.El
           value={rule.enabled}
           label={`Hide ${rule.label}`}
           disabled={false}
-          onChange={(enabled) => toggleCustomHiddenRule(rule.id, enabled)}
+          onChange={(enabled) => save(toggleCustomHiddenRule(rule.id, enabled))}
         />
         <button
           type="button"
           className="zenx-hidden-delete"
           aria-label={`Remove ${rule.label}`}
           title="Remove hidden element"
-          onClick={() => removeCustomHiddenRule(rule.id)}
+          onClick={() => save(removeCustomHiddenRule(rule.id))}
         >
           <DeleteIcon aria-hidden="true" />
         </button>
@@ -77,16 +84,28 @@ function CustomHiddenRuleRow({ rule }: { rule: CustomHiddenRule }): React.JSX.El
 
 export function CustomHideElementsEditor({ onClose }: ModuleEditorProps): React.JSX.Element {
   const rules = parseCustomHiddenRules(useModuleSetting(CustomHide.data));
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(0);
+
+  const save = (write: Promise<void>): void => {
+    setError(null);
+    setPending((count) => count + 1);
+    write
+      .catch(() => setError('Could not save hidden elements. Try again.'))
+      .finally(() => setPending((count) => count - 1));
+  };
 
   return (
     <EditorPanel
       title="Hidden elements"
       description="Rename, temporarily unhide, or remove your custom hidden elements."
+      error={error}
+      doneDisabled={pending > 0}
       onDone={onClose}
     >
       <div className="zenx-hidden-list">
         {rules.map((rule) => (
-          <CustomHiddenRuleRow key={rule.id} rule={rule} />
+          <CustomHiddenRuleRow key={rule.id} rule={rule} save={save} />
         ))}
         {!rules.length ? (
           <span className="zenx-hidden-empty">

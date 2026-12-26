@@ -81,11 +81,6 @@
     box-sizing: border-box;
   }
 
-  button,
-  input {
-    font: inherit;
-  }
-
   button {
     transform: none;
     translate: none;
@@ -102,6 +97,11 @@
 }
 
 :where(#zenx-root) {
+  button,
+  input {
+    font: inherit;
+  }
+
   :where(button, input, select, textarea) {
     transition:
       background-color 140ms ease,

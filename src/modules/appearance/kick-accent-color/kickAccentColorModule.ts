@@ -16,9 +16,9 @@ export default defineModule(
     effect: (value) => {
       const normalized = normalizeKickAccentColor(value);
       const removeAccent = applyKickAccentColor(document, normalized);
-      const unmountLogo = normalized === DefaultKickAccentColor ? undefined : mountKickAccentLogo(document);
+      const unmountLogo = mountKickAccentLogo(document, normalized !== DefaultKickAccentColor);
       return (): void => {
-        unmountLogo?.();
+        unmountLogo();
         removeAccent();
       };
     },

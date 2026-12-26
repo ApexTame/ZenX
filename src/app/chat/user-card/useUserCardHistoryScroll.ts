@@ -68,10 +68,18 @@ export function useUserCardHistoryScroll({
   }, [loading, messages, historyVersion]);
 
   useEffect(() => {
-    if (loadingMore) return;
+    if (loadingMore || loading) return;
     loadPending.current = false;
     scrollSnapshot.current = null;
-  }, [loadingMore]);
+  }, [historyVersion, loading, loadingMore]);
+
+  const loadPage = (): void => {
+    const element = messagesElement.current;
+    if (!element || loadPending.current || loading || loadingMore) return;
+    loadPending.current = true;
+    scrollSnapshot.current = captureScrollSnapshot(element);
+    onLoadMore();
+  };
 
   const loadOlderMessages = (element: HTMLDivElement): void => {
     followsLatest.current = element.scrollHeight - element.clientHeight - element.scrollTop <= 4;
@@ -80,13 +88,8 @@ export function useUserCardHistoryScroll({
       return;
     }
     if (!shouldPrefetchOlderMessages(element.scrollTop, element.clientHeight, hasMore, loadingMore)) return;
-    const snapshot = captureScrollSnapshot(element);
-    if (!snapshot) return;
-
-    loadPending.current = true;
-    scrollSnapshot.current = snapshot;
-    onLoadMore();
+    loadPage();
   };
 
-  return { messagesElement, loadOlderMessages };
+  return { messagesElement, loadOlderMessages, loadPage };
 }

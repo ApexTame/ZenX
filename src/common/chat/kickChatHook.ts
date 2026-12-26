@@ -18,7 +18,7 @@ import type {
   KickVodRenderFunction,
 } from '~/common/chat/kickChatTree';
 import { getKickRoute } from '~/common/kickRoute';
-import { findFiberParent, findReactFiberParent } from '~/composables/UseReactHook';
+import { findFiberParent, findReactFiberParent, getCurrentReactFiber } from '~/composables/UseReactHook';
 import { log } from '~/lib/logger';
 
 export type { KickChatActions } from '~/common/chat/kickChatActions';
@@ -36,8 +36,8 @@ export interface KickChatHook {
 
 const EMPTY_MESSAGES: unknown[] = [];
 
-function getMessageListOwner(ref: unknown, fallback: object): object {
-  return ref && (typeof ref === 'object' || typeof ref === 'function') ? ref : fallback;
+function getMessageListOwner(ref: unknown): object | null {
+  return ref && (typeof ref === 'object' || typeof ref === 'function') ? ref : null;
 }
 
 function isMainMessageList(props: KickMessageListProps): boolean {
@@ -50,6 +50,12 @@ export function hookKickChat({ onMessages, onSurface }: KickChatHookOptions): Ki
   const patches = createKickChatPatchRegistry();
   let mainMessageListOwner: object | null = null;
   let syncPending = false;
+
+  const releaseChat = (): void => {
+    mainMessageListOwner = null;
+    messageBridge.clear();
+    patches.restore();
+  };
 
   const schedule = (): void => {
     if (abortController.signal.aborted || syncPending) return;
@@ -65,9 +71,10 @@ export function hookKickChat({ onMessages, onSurface }: KickChatHookOptions): Ki
     if (abortController.signal.aborted) return;
     if (!isSupportedRoute()) {
       observer.disconnect();
+      releaseChat();
       return;
     }
-    observer.observe(document.documentElement, { childList: true, subtree: true });
+    if (!surfaces.active()?.isConnected) observer.observe(document.documentElement, { childList: true, subtree: true });
     schedule();
   };
 
@@ -79,25 +86,25 @@ export function hookKickChat({ onMessages, onSurface }: KickChatHookOptions): Ki
 
   const wrapRenderer = (original: KickRenderFunction): KickRenderFunction => {
     const fallbackOwner = {};
+    let replaced = false;
     return function zenxChatRenderer(this: unknown, props: KickMessageListProps, ref?: unknown): unknown {
       if (abortController.signal.aborted || !isKickMessageListProps(props)) return original.call(this, props, ref);
 
       const route = getKickRoute(location.pathname, location.search, location.hostname);
       if (route.kind === 'unknown') return original.call(this, props, ref);
 
-      const owner = getMessageListOwner(ref, fallbackOwner);
+      const owner = getMessageListOwner(ref) ?? fallbackOwner;
       if (owner !== mainMessageListOwner) {
         if (!isMainMessageList(props)) return original.call(this, props, ref);
         mainMessageListOwner = owner;
       }
 
       messageBridge.publish(props.messages ?? []);
-      // Keep Kick's hooks intact while skipping TanStack Virtual item rendering and auto-scroll work.
-      const nativeElement = original.call(
-        this,
-        { ...props, messages: EMPTY_MESSAGES, isPaused: true, onHoverChange: undefined },
-        ref,
-      );
+      // Only skip Kick's virtual list after confirming we can replace it. Its renderer runs hooks.
+      const nativeProps = replaced
+        ? { ...props, messages: EMPTY_MESSAGES, isPaused: true, onHoverChange: undefined }
+        : props;
+      const nativeElement = original.call(this, nativeProps, ref);
       const symbol = findReactElementSymbol(nativeElement);
       const replacements = [];
       if (route.kind !== 'vod' || !surfaces.ownsVodChat()) {
@@ -106,7 +113,9 @@ export function hookKickChat({ onMessages, onSurface }: KickChatHookOptions): Ki
       if (props.children) {
         replacements.push(createNativeThreadBridgeElement(symbol, props.children, messageBridge.setThreadBridge));
       }
-      return replaceKickMessageList(nativeElement, replacements).node;
+      const result = replaceKickMessageList(nativeElement, replacements);
+      replaced = result.replaced;
+      return result.node;
     };
   };
 
@@ -123,32 +132,34 @@ export function hookKickChat({ onMessages, onSurface }: KickChatHookOptions): Ki
     if (abortController.signal.aborted) return;
     if (!isSupportedRoute()) {
       observer.disconnect();
+      releaseChat();
       return;
     }
-    const chatroom = surfaces.active()?.closest('#chatroom-messages') ?? document.getElementById('chatroom-messages');
-    if (!chatroom) return;
+    const active = surfaces.active();
+    const chatroom =
+      (active?.isConnected ? active.closest('#chatroom-messages') : null) ??
+      document.getElementById('chatroom-messages');
+    if (!chatroom) return releaseChat();
     const messageList = chatroom.firstElementChild instanceof HTMLElement ? chatroom.firstElementChild : chatroom;
 
-    const fiber = findReactFiberParent<KickMessageListProps>(
+    const owner = findReactFiberParent<KickMessageListProps>(
       messageList,
       (candidate) => isKickMessageListProps(candidate.pendingProps) || isKickMessageListProps(candidate.memoizedProps),
       20,
     );
-    if (!fiber) return;
+    if (!owner) return releaseChat();
 
+    const fiber = getCurrentReactFiber(owner);
     const props = isKickMessageListProps(fiber.pendingProps) ? fiber.pendingProps : fiber.memoizedProps;
-    if (!isKickMessageListProps(props)) return;
-    if (fiber.ref && (typeof fiber.ref === 'object' || typeof fiber.ref === 'function')) {
-      mainMessageListOwner = fiber.ref;
-    }
-    if (!patches.patchMessages(fiber, wrapRenderer)) return;
+    if (!isKickMessageListProps(props) || !patches.patchMessages(fiber, wrapRenderer)) return releaseChat();
+    mainMessageListOwner = getMessageListOwner(fiber.ref);
 
     const vodOwner = findFiberParent<KickVodChatProps>(
       fiber.return,
       (candidate) => isKickVodChatProps(candidate.pendingProps) || isKickVodChatProps(candidate.memoizedProps),
       8,
     );
-    if (vodOwner) patches.patchVod(vodOwner, wrapVodRenderer);
+    patches.patchVod(vodOwner, wrapVodRenderer);
 
     messageBridge.setChatFiber(fiber);
     messageBridge.publish(props.messages ?? []);
@@ -158,16 +169,12 @@ export function hookKickChat({ onMessages, onSurface }: KickChatHookOptions): Ki
 
   return {
     actions: messageBridge.actions,
-    sync: (): void => {
-      if (!surfaces.active()) watchForChat();
-      else if (!isSupportedRoute()) observer.disconnect();
-    },
+    sync: watchForChat,
     stop: (): void => {
       abortController.abort();
-      messageBridge.clear();
+      releaseChat();
       surfaces.clear();
       observer.disconnect();
-      patches.restore();
       log.debug('Kick chat React hook removed (site/kick)');
     },
   };

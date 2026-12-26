@@ -5,7 +5,7 @@
   pointer-events: none;
 }
 
-.zenx-sections-native-preview {
+.zenx-sections-native-preview:not(.zenx-bookmarks-native-preview) {
   z-index: 3;
   translate: 0 -10px;
 }

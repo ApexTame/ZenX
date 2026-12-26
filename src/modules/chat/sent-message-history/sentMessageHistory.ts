@@ -9,7 +9,13 @@ interface MessageDraft {
   state?: EditorState;
 }
 
+interface ChannelHistory {
+  messages: MessageDraft[];
+  active: number;
+}
+
 const historyLimit = 50;
+const channelLimit = 50;
 
 function captureDraft(input: KickEditorElement): MessageDraft {
   const editor = input.__lexicalEditor;
@@ -44,11 +50,17 @@ function suggestionsOpen(input: HTMLElement, host: HTMLElement): boolean {
 }
 
 export function startSentMessageHistory(): () => void {
-  const histories = new Map<string, MessageDraft[]>();
+  const histories = new Map<string, ChannelHistory>();
   return watchChatInputs(({ input, host, channelSlug }) => {
     const route =
       channelSlug.toLocaleLowerCase() ||
       `${host.ownerDocument.location.hostname}${host.ownerDocument.location.pathname}`;
+    const channel: ChannelHistory = histories.get(route) ?? { messages: [], active: 0 };
+    histories.delete(route);
+    histories.set(route, channel);
+    channel.active += 1;
+    const history = channel.messages;
+    const ownedDrafts = new WeakSet<MessageDraft>();
     let index = -1;
     let draft: MessageDraft | null = null;
     let sendButton: HTMLButtonElement | null = null;
@@ -66,13 +78,13 @@ export function startSentMessageHistory(): () => void {
     );
 
     const remember = (): void => {
+      if (sendButton?.disabled || sendButton?.getAttribute('aria-disabled') === 'true') return;
       const message = captureDraft(input);
-      if (!message.text) return;
-      const history = histories.get(route) ?? [];
+      if (!message.text || message.text.startsWith('/')) return;
       if (history.at(-1)?.text !== message.text) {
+        ownedDrafts.add(message);
         history.push(message);
         if (history.length > historyLimit) history.shift();
-        histories.set(route, history);
       }
       index = -1;
       draft = null;
@@ -91,8 +103,7 @@ export function startSentMessageHistory(): () => void {
       if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || suggestionsOpen(input, host)) return;
 
-      const history = histories.get(route);
-      if (!history?.length || (index === -1 && event.key === 'ArrowDown')) return;
+      if (!history.length || (index === -1 && event.key === 'ArrowDown')) return;
 
       if (event.key === 'ArrowUp') {
         if (index === -1) draft = captureDraft(input);
@@ -108,13 +119,7 @@ export function startSentMessageHistory(): () => void {
     };
 
     const onClick = (event: MouseEvent): void => {
-      if (
-        event.target instanceof Node &&
-        sendButton?.contains(event.target) &&
-        !sendButton.disabled &&
-        sendButton.getAttribute('aria-disabled') !== 'true'
-      )
-        remember();
+      if (event.target instanceof Node && sendButton?.contains(event.target)) remember();
     };
 
     host.addEventListener('keydown', onKeyDown, true);
@@ -123,6 +128,19 @@ export function startSentMessageHistory(): () => void {
       stopButton();
       host.removeEventListener('keydown', onKeyDown, true);
       host.removeEventListener('click', onClick, true);
+      // Another input may still be using its own rich drafts in this channel.
+      history.forEach((message, i) => {
+        if (ownedDrafts.has(message)) history[i] = { text: message.text };
+      });
+      channel.active -= 1;
+      if (!channel.active && !history.length) histories.delete(route);
+      if (histories.size > channelLimit) {
+        for (const [key, entry] of histories) {
+          if (entry.active) continue;
+          histories.delete(key);
+          break;
+        }
+      }
     };
   });
 }

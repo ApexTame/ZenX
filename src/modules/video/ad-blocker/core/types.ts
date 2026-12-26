@@ -34,6 +34,7 @@ export interface AdBlockerPreferences extends AdBlockerPolicy {
 export interface BlockedAdSegment {
   id: string;
   duration: number;
+  preroll?: boolean;
 }
 
 export interface AdBlockEvent {

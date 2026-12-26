@@ -2,37 +2,25 @@ import AddIcon from '~/assets/Icons/ControlIcons/AddIcon';
 import DeleteIcon from '~/assets/Icons/ActionIcons/DeleteIcon';
 import { useEffect, useId, useRef, useState } from 'react';
 import { normalizeChannelSlug } from '~/lib/Kick/getChannel';
-import {
-  deleteModeratedChannel,
-  getModeratedChannels,
-  saveModeratedChannel,
-  subscribeModeratedChannels,
-} from '~/db/moderation';
+import { deleteModeratedChannel, saveModeratedChannel, subscribeModeratedChannels } from '~/db/moderation';
 import { getModerationAccess } from '~/lib/Kick/moderation';
 import { ChannelPicker } from '~/UI/channel-picker/ChannelPicker';
 
 export function ModeratedChannelsEditor(): React.JSX.Element {
-  const [channels, setChannels] = useState<string[] | null>(null);
+  const [channels, setChannels] = useState<string[] | null>();
   const [channelInput, setChannelInput] = useState('');
   const [message, setMessage] = useState('');
   const [checking, setChecking] = useState(false);
   const accessRequest = useRef<AbortController | null>(null);
   const searchId = useId();
   const channelSlug = normalizeChannelSlug(channelInput);
+  const invalid = Boolean(channelInput.trim()) && !channelSlug;
   const duplicate = channels?.includes(channelSlug) ?? false;
-  const canAdd = channels !== null && Boolean(channelSlug) && !duplicate && !checking;
+  const canAdd = Boolean(channels && channelSlug) && !duplicate && !checking;
 
   useEffect(() => {
-    let active = true;
-    const load = (): void => {
-      getModeratedChannels().then((items) => {
-        if (active) setChannels(items);
-      });
-    };
-    load();
-    const unsubscribe = subscribeModeratedChannels(load);
+    const unsubscribe = subscribeModeratedChannels(setChannels);
     return (): void => {
-      active = false;
       accessRequest.current?.abort();
       accessRequest.current = null;
       unsubscribe();
@@ -93,6 +81,7 @@ export function ModeratedChannelsEditor(): React.JSX.Element {
               excluded={channels ?? []}
               placeholder="channel name"
               disabled={checking}
+              invalid={invalid}
               onChange={changeChannel}
               onSelect={(channel) => changeChannel(channel.slug)}
             />
@@ -101,15 +90,25 @@ export function ModeratedChannelsEditor(): React.JSX.Element {
             <AddIcon aria-hidden="true" /> {checking ? 'Checking…' : 'Add channel'}
           </button>
         </div>
-        {(checking || duplicate || message) && (
+        {(checking || invalid || duplicate || message) && (
           <span className="zenx-editor-empty" role="status">
-            {checking ? 'Checking moderator access…' : duplicate ? 'This channel is already saved.' : message}
+            {checking
+              ? 'Checking moderator access…'
+              : invalid
+                ? 'Enter a channel name or Kick URL.'
+                : duplicate
+                  ? 'This channel is already saved.'
+                  : message}
           </span>
         )}
       </form>
       <h3 className="zenx-moderated-title">Saved channels</h3>
-      {channels === null ? (
+      {channels === undefined ? (
         <span className="zenx-editor-empty">Loading channels…</span>
+      ) : channels === null ? (
+        <span className="zenx-editor-empty" role="alert">
+          Could not load saved channels. Reopen settings to try again.
+        </span>
       ) : channels.length ? (
         <div className="zenx-editor-list">
           {channels.map((channel) => (

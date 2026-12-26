@@ -77,7 +77,8 @@ function hasNewTemplateSlot(current: NativeSidebarRows | undefined, next: Native
 }
 
 function watchSidebar(): () => void {
-  let activeFollowing: NativeFollowing | null = null;
+  const owners = new Map<ReactFiber, NativeSidebarSnapshot>();
+  let active: NativeSidebarSnapshot | undefined;
   const identifyObserver = createObjectId();
   return watchReactComponents<
     Record<string, unknown>,
@@ -112,22 +113,18 @@ function watchSidebar(): () => void {
       const store = findNativeSidebarStore(ownerFiber);
       if (!store) return null;
 
-      const sameOwner =
-        activeFollowing && (activeFollowing.owner === ownerFiber || activeFollowing.owner.alternate === ownerFiber);
+      const current = owners.get(ownerFiber) ?? (ownerFiber.alternate && owners.get(ownerFiber.alternate));
       const template =
-        sameOwner && hasAllNativeSidebarRows(sidebarSnapshot.template?.rows)
-          ? sidebarSnapshot.template
+        current && hasAllNativeSidebarRows(current.template?.rows)
+          ? current.template
           : findNativeSidebar(resolvedSection);
 
-      if (sameOwner && template && hasNewTemplateSlot(sidebarSnapshot.template?.rows, template.rows)) {
-        publishSidebar({
-          template: {
-            ...template,
-            rows: sidebarSnapshot.template
-              ? mergeNativeSidebarRows(sidebarSnapshot.template.rows, template.rows)
-              : template.rows,
-          },
-        });
+      if (current && template && hasNewTemplateSlot(current.template?.rows, template.rows)) {
+        current.template = {
+          ...template,
+          rows: current.template ? mergeNativeSidebarRows(current.template.rows, template.rows) : template.rows,
+        };
+        if (current === active) publishSidebar({ template: current.template });
       }
       return {
         key: `following:${identifyObserver(observer)}`,
@@ -135,32 +132,36 @@ function watchSidebar(): () => void {
       };
     },
     hook: (_fiber, { following, observer, store, template }) => {
-      activeFollowing = following;
-      publishSidebar({
+      const snapshot: NativeSidebarSnapshot = {
         ...emptySidebarSnapshot,
         following,
         template,
         expanded: store.getState().state === 'open',
-      });
+      };
 
       const query = watchNativeFollowingQuery(observer, (result) => {
-        if (activeFollowing === following) publishSidebar(result);
+        Object.assign(snapshot, result);
+        if (active === snapshot) publishSidebar(result);
       });
-      publishSidebar({ load: query.load });
+      snapshot.load = query.load;
+      owners.set(following.owner, snapshot);
+      active = snapshot;
+      publishSidebar(snapshot);
 
       const stopStore = store.subscribe(() => {
         const expanded = store.getState().state === 'open';
-        if (activeFollowing === following && expanded !== sidebarSnapshot.expanded) {
-          publishSidebar({ expanded });
-        }
+        if (expanded === snapshot.expanded) return;
+        snapshot.expanded = expanded;
+        if (active === snapshot) publishSidebar({ expanded });
       });
 
       return (): void => {
         query.stop();
         stopStore();
-        if (activeFollowing !== following) return;
-        activeFollowing = null;
-        publishSidebar(emptySidebarSnapshot);
+        if (owners.get(following.owner) === snapshot) owners.delete(following.owner);
+        if (active !== snapshot) return;
+        active = [...owners.values()].at(-1);
+        publishSidebar(active ?? emptySidebarSnapshot);
       };
     },
   });

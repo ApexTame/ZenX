@@ -1,7 +1,7 @@
 import { startNativeVodTimelinePreview } from '~/modules/video/vod-chat-heatmap/nativeVodTimelinePreview';
 import { getKickRoute } from '~/common/kickRoute';
-import { watchReactHost } from '~/composables/UseReactHook';
-import { getPlayerVideo, seekPlayerVideo } from '~/composables/usePlayerHost';
+import { watchReactComponents } from '~/composables/UseReactHook';
+import { createObjectId, getPlayerVideo, seekPlayerVideo } from '~/composables/usePlayerHost';
 import { log } from '~/lib/logger';
 import { mountComponent } from '~/modules/mountComponent';
 import { createVodChatHeatmapStore } from '~/modules/video/vod-chat-heatmap/vodChatHeatmapStore';
@@ -28,14 +28,21 @@ export function startVodChatHeatmap(pageDocument: Document = document): () => vo
       },
     };
   };
-  const stopVideo = watchReactHost(
-    (props, fiber) =>
-      fiber.type === 'video' &&
-      props.id === 'video-player' &&
-      getKickRoute(pageDocument.location.pathname).kind === 'vod',
-    (host) => {
+  const identify = createObjectId();
+  const enabled = () => getKickRoute(pageDocument.location.pathname).kind === 'vod';
+  const stopVideo = watchReactComponents<Record<string, unknown>, HTMLVideoElement>({
+    document: pageDocument,
+    filter: 'host',
+    hostId: 'video-player',
+    enabled,
+    identify: (fiber) => {
+      const video = fiber.stateNode;
+      if (fiber.type !== 'video' || !(video instanceof HTMLVideoElement) || !video.isConnected) return null;
+      return { key: `${pageDocument.location.pathname}:${identify(video)}`, data: video };
+    },
+    hook: (_fiber, host) => {
       const route = getKickRoute(pageDocument.location.pathname);
-      if (!(host instanceof HTMLVideoElement) || route.kind !== 'vod') return (): void => {};
+      if (route.kind !== 'vod') return (): void => {};
       const { entry, release } = acquire(host);
       const { store } = entry;
       const load = (): void => store.load(route.channelSlug, route.videoId, host.duration);
@@ -48,25 +55,30 @@ export function startVodChatHeatmap(pageDocument: Document = document): () => vo
         release();
       };
     },
-    {
-      document: pageDocument,
-      id: 'video-player',
-      enabled: () => getKickRoute(pageDocument.location.pathname).kind === 'vod',
-    },
-  );
-  const stopTrack = watchReactHost(
-    (props, fiber) => {
-      if (props['aria-label'] !== 'Loaded progress' || getKickRoute(pageDocument.location.pathname).kind !== 'vod')
-        return false;
-      if (!(fiber.stateNode instanceof HTMLElement) || !fiber.stateNode.isConnected) return false;
-      const video = getPlayerVideo(fiber.stateNode);
-      return video?.isConnected === true && fiber.stateNode.parentElement !== null;
-    },
-    (progress) => {
-      const video = getPlayerVideo(progress);
-      const route = getKickRoute(pageDocument.location.pathname);
+  });
+  const stopTrack = watchReactComponents<
+    Record<string, unknown>,
+    { progress: HTMLElement; track: HTMLElement; video: HTMLVideoElement }
+  >({
+    document: pageDocument,
+    filter: 'host',
+    prop: 'aria-label',
+    enabled,
+    identify: (fiber) => {
+      if (typeof fiber.type !== 'string' || fiber.memoizedProps?.['aria-label'] !== 'Loaded progress') return null;
+      const progress = fiber.stateNode;
+      if (!(progress instanceof HTMLElement) || !progress.isConnected) return null;
       const track = progress.parentElement;
-      if (!video || !track || route.kind !== 'vod') return (): void => {};
+      const video = getPlayerVideo(progress);
+      if (!track || !video?.isConnected) return null;
+      return {
+        key: `${pageDocument.location.pathname}:${identify(video)}:${identify(track)}:${identify(progress)}`,
+        data: { progress, track, video },
+      };
+    },
+    hook: (_fiber, { progress, track, video }) => {
+      const route = getKickRoute(pageDocument.location.pathname);
+      if (route.kind !== 'vod') return (): void => {};
       const { entry, release } = acquire(video);
       const { store } = entry;
       store.load(route.channelSlug, route.videoId, video.duration);
@@ -96,12 +108,7 @@ export function startVodChatHeatmap(pageDocument: Document = document): () => vo
         release();
       };
     },
-    {
-      document: pageDocument,
-      prop: 'aria-label',
-      enabled: () => getKickRoute(pageDocument.location.pathname).kind === 'vod',
-    },
-  );
+  });
   return (): void => {
     stopTrack();
     stopVideo();

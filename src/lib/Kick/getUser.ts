@@ -1,7 +1,7 @@
 import type { CurrentUser, UserCardMessage, UserCardProfile, UserCardRole, UserCardRoles } from '~/types/user';
 import type { KickChatBadge, KickChatBadgeImage, KickChatSender } from '~/types/chat';
 import { KickApi, kickJson, kickOptionalJson, kickRequest } from '~/lib/Kick/request';
-import { asRecord, readPath, unwrapRecord } from '~/common/objects';
+import { asRecord, readPath, readString, unwrapRecord } from '~/common/objects';
 import { parseLiveChatMessage } from '~/common/chat/messages';
 
 export interface UserCardHistoryPage {
@@ -10,7 +10,7 @@ export interface UserCardHistoryPage {
 }
 
 function usernameToSlug(username: string): string {
-  return username.toLocaleLowerCase().replace(/_/gu, '-');
+  return username.toLowerCase().replace(/_/gu, '-');
 }
 
 function firstString(sources: unknown[], paths: string[]): string | null {
@@ -47,46 +47,63 @@ function firstBoolean(sources: unknown[], paths: string[]): boolean | null {
   return null;
 }
 
-function firstArray(sources: unknown[], paths: string[]): unknown[] {
+function firstArray(sources: unknown[], paths: string[], required: boolean): unknown[] | null {
   for (const source of sources) {
     for (const path of paths) {
       const value = readPath(source, path);
       if (Array.isArray(value)) return value;
+      if (required && value !== undefined) throw new Error('Kick returned invalid badge data.');
     }
   }
-  return [];
+  return null;
 }
 
-function getProfileBadges(sources: unknown[]): { badges: KickChatBadge[]; badgesV2: KickChatBadgeImage[] } {
-  const values = firstArray(sources, ['identity.badges', 'badges', 'user.identity.badges', 'user.badges']);
-  const explicitImages = firstArray(sources, [
-    'identity.badges_v2',
-    'badges_v2',
-    'user.identity.badges_v2',
-    'user.badges_v2',
-  ]);
-  const records = values.map(asRecord).filter((value): value is Record<string, unknown> => value !== null);
-  const badges = records.flatMap((badge) => {
-    const type = badge.type;
-    const text = badge.text ?? badge.name;
-    return typeof type === 'string' && typeof text === 'string' ? [{ type, text }] : [];
-  });
-  const badgesV2 = [...explicitImages, ...values]
-    .map(asRecord)
-    .filter((value): value is Record<string, unknown> => value !== null)
-    .flatMap((badge) => {
-      const name = badge.name;
-      const badgeType = badge.badge_type;
-      const imageUrl = badge.image_url;
-      return typeof name === 'string' && typeof badgeType === 'string' && typeof imageUrl === 'string'
-        ? [{ name, badge_type: badgeType, image_url: imageUrl, selected: badge.selected === true }]
-        : [];
-    });
+function getProfileBadges(
+  sources: unknown[],
+  requireBadges = false,
+): { badges: KickChatBadge[]; badgesV2: KickChatBadgeImage[] } {
+  const values = firstArray(
+    sources,
+    ['identity.badges', 'badges', 'user.identity.badges', 'user.badges'],
+    requireBadges,
+  );
+  const explicitImages = firstArray(
+    sources,
+    ['identity.badges_v2', 'badges_v2', 'user.identity.badges_v2', 'user.badges_v2'],
+    requireBadges,
+  );
+  if (requireBadges && !values && !explicitImages) throw new Error('Kick did not return badge data.');
+
+  const badges: KickChatBadge[] = [];
+  const badgesV2: KickChatBadgeImage[] = [];
+  for (const list of [explicitImages, values]) {
+    if (!list) continue;
+    for (const value of list) {
+      const badge = asRecord(value);
+      const type = list === values ? readString(badge, 'type') : null;
+      const name = readString(badge, 'name');
+      const text = readString(badge, 'text') ?? name;
+      const badgeType = readString(badge, 'badge_type');
+      const imageUrl = readString(badge, 'image_url');
+      if (type && text) badges.push({ type, text });
+      if (name && badgeType && imageUrl) {
+        badgesV2.push({ name, badge_type: badgeType, image_url: imageUrl, selected: badge?.selected === true });
+      } else if (requireBadges && !(type && text)) {
+        throw new Error('Kick returned invalid badge data.');
+      }
+    }
+  }
   return { badges, badgesV2 };
 }
 
-function fetchChannelUser(channelSlug: string, username: string, signal: AbortSignal): Promise<unknown> {
-  return kickOptionalJson(
+function fetchChannelUser(
+  channelSlug: string,
+  username: string,
+  signal: AbortSignal,
+  required = false,
+): Promise<unknown> {
+  const request = required ? kickJson : kickOptionalJson;
+  return request(
     `${KickApi.origin}/api/v2/channels/${encodeURIComponent(channelSlug)}/users/${encodeURIComponent(username)}`,
     { auth: true, authTimeoutMs: 500, signal },
   );
@@ -143,7 +160,7 @@ export async function getPublicUserProfile(username: string, signal: AbortSignal
   const slug = encodeURIComponent(usernameToSlug(username));
   const channel = unwrapRecord(await kickOptionalJson(`${KickApi.origin}/api/v2/channels/${slug}`, { signal }));
   const owner = normalizeCurrentUser(channel?.user, channel);
-  const matchingOwner = owner?.username.toLocaleLowerCase() === username.toLocaleLowerCase() ? owner : null;
+  const matchingOwner = owner?.username.toLowerCase() === username.toLowerCase() ? owner : null;
   if (matchingOwner?.profileImageUrl) return matchingOwner;
 
   const response = await kickOptionalJson(`${KickApi.origin}/api/v1/users/${encodeURIComponent(username)}`, { signal });
@@ -154,18 +171,23 @@ export async function getChannelUser(
   channelSlug: string,
   username: string,
   signal: AbortSignal,
+  requireBadges = false,
 ): Promise<KickChatSender> {
-  const source = unwrapRecord(await fetchChannelUser(channelSlug, username, signal));
-  const sources = [source];
+  return readChannelUser(await fetchChannelUser(channelSlug, username, signal, true), requireBadges);
+}
+
+function readChannelUser(value: unknown, requireBadges = false): KickChatSender {
+  const sources = [unwrapRecord(value)];
   const id = firstNumber(sources, ['id', 'user.id']);
   const resolvedUsername = firstString(sources, ['username', 'user.username']);
-  if (!id || !resolvedUsername) throw new Error(`Kick user ${username} was not found.`);
+  if (!id || !Number.isSafeInteger(id) || id < 0 || !resolvedUsername)
+    throw new Error('Kick returned an invalid user.');
 
-  const badges = getProfileBadges(sources);
+  const badges = getProfileBadges(sources, requireBadges);
   return {
     id,
     username: resolvedUsername,
-    slug: firstString(sources, ['slug', 'user.slug']) ?? resolvedUsername.toLocaleLowerCase(),
+    slug: firstString(sources, ['slug', 'user.slug']) ?? resolvedUsername.toLowerCase(),
     identity: {
       color: firstString(sources, ['identity.color', 'username_color', 'color', 'user.username_color']) ?? '#ffffff',
       badges: badges.badges,
@@ -178,24 +200,35 @@ export async function isUserModerationActive(
   channelSlug: string,
   username: string,
   signal: AbortSignal,
-): Promise<boolean> {
+): Promise<boolean | null> {
   return readUserModerationActive(await fetchChannelUser(channelSlug, username, signal));
 }
 
-export function readUserModerationActive(response: unknown): boolean {
+export function readUserModerationActive(response: unknown): boolean | null {
+  if (readPath(response, 'status.error') === true) return null;
   const source = unwrapRecord(response);
-  return ['is_banned', 'banned', 'ban.is_banned', 'ban.active'].some((path) => readPath(source, path) === true);
+  const flags = ['is_banned', 'banned', 'ban.is_banned', 'ban.active'].map((path) => readPath(source, path));
+  if (flags.includes(true)) return true;
+  return flags.includes(false) ? false : null;
+}
+
+export async function getChannelUserProfile(channelSlug: string, username: string, signal: AbortSignal) {
+  const channelUser = await fetchChannelUser(channelSlug, username, signal, true);
+  const sender = readChannelUser(channelUser);
+  const profile = await getUserCardProfile(channelSlug, sender, signal, channelUser);
+  return { sender, profile };
 }
 
 export async function getUserCardProfile(
   channelSlug: string,
   sender: KickChatSender,
   signal: AbortSignal,
+  channelUser?: unknown,
 ): Promise<UserCardProfile> {
   const username = encodeURIComponent(sender.username);
   const slug = encodeURIComponent(sender.slug || sender.username);
   const requests = await Promise.all([
-    fetchChannelUser(channelSlug, sender.username, signal),
+    channelUser ?? fetchChannelUser(channelSlug, sender.username, signal),
     kickOptionalJson(`${KickApi.origin}/api/v2/channels/${slug}`, { signal }),
     kickOptionalJson(`${KickApi.origin}/api/v1/users/${username}`, { signal }),
   ]);
@@ -225,7 +258,7 @@ export async function getUserCardProfile(
     monthsSubscribed,
     isSubscribed: subscribed ?? (monthsSubscribed === null ? null : monthsSubscribed > 0),
     isLive,
-    banned: readUserModerationActive(requests[0]),
+    banned: readUserModerationActive(requests[0]) ?? false,
     badges: badges.badges,
     badgesV2: badges.badgesV2,
   };
@@ -237,37 +270,52 @@ export async function getUserMessageHistory(
   cursor: number,
   signal: AbortSignal,
 ): Promise<UserCardHistoryPage> {
-  const payload = unwrapRecord(
-    await kickOptionalJson(`${KickApi.origin}/api/v2/channels/${channelId}/users/${userId}/messages?cursor=${cursor}`, {
+  const response = await kickJson(
+    `${KickApi.origin}/api/v2/channels/${channelId}/users/${userId}/messages?cursor=${cursor}`,
+    {
       auth: true,
       authTimeoutMs: 1_000,
       signal,
-    }),
+    },
   );
+  const payload = unwrapRecord(response);
   const rawMessages = payload?.messages;
-  const messages = Array.isArray(rawMessages)
-    ? rawMessages.flatMap((value) => {
-        const message = asRecord(value);
-        const id = message?.id;
-        const content = message?.content;
-        const createdAt = message?.created_at;
-        if (typeof id !== 'string' || typeof content !== 'string' || typeof createdAt !== 'string') return [];
-        const parsed = parseLiveChatMessage('ChatMessageEvent', message);
-        return [
-          {
-            id,
-            content,
-            createdAt,
-            ...(parsed ? { sender: parsed.sender, reply: parsed.reply, moderationState: parsed.moderationState } : {}),
-          },
-        ];
-      })
-    : [];
-  const nextCursor = Number(payload?.cursor);
+  if (readPath(response, 'status.error') === true || !Array.isArray(rawMessages)) {
+    throw new Error('Kick returned an invalid user history response.');
+  }
+  const messages = rawMessages.flatMap((value) => {
+    const message = asRecord(value);
+    const id = message?.id;
+    const content = message?.content;
+    const createdAt = message?.created_at;
+    if (
+      typeof id !== 'string' ||
+      !id.trim() ||
+      typeof content !== 'string' ||
+      typeof createdAt !== 'string' ||
+      !Number.isFinite(Date.parse(createdAt))
+    )
+      return [];
+    const parsed = parseLiveChatMessage('ChatMessageEvent', message);
+    return [
+      {
+        id,
+        content,
+        createdAt,
+        ...(parsed ? { sender: parsed.sender, reply: parsed.reply, moderationState: parsed.moderationState } : {}),
+      },
+    ];
+  });
+  if (rawMessages.length && !messages.length) throw new Error('Kick returned no valid user history entries.');
+  const rawCursor = payload?.cursor;
+  const nextCursor = typeof rawCursor === 'string' ? Number(rawCursor) : (rawCursor ?? 0);
+  if (typeof nextCursor !== 'number' || !Number.isSafeInteger(nextCursor) || nextCursor < 0) {
+    throw new Error('Kick returned an invalid user history cursor.');
+  }
 
   return {
     messages,
-    cursor: Number.isSafeInteger(nextCursor) && nextCursor > 0 && nextCursor !== cursor ? nextCursor : null,
+    cursor: nextCursor > 0 && nextCursor !== cursor ? nextCursor : null,
   };
 }
 
@@ -277,10 +325,8 @@ function matchesUser(value: unknown, sender: KickChatSender): boolean {
   const record = asRecord(value);
   if (!record) return false;
   const id = Number(record.id ?? record.user_id);
-  const username = String(record.username ?? record.slug ?? '').toLocaleLowerCase();
-  return (
-    id === sender.id || username === sender.username.toLocaleLowerCase() || username === sender.slug.toLocaleLowerCase()
-  );
+  const username = String(record.username ?? record.slug ?? '').toLowerCase();
+  return id === sender.id || username === sender.username.toLowerCase() || username === sender.slug.toLowerCase();
 }
 
 export function responseHasUserRole(response: unknown, role: UserCardRole, sender: KickChatSender): boolean {

@@ -7,6 +7,7 @@ interface NukeStatusBarProps {
   snapshot: NukeSnapshot;
   onStop: (id: number | null) => void;
   onUndo: (id: number | null) => void;
+  onCancelUndo?: () => void;
 }
 
 function formatActionTag(watch: NukeWatchSnapshot): string {
@@ -15,7 +16,12 @@ function formatActionTag(watch: NukeWatchSnapshot): string {
   return formatTimeoutShort(watch.timeoutMinutes);
 }
 
-export function NukeStatusBar({ snapshot, onStop, onUndo }: NukeStatusBarProps): React.JSX.Element | null {
+export function NukeStatusBar({
+  snapshot,
+  onStop,
+  onUndo,
+  onCancelUndo,
+}: NukeStatusBarProps): React.JSX.Element | null {
   const hasTimedWatch = snapshot.watches.some((watch) => watch.watchUntil > 0);
   const [now, setNow] = useState(Date.now);
 
@@ -30,7 +36,7 @@ export function NukeStatusBar({ snapshot, onStop, onUndo }: NukeStatusBarProps):
   return (
     <div className="zenx-nuke-bar" role="status" aria-live="polite">
       {snapshot.watches.map((watch) => {
-        const remaining = watch.watchUntil > 0 ? Math.max(0, watch.watchUntil - now) : 0;
+        const remaining = watch.watchUntil - Math.max(now, watch.startedAt);
         return (
           <div key={watch.id} className="zenx-nuke-bar-row">
             <span className="zenx-nuke-bar-tag">{formatActionTag(watch)}</span>
@@ -58,7 +64,7 @@ export function NukeStatusBar({ snapshot, onStop, onUndo }: NukeStatusBarProps):
         <div className="zenx-nuke-bar-row">
           <span className="zenx-nuke-bar-tag">Undo</span>
           <span className="zenx-nuke-bar-pattern">Lifting restrictions…</span>
-          <button type="button" className="zenx-nuke-bar-action" onClick={() => onStop(null)}>
+          <button type="button" className="zenx-nuke-bar-action" onClick={onCancelUndo}>
             Cancel
           </button>
         </div>

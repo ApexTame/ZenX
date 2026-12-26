@@ -59,7 +59,8 @@ export function toggleRootAppearance(className: string, enabled: boolean): void 
 
 export function setRootAppearanceVariable(property: string, value: string): void {
   if (isSettingPreviewActive()) {
-    previewAppearanceVariable(property, value);
+    if (variables.get(property) === value) clearAppearancePreview(property);
+    else previewAppearanceVariable(property, value);
     return;
   }
 

@@ -8,7 +8,7 @@ import { useToggleSetting } from '~/composables/useModuleSetting';
 import { useEmoteMenuButton } from '~/modules/chat/emote-button/useEmoteMenuButton';
 
 export function EmoteButton({ wrapper, order }: { wrapper: HTMLElement; order?: number }): React.JSX.Element {
-  const { open, position, close, select, toggle, captureSelection } = useEmoteMenuButton(wrapper);
+  const { buttonRef, menuRef, open, position, close, select, toggle, captureSelection } = useEmoteMenuButton(wrapper);
   const emotes = useLoadedEmoteList();
   const { loading } = useEmoteLoadState();
   const suggestionsEnabled = useToggleSetting('emote-suggestions', true);
@@ -16,6 +16,7 @@ export function EmoteButton({ wrapper, order }: { wrapper: HTMLElement; order?: 
     <>
       <Tooltip content="ZenX emotes">
         <button
+          ref={buttonRef}
           className="zenx-emote-menu-button"
           style={order === undefined ? undefined : { order }}
           aria-label="Open ZenX emote menu"
@@ -28,7 +29,7 @@ export function EmoteButton({ wrapper, order }: { wrapper: HTMLElement; order?: 
       </Tooltip>
       {open &&
         createPortal(
-          <div className="zenx-emote-menu-float" style={position}>
+          <div ref={menuRef} className="zenx-emote-menu-float" style={position}>
             <EmoteMenu emotes={emotes} loading={loading} onClose={close} onSelect={select} />
           </div>,
           document.body,

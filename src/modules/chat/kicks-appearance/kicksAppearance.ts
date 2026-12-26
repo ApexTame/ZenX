@@ -1,4 +1,4 @@
-import { getModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
+import { getModuleSetting, saveModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import type { SelectOption } from '~/app/settings/components/inputs/SelectBox';
 
 export type KicksDisplay = 'card' | 'inline' | 'hidden';
@@ -36,8 +36,8 @@ export async function getKicksAppearanceSettings(): Promise<KicksAppearanceSetti
 
 export async function saveKicksAppearanceSettings(settings: KicksAppearanceSettings): Promise<void> {
   await Promise.all([
-    setModuleSetting(KicksSmallGiftsSettingId, settings.smallGifts),
-    setModuleSetting(KicksLargeGiftsSettingId, settings.largeGifts),
+    saveModuleSetting(KicksSmallGiftsSettingId, settings.smallGifts),
+    saveModuleSetting(KicksLargeGiftsSettingId, settings.largeGifts),
   ]);
 }
 

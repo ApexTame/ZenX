@@ -7,7 +7,7 @@ type ModerationAction = 'ban' | 'cross-ban' | 'unban' | number;
 
 interface ModerationState {
   key: string;
-  initial: boolean;
+  initial: boolean | null;
   override: boolean | null;
   busyAction: ModerationAction | null;
   error: string;
@@ -28,6 +28,10 @@ export function useUserCardModeration(channelSlug: string, sender: KickChatSende
   const [state, setState] = useState<ModerationState | null>(null);
   const current: ModerationState =
     state?.key === key ? state : { key, initial: initiallyBanned, override: null, busyAction: null, error: '' };
+  // A timeline update supersedes this action, even if the restriction later reverses.
+  if (current.initial !== null && current.initial !== initiallyBanned) {
+    setState({ ...current, initial: null, override: null });
+  }
   const banned = current.initial === initiallyBanned ? (current.override ?? initiallyBanned) : initiallyBanned;
 
   const update = (controller: AbortController, changes: Partial<ModerationState>): void => {
@@ -47,7 +51,12 @@ export function useUserCardModeration(channelSlug: string, sender: KickChatSende
         await hideModeratedUser(channelSlug, sender.username);
         update(controller, { override: true });
       } else if (action === 'cross-ban') {
-        const channels = await getModeratedChannels();
+        const channels = await getModeratedChannels().catch(() => null);
+        if (controller.signal.aborted) return;
+        if (!channels) {
+          update(controller, { error: 'Could not load moderated channels. No bans were attempted.' });
+          return;
+        }
         const results = await banUserInAllModeratedChannels(channels, channelSlug, sender.id, sender.username);
         const failures = results.filter((result) => !result.success).length;
         if (failures > 0)

@@ -1,7 +1,9 @@
 import { getKickRoute } from '~/common/kickRoute';
-import { watchReactHost } from '~/composables/UseReactHook';
-import { getPlayerVideo, seekPlayerVideo } from '~/composables/usePlayerHost';
-import { getChannel } from '~/lib/Kick/getChannel';
+import { watchReactComponents } from '~/composables/UseReactHook';
+import { createObjectId, getPlayerVideo, seekPlayerVideo } from '~/composables/usePlayerHost';
+import { sleepAbortable } from '~/lib/http';
+import { getChannel, normalizeChannelSlug } from '~/lib/Kick/getChannel';
+import type { KickChannel } from '~/lib/Kick/getChannel';
 import { getVodReplaySource } from '~/lib/Kick/getVideo';
 import { log } from '~/lib/logger';
 import { defineModule } from '~/modules/moduleDefinition';
@@ -41,37 +43,47 @@ function startVodBookmarks(pageDocument: Document = document): () => void {
     },
     content: (host) => (
       <VodBookmarkButton
-        onBookmark={() => {
+        onBookmark={async () => {
           const route = currentRoute();
           const video = getPlayerVideo(host);
-          if (!video) return;
-          if (route.kind === 'channel') {
-            store.addLiveBookmark(route.channelSlug, video);
-          } else if (route.kind === 'vod') {
-            store.addVodBookmark(
-              route.channelSlug,
-              route.videoId,
-              video.currentTime,
-              startedAtCache.get(route.videoId) ?? null,
-            );
-          }
+          if (!video?.isConnected) return false;
+          if (route.kind === 'channel') return store.addLiveBookmark(route.channelSlug, video);
+          if (route.kind !== 'vod') return false;
+          return store.addVodBookmark(
+            route.channelSlug,
+            route.videoId,
+            video.currentTime,
+            startedAtCache.get(route.videoId) ?? null,
+          );
         }}
       />
     ),
   });
 
-  const stopTimeline = watchReactHost(
-    (props, fiber) => {
-      if (props['aria-label'] !== 'Loaded progress' || currentRoute().kind !== 'vod') return false;
-      if (!(fiber.stateNode instanceof HTMLElement) || !fiber.stateNode.isConnected) return false;
-      const video = getPlayerVideo(fiber.stateNode);
-      return video?.isConnected === true && fiber.stateNode.parentElement !== null;
-    },
-    (progress) => {
-      const route = currentRoute();
-      const video = getPlayerVideo(progress);
+  const identify = createObjectId();
+  const stopTimeline = watchReactComponents<
+    Record<string, unknown>,
+    { progress: HTMLElement; track: HTMLElement; video: HTMLVideoElement }
+  >({
+    document: pageDocument,
+    filter: 'host',
+    prop: 'aria-label',
+    enabled: () => currentRoute().kind === 'vod',
+    identify: (fiber) => {
+      if (typeof fiber.type !== 'string' || fiber.memoizedProps?.['aria-label'] !== 'Loaded progress') return null;
+      const progress = fiber.stateNode;
+      if (!(progress instanceof HTMLElement) || !progress.isConnected) return null;
       const track = progress.parentElement;
-      if (!video || !track || route.kind !== 'vod') return (): void => undefined;
+      const video = getPlayerVideo(progress);
+      if (!track || !video?.isConnected) return null;
+      return {
+        key: `${pageWindow.location.pathname}:${identify(video)}:${identify(track)}:${identify(progress)}`,
+        data: { progress, track, video },
+      };
+    },
+    hook: (_fiber, { progress, track, video }) => {
+      const route = currentRoute();
+      if (route.kind !== 'vod') return (): void => undefined;
 
       const { channelSlug, videoId } = route;
       const controller = new AbortController();
@@ -92,14 +104,29 @@ function startVodBookmarks(pageDocument: Document = document): () => void {
       const mount = mountComponent(track, renderTimeline(cached));
 
       if (cached === null) {
-        getChannel(channelSlug, controller.signal)
-          .then((channel) => getVodReplaySource(videoId, channel.id, channel.slug, controller.signal))
+        const { signal } = controller;
+        const slug = normalizeChannelSlug(channelSlug);
+        let channel: KickChannel | undefined;
+        const lookup = async () => {
+          channel ??= await getChannel(channelSlug, signal);
+          return getVodReplaySource(videoId, channel.id, channel.slug, signal);
+        };
+        lookup()
+          .catch(async (error: unknown) => {
+            if (signal.aborted || !store.getBookmarks().some((entry) => !entry.videoId && entry.channelSlug === slug))
+              throw error;
+            // A successful listing without this VOD stays cached for 30 seconds.
+            await sleepAbortable(channel ? 30_000 : 1_200, signal);
+            return lookup();
+          })
           .then((source) => {
-            if (controller.signal.aborted) return;
+            if (signal.aborted) return;
             startedAtCache.set(videoId, source.startedAt);
             mount.render(renderTimeline(source.startedAt));
           })
-          .catch(() => undefined);
+          .catch((error: unknown) => {
+            if (!signal.aborted) log.warn('Could not match live bookmarks to the VOD', error);
+          });
       }
 
       return (): void => {
@@ -107,8 +134,7 @@ function startVodBookmarks(pageDocument: Document = document): () => void {
         mount.unmount();
       };
     },
-    { document: pageDocument, prop: 'aria-label', enabled: () => currentRoute().kind === 'vod' },
-  );
+  });
 
   return (): void => {
     unmountButton();

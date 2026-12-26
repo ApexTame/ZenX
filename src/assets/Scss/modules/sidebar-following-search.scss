@@ -23,10 +23,6 @@
     background: var(--zenx-settings-hover);
   }
 
-  &:focus-within {
-    border-color: var(--zenx-border);
-  }
-
   &[data-sidebar-surface='next'] {
     height: 34px;
     gap: 10px;
@@ -49,6 +45,10 @@
     input::placeholder {
       color: var(--zenx-text-muted);
     }
+  }
+
+  &:focus-within {
+    border-color: var(--zenx-border);
   }
 
   > svg {

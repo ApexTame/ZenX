@@ -5,7 +5,15 @@ import type { UserCardMessage, UserCardProfile } from '~/types/user';
 export function mergeUserCardMessages(...groups: UserCardMessage[][]): UserCardMessage[] {
   const messages = new Map<string, UserCardMessage>();
   for (const group of groups) {
-    for (const message of group) messages.set(message.id, message);
+    for (const message of group) {
+      const previous = messages.get(message.id);
+      messages.set(
+        message.id,
+        previous?.moderationState === 'deleted' && message.moderationState !== 'deleted'
+          ? { ...message, moderationState: 'deleted' }
+          : message,
+      );
+    }
   }
   return [...messages.values()].sort((first, second) => Date.parse(first.createdAt) - Date.parse(second.createdAt));
 }

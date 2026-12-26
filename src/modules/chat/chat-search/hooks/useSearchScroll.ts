@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { SearchRowHeights } from '~/modules/chat/chat-search/core/rowHeights';
 import type { SearchMessage } from '~/modules/chat/chat-search/core/searchTypes';
 
@@ -7,15 +7,17 @@ export function useSearchScroll(
   start: number,
   messages: SearchMessage[],
   onWindow: (start: number, count: number) => void,
+  newestFirst: boolean,
+  orderRevision: number,
 ) {
   const scroller = useRef<HTMLDivElement>(null);
   const rows = useRef<HTMLDivElement>(null);
   const frame = useRef(0);
   const correction = useRef(0);
-  const [heights] = useState(() => new SearchRowHeights());
+  const heights = useMemo(() => new SearchRowHeights(newestFirst), [newestFirst]);
   const [viewport, setViewport] = useState({ start: 0, end: 0, version: 0 });
-  const top = heights.offset(start);
-  const bottom = Math.max(0, heights.offset(total) - heights.offset(start + messages.length));
+  const top = heights.offset(start, total);
+  const bottom = Math.max(0, heights.offset(total, total) - heights.offset(start + messages.length, total));
 
   const update = useCallback((): void => {
     const element = scroller.current;
@@ -39,9 +41,17 @@ export function useSearchScroll(
   }, [update]);
 
   useLayoutEffect(() => {
-    heights.resize(total);
+    correction.current = 0;
+  }, [heights, orderRevision]);
+
+  useLayoutEffect(() => {
+    heights.resize(total, orderRevision);
     update();
-  }, [heights, total, update]);
+    return (): void => {
+      cancelAnimationFrame(frame.current);
+      frame.current = 0;
+    };
+  }, [heights, orderRevision, total, update]);
 
   useEffect(() => {
     if (viewport.end > viewport.start) onWindow(viewport.start, viewport.end - viewport.start);
@@ -79,9 +89,7 @@ export function useSearchScroll(
       observer.observe(row);
     });
     return (): void => observer.disconnect();
-  }, [heights, messages, start, schedule]);
-
-  useEffect(() => (): void => cancelAnimationFrame(frame.current), []);
+  }, [heights, messages, start, schedule, orderRevision]);
 
   return { scroller, rows, onScroll: schedule, top, bottom };
 }

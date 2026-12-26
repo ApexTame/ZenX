@@ -37,17 +37,20 @@ export function useChatSender(username: string, suppliedSender?: KickChatSender)
     const current = request;
     current.subscribers += 1;
     let active = true;
-    current.promise
-      .then((sender) => {
+    current.promise.then(
+      (sender) => {
         if (active) setResolved({ key, sender });
-      })
-      .catch(() => undefined);
+      },
+      () => {
+        if (requests.get(key) === current) requests.delete(key);
+      },
+    );
     return (): void => {
       active = false;
       current.subscribers -= 1;
       if (current.subscribers === 0) {
         current.controller.abort();
-        requests.delete(key);
+        if (requests.get(key) === current) requests.delete(key);
       }
     };
   }, [key, knownSender, state.channelSlug, username]);

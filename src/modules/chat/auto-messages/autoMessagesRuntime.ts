@@ -10,7 +10,11 @@ import { connectChatEvents } from '~/lib/Kick/realtime';
 import { subscribeKickAuthorization } from '~/lib/Kick/request';
 import { log } from '~/lib/logger';
 import { encodeAutoMessageEmotes } from '~/modules/chat/auto-messages/autoMessageEmotes';
-import { autoMessageFingerprint, claimAutoMessageAttempt } from '~/modules/chat/auto-messages/autoMessageAttempts';
+import {
+  autoMessageFingerprint,
+  claimAutoMessageAttempt,
+  isAutoMessageCoolingDown,
+} from '~/modules/chat/auto-messages/autoMessageAttempts';
 import { readAutoMessageRules, subscribeAutoMessageRules } from '~/modules/chat/auto-messages/autoMessageStore';
 import {
   formatAutoMessage,
@@ -58,44 +62,58 @@ function startChat(chat: NativeChatInput, rules: AutoMessageRule[]): () => void 
   const routeKey = getKickRouteKey(currentRoute());
   const timers = new Set<number>();
   const state = { connected: false, sending: false };
+  const active = (): boolean =>
+    !signal.aborted && chat.input.isConnected && getKickRouteKey(currentRoute()) === routeKey;
   const usable = (): boolean =>
-    !signal.aborted &&
-    chat.input.isConnected &&
-    getKickRouteKey(currentRoute()) === routeKey &&
-    chat.input.contentEditable !== 'false' &&
-    chat.input.getAttribute('aria-disabled') !== 'true';
+    active() && chat.input.contentEditable !== 'false' && chat.input.getAttribute('aria-disabled') !== 'true';
 
   const run = async (): Promise<void> => {
     publishStatus('Loading chat...', chat.channelSlug);
     const setupSignal = AbortSignal.any([signal, AbortSignal.timeout(15_000)]);
     const [channel, user] = await Promise.all([getChannel(chat.channelSlug, setupSignal), getCurrentUser(setupSignal)]);
-    if (!usable()) return;
+    if (!active()) return;
     if (!user) {
       publishStatus('Sign in to Kick to send automatic messages.', chat.channelSlug, true);
       return;
+    }
+    let roomSpacing = 0;
+    if (channel.chatroom.slow_mode) {
+      const interval = channel.chatroom.message_interval;
+      if (typeof interval !== 'number' || !Number.isSafeInteger(interval) || interval <= 0) {
+        publishStatus('Auto Messages paused because the slow mode interval is unavailable.', channel.slug, true);
+        return;
+      }
+      roomSpacing = interval * 1_000;
     }
     publishStatus('Waiting for the active Auto Messages tab...', channel.slug);
     await navigator.locks.request(
       `zenx-auto-messages:${user.id}:${channel.chatroom.id}`,
       { signal },
       async (): Promise<void> => {
-        if (!usable()) return;
+        if (!active()) return;
         const startedAt = Date.now();
         // History is only an exclusion list. Never reply to it or replay it after reconnecting.
         const history = await getChatHistory(
           channel.chatroom.channel_id,
           AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
         );
-        if (!usable()) return;
+        if (!active()) return;
         const seen = new Set(history.slice(-2_000).map(({ id }) => autoMessageFingerprint(`message:${id}`)));
         const send = async (rule: AutoMessageRule, event: AutoMessageEvent): Promise<void> => {
           if (!usable() || !state.connected || state.sending || !navigator.onLine) return;
+          const cooldown = rule.trigger === 'interval' ? rule.intervalMinutes * 60_000 : rule.cooldownSeconds * 1_000;
+          if (isAutoMessageCoolingDown(user.id, channel.chatroom.id, rule.id, cooldown, roomSpacing)) return;
           state.sending = true;
           try {
             await navigator.locks.request('zenx-auto-messages-send', { ifAvailable: true }, async (lock) => {
               if (!lock || !usable() || !state.connected) return;
               const currentUser = await getCurrentUser(AbortSignal.any([signal, AbortSignal.timeout(15_000)]));
-              if (!currentUser || currentUser.id !== user.id) {
+              if (!active()) return;
+              if (!currentUser) {
+                publishStatus('Could not verify your Kick account. This message was skipped.', channel.slug, true);
+                return;
+              }
+              if (currentUser.id !== user.id) {
                 publishStatus('Your Kick account changed. Auto Messages has paused.', channel.slug, true);
                 controller.abort();
                 return;
@@ -109,11 +127,6 @@ function startChat(chat: NativeChatInput, rules: AutoMessageRule[]): () => void 
                 publishStatus('This message is too long or empty after filling in its details.', channel.slug, true);
                 return;
               }
-              const roomSpacing = channel.chatroom.slow_mode ? channel.chatroom.message_interval * 1_000 : 0;
-              const cooldown = Math.max(
-                rule.cooldownSeconds * 1_000,
-                rule.trigger === 'interval' ? rule.intervalMinutes * 60_000 : 0,
-              );
               if (!claimAutoMessageAttempt(user.id, channel.chatroom.id, rule.id, event.id, cooldown, roomSpacing))
                 return;
               signal.throwIfAborted();
@@ -130,7 +143,7 @@ function startChat(chat: NativeChatInput, rules: AutoMessageRule[]): () => void 
           }
         };
         const onEvent = (wire: RealtimeEvent): void => {
-          if (!usable()) return;
+          if (!active()) return;
           const message = wire.message ?? parseLiveChatMessage(wire.name, wire.data);
           if (message?.moderationState || message?.moderationActive) return;
           const event = parseAutoMessageEvent(wire);
@@ -148,7 +161,7 @@ function startChat(chat: NativeChatInput, rules: AutoMessageRule[]): () => void 
         const schedule = (rule: AutoMessageRule, delay = rule.intervalMinutes * 60_000): void => {
           const timer = window.setTimeout(() => {
             timers.delete(timer);
-            if (!usable()) return;
+            if (signal.aborted) return;
             const event: AutoMessageEvent = {
               id: `interval:${Date.now()}`,
               kind: 'message',
@@ -159,7 +172,7 @@ function startChat(chat: NativeChatInput, rules: AutoMessageRule[]): () => void 
               createdAt: null,
             };
             send(rule, event).finally(() => {
-              if (usable()) schedule(rule);
+              if (!signal.aborted && chat.input.isConnected) schedule(rule);
             });
           }, delay);
           timers.add(timer);
@@ -171,14 +184,11 @@ function startChat(chat: NativeChatInput, rules: AutoMessageRule[]): () => void 
           onEvent,
           onConnectionChange: (status) => {
             state.connected = status === 'connected' || status === 'fallback';
-            if (usable()) publishStatus(state.connected ? 'Ready to send.' : 'Connecting to chat...', channel.slug);
+            if (active()) publishStatus(state.connected ? 'Ready to send.' : 'Connecting to chat...', channel.slug);
           },
           onRecovery: () => undefined,
         });
-        const timerSpacing = Math.max(
-          6_000,
-          channel.chatroom.slow_mode ? channel.chatroom.message_interval * 1_000 + 1_000 : 0,
-        );
+        const timerSpacing = Math.max(6_000, roomSpacing + 1_000);
         rules
           .filter(({ trigger }) => trigger === 'interval')
           .forEach((rule, index) => schedule(rule, rule.intervalMinutes * 60_000 + index * timerSpacing));
@@ -217,12 +227,16 @@ export function startAutoMessages(): () => void {
     publishStatus('Open a channel with an enabled message.');
     const rules = readAutoMessageRules().filter(({ enabled }) => enabled);
     if (!rules.length) return;
-    state.stopInputs = watchChatInputs((chat) => {
-      if (!['channel', 'popout', 'event'].includes(currentRoute().kind)) return (): void => undefined;
-      const channel = normalizeChannelSlug(chat.channelSlug);
-      const selected = rules.filter((rule) => rule.channel === channel);
-      return selected.length ? startChat(chat, selected) : (): void => undefined;
-    });
+    state.stopInputs = watchChatInputs(
+      (chat) => {
+        if (!['channel', 'popout', 'event'].includes(currentRoute().kind)) return (): void => undefined;
+        const channel = normalizeChannelSlug(chat.channelSlug);
+        const selected = rules.filter((rule) => rule.channel === channel);
+        return selected.length ? startChat(chat, selected) : (): void => undefined;
+      },
+      document,
+      getKickRouteKey,
+    );
   };
   const stopRules = subscribeAutoMessageRules(refresh);
   const stopIdentity = subscribeKickAuthorization(refresh);

@@ -1,7 +1,7 @@
 import { getSenderBadgeKeys } from '~/common/chat/badgePresentation';
 import { normalizeChatUsername } from '~/common/chat/mentions';
 import { asRecord } from '~/common/objects';
-import { getModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
+import { getModuleSetting, saveModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import type { ChatMessage } from '~/types/chat';
 import type { HighlightMessageSettings, MessageHighlight } from '~/types/highlight';
 
@@ -125,7 +125,7 @@ export async function getHighlightMessageSettings(): Promise<HighlightMessageSet
 }
 
 export async function saveHighlightMessageSettings(settings: HighlightMessageSettings): Promise<void> {
-  await setModuleSetting(HighlightMessagesSettingId, JSON.stringify({ version: 1, roles: settings }));
+  await saveModuleSetting(HighlightMessagesSettingId, JSON.stringify({ version: 1, roles: settings }));
 }
 
 export async function hasHighlightMessageSettings(): Promise<boolean> {

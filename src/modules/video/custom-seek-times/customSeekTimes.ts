@@ -1,5 +1,28 @@
 import { getKickRoute } from '~/common/kickRoute';
+import { matchesKeyboardShortcut } from '~/common/shortcut';
 import { watchReactHost } from '~/composables/UseReactHook';
+import { getActivePlayerVideo } from '~/composables/usePlayerHost';
+
+const playerShortcuts = new WeakMap<Document, Set<() => string>>();
+
+export function bindPlayerShortcut(
+  pageDocument: Document,
+  getShortcut: () => string,
+  onMatch: (event: KeyboardEvent) => void,
+): () => void {
+  const shortcuts = playerShortcuts.get(pageDocument) ?? new Set<() => string>();
+  shortcuts.add(getShortcut);
+  playerShortcuts.set(pageDocument, shortcuts);
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (matchesKeyboardShortcut(event, getShortcut())) onMatch(event);
+  };
+  pageDocument.addEventListener('keydown', onKeyDown, true);
+  return (): void => {
+    pageDocument.removeEventListener('keydown', onKeyDown, true);
+    shortcuts.delete(getShortcut);
+    if (!shortcuts.size) playerShortcuts.delete(pageDocument);
+  };
+}
 
 function isInteractiveTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
@@ -17,14 +40,14 @@ export function startCustomSeekTimes(seconds: number, pageDocument: Document = d
   const pageWindow = pageDocument.defaultView;
   if (!pageWindow) return (): void => undefined;
 
-  let video: HTMLVideoElement | null = null;
+  const videos = new Set<HTMLVideoElement>();
   const stopVideo = watchReactHost(
     (props, fiber) => fiber.type === 'video' && props.id === 'video-player',
     (host) => {
       if (!(host instanceof HTMLVideoElement)) return (): void => undefined;
-      video = host;
+      videos.add(host);
       return (): void => {
-        if (video === host) video = null;
+        videos.delete(host);
       };
     },
     { document: pageDocument, id: 'video-player' },
@@ -37,7 +60,13 @@ export function startCustomSeekTimes(seconds: number, pageDocument: Document = d
     const route = getKickRoute(pageWindow.location.pathname, pageWindow.location.search, pageWindow.location.hostname);
     if (route.kind !== 'vod') return;
 
-    if (!video?.isConnected) return;
+    // Window capture runs before the configured shortcuts on document, including held arrows.
+    const key = event.key.toLowerCase();
+    for (const shortcut of playerShortcuts.get(pageDocument) ?? []) {
+      if (shortcut() === key) return;
+    }
+    const video = getActivePlayerVideo(videos, pageDocument);
+    if (!video) return;
 
     event.preventDefault();
     event.stopImmediatePropagation();

@@ -3,8 +3,11 @@ import { hasMethods } from '~/composables/usePlayerHost';
 import { getCachedVodTranscriptByVideoId } from '~/db/vodTranscripts';
 import type { VodTranscriptCacheRecord } from '~/db/vodTranscripts';
 import { resolveVodManifest } from '~/lib/Kick/getVideo';
-import { loadSubtitleTracks, loadVodTranscript } from '~/modules/chat/chat-search/core/transcript/transcriptLoader';
-import { buildTranscriptIndexFromCues } from '~/modules/chat/chat-search/core/transcript/transcriptStore';
+import {
+  loadSubtitleTracks,
+  loadVodTranscript,
+  restoreCachedTranscript,
+} from '~/modules/chat/chat-search/core/transcript/transcriptLoader';
 import { EmptyTranscriptIndex } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
 import type { SubtitleTrack, TranscriptIndex } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
 import { pickDefaultSubtitleTrack } from '~/modules/chat/chat-search/core/transcript/vttParser';
@@ -20,46 +23,37 @@ const pathPlayerMethods = ['getHTMLVideoElement', 'getPath', 'getDuration'] as c
 
 function readActivePlayerVodManifest(videoId: string): { manifestUrl: string; duration: number } | null {
   if (typeof document === 'undefined') return null;
-  let activePlayer: PathPlayer | null = null;
-  const fiber = findReactComponent<{ videoPlayer?: unknown }>((candidate) => {
+  let source: { manifestUrl: string; duration: number } | null = null;
+  findReactComponent<{ videoPlayer?: unknown }>((candidate) => {
     const player = candidate.memoizedProps?.videoPlayer;
     if (!hasMethods<PathPlayer>(player, pathPlayerMethods)) return false;
     try {
       if (!player.getHTMLVideoElement().isConnected) return false;
-      activePlayer = player;
+      const owner = findFiberParent<Record<string, unknown>>(
+        candidate,
+        (parent) => {
+          const id = parent.memoizedProps?.playbackVideoId ?? parent.memoizedProps?.videoId;
+          return typeof id === 'string' && id.length > 0;
+        },
+        60,
+      );
+      const ownerVideoId = owner?.memoizedProps?.playbackVideoId ?? owner?.memoizedProps?.videoId;
+      if (typeof ownerVideoId !== 'string' || ownerVideoId.toLowerCase() !== videoId.toLowerCase()) return false;
+      const duration = player.getDuration();
+      if (!Number.isFinite(duration) || duration <= 0) return false;
+      const manifestUrl = extractIvsManifestUrl(player.getPath());
+      if (!manifestUrl) return false;
+      source = { manifestUrl, duration };
       return true;
     } catch {
       return false;
     }
   }, getReactRoot(document));
-  if (!fiber || !activePlayer) return null;
-
-  const owner = findFiberParent<Record<string, unknown>>(
-    fiber,
-    (candidate) => {
-      const id = candidate.memoizedProps?.playbackVideoId ?? candidate.memoizedProps?.videoId;
-      return typeof id === 'string' && id.length > 0;
-    },
-    60,
-  );
-  const ownerVideoId = owner?.memoizedProps?.playbackVideoId ?? owner?.memoizedProps?.videoId;
-  if (typeof ownerVideoId !== 'string' || ownerVideoId.toLowerCase() !== videoId.toLowerCase()) {
-    return null;
-  }
-
-  try {
-    const player: PathPlayer = activePlayer;
-    const duration = player.getDuration();
-    if (!Number.isFinite(duration) || duration <= 0) return null;
-    const manifestUrl = extractIvsManifestUrl(player.getPath());
-    return manifestUrl ? { manifestUrl, duration } : null;
-  } catch {
-    return null;
-  }
+  return source;
 }
 
 function trackFromCacheRecord(record: VodTranscriptCacheRecord): SubtitleTrack {
-  const separator = record.trackId.indexOf(':');
+  const separator = record.trackId.indexOf(':', record.trackId.indexOf(':') + 1);
   const id = separator >= 0 ? record.trackId.slice(0, separator) : record.trackId;
   const name = (separator >= 0 ? record.trackId.slice(separator + 1) : '') || record.language || 'VOD';
   return {
@@ -78,6 +72,7 @@ export interface VodTranscriptHubSnapshot {
   videoId: string;
   channelSlug: string;
   status: SharedTranscriptStatus;
+  resolutionFailed?: boolean;
   activeTrack: SubtitleTrack | null;
   index: TranscriptIndex;
   loadedSegments: number;
@@ -167,22 +162,24 @@ class VodTranscriptEntry {
     const controller = new AbortController();
     this.controller = controller;
 
-    if (forceRetry) {
-      this.manifestUrl = null;
-      this.activePlaylistUrl = null;
-    }
+    const retry = forceRetry || this.snapshot.status === 'error';
+    if (retry) this.activePlaylistUrl = null;
 
-    this.runLoad(controller, forceRetry).catch(() => undefined);
+    this.runLoad(controller, retry).catch((error: unknown) => {
+      if (this.controller !== controller || controller.signal.aborted) return;
+      this.fail(controller, error instanceof Error ? error.message : 'Could not load VOD transcript.');
+    });
   }
 
   private clearController(controller: AbortController): void {
     if (this.controller === controller) this.controller = null;
   }
 
-  private fail(controller: AbortController, error: string): void {
+  private fail(controller: AbortController, error: string, resolutionFailed = false): void {
     this.clearController(controller);
     this.emit({
       status: 'error',
+      resolutionFailed,
       index: EmptyTranscriptIndex,
       done: false,
       error,
@@ -193,6 +190,7 @@ class VodTranscriptEntry {
     channelSlug: string,
     videoId: string,
     signal: AbortSignal,
+    refresh: boolean,
   ): Promise<TranscriptSource | null> {
     const base = {
       duration: this.snapshot.duration,
@@ -211,43 +209,53 @@ class VodTranscriptEntry {
           }
         : null;
 
-    if (this.manifestUrl) return { manifestUrl: this.manifestUrl, ...base };
+    if (this.manifestUrl && !refresh) return { manifestUrl: this.manifestUrl, ...base };
     const intercepted = pick(vodPlayback.getByVideoId(videoId));
-    if (intercepted) return intercepted;
+    if (intercepted && intercepted.manifestUrl !== this.manifestUrl) return intercepted;
+
+    const fallback = (): TranscriptSource | null => {
+      const latest = pick(vodPlayback.getByVideoId(videoId));
+      if (latest && latest.manifestUrl !== this.manifestUrl) return latest;
+      return (
+        pick(readActivePlayerVodManifest(videoId)) ??
+        (this.manifestUrl ? { manifestUrl: this.manifestUrl, ...base } : null)
+      );
+    };
 
     try {
-      const resolved = pick(await resolveVodManifest(channelSlug, videoId, signal));
+      const resolved = pick(await resolveVodManifest(channelSlug, videoId, signal, refresh));
       if (signal.aborted || resolved) return resolved;
     } catch (error: unknown) {
       if (signal.aborted) throw error;
-      const fallback = pick(vodPlayback.getByVideoId(videoId)) ?? pick(readActivePlayerVodManifest(videoId));
-      if (fallback) return fallback;
+      const source = fallback();
+      if (source) return source;
       throw error;
     }
 
-    return pick(vodPlayback.getByVideoId(videoId)) ?? pick(readActivePlayerVodManifest(videoId));
+    return fallback();
   }
 
   private async runLoad(controller: AbortController, forceRetry = false): Promise<void> {
     const { signal } = controller;
     const { videoId, channelSlug } = this.snapshot;
 
-    this.emit({ status: 'resolving', error: null });
+    this.emit({ status: 'resolving', resolutionFailed: false, done: false, error: null });
 
     if (!forceRetry) {
       const cached = await getCachedVodTranscriptByVideoId(videoId);
       if (signal.aborted) return;
-      if (cached && cached.cues.length > 0) {
-        const duration = Math.max(this.snapshot.duration, cached.duration);
-        const index = buildTranscriptIndexFromCues(cached.cues, duration, { channelSlug, title: cached.title });
+      const index =
+        cached && restoreCachedTranscript(cached, videoId, this.snapshot.duration, { channelSlug, title: '' });
+      if (cached && index) {
+        const activeTrack = trackFromCacheRecord(cached);
         this.clearController(controller);
         this.emit({
           status: 'ready',
-          activeTrack: trackFromCacheRecord(cached),
+          activeTrack,
           index,
           loadedSegments: index.cues.length,
           totalSegments: index.cues.length,
-          duration,
+          duration: index.duration,
           done: true,
           error: null,
         });
@@ -257,16 +265,16 @@ class VodTranscriptEntry {
 
     let source: TranscriptSource | null;
     try {
-      source = await this.resolveManifest(channelSlug, videoId, signal);
+      source = await this.resolveManifest(channelSlug, videoId, signal, forceRetry);
       if (signal.aborted) return;
     } catch (error: unknown) {
       if (signal.aborted) return;
-      this.fail(controller, error instanceof Error ? error.message : 'Could not resolve VOD manifest.');
+      this.fail(controller, error instanceof Error ? error.message : 'Could not resolve VOD manifest.', true);
       return;
     }
 
     if (!source) {
-      this.fail(controller, 'Could not find this VOD manifest yet. Start playback or click Retry.');
+      this.fail(controller, 'Could not find this VOD manifest yet. Start playback or click Retry.', true);
       return;
     }
 
@@ -276,7 +284,7 @@ class VodTranscriptEntry {
 
     let tracks: SubtitleTrack[];
     try {
-      tracks = await loadSubtitleTracks(source.manifestUrl, signal);
+      tracks = await loadSubtitleTracks(source.manifestUrl, signal, forceRetry);
       if (signal.aborted) return;
     } catch (error: unknown) {
       if (signal.aborted) return;
@@ -299,10 +307,10 @@ class VodTranscriptEntry {
     const activeTrack = pickDefaultSubtitleTrack(tracks, source.language) ?? tracks[0]!;
 
     this.emit({ activeTrack, duration: source.duration });
-    await this.loadSelectedTrack(activeTrack, controller);
+    await this.loadSelectedTrack(activeTrack, controller, forceRetry);
   }
 
-  private async loadSelectedTrack(track: SubtitleTrack, controller: AbortController): Promise<void> {
+  private async loadSelectedTrack(track: SubtitleTrack, controller: AbortController, refresh: boolean): Promise<void> {
     const { signal } = controller;
     const switchedTrack = this.activePlaylistUrl !== track.playlistUrl;
     this.activePlaylistUrl = track.playlistUrl;
@@ -334,6 +342,7 @@ class VodTranscriptEntry {
           });
         },
         signal,
+        refresh,
       );
       this.clearController(controller);
     } catch (error: unknown) {

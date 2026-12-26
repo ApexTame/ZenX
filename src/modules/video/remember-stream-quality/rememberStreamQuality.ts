@@ -153,32 +153,31 @@ export function startRememberStreamQuality(pageWindow: Window & typeof globalThi
         if (currentRun !== restoreRun || preferredHeight === null || !video.isConnected) return;
         attempts += 1;
 
-        player ??= playersByVideo.get(video) ?? null;
-        // Avoid repeating full React fiber walks if this video (e.g. a home carousel preview) exposes no IVS player.
-        if (!player && fallbackLookups < 2) {
-          fallbackLookups += 1;
-          player = getNativePlayer(video, isKickVideoPlayer);
-        }
-        if (player && isQualityPreferenceApplied(player, preferredHeight)) stableChecks += 1;
-        else {
+        try {
+          player ??= playersByVideo.get(video) ?? null;
+          // Avoid repeating full React fiber walks for previews without an IVS player.
+          if (!player && fallbackLookups < 2) {
+            fallbackLookups += 1;
+            player = getNativePlayer(video, isKickVideoPlayer);
+          }
+          if (player && isQualityPreferenceApplied(player, preferredHeight)) stableChecks += 1;
+          else {
+            stableChecks = 0;
+            if (player) applyQualityPreference(player, preferredHeight);
+          }
+        } catch {
+          // IVS can expose the player before quality reads and writes are ready.
           stableChecks = 0;
-          if (player) applyQualityPreference(player, preferredHeight);
         }
 
-        if (stableChecks >= 3 || attempts >= 40 || (!player && attempts >= 3)) return;
+        if (currentRun !== restoreRun || stableChecks >= 3 || attempts >= 40 || (!player && attempts >= 3)) return;
         restoreTimer = pageWindow.setTimeout(restore, player ? 250 : 750);
       };
 
       restore();
     };
 
-    videoListeners.set(video, restart);
-    video.addEventListener('loadedmetadata', restart);
-    video.addEventListener('playing', restart);
-    video.addEventListener('seeked', restart);
-
-    restart();
-    return (): void => {
+    const dispose = (): void => {
       restoreRun += 1;
       if (restoreTimer) pageWindow.clearTimeout(restoreTimer);
       if (videoListeners.get(video) === restart) videoListeners.delete(video);
@@ -186,6 +185,17 @@ export function startRememberStreamQuality(pageWindow: Window & typeof globalThi
       video.removeEventListener('playing', restart);
       video.removeEventListener('seeked', restart);
     };
+    try {
+      videoListeners.set(video, restart);
+      video.addEventListener('loadedmetadata', restart);
+      video.addEventListener('playing', restart);
+      video.addEventListener('seeked', restart);
+      restart();
+      return dispose;
+    } catch (error) {
+      dispose();
+      throw error;
+    }
   };
 
   const stopHosts = watchReactHost(

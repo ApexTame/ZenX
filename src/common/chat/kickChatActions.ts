@@ -1,4 +1,5 @@
 import type { NativeThreadBridgeHandle } from '~/common/chat/kickChatTree';
+import { getCurrentReactFiber } from '~/composables/UseReactHook';
 import type { ReactFiber } from '~/composables/UseReactHook';
 import type { ChatMessage } from '~/types/chat';
 
@@ -34,10 +35,49 @@ function getFunctionSource(value: unknown): string {
   return typeof value === 'function' ? Function.prototype.toString.call(value) : '';
 }
 
-function getCurrentRoot(fiber: ReactFiber): ReactFiber {
-  while (fiber.return) fiber = fiber.return;
-  const current = isRecord(fiber.stateNode) ? fiber.stateNode.current : null;
-  return isRecord(current) ? (current as unknown as ReactFiber) : fiber;
+function isChatHost(fiber: ReactFiber): boolean {
+  const id = isRecord(fiber.memoizedProps) ? fiber.memoizedProps.id : null;
+  return id === 'chatroom' || id === 'channel-chatroom';
+}
+
+function channelSlug(fiber: ReactFiber): string | null {
+  const slug = isRecord(fiber.memoizedProps) ? fiber.memoizedProps.channelSlug : null;
+  return typeof slug === 'string' && slug ? slug.toLowerCase() : null;
+}
+
+function* chatBranch(scope: ReactFiber, skip?: ReactFiber): Generator<ReactFiber> {
+  const pending = [scope];
+  const visited = new Set<ReactFiber>();
+  while (pending.length) {
+    const fiber = pending.pop()!;
+    if (visited.has(fiber)) continue;
+    visited.add(fiber);
+    if (fiber !== scope && fiber.sibling) pending.push(fiber.sibling);
+    if (fiber === skip || (fiber !== scope && isChatHost(fiber))) continue;
+    if (fiber.child) pending.push(fiber.child);
+    yield fiber;
+  }
+}
+
+function* chatActionFibers(firstFiber: ReactFiber): Generator<ReactFiber> {
+  const current = getCurrentReactFiber(firstFiber);
+  let host: ReactFiber | null = null;
+  let channel: string | null = null;
+  let root = current;
+  for (let parent: ReactFiber | null = current; parent; parent = parent.return) {
+    if (!host && isChatHost(parent)) host = parent;
+    channel ??= channelSlug(parent);
+    root = parent;
+  }
+
+  const scope = host ?? current;
+  yield* chatBranch(scope);
+
+  // Kick can put a controller outside the chat. Only accept providers for this channel.
+  if (!channel || scope === root) return;
+  for (const fiber of chatBranch(root, scope)) {
+    if (channelSlug(fiber) === channel) yield fiber;
+  }
 }
 
 function getNativeMessage(entry: unknown): NativeMessage | null {
@@ -52,12 +92,7 @@ interface NativeThreadRequest {
 }
 
 function findNativeThreadAction(firstFiber: ReactFiber): ((request: NativeThreadRequest) => void) | null {
-  const fibers = [getCurrentRoot(firstFiber)];
-  while (fibers.length) {
-    const fiber = fibers.pop();
-    if (!fiber) continue;
-    if (fiber.sibling) fibers.push(fiber.sibling);
-    if (fiber.child) fibers.push(fiber.child);
+  for (const fiber of chatActionFibers(firstFiber)) {
     if (!getFunctionSource(fiber.type).includes('ChatThreadOpen')) continue;
     let hook = fiber.memoizedState;
     while (hook) {
@@ -77,15 +112,7 @@ function findNativeThreadAction(firstFiber: ReactFiber): ((request: NativeThread
 }
 
 function findNativeReplyController(firstFiber: ReactFiber): NativeReplyController | null {
-  const fibers = [getCurrentRoot(firstFiber)];
-  const visited = new Set<ReactFiber>();
-  while (fibers.length) {
-    const fiber = fibers.pop();
-    if (!fiber || visited.has(fiber)) continue;
-    visited.add(fiber);
-    if (fiber.sibling) fibers.push(fiber.sibling);
-    if (fiber.child) fibers.push(fiber.child);
-
+  for (const fiber of chatActionFibers(firstFiber)) {
     const componentSource = getFunctionSource(fiber.elementType);
     if (!componentSource.includes('currentReplyingMessage') || !componentSource.includes('setReplyingMessage'))
       continue;
@@ -112,7 +139,7 @@ function findNativeReplyController(firstFiber: ReactFiber): NativeReplyControlle
 
 export function createKickChatMessageBridge(onMessages: (messages: unknown[]) => void): KickChatMessageBridge {
   let latestEntries: unknown[] = [];
-  let chatRoot: ReactFiber | null = null;
+  let chatFiber: ReactFiber | null = null;
   let threadBridge: NativeThreadBridgeHandle | null = null;
 
   const findLatestNativeMessage = (id: string): NativeMessage | null => {
@@ -126,7 +153,7 @@ export function createKickChatMessageBridge(onMessages: (messages: unknown[]) =>
   const actions: KickChatActions = {
     openThread: (message): boolean => {
       const { threadId, messageId } = message.reply ?? {};
-      const open = threadId && messageId && chatRoot ? findNativeThreadAction(chatRoot) : null;
+      const open = threadId && messageId && chatFiber ? findNativeThreadAction(chatFiber) : null;
       if (open && threadId && messageId) {
         open({ thread_parent_id: threadId, scroll_target_id: messageId });
         return true;
@@ -146,7 +173,7 @@ export function createKickChatMessageBridge(onMessages: (messages: unknown[]) =>
         type: message.reply ? 'reply' : 'message',
         ...(message.reply?.threadId ? { thread_parent_id: message.reply.threadId } : {}),
       };
-      const controller = chatRoot ? findNativeReplyController(chatRoot) : null;
+      const controller = chatFiber ? findNativeReplyController(chatFiber) : null;
       if (!controller) return false;
       controller.setReplyingMessage(nativeMessage);
       controller.editor?.current?.focus?.();
@@ -158,7 +185,7 @@ export function createKickChatMessageBridge(onMessages: (messages: unknown[]) =>
     actions,
     clear: (): void => {
       latestEntries = [];
-      chatRoot = null;
+      chatFiber = null;
       threadBridge = null;
     },
     publish: (entries): void => {
@@ -167,7 +194,11 @@ export function createKickChatMessageBridge(onMessages: (messages: unknown[]) =>
       onMessages(entries);
     },
     setChatFiber: (fiber): void => {
-      chatRoot = getCurrentRoot(fiber);
+      if (chatFiber && chatFiber !== fiber && chatFiber !== fiber.alternate) {
+        latestEntries = [];
+        threadBridge = null;
+      }
+      chatFiber = fiber;
     },
     setThreadBridge: (bridge): void => {
       threadBridge = bridge;

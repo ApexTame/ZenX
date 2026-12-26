@@ -1,4 +1,5 @@
 import { getReplayChatHistory, getReplayRetryDelayMs, isRetryableReplayError } from '~/lib/Kick/getChat';
+import { sleepAbortable } from '~/lib/http';
 import { createReplayBuffer, parseReplayTime, toOldestFirst, upperBoundDisplayAt } from '~/common/chat/replayTimeline';
 import type { ReplaySegment } from '~/common/chat/replayTimeline';
 import type { ChatMessage } from '~/types/chat';
@@ -23,7 +24,7 @@ interface PublishedWindow {
   lastId: string | null;
 }
 
-type TimerKey = 'scrub' | 'loading' | 'retry';
+type TimerKey = 'scrub' | 'loading';
 
 const SeekPaintCount = 40;
 const SeekBurstMs = 600;
@@ -68,19 +69,21 @@ export function createReplayChat(options: ReplayChatOptions) {
       : null,
   };
   const limits = { base: clampLimit(options.historyLimit), active: clampLimit(options.historyLimit) };
-  const retry = { attempts: 0, after: 0 };
+  const retry = { attempts: 0, after: 0, stopped: false };
 
   let segment: ReplaySegment | null = null;
   let request: { kind: 'seek' | 'prefetch' | 'previous'; playhead: number; controller: AbortController } | null = null;
   let published: PublishedWindow | null = null;
   let messagesPerSecond = 2;
+  let budgetEnd = -Infinity;
   let lastSeekAt = -Infinity;
   let seekBurst = false;
   let loading = true;
+  let failed = false;
   let disposed = false;
 
   const clearTimer = (key?: TimerKey): void => {
-    const keys: TimerKey[] = key ? [key] : ['scrub', 'loading', 'retry'];
+    const keys: TimerKey[] = key ? [key] : ['scrub', 'loading'];
     for (const name of keys) {
       if (!timers[name]) continue;
       clearTimeout(timers[name]);
@@ -89,8 +92,10 @@ export function createReplayChat(options: ReplayChatOptions) {
   };
 
   const setLoading = (next: boolean): void => {
-    if (loading === next) return;
+    // A successful retry can finish before the delayed loading indicator appears.
+    if (loading === next && !failed) return;
     loading = next;
+    failed = false;
     options.onLoadingChange(next);
   };
 
@@ -153,23 +158,29 @@ export function createReplayChat(options: ReplayChatOptions) {
     options.onReplace(entries.slice(start, end).map((entry) => entry.message));
   };
 
+  const fetchPage = async (cursor: string, signal: AbortSignal) => {
+    for (;;) {
+      // Keep the failed cursor and earlier pages. A new seek still respects Kick's backoff.
+      const delay = retry.after - Date.now();
+      if (delay > 0) await sleepAbortable(delay, signal);
+      signal.throwIfAborted();
+      try {
+        return await getReplayChatHistory(options.channelId, cursor, signal);
+      } catch (error) {
+        if (signal.aborted || retry.attempts >= 3 || !isRetryableReplayError(error)) throw error;
+        retry.after = Date.now() + getReplayRetryDelayMs(error, retry.attempts);
+        retry.attempts += 1;
+      }
+    }
+  };
+
   const handleError = (error: unknown, signal: AbortSignal): void => {
     if (signal.aborted || disposed) return;
-    const delay = getReplayRetryDelayMs(error, retry.attempts);
-    retry.attempts += 1;
-    retry.after = Date.now() + delay;
-
-    if (isRetryableReplayError(error) && retry.attempts <= 3) {
-      clearTimer('retry');
-      timers.retry = setTimeout(() => {
-        delete timers.retry;
-        if (!disposed) sync(false);
-      }, delay);
-      return;
-    }
-
+    // Older pages are requested explicitly. A failed scrollback must not stop forward playback.
+    retry.stopped = request?.kind !== 'previous';
     clearTimer('loading');
     setLoading(false);
+    failed = true;
     options.onError(error instanceof Error ? error.message : 'Could not synchronize replay chat.');
   };
 
@@ -194,6 +205,7 @@ export function createReplayChat(options: ReplayChatOptions) {
   };
 
   const runFetch = (kind: 'seek' | 'prefetch', target: number, stopAt: number, base: ReplaySegment | null): void => {
+    retry.attempts = 0;
     const controller = new AbortController();
     const active = { kind, playhead: playback.playhead, controller };
     request = active;
@@ -220,7 +232,6 @@ export function createReplayChat(options: ReplayChatOptions) {
       const finish = (forceReplace: boolean): void => {
         // A seek lands in unrelated chat, so its own density replaces the estimate instead of nudging it.
         messagesPerSecond = base ? (messagesPerSecond + measureRate()) / 2 : measureRate();
-        retry.attempts = 0;
         commit(forceReplace);
       };
 
@@ -230,7 +241,7 @@ export function createReplayChat(options: ReplayChatOptions) {
           break;
         }
         const currentCursor = BigInt(cursor);
-        const page = await getReplayChatHistory(options.channelId, cursor, controller.signal);
+        const page = await fetchPage(cursor, controller.signal);
         controller.signal.throwIfAborted();
 
         collected = [...toOldestFirst(page.messages), ...collected];
@@ -243,7 +254,7 @@ export function createReplayChat(options: ReplayChatOptions) {
         if (rawOldest !== null && rawOldest < oldest) oldest = rawOldest;
 
         const next = nextCursor(page.cursor, currentCursor);
-        if (!next || page.messages.length === 0 || (rawOldest !== null && rawOldest <= vodStart)) {
+        if (!next || (rawOldest !== null && rawOldest <= vodStart)) {
           exhausted = true;
           cursor = null;
         } else {
@@ -269,7 +280,8 @@ export function createReplayChat(options: ReplayChatOptions) {
         }
       }
 
-      // Reached page budget (e.g., mega-raid): commit what loaded instead of failing chat.
+      // A filtered window may still be short after 24 pages. Don't refetch it on every tick.
+      budgetEnd = Math.max(playback.playhead, base?.end ?? target);
       finish(true);
     })()
       .catch((error: unknown) => handleError(error, controller.signal))
@@ -281,7 +293,7 @@ export function createReplayChat(options: ReplayChatOptions) {
   };
 
   const sync = (forceSeek: boolean): void => {
-    if (disposed || request || Date.now() < retry.after) return;
+    if (disposed || request || retry.stopped || playback.playhead <= budgetEnd) return;
 
     const current = playbackSegment();
     // Once playback outruns the cache by a full list, filling the gap would only load rows that scroll straight off.
@@ -329,9 +341,8 @@ export function createReplayChat(options: ReplayChatOptions) {
       if (disposed || !Number.isFinite(seconds)) return;
       updateMeta(seconds, playback.rate, durationSeconds);
       limits.active = limits.base;
-      retry.attempts = 0;
-      // Leave a scheduled retry in place so repeated skips cannot hammer Kick through a rate limit.
-      if (!timers.retry) retry.after = 0;
+      budgetEnd = -Infinity;
+      retry.stopped = false;
 
       if (dragging) {
         const now = performance.now();
@@ -343,7 +354,7 @@ export function createReplayChat(options: ReplayChatOptions) {
       if (cached && buffer.hasHistoryAt(cached, playback.playhead, Math.min(SeekPaintCount, limits.active), 180_000)) {
         clearTimer('scrub');
         clearTimer('loading');
-        if (cached !== segment || request?.kind === 'seek') cancelRequest();
+        if (cached !== segment || request?.kind !== 'prefetch') cancelRequest();
         segment = cached;
         setLoading(false);
         publish(cached, true);
@@ -381,6 +392,7 @@ export function createReplayChat(options: ReplayChatOptions) {
     setHistoryLimit(nextLimit: number): void {
       const normalized = clampLimit(nextLimit);
       if (normalized === limits.base) return;
+      if (request?.kind === 'previous') cancelRequest();
       limits.base = normalized;
       limits.active = normalized;
       if (segment && segment.start <= playback.playhead && playback.playhead <= segment.end) {
@@ -390,7 +402,7 @@ export function createReplayChat(options: ReplayChatOptions) {
     },
 
     async loadPrevious(): Promise<void> {
-      if (disposed || limits.active >= 1_000) return;
+      if (disposed) return;
       const current = currentSegment();
       if (!current) return;
 
@@ -412,7 +424,8 @@ export function createReplayChat(options: ReplayChatOptions) {
         cancelRequest();
       }
 
-      limits.active = nextLimit;
+      retry.attempts = 0;
+      retry.stopped = false;
       const controller = new AbortController();
       const active = { kind: 'previous' as const, playhead: playback.playhead, controller };
       request = active;
@@ -429,7 +442,7 @@ export function createReplayChat(options: ReplayChatOptions) {
             break;
           }
           const currentCursor = BigInt(cursor);
-          const page = await getReplayChatHistory(options.channelId, cursor, controller.signal);
+          const page = await fetchPage(cursor, controller.signal);
           controller.signal.throwIfAborted();
           collected = [...toOldestFirst(page.messages), ...collected];
 
@@ -437,7 +450,7 @@ export function createReplayChat(options: ReplayChatOptions) {
           if (rawOldest !== null && rawOldest < oldest) oldest = rawOldest;
 
           const next = nextCursor(page.cursor, currentCursor);
-          if (!next || page.messages.length === 0 || (rawOldest !== null && rawOldest <= vodStart)) {
+          if (!next || (rawOldest !== null && rawOldest <= vodStart)) {
             exhausted = true;
             cursor = null;
             break;
@@ -445,6 +458,7 @@ export function createReplayChat(options: ReplayChatOptions) {
           cursor = next;
         }
 
+        limits.active = nextLimit;
         commitWindow(exhausted ? vodStart : oldest, current.end, collected, cursor, exhausted, true);
       } catch (error) {
         handleError(error, controller.signal);

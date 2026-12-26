@@ -35,7 +35,7 @@ export function useUserCardIdentity() {
     chatroomId !== null &&
     currentUserId !== null &&
     subscriptionEnabled &&
-    profile.value.isSubscribed !== true;
+    profile.value.isSubscribed === false;
   const senderWithRoles = useMemo(() => {
     const sourceBadges = profile.value.badges?.length ? profile.value.badges : sender.identity.badges;
     const sourceImages = profile.value.badgesV2?.length ? profile.value.badgesV2 : (sender.identity.badges_v2 ?? []);

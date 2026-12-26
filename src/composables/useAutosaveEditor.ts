@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { requireStoredSettings } from '~/db/moduleSettings';
 import { log } from '~/lib/logger';
 
 interface AutosaveEditorOptions<Value> {
@@ -40,6 +41,8 @@ export function useAutosaveEditor<Value>({
 
     const hydrate = async (): Promise<boolean> => {
       try {
+        await requireStoredSettings();
+        if (!active) return false;
         const storedValue = await load();
         if (!active) return false;
         if (revision === 0 && storedValue !== null) {

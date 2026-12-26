@@ -1,8 +1,9 @@
 import { getChannel } from '~/lib/Kick/getChannel';
 import { getReplayChatSample } from '~/lib/Kick/getChat';
 import { getVodReplaySource } from '~/lib/Kick/getVideo';
+import { log } from '~/lib/logger';
 import { getEmoteLoadState, getLoadedEmotes, subscribeToEmotes } from '~/store/emotes/emoteStore';
-import { analyzeTimelineSample, createTimelineBin, getTimelineMarkers } from './vodChatTimeline';
+import { analyzeTimelineSample, createTimelineBin, getTimelineEmotes, getTimelineMarkers } from './vodChatTimeline';
 import type { TimelineBin, TimelineMarker } from './vodChatTimeline';
 import type { EmoteMap } from '~/types/emotes';
 
@@ -55,10 +56,16 @@ export function createVodChatHeatmapStore() {
   let controller: AbortController | null = null;
   let stopEmotes: (() => void) | null = null;
   const listeners = new Set<() => void>();
-  const cache = new Map<string, HeatmapSnapshot>();
+  const cache = new Map<string, { snapshot: HeatmapSnapshot; authoritativeDuration: boolean }>();
   const publish = (next: HeatmapSnapshot): void => {
     snapshot = next;
-    listeners.forEach((listener) => listener());
+    listeners.forEach((listener) => {
+      try {
+        listener();
+      } catch (error) {
+        log.warn('Could not update a VOD timeline listener', error);
+      }
+    });
   };
   const cancel = (): void => {
     stopEmotes?.();
@@ -75,22 +82,35 @@ export function createVodChatHeatmapStore() {
       if (!playerDuration || durationMatches(snapshot.duration, playerDuration)) return;
     }
     cancel();
-    authoritativeDuration = false;
     const cached = cache.get(videoId);
-    if (cached && (!playerDuration || durationMatches(cached.duration, playerDuration))) {
-      cache.delete(videoId);
-      cache.set(videoId, cached);
-      publish(cached);
-      return;
-    }
+    authoritativeDuration = false;
     const request = new AbortController();
     controller = request;
     const { signal } = request;
     let duration = playerDuration;
-    let bins = duration > 0 ? buildBins(duration) : [];
-    publish({ videoId, duration, status: 'loading', bins, markers: [], activity: bins.map(() => 0) });
+    let bins: TimelineBin[] = [];
+    const analyzedWith: (EmoteMap | undefined)[] = [];
+    const emptyEmotes: EmoteMap = new Map();
+    const emotes = () => (getEmoteLoadState().channelSlug === channelSlug ? getLoadedEmotes() : emptyEmotes);
+    const state = (status: HeatmapSnapshot['status']): HeatmapSnapshot => ({
+      videoId,
+      duration,
+      status,
+      bins: [...bins],
+      activity: bins.map((bin) => bin.rate),
+      markers: getTimelineMarkers(bins),
+    });
 
-    (async (): Promise<void> => {
+    const loadBins = async (): Promise<boolean> => {
+      if (cached?.authoritativeDuration && (!playerDuration || cached.snapshot.duration === playerDuration)) {
+        authoritativeDuration = true;
+        duration = cached.snapshot.duration;
+        bins = [...cached.snapshot.bins];
+        publish(cached.snapshot);
+        return true;
+      }
+      bins = duration > 0 ? buildBins(duration) : [];
+      publish(state('loading'));
       const channel = await getChannel(channelSlug, signal);
       signal.throwIfAborted();
       const source = await getVodReplaySource(videoId, channel.id, channel.slug, signal);
@@ -99,10 +119,10 @@ export function createVodChatHeatmapStore() {
       // or reused <video> element from a previous VOD cannot lock in the wrong range.
       if (source.durationSeconds && source.durationSeconds > 0) {
         authoritativeDuration = true;
-        if (!durationMatches(duration, source.durationSeconds)) {
+        if (duration !== source.durationSeconds) {
           duration = source.durationSeconds;
           bins = buildBins(duration);
-          publish({ videoId, duration, status: 'loading', bins, markers: [], activity: bins.map(() => 0) });
+          publish(state('loading'));
         }
       }
       if (duration <= 0) {
@@ -110,55 +130,44 @@ export function createVodChatHeatmapStore() {
           cancel();
           publish(emptySnapshot());
         }
-        return;
+        return false;
       }
 
-      const cachedAuthoritative = cache.get(videoId);
-      if (cachedAuthoritative && durationMatches(cachedAuthoritative.duration, duration)) {
-        cache.delete(videoId);
-        cache.set(videoId, cachedAuthoritative);
-        publish(cachedAuthoritative);
-        return;
+      if (cached?.snapshot.duration === duration) {
+        bins = [...cached.snapshot.bins];
+        publish(cached.snapshot);
+        return true;
       }
 
       const count = bins.length;
-      const pages: unknown[][] = Array.from({ length: count }, () => []);
-      const analyzedWith = new Array<EmoteMap | undefined>(count);
-      const emptyEmotes: EmoteMap = new Map();
-      const emotes = () => (getEmoteLoadState().channelSlug === channelSlug ? getLoadedEmotes() : emptyEmotes);
       let next = 0;
       let lastPublish = 0;
       const failed = new Set<number>();
-      const state = (status: HeatmapSnapshot['status']): HeatmapSnapshot => ({
-        videoId,
-        duration,
-        status,
-        bins: [...bins],
-        activity: bins.map((bin) => bin.rate),
-        markers: getTimelineMarkers(bins),
-      });
       const sampleBin = async (index: number): Promise<void> => {
         signal.throwIfAborted();
         const bin = bins[index];
+        let messages: unknown[];
         try {
-          const messages = await getReplayChatSample(
-            channel.id,
-            Math.floor(source.startedAt + bin.end * 1_000),
-            signal,
-          );
-          signal.throwIfAborted();
-          pages[index] = messages;
-          analyzedWith[index] = emotes();
-          bins[index] = analyzeTimelineSample(messages, bin, source.startedAt, analyzedWith[index]!);
-          failed.delete(index);
-          const now = performance.now();
-          if (now - lastPublish >= 200) {
-            lastPublish = now;
-            publish(state('loading'));
-          }
+          messages = await getReplayChatSample(channel.id, Math.floor(source.startedAt + bin.end * 1_000), signal);
         } catch (error) {
           if (signal.aborted) throw error;
           failed.add(index);
+          return;
+        }
+        signal.throwIfAborted();
+        failed.delete(index);
+        const current = emotes();
+        try {
+          bins[index] = analyzeTimelineSample(messages, bin, source.startedAt, current);
+          analyzedWith[index] = current;
+        } catch (error) {
+          log.warn('Could not analyze a VOD chat sample', error);
+          return;
+        }
+        const now = performance.now();
+        if (now - lastPublish >= 200) {
+          lastPublish = now;
+          publish(state('loading'));
         }
       };
       const sample = async (): Promise<void> => {
@@ -180,16 +189,23 @@ export function createVodChatHeatmapStore() {
         signal.throwIfAborted();
       }
 
-      if (failed.size > Math.floor(count * 0.2) || bins.every((bin) => !bin.loaded)) {
-        throw new Error(`Could not load VOD chat timeline (${failed.size}/${count} bins failed).`);
+      const missing = bins.filter((bin) => !bin.loaded).length;
+      if (missing > Math.floor(count * 0.2)) {
+        throw new Error(`Could not load VOD chat timeline (${missing}/${count} bins failed).`);
       }
+      return missing === 0;
+    };
 
+    (async (): Promise<void> => {
+      const complete = await loadBins();
+      signal.throwIfAborted();
       const reconcileEmotes = async (loadedEmotes: EmoteMap): Promise<void> => {
         let chunkStarted = performance.now();
-        for (let index = 0; index < count; index += 1) {
+        for (let index = 0; index < bins.length; index += 1) {
           signal.throwIfAborted();
-          if (bins[index].loaded && analyzedWith[index] !== loadedEmotes) {
-            bins[index] = analyzeTimelineSample(pages[index], bins[index], source.startedAt, loadedEmotes);
+          const bin = bins[index];
+          if (bin.loaded && analyzedWith[index] !== loadedEmotes) {
+            bins[index] = { ...bin, emotes: getTimelineEmotes(bin.emoteSamples, loadedEmotes) };
             analyzedWith[index] = loadedEmotes;
           }
           if (performance.now() - chunkStarted >= 6) {
@@ -199,11 +215,11 @@ export function createVodChatHeatmapStore() {
           }
         }
       };
-      const complete = failed.size === 0;
       const publishReady = (): void => {
         const ready = state('ready');
         if (complete) {
-          cache.set(videoId, ready);
+          cache.delete(videoId);
+          cache.set(videoId, { snapshot: ready, authoritativeDuration });
           if (cache.size > 3) cache.delete(cache.keys().next().value!);
         }
         publish(ready);
@@ -234,7 +250,7 @@ export function createVodChatHeatmapStore() {
             if (pending && !signal.aborted) refreshEmotes();
           });
       };
-      // Retain only this active VOD's bounded pages; cancellation releases the subscription and pages.
+      // Cached bins keep only the sampled text and times needed to follow provider changes.
       stopEmotes = subscribeToEmotes(refreshEmotes);
       await reconcileEmotes(emotes());
       signal.throwIfAborted();

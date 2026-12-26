@@ -17,5 +17,6 @@ export function parseVodChatWidth(value: string): number {
 
 export function getInitialChatWidth(kickWidth: string, measuredWidth: number): number {
   const parsedKickWidth = Number.parseFloat(kickWidth);
-  return clampVodChatWidth(Number.isFinite(parsedKickWidth) ? parsedKickWidth : measuredWidth);
+  if (Number.isFinite(parsedKickWidth) && parsedKickWidth > 0) return clampVodChatWidth(parsedKickWidth);
+  return measuredWidth > 0 ? clampVodChatWidth(measuredWidth) : VodChatWidthDefault;
 }

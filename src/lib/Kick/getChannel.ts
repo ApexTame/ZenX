@@ -10,7 +10,7 @@ interface KickChatroom {
   followers_mode: boolean;
   subscribers_mode: boolean;
   emotes_mode: boolean;
-  message_interval: number;
+  message_interval?: number | null;
 }
 
 export interface KickChannel {
@@ -36,16 +36,10 @@ export interface FollowedChannelsPage {
 export type FollowedChannelsRequest = (url: string, init: RequestInit) => Promise<Response>;
 
 export function normalizeChannelSlug(value: string): string {
-  const normalized = value
-    .trim()
-    .toLocaleLowerCase()
-    .replace(/^https?:\/\/(?:www\.)?kick\.com\//u, '');
-  return (
-    normalized
-      .replace(/^@/u, '')
-      .split(/[/?#]/u)[0]
-      ?.replace(/[^a-z0-9_-]/gu, '') ?? ''
-  );
+  const normalized = value.trim().toLowerCase();
+  const link = /^(?:https?:\/\/)?(?:www\.)?kick\.com\/([^/?#]*)/u.exec(normalized);
+  const slug = (link?.[1] ?? normalized).replace(/^@/u, '');
+  return /^[a-z0-9_-]{1,100}$/u.test(slug) ? slug : '';
 }
 
 // Also passed into IVS workers; keep runtime dependencies inside this function.

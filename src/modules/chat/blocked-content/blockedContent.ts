@@ -1,6 +1,6 @@
 import { asRecord } from '~/common/objects';
 import { tokenizeChatMessage } from '~/common/chat/tokenizeChatMessage';
-import { getModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
+import { getModuleSetting, saveModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import type { ChatMessage } from '~/types/chat';
 import type { EmoteMap } from '~/types/emotes';
 
@@ -62,7 +62,7 @@ export async function getBlockedContentSettings(): Promise<BlockedContentSetting
 }
 
 export async function saveBlockedContentSettings(settings: BlockedContentSettings): Promise<void> {
-  await setModuleSetting(BlockedContentSettingId, JSON.stringify({ version: 1, ...settings }));
+  await saveModuleSetting(BlockedContentSettingId, JSON.stringify({ version: 1, ...settings }));
 }
 
 export async function hasBlockedContentSettings(): Promise<boolean> {

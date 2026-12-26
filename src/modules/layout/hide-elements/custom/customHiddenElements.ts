@@ -1,8 +1,7 @@
 import { asRecord } from '~/common/objects';
 import { getReactFiber, getReactRoot, visitReactFibers } from '~/composables/UseReactHook';
 import type { ReactFiber } from '~/composables/UseReactHook';
-import { getModuleSetting, readModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
-import { log } from '~/lib/logger';
+import { readModuleSetting, subscribeModuleSetting, updateModuleSetting } from '~/db/moduleSettings';
 import { hideElement } from '~/modules/layout/hide-elements/HideElement';
 
 export const CustomHide = {
@@ -85,8 +84,6 @@ const IgnoredComponents = new Set([
   'Slottable',
   'Suspense',
 ]);
-
-let pendingWrite = Promise.resolve();
 
 function isZenxRoot(fiber: ReactFiber | null): boolean {
   let current = fiber;
@@ -388,9 +385,10 @@ export function extractCustomHiddenCandidate(
   element: HTMLElement,
   hosts: readonly ReactFiber[],
 ): CustomHiddenCandidate | null {
-  const fiber = getPickableHostFiber(element);
+  // React's property on the DOM node may still point at the previous alternate.
+  const fiber = hosts.find((host) => host.stateNode === element);
   const props = asRecord(fiber?.memoizedProps);
-  if (!fiber || typeof fiber.type !== 'string' || !props) return null;
+  if (!fiber || typeof fiber.type !== 'string' || !props || !canHideElement(element) || isZenxRoot(fiber)) return null;
 
   const tag = fiber.type;
   let prop: string | undefined;
@@ -438,7 +436,7 @@ export function extractCustomHiddenCandidate(
   return bestCount ? makeCandidate(bestSelector, bestCount) : null;
 }
 
-function getRuleSignature(rule: CustomHiddenSelector): string {
+export function getRuleSignature(rule: CustomHiddenSelector): string {
   return JSON.stringify([
     rule.tag,
     rule.prop ?? '',
@@ -505,37 +503,33 @@ export function parseCustomHiddenRules(value: unknown): CustomHiddenRule[] {
   return rules;
 }
 
-function updateCustomHiddenRules(update: (rules: CustomHiddenRule[]) => CustomHiddenRule[]): void {
-  pendingWrite = pendingWrite
-    .then(async () => {
-      const rules = parseCustomHiddenRules(await getModuleSetting(CustomHide.data));
-      const next = update(rules).slice(0, CustomHide.limit);
-      await setModuleSetting(CustomHide.data, JSON.stringify(next));
-    })
-    .catch((error: unknown) => log.warn('Could not save custom hidden elements.', error));
+function updateCustomHiddenRules(update: (rules: CustomHiddenRule[]) => CustomHiddenRule[]): Promise<void> {
+  return updateModuleSetting(CustomHide.data, (value) => JSON.stringify(update(parseCustomHiddenRules(value))));
 }
 
-export function addCustomHiddenRule(rule: CustomHiddenCandidate['rule']): void {
+export function addCustomHiddenRule(rule: CustomHiddenCandidate['rule']): Promise<void> {
   const signature = getRuleSignature(rule);
-  updateCustomHiddenRules((rules) => {
+  const id = crypto.randomUUID();
+  return updateCustomHiddenRules((rules) => {
     const existing = rules.find((entry) => getRuleSignature(entry) === signature);
     if (existing) return rules.map((entry) => (entry === existing ? { ...entry, enabled: true } : entry));
-    return [{ id: crypto.randomUUID(), enabled: true, ...rule }, ...rules];
+    if (rules.length >= CustomHide.limit) throw new Error('Hidden element limit reached.');
+    return [{ id, enabled: true, ...rule }, ...rules];
   });
 }
 
-export function toggleCustomHiddenRule(id: string, enabled: boolean): void {
-  updateCustomHiddenRules((rules) => rules.map((rule) => (rule.id === id ? { ...rule, enabled } : rule)));
+export function toggleCustomHiddenRule(id: string, enabled: boolean): Promise<void> {
+  return updateCustomHiddenRules((rules) => rules.map((rule) => (rule.id === id ? { ...rule, enabled } : rule)));
 }
 
-export function renameCustomHiddenRule(id: string, label: string): void {
+export function renameCustomHiddenRule(id: string, label: string): Promise<void> {
   const trimmed = label.trim().slice(0, CustomHide.labelLimit);
-  if (!trimmed) return;
-  updateCustomHiddenRules((rules) => rules.map((rule) => (rule.id === id ? { ...rule, label: trimmed } : rule)));
+  if (!trimmed) return Promise.resolve();
+  return updateCustomHiddenRules((rules) => rules.map((rule) => (rule.id === id ? { ...rule, label: trimmed } : rule)));
 }
 
-export function removeCustomHiddenRule(id: string): void {
-  updateCustomHiddenRules((rules) => rules.filter((rule) => rule.id !== id));
+export function removeCustomHiddenRule(id: string): Promise<void> {
+  return updateCustomHiddenRules((rules) => rules.filter((rule) => rule.id !== id));
 }
 
 export function startCustomHiddenElements(): () => void {

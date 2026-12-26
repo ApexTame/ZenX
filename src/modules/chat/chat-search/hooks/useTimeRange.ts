@@ -5,32 +5,37 @@ import {
   getSearchRangeError,
   parseSearchTime,
 } from '~/modules/chat/chat-search/core/searchTime';
+import type { SearchClock } from '~/modules/chat/chat-search/core/searchTime';
 import type { SearchTimeMode } from '~/modules/chat/chat-search/core/searchTypes';
 
-export function useTimeRange(video: HTMLVideoElement | null, offset: number) {
+export function useTimeRange(video: HTMLVideoElement | null, clock: SearchClock) {
   const [duration, setDuration] = useState(video?.duration ?? 0);
-  const [draft, setDraft] = useState<{ mode: SearchTimeMode; from: string; to: string }>({
+  // Keep known playback positions numeric. A wall-clock string can denote two different instants.
+  const [draft, setDraft] = useState<{ mode: SearchTimeMode; from: string | number; to: string | number }>({
     mode: 'vod',
     from: '',
     to: '',
   });
   const [applied, setApplied] = useState<{ from: number; to: number } | null>(null);
 
-  const available = Number.isFinite(duration) && duration > 0 && offset > 0;
-  const from = parseSearchTime(draft.from, draft.mode, offset) ?? 0;
-  const to = parseSearchTime(draft.to, draft.mode, offset, from) ?? duration;
+  const available = Number.isFinite(duration) && duration > 0 && clock.origin > 0;
+  const canUseCurrent = available && Boolean(video?.isConnected && Number.isFinite(video.currentTime));
+  const from = typeof draft.from === 'number' ? draft.from : (parseSearchTime(draft.from, draft.mode, clock) ?? 0);
+  const to = typeof draft.to === 'number' ? draft.to : (parseSearchTime(draft.to, draft.mode, clock, from) ?? duration);
   const error = available ? getSearchRangeError(from, to, duration, draft.mode) : null;
   const valid = available && error === null;
 
   const format = useCallback(
     (seconds: number, mode = draft.mode): string =>
-      mode === 'local' ? formatLocalSearchTime(offset + seconds * 1_000) : formatSearchTime(seconds),
-    [draft.mode, offset],
+      mode === 'local' ? formatLocalSearchTime(clock.timestamp(seconds)) : formatSearchTime(seconds),
+    [clock, draft.mode],
   );
 
   useEffect(() => {
     if (!video) return;
-    const sync = (): void => setDuration(video.duration);
+    const sync = (): void => {
+      if (Number.isFinite(video.duration) && video.duration > 0) setDuration(video.duration);
+    };
     video.addEventListener('durationchange', sync);
     sync();
     return (): void => video.removeEventListener('durationchange', sync);
@@ -49,18 +54,20 @@ export function useTimeRange(video: HTMLVideoElement | null, offset: number) {
       if (!available) return;
       setDraft({
         mode,
-        from: format(valid ? from : (applied?.from ?? 0), mode),
-        to: format(valid ? to : (applied?.to ?? duration), mode),
+        from: valid ? from : (applied?.from ?? 0),
+        to: valid ? to : (applied?.to ?? duration),
       });
     },
-    [applied, available, duration, format, from, to, valid],
+    [applied, available, duration, from, to, valid],
   );
 
   const useCurrent = useCallback(
     (field: 'from' | 'to'): void => {
-      if (video && available) setDraft((current) => ({ ...current, [field]: format(video.currentTime) }));
+      if (!available || !video?.isConnected || !Number.isFinite(video.currentTime)) return;
+      const seconds = Math.floor(video.currentTime);
+      setDraft((current) => ({ ...current, [field]: seconds }));
     },
-    [available, format, video],
+    [available, video],
   );
 
   const apply = useCallback((): void => {
@@ -78,7 +85,10 @@ export function useTimeRange(video: HTMLVideoElement | null, offset: number) {
   const input = useMemo(
     () => ({
       ...draft,
+      from: typeof draft.from === 'number' ? format(draft.from) : draft.from,
+      to: typeof draft.to === 'number' ? format(draft.to) : draft.to,
       available,
+      canUseCurrent,
       wholeVod,
       summary,
       error,
@@ -95,6 +105,7 @@ export function useTimeRange(video: HTMLVideoElement | null, offset: number) {
     [
       apply,
       available,
+      canUseCurrent,
       draft,
       duration,
       error,

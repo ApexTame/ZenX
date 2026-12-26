@@ -1,17 +1,17 @@
 import type { ChatEmote } from '~/types/emotes';
-import { findReactComponent, findReactHost, getReactFiber } from '~/composables/UseReactHook';
+import { findReactComponent, getReactFiber } from '~/composables/UseReactHook';
 
 import { asRecord } from '~/common/objects';
 import type { EditorNode, EditorNodeConstructor, EditorSelection, KickEditor, KickEditorElement } from '~/types/editor';
 
 const capturedSelections = new WeakMap<KickEditor, EditorSelection>();
-const patchedNodes = new WeakSet<object>();
-const sevenTvEmotes = new Map<string, ChatEmote>();
-const sevenTvNodeIds = new Map<string, number>();
+const sevenTvEmotes = new WeakMap<EditorNode, ChatEmote>();
+const trackedEditors = new WeakSet<KickEditor>();
+const clonePatches = new WeakMap<EditorNodeConstructor, { references: number; restore: () => void }>();
 let nextSevenTvNodeId = -1;
 
 interface InsertEditorEmoteOptions {
-  input?: KickEditorElement | null;
+  input: KickEditorElement | null;
   replaceBefore?: number;
   restoreCapturedSelection?: boolean;
 }
@@ -22,11 +22,6 @@ export function getEmoteInput(wrapper: HTMLElement): KickEditorElement | null {
     getReactFiber(wrapper),
   )?.stateNode;
   return input instanceof HTMLElement ? (input as KickEditorElement) : null;
-}
-
-function getEditor(input?: KickEditorElement | null): KickEditor | null {
-  const element = input === undefined ? findReactHost((props) => props.contentEditable === true) : input;
-  return (element as KickEditorElement | null)?.__lexicalEditor ?? null;
 }
 
 function getSelectionContext(selection: EditorSelection): { before: string; after: string } {
@@ -50,16 +45,6 @@ function insertWithSpacing(selection: EditorSelection, node: EditorNode): void {
   if (context.before && !/\s/u.test(context.before)) selection.insertText(' ');
   selection.insertNodes([node]);
   if (!context.after || !/\s/u.test(context.after)) selection.insertText(' ');
-}
-
-function getSevenTvNodeId(emote: ChatEmote): number {
-  const key = `${emote.id}:${emote.name}`;
-  const existingId = sevenTvNodeIds.get(key);
-  if (existingId !== undefined) return existingId;
-  const nodeId = nextSevenTvNodeId;
-  nextSevenTvNodeId -= 1;
-  sevenTvNodeIds.set(key, nodeId);
-  return nodeId;
 }
 
 function createSevenTvImage(nativeElement: unknown, emote: ChatEmote): unknown {
@@ -91,39 +76,80 @@ function createSevenTvImage(nativeElement: unknown, emote: ChatEmote): unknown {
   };
 }
 
-function patchSevenTvRenderer(EmoteNode: EditorNodeConstructor): boolean {
-  const prototype = EmoteNode.prototype;
-  if (patchedNodes.has(prototype)) return true;
+function renderSevenTvNode(node: EditorNode, emote: ChatEmote): EditorNode {
+  const nativeDecorate = node.decorate;
+  sevenTvEmotes.set(node, emote);
+  // Keep methods out of the node's serializable fields.
+  Object.defineProperties(node, {
+    decorate: {
+      value(this: EditorNode, ...args: unknown[]): unknown {
+        return createSevenTvImage(nativeDecorate.apply(this, args), emote);
+      },
+    },
+    getTextContent: { value: () => emote.name },
+  });
+  return node;
+}
 
-  const nativeDecorate = prototype.decorate;
-  const nativeGetTextContent = prototype.getTextContent;
-  if (typeof nativeDecorate !== 'function' || typeof nativeGetTextContent !== 'function') return false;
+interface LexicalEmoteNode extends EditorNodeConstructor {
+  clone?: (node: EditorNode) => EditorNode;
+}
 
-  prototype.decorate = function decorate(...args: unknown[]): unknown {
-    const nativeElement = nativeDecorate.apply(this, args);
-    const emote = sevenTvEmotes.get(String(this.__emoteId));
-    return emote ? createSevenTvImage(nativeElement, emote) : nativeElement;
+// Lexical copies nodes for edits. Carry the renderer onto those copies without retaining deleted nodes or history.
+function retainClonePatch(EmoteNode: LexicalEmoteNode): (() => void) | undefined {
+  let patch = clonePatches.get(EmoteNode);
+  if (!patch) {
+    const nativeClone = EmoteNode.clone;
+    if (typeof nativeClone !== 'function') return;
+    const clone = function (this: LexicalEmoteNode, node: EditorNode): EditorNode {
+      const copy = nativeClone.call(this, node);
+      const emote = sevenTvEmotes.get(node);
+      return emote ? renderSevenTvNode(copy, emote) : copy;
+    };
+    if (!Reflect.set(EmoteNode, 'clone', clone)) return;
+    patch = {
+      references: 0,
+      restore: () => {
+        if (EmoteNode.clone === clone) Reflect.set(EmoteNode, 'clone', nativeClone);
+      },
+    };
+    clonePatches.set(EmoteNode, patch);
+  }
+  patch.references++;
+  return () => {
+    if (--patch.references) return;
+    patch.restore();
+    clonePatches.delete(EmoteNode);
   };
-  prototype.getTextContent = function getTextContent(): string {
-    return sevenTvEmotes.get(String(this.__emoteId))?.name ?? nativeGetTextContent.call(this);
-  };
-  patchedNodes.add(prototype);
-  return true;
+}
+
+function trackSevenTvCopies(
+  editor: KickEditor & { registerRootListener?: (listener: (root: HTMLElement | null) => void) => () => void },
+  EmoteNode: LexicalEmoteNode,
+): void {
+  if (trackedEditors.has(editor) || typeof editor.registerRootListener !== 'function') return;
+  trackedEditors.add(editor);
+  let release: (() => void) | undefined;
+  editor.registerRootListener((root) => {
+    if (root) release ??= retainClonePatch(EmoteNode);
+    else {
+      release?.();
+      release = undefined;
+    }
+  });
 }
 
 function createEmoteNode(editor: KickEditor, emote: ChatEmote): EditorNode | null {
   const EmoteNode = editor._nodes.get('custom-emote')?.klass;
   if (!EmoteNode) return null;
   if (emote.provider === 'kick') return new EmoteNode(Number(emote.id), emote.name);
-  if (!patchSevenTvRenderer(EmoteNode)) return null;
-
-  const nodeId = getSevenTvNodeId(emote);
-  sevenTvEmotes.set(String(nodeId), emote);
-  return new EmoteNode(nodeId, emote.name);
+  if (typeof EmoteNode.prototype.decorate !== 'function') return null;
+  trackSevenTvCopies(editor, EmoteNode);
+  return renderSevenTvNode(new EmoteNode(nextSevenTvNodeId--, emote.name), emote);
 }
 
-export function captureEditorSelection(input?: KickEditorElement | null): void {
-  const editor = getEditor(input);
+export function captureEditorSelection(input: KickEditorElement | null): void {
+  const editor = input?.__lexicalEditor;
   if (!editor) return;
 
   const capture = (): void => {
@@ -135,8 +161,8 @@ export function captureEditorSelection(input?: KickEditorElement | null): void {
   else editor.focus(capture, { defaultSelection: 'rootEnd' });
 }
 
-export function prefixEditorQuery(query: string, prefix: ':' | '/', input?: KickEditorElement | null): boolean {
-  const editor = getEditor(input);
+export function prefixEditorQuery(query: string, prefix: ':' | '/', input: KickEditorElement | null): boolean {
+  const editor = input?.__lexicalEditor;
   if (!editor) return false;
 
   let inserted = false;
@@ -163,8 +189,8 @@ export function prefixEditorQuery(query: string, prefix: ':' | '/', input?: Kick
   return inserted;
 }
 
-export function insertEditorEmote(emote: ChatEmote, options: InsertEditorEmoteOptions = {}): void {
-  const editor = getEditor(options.input);
+export function insertEditorEmote(emote: ChatEmote, options: InsertEditorEmoteOptions): void {
+  const editor = options.input?.__lexicalEditor;
   if (!editor) return;
   const replaceBefore = options.replaceBefore ?? 0;
 

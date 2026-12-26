@@ -196,7 +196,11 @@ function countSpoken(words: SpokenWord[], phrases: Iterable<string>): Map<string
   const counts = new Map<string, number>();
   for (const [index, { word }] of words.entries()) {
     for (const parts of byFirstWord.get(word) ?? []) {
-      if (parts.every((part, offset) => words[index + offset]?.word === part)) addCount(counts, parts.join(' '));
+      const spoken = parts.every((part, offset) => {
+        const next = words[index + offset];
+        return next?.word === part && (offset === 0 || !next.startsSentence);
+      });
+      if (spoken) addCount(counts, parts.join(' '));
     }
   }
   return counts;
@@ -420,7 +424,9 @@ function matchPhrase(
   from: number,
   phrases: Map<string, Topic>,
 ): { topic: Topic; to: number } | null {
-  for (let size = Math.min(MaxNameWords, words.length - from); size >= 2; size -= 1) {
+  let length = 1;
+  while (length < MaxNameWords && from + length < words.length && !words[from + length]!.startsSentence) length += 1;
+  for (let size = length; size >= 2; size -= 1) {
     let key = words[from]!.word;
     for (let i = 1; i < size; i += 1) key += ` ${words[from + i]!.word}`;
     const topic = phrases.get(key);

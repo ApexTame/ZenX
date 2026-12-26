@@ -1,5 +1,5 @@
 export function normalizeChatUsername(value: string): string {
-  return value.trim().replace(/^@/u, '').toLocaleLowerCase();
+  return value.trim().replace(/^@/u, '').toLowerCase();
 }
 
 export function messageMentionsUsername(content: string, username: string): boolean {
@@ -7,5 +7,5 @@ export function messageMentionsUsername(content: string, username: string): bool
   if (!normalizedUsername) return false;
 
   const escapedUsername = normalizedUsername.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-  return new RegExp(`(^|[^a-z0-9_])@?${escapedUsername}(?=$|[^a-z0-9_])`, 'iu').test(content);
+  return new RegExp(String.raw`(^|[^\p{L}\p{N}_-])@?${escapedUsername}(?=$|[^\p{L}\p{N}_-])`, 'iu').test(content);
 }

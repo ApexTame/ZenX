@@ -1,3 +1,4 @@
+import { useChatContext } from '~/app/chat/ChatContext';
 import { createChatCatchUp } from '~/composables/chat/chatCatchUp';
 import type { ChatFeedItem } from '~/types/events';
 import type { UIEvent } from 'react';
@@ -80,6 +81,7 @@ export function useChatScroll(
   catchUpDuration = 0,
   replayVideo: HTMLVideoElement | null = null,
 ): ChatScrollState {
+  const { timeline } = useChatContext();
   const scroller = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const catchUp = useRef<ReturnType<typeof createChatCatchUp> | null>(null);
@@ -109,12 +111,16 @@ export function useChatScroll(
     () => getPausedChat(items, pausedItems),
     [items, pausedItems],
   );
+  // The paused view ends at its original last row. Keep any newly loaded prefix as the timeline rolls forward.
+  if (onLoadPrevious && pausedState && visibleItems.length > pausedState.items.length) {
+    setPausedState({ ...pausedState, items: visibleItems });
+  }
 
   const maybeLoadPrevious = useCallback((element: HTMLElement): void => {
     const loadPrevious = onLoadPreviousRef.current;
     if (element.scrollTop > 48 || !loadPrevious || loadingPrevious.current) return;
     loadingPrevious.current = true;
-    const first = itemsRef.current[0];
+    const first = (pausedRef.current ?? itemsRef.current)[0];
     prependAnchor.current = first
       ? {
           firstKey: getChatItemKey(first),
@@ -134,6 +140,14 @@ export function useChatScroll(
     catchUp.current?.stop();
     setPausedState(null);
   }, []);
+
+  useEffect(
+    () =>
+      timeline.subscribeModeration((action) => {
+        if (action.kind === 'clear' && !action.prevented) resume();
+      }),
+    [resume, timeline],
+  );
 
   const pause = useCallback((element: HTMLElement): void => {
     if (pausedRef.current || seeking.current || element.scrollHeight <= element.clientHeight) return;

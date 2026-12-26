@@ -6,6 +6,7 @@ import type { AutoMessageEmote } from '~/modules/chat/auto-messages/autoMessageE
 export const AutoMessagesSettingId = 'auto-messages';
 export const AutoMessageRulesSettingId = 'auto-messages-rules';
 export const AutoMessageLimit = 50;
+export const autoMessageTimingDefaults = { intervalMinutes: 15, cooldownSeconds: 60 } as const;
 
 export const autoMessageVariables = [
   {
@@ -89,12 +90,11 @@ export function createAutoMessageRule(channel = ''): AutoMessageRule {
     username: '',
     message: '',
     emotes: [],
-    intervalMinutes: 15,
-    cooldownSeconds: 60,
+    ...autoMessageTimingDefaults,
   };
 }
 
-export function validateAutoMessageRule(rule: AutoMessageRule): string | null {
+function validateAutoMessageFields(rule: AutoMessageRule): string | null {
   if (!rule.id || rule.id.length > 80) return 'This saved message is invalid.';
   if (!rule.channel || normalizeChannelSlug(rule.channel) !== rule.channel) return 'Enter a Kick channel name or link.';
   if (rule.name.length > 60) return 'Keep the title under 60 characters.';
@@ -131,6 +131,10 @@ export function validateAutoMessageRule(rule: AutoMessageRule): string | null {
   return null;
 }
 
+export function validateAutoMessageRule(rule: AutoMessageRule): string | null {
+  return validateAutoMessageFields(rule) ?? getAutoMessageVariableError(rule);
+}
+
 export function parseAutoMessageRules(value: unknown): AutoMessageRule[] {
   if (typeof value !== 'string') return [];
   try {
@@ -150,8 +154,10 @@ export function parseAutoMessageRules(value: unknown): AutoMessageRule[] {
       )
         return [];
       const candidate = rule as unknown as AutoMessageRule;
-      if (seen.has(candidate.id) || validateAutoMessageRule(candidate)) return [];
+      if (seen.has(candidate.id) || validateAutoMessageFields(candidate)) return [];
       seen.add(candidate.id);
+      // Keep imported templates editable, but never activate unsupported variables.
+      if (candidate.enabled && getAutoMessageVariableError(candidate)) candidate.enabled = false;
       return [candidate];
     });
   } catch {

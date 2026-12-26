@@ -1,5 +1,6 @@
 import { asRecord } from '~/common/objects';
 import { findFiberParent, findReactComponent, watchReactComponents } from '~/composables/UseReactHook';
+import { createObjectId } from '~/composables/usePlayerHost';
 import {
   createStreamStartTimeIndex,
   extractDirectStartTime,
@@ -137,16 +138,19 @@ export function mountStreamCardUptime(): () => void {
   };
   document.addEventListener('visibilitychange', onVisibilityChange);
 
+  const removeQuery = (query: KickQuery): boolean => {
+    indexedQueries.delete(query);
+    return startTimes.removeQuery(query);
+  };
+
   const ingestQuery = (query: KickQuery): boolean => {
     const data = query.state.data;
-    if (data === undefined || data === null) {
-      indexedQueries.delete(query);
-      return false;
-    }
+    if (data === undefined || data === null) return removeQuery(query);
     if (indexedQueries.get(query) === data) return false;
     indexedQueries.set(query, data);
-    const updatedAt = typeof query.state.dataUpdatedAt === 'number' ? query.state.dataUpdatedAt : Date.now();
-    return startTimes.indexQuery(query.queryKey, data, updatedAt);
+    const now = Date.now();
+    const updatedAt = typeof query.state.dataUpdatedAt === 'number' ? query.state.dataUpdatedAt : now;
+    return startTimes.indexQuery(query.queryKey, data, updatedAt, now, query);
   };
 
   const attachQueryClient = (client: KickQueryClient): (() => void) => {
@@ -157,16 +161,24 @@ export function mountStreamCardUptime(): () => void {
     }
     if (changed) refreshAllBadges();
 
-    return cache.subscribe((event) => {
+    const unsubscribe = cache.subscribe((event) => {
       if (!event.query) return;
       if (event.type === 'removed') {
-        indexedQueries.delete(event.query);
+        if (removeQuery(event.query)) refreshAllBadges();
         return;
       }
       if ((event.type === 'added' || event.type === 'updated') && ingestQuery(event.query)) {
         refreshAllBadges();
       }
     });
+    return (): void => {
+      unsubscribe();
+      let removed = false;
+      for (const query of cache.getAll()) {
+        if (removeQuery(query)) removed = true;
+      }
+      if (removed) refreshAllBadges();
+    };
   };
 
   const retainClient = (client: KickQueryClient): (() => void) => {
@@ -197,15 +209,20 @@ export function mountStreamCardUptime(): () => void {
         asQueryClient(fiber.memoizedProps.value) !== null,
     )?.memoizedProps?.value,
   );
-  const releaseInitialClient = initialClient ? retainClient(initialClient) : null;
+  let releaseInitialClient = initialClient ? retainClient(initialClient) : null;
+  const clientId = createObjectId();
 
   const stopClients = watchReactComponents<Record<string, unknown>, KickQueryClient>({
     filter: 'provider',
     identify: (fiber) => {
       const client = asQueryClient(fiber.memoizedProps?.value);
-      return client ? { key: 'kick-query-client', data: client } : null;
+      return client ? { key: String(clientId(client)), data: client } : null;
     },
     hook: (_fiber, client) => retainClient(client),
+    afterSync: () => {
+      releaseInitialClient?.();
+      releaseInitialClient = null;
+    },
   });
 
   const stopCards = watchReactComponents<Record<string, unknown>, ThumbnailCardMatch>({

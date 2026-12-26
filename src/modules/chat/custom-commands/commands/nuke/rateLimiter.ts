@@ -46,12 +46,13 @@ export class NukeRateLimiter {
     this.consecutiveRateLimits = 0;
   }
 
-  recordRateLimit(): number {
+  recordRateLimit(retryAfterMs: number | null): number {
     this.consecutiveRateLimits = Math.min(4, this.consecutiveRateLimits + 1);
-    const delayMs = 1500 * 2 ** (this.consecutiveRateLimits - 1);
+    const now = Date.now();
+    const delayMs = Math.max(1500 * 2 ** (this.consecutiveRateLimits - 1), retryAfterMs ?? 0, this.backoffUntil - now);
     this.tokens = 0;
-    this.lastRefillAt = Date.now();
-    this.backoffUntil = Date.now() + delayMs;
+    this.lastRefillAt = now;
+    this.backoffUntil = now + delayMs;
     return delayMs;
   }
 

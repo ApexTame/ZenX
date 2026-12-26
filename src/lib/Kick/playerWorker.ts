@@ -29,6 +29,10 @@ function isValidAdReport(value: unknown): value is AdBlockReport {
     (report.kind === 'vod' || report.kind === 'live') &&
     typeof report.channel === 'string' &&
     report.channel.length <= 100 &&
+    typeof report.path === 'string' &&
+    report.path.startsWith('/') &&
+    report.path.length <= 2_048 &&
+    !/[?#]/u.test(report.path) &&
     Array.isArray(report.segments) &&
     report.segments.length > 0 &&
     report.segments.length <= 4_096 &&
@@ -39,6 +43,7 @@ function isValidAdReport(value: unknown): value is AdBlockReport {
         segment.id.length > 0 &&
         segment.id.length <= 2_048 &&
         !/[?#]/u.test(segment.id) &&
+        (segment.preroll === undefined || typeof segment.preroll === 'boolean') &&
         Number.isFinite(segment.duration) &&
         segment.duration > 0 &&
         segment.duration <= 600,
@@ -80,6 +85,7 @@ export function getKickPlayerWorkerController(page: Window): KickPlayerWorkerCon
     liveChannel: '',
     whitelist: cached.whitelist,
     channel: '',
+    path: '',
   };
 
   const buildSnapshot = (): PlayerWorkerSettings => {
@@ -89,6 +95,7 @@ export function getKickPlayerWorkerController(page: Window): KickPlayerWorkerCon
       ...settings,
       whitelist: [...settings.whitelist],
       channel,
+      path: page.location.pathname,
       liveChannel: route.kind === 'channel' ? channel : '',
     };
   };
@@ -136,10 +143,15 @@ export function getKickPlayerWorkerController(page: Window): KickPlayerWorkerCon
     }
 
     private readonly handleMessage = (event: MessageEvent<unknown>): void => {
-      const message = event.data as { name?: string } | null;
+      const message = event.data as { name?: string; ready?: boolean } | null;
       if (!message || message.name !== controlMessage) return;
       event.stopImmediatePropagation();
 
+      if (message.ready === true) {
+        // Once IVS has loaded, uncaught callback errors need not terminate the worker.
+        this.removeEventListener('error', this.release);
+        return;
+      }
       if (!this.active || !isValidAdReport(message)) return;
       const enabled = message.kind === 'vod' ? settings.blockVodAds : settings.blockLiveAds;
       if (!enabled || settings.whitelist.includes(message.channel)) return;

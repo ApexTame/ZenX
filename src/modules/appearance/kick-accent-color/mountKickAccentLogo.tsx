@@ -4,9 +4,15 @@ import KickAccentLogo from '~/modules/appearance/kick-accent-color/components/Ki
 
 const activeMounts = new WeakMap<Document, () => void>();
 
-export function mountKickAccentLogo(pageDocument: Document): () => void {
-  const activeMount = activeMounts.get(pageDocument);
-  if (activeMount) return activeMount;
+export function mountKickAccentLogo(pageDocument: Document, enabled: boolean): () => void {
+  // The runner keeps the original cleanup across previews, even if a preview mounted the logo.
+  const stop = (): void => {
+    const unwatch = activeMounts.get(pageDocument);
+    activeMounts.delete(pageDocument);
+    unwatch?.();
+  };
+  if (!enabled) stop();
+  if (!enabled || activeMounts.has(pageDocument)) return stop;
 
   const unwatch = watchReactHost(
     (props, fiber) =>
@@ -27,11 +33,6 @@ export function mountKickAccentLogo(pageDocument: Document): () => void {
     { document: pageDocument, tag: 'img' },
   );
 
-  const stop = (): void => {
-    if (activeMounts.get(pageDocument) !== stop) return;
-    activeMounts.delete(pageDocument);
-    unwatch();
-  };
-  activeMounts.set(pageDocument, stop);
+  activeMounts.set(pageDocument, unwatch);
   return stop;
 }

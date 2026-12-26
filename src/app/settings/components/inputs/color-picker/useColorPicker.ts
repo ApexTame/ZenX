@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
 import { hexToHsv, hsvToHex, normalizeHexColor, normalizeHsvColor } from '~/common/color';
 import type { HsvColor } from '~/common/color';
 import { usePopoverDismiss, usePopoverPosition } from '~/composables/usePopover';
@@ -24,16 +24,13 @@ const FALLBACK_COLOR = '#7F7F7F';
 
 function calculatePosition(trigger: HTMLButtonElement): PickerPosition {
   const rect = trigger.getBoundingClientRect();
+  const width = Math.min(POPOVER_WIDTH, window.innerWidth - 2 * VIEWPORT_GAP);
+  const height = Math.min(POPOVER_HEIGHT, window.innerHeight - 2 * VIEWPORT_GAP);
   const spaceBelow = window.innerHeight - rect.bottom - VIEWPORT_GAP;
-  const placement = spaceBelow < POPOVER_HEIGHT && rect.top > spaceBelow ? 'top' : 'bottom';
-  const left = Math.min(
-    Math.max(VIEWPORT_GAP, rect.right - POPOVER_WIDTH),
-    window.innerWidth - POPOVER_WIDTH - VIEWPORT_GAP,
-  );
-  const top =
-    placement === 'top'
-      ? Math.max(VIEWPORT_GAP, rect.top - POPOVER_HEIGHT - POPOVER_GAP)
-      : Math.min(rect.bottom + POPOVER_GAP, window.innerHeight - POPOVER_HEIGHT - VIEWPORT_GAP);
+  const placement = spaceBelow < height && rect.top > spaceBelow ? 'top' : 'bottom';
+  const preferredTop = placement === 'top' ? rect.top - height - POPOVER_GAP : rect.bottom + POPOVER_GAP;
+  const left = Math.max(VIEWPORT_GAP, Math.min(rect.right - width, window.innerWidth - width - VIEWPORT_GAP));
+  const top = Math.max(VIEWPORT_GAP, Math.min(preferredTop, window.innerHeight - height - VIEWPORT_GAP));
   return { top, left, placement };
 }
 
@@ -48,11 +45,39 @@ export function useColorPicker({ value, onChange, onPreview, disabled = false }:
   const [alpha, setAlpha] = useState(normalizedValue.slice(7));
   const [hexDraft, setHexDraft] = useState(normalizedValue);
   const [open, setOpen] = useState(false);
+  if (disabled && open) setOpen(false);
   const colorRef = useRef(color);
   const alphaRef = useRef(normalizedValue.slice(7));
+  const editedHex = useRef<string | null>(null);
+  const previewed = useRef(false);
   const pendingColorRef = useRef<HsvColor | null>(null);
   const isOpen = open && !disabled;
   const position = usePopoverPosition(isOpen, triggerRef, calculatePosition);
+
+  const clearPreview = useCallback((): void => {
+    window.cancelAnimationFrame(frameRef.current);
+    frameRef.current = 0;
+    pendingColorRef.current = null;
+    window.clearTimeout(previewTimeoutRef.current);
+    // Restore the original spelling too, since appearance variables can contain shorthand or lowercase hex.
+    if (previewed.current) onPreview?.(value);
+    previewed.current = false;
+  }, [value, onPreview]);
+
+  const disposePreview = useEffectEvent(clearPreview);
+  useLayoutEffect(() => {
+    if (isOpen) return () => disposePreview();
+  }, [isOpen]);
+
+  const resetColor = useCallback((): void => {
+    clearPreview();
+    editedHex.current = null;
+    colorRef.current = hexToHsv(normalizedValue);
+    alphaRef.current = normalizedValue.slice(7);
+    setAlpha(alphaRef.current);
+    setColor(colorRef.current);
+    setHexDraft(normalizedValue);
+  }, [clearPreview, normalizedValue]);
 
   const renderColor = useCallback(
     (nextColor: HsvColor, shouldPreview: boolean, preserveDraft = false): void => {
@@ -60,10 +85,16 @@ export function useColorPicker({ value, onChange, onPreview, disabled = false }:
       const hex = hsvToHex(normalized) + alphaRef.current;
       colorRef.current = normalized;
       setColor(normalized);
-      if (!preserveDraft) setHexDraft(hex);
+      if (!preserveDraft) {
+        editedHex.current = hex;
+        setHexDraft(hex);
+      }
       if (shouldPreview && onPreview) {
         window.clearTimeout(previewTimeoutRef.current);
-        previewTimeoutRef.current = window.setTimeout(() => onPreview(hex), 150);
+        previewTimeoutRef.current = window.setTimeout(() => {
+          previewed.current = true;
+          onPreview(hex);
+        }, 150);
       }
     },
     [onPreview],
@@ -91,12 +122,19 @@ export function useColorPicker({ value, onChange, onPreview, disabled = false }:
 
   const commitColor = useCallback((): void => {
     flushColor(false);
+    if (editedHex.current === null) return;
+    const hex = normalizeHexColor(editedHex.current);
+    if (!hex) {
+      resetColor();
+      return;
+    }
     window.clearTimeout(previewTimeoutRef.current);
-    const hex = hsvToHex(colorRef.current) + alphaRef.current;
+    editedHex.current = null;
     setHexDraft(hex);
-    onPreview?.(hex);
     if (hex !== normalizedValue) onChange(hex);
-  }, [flushColor, normalizedValue, onChange, onPreview]);
+    else if (previewed.current) onPreview?.(value);
+    previewed.current = false;
+  }, [flushColor, normalizedValue, onChange, onPreview, resetColor, value]);
 
   const close = useCallback((): void => {
     commitColor();
@@ -104,20 +142,18 @@ export function useColorPicker({ value, onChange, onPreview, disabled = false }:
   }, [commitColor]);
 
   const openPicker = (): void => {
-    const nextColor = hexToHsv(normalizedValue);
-    colorRef.current = nextColor;
-    alphaRef.current = normalizedValue.slice(7);
-    setAlpha(alphaRef.current);
-    pendingColorRef.current = null;
-    setColor(nextColor);
-    setHexDraft(normalizedValue);
+    resetColor();
     setOpen(true);
   };
 
   const updateHex = (nextDraft: string): void => {
+    editedHex.current = nextDraft;
     setHexDraft(nextDraft);
     const hex = normalizeHexColor(nextDraft);
-    if (!hex) return;
+    if (!hex) {
+      clearPreview();
+      return;
+    }
     const nextColor = hexToHsv(hex);
     if (nextColor.saturation === 0) nextColor.hue = colorRef.current.hue;
     window.cancelAnimationFrame(frameRef.current);
@@ -127,14 +163,6 @@ export function useColorPicker({ value, onChange, onPreview, disabled = false }:
     setAlpha(alphaRef.current);
     renderColor(nextColor, true, true);
   };
-
-  useEffect(
-    () => (): void => {
-      window.cancelAnimationFrame(frameRef.current);
-      window.clearTimeout(previewTimeoutRef.current);
-    },
-    [],
-  );
 
   usePopoverDismiss({
     open: isOpen,
@@ -160,6 +188,7 @@ export function useColorPicker({ value, onChange, onPreview, disabled = false }:
     queueColor,
     updateHex,
     commitColor,
+    resetColor,
     close,
     openPicker,
   };

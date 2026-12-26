@@ -54,6 +54,10 @@
       transition:
         background-color 140ms ease,
         scale 180ms var(--zenx-ease);
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
     }
 
     &:hover:not(:disabled) > span:last-child,

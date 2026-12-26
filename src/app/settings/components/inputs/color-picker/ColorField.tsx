@@ -7,32 +7,38 @@ interface ColorFieldProps {
   hueColor: string;
   onChange: (color: HsvColor) => void;
   onCommit: () => void;
+  onCancel: () => void;
 }
 
-export function ColorField({ color, hueColor, onChange, onCommit }: ColorFieldProps): React.JSX.Element {
-  const boundsRef = useRef<DOMRect | null>(null);
+export function ColorField({ color, hueColor, onChange, onCommit, onCancel }: ColorFieldProps): React.JSX.Element {
+  const dragRef = useRef<{ pointerId: number; bounds: DOMRect } | null>(null);
 
   const updateFromPointer = (event: PointerEvent<HTMLDivElement>): void => {
-    const bounds = boundsRef.current ?? event.currentTarget.getBoundingClientRect();
+    const bounds = dragRef.current?.bounds;
+    if (!bounds || bounds.width <= 0 || bounds.height <= 0) return;
     const saturation = ((event.clientX - bounds.left) / bounds.width) * 100;
     const value = (1 - (event.clientY - bounds.top) / bounds.height) * 100;
     onChange({ ...color, saturation, value });
   };
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>): void => {
-    boundsRef.current = event.currentTarget.getBoundingClientRect();
+    if (event.button !== 0 || !event.isPrimary || dragRef.current) return;
+    dragRef.current = { pointerId: event.pointerId, bounds: event.currentTarget.getBoundingClientRect() };
     event.currentTarget.setPointerCapture(event.pointerId);
     updateFromPointer(event);
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>): void => {
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) updateFromPointer(event);
+    if (dragRef.current?.pointerId === event.pointerId && event.currentTarget.hasPointerCapture(event.pointerId)) {
+      updateFromPointer(event);
+    }
   };
 
-  const handleCommit = (): void => {
-    if (!boundsRef.current) return;
-    boundsRef.current = null;
-    onCommit();
+  const handleCommit = (event: PointerEvent<HTMLDivElement>): void => {
+    if (dragRef.current?.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    if (event.type === 'pointercancel') onCancel();
+    else onCommit();
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
@@ -51,10 +57,12 @@ export function ColorField({ color, hueColor, onChange, onCommit }: ColorFieldPr
   return (
     <div
       tabIndex={0}
+      role="slider"
       aria-label="Color saturation and brightness"
+      aria-description="Use Left and Right for saturation, Up and Down for brightness."
       aria-valuemin={0}
       aria-valuemax={100}
-      aria-valuenow={Math.round(color.value)}
+      aria-valuenow={Math.round(color.saturation)}
       aria-valuetext={`${Math.round(color.saturation)}% saturation, ${Math.round(color.value)}% brightness`}
       style={{ backgroundColor: hueColor }}
       onPointerDown={handlePointerDown}

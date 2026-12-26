@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createReplayChat } from '~/common/chat/replayChat';
 import type { ReplayChat } from '~/common/chat/replayChat';
-import { watchReactHost } from '~/composables/UseReactHook';
+import { findFiberParent, watchReactHost } from '~/composables/UseReactHook';
+import type { ReactFiber } from '~/composables/UseReactHook';
+import { getActivePlayerVideo } from '~/composables/usePlayerHost';
 import { createVodReplayClock } from '~/composables/chat/vodReplayClock';
 import type { ChatMessage } from '~/types/chat';
 import type { ReplaySource } from '~/types/playback';
@@ -9,6 +11,7 @@ import type { ReplaySource } from '~/types/playback';
 interface ReplayChatHookOptions {
   enabled: boolean;
   isVod: boolean;
+  replayId: string;
   source: ReplaySource | null;
   channelId: number | null;
   historyLimit: number;
@@ -18,9 +21,14 @@ interface ReplayChatHookOptions {
   onError: (message: string) => void;
 }
 
+const emptyClock = [] as const;
+const getEmptyClock = () => emptyClock;
+const subscribeEmptyClock = () => () => undefined;
+
 export function useReplayChat({
   enabled,
   isVod,
+  replayId,
   source,
   channelId,
   historyLimit,
@@ -32,6 +40,11 @@ export function useReplayChat({
   const replayRef = useRef<ReplayChat | null>(null);
   const initialLimitRef = useRef(historyLimit);
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
+  const clock = useMemo(
+    () => (isVod && source && video ? createVodReplayClock(video, source.startedAt) : null),
+    [isVod, source, video],
+  );
+  const segments = useSyncExternalStore(clock?.subscribe ?? subscribeEmptyClock, clock?.getSnapshot ?? getEmptyClock);
 
   const handleAppend = useEffectEvent(onAppend);
   const handleReplace = useEffectEvent(onReplace);
@@ -45,16 +58,38 @@ export function useReplayChat({
   // Discover the player immediately on VOD/clip routes in parallel with channel loading.
   useEffect(() => {
     if (!enabled) return;
+    const videos = new Map<ReactFiber, HTMLVideoElement>();
+    const select = (): void => {
+      if (videos.size <= 1) {
+        setVideo(videos.values().next().value ?? null);
+        return;
+      }
+      const matching: HTMLVideoElement[] = [];
+      for (const [fiber, candidate] of videos) {
+        const owner = findFiberParent<Record<string, unknown>>(
+          fiber.return,
+          ({ memoizedProps: props }) =>
+            (isVod ? (props?.playbackVideoId ?? props?.videoId) : props?.clipId) === replayId,
+          60,
+        );
+        if (owner) matching.push(candidate);
+      }
+      setVideo(getActivePlayerVideo(matching.length ? matching : videos.values()));
+    };
     return watchReactHost(
       (props, fiber) => fiber.type === 'video' && props.id === 'video-player',
-      (host) => {
+      (host, fiber) => {
         if (!(host instanceof HTMLVideoElement)) return () => undefined;
-        setVideo(host);
-        return (): void => setVideo((current) => (current === host ? null : current));
+        videos.set(fiber, host);
+        select();
+        return (): void => {
+          videos.delete(fiber);
+          select();
+        };
       },
       { id: 'video-player' },
     );
-  }, [enabled]);
+  }, [enabled, isVod, replayId]);
 
   useEffect(() => {
     initialLimitRef.current = historyLimit;
@@ -64,8 +99,8 @@ export function useReplayChat({
   useEffect(() => {
     if (!source || !channelId || !video) return;
 
-    const clock = isVod ? createVodReplayClock(video, source.startedAt) : null;
     clock?.connect();
+    const stopWatchingClock = clock?.watch();
     const replay = createReplayChat({
       source,
       channelId,
@@ -141,6 +176,7 @@ export function useReplayChat({
 
     return (): void => {
       stopLoop();
+      stopWatchingClock?.();
       replayRef.current = null;
       replay.dispose();
       if (clock) {
@@ -158,7 +194,7 @@ export function useReplayChat({
       video.removeEventListener('loadedmetadata', handleTick);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [channelId, isVod, source, video]);
+  }, [channelId, clock, source, video]);
 
-  return { loadPrevious, video };
+  return { loadPrevious, video, clock: segments };
 }

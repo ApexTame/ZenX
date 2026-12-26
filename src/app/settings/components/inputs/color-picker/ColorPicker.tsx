@@ -34,6 +34,7 @@ export default function ColorPicker({
     queueColor,
     updateHex,
     commitColor,
+    resetColor,
     close,
     openPicker,
   } = useColorPicker({ value, onChange, onPreview, disabled });
@@ -46,7 +47,7 @@ export default function ColorPicker({
         aria-label={label}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
-        aria-controls={isOpen ? pickerId : undefined}
+        aria-controls={isOpen && position ? pickerId : undefined}
         disabled={disabled}
         onClick={() => (isOpen ? close() : openPicker())}
       >
@@ -70,10 +71,19 @@ export default function ColorPicker({
           <div
             ref={popoverRef}
             id={pickerId}
+            role="dialog"
             className="zenx-color-popover"
             data-zenx-settings-popover=""
             data-top={position.placement === 'top' || undefined}
             aria-label={label}
+            onKeyDown={(event) => {
+              if (event.key !== 'Tab') return;
+              const first = event.currentTarget.querySelector('input');
+              const last = event.currentTarget.querySelector('button');
+              if (event.target !== (event.shiftKey ? first : last)) return;
+              event.preventDefault();
+              (event.shiftKey ? last : first)?.focus();
+            }}
             style={{ top: position.top, left: position.left }}
           >
             <ColorPopover
@@ -85,6 +95,7 @@ export default function ColorPicker({
               onColorChange={queueColor}
               onHexChange={updateHex}
               onCommit={commitColor}
+              onCancel={resetColor}
             />
           </div>,
           document.body,

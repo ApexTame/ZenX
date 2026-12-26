@@ -296,7 +296,21 @@ export function startSidebarStreamPreview(): () => void {
       liveElements.add(row.element);
       const existing = bindings.get(row.element);
       if (existing && (existing.fiber === row.fiber || existing.fiber.alternate === row.fiber)) {
+        const previous = existing.channel;
         existing.channel = row.channel;
+        if (activeRow === row.element) {
+          const { channel } = row;
+          if (previous.channelSlug !== channel.channelSlug) hide();
+          else if (
+            previous.username !== channel.username ||
+            previous.profilePicture !== channel.profilePicture ||
+            previous.sessionTitle !== channel.sessionTitle ||
+            previous.showViewerCount !== channel.showViewerCount ||
+            (channel.showViewerCount && previous.viewerCount !== channel.viewerCount)
+          ) {
+            renderCard();
+          }
+        }
         continue;
       }
       existing?.dispose();

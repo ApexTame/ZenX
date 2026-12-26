@@ -1,5 +1,11 @@
 import { asRecord } from '~/common/objects';
-import { findFiberParent, findReactComponent, getReactFiber, getReactRoot } from '~/composables/UseReactHook';
+import {
+  findFiberParent,
+  findReactComponent,
+  getCurrentReactFiber,
+  getReactFiber,
+  getReactRoot,
+} from '~/composables/UseReactHook';
 import type { ReactFiber } from '~/composables/UseReactHook';
 
 export function createObjectId(): (value: object) => number {
@@ -23,15 +29,20 @@ export function hasMethods<Target>(value: unknown, methods: readonly (keyof Targ
 function getNativeVideo(player?: { getHTMLVideoElement?: () => HTMLVideoElement }): HTMLVideoElement | null {
   try {
     const video = player?.getHTMLVideoElement?.();
-    return video instanceof HTMLVideoElement ? video : null;
+    return video instanceof HTMLVideoElement && video.isConnected ? video : null;
   } catch {
     return null;
   }
 }
 
+function getCurrentElementFiber(element: HTMLElement): ReactFiber | null {
+  const fiber = element.isConnected ? getReactFiber(element) : null;
+  return fiber && getCurrentReactFiber(fiber);
+}
+
 export function getPlayerFiber(element: HTMLElement): ReactFiber | null {
   return findFiberParent<Record<string, unknown>>(
-    getReactFiber(element),
+    getCurrentElementFiber(element),
     (fiber) =>
       typeof fiber.type === 'string' &&
       (fiber.memoizedProps?.id === 'injected-channel-player' ||
@@ -42,14 +53,14 @@ export function getPlayerFiber(element: HTMLElement): ReactFiber | null {
 
 export function getPlayerHost(video: HTMLVideoElement): HTMLElement | null {
   const host = getPlayerFiber(video)?.stateNode;
-  return host instanceof HTMLElement ? host : null;
+  return host instanceof HTMLElement && host.isConnected ? host : null;
 }
 
 export function getPlayerVideo(element: HTMLElement): HTMLVideoElement | null {
   const root =
     getPlayerFiber(element) ??
     findFiberParent<Record<string, unknown>>(
-      getReactFiber(element),
+      getCurrentElementFiber(element),
       (fiber) => {
         const props = fiber.memoizedProps;
         return Boolean(props && ('playbackVideoId' in props || ('identifier' in props && 'playback' in props)));
@@ -57,12 +68,12 @@ export function getPlayerVideo(element: HTMLElement): HTMLVideoElement | null {
       80,
     );
   if (!root) return null;
-  const player = findReactComponent<{ videoPlayer?: { getHTMLVideoElement?: () => HTMLVideoElement } }>(
-    (fiber) =>
-      typeof fiber.type !== 'string' && typeof fiber.memoizedProps?.videoPlayer?.getHTMLVideoElement === 'function',
-    root,
-  )?.memoizedProps?.videoPlayer;
-  const nativeVideo = getNativeVideo(player);
+  let nativeVideo: HTMLVideoElement | null = null;
+  findReactComponent<{ videoPlayer?: { getHTMLVideoElement?: () => HTMLVideoElement } }>((fiber) => {
+    if (typeof fiber.type === 'string') return false;
+    nativeVideo = getNativeVideo(fiber.memoizedProps?.videoPlayer);
+    return nativeVideo !== null;
+  }, root);
   if (nativeVideo) return nativeVideo;
   const host = root.stateNode;
   if (host instanceof HTMLElement) {
@@ -78,7 +89,11 @@ export function getPlayerVideo(element: HTMLElement): HTMLVideoElement | null {
     if (video) return video;
   }
   const video = findReactComponent<Record<string, unknown>>(
-    (fiber) => fiber.type === 'video' && fiber.memoizedProps?.id === 'video-player',
+    (fiber) =>
+      fiber.type === 'video' &&
+      fiber.memoizedProps?.id === 'video-player' &&
+      fiber.stateNode instanceof HTMLVideoElement &&
+      fiber.stateNode.isConnected,
     root,
   )?.stateNode;
   return video instanceof HTMLVideoElement ? video : null;

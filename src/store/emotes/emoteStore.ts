@@ -7,7 +7,7 @@ let currentEmotes: EmoteMap = new Map();
 let currentEmoteList: ChatEmote[] = [];
 let state = { channelSlug: '', loading: false };
 
-function identity(emote: ChatEmote): string {
+export function getEmoteIdentity(emote: ChatEmote): string {
   return `${emote.provider}:${emote.scope}:${emote.id}:${emote.name}`;
 }
 
@@ -33,9 +33,9 @@ export function getEmoteLoadState(): typeof state {
 }
 
 export function setLoadedEmotes(channelSlug: string, emotes: ChatEmote[], loading: boolean): void {
-  const previous = new Map(currentEmoteList.map((emote) => [identity(emote), emote]));
+  const previous = new Map(currentEmoteList.map((emote) => [getEmoteIdentity(emote), emote]));
   const next = emotes.map((emote) => {
-    const stored = previous.get(identity(emote));
+    const stored = previous.get(getEmoteIdentity(emote));
     return stored && equal(stored, emote) ? stored : emote;
   });
   const changed =

@@ -76,14 +76,17 @@
   }
 
   .label {
-    display: flex;
-    align-items: center;
     flex: 1;
-    gap: 6px;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+
+    &:has(> .emote-name) {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
 
     .zenx-chat-emote {
       max-height: 20px;

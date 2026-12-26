@@ -9,7 +9,11 @@ function getScrollDuration(distance: number): number {
   return Math.min(ScrollMaxDurationMs, Math.max(ScrollMinDurationMs, 240 + Math.abs(distance) * 0.055));
 }
 
-function measureScrollDestination(scroller: HTMLDivElement, target: HTMLElement | null, center: boolean): number {
+export function measureScrollDestination(
+  scroller: HTMLDivElement,
+  target: HTMLElement | null,
+  center: boolean,
+): number {
   const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
   if (!target) return 0;
 
@@ -61,6 +65,7 @@ export function createSettingsScrollController(): SettingsScrollController {
       const distance = destination - startTop;
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (center) target?.focus({ preventScroll: true });
+      const initialFocus = scroller.ownerDocument.activeElement;
 
       if (reducedMotion || Math.abs(distance) <= 1) {
         scroller.scrollTop = destination;
@@ -92,7 +97,9 @@ export function createSettingsScrollController(): SettingsScrollController {
         }
         const finalDestination = measureScrollDestination(scroller, target, center);
         if (Math.abs(finalDestination - scroller.scrollTop) > 1) scroller.scrollTop = finalDestination;
-        if (center) target?.focus({ preventScroll: true });
+        if (center && initialFocus !== target && scroller.ownerDocument.activeElement === initialFocus) {
+          target?.focus({ preventScroll: true });
+        }
         cancel();
         onFinish();
       };

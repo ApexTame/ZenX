@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getCurrentUser } from '~/lib/Kick/getUser';
 import { subscribeKickAuthorization } from '~/lib/Kick/request';
+import { log } from '~/lib/logger';
 import type { CurrentUser } from '~/types/user';
 
 export function useCurrentUser(): CurrentUser | null {
@@ -17,7 +18,11 @@ export function useCurrentUser(): CurrentUser | null {
           if (controller.signal.aborted || currentRequestId !== requestId) return;
           setUser(currentUser);
         })
-        .catch(() => undefined);
+        .catch((error: unknown) => {
+          if (controller.signal.aborted || currentRequestId !== requestId) return;
+          setUser(null);
+          log.warn('Could not load the current Kick user.', error);
+        });
     };
 
     const unsubscribe = subscribeKickAuthorization(load);

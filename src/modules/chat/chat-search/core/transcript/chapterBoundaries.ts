@@ -98,7 +98,7 @@ export function findChapterSpans(
     while (end < blocks.length && blocks[end]!.isLyrics === blocks[first]!.isLyrics) end += 1;
     const run = blocks.slice(first, end);
     const { isLyrics } = run[0]!;
-    const cuts = isLyrics ? [0] : splitSpeech(run, lines, topicCount, duration);
+    const cuts = isLyrics || topicCount === 0 ? [0] : splitSpeech(run, lines, topicCount, duration);
     for (const cut of cuts) starts.push({ block: run[cut]!, isLyrics });
     first = end;
   }

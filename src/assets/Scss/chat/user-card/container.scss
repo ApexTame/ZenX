@@ -36,7 +36,8 @@
     font: inherit;
   }
 
-  .spin {
+  .spin,
+  .zenx-user-card-timeline-loader svg {
     animation: zenx-user-card-spin 700ms linear infinite;
   }
 

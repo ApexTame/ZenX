@@ -156,10 +156,11 @@ function watchLivePreview(): () => void {
 }
 
 export function startLocalTime(): () => void {
-  let video: HTMLVideoElement | null = null;
+  const identify = createObjectId();
+  const videos = new Map<HTMLVideoElement, Set<() => void>>();
+  let replayId: string | null = null;
+  let request: AbortController | null = null;
   let startedAt: number | null = null;
-  const labels = new Set<() => void>();
-  const update = (): void => labels.forEach((refresh) => refresh());
   const stopLive = watchLivePreview();
   const stopVideo = watchReactHost(
     (props, fiber) =>
@@ -167,42 +168,54 @@ export function startLocalTime(): () => void {
     (host) => {
       const route = getKickRoute(window.location.pathname);
       if (!(host instanceof HTMLVideoElement) || route.kind !== 'vod') return (): void => undefined;
-      const controller = new AbortController();
-      video = host;
-      startedAt = null;
-      update();
+      const labels = new Set<() => void>();
+      videos.set(host, labels);
+      const update = (): void => labels.forEach((refresh) => refresh());
       host.addEventListener('pause', update);
       host.addEventListener('play', update);
       host.addEventListener('seeked', update);
-      getChannel(route.channelSlug, controller.signal)
-        .then((channel) => getVodReplaySource(route.videoId, channel.id, channel.slug, controller.signal))
-        .then((source) => {
-          if (controller.signal.aborted || video !== host) return;
-          startedAt = source.startedAt;
-          update();
-        })
-        .catch(() => {
-          // Keep native playback labels when replay metadata is unavailable.
-        });
+      // Overlapping players on the same VOD share its start time, not its playback position.
+      if (replayId !== route.videoId) {
+        request?.abort();
+        request = new AbortController();
+        const { signal } = request;
+        replayId = route.videoId;
+        startedAt = null;
+        getChannel(route.channelSlug, signal)
+          .then((channel) => getVodReplaySource(route.videoId, channel.id, channel.slug, signal))
+          .then((source) => {
+            if (signal.aborted) return;
+            startedAt = source.startedAt;
+            videos.forEach((targets) => targets.forEach((refresh) => refresh()));
+          })
+          .catch(() => {
+            // Keep native playback labels when replay metadata is unavailable.
+          });
+      }
       return (): void => {
-        controller.abort();
         host.removeEventListener('pause', update);
         host.removeEventListener('play', update);
         host.removeEventListener('seeked', update);
-        if (video !== host) return;
-        video = null;
+        if (videos.get(host) !== labels) return;
+        videos.delete(host);
+        if (videos.size) return;
+        request?.abort();
+        request = null;
+        replayId = null;
         startedAt = null;
-        update();
       };
     },
     { id: 'video-player', enabled: () => getKickRoute(window.location.pathname).kind === 'vod' },
   );
-  const stopLabels = watchReactComponents<Record<string, unknown>, TimeLabel>({
+  const stopLabels = watchReactComponents<
+    Record<string, unknown>,
+    TimeLabel & { video: HTMLVideoElement; labels: Set<() => void> }
+  >({
     filter: 'host',
     hostTag: 'span',
-    enabled: () => Boolean(video) && getKickRoute(window.location.pathname).kind === 'vod',
+    enabled: () => videos.size > 0 && getKickRoute(window.location.pathname).kind === 'vod',
     identify: (fiber) => {
-      if (fiber.type !== 'span' || !(fiber.stateNode instanceof HTMLElement) || !video) return null;
+      if (fiber.type !== 'span' || !(fiber.stateNode instanceof HTMLElement)) return null;
       const owner = fiber.return;
       const durationMs = owner?.memoizedProps && Reflect.get(owner.memoizedProps, 'durationMs');
       const current = typeof durationMs === 'number';
@@ -212,15 +225,19 @@ export function startLocalTime(): () => void {
       if (!current && (fiber.memoizedProps?.role === 'slider' || !fiber.memoizedProps?.ref || !findSeekbar(owner)))
         return null;
       const route = getKickRoute(window.location.pathname);
-      if (route.kind !== 'vod' || getPlayerVideo(fiber.stateNode) !== video) return null;
+      if (route.kind !== 'vod') return null;
+      const video = getPlayerVideo(fiber.stateNode);
+      const labels = video && videos.get(video);
+      if (!video || !labels) return null;
       return {
-        key: `${route.videoId}:${current ? 'current' : 'hover'}`,
-        data: { element: fiber.stateNode, kind: current ? 'current' : 'hover' },
+        key: `${route.videoId}:${identify(labels)}:${current ? 'current' : 'hover'}`,
+        data: { element: fiber.stateNode, kind: current ? 'current' : 'hover', video, labels },
       };
     },
     hook: (_fiber, target) => {
+      const { video, labels } = target;
       const label = watchTimeLabel(target, (base) => {
-        if (startedAt === null || !video || (target.kind === 'current' && !video.paused)) return null;
+        if (startedAt === null || (target.kind === 'current' && !video.paused)) return null;
         const seconds = parsePlaybackTime(base);
         if (seconds === null) return null;
         return formatVodLocalTime(startedAt, target.kind === 'current' ? video.currentTime : seconds);

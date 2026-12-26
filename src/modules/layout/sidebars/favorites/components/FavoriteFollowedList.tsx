@@ -33,7 +33,13 @@ function LazyLastLive({ channelSlug }: { channelSlug: string }): React.JSX.Eleme
   );
 }
 
-function FollowedChannelRow({ channel }: { channel: FollowedChannel }): React.JSX.Element {
+function FollowedChannelRow({
+  channel,
+  onPinResult,
+}: {
+  channel: FollowedChannel;
+  onPinResult: (error: string) => void;
+}): React.JSX.Element {
   return (
     <div className="zenx-favorites-channel">
       <FavoriteChannelIdentity username={channel.username} profilePicture={channel.profilePicture}>
@@ -73,7 +79,7 @@ function FollowedChannelRow({ channel }: { channel: FollowedChannel }): React.JS
             slug: channel.channelSlug,
             username: channel.username,
             profilePicture: channel.profilePicture,
-          })
+          }).then(onPinResult)
         }
       >
         <PinIcon aria-hidden="true" />
@@ -85,6 +91,7 @@ function FollowedChannelRow({ channel }: { channel: FollowedChannel }): React.JS
 export function FavoriteFollowedList({ settings }: { settings: SidebarFavoritesSettings }): React.JSX.Element {
   const { channels, hasError, isLoading, loadChannels } = useFollowedChannels();
   const [query, setQuery] = useState('');
+  const [pinError, setPinError] = useState('');
   const pinned = new Set(settings.channels.map((channel) => channel.slug));
   const matches = channels
     .filter((channel) => !pinned.has(channel.channelSlug.toLowerCase()))
@@ -102,6 +109,11 @@ export function FavoriteFollowedList({ settings }: { settings: SidebarFavoritesS
         value={query}
         onChange={(event) => setQuery(event.currentTarget.value)}
       />
+      {pinError ? (
+        <span className="zenx-favorites-error" role="alert">
+          {pinError}
+        </span>
+      ) : null}
       {isLoading ? (
         <span className="zenx-favorites-status">Loading followed channels…</span>
       ) : hasError ? (
@@ -114,7 +126,7 @@ export function FavoriteFollowedList({ settings }: { settings: SidebarFavoritesS
       ) : matches.length ? (
         <div className="zenx-favorites-followed">
           {matches.map((channel) => (
-            <FollowedChannelRow key={channel.channelSlug} channel={channel} />
+            <FollowedChannelRow key={channel.channelSlug} channel={channel} onPinResult={setPinError} />
           ))}
         </div>
       ) : (

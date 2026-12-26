@@ -5,11 +5,20 @@ import type { ModuleEditorProps } from '~/modules/moduleDefinition';
 import { EditorPanel } from '~/UI/EditorPanel';
 import { FavoriteFollowedList } from '~/modules/layout/sidebars/favorites/components/FavoriteFollowedList';
 import { FavoriteGroupSection } from '~/modules/layout/sidebars/favorites/components/FavoriteGroupSection';
-import { updateSidebarFavorites, useSidebarFavorites } from '~/modules/layout/sidebars/favorites/favoritesStore';
+import {
+  finishSidebarFavoriteEdits,
+  saveSidebarFavoriteGroup,
+  updateSidebarFavorites,
+  useSidebarFavorites,
+} from '~/modules/layout/sidebars/favorites/favoritesStore';
 
-function AddChannelForm(): React.JSX.Element {
+interface AddChannelFormProps {
+  loading: boolean;
+  setLoading: (loading: boolean) => void;
+}
+
+function AddChannelForm({ loading, setLoading }: AddChannelFormProps): React.JSX.Element {
   const [value, setValue] = useState('');
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const request = useRef<AbortController | null>(null);
 
@@ -33,7 +42,7 @@ function AddChannelForm(): React.JSX.Element {
       if (controller.signal.aborted) return;
       const channelSlug = normalizeChannelSlug(channel.slug) || slug;
       const user = asRecord(asRecord(channel)?.user);
-      updateSidebarFavorites((settings) => ({
+      const saveError = await updateSidebarFavorites((settings) => ({
         ...settings,
         channels: settings.channels.some((favorite) => favorite.slug === channelSlug)
           ? settings.channels
@@ -47,7 +56,9 @@ function AddChannelForm(): React.JSX.Element {
               },
             ],
       }));
-      setValue('');
+      if (controller.signal.aborted) return;
+      if (saveError) setError(saveError);
+      else setValue('');
     } catch {
       if (!controller.signal.aborted) setError('Could not find this channel. Check its name and try again.');
     } finally {
@@ -75,29 +86,30 @@ function AddChannelForm(): React.JSX.Element {
           {loading ? 'Adding…' : 'Add channel'}
         </button>
       </div>
-      {error ? <span className="zenx-favorites-error">{error}</span> : null}
+      {error ? (
+        <span className="zenx-favorites-error" role="alert">
+          {error}
+        </span>
+      ) : null}
     </div>
   );
 }
 
 export function FavoritesEditor({ onClose }: ModuleEditorProps): React.JSX.Element {
   const settings = useSidebarFavorites();
+  const [addingChannel, setAddingChannel] = useState(false);
   const [groupName, setGroupName] = useState('');
   const [groupError, setGroupError] = useState('');
+  const [addingGroup, setAddingGroup] = useState(false);
 
-  const addGroup = (): void => {
+  const addGroup = async (): Promise<void> => {
     const label = groupName.trim();
-    if (!label) return;
-    if (settings.groups.some((group) => group.name.toLowerCase() === label.toLowerCase())) {
-      setGroupError('This group already exists.');
-      return;
-    }
-    updateSidebarFavorites((current) => ({
-      ...current,
-      groups: [...current.groups, { id: crypto.randomUUID(), name: label, collapsed: false }],
-    }));
-    setGroupName('');
-    setGroupError('');
+    if (!label || addingGroup) return;
+    setAddingGroup(true);
+    const error = await saveSidebarFavoriteGroup(label);
+    setAddingGroup(false);
+    setGroupError(error);
+    if (!error) setGroupName('');
   };
 
   return (
@@ -105,15 +117,19 @@ export function FavoritesEditor({ onClose }: ModuleEditorProps): React.JSX.Eleme
       className="zenx-favorites-editor"
       title="Your sidebar"
       description="Pin your followed channels or add a channel by name. Choose groups and order below. Changes save automatically."
-      onDone={onClose}
+      doneDisabled={addingChannel || addingGroup}
+      onDone={async () => {
+        if (await finishSidebarFavoriteEdits()) onClose();
+      }}
     >
-      <AddChannelForm />
+      <AddChannelForm loading={addingChannel} setLoading={setAddingChannel} />
       <div className="zenx-favorites-add">
         <input
           aria-label="New sidebar group"
           placeholder="Group name"
           maxLength={40}
           value={groupName}
+          disabled={addingGroup}
           onChange={(event) => {
             setGroupName(event.currentTarget.value);
             setGroupError('');
@@ -122,11 +138,20 @@ export function FavoritesEditor({ onClose }: ModuleEditorProps): React.JSX.Eleme
             if (event.key === 'Enter') addGroup();
           }}
         />
-        <button type="button" className="zenx-editor-button" disabled={!groupName.trim()} onClick={addGroup}>
+        <button
+          type="button"
+          className="zenx-editor-button"
+          disabled={!groupName.trim() || addingGroup}
+          onClick={addGroup}
+        >
           Add group
         </button>
       </div>
-      {groupError ? <span className="zenx-favorites-error">{groupError}</span> : null}
+      {groupError ? (
+        <span className="zenx-favorites-error" role="alert">
+          {groupError}
+        </span>
+      ) : null}
       <FavoriteGroupSection group={{ id: '', name: 'Favorites', collapsed: false }} settings={settings} />
       {settings.groups.map((group) => (
         <FavoriteGroupSection key={`${group.id}:${group.name}`} group={group} settings={settings} />

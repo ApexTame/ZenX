@@ -135,19 +135,17 @@
         }
 
         .zenx-user-card-message-content {
+          --zenx-chat-emote-height: 24px;
+          --zenx-chat-emote-spacing: 2px;
+
           .zenx-text-token,
           .zenx-link-token,
           .zenx-mention-token {
             display: inline;
           }
 
-          .zenx-chat-emote {
-            display: inline-block;
-            width: auto;
-            height: 24px;
-            margin: -5px 2px;
-            object-fit: contain;
-            vertical-align: middle;
+          .zenx-emote-box:not([data-zero-width]) .zenx-chat-emote {
+            margin-block: -5px;
           }
         }
 
@@ -213,7 +211,6 @@
       svg {
         width: 15px;
         height: 15px;
-        animation: zenx-user-card-spin 700ms linear infinite;
       }
     }
   }

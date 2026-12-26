@@ -16,7 +16,6 @@ import type {
 import { SearchWorkerClient } from '~/modules/chat/chat-search/core/searchWorker';
 import { VodChatLoader } from '~/modules/chat/chat-search/core/vodLoader';
 import type { ChatMessage } from '~/types/chat';
-import type { ReplaySource } from '~/types/playback';
 
 const MessageLimit = 200_000;
 const QueryDebounceMs = 50;
@@ -27,6 +26,7 @@ const BufferOverscan = 96;
 
 interface PendingSync {
   documents: Map<string, StoredMessage>;
+  removedIds: Set<string>;
   emotes: string[] | null;
   window: SearchWindow | null;
   query: SearchQuery | null;
@@ -35,7 +35,15 @@ interface PendingSync {
 }
 
 function createPendingSync(): PendingSync {
-  return { documents: new Map(), emotes: null, window: null, query: null, statsEnabled: null, export: false };
+  return {
+    documents: new Map(),
+    removedIds: new Set(),
+    emotes: null,
+    window: null,
+    query: null,
+    statsEnabled: null,
+    export: false,
+  };
 }
 
 function downloadMessagesAsJson(records: ChatMessage[]): void {
@@ -65,8 +73,24 @@ class ResultWindowCache {
     this.visible = { start: 0, count: this.visible.count };
   }
 
-  storeBuffer(results: SearchResults | null): void {
+  invalidate(): void {
+    this.buffered = null;
+  }
+
+  private requestWindow(start = this.visible.start): SearchWindow {
+    return {
+      start: Math.max(0, start - BufferOverscan),
+      count: Math.max(DefaultBufferCount, this.visible.count + BufferOverscan * 2),
+    };
+  }
+
+  accept(results: SearchResults): SearchWindow | null {
+    // A fast return to the old buffer can leave a distant refill in flight.
+    const start = Math.min(this.visible.start, Math.max(0, results.total - this.visible.count));
+    const end = Math.min(results.total, start + this.visible.count);
+    if (start < results.start || end > results.start + results.ids.length) return this.requestWindow(start);
     this.buffered = results;
+    return null;
   }
 
   updateVisible(
@@ -93,13 +117,7 @@ class ResultWindowCache {
       next.start + next.count > bufferEnd - BufferRefillMargin &&
       bufferEnd < this.buffered.total;
 
-    const refill =
-      !this.buffered || nearStart || nearEnd
-        ? {
-            start: Math.max(0, next.start - BufferOverscan),
-            count: Math.max(DefaultBufferCount, next.count + BufferOverscan * 2),
-          }
-        : null;
+    const refill = !this.buffered || nearStart || nearEnd ? this.requestWindow() : null;
 
     return { immediate, refill };
   }
@@ -147,13 +165,13 @@ export class ChatSearchSession {
   private active = false;
   private failed = false;
   private vodFetching = false;
-  private vodSpan: { key: string; from: number; to: number } | null = null;
+  private vodSpan: { channelId: number; from: number; to: number } | null = null;
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     this.worker = new SearchWorkerClient({
       onResult: (results) => this.handleWorkerResult(results),
-      onError: () => this.handleWorkerError(),
+      onError: (message) => this.handleWorkerError(message),
     });
     this.vodLoader = new VodChatLoader({
       onMessages: (batch) => this.ingest(batch),
@@ -176,7 +194,7 @@ export class ChatSearchSession {
   };
 
   readonly attach = (timeline: ChatTimeline): (() => void) => {
-    const unsubscribe = timeline.subscribeMessages((batch) => this.ingest(batch));
+    const unsubscribe = timeline.subscribeMessages((batch, replacements) => this.ingest(batch, replacements));
     if (this.corpus.size > 0 && this.active) this.schedule(0);
     return (): void => {
       this.active = false;
@@ -224,9 +242,12 @@ export class ChatSearchSession {
       this.pending.window = this.windowCache.resetVisibleStart();
     }
 
-    this.failed = false;
     this.query = next;
     this.pending.query = next;
+    if (this.failed) {
+      this.retryWorker();
+      return;
+    }
 
     const cleared = (textChanged && !next.text) || (userChanged && !next.username);
     this.schedule(!filtersChanged || rangeChanged || cleared ? 0 : QueryDebounceMs);
@@ -239,6 +260,10 @@ export class ChatSearchSession {
       this.getMessage,
     );
     if (immediate) this.publish({ results: immediate });
+    if (immediate && !refill && this.pending.window && !this.pending.query) {
+      this.pending.window = null;
+      if (!this.hasPending()) this.clearTimer();
+    }
     if (refill) {
       this.pending.window = refill;
       this.schedule(0);
@@ -250,18 +275,27 @@ export class ChatSearchSession {
     this.schedule(0);
   };
 
+  readonly retryWorker = (): void => {
+    if (!this.failed) return;
+    this.failed = false;
+    this.publish({
+      loading: this.vodFetching || this.vodSpan !== null,
+      results: { ...this.snapshot.results, error: null },
+    });
+    this.schedule(0);
+  };
+
   readonly cancelVod = (): void => {
     this.vodLoader.cancel();
   };
 
-  readonly loadVod = (channelId: number, source: ReplaySource, from: number, to: number): Promise<void> => {
+  readonly loadVod = (channelId: number, from: number, to: number): Promise<void> => {
     if (!this.active) return Promise.resolve();
-    const beginning = source.startedAt + (source.offsetSeconds + from) * 1_000;
-    const ending = source.startedAt + (source.offsetSeconds + to) * 1_000;
-    const key = `${channelId}:${beginning}:${ending}`;
-
-    if (this.vodSpan?.key !== key) this.resetForVod({ key, from: beginning, to: ending });
-    return this.vodLoader.load(channelId, source, from, to);
+    const previous = this.vodSpan;
+    // A new replay clock segment can extend the scan. Keep the indexed overlap and its cursors.
+    if (!previous || previous.channelId !== channelId || from > previous.from || to < previous.to) this.resetForVod();
+    this.vodSpan = { channelId, from, to };
+    return this.vodLoader.load(channelId, from, to);
   };
 
   private publish(patch: Partial<SearchSessionSnapshot>): void {
@@ -279,6 +313,7 @@ export class ChatSearchSession {
     const p = this.pending;
     return (
       p.documents.size > 0 ||
+      p.removedIds.size > 0 ||
       p.emotes !== null ||
       p.window !== null ||
       p.query !== null ||
@@ -301,7 +336,7 @@ export class ChatSearchSession {
 
     const request = this.consumePendingRequest();
     if (!this.worker.send(request)) return;
-    if (request.documents?.length) this.windowCache.storeBuffer(null);
+    if (request.documents?.length || request.removedIds?.length) this.windowCache.invalidate();
   }
 
   private consumePendingRequest(): SearchSyncRequest {
@@ -323,6 +358,7 @@ export class ChatSearchSession {
       request.window = this.pending.window ?? { start: 0, count: DefaultBufferCount };
       request.query = this.query;
     } else {
+      if (this.pending.removedIds.size) request.removedIds = [...this.pending.removedIds];
       if (this.pending.emotes !== null) request.emotes = this.pending.emotes;
       if (this.pending.statsEnabled !== null) request.statsEnabled = this.pending.statsEnabled;
       if (this.pending.window !== null) request.window = this.pending.window;
@@ -336,7 +372,6 @@ export class ChatSearchSession {
 
   private handleWorkerResult(payload: SearchResults): void {
     const { exportIds, ...results } = payload;
-    this.windowCache.storeBuffer(this.pending.query ? null : results);
 
     if (exportIds) {
       const records: ChatMessage[] = [];
@@ -352,9 +387,15 @@ export class ChatSearchSession {
       return;
     }
 
-    const done = !this.vodFetching && !this.hasPending();
-    const projected = this.windowCache.project(results, this.snapshot.results, this.getMessage);
-    this.publish({ results: projected, ...(done ? { loading: false } : {}) });
+    if (!this.pending.query && !this.pending.removedIds.size) {
+      const refill = this.windowCache.accept(results);
+      if (refill) this.pending.window = refill;
+      else {
+        const done = !this.vodFetching && !this.hasPending();
+        const projected = this.windowCache.project(results, this.snapshot.results, this.getMessage);
+        this.publish({ results: projected, ...(done ? { loading: false } : {}) });
+      }
+    }
 
     if (this.hasPending()) {
       const immediate = this.pending.window !== null || this.pending.statsEnabled !== null || this.pending.export;
@@ -362,11 +403,12 @@ export class ChatSearchSession {
     }
   }
 
-  private handleWorkerError(): void {
+  private handleWorkerError(message: string): void {
     this.failed = true;
-    this.pending.query = this.query;
-    this.pending.export = false;
-    this.publish({ results: { ...this.snapshot.results, error: 'Search took too long. Try a shorter phrase.' } });
+    this.clearTimer();
+    this.pending = createPendingSync();
+    this.windowCache.invalidate();
+    this.publish({ loading: this.vodFetching, results: { ...this.snapshot.results, error: message } });
   }
 
   private handleVodProgress(progress: Partial<SearchSessionSnapshot>): void {
@@ -376,11 +418,10 @@ export class ChatSearchSession {
     if (!this.vodFetching && (this.pending.documents.size > 0 || !this.worker.alive)) this.schedule(0);
   }
 
-  private resetForVod(span: { key: string; from: number; to: number }): void {
+  private resetForVod(): void {
     this.vodLoader.reset();
     this.clearTimer();
     this.worker.terminate();
-    this.vodSpan = span;
     this.corpus.clear();
     this.pending = createPendingSync();
     this.windowCache.clear();
@@ -388,14 +429,26 @@ export class ChatSearchSession {
     this.publish({ results: EmptySearchResults, range: null, progress: 0, error: null, limitReached: false });
   }
 
-  private ingest(incoming: ChatMessage[]): void {
+  private ingest(incoming: ChatMessage[], replacements?: ReadonlyMap<string, string>): void {
     let added = false;
     for (const message of incoming) {
       const existing = this.corpus.get(message.id);
-      if (existing?.message === message) continue;
-
+      const previousId = replacements?.get(message.id);
+      if (!previousId && existing?.message === message) continue;
       const time = Date.parse(message.createdAt);
+      if (!Number.isFinite(time)) continue;
       if (this.vodSpan && !(time >= this.vodSpan.from && time <= this.vodSpan.to)) continue;
+      if (
+        previousId &&
+        previousId !== message.id &&
+        this.corpus.get(previousId)?.message.sender.id === message.sender.id
+      ) {
+        this.corpus.delete(previousId);
+        this.pending.documents.delete(previousId);
+        if (this.worker.alive) this.pending.removedIds.add(previousId);
+        added = true;
+      }
+      if (existing?.message === message) continue;
       if (!existing && this.corpus.size >= MessageLimit) {
         if (!this.snapshot.limitReached) this.publish({ limitReached: true });
         continue;

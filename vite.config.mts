@@ -98,16 +98,31 @@ function createDevPagePlugin(): Plugin {
 }
 
 function createDevExtensionPlugin(target: BrowserTarget): Plugin {
+  type Entry = 'background' | 'content' | 'devloader';
+  const dependencies = new Map<Entry, Set<string>>();
   const outDir = r(getOutDir(target, true));
   const reloadClients = new Set<ServerResponse>();
   let pendingBuild = Promise.resolve();
 
-  const buildEntry = async (configName: 'background' | 'content' | 'devloader'): Promise<void> => {
+  const buildEntry = async (configName: Entry): Promise<void> => {
+    const inputs = new Set<string>();
     await build({
       configFile: r(`vite.config.${configName}.mts`),
       mode: `${target}-dev`,
       logLevel: 'warn',
+      plugins: [
+        {
+          name: 'zenx-dev-entry-inputs',
+          generateBundle(_, bundle) {
+            for (const chunk of Object.values(bundle)) {
+              if (chunk.type !== 'chunk') continue;
+              for (const id of chunk.moduleIds) inputs.add(relative(r(), id.split('?')[0]).replaceAll('\\', '/'));
+            }
+          },
+        },
+      ],
     });
+    dependencies.set(configName, inputs);
   };
 
   const prepareExtensionShell = async (): Promise<void> => {
@@ -159,25 +174,23 @@ function createDevExtensionPlugin(target: BrowserTarget): Plugin {
         `  ZenX (${target}) dev shell ready in ${getOutDir(target, true)} -> ${devServerUrl}${DevEntryPath}`,
       );
 
-      const enqueueRebuild = (entry: 'background' | 'content' | 'devloader'): void => {
+      const enqueueRebuild = (entries: Entry[]): void => {
         pendingBuild = pendingBuild
           .then(async () => {
-            await buildEntry(entry);
+            for (const entry of entries) await buildEntry(entry);
             notifyExtensionReload();
           })
           .catch((error: unknown) => {
             server.config.logger.error(
-              `ZenX failed to rebuild ${entry}.js: ${error instanceof Error ? error.message : String(error)}`,
+              `ZenX failed to rebuild ${entries.join(', ')}: ${error instanceof Error ? error.message : String(error)}`,
             );
           });
       };
 
       server.watcher.on('change', (file) => {
         const rel = relative(r(), file).replaceAll('\\', '/');
-        if (rel.startsWith('src/background/')) enqueueRebuild('background');
-        else if (rel === 'src/content/devLoader.ts') {
-          if (target === 'firefox') enqueueRebuild('devloader');
-        } else if (rel.startsWith('src/content/')) enqueueRebuild('content');
+        const entries = [...dependencies.keys()].filter((entry) => dependencies.get(entry)?.has(rel));
+        if (entries.length) enqueueRebuild(entries);
       });
     },
   };

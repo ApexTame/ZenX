@@ -2,13 +2,12 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { FocusEvent, PointerEvent, RefObject } from 'react';
 import { ChatRow } from '~/app/chat/Chat/ChatRow';
 import type { ChatFeedItem } from '~/types/events';
-import { useChatContext, useFirstLiveMessageId } from '~/app/chat/ChatContext';
-import { getVisibleChatFeed } from '~/common/chat/chatFeed';
-import { useToggleSetting } from '~/composables/useModuleSetting';
-import { useBlockedContent } from '~/modules/chat/blocked-content/useBlockedContent';
+import { useChatContext } from '~/app/chat/ChatContext';
 
 interface ChatListProps {
   items: ChatFeedItem[];
+  showModerationState: boolean;
+  firstVisibleLiveMessageId: string | null;
   listRef: RefObject<HTMLDivElement | null>;
   scrollerRef: RefObject<HTMLDivElement | null>;
   paused: boolean;
@@ -22,17 +21,8 @@ const ScrollSyncThresholdPx = 280;
 const ScrollHoverCooldownMs = 140;
 const FallbackViewportHeight = 760;
 
-// WeakMap keyed by immutable ChatFeedItem lets GC reclaim old entries automatically.
-const itemSequenceMap = new WeakMap<ChatFeedItem, number>();
-let nextItemSequence = 0;
-
-function isAlternateItem(item: ChatFeedItem): boolean {
-  let seq = itemSequenceMap.get(item);
-  if (seq === undefined) {
-    seq = nextItemSequence++;
-    itemSequenceMap.set(item, seq);
-  }
-  return (seq & 1) === 1;
+function getRowKey(item: ChatFeedItem): string {
+  return `${item.kind}-${item.id}`;
 }
 
 function findFirstIndexAtOffset(offsets: number[], target: number): number {
@@ -47,18 +37,16 @@ function findFirstIndexAtOffset(offsets: number[], target: number): number {
 }
 
 export const ChatList = memo(function ChatList({
-  items,
+  items: visibleItems,
+  showModerationState,
+  firstVisibleLiveMessageId,
   scrollerRef,
   listRef,
   paused,
   pauseId,
   pausedScrollTop,
 }: ChatListProps): React.JSX.Element {
-  const { moderation, timeline, isVod, settings } = useChatContext();
-  const moderationEvents = useToggleSetting('moderation-events');
-  const isBlocked = useBlockedContent(settings.emotes);
-  const showModerationState = moderation.access.canModerate || moderationEvents;
-  const firstLiveMessageId = useFirstLiveMessageId(timeline);
+  const { isVod } = useChatContext();
   const measuredWidthRef = useRef(0);
   const syncedScrollRef = useRef({ pauseId: 0, top: 0 });
   const mountedWindowRef = useRef<{
@@ -245,23 +233,15 @@ export const ChatList = memo(function ChatList({
     [listRef, setActiveRow],
   );
 
-  const visibleItems = useMemo(() => {
-    const feed = getVisibleChatFeed(items, showModerationState);
-    if (isBlocked.empty) return feed;
-    return feed.filter((item) => item.kind !== 'message' || !isBlocked(item.message));
-  }, [isBlocked, items, showModerationState]);
-
-  const firstVisibleLiveMessageId = useMemo(() => {
-    if (isVod || !firstLiveMessageId) return null;
-    let reachedLive = false;
-    for (const item of items) {
-      if (item.kind !== 'message') continue;
-      if (item.id === firstLiveMessageId) reachedLive = true;
-      if (!reachedLive || (!isBlocked.empty && isBlocked(item.message))) continue;
-      return item.id;
+  // Anchor the whole feed to a retained row when old messages are prepended or evicted.
+  const [rowParity] = useState(() => new Map<string, number>());
+  const parityOffset = useMemo(() => {
+    for (let index = visibleItems.length - 1; index >= 0; index--) {
+      const parity = rowParity.get(getRowKey(visibleItems[index]!));
+      if (parity !== undefined) return (parity + index) & 1;
     }
-    return null;
-  }, [firstLiveMessageId, isBlocked, isVod, items]);
+    return 0;
+  }, [rowParity, visibleItems]);
 
   // Compute the virtualized slice [startIndex, endIndex) so high-velocity chats stay under ~45 DOM rows.
   const windowLayout = useMemo(() => {
@@ -325,10 +305,12 @@ export const ChatList = memo(function ChatList({
     let scrollAdjustment = 0;
     let anchorElement: HTMLElement | null = null;
 
+    rowParity.clear();
     for (let index = startIndex; index < endIndex; index++) {
       const item = visibleItems[index];
       const element = rows[offset + (index - startIndex)] as HTMLElement | undefined;
       if (!item || !element) break;
+      rowParity.set(getRowKey(item), (index + parityOffset) & 1);
       if (anchor && item === anchor.item) anchorElement = element;
       const cached = heightCache.get(item);
       if (cached !== undefined) {
@@ -363,7 +345,7 @@ export const ChatList = memo(function ChatList({
         scroller.scrollTop = adjustedTop;
       }
     }
-  }, [heightCache, pauseId, paused, scrollerRef, visibleItems, windowLayout, listRef]);
+  }, [heightCache, pauseId, paused, scrollerRef, visibleItems, windowLayout, listRef, parityOffset, rowParity]);
 
   const renderedItems = visibleItems.slice(windowLayout.startIndex, windowLayout.endIndex);
 
@@ -382,14 +364,14 @@ export const ChatList = memo(function ChatList({
       )}
       {renderedItems.map((item, offset) => {
         const index = windowLayout.startIndex + offset;
-        const rowKey = `${item.kind}-${item.id}`;
+        const rowKey = getRowKey(item);
         return (
           <ChatRow
             key={rowKey}
             rowKey={rowKey}
             item={item}
             active={activeRowKey === rowKey}
-            alt={isAlternateItem(item)}
+            alt={((index + parityOffset) & 1) === 1}
             firstRow={index === 0}
             showModerationState={showModerationState}
             firstLive={!isVod && item.kind === 'message' && item.id === firstVisibleLiveMessageId}

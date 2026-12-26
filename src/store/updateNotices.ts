@@ -1,11 +1,12 @@
 import { createChangeNotifier } from '~/db/idb';
 import {
   readModuleSetting,
-  setModuleSetting,
+  updateModuleSetting,
   subscribeModuleSetting,
   subscribeSettingsReplaced,
   waitForModuleSettingsHydration,
 } from '~/db/moduleSettings';
+import { log } from '~/lib/logger';
 
 export interface SeenUpdates {
   version: string;
@@ -118,7 +119,7 @@ let currentModuleIds: string[] = [];
 let seenUpdates: SeenUpdates | null = null;
 let loadingPromise: Promise<void> | null = null;
 let persistPromise: Promise<void> | null = null;
-let lastPersistedPayload: string | null = null;
+let pendingSeen: SeenUpdates | null = null;
 
 let snapshot: UpdateNoticeSnapshot = {
   loaded: false,
@@ -148,7 +149,7 @@ function applyIncomingSeenUpdates(value: unknown): void {
 function resetFromReplacedSettings(): void {
   const next = parseSeenUpdates(readModuleSetting(SeenUpdatesSettingId));
   seenUpdates = next;
-  lastPersistedPayload = next ? serializeSeenUpdates(next, currentModuleIds) : null;
+  pendingSeen = null;
   loaded = true;
   publishSnapshot();
 }
@@ -157,18 +158,31 @@ function schedulePersist(): Promise<void> {
   if (persistPromise) return persistPromise;
 
   persistPromise = (async (): Promise<void> => {
-    while (seenUpdates) {
-      const payload = serializeSeenUpdates(seenUpdates, currentModuleIds);
-      if (payload === lastPersistedPayload) break;
-      lastPersistedPayload = payload;
-      await setModuleSetting(SeenUpdatesSettingId, payload);
+    let retried = false;
+    while (pendingSeen) {
+      const batch = pendingSeen;
+      try {
+        // Add only locally acknowledged IDs to the latest row, including after an import in another tab.
+        await updateModuleSetting(
+          SeenUpdatesSettingId,
+          (value) => {
+            const merged = mergeSeenUpdates(parseSeenUpdates(value), batch, currentVersion);
+            return serializeSeenUpdates(merged ?? batch, currentModuleIds);
+          },
+          true,
+        );
+        if (pendingSeen === batch) pendingSeen = null;
+        retried = false;
+      } catch (error: unknown) {
+        if (retried) {
+          log.warn('Could not save update acknowledgments', error);
+          break;
+        }
+        retried = true;
+      }
     }
-  })().finally(() => {
     persistPromise = null;
-    if (seenUpdates && serializeSeenUpdates(seenUpdates, currentModuleIds) !== lastPersistedPayload) {
-      schedulePersist();
-    }
-  });
+  })();
 
   return persistPromise;
 }
@@ -201,12 +215,10 @@ export function configureUpdateNotices(version: string, moduleIds: string[]): vo
 }
 
 export function loadUpdateNotices(): Promise<void> {
+  if (loaded && pendingSeen) return schedulePersist();
   loadingPromise ??= waitForModuleSettingsHydration().then(() => {
     const stored = parseSeenUpdates(readModuleSetting(SeenUpdatesSettingId));
     seenUpdates = mergeSeenUpdates(seenUpdates, stored, currentVersion);
-    if (seenUpdates && stored && areSeenUpdatesEqual(seenUpdates, stored)) {
-      lastPersistedPayload = serializeSeenUpdates(seenUpdates, currentModuleIds);
-    }
     loaded = true;
     publishSnapshot();
   });
@@ -226,8 +238,12 @@ export async function markUpdatesSeen(fixes: boolean, moduleIds: string[]): Prom
     currentVersion,
   );
 
-  if (!next || areSeenUpdatesEqual(seenUpdates, next)) return;
+  if (!next || areSeenUpdatesEqual(seenUpdates, next)) {
+    if (pendingSeen) await schedulePersist();
+    return;
+  }
 
+  pendingSeen = mergeSeenUpdates(pendingSeen, { version: fixes ? currentVersion : '', moduleIds }, currentVersion);
   seenUpdates = next;
   publishSnapshot();
   await schedulePersist();

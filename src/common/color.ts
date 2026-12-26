@@ -10,13 +10,22 @@ function toLinearChannel(value: number): number {
   return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
 }
 
-/** Black or near-white, whichever reads better on top of the given fill. */
-export function getContrastColor(value: string): string {
+const lightForegroundLuminance = toLinearChannel(0xf4 / 255);
+
+/** Composite translucent fills over the ZenX background unless a different surface is supplied. */
+export function getContrastColor(value: string, background = '#0A0A0A'): string {
   const hex = normalizeHexColor(value) ?? '#000000';
-  const [red, green, blue] = [1, 3, 5].map((start) =>
-    toLinearChannel(Number.parseInt(hex.slice(start, start + 2), 16) / 255),
-  );
-  return 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.179 ? '#000000' : '#F4F4F4';
+  const alpha = hex.length === 9 ? Number.parseInt(hex.slice(7), 16) / 255 : 1;
+  const surface = alpha < 1 ? (normalizeHexColor(background) ?? '#0A0A0A') : null;
+  const [red, green, blue] = [1, 3, 5].map((start) => {
+    const fill = Number.parseInt(hex.slice(start, start + 2), 16);
+    const base = surface ? Number.parseInt(surface.slice(start, start + 2), 16) : 0;
+    return toLinearChannel((fill * alpha + base * (1 - alpha)) / 255);
+  });
+  const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  const blackContrast = (luminance + 0.05) / 0.05;
+  const lightContrast = (lightForegroundLuminance + 0.05) / (luminance + 0.05);
+  return blackContrast > lightContrast ? '#000000' : '#F4F4F4';
 }
 
 export interface HsvColor {

@@ -46,14 +46,17 @@ interface BadgesProps {
 interface SubscriberBadgeProviderProps {
   badges: SubscriberBadge[];
   children: ReactNode;
+  includeSprites?: boolean;
 }
 
-export function SubscriberBadgeProvider({ badges, children }: SubscriberBadgeProviderProps): React.JSX.Element {
+export function SubscriberBadgeProvider({
+  badges,
+  children,
+  includeSprites = true,
+}: SubscriberBadgeProviderProps): React.JSX.Element {
   return (
     <SubscriberBadges value={badges}>
-      {badgeSprites.map(({ key, Sprite }) => (
-        <Sprite key={key} />
-      ))}
+      {includeSprites && badgeSprites.map(({ key, Sprite }) => <Sprite key={key} />)}
       {children}
     </SubscriberBadges>
   );

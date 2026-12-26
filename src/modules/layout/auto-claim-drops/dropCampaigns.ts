@@ -29,8 +29,9 @@ export function canClaimDrop(campaign: DropCampaign, reward: DropReward): boolea
 }
 
 export function formatDropWatchTime(minutes: number): string {
-  if (minutes < 60) return `${Math.ceil(minutes)} min`;
-  const hours = Math.floor(minutes / 60);
-  const remaining = Math.ceil(minutes % 60);
+  const total = Math.ceil(minutes);
+  if (total < 60) return `${total} min`;
+  const hours = Math.floor(total / 60);
+  const remaining = total % 60;
   return `${hours} hr${remaining ? ` ${remaining} min` : ''}`;
 }

@@ -246,7 +246,7 @@ function SettingsModal({ modules, navigation, onCloseSettings }: SettingsModalPr
                         definitions={modules}
                         moduleNoticeIds={moduleNoticeIds}
                         active={isVisible}
-                        needsAllSections={isVisible && activeSubcategoryIndex > 1}
+                        needsAllSections={isVisible && activeSubcategoryIndex > 0}
                         onVisibleSubcategoryChange={setVisibleSubcategory}
                         onModulesSeen={handleModulesSeen}
                         onEditorOpen={openEditor}

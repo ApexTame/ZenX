@@ -26,9 +26,9 @@ export function createLiveAdSource(request: typeof fetch, loadChannel: typeof ge
     if (signal.aborted || !/^[a-z0-9_-]{1,100}$/u.test(channel)) return null;
 
     const deadline = AbortSignal.any([signal, AbortSignal.timeout(4_500)]);
+    const cached = cachedAddresses.get(channel);
 
     try {
-      const cached = cachedAddresses.get(channel);
       let sourceUrl = cached && cached.expiresAt > Date.now() ? cached.url : null;
 
       if (!sourceUrl) {
@@ -53,6 +53,7 @@ export function createLiveAdSource(request: typeof fetch, loadChannel: typeof ge
 
       if (!isCleanMaster) return null;
 
+      const playlist = absolutizePlaylist(body, resolvedBase);
       cachedAddresses.set(channel, { url: resolvedBase.href, expiresAt: Date.now() + 30_000 });
       if (cachedAddresses.size > 8) {
         const oldestKey = cachedAddresses.keys().next().value;
@@ -60,12 +61,12 @@ export function createLiveAdSource(request: typeof fetch, loadChannel: typeof ge
       }
 
       // Never cache playlist bodies: IVS requires fresh SERVER-TIME values for live latency measurement.
-      return {
-        address: resolvedBase.href,
-        playlist: absolutizePlaylist(body, resolvedBase),
-      };
+      return { address: resolvedBase.href, playlist };
     } catch {
       return null;
+    } finally {
+      // Success replaces the entry. A failed request must not evict a newer concurrent result.
+      if (cached && !signal.aborted && cachedAddresses.get(channel) === cached) cachedAddresses.delete(channel);
     }
   };
 }

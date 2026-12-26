@@ -1,4 +1,3 @@
-import { matchesKeyboardShortcut } from '~/common/shortcut';
 import { watchReactComponents } from '~/composables/UseReactHook';
 import {
   createObjectId,
@@ -13,19 +12,27 @@ import { readCompressorConfig, subscribeCompressorConfig } from '~/modules/video
 import { createCompressorSession } from '~/modules/video/audio-compressor/compressorSession';
 import type { CompressorSession } from '~/modules/video/audio-compressor/compressorSession';
 import type { CompressorNativePlayer } from '~/modules/video/audio-compressor/compressorVolume';
+import { bindPlayerShortcut } from '~/modules/video/custom-seek-times/customSeekTimes';
 import '~/assets/Scss/modules/audio-compressor.scss';
 
 const nativePlayerMethods = ['getHTMLVideoElement', 'getVolume', 'setVolume', 'setMuted'] as const;
 
+interface PlayerOwner {
+  native: CompressorNativePlayer;
+  host: HTMLElement;
+}
+
 interface BoundVideoEntry {
   session: CompressorSession;
-  owners: number;
+  owners: Set<PlayerOwner>;
+  active: PlayerOwner | null;
 }
 
 export function startAudioCompressor(pageDocument: Document = document): () => void {
   let config = readCompressorConfig();
   const sessions = new WeakMap<HTMLVideoElement, CompressorSession>();
   const bound = new Map<HTMLVideoElement, BoundVideoEntry>();
+  const changed = new Set<HTMLVideoElement>();
 
   const getSession = (video: HTMLVideoElement): CompressorSession => {
     let session = sessions.get(video);
@@ -60,25 +67,39 @@ export function startAudioCompressor(pageDocument: Document = document): () => v
         data: { native, video, host },
       };
     },
-    hook: (_fiber, { native, video, host }) => {
-      const existing = bound.get(video);
-      if (existing) {
-        existing.owners += 1;
-      } else {
+    hook: (_fiber, owner) => {
+      const { video } = owner;
+      let entry = bound.get(video);
+      if (!entry) {
         const session = getSession(video);
         session.updateConfig(config);
-        session.bind(native, host);
-        bound.set(video, { session, owners: 1 });
+        entry = { session, owners: new Set(), active: null };
+        bound.set(video, entry);
       }
-
+      entry.owners.add(owner);
+      changed.add(video);
       return (): void => {
-        const entry = bound.get(video);
-        if (!entry) return;
-        entry.owners -= 1;
-        if (entry.owners > 0) return;
-        bound.delete(video);
-        entry.session.unbind();
+        entry.owners.delete(owner);
+        changed.add(video);
       };
+    },
+    afterSync: () => {
+      // Reconcile once after stale fibers leave so a surviving owner can take over without rebinding on teardown.
+      for (const video of changed) {
+        changed.delete(video);
+        const entry = bound.get(video)!;
+        let next: PlayerOwner | null = null;
+        for (const owner of entry.owners) next = owner;
+        if (!next) {
+          bound.delete(video);
+          entry.session.unbind();
+          continue;
+        }
+        if (entry.active?.native === next.native && entry.active.host === next.host) continue;
+        if (entry.active) entry.session.unbind();
+        entry.session.bind(next.native, next.host);
+        entry.active = next;
+      }
     },
   });
 
@@ -93,7 +114,6 @@ export function startAudioCompressor(pageDocument: Document = document): () => v
   });
 
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (!config.shortcut || !matchesKeyboardShortcut(event, config.shortcut)) return;
     const video = getActivePlayerVideo(bound.keys(), pageDocument);
     const entry = video ? bound.get(video) : undefined;
     if (!entry) return;
@@ -102,14 +122,13 @@ export function startAudioCompressor(pageDocument: Document = document): () => v
     entry.session.toggle();
   };
 
-  const events = new AbortController();
-  const { signal } = events;
-  pageDocument.addEventListener('keydown', onKeyDown, { signal, capture: true });
+  const stopShortcut = bindPlayerShortcut(pageDocument, () => config.shortcut, onKeyDown);
 
   return (): void => {
-    events.abort();
+    stopShortcut();
     unmountControl();
     stopPlayers();
+    changed.clear();
     stopConfig();
     bound.forEach(({ session }) => session.unbind());
     bound.clear();

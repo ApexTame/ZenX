@@ -11,9 +11,11 @@ interface QuickSendDraft {
 }
 
 export function isQuickSendShortcut(
-  event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>,
+  event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey' | 'isComposing'>,
 ): boolean {
-  return event.key === 'Enter' && event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
+  return (
+    event.key === 'Enter' && event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && !event.isComposing
+  );
 }
 
 function captureDraft(input: KickEditorElement): QuickSendDraft {

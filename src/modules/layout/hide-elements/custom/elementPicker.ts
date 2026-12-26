@@ -2,9 +2,11 @@ import { createElement } from 'react';
 import type { ReactFiber } from '~/composables/UseReactHook';
 import { ElementPickerOverlay } from '~/modules/layout/hide-elements/custom/components/ElementPickerOverlay';
 import {
+  addCustomHiddenRule,
   collectKickHostFibers,
   extractCustomHiddenCandidate,
   getPickableParentElement,
+  getRuleSignature,
   isZenxOwnedElement,
   resolvePickableElement,
 } from '~/modules/layout/hide-elements/custom/customHiddenElements';
@@ -45,6 +47,8 @@ export function startElementPicker(onFinish: (candidate: CustomHiddenCandidate |
 
   let frame = 0;
   let currentCandidate: CustomHiddenCandidate | null = null;
+  let saving = false;
+  let saveFailed = false;
   let locked = false;
   let dockTop = false;
   let lastClickedElement: HTMLElement | null = null;
@@ -52,9 +56,9 @@ export function startElementPicker(onFinish: (candidate: CustomHiddenCandidate |
   let cachedHosts: ReactFiber[] | null = null;
   let cachedHostsAt = 0;
 
-  const getHostFibers = (): ReactFiber[] => {
+  const getHostFibers = (refresh = false): ReactFiber[] => {
     const now = performance.now();
-    if (!cachedHosts || now - cachedHostsAt > HostCacheTtlMs) {
+    if (refresh || !cachedHosts || now - cachedHostsAt > HostCacheTtlMs) {
       cachedHosts = collectKickHostFibers();
       cachedHostsAt = now;
     }
@@ -68,11 +72,17 @@ export function startElementPicker(onFinish: (candidate: CustomHiddenCandidate |
     return rect.bottom > bottomEdge && rect.top > HudDockMarginPx;
   };
 
+  const clearSelection = (): void => {
+    currentCandidate = null;
+    saveFailed = false;
+    childTrail.length = 0;
+    locked = false;
+    lastClickedElement = null;
+    lastClickAt = 0;
+  };
+
   const renderOverlay = (): void => {
-    if (currentCandidate && !currentCandidate.element.isConnected) {
-      currentCandidate = null;
-      locked = false;
-    }
+    if (currentCandidate && !currentCandidate.element.isConnected) clearSelection();
     const element = currentCandidate?.element;
     const rect = element?.getBoundingClientRect();
     if (!locked) dockTop = computeDockTop(rect);
@@ -83,6 +93,8 @@ export function startElementPicker(onFinish: (candidate: CustomHiddenCandidate |
         rect: rect && (rect.width > 0 || rect.height > 0) ? rect : null,
         locked,
         dockTop,
+        saving,
+        saveFailed,
         canStepParent: Boolean(element && getPickableParentElement(element)),
         canStepChild: childTrail.length > 0,
         onStepParent: stepParent,
@@ -106,7 +118,9 @@ export function startElementPicker(onFinish: (candidate: CustomHiddenCandidate |
     const element = resolvePickableElement(target ?? null);
     if (element !== currentCandidate?.element) {
       childTrail.length = 0;
+      saveFailed = false;
       currentCandidate = element ? extractCustomHiddenCandidate(element, getHostFibers()) : null;
+      if (!currentCandidate) clearSelection();
       scheduleRender();
       return;
     }
@@ -116,12 +130,13 @@ export function startElementPicker(onFinish: (candidate: CustomHiddenCandidate |
   };
 
   const stepParent = (): void => {
-    if (!currentCandidate) return;
+    if (saving || !currentCandidate) return;
     const { element } = currentCandidate;
     for (let parent = getPickableParentElement(element); parent; parent = getPickableParentElement(parent)) {
       const candidate = extractCustomHiddenCandidate(parent, getHostFibers());
       if (!candidate) continue;
       childTrail.push(element);
+      saveFailed = false;
       currentCandidate = candidate;
       scheduleRender();
       return;
@@ -129,10 +144,12 @@ export function startElementPicker(onFinish: (candidate: CustomHiddenCandidate |
   };
 
   const stepChild = (): void => {
+    if (saving) return;
     let next: HTMLElement | undefined;
     while ((next = childTrail.pop())) {
       const candidate = extractCustomHiddenCandidate(next, getHostFibers());
       if (!candidate) continue;
+      saveFailed = false;
       currentCandidate = candidate;
       break;
     }
@@ -154,7 +171,32 @@ export function startElementPicker(onFinish: (candidate: CustomHiddenCandidate |
   };
 
   const confirm = (): void => {
-    if (currentCandidate?.element.isConnected) finish(currentCandidate);
+    if (signal.aborted || saving || !currentCandidate) return;
+    const next = extractCustomHiddenCandidate(currentCandidate.element, getHostFibers(true));
+    if (
+      next &&
+      next.matchCount === currentCandidate.matchCount &&
+      getRuleSignature(next.rule) === getRuleSignature(currentCandidate.rule)
+    ) {
+      saving = true;
+      saveFailed = false;
+      locked = true;
+      scheduleRender();
+      addCustomHiddenRule(next.rule).then(
+        () => finish(next),
+        () => {
+          saving = false;
+          saveFailed = true;
+          scheduleRender();
+        },
+      );
+      return;
+    }
+    // A recycled host or a changed match count needs a fresh confirmation.
+    clearSelection();
+    currentCandidate = next;
+    locked = Boolean(next);
+    renderOverlay();
   };
 
   const capture = { capture: true, signal };
@@ -162,7 +204,7 @@ export function startElementPicker(onFinish: (candidate: CustomHiddenCandidate |
   window.addEventListener(
     'pointermove',
     (event) => {
-      if (locked || isInsideHud(event.target)) return;
+      if (locked || saving || isInsideHud(event.target)) return;
       selectAtPoint(event.clientX, event.clientY);
     },
     { ...capture, passive: true },
@@ -180,7 +222,7 @@ export function startElementPicker(onFinish: (candidate: CustomHiddenCandidate |
     (event) => {
       if (isInsideHud(event.target)) return;
       blockEvent(event);
-      if (event.button !== 0) return;
+      if (saving || event.button !== 0) return;
 
       const previousElement = currentCandidate?.element ?? null;
       selectAtPoint(event.clientX, event.clientY, true);
@@ -238,7 +280,7 @@ export function startElementPicker(onFinish: (candidate: CustomHiddenCandidate |
         stepChild();
       } else if (event.key === 'Enter' && currentCandidate && !isInsideHud(event.target)) {
         blockEvent(event);
-        confirm();
+        if (!event.repeat) confirm();
       }
     },
     capture,

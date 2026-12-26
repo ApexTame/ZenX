@@ -55,18 +55,17 @@ function readBoolean(id: string, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback;
 }
 
-function readNumber(id: string, fallback: number, min: number, max: number): number {
-  const value = readModuleSetting(id);
-  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
-  return Math.min(max, Math.max(min, value));
-}
-
 function readString(id: string, fallback: string): string {
   const value = readModuleSetting(id);
   return typeof value === 'string' ? value : fallback;
 }
 
-export function readCompressorConfig(): CompressorConfig {
+export function readCompressorConfig(previews?: ReadonlyMap<string, number>): CompressorConfig {
+  const readNumber = (id: string, fallback: number, min: number, max: number): number => {
+    const value = previews?.get(id) ?? readModuleSetting(id);
+    if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+    return Math.min(max, Math.max(min, value));
+  };
   const minGain = readNumber(compressorSettingIds.minGain, 0, 0, 100) / 100;
   const maxGain = readNumber(compressorSettingIds.maxGain, 200, 100, 1000) / 100;
   const gainScrollKey = readString(compressorSettingIds.gainScroll, '0');
@@ -79,7 +78,7 @@ export function readCompressorConfig(): CompressorConfig {
     gain: readNumber(compressorSettingIds.gain, 100, 0, 1000) / 100,
     minGain,
     maxGain,
-    gainScroll: gainScrollRules[gainScrollKey] ?? null,
+    gainScroll: Object.hasOwn(gainScrollRules, gainScrollKey) ? gainScrollRules[gainScrollKey]! : null,
     scrollStep: readNumber(compressorSettingIds.scrollStep, 5, 1, 10) / 100,
     threshold: readNumber(compressorSettingIds.threshold, -50, -100, 0),
     knee: readNumber(compressorSettingIds.knee, 40, 0, 40),
@@ -90,11 +89,22 @@ export function readCompressorConfig(): CompressorConfig {
 }
 
 export function subscribeCompressorConfig(onChange: (config: CompressorConfig) => void): () => void {
-  const notify = (): void => onChange(readCompressorConfig());
+  const previews = new Map<string, number>();
   const unsubscribers: (() => void)[] = [];
 
   for (const id of Object.values(compressorSettingIds)) {
-    unsubscribers.push(subscribeModuleSetting(id, notify), subscribeModuleSettingPreview(id, notify));
+    unsubscribers.push(
+      subscribeModuleSetting(id, () => {
+        previews.delete(id);
+        onChange(readCompressorConfig(previews));
+      }),
+      subscribeModuleSettingPreview(id, (value) => {
+        if (typeof value !== 'number') return;
+        if (value === readModuleSetting(id)) previews.delete(id);
+        else previews.set(id, value);
+        onChange(readCompressorConfig(previews));
+      }),
+    );
   }
 
   return (): void => {

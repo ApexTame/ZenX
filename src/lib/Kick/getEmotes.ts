@@ -28,8 +28,8 @@ function isCurrentKickSet(
   context: KickSetContext,
 ): boolean {
   if (context.fallbackScope !== 'channel') return false;
-  if (readString(set, 'slug')?.toLocaleLowerCase() === context.channelSlug.toLocaleLowerCase()) return true;
-  if (channelName.toLocaleLowerCase() === context.channelSlug.toLocaleLowerCase()) return true;
+  if (readString(set, 'slug')?.toLowerCase() === context.channelSlug.toLowerCase()) return true;
+  if (channelName.toLowerCase() === context.channelSlug.toLowerCase()) return true;
 
   const matchesChannelId =
     context.channelId !== undefined &&
@@ -56,13 +56,15 @@ export function parseKickSets(value: unknown, context: KickSetContext): ChatEmot
   for (const [index, rawSet] of value.entries()) {
     const set = asRecord(rawSet);
     if (!set || !Array.isArray(set.emotes)) continue;
-    const setId = String(set.id ?? '').toLocaleLowerCase();
+    const setId = String(set.id ?? '').toLowerCase();
     const sourceName = readString(set, 'name');
-    const identity = `${setId} ${sourceName ?? ''}`.toLocaleLowerCase();
     const user = asRecord(set.user);
     const sourceChannelName = sourceName?.replace(/\s+emotes$/iu, '').trim() ?? '';
-    const channelName = readString(user, 'username') ?? readString(set, 'slug') ?? sourceChannelName;
-    const isGlobal = /global|emoji|collectible/u.test(identity);
+    const owner = readString(user, 'username') ?? readString(set, 'slug');
+    const channelName = owner ?? sourceChannelName;
+    const isGlobal =
+      /^(?:global|emojis?|collectibles?)$/u.test(setId) ||
+      (!owner && /^(?:global|emojis?|collectibles?)$/iu.test(sourceChannelName));
     const scope: EmoteScope = isGlobal
       ? 'global'
       : isCurrentKickSet(set, index, channelName, context)
@@ -108,7 +110,7 @@ function formatKickSetName(
   scope: ChatEmote['scope'],
 ): string {
   if (scope !== 'global') return `${channelName} Emotes`;
-  const identity = `${setId} ${sourceName ?? ''}`.toLocaleLowerCase();
+  const identity = `${setId} ${sourceName ?? ''}`.toLowerCase();
   if (identity.includes('emoji')) return 'Emojis';
   if (identity.includes('collectible')) return 'Collectibles';
   if (identity.includes('global')) return 'Global';

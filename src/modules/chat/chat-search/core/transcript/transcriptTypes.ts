@@ -1,5 +1,6 @@
 export const TranscriptSeekLeadInSeconds = 4;
 export const TranscriptSeekTitleLimit = 44;
+export const LineGapBreakSeconds = 3.5;
 
 export type TranscriptSpeechKind = 'speech' | 'lyrics';
 export type TranscriptSectionKind = 'speech' | 'lyrics';
@@ -18,6 +19,7 @@ export interface SubtitleSegment {
   url: string;
   start: number;
   end: number;
+  gap?: boolean;
 }
 
 export interface ParsedSubtitlePlaylist {

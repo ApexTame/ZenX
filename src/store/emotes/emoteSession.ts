@@ -22,12 +22,15 @@ function resolveAvatarUrl(value: string | null | undefined): string | undefined 
   return trimmed;
 }
 
-interface Resource {
+interface RetryState {
   key: string;
-  data?: EmoteLoadResult;
-  updatedAt: number;
   retryAt: number;
   failures: number;
+}
+
+interface Resource extends RetryState {
+  data?: EmoteLoadResult;
+  updatedAt: number;
   revision: number;
   request?: Promise<void>;
   refetchAfterRequest?: boolean;
@@ -53,9 +56,11 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
   let nativeLoaded = false;
   let nativeRevision = 0;
   let kickRequest: Promise<void> | undefined;
+  const channelMetadata = { key: `kick-metadata:${channelSlug}`, retryAt: 0, failures: 0 };
   let channelRequest: Promise<void> | undefined;
   let pending = 0;
-  let initialized = false;
+  let readingCache = true;
+  let awaitingFallback = true;
   let refreshTimer = 0;
   let socketSetId: string | null = null;
   let stopSocket: (() => void) | undefined;
@@ -85,7 +90,14 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
         );
       }),
     );
-    setLoadedEmotes(channelSlug, emotes, !emotes.length && (!initialized || pending > 0));
+    const loading = readingCache || pending > 0 || (awaitingFallback && navigator.onLine !== false);
+    setLoadedEmotes(channelSlug, emotes, !emotes.length && loading);
+  };
+  const publishIfEmpty = (): void => {
+    if (!sourceOrder.some((source) => resources.get(source)!.data?.emotes.length)) publish();
+  };
+  const beginRequest = (): void => {
+    if (++pending === 1) publishIfEmpty();
   };
   const cache = (source: Source): void => {
     const resource = resources.get(source)!;
@@ -101,7 +113,7 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
     cache(source);
     publish();
   };
-  const fail = (resource: Resource, error: unknown): void => {
+  const fail = (resource: RetryState, error: unknown): void => {
     if (signal.aborted) return;
     resource.failures++;
     resource.retryAt = Date.now() + Math.min(5_000 * 2 ** Math.min(resource.failures - 1, 4), 60_000);
@@ -117,12 +129,15 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
       .map(([, resource]) => resource.retryAt || Date.now() + refreshInterval);
     // Native Kick queries share their own requests and entitlements.
     if (nativeLoaded) deadlines.push(resources.get('kick-channel')!.retryAt);
+    if (channelMetadata.retryAt && !channelRequest && (!userId || !getKickChannelAvatar())) {
+      deadlines.push(channelMetadata.retryAt);
+    }
     refreshTimer = window.setTimeout(() => refresh(false), Math.max(1_000, Math.min(...deadlines) - Date.now()));
   };
   const synchronizeSocket = (): void => {
     const data = resources.get('seventv-channel')!.data;
     const setId = data?.seventvSetId ?? null;
-    if (setId === socketSetId || signal.aborted) return;
+    if (setId === socketSetId || signal.aborted || navigator.onLine === false) return;
     stopSocket?.();
     socketSetId = setId;
     if (!setId) return;
@@ -153,17 +168,18 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
     });
   };
   const requestSevenTv = (source: 'seventv-global' | 'seventv-channel', force = false): Promise<void> => {
+    if (signal.aborted || navigator.onLine === false) return Promise.resolve();
     const resource = resources.get(source)!;
     if (resource.request) {
       if (force) resource.refetchAfterRequest = true;
       return resource.request;
     }
-    if (signal.aborted || (source === 'seventv-channel' && !userId) || (!force && resource.retryAt > Date.now()))
+    if ((source === 'seventv-channel' && !userId) || (!force && resource.retryAt > Date.now()))
       return Promise.resolve();
     const effectiveSignal = AbortSignal.any([signal, AbortSignal.timeout(requestTimeout)]);
     const requestedUserId = userId;
     if (source === 'seventv-channel') liveChanges = [];
-    pending++;
+    beginRequest();
     resource.request = (
       source === 'seventv-global'
         ? getSevenTvGlobalEmotes(effectiveSignal)
@@ -185,7 +201,6 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
         pending--;
         resource.request = undefined;
         if (source === 'seventv-channel') liveChanges = null;
-        initialized = true;
         publish();
         schedule();
         if (resource.refetchAfterRequest && !signal.aborted) {
@@ -193,36 +208,36 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
           requestSevenTv(source, true);
         }
       });
-    publish();
     return resource.request;
   };
   const resolveChannel = (): void => {
-    if ((userId && getKickChannelAvatar()) || channelRequest || signal.aborted) return;
-    const resource = resources.get('seventv-channel')!;
-    if (resource.retryAt > Date.now()) return;
-    pending++;
+    if (channelRequest || signal.aborted || navigator.onLine === false || channelMetadata.retryAt > Date.now()) return;
+    if (userId && getKickChannelAvatar()) return;
+    beginRequest();
     channelRequest = getChannel(channelSlug, AbortSignal.any([signal, AbortSignal.timeout(requestTimeout)]))
       .then((channel) => {
         if (signal.aborted) return;
+        channelMetadata.retryAt = Date.now() + refreshInterval;
+        channelMetadata.failures = 0;
         setChannelAvatar(channel.user?.profile_pic);
         setUserId(channel.user_id);
       })
-      .catch((error: unknown) => fail(resource, error))
+      .catch((error: unknown) => fail(channelMetadata, error))
       .finally(() => {
         pending--;
         channelRequest = undefined;
-        initialized = true;
         publish();
         schedule();
       });
   };
   const requestKick = (force = false): void => {
-    if (nativeLoaded || kickRequest || signal.aborted) return;
+    if (nativeLoaded || kickRequest || signal.aborted || navigator.onLine === false) return;
     const global = resources.get('kick-global')!;
     const channel = resources.get('kick-channel')!;
     if (!force && Math.min(global.retryAt, channel.retryAt) > Date.now()) return;
     const revision = nativeRevision;
-    pending++;
+    awaitingFallback = false;
+    beginRequest();
     kickRequest = getKickEmotes(
       { channelSlug, fallbackScope: 'channel', canUseSubscriberOnly: false },
       AbortSignal.any([signal, AbortSignal.timeout(requestTimeout)]),
@@ -235,13 +250,15 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
         else fail(channel, new Error('Kick channel emotes unavailable.'));
       })
       .catch((error: unknown) => {
+        if (nativeRevision !== revision) return;
         fail(global, error);
         fail(channel, error);
       })
       .finally(() => {
         pending--;
         kickRequest = undefined;
-        initialized = true;
+        // The native input arrived and disappeared while this obsolete fallback was in flight.
+        if (!nativeLoaded && nativeRevision !== revision) requestKick(true);
         publish();
         schedule();
       });
@@ -258,10 +275,10 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
     (emotes: ChatEmote[]) => {
       if (signal.aborted) return;
       nativeLoaded = true;
+      awaitingFallback = false;
       nativeRevision++;
       commit('kick-global', { emotes: emotes.filter((emote) => emote.scope === 'global'), seventvSetId: null });
       commit('kick-channel', { emotes: emotes.filter((emote) => emote.scope !== 'global'), seventvSetId: null });
-      initialized = true;
       schedule();
     },
     setUserId,
@@ -269,9 +286,11 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
       if (signal.aborted) return;
       nativeLoaded = false;
       // A removed native input can also mean viewer access changed.
-      const cached = getCachedEmotes(resources.get('kick-channel')!.key);
+      const channel = resources.get('kick-channel')!;
+      channel.retryAt = 0;
+      const cached = getCachedEmotes(channel.key);
       if (cached) {
-        resources.get('kick-channel')!.data = cached;
+        channel.data = cached;
         publish();
       }
       requestKick(true);
@@ -292,15 +311,20 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
       });
     } else requestKick(force);
     resolveChannel();
+    synchronizeSocket();
     requestSevenTv('seventv-global', force);
     requestSevenTv('seventv-channel', force);
     schedule();
   };
   const onVisible = (): void => refresh(false);
   const onOnline = (): void => refresh(true);
+  const onOffline = (): void => {
+    schedule();
+    publishIfEmpty();
+  };
   host.ownerDocument.addEventListener('visibilitychange', onVisible);
   window.addEventListener('online', onOnline);
-  window.addEventListener('offline', onVisible);
+  window.addEventListener('offline', onOffline);
 
   for (const resource of resources.values()) {
     const cached = getCachedEmotes(resource.key);
@@ -327,7 +351,7 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
     if (signal.aborted) return;
     requestSevenTv('seventv-global');
     requestSevenTv('seventv-channel');
-    initialized = true;
+    readingCache = false;
     publish();
     schedule();
   });
@@ -349,7 +373,7 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
       native.stop();
       host.ownerDocument.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('online', onOnline);
-      window.removeEventListener('offline', onVisible);
+      window.removeEventListener('offline', onOffline);
     },
   };
 }

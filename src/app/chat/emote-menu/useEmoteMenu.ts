@@ -4,6 +4,7 @@ import { getEmoteKey } from '~/common/emotes';
 import { FavoriteEmotesSettingId, parseFavoriteEmotes } from '~/common/settings';
 import { useModuleSetting } from '~/composables/useModuleSetting';
 import { setFavoriteEmote } from '~/db/chatData';
+import { log } from '~/lib/logger';
 import type { ChatEmote, EmoteFilter } from '~/types/emotes';
 
 export function useEmoteMenu(emotes: ChatEmote[]) {
@@ -45,7 +46,9 @@ export function useEmoteMenu(emotes: ChatEmote[]) {
   const toggleFavorite = useCallback(
     (emote: ChatEmote): void => {
       const key = getEmoteKey(emote);
-      setFavoriteEmote(key, !favorites.has(key));
+      setFavoriteEmote(key, !favorites.has(key)).catch((error: unknown) => {
+        log.warn('Unable to save favorite emotes (site/kick)', error);
+      });
     },
     [favorites],
   );

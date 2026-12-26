@@ -12,12 +12,14 @@ export interface PlayerWorkerSettings {
   liveChannel: string;
   whitelist: string[];
   channel: string;
+  path: string;
 }
 
 export interface AdBlockReport {
   name: string;
   kind: 'live' | 'vod';
   channel: string;
+  path: string;
   segments: BlockedAdSegment[];
 }
 
@@ -34,7 +36,9 @@ export function runPlayerWorkerBridge(
   loadChannel: typeof getChannel,
   loadEntry: (source: string) => void | Promise<unknown>,
 ): void {
-  const transport = self as unknown as { postMessage: (message: AdBlockReport) => void };
+  const transport = self as unknown as {
+    postMessage: (message: AdBlockReport | { name: string; ready: true }) => void;
+  };
   const nativeFetch = self.fetch.bind(self);
   const resolveLiveSource = createLiveSource(nativeFetch, loadChannel);
 
@@ -95,6 +99,9 @@ export function runPlayerWorkerBridge(
       (next.liveChannel === '' || /^[a-z0-9_-]{1,100}$/u.test(next.liveChannel)) &&
       typeof next.channel === 'string' &&
       next.channel.length <= 100 &&
+      typeof next.path === 'string' &&
+      next.path.startsWith('/') &&
+      !/[?#]/u.test(next.path) &&
       Array.isArray(next.whitelist) &&
       next.whitelist.length <= 100 &&
       next.whitelist.every((channel) => typeof channel === 'string' && /^[a-z0-9_-]{1,100}$/u.test(channel))
@@ -114,6 +121,8 @@ export function runPlayerWorkerBridge(
 
     try {
       const body = await response.clone().text();
+      const callerSignal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+      if (callerSignal?.aborted || revision !== state.revision) return response;
       const source = response.url || url.href;
       const whitelisted = settings.whitelist.includes(settings.channel);
 
@@ -129,6 +138,7 @@ export function runPlayerWorkerBridge(
 
       if (canBlockLive && body.includes('#EXT-X-STREAM-INF:') && /#EXT-X-CUE-OUT|stitched-ad/iu.test(body)) {
         const cleanMaster = await resolveLiveSource(settings.liveChannel, activeSignal);
+        if (callerSignal?.aborted || revision !== state.revision) return response;
         // Match the IVS channel path so another player's stream is never substituted.
         if (cleanMaster && new URL(cleanMaster.address).pathname === url.pathname) {
           workingBody = cleanMaster.playlist;
@@ -151,9 +161,6 @@ export function runPlayerWorkerBridge(
           ? rewriteAds(workingBody, source, adDomains, preserveTimeline)
           : { playlist: workingBody, segments: [] };
 
-      const callerSignal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
-      if (callerSignal?.aborted || revision !== state.revision) return response;
-
       const finalPlaylist = settings.autoMaxQuality ? rewriteQuality(adResult.playlist) : adResult.playlist;
       if (finalPlaylist === body) return response;
 
@@ -166,6 +173,7 @@ export function runPlayerWorkerBridge(
           name: protocol,
           kind: isVodPlaylist ? 'vod' : 'live',
           channel: settings.channel,
+          path: settings.path,
           segments: freshSegments,
         });
       }
@@ -181,9 +189,19 @@ export function runPlayerWorkerBridge(
     if (message?.name === protocol) {
       event.stopImmediatePropagation();
       if (!isValidSettings(message.settings)) return;
-      state.settings = message.settings;
+      const previous = state.settings;
+      const next = message.settings;
+      const channelChanged = previous.channel !== next.channel || previous.liveChannel !== next.liveChannel;
+      if (channelChanged || (!next.liveChannel && previous.path !== next.path)) separateAudioPaths.clear();
+      if (
+        channelChanged ||
+        previous.blockLiveAds !== next.blockLiveAds ||
+        previous.whitelist.includes(previous.channel) !== next.whitelist.includes(next.channel)
+      ) {
+        liveMediaPaths.clear();
+      }
+      state.settings = next;
       state.revision += 1;
-      liveMediaPaths.clear();
       cancellation.abort();
       cancellation = new AbortController();
       return;
@@ -204,6 +222,7 @@ export function runPlayerWorkerBridge(
     .then(() => loadEntry(entry))
     .then(() => {
       state.ready = true;
+      transport.postMessage({ name: protocol, ready: true });
       for (const message of pendingMessages.splice(0)) {
         self.dispatchEvent(new MessageEvent('message', message));
       }

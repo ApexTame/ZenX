@@ -14,7 +14,8 @@ import { getActiveModerationHides } from '~/common/chat/moderationHides';
 import { parseLiveChatMessage } from '~/common/chat/messages';
 import { isChatCleared, isMessageDeleted, parseChatEvent } from '~/common/chat/events';
 import { asRecord } from '~/common/objects';
-import { clearModeratedUser, hideModeratedMessage, hideModeratedUser } from '~/db/moderation';
+import { clearModeratedUser, getModerationHides, hideModeratedMessage, hideModeratedUser } from '~/db/moderation';
+import type { ModerationHideRecord } from '~/db/moderation';
 import { getChatHistory } from '~/lib/Kick/getChat';
 import { connectChatEvents } from '~/lib/Kick/realtime';
 import { log } from '~/lib/logger';
@@ -29,6 +30,11 @@ interface LiveChatOptions {
   prepareMessage: (message: ChatMessage) => ChatMessage;
   onConnectionChange: (status: ChatConnectionStatus) => void;
   onRecovery: () => void;
+}
+
+interface QueuedUpdate {
+  apply: (items: ChatFeedItem[]) => ChatFeedItem[];
+  replacement?: ChatMessage;
 }
 
 const maximumTrackedIds = 2_000;
@@ -70,7 +76,7 @@ export function connectLiveChat({
   const recentModerationEvents = new Map<string, number>();
   let lastFlushAt = 0;
   let pendingCount = 0;
-  let updates: Array<ChatMessage[] | ((items: ChatFeedItem[]) => ChatFeedItem[])> = [];
+  let updates: Array<ChatMessage[] | QueuedUpdate> = [];
 
   // Coalesce rapid bursts to ~15 commits/sec when delay is 0 while keeping idle messages instant on the next frame.
   const burstCooldownMs = 64;
@@ -91,7 +97,7 @@ export function connectLiveChat({
     }
     timeline.update((items) =>
       pending.reduce(
-        (current, update) => (Array.isArray(update) ? appendChatMessages(current, update) : update(current)),
+        (current, update) => (Array.isArray(update) ? appendChatMessages(current, update) : update.apply(current)),
         items,
       ),
     );
@@ -123,10 +129,38 @@ export function connectLiveChat({
       timer = window.setTimeout(flush, 32);
     }
   };
-  const queue = (update: (items: ChatFeedItem[]) => ChatFeedItem[]): void => {
+  const queue = (apply: QueuedUpdate['apply'], replacement?: ChatMessage): void => {
     if (controller.signal.aborted) return;
-    updates.push(update);
+    updates.push({ apply, replacement });
     scheduleFlush();
+  };
+  // The moderation log needs the pending text without publishing the delayed batch.
+  const findMessage = (matches: (message: ChatMessage) => boolean): ChatMessage | null => {
+    for (let index = updates.length - 1; index >= 0; index--) {
+      const update = updates[index];
+      if (Array.isArray(update)) {
+        const message = update.findLast(matches);
+        if (message) return message;
+      } else if (update.replacement && matches(update.replacement)) return update.replacement;
+    }
+    const item = timeline.getItems().findLast((item) => item.kind === 'message' && matches(item.message));
+    return item?.kind === 'message' ? item.message : null;
+  };
+  const applyCachedDeletion = (message: ChatMessage, replacesMessageId?: string): ChatMessage => {
+    if (!deletedMessages.size) return message;
+    const deletion = deletedMessages.get(message.id);
+    const replaced =
+      replacesMessageId &&
+      deletedMessages.has(replacesMessageId) &&
+      findMessage((entry) => entry.id === replacesMessageId && entry.sender.id === message.sender.id)
+        ? deletedMessages.get(replacesMessageId)
+        : undefined;
+    if (deletion === undefined && replaced === undefined) return message;
+    const autoModeration = mergeAutoModeration(
+      message.autoModeration,
+      mergeAutoModeration(deletion ?? undefined, replaced ?? undefined),
+    );
+    return { ...message, moderationState: 'deleted', ...(autoModeration ? { autoModeration } : {}) };
   };
   const handleMessage = (message: ChatMessage, replacesMessageId?: string): void => {
     if (
@@ -136,9 +170,10 @@ export function connectLiveChat({
     )
       return;
     timeline.markLive(message.id, replacesMessageId);
-    const prepared = prepareMessage(message);
+    const current = applyCachedDeletion(message, replacesMessageId);
+    const prepared = current.moderationState === 'deleted' ? current : prepareMessage(current);
     if (replacesMessageId) {
-      queue((items) => replaceChatMessage(items, replacesMessageId, prepared));
+      queue((items) => replaceChatMessage(items, replacesMessageId, prepared), prepared);
       return;
     }
     const previous = updates.at(-1);
@@ -155,14 +190,12 @@ export function connectLiveChat({
     deletedMessages.set(deletion.messageId, autoModeration ?? null);
     trimToLimit(deletedMessages);
 
-    flush();
-    const item = timeline.getItems().find((item) => item.kind === 'message' && item.id === deletion.messageId);
     timeline.recordModeration({
       kind: 'deleted',
       id: `deleted-${deletion.messageId}`,
       receivedAt,
       messageId: deletion.messageId,
-      message: item?.kind === 'message' ? item.message : null,
+      message: findMessage((message) => message.id === deletion.messageId),
       ...(autoModeration ? { autoModeration } : {}),
     });
     if (previous === undefined) hideModeratedMessage(channel.slug, deletion.messageId);
@@ -196,6 +229,7 @@ export function connectLiveChat({
     }
     for (const update of updates) {
       if (Array.isArray(update)) update.forEach((message) => clearedMessageIds.add(message.id));
+      else if (update.replacement) clearedMessageIds.add(update.replacement.id);
     }
     trimToLimit(clearedMessageIds);
     cancelPending();
@@ -207,6 +241,9 @@ export function connectLiveChat({
     // The same viewer can redeem a reward repeatedly with an identical payload.
     if (chatEvent.kind === 'reward') {
       chatEvent.id = `reward-${chatEvent.redemptionId || crypto.randomUUID()}`;
+    }
+    if (chatEvent.kind === 'kicks' && deletedMessages.has(chatEvent.messageId ?? chatEvent.id)) {
+      chatEvent.moderationState = 'deleted';
     }
     if (
       chatEvent.kind === 'ban' ||
@@ -220,12 +257,9 @@ export function connectLiveChat({
       trimToLimit(recentModerationEvents);
     }
     if (chatEvent.kind === 'ban' || chatEvent.kind === 'timeout') {
-      flush();
       const username = chatEvent.username.toLocaleLowerCase();
-      const item = timeline
-        .getItems()
-        .findLast((item) => item.kind === 'message' && item.message.sender.username.toLocaleLowerCase() === username);
-      timeline.recordModeration({ ...chatEvent, receivedAt, message: item?.kind === 'message' ? item.message : null });
+      const message = findMessage((entry) => entry.sender.username.toLocaleLowerCase() === username);
+      timeline.recordModeration({ ...chatEvent, receivedAt, message });
       hideModeratedUser(channel.slug, chatEvent.username);
     } else if (chatEvent.kind === 'unban' || chatEvent.kind === 'untimeout') {
       timeline.recordModeration({ ...chatEvent, receivedAt });
@@ -251,6 +285,22 @@ export function connectLiveChat({
     }
     handleChatEvent(event, receivedAt);
   };
+  const queueHistory = (history: ChatMessage[], hides: ModerationHideRecord[]): void => {
+    const current = clearedAt
+      ? history.filter((message) => !clearedMessageIds.has(message.id) && Date.parse(message.createdAt) >= clearedAt)
+      : history;
+    const visible = filterModeratedMessages(current, hides);
+    const messages = deletedMessages.size ? visible.map((message) => applyCachedDeletion(message)) : visible;
+    queue((items) => mergeChatHistory(messages, items));
+  };
+  const handleSnapshot = (messages: ChatMessage[]): void => {
+    if (controller.signal.aborted || !messages.length) return;
+    const generation = recoveryGeneration;
+    // Native snapshots are history. Reuse stored hides without rerunning keyword actions or user lookups.
+    getModerationHides(channel.slug).then((hides) => {
+      if (!controller.signal.aborted && generation === recoveryGeneration) queueHistory(messages, hides);
+    });
+  };
   const recover = (): void => {
     if (controller.signal.aborted) return;
     window.clearTimeout(recoveryTimer);
@@ -268,12 +318,7 @@ export function connectLiveChat({
     Promise.all([getChatHistory(channel.chatroom.channel_id, signal), getActiveModerationHides(channel.slug, signal)])
       .then(([history, hides]) => {
         if (controller.signal.aborted || generation !== recoveryGeneration) return;
-        const currentHistory = clearedAt
-          ? history.filter(
-              (message) => !clearedMessageIds.has(message.id) && Date.parse(message.createdAt) >= clearedAt,
-            )
-          : history;
-        queue((items) => mergeChatHistory(filterModeratedMessages(currentHistory, hides), items));
+        queueHistory(history, hides);
         recoveryAttempts = 0;
         onRecovery();
       })
@@ -301,6 +346,7 @@ export function connectLiveChat({
     channelId: channel.id,
     initialMessageIds,
     onEvent: handleEvent,
+    onSnapshot: handleSnapshot,
     onRecovery: recover,
     onConnectionChange: (status) => {
       if (!controller.signal.aborted) onConnectionChange(status);

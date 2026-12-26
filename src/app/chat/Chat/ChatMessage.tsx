@@ -34,6 +34,15 @@ function getModerationLabel(state: ChatMessageValue['moderationState']): string 
   return null;
 }
 
+export function ModerationLabel({ state }: { state: ChatMessageValue['moderationState'] }): React.JSX.Element {
+  return (
+    <>
+      {' '}
+      <span className="zenx-chat-message-moderated">{getModerationLabel(state)}</span>
+    </>
+  );
+}
+
 export const ChatMessage = memo(function ChatMessage({
   message,
   active = false,
@@ -41,12 +50,11 @@ export const ChatMessage = memo(function ChatMessage({
   messageId = message.id,
   children,
 }: ChatMessageProps): React.JSX.Element {
-  const { moderation, settings, chatActions, isVod } = useChatContext();
+  const { moderation, settings, chatActions, state } = useChatContext();
   const display = useOptionalChatDisplay();
   const canModerateMessage = moderation.canModerate(message);
   const canDragToModerate = Boolean(display?.dragToModerate) && canModerateMessage;
   const moderationState = showModerationState ? message.moderationState : undefined;
-  const moderationLabel = getModerationLabel(moderationState);
   const currentUsername = settings.currentUser?.username ?? null;
   const highlight = useMemo(
     () =>
@@ -93,21 +101,17 @@ export const ChatMessage = memo(function ChatMessage({
             <MessageTokens interactiveMentions showUrlPreviews content={message.content} emotes={settings.emotes} />
           )}
         </span>
-        {moderationLabel && (
-          <>
-            {' '}
-            <span className="zenx-chat-message-moderated">{moderationLabel}</span>
-          </>
-        )}
+        {moderationState && <ModerationLabel state={moderationState} />}
         {showModerationState && message.autoModeration && <ChatAutoMod moderation={message.autoModeration} />}
       </span>
+      {moderation.failure?.messageId === message.id && <span role="alert">{moderation.failure.detail}</span>}
       {active && (
         <ActionBar
           message={message}
           moderation={moderation}
           onDelete={onDelete}
           onPin={messageId ? () => moderation.pin(message) : undefined}
-          onReply={!isVod && messageId ? () => chatActions.replyTo(message) : undefined}
+          onReply={!state.replaySource && messageId ? () => chatActions.replyTo(message) : undefined}
         />
       )}
     </div>

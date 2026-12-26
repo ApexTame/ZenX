@@ -3,6 +3,7 @@ import type { MediaDownloadFormat } from '~/lib/mediaDownload';
 interface VodDownloadOptionsProps {
   format: MediaDownloadFormat;
   disabled: boolean;
+  hasDuration: boolean;
   onFormatChange: (format: MediaDownloadFormat) => void;
   onFullVod: () => void;
   onCurrentTime: () => void;
@@ -13,6 +14,7 @@ const formats: MediaDownloadFormat[] = ['mp4', 'mp3'];
 export function VodDownloadOptions({
   format,
   disabled,
+  hasDuration,
   onFormatChange,
   onFullVod,
   onCurrentTime,
@@ -38,10 +40,10 @@ export function VodDownloadOptions({
       <div className="zenx-downloader-group">
         <span>Duration preset</span>
         <div className="zenx-downloader-presets">
-          <button disabled={disabled} onClick={onFullVod}>
+          <button disabled={disabled || !hasDuration} onClick={onFullVod}>
             Full VOD
           </button>
-          <button disabled={disabled} onClick={onCurrentTime}>
+          <button disabled={disabled || !hasDuration} onClick={onCurrentTime}>
             From current time
           </button>
         </div>

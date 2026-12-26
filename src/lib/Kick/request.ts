@@ -11,7 +11,7 @@ let authorization: string | null = null;
 const authorizationListeners = new Set<(value: string) => void>();
 
 function normalizeAuthorization(value: string): string | null {
-  const token = value.trim().replace(/^Bearer\s+/iu, '');
+  const token = /^Bearer[ \t]+([^\s,]+)$/iu.exec(value.trim())?.[1];
   return token ? `Bearer ${token}` : null;
 }
 
@@ -20,19 +20,30 @@ function getHeaderAuthorization(headers?: HeadersInit): string | null {
 
   if (headers instanceof Headers) return headers.get('Authorization');
   if (Array.isArray(headers)) {
-    return headers.find(([name]) => name.toLocaleLowerCase() === 'authorization')?.[1] ?? null;
+    return headers.find(([name]) => name.toLowerCase() === 'authorization')?.[1] ?? null;
   }
 
-  const entry = Object.entries(headers).find(([name]) => name.toLocaleLowerCase() === 'authorization');
+  const entry = Object.entries(headers).find(([name]) => name.toLowerCase() === 'authorization');
   return typeof entry?.[1] === 'string' ? entry[1] : null;
 }
 
 export function readRequestAuthorization(input: RequestInfo | URL, init?: RequestInit): string | null {
-  return getHeaderAuthorization(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+  const request = input instanceof Request ? input : null;
+  const value = getHeaderAuthorization(init?.headers ?? request?.headers);
+  if (!value) return null;
+  try {
+    const { origin } = new URL(
+      request?.url ?? String(input),
+      globalThis.document?.baseURI ?? globalThis.location?.href,
+    );
+    return origin === KickApi.origin || origin === KickApi.webOrigin ? normalizeAuthorization(value) : null;
+  } catch {
+    return null;
+  }
 }
 
 export function captureKickAuthorization(value: string | null): void {
-  if (!value) return;
+  if (!value || value === authorization) return;
   const nextAuthorization = normalizeAuthorization(value);
   if (!nextAuthorization || nextAuthorization === authorization) return;
 
@@ -54,20 +65,32 @@ export function interceptKickAuthorization(): () => void {
   authorizationInterceptorInstalled = true;
 
   const nativeFetch = window.fetch;
+  let active = true;
+  let requested = 0;
+  let captured = 0;
   const wrappedFetch: typeof fetch = async function kickAuthorizationFetch(
     this: unknown,
     input,
     init,
   ): Promise<Response> {
+    if (!active) return nativeFetch.call(this, input, init);
     const requestAuthorization = readRequestAuthorization(input, init);
+    if (!requestAuthorization) return nativeFetch.call(this, input, init);
+    const generation = ++requested;
     const response = await nativeFetch.call(this, input, init);
-    if (response.ok) captureKickAuthorization(requestAuthorization);
+    if (active && response.ok && generation > captured) {
+      captured = generation;
+      captureKickAuthorization(requestAuthorization);
+    }
     return response;
   };
   window.fetch = wrappedFetch;
 
   return (): void => {
+    if (!active) return;
+    active = false;
     authorizationInterceptorInstalled = false;
+    authorization = null;
     if (window.fetch === wrappedFetch) window.fetch = nativeFetch;
   };
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { ModerationController } from '~/composables/useModeration';
 import { createKeywordExecutor } from '~/modules/chat/keyword-moderation/executor';
 import { createKeywordRuleEngine } from '~/modules/chat/keyword-moderation/rules';
@@ -16,22 +16,28 @@ export function useChatKeywordModeration(
   const executor = useMemo(() => createKeywordExecutor(), []);
   const pending = useRef(new Map<string, ChatMessage>());
 
-  useEffect(() => {
-    if (!moderation.access.canModerate || !pending.current.size) return;
-    for (const [id, message] of pending.current) {
-      const { match } = engine.matchMessage(message, channelSlug);
-      if (match) executor.apply(moderation, message, match, channelSlug);
-      pending.current.delete(id);
-    }
-  }, [channelSlug, engine, executor, moderation]);
-
-  useEffect(() => {
+  useLayoutEffect(() => {
     const queued = pending.current;
-    return (): void => {
+    return () => {
       queued.clear();
       executor.clear();
     };
-  }, [channelSlug, executor]);
+  }, [channelSlug, executor, moderation.access.signal, rules]);
+
+  useEffect(() => {
+    const queued = pending.current;
+    if (!queued.size) return;
+    if (engine.ruleCount && moderation.access.status === 'loading') return;
+    if (!engine.ruleCount || !moderation.access.canModerate) {
+      queued.clear();
+      return;
+    }
+    for (const message of queued.values()) {
+      const { match } = engine.matchMessage(message, channelSlug);
+      if (match) executor.apply(moderation, message, match, channelSlug);
+    }
+    queued.clear();
+  }, [channelSlug, engine, executor, moderation]);
 
   return useCallback(
     (message: ChatMessage): ChatMessage => {

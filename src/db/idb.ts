@@ -1,5 +1,6 @@
 import Dexie from 'dexie';
 import type { DexieError, Table } from 'dexie';
+import { FavoriteEmotesSettingId, parseFavoriteEmotes } from '~/common/settings';
 import type { SettingValue } from '~/common/settings';
 import type { VodTranscriptCacheRecord } from '~/db/vodTranscripts';
 import { log } from '~/lib/logger';
@@ -69,6 +70,15 @@ export class ZenXDatabase extends Dexie {
 
   constructor() {
     super('ZenX');
+    // Direct upgrades from v13 still need the copy before v19 drops the old store.
+    this.version(14)
+      .stores({ ...DatabaseSchema, favoriteEmotes: 'key' })
+      .upgrade(async (transaction) => {
+        const settings = transaction.table<ModuleSettingRecord, string>('moduleSettings');
+        if (await settings.get(FavoriteEmotesSettingId)) return;
+        const keys = await transaction.table<{ key: string }, string>('favoriteEmotes').toCollection().primaryKeys();
+        await settings.put({ id: FavoriteEmotesSettingId, value: JSON.stringify(parseFavoriteEmotes(keys)) });
+      });
     this.version(DatabaseVersion).stores(DatabaseSchema);
     this.moduleSettings = this.table('moduleSettings');
     this.keywordRules = this.table('keywordRules');
@@ -87,13 +97,15 @@ export class ZenXDatabase extends Dexie {
     this.readyPromise ??= this.open()
       .then(() => true)
       .catch((error: unknown) => {
-        this.readyPromise = null;
         if ((error as DexieError | null)?.name === 'VersionError') {
           log.error(`IndexedDB version mismatch for "${this.name}" (site/kick)`, error);
         } else {
           log.warn(`Failed to open IndexedDB "${this.name}" (site/kick)`, error);
         }
         return false;
+      })
+      .finally(() => {
+        this.readyPromise = null;
       });
     return this.readyPromise;
   }
@@ -111,7 +123,13 @@ export function createChangeNotifier(): ChangeNotifier {
       };
     },
     notify(): void {
-      listeners.forEach((listener) => listener());
+      listeners.forEach((listener) => {
+        try {
+          listener();
+        } catch (error: unknown) {
+          log.warn('Database change listener failed', error);
+        }
+      });
     },
   };
 }

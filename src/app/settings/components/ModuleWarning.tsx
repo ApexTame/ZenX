@@ -32,6 +32,9 @@ export function ModuleWarning({ warning, onCancel, onConfirm }: ModuleWarningPro
       tabIndex={-1}
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') event.stopPropagation();
+      }}
       onCancel={(event): void => {
         event.preventDefault();
         onCancel();

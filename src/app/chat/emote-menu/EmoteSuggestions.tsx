@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom';
 import type { ChatEmote } from '~/types/emotes';
 import { useEmoteSuggestions } from '~/composables/useEmoteSuggestions';
+import { getEmoteIdentity } from '~/store/emotes/emoteStore';
 interface EmoteSuggestionsProps {
   emotes: ChatEmote[];
   wrapper: HTMLElement;
@@ -24,7 +25,7 @@ export function EmoteSuggestions({ emotes, enabled, wrapper }: EmoteSuggestionsP
         {suggestions.map((emote, index) => (
           <button
             className={index === selected ? 'active' : undefined}
-            key={`${emote.provider}-${emote.id}-${emote.name}`}
+            key={getEmoteIdentity(emote)}
             onPointerDown={(event) => {
               event.preventDefault();
               captureSelection();

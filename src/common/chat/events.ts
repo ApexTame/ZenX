@@ -113,10 +113,10 @@ function parseGiftedSubscriptions(record: Record<string, unknown>): ChatEvent | 
       getNumber(record, 'count') ||
       recipients.length,
   );
-  const total = Math.max(
-    count,
-    getNumber(record, 'gifter_total') || getNumber(record, 'gifterTotal') || getNumber(record, 'total') || count,
+  const lifetime = Number(
+    getString(record, 'gifter_total') || getString(record, 'gifterTotal') || getString(record, 'total'),
   );
+  const total = Number.isSafeInteger(lifetime) && lifetime >= count ? lifetime : null;
 
   return { kind: 'gift', id: getEventId('gift', record, username), username, count, total, recipients };
 }

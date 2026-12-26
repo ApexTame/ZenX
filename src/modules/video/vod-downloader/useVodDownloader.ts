@@ -8,7 +8,16 @@ import {
   loadMediaVariants,
 } from '~/lib/mediaDownload';
 import { getPlayerVideo } from '~/composables/usePlayerHost';
+import { withTimeoutSignal } from '~/lib/http';
 import type { VodPlayback } from '~/store/vodPlayback';
+
+interface QualityState {
+  manifestUrl: string;
+  variants: MediaVariant[];
+  selectedId: string;
+  error: string;
+}
+
 interface DownloadProgress {
   completedSegments: number;
   totalSegments: number;
@@ -31,15 +40,17 @@ function getDownloadFileName(value: string, format: MediaDownloadFormat): string
 }
 
 export function useVodDownloader(playback: VodPlayback, host: HTMLElement) {
-  const [qualities, setQualities] = useState<{ variants: MediaVariant[]; selectedId: string }>({
-    variants: [],
-    selectedId: '',
-  });
-  const { variants, selectedId: selectedVariantId } = qualities;
+  const { manifestUrl, duration } = playback;
+  const [qualities, setQualities] = useState<QualityState | null>(null);
+  if (qualities && qualities.manifestUrl !== manifestUrl) setQualities(null);
+  const loadingQualities = !qualities;
+  const variants = qualities?.variants ?? [];
+  const selectedVariantId = qualities?.selectedId ?? '';
+  const qualityError = qualities?.error ?? '';
   const [format, setFormat] = useState<MediaDownloadFormat>('mp4');
   const [fileName, setFileName] = useState(() => sanitizeMediaFileName(`${playback.channelName} - ${playback.title}`));
-  const [range, setRange] = useState({ start: 0, end: playback.duration });
-  const { start, end } = range;
+  const [range, setRange] = useState<{ start: number; end: number } | null>(null);
+  const { start, end } = range ?? { start: 0, end: duration };
   const [download, setDownload] = useState<DownloadState>({
     status: 'idle',
     error: '',
@@ -49,21 +60,29 @@ export function useVodDownloader(playback: VodPlayback, host: HTMLElement) {
   const downloadController = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    if (!loadingQualities) return;
     const controller = new AbortController();
-    loadMediaVariants(playback.manifestUrl, controller.signal)
+    loadMediaVariants(manifestUrl, withTimeoutSignal(15_000, controller.signal))
       .then((items) => {
-        if (!controller.signal.aborted) setQualities({ variants: items, selectedId: items[0]?.id ?? '' });
+        if (controller.signal.aborted) return;
+        setQualities({
+          manifestUrl,
+          variants: items,
+          selectedId: items[0]?.id ?? '',
+          error: items.length ? '' : 'This VOD has no supported download qualities.',
+        });
       })
       .catch((reason: unknown) => {
         if (controller.signal.aborted) return;
-        setDownload((current) => ({
-          ...current,
-          status: 'error',
-          error: reason instanceof Error ? reason.message : 'The VOD qualities could not be loaded.',
-        }));
+        setQualities({
+          manifestUrl,
+          variants: [],
+          selectedId: '',
+          error: reason instanceof Error && reason.message ? reason.message : 'The VOD qualities could not be loaded.',
+        });
       });
     return (): void => controller.abort();
-  }, [playback.manifestUrl]);
+  }, [manifestUrl, loadingQualities]);
 
   useEffect(
     () => (): void => {
@@ -74,35 +93,37 @@ export function useVodDownloader(playback: VodPlayback, host: HTMLElement) {
   );
 
   const selectedVariant = variants.find((variant) => variant.id === selectedVariantId) ?? null;
-  const validRange = start >= 0 && end > start && end <= playback.duration + 1;
-  const selectedDuration = validRange ? end - start : 0;
-  const estimatedSize = selectedVariant
-    ? formatMediaDownloadBytes(estimateMediaDownloadBytes(selectedVariant, selectedDuration, format))
-    : '';
+  const validRange = duration > 0 && start >= 0 && end > start && end <= duration;
+  const rangeError = validRange
+    ? ''
+    : duration
+      ? 'Choose a valid time range within this VOD.'
+      : 'Waiting for the VOD duration.';
+  const estimatedSize =
+    selectedVariant && validRange && (format === 'mp3' || selectedVariant.bandwidth > 0)
+      ? formatMediaDownloadBytes(estimateMediaDownloadBytes(selectedVariant, end - start, format))
+      : '';
   const progressPercent = progress.totalSegments
     ? Math.round((progress.completedSegments / progress.totalSegments) * 100)
     : 0;
   const disabledReason = !selectedVariant
-    ? error || 'Waiting for the VOD download source to load.'
-    : !validRange
-      ? 'Choose a valid time range within this VOD.'
-      : !fileName.trim()
-        ? 'Enter a file name before downloading.'
-        : '';
-  const downloadLabel = !selectedVariant
+    ? qualityError || 'Waiting for the VOD download source to load.'
+    : rangeError || (!fileName.trim() ? 'Enter a file name before downloading.' : '');
+  const downloadLabel = loadingQualities
     ? 'Loading qualities'
     : format === 'mp3'
       ? 'Download MP3'
-      : `Download ${selectedVariant.label}`;
+      : `Download ${selectedVariant?.label ?? 'MP4'}`;
 
   const selectCurrentTime = (): void => {
     const video = getPlayerVideo(host);
-    if (!video) return;
-    setRange({ start: Math.min(Math.floor(video.currentTime), Math.max(0, end - 1)), end });
+    if (!video || !duration || !Number.isFinite(video.currentTime)) return;
+    const current = Math.max(0, Math.min(Math.floor(video.currentTime), duration - 1));
+    setRange({ start: current, end: end > current && end <= duration ? end : duration });
   };
 
   const selectFullVod = (): void => {
-    setRange({ start: 0, end: playback.duration });
+    setRange(null);
   };
 
   const startDownload = async (): Promise<void> => {
@@ -149,9 +170,11 @@ export function useVodDownloader(playback: VodPlayback, host: HTMLElement) {
 
   const cancelDownload = (): void => downloadController.current?.abort();
 
-  const selectQuality = (selectedId: string): void => setQualities((current) => ({ ...current, selectedId }));
+  const selectQuality = (selectedId: string): void => setQualities((current) => current && { ...current, selectedId });
   return {
     variants,
+    qualityError,
+    retryQualities: (): void => setQualities(null),
     selectedVariantId,
     selectedVariant,
     format,
@@ -160,7 +183,7 @@ export function useVodDownloader(playback: VodPlayback, host: HTMLElement) {
     end,
     state,
     error,
-    validRange,
+    rangeError,
     estimatedSize,
     progressPercent,
     disabledReason,

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MentionClickHandler } from '~/types/chat';
 import type { UserCardRequest } from '~/types/user';
 import type { ChatTimeline } from '~/common/chat/chatTimeline';
+import { appendChatEvent } from '~/common/chat/chatFeed';
 import { getChannelUser } from '~/lib/Kick/getUser';
 import { getChatHostInput } from '~/common/chat/chatHost';
 import { useNativeUserCommand } from '~/composables/chat/useNativeUserCommand';
@@ -54,7 +55,17 @@ export function useChatUserCard({ channelSlug, timeline, host, canModerate }: Ch
         .then((sender) => {
           if (!controller.signal.aborted && pending.current === controller) setUserCard({ sender, ...position });
         })
-        .catch(() => undefined)
+        .catch(() => {
+          if (controller.signal.aborted || pending.current !== controller) return;
+          updateUserCard(null);
+          timeline.update((items) =>
+            appendChatEvent(items, {
+              kind: 'system',
+              id: crypto.randomUUID(),
+              text: `Could not open the user card for @${username}.`,
+            }),
+          );
+        })
         .finally(() => {
           if (pending.current === controller) pending.current = null;
         });

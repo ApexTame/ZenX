@@ -5,11 +5,10 @@ interface GiftedSubscriptionsProps {
   event: Extract<ChatEvent, { kind: 'gift' }>;
 }
 
-export function GiftedSubscriptions({ event }: GiftedSubscriptionsProps): React.JSX.Element | null {
+export function GiftedSubscriptions({ event }: GiftedSubscriptionsProps): React.JSX.Element {
   const firstRecipient = event.recipients[0];
-  if (!firstRecipient) return null;
 
-  if (event.count <= 1) {
+  if (event.count <= 1 && firstRecipient) {
     return (
       <div className="zenx-event-sub">
         <div className="sub-part">
@@ -27,8 +26,6 @@ export function GiftedSubscriptions({ event }: GiftedSubscriptionsProps): React.
     );
   }
 
-  const firstGift = event.total === event.count;
-
   return (
     <>
       <div className="zenx-event-sub">
@@ -39,11 +36,13 @@ export function GiftedSubscriptions({ event }: GiftedSubscriptionsProps): React.
           <div className="sub-message-text">
             <span className="sub-username bold">{event.username}</span>
             <span className="sub-message">
-              is gifting <span className="bold">{event.count}</span> Subscriptions.
+              is gifting <span className="bold">{event.count}</span>{' '}
+              {event.count === 1 ? 'Subscription' : 'Subscriptions'}.
             </span>
-            {firstGift ? (
+            {event.total === event.count && (
               <span className="sub-message">it's their first time gifting in this community.</span>
-            ) : (
+            )}
+            {event.total !== null && event.total > event.count && (
               <span className="sub-message">
                 They've gifted a total of <span className="bold">{event.total}</span> subscriptions in this community.
               </span>

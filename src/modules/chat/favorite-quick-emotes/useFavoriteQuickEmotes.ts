@@ -18,10 +18,10 @@ export function useFavoriteQuickEmotes(channelSlug: string) {
     [emotes, storedFavorites],
   );
 
+  const hasFavorites = favoriteEmotes.length > 0;
   useEffect(() => {
-    if (!channelSlug) return;
-    prepareFavoriteQuickEmoteSender(channelSlug).catch(() => undefined);
-  }, [channelSlug]);
+    if (channelSlug && hasFavorites) return prepareFavoriteQuickEmoteSender(channelSlug);
+  }, [channelSlug, hasFavorites]);
 
   const sendEmote = (emote: ChatEmote): void => {
     if (!channelSlug) return;

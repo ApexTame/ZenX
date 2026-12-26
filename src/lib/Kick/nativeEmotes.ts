@@ -3,6 +3,7 @@ import { getChatHostFiber } from '~/common/chat/chatHost';
 import { watchReactComponents } from '~/composables/UseReactHook';
 import type { ReactFiber } from '~/composables/UseReactHook';
 import { canUseKickSubscriberEmotes, parseKickSets } from '~/lib/Kick/getEmotes';
+import { log } from '~/lib/logger';
 import type { ChatEmote } from '~/types/emotes';
 
 interface NativeQueryResult {
@@ -80,7 +81,7 @@ export function watchNativeEmotes(
       return { key, data: queries };
     },
     hook: (_fiber, queries) => {
-      current = queries;
+      let ready = false;
       let stopped = false;
       let rawEmotes: unknown;
       let rawAccess: unknown;
@@ -104,32 +105,47 @@ export function watchNativeEmotes(
           }),
         );
       };
-      const unsubscribers = Object.entries(queries).map(([kind, observer]) => {
-        const update = (result: NativeQueryResult): void => {
-          if (stopped || !result.isSuccess) return;
-          if (
-            (kind === 'emotes' && rawEmotes === result.data) ||
-            (kind === 'access' && rawAccess === result.data) ||
-            (kind === 'channel' && rawChannel === result.data)
-          )
-            return;
-          if (kind === 'emotes') rawEmotes = result.data;
-          if (kind === 'access') rawAccess = result.data;
-          if (kind === 'channel') rawChannel = result.data;
-          publish();
-        };
-        const unsubscribe = observer.subscribe(update);
-        update(observer.getCurrentResult());
-        return unsubscribe;
-      });
-      return (): void => {
+      const unsubscribers: (() => void)[] = [];
+      const dispose = (): void => {
         stopped = true;
-        unsubscribers.forEach((unsubscribe) => unsubscribe());
+        for (const unsubscribe of unsubscribers) {
+          try {
+            unsubscribe();
+          } catch (error) {
+            log.warn('Could not unsubscribe from a native emote query', error);
+          }
+        }
         if (current === queries) {
           current = {};
           onUnavailable();
         }
       };
+      try {
+        for (const [kind, observer] of Object.entries(queries)) {
+          const update = (result: NativeQueryResult): void => {
+            if (stopped || !result.isSuccess) return;
+            if (
+              (kind === 'emotes' && rawEmotes === result.data) ||
+              (kind === 'access' && rawAccess === result.data) ||
+              (kind === 'channel' && rawChannel === result.data)
+            )
+              return;
+            if (kind === 'emotes') rawEmotes = result.data;
+            if (kind === 'access') rawAccess = result.data;
+            if (kind === 'channel') rawChannel = result.data;
+            if (ready) publish();
+          };
+          unsubscribers.push(observer.subscribe(update));
+          update(observer.getCurrentResult());
+        }
+        current = queries;
+        ready = true;
+        publish();
+        return dispose;
+      } catch (error) {
+        dispose();
+        throw error;
+      }
     },
   });
   return { refresh, stop };

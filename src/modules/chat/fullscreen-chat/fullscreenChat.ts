@@ -1,4 +1,4 @@
-import { findReactHost } from '~/composables/UseReactHook';
+import { watchReactHost } from '~/composables/UseReactHook';
 import { getKickRoute } from '~/common/kickRoute';
 import { readModuleSetting, subscribeModuleSetting, subscribeModuleSettingPreview } from '~/db/moduleSettings';
 import fullscreenChatStyles from '~/assets/Scss/modules/fullscreen-chat.scss?inline';
@@ -17,24 +17,21 @@ export function mountFullscreenChat(nativeSurface: HTMLElement, chatHost: HTMLEl
   const style = document.createElement('style');
   style.textContent = fullscreenChatStyles;
   let enabled = false;
+  let players = 0;
+  let stopPlayers: (() => void) | null = null;
 
   const restore = (): void => {
     if (chatHost.parentElement === overlay) nativeSurface.append(chatHost);
     overlay.remove();
   };
 
+  const isChannelOrVod = (): boolean => {
+    const route = getKickRoute(location.pathname, location.search, location.hostname);
+    return route.kind === 'channel' || route.kind === 'vod';
+  };
   const synchronize = (): void => {
     const fullscreen = document.fullscreenElement;
-    const route = getKickRoute(location.pathname, location.search, location.hostname);
-    const video =
-      enabled &&
-      (route.kind === 'channel' || route.kind === 'vod') &&
-      fullscreen &&
-      findReactHost(
-        (props, fiber) =>
-          props.id === 'video-player' && fiber.stateNode instanceof Node && fullscreen.contains(fiber.stateNode),
-      );
-    if (!video || !nativeSurface.isConnected || !(fullscreen instanceof HTMLElement)) {
+    if (!players || !isChannelOrVod() || !nativeSurface.isConnected || !(fullscreen instanceof HTMLElement)) {
       restore();
       return;
     }
@@ -44,11 +41,37 @@ export function mountFullscreenChat(nativeSurface: HTMLElement, chatHost: HTMLEl
     if (chatHost.parentElement !== overlay) overlay.append(chatHost);
   };
 
+  const watchFullscreen = (): void => {
+    stopPlayers?.();
+    stopPlayers = null;
+    const fullscreen = document.fullscreenElement;
+    if (!enabled || !(fullscreen instanceof HTMLElement)) return;
+    const stopWatching = watchReactHost(
+      (props, fiber) =>
+        props.id === 'video-player' && fiber.stateNode instanceof Node && fullscreen.contains(fiber.stateNode),
+      () => {
+        players += 1;
+        synchronize();
+        return (): void => {
+          players -= 1;
+          if (!players) restore();
+        };
+      },
+      // Older Firefox versions rely on the shared React scan for same-container navigation.
+      { id: 'video-player', enabled: window.navigation ? undefined : isChannelOrVod },
+    );
+    window.navigation?.addEventListener('currententrychange', synchronize);
+    stopPlayers = (): void => {
+      window.navigation?.removeEventListener('currententrychange', synchronize);
+      stopWatching();
+    };
+  };
+
   const updateEnabled = (value: unknown): void => {
     enabled = value === true;
     if (enabled) (document.head ?? document.documentElement).append(style);
     else style.remove();
-    synchronize();
+    watchFullscreen();
   };
   const updateWidth = (value: unknown): void => {
     overlay.style.setProperty('--zenx-fullscreen-chat-width', `${boundedNumber(value, 340, 240, 600)}px`);
@@ -69,10 +92,11 @@ export function mountFullscreenChat(nativeSurface: HTMLElement, chatHost: HTMLEl
     update(readModuleSetting(id));
     return [subscribeModuleSetting(id, update), subscribeModuleSettingPreview(id, update)];
   });
-  document.addEventListener('fullscreenchange', synchronize);
+  document.addEventListener('fullscreenchange', watchFullscreen);
 
   return (): void => {
-    document.removeEventListener('fullscreenchange', synchronize);
+    document.removeEventListener('fullscreenchange', watchFullscreen);
+    stopPlayers?.();
     unsubscribe.forEach((stop) => stop());
     restore();
     style.remove();

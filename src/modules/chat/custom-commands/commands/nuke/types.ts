@@ -34,13 +34,18 @@ export type NukeParsedCommand =
   | { kind: 'undo'; id: number | null; error: null }
   | { kind: 'error'; error: string; entered: NukeEnteredTokens };
 
-export interface NukePreview {
-  request: NukeRequest;
+export interface NukePreviewCounts {
   userCount: number;
   messageCount: number;
   protectedCount: number;
   sampleUsers: string[];
+}
+
+export interface NukePreview extends NukePreviewCounts {
+  request: NukeRequest;
   error: string | null;
+  getSnapshot: () => NukePreviewCounts;
+  subscribe: (listener: () => void) => () => void;
 }
 
 export interface NukeWatchSnapshot {

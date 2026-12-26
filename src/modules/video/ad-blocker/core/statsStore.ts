@@ -188,12 +188,12 @@ export function recordAdSegments(
   kind: 'live' | 'vod',
   channel: string,
   segments: BlockedAdSegment[],
-  phase?: AdBlockEvent['phase'],
   path?: string,
 ): void {
   const unique = deduplicateSegments(segments);
   if (!unique) return;
 
+  const phase = kind === 'vod' && segments.every((segment) => segment.preroll === true) ? 'preroll' : 'stream';
   const occurredAt = Date.now();
   enqueueWrite(async () => {
     // Compute SHA-256 hashes before opening the IndexedDB transaction so Web Crypto cannot leave it idle.
@@ -222,7 +222,7 @@ export function recordAdSegments(
           channel,
           count: fresh.length,
           seconds: fresh.reduce((total, segment) => total + segment.duration, 0),
-          ...(phase ? { phase } : {}),
+          phase,
           ...(path ? { path } : {}),
         };
 

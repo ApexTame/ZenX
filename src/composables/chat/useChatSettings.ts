@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { getKeywordRules, subscribeKeywordRules } from '~/db/chatData';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { readKeywordRules, subscribeKeywordRules } from '~/db/chatData';
 import { normalizeZenXAccentColor } from '~/modules/appearance/zenx-accent-color/zenxAccentColor';
 import {
   DefaultHighlightMessageSettings,
@@ -34,12 +34,14 @@ export interface ChatSettings {
   performance: ChatPerformanceSettings;
 }
 
+const emptyRules: KeywordModerationRule[] = [];
+
 export function useChatSettings(): ChatSettings {
   const catchUpDuration = useNumberSetting('chat-catch-up', 0, 0, 1_000);
   const messageDelay = useNumberSetting('new-message-delay', 0, 0, 1_000);
   const historyLimit = Math.round(useNumberSetting('chat-history-size', 250, 50, 1_000));
   const [highlights, setHighlights] = useState<HighlightUsersSettings | null>(null);
-  const [keywordRules, setKeywordRules] = useState<KeywordModerationRule[]>([]);
+  const keywordRules = useSyncExternalStore(subscribeKeywordRules, readKeywordRules) ?? emptyRules;
   const currentUser = useCurrentUser();
   const emotes = useLoadedEmotes();
   const accentColor = normalizeZenXAccentColor(useModuleSetting('zenx-accent-color'));
@@ -63,22 +65,6 @@ export function useChatSettings(): ChatSettings {
 
     load();
     const unsubscribe = subscribeHighlightUsersSettings(load);
-    return (): void => {
-      active = false;
-      unsubscribe();
-    };
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    const load = (): void => {
-      getKeywordRules().then((rules) => {
-        if (active) setKeywordRules(rules);
-      });
-    };
-
-    load();
-    const unsubscribe = subscribeKeywordRules(load);
     return (): void => {
       active = false;
       unsubscribe();

@@ -1,7 +1,7 @@
 @use '../theme/surfaces';
 
 .zenx-tooltip[data-variant='settings'] {
-  --zenx-tooltip-surface: var(--zenx-background-elevated);
+  --zenx-tooltip-surface: var(--zenx-theme-popover-fill, var(--zenx-background-elevated));
 
   .zenx-tooltip-content {
     width: 272px;

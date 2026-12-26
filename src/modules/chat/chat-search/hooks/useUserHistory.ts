@@ -104,6 +104,8 @@ export function useUserHistory(sender: KickChatSender) {
       sender: history.messages.at(-1)?.sender ?? sender,
       loading: history.loading,
       loadingMore: history.loadingMore,
+      error: history.error,
+      retry: history.retry,
       hasMore,
       canViewHistory,
     },

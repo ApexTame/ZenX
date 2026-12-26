@@ -44,6 +44,7 @@ export function interceptChatSender(): () => void {
       return previousFetch.call(this, input, init);
     const url = new URL(request?.url ?? String(input), location.href);
     const isV1Send = url.origin === KickApi.webOrigin && v1SendPathPattern.test(url.pathname);
+    if (init?.body != null && typeof init.body !== 'string') return previousFetch.call(this, input, init);
     if (isV1Send) {
       if (!hasAnyChatSession()) return previousFetch.call(this, input, init);
       const body = typeof init?.body === 'string' ? init.body : request ? await request.clone().text() : null;

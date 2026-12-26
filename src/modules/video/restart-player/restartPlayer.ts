@@ -56,6 +56,7 @@ const CatchUpTimeoutMs = 12_000;
 const InitialBufferSeconds = 0.8;
 
 const activeRestarts = new WeakMap<HTMLVideoElement, Promise<void>>();
+const restartListeners = new WeakMap<HTMLVideoElement, Set<() => void>>();
 export const playerRestartEvent = 'zenx-stream-refresh';
 
 export function isRestartingPlayer(video: HTMLVideoElement): boolean {
@@ -64,6 +65,16 @@ export function isRestartingPlayer(video: HTMLVideoElement): boolean {
 
 export function getActivePlayerRestart(video: HTMLVideoElement): Promise<void> | undefined {
   return activeRestarts.get(video);
+}
+
+export function subscribePlayerRestart(video: HTMLVideoElement, listener: () => void): () => void {
+  const listeners = restartListeners.get(video) ?? new Set<() => void>();
+  listeners.add(listener);
+  restartListeners.set(video, listeners);
+  return (): void => {
+    listeners.delete(listener);
+    if (!listeners.size) restartListeners.delete(video);
+  };
 }
 
 function isRestartablePlayer(value: unknown): value is RestartablePlayer {
@@ -229,8 +240,12 @@ export async function restartPlayer(host: HTMLElement, signal: AbortSignal): Pro
   const request = run();
   activeRestarts.set(video, request);
   try {
+    restartListeners.get(video)?.forEach((listener) => listener());
     await request;
   } finally {
-    if (activeRestarts.get(video) === request) activeRestarts.delete(video);
+    if (activeRestarts.get(video) === request) {
+      activeRestarts.delete(video);
+      restartListeners.get(video)?.forEach((listener) => listener());
+    }
   }
 }

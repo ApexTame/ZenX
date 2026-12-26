@@ -8,6 +8,8 @@ interface ElementPickerOverlayProps {
   rect: Pick<DOMRect, 'left' | 'top' | 'width' | 'height'> | null;
   locked: boolean;
   dockTop: boolean;
+  saving: boolean;
+  saveFailed: boolean;
   canStepParent: boolean;
   canStepChild: boolean;
   onStepParent: () => void;
@@ -21,6 +23,8 @@ export function ElementPickerOverlay({
   rect,
   locked,
   dockTop,
+  saving,
+  saveFailed,
   canStepParent,
   canStepChild,
   onStepParent,
@@ -40,6 +44,7 @@ export function ElementPickerOverlay({
 
       <div className="zenx-picker-hud" role="dialog" aria-label="Pick an element to hide">
         <div className="zenx-picker-info">
+          {saveFailed && <span role="alert">Could not save this element. Try again.</span>}
           {candidate ? (
             <>
               <div className="zenx-picker-header">
@@ -66,7 +71,7 @@ export function ElementPickerOverlay({
             type="button"
             className="zenx-picker-button"
             title="Select parent element (Scroll Up / ↑)"
-            disabled={!canStepParent}
+            disabled={saving || !canStepParent}
             onClick={onStepParent}
           >
             <ChevronDownIcon aria-hidden="true" className="zenx-picker-up" />
@@ -76,7 +81,7 @@ export function ElementPickerOverlay({
             type="button"
             className="zenx-picker-button"
             title="Select child element (Scroll Down / ↓)"
-            disabled={!canStepChild}
+            disabled={saving || !canStepChild}
             onClick={onStepChild}
           >
             <ChevronDownIcon aria-hidden="true" />
@@ -86,15 +91,20 @@ export function ElementPickerOverlay({
             type="button"
             className="zenx-picker-button"
             data-primary=""
-            disabled={!candidate}
+            disabled={saving || !candidate}
             onClick={onConfirm}
           >
             <EyeSlashIcon aria-hidden="true" />
-            <span>Hide</span>
+            <span>{saving ? 'Saving…' : 'Hide'}</span>
           </button>
-          <button type="button" className="zenx-picker-button" title="Cancel (Esc)" onClick={onCancel}>
+          <button
+            type="button"
+            className="zenx-picker-button"
+            title={saving ? 'Close (Esc)' : 'Cancel (Esc)'}
+            onClick={onCancel}
+          >
             <CloseIcon aria-hidden="true" />
-            <span>Cancel</span>
+            <span>{saving ? 'Close' : 'Cancel'}</span>
           </button>
         </div>
       </div>

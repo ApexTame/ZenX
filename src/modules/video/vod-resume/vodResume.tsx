@@ -1,9 +1,21 @@
 import { VodResumeProgress } from '~/modules/video/vod-resume/components/VodResumeProgress';
-import { getVodIdFromUrl, getVodResumeTime, VodProgressMaxAge } from '~/modules/video/vod-resume/vodProgress';
+import {
+  getVodIdFromUrl,
+  getVodResumeTime,
+  isVodProgressCurrent,
+  VodProgressMaxAge,
+} from '~/modules/video/vod-resume/vodProgress';
 import { createVodProgressStore } from '~/modules/video/vod-resume/vodProgressStore';
 import { mountComponent } from '~/modules/mountComponent';
-import { watchReactComponents, watchReactHost, findReactComponent } from '~/composables/UseReactHook';
+import {
+  createActiveElementTracker,
+  watchReactComponents,
+  watchReactHost,
+  findReactComponent,
+} from '~/composables/UseReactHook';
 import { getKickRoute } from '~/common/kickRoute';
+import { vodPlayback } from '~/store/vodPlayback';
+import type { VodProgressRecord } from '~/types/playback';
 import {
   deleteVodProgress,
   deleteVodProgressBefore,
@@ -19,13 +31,8 @@ export function startVodResume(pageDocument: Document = document): () => void {
   if (!pageWindow) return (): void => undefined;
 
   const progressStore = createVodProgressStore();
-  const state = {
-    video: null as HTMLVideoElement | null,
-    videoId: '',
-    detachVideo: null as (() => void) | null,
-    request: 0,
-    stopped: false,
-  };
+  let stopped = false;
+  let detachVideo: (() => void) | undefined;
 
   const stopCards = watchReactComponents<Record<string, unknown>, { element: HTMLAnchorElement; videoId: string }>({
     document: pageDocument,
@@ -63,19 +70,50 @@ export function startVodResume(pageDocument: Document = document): () => void {
     saveVodProgress(progress);
   };
 
-  const attachVideo = (videoId: string, video: HTMLVideoElement): void => {
-    if (state.video === video && state.videoId === videoId) return;
-    state.detachVideo?.();
-    state.video = video;
-    state.videoId = videoId;
-    const token = ++state.request;
-    const session = { lastSavedAt: 0, restored: false };
+  const videos = createActiveElementTracker<HTMLVideoElement>((video) => {
+    detachVideo?.();
+    detachVideo = undefined;
+    const route = getKickRoute(pageWindow.location.pathname);
+    if (!video || route.kind !== 'vod') return;
+    const { videoId } = route;
+    const events = new AbortController();
+    const { signal } = events;
+    let progress: VodProgressRecord | null | undefined;
+    let restored = false;
+    let lastSavedAt = 0;
+    let expectedDuration = 0;
+    let seekDuration = 0;
 
-    const restore = async (): Promise<void> => {
-      if (session.restored || video.readyState < HTMLMediaElement.HAVE_METADATA) return;
-      session.restored = true;
-      const progress = await getVodProgress(videoId);
-      if (token !== state.request || state.video !== video || !progress) return;
+    const onCurrentVod = (): boolean => {
+      const current = getKickRoute(pageWindow.location.pathname);
+      return current.kind === 'vod' && current.videoId === videoId;
+    };
+    // A pre-roll or partial manifest can report finite metadata and even fire ended.
+    const ready = (): boolean => {
+      const duration = video.duration;
+      if (
+        !onCurrentVod() ||
+        video.readyState < HTMLMediaElement.HAVE_METADATA ||
+        !Number.isFinite(duration) ||
+        duration <= 0
+      )
+        return false;
+      const expected = vodPlayback.getByVideoId(videoId)?.duration || expectedDuration;
+      return duration + 1 >= expected;
+    };
+    const save = (): void => {
+      if (restored && ready()) rememberProgress(videoId, video);
+    };
+    const restore = (): void => {
+      if (signal.aborted || restored || progress === undefined || !ready()) return;
+      restored = true;
+      stopPlayback();
+      expectedDuration = video.duration;
+      if (video.seeking || (seekDuration > 0 && seekDuration + 1 >= expectedDuration)) {
+        save();
+        return;
+      }
+      if (!progress) return;
 
       const resumeTime = getVodResumeTime(progress, video.duration);
       if (resumeTime === null) {
@@ -87,48 +125,45 @@ export function startVodResume(pageDocument: Document = document): () => void {
       progressStore.set(videoId, progress);
       video.currentTime = resumeTime;
     };
-    const save = (): void => rememberProgress(videoId, video);
     const saveThrottled = (): void => {
       const now = Date.now();
-      if (now - session.lastSavedAt < saveInterval) return;
-      session.lastSavedAt = now;
+      if (!restored || now - lastSavedAt < saveInterval) return;
+      lastSavedAt = now;
       save();
     };
 
-    const events = new AbortController();
-    const { signal } = events;
+    const onSeeking = (): void => {
+      if (!restored && onCurrentVod() && Number.isFinite(video.duration)) seekDuration = video.duration;
+    };
+    const stopPlayback = vodPlayback.subscribe(restore);
+    video.addEventListener('seeking', onSeeking, { signal });
     video.addEventListener('loadedmetadata', restore, { signal });
+    video.addEventListener('durationchange', restore, { signal });
     video.addEventListener('timeupdate', saveThrottled, { signal });
     video.addEventListener('pause', save, { signal });
     video.addEventListener('ended', save, { signal });
     pageWindow.addEventListener('pagehide', save, { signal });
-    restore();
+    getVodProgress(videoId).then((record) => {
+      if (signal.aborted) return;
+      progress = record;
+      if (record && isVodProgressCurrent(record) && Number.isFinite(record.duration))
+        expectedDuration = record.duration;
+      restore();
+    });
 
-    state.detachVideo = (): void => {
+    detachVideo = (): void => {
       save();
+      stopPlayback();
       events.abort();
-      if (state.video === video) {
-        state.video = null;
-        state.videoId = '';
-      }
     };
-  };
+  });
 
   const stopVideo = watchReactHost(
     (_props, fiber) =>
       fiber.type === 'video' &&
       _props.id === 'video-player' &&
       getKickRoute(pageWindow.location.pathname).kind === 'vod',
-    (element) => {
-      const route = getKickRoute(pageWindow.location.pathname);
-      if (!(element instanceof HTMLVideoElement) || route.kind !== 'vod') return (): void => undefined;
-      attachVideo(route.videoId, element);
-      return (): void => {
-        state.request += 1;
-        state.detachVideo?.();
-        state.detachVideo = null;
-      };
-    },
+    (element) => (element instanceof HTMLVideoElement ? videos.attach(element) : (): void => undefined),
     {
       document: pageDocument,
       id: 'video-player',
@@ -139,7 +174,7 @@ export function startVodResume(pageDocument: Document = document): () => void {
   const progressCutoff = Date.now() - VodProgressMaxAge;
   Promise.all([getVodProgressEntries(progressCutoff), deleteVodProgressBefore(progressCutoff)]).then(
     ([entries]): void => {
-      if (state.stopped) return;
+      if (stopped) return;
       entries.forEach((progress) => {
         if (progressStore.get(progress.videoId) === undefined) progressStore.set(progress.videoId, progress);
       });
@@ -147,8 +182,8 @@ export function startVodResume(pageDocument: Document = document): () => void {
   );
 
   return (): void => {
-    state.stopped = true;
-    state.request += 1;
+    stopped = true;
+    videos.dispose();
     stopVideo();
     stopCards();
     progressStore.destroy();

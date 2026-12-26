@@ -31,7 +31,6 @@ function renderFallbackLinkRow(
   channel: FollowedChannel,
   sectionName: string,
   template: NativeSidebarElement,
-  status?: string,
 ): ReactNode {
   const [avatar, information] = nativeSidebarChildren(template.props.children);
   if (!avatar || !information) return null;
@@ -61,7 +60,7 @@ function renderFallbackLinkRow(
             rightPart:
               isLive && viewers ? (
                 { ...viewers, props: { ...viewers.props, count: showViewerCount ? viewerCount : null } }
-              ) : status ? null : (
+              ) : isLive ? null : (
                 <OfflineIcon className="size-4 shrink-0 text-kick-asphaltBlack-700" />
               ),
             children: [
@@ -90,11 +89,11 @@ export function NativeChannelRow({
   sectionName,
   templates,
   status,
-}: NativeChannelRowProps): React.JSX.Element | null {
+}: NativeChannelRowProps): React.JSX.Element {
   const testId = `zenx-sidebar-${sectionName}-${channel.channelSlug}`;
   const gaEventParams = { channel_slug: channel.channelSlug, section: sectionName };
 
-  if (channel.isLive && templates.online) {
+  if (!status && channel.isLive && templates.online) {
     return {
       ...templates.online,
       key: channel.channelSlug,
@@ -114,7 +113,7 @@ export function NativeChannelRow({
     };
   }
 
-  if (!channel.isLive && templates.offline) {
+  if (!status && !channel.isLive && templates.offline) {
     return {
       ...templates.offline,
       key: channel.channelSlug,
@@ -131,6 +130,27 @@ export function NativeChannelRow({
     };
   }
 
-  if (!templates.link) return null;
-  return renderFallbackLinkRow(channel, sectionName, templates.link, status) as React.JSX.Element | null;
+  if (!status && templates.link) {
+    const link = renderFallbackLinkRow(channel, sectionName, templates.link);
+    if (link) return link as React.JSX.Element;
+  }
+
+  // Kick can supply only live rows or only offline rows, and neither represents an unknown status.
+  const label = status ?? (channel.isLive ? 'Live' : 'Offline');
+  return (
+    <a
+      href={`/${encodeURIComponent(channel.channelSlug)}`}
+      data-testid={testId}
+      className="zenx-favorites-identity px-2 py-1"
+      title={`${channel.username} · ${label}`}
+    >
+      <span className="zenx-favorites-avatar">
+        {channel.profilePicture ? <img src={channel.profilePicture} alt="" loading="lazy" /> : channel.username[0]}
+      </span>
+      <span className="zenx-favorites-details">
+        <span>{channel.username}</span>
+        <span className="zenx-favorites-desc">{label}</span>
+      </span>
+    </a>
+  );
 }

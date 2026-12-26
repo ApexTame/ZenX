@@ -48,6 +48,14 @@ export function getReactFiber(element: Element): ReactFiber | null {
   return null;
 }
 
+export function getCurrentReactFiber<Props extends object>(fiber: ReactFiber<Props>): ReactFiber<Props> {
+  if (!fiber.alternate) return fiber;
+  let root: ReactFiber = fiber;
+  while (root.return) root = root.return;
+  const current = (root.stateNode as { current?: ReactFiber } | null)?.current;
+  return current && current !== root ? fiber.alternate : fiber;
+}
+
 export function findFiberParent<Props extends object>(
   firstFiber: ReactFiber | null,
   matches: (fiber: ReactFiber<Props>) => boolean,
@@ -617,8 +625,8 @@ function createWatcher(pageDocument: Document) {
       (typeof node.id === 'string' && node.id.startsWith('zenx-')) ||
       isZenxFiber(getReactFiber(node)));
   const observer = new MutationObserver((records) => {
-    // A full scan is already queued or pending right after the active pass.
-    if (scheduled || (scanning && pending)) return;
+    // A deferred continuation still uses the previous snapshot.
+    if (scanning ? pending : scheduled) return;
     let changed = false;
     for (const record of records) {
       const target = record.target instanceof Element ? record.target : record.target.parentElement;

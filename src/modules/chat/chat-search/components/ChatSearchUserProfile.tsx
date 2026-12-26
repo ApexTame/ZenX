@@ -1,4 +1,4 @@
-import { Badges } from '~/app/chat/badges/Badges';
+import { Badges, SubscriberBadgeProvider } from '~/app/chat/badges/Badges';
 import { UserCardDetails } from '~/app/chat/user-card/UserCardDetails';
 import { useSevenTvUsernameStyle } from '~/composables/useSeventvCosmetics';
 import { ChatSearchUserMessages } from '~/modules/chat/chat-search/components/ChatSearchUserMessages';
@@ -111,7 +111,9 @@ export function ChatSearchUserProfile({
   return (
     <div className="zenx-search-timeline">
       <div className="zenx-search-user">
-        <UserProfileCard sender={sender} resolvedSender={sender} profile={profile} channel={channel} />
+        <SubscriberBadgeProvider badges={[]} includeSprites={false}>
+          <UserProfileCard sender={sender} resolvedSender={sender} profile={profile} channel={channel} />
+        </SubscriberBadgeProvider>
         <div className="user-messages">
           <span className="muted-text">
             Message history is only available when looking up users in the current channel.

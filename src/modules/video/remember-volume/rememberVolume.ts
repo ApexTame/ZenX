@@ -7,6 +7,7 @@ import {
   waitForModuleSettingsHydration,
 } from '~/db/moduleSettings';
 import { log } from '~/lib/logger';
+import { isGainWheelEvent } from '~/modules/video/audio-compressor/compressorSession';
 import { isCompressorVolumeForced } from '~/modules/video/audio-compressor/compressorVolume';
 
 interface VolumePlayer {
@@ -108,18 +109,19 @@ export function startRememberVolume(pageDocument: Document = document): () => vo
         const video = player.getHTMLVideoElement();
         const state = {
           path: pageDocument.location.pathname,
+          disposed: false,
           restoring: false,
           restoreTimer: 0,
           attempts: 0,
           stableChecks: 0,
-          setNativeVolume: null as VolumeControl['setVolume'] | null,
+          control: null as Pick<VolumeControl, 'setVolume'> | null,
         };
         const syncControl = (): void => {
-          if (isCompressorVolumeForced(video)) return;
+          if (!state.control || isCompressorVolumeForced(video)) return;
           const muted = player.isMuted();
-          if (!state.setNativeVolume || (muted && !pageWindow.navigator.userActivation?.hasBeenActive)) return;
+          if (muted && !pageWindow.navigator.userActivation?.hasBeenActive) return;
           const volume = player.getVolume();
-          state.setNativeVolume([Math.round(volume * 100)]);
+          state.control.setVolume([Math.round(volume * 100)]);
           if (volume === 0 && player.getVolume() !== 0) player.setVolume(0);
           if (player.isMuted() !== muted) player.setMuted(muted);
         };
@@ -130,28 +132,34 @@ export function startRememberVolume(pageDocument: Document = document): () => vo
         };
         const restore = (): void => {
           state.restoreTimer = 0;
-          if (isCompressorVolumeForced(video)) {
+          if (state.disposed || isCompressorVolumeForced(video)) {
             stopRestore();
             return;
           }
           state.attempts += 1;
-          const volume = player.getVolume();
-          if (
-            saved.remembered !== null &&
-            (parseVolume(volume) === null || Math.abs(volume - saved.remembered) > 0.0001)
-          ) {
+          try {
+            const volume = player.getVolume();
+            if (
+              saved.remembered !== null &&
+              (parseVolume(volume) === null || Math.abs(volume - saved.remembered) > 0.0001)
+            ) {
+              state.stableChecks = 0;
+              player.setVolume(saved.remembered);
+              syncControl();
+            } else {
+              state.stableChecks = video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA ? state.stableChecks + 1 : 0;
+              if (state.stableChecks >= 3) {
+                stopRestore();
+                if (saved.remembered === null) remember(volume);
+              }
+            }
+          } catch {
+            // A loading IVS player may reject reads or writes until a later attempt.
             state.stableChecks = 0;
-            player.setVolume(saved.remembered);
-            syncControl();
-          } else
-            state.stableChecks = video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA ? state.stableChecks + 1 : 0;
-
-          if (state.stableChecks >= 3) {
-            stopRestore();
-            if (saved.remembered === null) remember(player.getVolume());
-          } else if (state.attempts < restoreAttempts) {
-            state.restoreTimer = pageWindow.setTimeout(restore, restoreInterval);
           }
+          if (!state.restoring || state.restoreTimer) return;
+          if (state.attempts >= restoreAttempts) stopRestore();
+          else state.restoreTimer = pageWindow.setTimeout(restore, restoreInterval);
         };
         const restart = (): void => {
           stopRestore();
@@ -162,24 +170,22 @@ export function startRememberVolume(pageDocument: Document = document): () => vo
           restore();
         };
         const onVolumeChange = (): void => {
-          if (isCompressorVolumeForced(video)) return;
+          if (state.disposed || isCompressorVolumeForced(video)) return;
           if (state.path !== pageDocument.location.pathname) restart();
           if (state.restoring) state.stableChecks = 0;
           else remember(player.getVolume());
         };
         const onMuteChange = (): void => {
-          if (!player.isMuted()) syncControl();
+          if (!state.disposed && !player.isMuted()) syncControl();
         };
-        player.addEventListener('PlayerVolumeChanged', onVolumeChange);
-        player.addEventListener('PlayerMutedChanged', onMuteChange);
-        video.addEventListener('loadstart', restart);
-        video.addEventListener('loadedmetadata', restart);
 
         const onVolumeInput = (event: Event): void => {
           const target = event.target;
           if (!(target instanceof Element) || !host.contains(target)) return;
           if (event.type === 'wheel') {
-            const { deltaY } = event as WheelEvent;
+            const wheel = event as WheelEvent;
+            if (isGainWheelEvent(host, wheel)) return;
+            const { deltaY } = wheel;
             if (!Number.isFinite(deltaY) || deltaY === 0 || readModuleSetting('volume-on-mouse-wheel') !== true) return;
           }
           if (
@@ -201,49 +207,83 @@ export function startRememberVolume(pageDocument: Document = document): () => vo
           )
             stopRestore();
         };
-        host.addEventListener('pointerdown', onVolumeInput, true);
-        host.addEventListener('keydown', onVolumeInput, true);
-        pageDocument.addEventListener('wheel', onVolumeInput, { capture: true, passive: true });
+        let previousSetter: VolumeControl['setVolume'] | null = null;
+        const watchControl = (): (() => void) =>
+          watchReactComponents<VolumeControl, VolumeControl>({
+            document: pageDocument,
+            prop: 'isVolumeSliding',
+            identify: (fiber) => {
+              const props = fiber.memoizedProps;
+              if (
+                typeof props?.volume !== 'number' ||
+                typeof props.isVolumeSliding !== 'boolean' ||
+                typeof props.setVolume !== 'function' ||
+                !findFiberParent(fiber, (parent) => parent.stateNode === host, 60)
+              )
+                return null;
+              return { key: `${identify(props.setVolume)}:${props.volume}:${props.isVolumeSliding}`, data: props };
+            },
+            hook: (_controlFiber, control) => {
+              const firstControl = previousSetter !== control.setVolume;
+              const binding = { setVolume: control.setVolume };
+              state.control = binding;
+              try {
+                if (!isCompressorVolumeForced(video)) {
+                  if (control.isVolumeSliding) stopRestore();
+                  if (firstControl && !control.isVolumeSliding) syncControl();
+                  else if (!state.restoring && parseVolume(control.volume) === parseVolume(player.getVolume()))
+                    remember(control.volume);
+                }
+              } catch {
+                // Keep the control attached while IVS becomes ready.
+              }
+              return (): void => {
+                if (state.control === binding) state.control = null;
+              };
+            },
+            afterSync: () => {
+              // A changed volume or sliding state rehooks the same setter in one scan.
+              previousSetter = state.control?.setVolume ?? null;
+            },
+          });
 
-        restart();
-
-        const stopControl = watchReactComponents<VolumeControl, VolumeControl>({
-          document: pageDocument,
-          prop: 'isVolumeSliding',
-          identify: (fiber) => {
-            const props = fiber.memoizedProps;
-            if (
-              typeof props?.volume !== 'number' ||
-              typeof props.isVolumeSliding !== 'boolean' ||
-              typeof props.setVolume !== 'function' ||
-              !findFiberParent(fiber, (parent) => parent.stateNode === host, 60)
-            )
-              return null;
-            return { key: `${identify(props.setVolume)}:${props.volume}:${props.isVolumeSliding}`, data: props };
-          },
-          hook: (_controlFiber, control) => {
-            if (isCompressorVolumeForced(video)) return (): void => {};
-            const firstControl = state.setNativeVolume !== control.setVolume;
-            state.setNativeVolume = control.setVolume;
-            if (control.isVolumeSliding) stopRestore();
-            if (firstControl && !control.isVolumeSliding) syncControl();
-            else if (!state.restoring && parseVolume(control.volume) === parseVolume(player.getVolume()))
-              remember(control.volume);
-            return (): void => {};
-          },
-        });
-
-        return (): void => {
-          stopControl();
+        const listeners = [
+          ['PlayerVolumeChanged', onVolumeChange],
+          ['PlayerMutedChanged', onMuteChange],
+        ] as const;
+        let stopControl: (() => void) | undefined;
+        const dispose = (): void => {
+          state.disposed = true;
           stopRestore();
+          stopControl?.();
+          previousSetter = null;
           video.removeEventListener('loadstart', restart);
           video.removeEventListener('loadedmetadata', restart);
           host.removeEventListener('pointerdown', onVolumeInput, true);
           host.removeEventListener('keydown', onVolumeInput, true);
           pageDocument.removeEventListener('wheel', onVolumeInput, true);
-          player.removeEventListener('PlayerVolumeChanged', onVolumeChange);
-          player.removeEventListener('PlayerMutedChanged', onMuteChange);
+          for (const [event, listener] of listeners) {
+            try {
+              player.removeEventListener(event, listener);
+            } catch {
+              // A released player may already have dropped this listener.
+            }
+          }
         };
+        try {
+          for (const [event, listener] of listeners) player.addEventListener(event, listener);
+          video.addEventListener('loadstart', restart);
+          video.addEventListener('loadedmetadata', restart);
+          host.addEventListener('pointerdown', onVolumeInput, true);
+          host.addEventListener('keydown', onVolumeInput, true);
+          pageDocument.addEventListener('wheel', onVolumeInput, { capture: true, passive: true });
+          restart();
+          stopControl = watchControl();
+          return dispose;
+        } catch (error) {
+          dispose();
+          throw error;
+        }
       },
     });
   waitForModuleSettingsHydration().then((): void => {

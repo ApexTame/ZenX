@@ -23,6 +23,7 @@ function ChatUserInner({
   badgesEnabled,
 }: ChatUserInnerProps): React.JSX.Element {
   const { onUserClick } = useChatInteractions();
+  const resolved = Number.isSafeInteger(sender.id) && sender.id > 0;
   const cosmetics = useSevenTvCosmetics(sender.id, paintsEnabled || badgesEnabled);
   const usernameStyle = useSevenTvUsernameStyle(sender, paintsEnabled, paintsEnabled ? cosmetics : null);
   const sevenTvBadge = badgesEnabled ? (cosmetics?.badge ?? null) : null;
@@ -33,15 +34,16 @@ function ChatUserInner({
       <button
         type="button"
         className="zenx-chat-user-username"
+        disabled={!resolved}
         style={usernameStyle}
         onContextMenu={onUsernameContextMenu}
         onPointerDown={(event) => {
-          if (event.button !== 0) return;
+          if (!resolved || event.button !== 0) return;
           event.stopPropagation();
           onUserClick({ sender, x: event.clientX, y: event.clientY });
         }}
         onKeyDown={(event) => {
-          if (event.key !== 'Enter' && event.key !== ' ') return;
+          if (!resolved || (event.key !== 'Enter' && event.key !== ' ')) return;
           const bounds = event.currentTarget.getBoundingClientRect();
           onUserClick({ sender, x: bounds.left, y: bounds.bottom });
         }}

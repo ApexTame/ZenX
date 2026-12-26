@@ -1,8 +1,7 @@
-import { getChatInput } from '~/common/chat/chatEditor';
 import { insertEditorEmote } from '~/modules/chat/emote-button/emoteEditor';
 import { getLoadedEmotes } from '~/store/emotes/emoteStore';
 import type { ChatEmote, EmoteMap } from '~/types/emotes';
-import type { KickEditor } from '~/types/editor';
+import type { KickEditor, KickEditorElement } from '~/types/editor';
 
 export type TypedEmoteMode = 'auto-capitalize' | 'only-caps';
 
@@ -54,16 +53,16 @@ function readTypedEmote(editor: KickEditor, mode: TypedEmoteMode): ChatEmote | n
 export function mountTypedEmotes(mode: TypedEmoteMode): () => void {
   const handleSpace = (event: KeyboardEvent): void => {
     if (event.key !== ' ' || event.isComposing) return;
-    if (!(event.target instanceof Node)) return;
+    if (!(event.target instanceof Element)) return;
 
-    const input = getChatInput();
+    const input = event.target.closest<KickEditorElement>('#chat-input-wrapper [contenteditable]');
     const editor = input?.__lexicalEditor;
-    if (!input?.contains(event.target) || !editor) return;
+    if (!editor) return;
 
     const emote = readTypedEmote(editor, mode);
     if (!emote) return;
 
-    insertEditorEmote(emote, { replaceBefore: emote.name.length + 1 });
+    insertEditorEmote(emote, { input, replaceBefore: emote.name.length + 1 });
   };
 
   window.addEventListener('keyup', handleSpace, true);

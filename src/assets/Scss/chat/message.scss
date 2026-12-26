@@ -102,7 +102,11 @@
     &:hover,
     &:focus-visible {
       text-decoration: none;
-      outline: 0;
+    }
+
+    &:focus-visible {
+      outline: 1px solid var(--zenx-accent);
+      outline-offset: 1px;
     }
   }
 

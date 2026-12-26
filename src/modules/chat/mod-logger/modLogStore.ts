@@ -4,8 +4,23 @@ import type { ModerationLogEntry } from '~/modules/chat/mod-logger/modLogEntries
 
 const entryLimit = 500;
 const seenLimit = 2_000;
+const nukeEchoWindowMs = 15_000;
 
 type DeletedLogEntry = Extract<ModerationLogEntry, { kind: 'deleted' }>;
+type Sanction = Extract<ModerationLogEntry, { moderator: string }>;
+
+function mergeNukeEcho(first: Sanction, second: Sanction): Sanction | null {
+  const local = first.nukeDispatchedAt !== undefined ? first : second;
+  const live = local === first ? second : first;
+  if (local.nukeDispatchedAt === undefined || live.nukeDispatchedAt !== undefined) return null;
+  if (live.kind !== local.kind || !local.moderator || live.moderator.toLowerCase() !== local.moderator.toLowerCase())
+    return null;
+  if (live.kind === 'timeout' && local.kind === 'timeout' && live.duration !== local.duration) return null;
+  if (live.receivedAt < local.nukeDispatchedAt || live.receivedAt > local.nukeDispatchedAt + nukeEchoWindowMs)
+    return null;
+  if ('message' in live && !live.message && 'message' in local) return { ...live, message: local.message };
+  return live;
+}
 
 function upgradeDeletedEntry(
   entries: readonly ModerationLogEntry[],
@@ -32,6 +47,7 @@ function upgradeDeletedEntry(
 export function createModerationLogStore() {
   let entries: readonly ModerationLogEntry[] = [];
   const seen = new Set<string>();
+  const unpaired = new Map<string, Sanction>();
   const listeners = new Set<() => void>();
   const publish = (): void => listeners.forEach((listener) => listener());
   const record = (entry: ModerationLogEntry): void => {
@@ -45,6 +61,29 @@ export function createModerationLogStore() {
     }
     seen.add(entry.id);
     if (seen.size > seenLimit) seen.delete(seen.values().next().value!);
+    if ('moderator' in entry) {
+      // Pair only the most recent action for this user, once, in either arrival order.
+      const key = entry.username.toLowerCase();
+      const previous = unpaired.get(key);
+      if (previous) {
+        const merged = mergeNukeEcho(previous, entry);
+        if (merged) {
+          unpaired.delete(key);
+          if (merged === previous) return;
+          const next = entries.slice();
+          next[next.indexOf(previous)] = merged;
+          entries = next;
+          publish();
+          return;
+        }
+      }
+      unpaired.set(key, entry);
+    }
+    const oldest = entries[entryLimit - 1];
+    if (oldest && 'moderator' in oldest) {
+      const key = oldest.username.toLowerCase();
+      if (unpaired.get(key) === oldest) unpaired.delete(key);
+    }
     entries = [entry, ...entries].slice(0, entryLimit);
     publish();
   };
@@ -61,6 +100,7 @@ export function createModerationLogStore() {
     clear(): void {
       if (!entries.length) return;
       entries = [];
+      unpaired.clear();
       publish();
     },
   };

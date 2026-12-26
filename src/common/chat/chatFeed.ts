@@ -125,8 +125,48 @@ export function replaceChatMessage(items: ChatFeedItem[], replacesId: string, me
   return replaced ? next : appendChatMessages(items, [message]);
 }
 
+function findGiftPair(items: ChatFeedItem[], gift: Extract<ChatEvent, { kind: 'gift' }>): number {
+  if (gift.total === null) return -1;
+  let match = -1;
+  for (const [index, item] of items.entries()) {
+    if (item.kind !== 'event' || item.event.kind !== 'gift' || item.id !== item.event.id) continue;
+    const previous = item.event;
+    if (
+      previous.username !== gift.username ||
+      previous.count !== gift.count ||
+      previous.total !== gift.total ||
+      Boolean(previous.recipients.length) === Boolean(gift.recipients.length)
+    )
+      continue;
+    if (match !== -1) return -1;
+    match = index;
+  }
+  return match;
+}
+
 export function appendChatEvent(items: ChatFeedItem[], event: ChatEvent): ChatFeedItem[] {
-  if (items.some((item) => item.kind === 'event' && item.id === event.id)) return items;
+  const duplicate = items.findIndex(
+    (item) => item.kind === 'event' && (item.id === event.id || item.event.id === event.id),
+  );
+  const index = duplicate < 0 && event.kind === 'gift' ? findGiftPair(items, event) : duplicate;
+  const existing = items[index];
+  if (existing?.kind === 'event') {
+    const previous = existing.event;
+    if (event.kind !== 'gift' || previous.kind !== 'gift' || previous.username !== event.username) return items;
+    // Keep the original row key and remember the paired event ID so either delivery can repeat.
+    const id = duplicate < 0 ? event.id : previous.id;
+    const recipients = event.recipients.length > previous.recipients.length ? event.recipients : previous.recipients;
+    const count = Math.max(previous.count, event.count);
+    const total = [previous.total, event.total].find((value) => value !== null && value >= count) ?? null;
+    if (
+      id === previous.id &&
+      recipients === previous.recipients &&
+      count === previous.count &&
+      total === previous.total
+    )
+      return items;
+    return items.with(index, { ...existing, event: { ...previous, id, recipients, count, total } });
+  }
   const item: ChatFeedItem = { kind: 'event', id: event.id, event };
   return [...items, item].slice(-maximumFeedItems);
 }

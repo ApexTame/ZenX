@@ -9,6 +9,7 @@ import type { SidebarFavoriteGroup, SidebarFavoritesSettings } from '~/modules/l
 import {
   moveSidebarFavorite,
   moveSidebarFavoriteGroup,
+  saveSidebarFavoriteGroup,
   updateSidebarFavorites,
 } from '~/modules/layout/sidebars/favorites/favoritesStore';
 
@@ -63,6 +64,7 @@ interface FavoriteGroupSectionProps {
 
 export function FavoriteGroupSection({ group, settings }: FavoriteGroupSectionProps): React.JSX.Element {
   const [name, setName] = useState(group.name);
+  const [error, setError] = useState('');
   const members = settings.channels.filter((favorite) => favorite.groupId === group.id);
   const index = settings.groups.findIndex((item) => item.id === group.id);
   const groupOptions = [
@@ -70,20 +72,22 @@ export function FavoriteGroupSection({ group, settings }: FavoriteGroupSectionPr
     ...settings.groups.map((item) => ({ label: item.name, value: item.id })),
   ];
 
+  const save = (update: (current: SidebarFavoritesSettings) => SidebarFavoritesSettings): void => {
+    updateSidebarFavorites(update).then(setError);
+  };
+
   const rename = (): void => {
     const nextName = name.trim();
-    if (!nextName) {
+    if (!nextName || nextName === group.name) {
       setName(group.name);
+      setError('');
       return;
     }
-    updateSidebarFavorites((current) => ({
-      ...current,
-      groups: current.groups.map((item) => (item.id === group.id ? { ...item, name: nextName } : item)),
-    }));
+    saveSidebarFavoriteGroup(nextName, group.id).then(setError);
   };
 
   const remove = (): void => {
-    updateSidebarFavorites((current) => ({
+    save((current) => ({
       channels: current.channels.map((favorite) =>
         favorite.groupId === group.id ? { ...favorite, groupId: '' } : favorite,
       ),
@@ -101,13 +105,17 @@ export function FavoriteGroupSection({ group, settings }: FavoriteGroupSectionPr
               aria-label={`Rename ${group.name} group`}
               value={name}
               maxLength={40}
-              onChange={(event) => setName(event.currentTarget.value)}
+              onChange={(event) => {
+                setName(event.currentTarget.value);
+                setError('');
+              }}
               onBlur={rename}
               onKeyDown={(event) => {
                 if (event.key === 'Enter') event.currentTarget.blur();
                 if (event.key === 'Escape') {
                   event.stopPropagation();
                   setName(group.name);
+                  setError('');
                 }
               }}
             />
@@ -115,9 +123,7 @@ export function FavoriteGroupSection({ group, settings }: FavoriteGroupSectionPr
               label={`${group.name} group`}
               first={index === 0}
               last={index === settings.groups.length - 1}
-              onMove={(direction) =>
-                updateSidebarFavorites((current) => moveSidebarFavoriteGroup(current, group.id, direction))
-              }
+              onMove={(direction) => save((current) => moveSidebarFavoriteGroup(current, group.id, direction))}
             />
             <button
               type="button"
@@ -133,6 +139,11 @@ export function FavoriteGroupSection({ group, settings }: FavoriteGroupSectionPr
         )}
       </div>
 
+      {error ? (
+        <span className="zenx-favorites-error" role="alert">
+          {error}
+        </span>
+      ) : null}
       {!members.length ? (
         <span className="zenx-favorites-empty">No pinned channels in this group.</span>
       ) : (
@@ -144,7 +155,7 @@ export function FavoriteGroupSection({ group, settings }: FavoriteGroupSectionPr
               value={favorite.groupId}
               options={groupOptions}
               onChange={(groupId) =>
-                updateSidebarFavorites((current) => ({
+                save((current) => ({
                   ...current,
                   channels: current.channels.map((item) => (item.slug === favorite.slug ? { ...item, groupId } : item)),
                 }))
@@ -154,15 +165,13 @@ export function FavoriteGroupSection({ group, settings }: FavoriteGroupSectionPr
               label={favorite.username}
               first={position === 0}
               last={position === members.length - 1}
-              onMove={(direction) =>
-                updateSidebarFavorites((current) => moveSidebarFavorite(current, favorite.slug, direction))
-              }
+              onMove={(direction) => save((current) => moveSidebarFavorite(current, favorite.slug, direction))}
             />
             <button
               type="button"
               aria-label={`Unpin ${favorite.username}`}
               onClick={() =>
-                updateSidebarFavorites((current) => ({
+                save((current) => ({
                   ...current,
                   channels: current.channels.filter((item) => item.slug !== favorite.slug),
                 }))

@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { findFiberParent, watchReactComponents } from '~/composables/UseReactHook';
+import { createObjectId } from '~/composables/usePlayerHost';
 import { readModuleSetting, subscribeModuleSetting, subscribeModuleSettingPreview } from '~/db/moduleSettings';
+import { isGainWheelEvent } from '~/modules/video/audio-compressor/compressorSession';
 import { isCompressorVolumeForced } from '~/modules/video/audio-compressor/compressorVolume';
 
 export interface VolumePlayer {
@@ -20,6 +22,7 @@ interface VolumeControl {
 const stepSetting = 'volume-on-mouse-wheel-step';
 const updateInterval = 16;
 const nativeUpdateInterval = 50;
+const wheelThreshold = 20;
 
 export function useWheelVolume(host: HTMLElement, player: VolumePlayer) {
   const popupRef = useRef<HTMLDivElement>(null);
@@ -51,6 +54,7 @@ export function useWheelVolume(host: HTMLElement, player: VolumePlayer) {
     const stopSetting = subscribeModuleSetting(stepSetting, updateStep);
     const stopPreview = subscribeModuleSettingPreview(stepSetting, updateStep);
 
+    const identify = createObjectId();
     const stopControl = watchReactComponents<VolumeControl, VolumeControl>({
       document: host.ownerDocument,
       prop: 'isVolumeSliding',
@@ -63,20 +67,21 @@ export function useWheelVolume(host: HTMLElement, player: VolumePlayer) {
           !findFiberParent(fiber, (parent) => parent.stateNode === host, 60)
         )
           return null;
-        return { key: '', data: props };
+        return { key: String(identify(props.setVolume)), data: props };
       },
       hook: (_fiber, control) => {
-        if (isCompressorVolumeForced(video)) return (): void => {};
-        setNativeVolume = control.setVolume;
-        const volume = player.getVolume();
-        const muted = player.isMuted();
-        if (
-          Math.round(control.volume * 100) !== Math.round(volume * 100) &&
-          (!muted || pageWindow.navigator.userActivation?.hasBeenActive)
-        ) {
-          control.setVolume([Math.round(volume * 100)]);
-          if (player.isMuted() !== muted) player.setMuted(muted);
+        if (!isCompressorVolumeForced(video)) {
+          const volume = player.getVolume();
+          const muted = player.isMuted();
+          if (
+            Math.round(control.volume * 100) !== Math.round(volume * 100) &&
+            (!muted || pageWindow.navigator.userActivation?.hasBeenActive)
+          ) {
+            control.setVolume([Math.round(volume * 100)]);
+            if (player.isMuted() !== muted) player.setMuted(muted);
+          }
         }
+        setNativeVolume = control.setVolume;
         return (): void => {
           if (setNativeVolume === control.setVolume) setNativeVolume = null;
         };
@@ -123,15 +128,22 @@ export function useWheelVolume(host: HTMLElement, player: VolumePlayer) {
     const onWheel = (event: WheelEvent): void => {
       if (!video.isConnected || event.deltaY === 0 || !Number.isFinite(event.deltaY) || isCompressorVolumeForced(video))
         return;
+      if (isGainWheelEvent(host, event)) return;
       if (event.cancelable) event.preventDefault();
       event.stopImmediatePropagation();
 
       const now = pageWindow.performance.now();
-      const distance = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? event.deltaY * 16 : event.deltaY;
+      const unit =
+        event.deltaMode === WheelEvent.DOM_DELTA_LINE
+          ? 16
+          : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+            ? wheelThreshold
+            : 1;
+      const distance = event.deltaY * unit;
       if (now - lastWheelAt > 180 || Math.sign(distance) !== Math.sign(delta)) delta = 0;
       lastWheelAt = now;
       delta += distance;
-      if (Math.abs(delta) < 20) return;
+      if (Math.abs(delta) < wheelThreshold) return;
 
       const currentVolume = pendingVolume ?? player.getVolume();
       pendingVolume = Number(Math.min(1, Math.max(0, currentVolume + (delta < 0 ? step : -step))).toFixed(4));

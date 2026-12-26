@@ -1,28 +1,33 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import BookmarkIcon from '~/assets/Icons/ModuleIcons/BookmarkIcon';
 import { Tooltip } from '~/UI/Tooltip';
 
 interface VodBookmarkButtonProps {
-  onBookmark: () => void;
+  onBookmark: () => Promise<boolean>;
 }
 
+const labels = {
+  idle: 'Bookmark this moment',
+  saving: 'Saving bookmark…',
+  saved: 'Moment bookmarked',
+  failed: 'Could not save bookmark',
+};
+
 export function VodBookmarkButton({ onBookmark }: VodBookmarkButtonProps): React.JSX.Element {
-  const [saved, setSaved] = useState(false);
-  const timerRef = useRef<number | null>(null);
-  const label = saved ? 'Moment bookmarked' : 'Bookmark this moment';
+  const [status, setStatus] = useState<keyof typeof labels>('idle');
+  const label = labels[status];
 
-  useEffect(
-    () => (): void => {
-      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-    },
-    [],
-  );
+  useEffect(() => {
+    if (status !== 'saved' && status !== 'failed') return;
+    const timer = window.setTimeout(() => setStatus('idle'), 1_500);
+    return (): void => window.clearTimeout(timer);
+  }, [status]);
 
-  const handleClick = (): void => {
-    onBookmark();
-    setSaved(true);
-    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-    timerRef.current = window.setTimeout(() => setSaved(false), 1_500);
+  const handleClick = async (): Promise<void> => {
+    if (status === 'saving') return;
+    setStatus('saving');
+    const saved = await onBookmark();
+    setStatus(saved ? 'saved' : 'failed');
   };
 
   return (
@@ -30,7 +35,8 @@ export function VodBookmarkButton({ onBookmark }: VodBookmarkButtonProps): React
       <button
         type="button"
         className="zenx-bookmarks-button"
-        data-saved={saved || undefined}
+        data-saved={status === 'saved' || undefined}
+        aria-disabled={status === 'saving'}
         aria-label={label}
         onClick={handleClick}
       >

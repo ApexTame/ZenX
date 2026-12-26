@@ -49,7 +49,7 @@ export function AdBlockerWhitelist(props: ModuleTextInputProps): React.JSX.Eleme
         {whitelist.channels.map((channel) => (
           <AllowedChannelChip
             key={channel}
-            name={whitelist.displayNames[channel] ?? channel}
+            name={Object.hasOwn(whitelist.displayNames, channel) ? whitelist.displayNames[channel] : channel}
             disabled={whitelist.saving || props.disabled}
             onRemove={() => whitelist.remove(channel)}
           />

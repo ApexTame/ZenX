@@ -13,8 +13,8 @@ export interface VodTranscriptCacheRecord {
 }
 
 const MaxCachedVodTranscripts = 40;
-// v6 stores roll-up captions without repeated rows. Older records contain every row twice.
-const CacheSchemaVersion = 6;
+// v6 could persist a partial track as complete after a missing segment.
+const CacheSchemaVersion = 7;
 
 function createVodTranscriptCacheKey(videoId: string, trackId: string): string {
   return `v${CacheSchemaVersion}:${videoId.toLowerCase()}:${trackId.toLowerCase()}`;

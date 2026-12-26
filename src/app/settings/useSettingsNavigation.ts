@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { readModuleSetting } from '~/db/moduleSettings';
 import type { ModuleDefinition } from '~/modules/moduleDefinition';
 import type { SettingsEditorModule, SettingsSearchResult, SettingsSelection } from '~/app/settings/settings';
@@ -7,10 +7,11 @@ import {
   getDefaultSelection,
   getModuleAnchorId,
   getSubcategoryAnchorId,
+  isSettingsGroupEnabled,
   resolveSettingsLocation,
   searchSettings,
 } from '~/app/settings/settings';
-import { createSettingsScrollController } from '~/app/settings/settingsScroll';
+import { createSettingsScrollController, measureScrollDestination } from '~/app/settings/settingsScroll';
 
 type SettingsPanel = { kind: 'category' } | { kind: 'profile' } | { kind: 'editor'; module: SettingsEditorModule };
 
@@ -39,9 +40,8 @@ function getVisibleModuleAnchorId(
 ): string {
   if (parentIds?.length) {
     for (const parentId of parentIds) {
-      const stored = readModuleSetting(parentId);
-      const enabled = typeof stored === 'boolean' ? stored : Boolean(definitions[parentId]?.defaultValue);
-      if (!enabled) return getModuleAnchorId(parentId);
+      const parent = definitions[parentId];
+      if (parent && !isSettingsGroupEnabled(parent, readModuleSetting(parentId))) return getModuleAnchorId(parentId);
     }
   }
   return getModuleAnchorId(moduleId);
@@ -59,6 +59,20 @@ export function useSettingsNavigation(modules: Record<string, ModuleDefinition>,
 
   const location = resolveSettingsLocation(index, selection);
   const searchResults = useMemo(() => searchSettings(index, searchQuery), [index, searchQuery]);
+
+  const restoreCategory = useEffectEvent(() => {
+    const scroller = contentRef.current;
+    const { category, subcategory } = location;
+    if (!scroller || panel.kind !== 'category' || searchQuery.trim() || !subcategory) return;
+    if (subcategory === category.subcategories[0]) return;
+    const anchorId = getSubcategoryAnchorId(category.id, subcategory.id);
+    const target = scroller.querySelector<HTMLElement>(`#${CSS.escape(anchorId)}`);
+    if (target) scroller.scrollTop = measureScrollDestination(scroller, target, false);
+  });
+
+  useLayoutEffect(() => {
+    if (open) restoreCategory();
+  }, [open]);
 
   const cancelScroll = useCallback((): void => {
     scrollController.cancel();

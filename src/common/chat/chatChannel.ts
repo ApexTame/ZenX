@@ -12,6 +12,7 @@ export async function loadChatChannel(route: KickRoute, signal: AbortSignal) {
   const clip = route.kind === 'clip' ? await getClipReplaySource(route.clipId, route.channelSlug, signal) : null;
   const currentUser = route.kind === 'dashboard' ? await getCurrentUser(signal) : null;
   const slug = clip?.channelSlug ?? currentUser?.slug ?? route.channelSlug;
+  if (!slug && route.kind === 'dashboard') throw new Error('Could not find your Kick dashboard channel.');
   if (!slug) throw new Error('Could not resolve the Kick channel for this replay.');
 
   const channelRequest = getChannel(slug, signal);

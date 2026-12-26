@@ -37,7 +37,7 @@ export const ChatRow = memo(function ChatRow({
       {item.kind === 'message' ? (
         <ChatMessage message={item.message} active={active} showModerationState={showModerationState} />
       ) : (
-        <ChatEvent event={item.event} />
+        <ChatEvent event={item.event} showModerationState={showModerationState} />
       )}
     </div>
   );

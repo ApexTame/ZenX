@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { useChatContext } from '~/app/chat/ChatContext';
 import { seekPlayerVideo } from '~/composables/usePlayerHost';
 import type { ChatSearchSession } from '~/modules/chat/chat-search/core/searchSession';
-import { formatSearchTime } from '~/modules/chat/chat-search/core/searchTime';
+import { createSearchClock, formatSearchTime } from '~/modules/chat/chat-search/core/searchTime';
 import type { SearchMessage, SearchQuery, SearchTab } from '~/modules/chat/chat-search/core/searchTypes';
 import { useTimeRange } from '~/modules/chat/chat-search/hooks/useTimeRange';
 
@@ -18,26 +18,28 @@ export interface CopyNotice {
   text: string;
 }
 
-export function useSearchPanel(session: ChatSearchSession) {
-  const { state, replayVideo, isVod, settings, host } = useChatContext();
-  const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot);
+export function useSearchPanel(session: ChatSearchSession, closing: boolean) {
+  const { state, replayVideo, replayClock, retryChannel, isVod, settings, host } = useChatContext();
+  const progress = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const [query, setQuery] = useState(session.getQuery);
   const [tab, setTab] = useState<SearchTab>('search');
   const [copyNotice, setCopyNotice] = useState<CopyNotice | null>(null);
 
   const source = state.replaySource;
+  const metadataError = isVod && !source ? state.error : null;
+  const snapshot = metadataError ? { ...progress, error: metadataError } : progress;
   const offset = source ? source.startedAt + source.offsetSeconds * 1_000 : 0;
-  const timeRange = useTimeRange(replayVideo, offset);
-  const { from, to } = timeRange;
+  const clock = useMemo(() => createSearchClock(offset, replayClock), [offset, replayClock]);
+  const timeRange = useTimeRange(replayVideo, clock);
+  const from = isVod ? clock.timestamp(timeRange.from) : 0;
+  const to = isVod ? clock.timestamp(timeRange.to) : Number.MAX_SAFE_INTEGER;
   const rangeValid = !isVod || timeRange.valid;
 
   const ready =
     !isVod ||
-    (!snapshot.loading &&
-      (snapshot.limitReached ||
-        (snapshot.range !== null &&
-          snapshot.range.from <= offset + from * 1_000 &&
-          snapshot.range.to >= offset + to * 1_000)));
+    (rangeValid &&
+      !snapshot.loading &&
+      (snapshot.limitReached || (snapshot.range !== null && snapshot.range.from <= from && snapshot.range.to >= to)));
 
   useEffect(() => {
     session.setStatsEnabled(tab === 'stats');
@@ -46,23 +48,19 @@ export function useSearchPanel(session: ChatSearchSession) {
 
   useEffect(() => {
     if (!rangeValid) return;
-    session.setQuery({
-      ...query,
-      from: isVod ? offset + from * 1_000 : 0,
-      to: isVod ? offset + to * 1_000 : Number.MAX_SAFE_INTEGER,
-    });
-  }, [from, isVod, offset, query, rangeValid, session, to]);
+    session.setQuery({ ...query, from, to });
+  }, [from, query, rangeValid, session, to]);
 
   useEffect(() => {
-    if (!isVod || !rangeValid || !source || !state.historyChannelId) return;
+    if (closing || !isVod || !rangeValid || !source || !state.historyChannelId) return;
     const channelId = state.historyChannelId;
     // Wait briefly for playback metadata and coalesce applied VOD ranges before fetching.
-    const timer = setTimeout(() => session.loadVod(channelId, source, from, to), 300);
+    const timer = setTimeout(() => session.loadVod(channelId, from, to), 300);
     return (): void => {
       clearTimeout(timer);
       session.cancelVod();
     };
-  }, [from, isVod, rangeValid, session, source, state.historyChannelId, to]);
+  }, [closing, from, isVod, rangeValid, session, source, state.historyChannelId, to]);
 
   useEffect(() => {
     if (!copyNotice) return;
@@ -118,7 +116,7 @@ export function useSearchPanel(session: ChatSearchSession) {
       for (const id of ids) {
         const stored = session.getMessage(id);
         if (!stored) continue;
-        const seconds = source ? (stored.time - offset) / 1_000 : null;
+        const seconds = source ? clock.seconds(stored.time) : null;
         const time =
           seconds === null || timeRange.mode === 'local'
             ? timestampFormatter.format(stored.time)
@@ -127,7 +125,7 @@ export function useSearchPanel(session: ChatSearchSession) {
       }
       return entries;
     },
-    [offset, session, source, timeRange.mode],
+    [clock, session, source, timeRange.mode],
   );
 
   const messages = useMemo(() => resolveMessages(snapshot.results.ids), [resolveMessages, snapshot.results.ids]);
@@ -137,8 +135,20 @@ export function useSearchPanel(session: ChatSearchSession) {
   );
 
   const retry = useCallback((): void => {
-    if (rangeValid && source && state.historyChannelId) session.loadVod(state.historyChannelId, source, from, to);
-  }, [from, rangeValid, session, source, state.historyChannelId, to]);
+    if (metadataError) return retryChannel();
+    if (snapshot.results.error) return session.retryWorker();
+    if (isVod && rangeValid && state.historyChannelId) session.loadVod(state.historyChannelId, from, to);
+  }, [
+    from,
+    isVod,
+    metadataError,
+    rangeValid,
+    retryChannel,
+    session,
+    snapshot.results.error,
+    state.historyChannelId,
+    to,
+  ]);
 
   return {
     query,
@@ -152,6 +162,7 @@ export function useSearchPanel(session: ChatSearchSession) {
     pageDocument: host.ownerDocument,
     replayVideo,
     isVod,
+    isClip: !isVod && source !== null,
     wholeVod: timeRange.wholeVod,
     range: { from, to, valid: rangeValid },
     ready,

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useChatContext } from '~/app/chat/ChatContext';
 import SelectBox from '~/app/settings/components/inputs/SelectBox';
 import type { SelectOption } from '~/app/settings/components/inputs/SelectBox';
 import GlobeIcon from '~/assets/Icons/ChatIcons/GlobeIcon';
@@ -27,11 +28,13 @@ export function ChatSearchUsers({ channel, onCopy, onSeek }: ChatSearchUsersProp
   const [scope, setScope] = useState<UserLookupScope>('channel');
   const [targetChannel, setTargetChannel] = useState('');
   const [username, setUsername] = useState('');
-  const { state, search, clear } = useUserLookup(channel);
+  const { state: chat } = useChatContext();
+  const { state, search, clear, normalizedCurrent } = useUserLookup(channel);
 
   const hasUsername = Boolean(username.trim().replace(/^@/, ''));
-  const hasChannel = scope === 'channel' || Boolean(normalizeChannelSlug(targetChannel));
-  const canSubmit = hasUsername && hasChannel;
+  const resolvedChannel = scope === 'channel' ? normalizedCurrent : normalizeChannelSlug(targetChannel);
+  const missingCurrent = scope === 'channel' && !resolvedChannel;
+  const canSubmit = hasUsername && Boolean(resolvedChannel);
 
   const handleScopeChange = (nextScope: UserLookupScope): void => {
     setScope(nextScope);
@@ -44,7 +47,7 @@ export function ChatSearchUsers({ channel, onCopy, onSeek }: ChatSearchUsersProp
         className="zenx-search-controls"
         onSubmit={(event) => {
           event.preventDefault();
-          search(username, scope, targetChannel);
+          if (canSubmit) search(username, scope, targetChannel);
         }}
       >
         <div className="search-row">
@@ -80,7 +83,7 @@ export function ChatSearchUsers({ channel, onCopy, onSeek }: ChatSearchUsersProp
           <input
             className="zenx-input"
             aria-label="Channel"
-            placeholder={scope === 'channel' ? channel : 'Channel'}
+            placeholder={scope === 'channel' ? channel || 'Current channel' : 'Channel'}
             maxLength={100}
             value={scope === 'channel' ? channel : targetChannel}
             disabled={scope === 'channel'}
@@ -98,12 +101,21 @@ export function ChatSearchUsers({ channel, onCopy, onSeek }: ChatSearchUsersProp
         <ChatSearchUserProfile
           key={`${state.result.channel}:${state.result.sender.id}`}
           {...state.result}
+          isCurrentChannel={state.result.channel === normalizedCurrent}
           onCopy={onCopy}
           onSeek={onSeek}
         />
       ) : (
         <div className="zenx-search-timeline">
-          {!state && (
+          {!state && missingCurrent && (
+            <div className="zenx-search-empty" role={chat.error ? 'alert' : 'status'}>
+              <span className="empty-title">
+                {chat.error ? 'Could not load the current channel' : 'Loading channel…'}
+              </span>
+              <span className="empty-description">Select All channels to enter a channel name.</span>
+            </div>
+          )}
+          {!state && !missingCurrent && (
             <div className="zenx-search-empty">
               <span className="empty-icon" aria-hidden="true">
                 {scope === 'global' ? <GlobeIcon /> : <ProfileIcon />}
@@ -131,7 +143,7 @@ export function ChatSearchUsers({ channel, onCopy, onSeek }: ChatSearchUsersProp
               <span className="empty-icon" aria-hidden="true">
                 {scope === 'global' ? <GlobeIcon /> : <ProfileIcon />}
               </span>
-              <span className="empty-title">User not found</span>
+              <span className="empty-title">{state.title}</span>
               <span className="empty-description">{state.error}</span>
             </div>
           )}

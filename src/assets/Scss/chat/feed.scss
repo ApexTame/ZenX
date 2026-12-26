@@ -212,7 +212,7 @@ zenx-container {
 
 @media (prefers-reduced-motion: reduce) {
   zenx-container {
-    .zenx-chat-status svg {
+    .zenx-chat-status[data-status] svg {
       animation: none;
     }
 

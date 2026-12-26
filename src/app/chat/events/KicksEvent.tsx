@@ -2,24 +2,17 @@ import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import KicksIcon from '~/assets/Icons/Kick/KicksIcon';
 import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
-import { ChatMessage } from '~/app/chat/Chat/ChatMessage';
-import { useChatContext } from '~/app/chat/ChatContext';
+import { ChatMessage, ModerationLabel } from '~/app/chat/Chat/ChatMessage';
+import { getKicksMessage, useOptionalChatDisplay } from '~/app/chat/ChatContext';
 import { formatLocaleNumber } from '~/common/locale';
 import { useChatSender } from '~/composables/chat/useChatSender';
-import { useBlockedContent } from '~/modules/chat/blocked-content/useBlockedContent';
-import type { ChatMessage as ChatMessageValue } from '~/types/chat';
 import type { ChatEvent } from '~/types/events';
 import type { EmoteMap } from '~/types/emotes';
-import { useModuleSetting, useToggleSetting } from '~/composables/useModuleSetting';
-import {
-  getKicksDisplay,
-  KicksLargeGiftsSettingId,
-  KicksSmallGiftsSettingId,
-} from '~/modules/chat/kicks-appearance/kicksAppearance';
 
 interface KicksEventProps {
   event: Extract<ChatEvent, { kind: 'kicks' }>;
   emotes: EmoteMap;
+  showModerationState: boolean;
 }
 
 interface GiftTheme {
@@ -60,61 +53,30 @@ function getGiftTheme(event: Extract<ChatEvent, { kind: 'kicks' }>): GiftTheme {
 
 function InlineKicksEvent({
   event,
+  emotes,
+  showModerationState,
   children,
-}: {
-  event: KicksEventProps['event'];
-  children: ReactNode;
-}): React.JSX.Element | null {
-  const { moderation, settings } = useChatContext();
-  const moderationEvents = useToggleSetting('moderation-events');
+}: KicksEventProps & { children: ReactNode }): React.JSX.Element {
   const sender = useChatSender(event.username, event.sender);
-  const isBlocked = useBlockedContent(settings.emotes);
-  const message = useMemo<ChatMessageValue>(
-    () => ({
-      id: event.messageId ?? event.id,
-      content: `sent ${formatLocaleNumber(event.amount)} KICKs${event.message ? ` — ${event.message}` : ''}`,
-      createdAt: event.createdAt,
-      sender: {
-        id: sender?.id ?? 0,
-        username: sender?.username ?? event.username,
-        slug: sender?.slug ?? event.username.toLocaleLowerCase(),
-        identity: {
-          ...sender?.identity,
-          color: event.usernameColor || sender?.identity.color || '#ffffff',
-          badges: sender?.identity.badges ?? [],
-        },
-      },
-      reply: null,
-      moderationState: event.moderationState,
-      moderationActive: event.moderationActive,
-    }),
-    [event, sender],
-  );
-  if (isBlocked(message)) return null;
+  const message = useMemo(() => getKicksMessage(event, sender), [event, sender]);
 
   return (
-    <ChatMessage
-      message={message}
-      messageId={event.messageId ?? null}
-      showModerationState={moderation.access.canModerate || moderationEvents}
-    >
+    <ChatMessage message={message} messageId={event.messageId ?? null} showModerationState={showModerationState}>
       {children}
       {event.message && (
         <>
           {' — '}
-          <MessageTokens interactiveMentions showUrlPreviews content={event.message} emotes={settings.emotes} />
+          <MessageTokens interactiveMentions showUrlPreviews content={event.message} emotes={emotes} />
         </>
       )}
     </ChatMessage>
   );
 }
 
-export function KicksEvent({ event, emotes }: KicksEventProps): React.JSX.Element | null {
+export function KicksEvent({ event, emotes, showModerationState }: KicksEventProps): React.JSX.Element {
   const [showArtwork, setShowArtwork] = useState(true);
-  const display = getKicksDisplay(
-    useModuleSetting(event.amount < 500 ? KicksSmallGiftsSettingId : KicksLargeGiftsSettingId),
-  );
-  if (display === 'hidden') return null;
+  const kicks = useOptionalChatDisplay()?.kicks;
+  const display = event.amount < 500 ? kicks?.smallGifts : kicks?.largeGifts;
 
   const imageUrl = getGiftImageUrl(event);
   const theme = getGiftTheme(event);
@@ -126,7 +88,7 @@ export function KicksEvent({ event, emotes }: KicksEventProps): React.JSX.Elemen
   if (display === 'inline') {
     return (
       <div className="zenx-event-kicks-inline" style={style}>
-        <InlineKicksEvent event={event}>
+        <InlineKicksEvent event={event} emotes={emotes} showModerationState={showModerationState}>
           <span>sent</span>{' '}
           <span className="kicks-inline-gift" title={event.giftName}>
             {imageUrl && showArtwork ? (
@@ -141,6 +103,8 @@ export function KicksEvent({ event, emotes }: KicksEventProps): React.JSX.Elemen
     );
   }
 
+  const moderationState = showModerationState ? event.moderationState : undefined;
+  const note = event.message && <MessageTokens content={event.message} emotes={emotes} />;
   return (
     <div className="zenx-event-kicks" style={style}>
       {imageUrl && showArtwork && (
@@ -155,9 +119,14 @@ export function KicksEvent({ event, emotes }: KicksEventProps): React.JSX.Elemen
             <span>sent</span>
             <span className="kicks-gift">{event.giftName}</span>
           </div>
-          {event.message && (
-            <div className="kicks-message kicks-message-body">
-              <MessageTokens content={event.message} emotes={emotes} />
+          {note && (
+            <div
+              className="kicks-message kicks-message-body zenx-user-message"
+              data-deleted={moderationState ? '' : undefined}
+              data-moderation={moderationState}
+            >
+              {moderationState ? <del>{note}</del> : note}
+              {moderationState && <ModerationLabel state={moderationState} />}
             </div>
           )}
           <div className="kicks-amount">

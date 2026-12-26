@@ -1,8 +1,9 @@
-import { matchesKeyboardShortcut, matchesMouseShortcut, parseMouseShortcut } from '~/common/shortcut';
+import { matchesMouseShortcut, parseMouseShortcut } from '~/common/shortcut';
 import type { ParsedMouseShortcut } from '~/common/shortcut';
 import { findReactFiberParent, watchReactHost } from '~/composables/UseReactHook';
 import { getActivePlayerVideo, getNativePlayer, hasMethods } from '~/composables/usePlayerHost';
 import { readModuleSetting, subscribeModuleSetting, subscribeModuleSettingPreview } from '~/db/moduleSettings';
+import { bindPlayerShortcut } from '~/modules/video/custom-seek-times/customSeekTimes';
 
 export type ClickAction = 'pause-play' | 'mute-unmute';
 
@@ -138,7 +139,6 @@ export function startActionOnClick(action: ClickAction, pageDocument: Document =
   );
 
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (trigger.kind !== 'keyboard' || !matchesKeyboardShortcut(event, trigger.shortcut)) return;
     const video = getActivePlayerVideo(videos, pageDocument);
     if (!video) return;
     event.preventDefault();
@@ -146,11 +146,14 @@ export function startActionOnClick(action: ClickAction, pageDocument: Document =
     runAction(action, video);
   };
 
-  const events = new AbortController();
-  pageDocument.addEventListener('keydown', onKeyDown, { signal: events.signal, capture: true });
+  const stopShortcut = bindPlayerShortcut(
+    pageDocument,
+    () => (trigger.kind === 'keyboard' ? trigger.shortcut : ''),
+    onKeyDown,
+  );
 
   return (): void => {
-    events.abort();
+    stopShortcut();
     stopHosts();
     stopSetting();
     stopPreview();

@@ -1,6 +1,6 @@
 import type { EditorElementNode, EditorNode, KickEditor, KickEditorElement } from '~/types/editor';
 
-const zeroWidthCharacters = /[\u200B-\u200D\u2060\uFEFF]/gu;
+const zeroWidthCharacters = /[\u200B\u2060\uFEFF]/gu;
 
 export function getChatInput(): KickEditorElement | null {
   return document.querySelector<KickEditorElement>('#chat-input-wrapper [contenteditable]');

@@ -71,6 +71,9 @@ interface Mp4Duration {
 
 const parallelSegmentRequests = 4;
 const recordingPathPattern = /\/ivs\/v1\//u;
+const temporaryFilePattern = /^zenx-[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}\.download$/u;
+const downloadGracePeriod = 60_000;
+let checkedTemporaryFiles = false;
 
 function parseAttributes(value: string): Record<string, string> {
   const attributes: Record<string, string> = {};
@@ -93,18 +96,37 @@ function readNumber(value: string | undefined): number {
 export function parseMediaMasterPlaylist(playlist: string, manifestUrl: string): MediaVariant[] {
   const lines = playlist.replace(/\r\n?/gu, '\n').split('\n');
   const variants: MediaVariant[] = [];
+  const separateAudio = new Set<string>();
+  const muxedAudio = new Set<string>();
+  let skippedSeparateAudio = false;
+
+  // Audio renditions can follow the variants that reference them. A missing URI means in-band audio.
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line.startsWith('#EXT-X-MEDIA:')) continue;
+    const attributes = parseAttributes(line.slice('#EXT-X-MEDIA:'.length));
+    const group = attributes['GROUP-ID'];
+    if (attributes.TYPE !== 'AUDIO' || !group) continue;
+    if (attributes.URI) separateAudio.add(group);
+    else muxedAudio.add(group);
+  }
 
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index]?.trim() ?? '';
     if (!line.startsWith('#EXT-X-STREAM-INF:')) continue;
 
     const attributes = parseAttributes(line.slice('#EXT-X-STREAM-INF:'.length));
+    if (separateAudio.has(attributes.AUDIO) && !muxedAudio.has(attributes.AUDIO)) {
+      skippedSeparateAudio = true;
+      continue;
+    }
     const playlistLine = lines.slice(index + 1).find((candidate) => candidate.trim() && !candidate.startsWith('#'));
     if (!playlistLine) continue;
 
     const [width = 0, height = 0] = (attributes.RESOLUTION ?? '').split('x').map(Number);
     const frameRate = readNumber(attributes['FRAME-RATE']);
-    const label = attributes.VIDEO ?? attributes.NAME ?? `${height || 'Source'}p`;
+    const label =
+      attributes.VIDEO || attributes.NAME || (Number.isFinite(height) && height > 0 ? `${height}p` : 'Source');
     const playlistUrl = new URL(playlistLine.trim(), manifestUrl).href;
 
     variants.push({
@@ -118,6 +140,9 @@ export function parseMediaMasterPlaylist(playlist: string, manifestUrl: string):
     });
   }
 
+  if (!variants.length && skippedSeparateAudio) {
+    throw new Error('Downloads with separate audio and video playlists are not supported.');
+  }
   return variants;
 }
 
@@ -131,7 +156,10 @@ export function parseMediaPlaylist(playlist: string, playlistUrl: string): Media
   let elapsed = 0;
   let range: { offset?: number; length: number } | undefined;
   // Kick stitches ads between recording segments. They shift the selected range and break the output timeline.
-  const hasStitchedAds = lines.some((line) => !line.startsWith('#') && recordingPathPattern.test(line));
+  const hasRecording = lines.some((rawLine) => {
+    const line = rawLine.trim();
+    return line && !line.startsWith('#') && recordingPathPattern.test(new URL(line, playlistUrl).pathname);
+  });
 
   for (const rawLine of lines) {
     const line = rawLine.trim();
@@ -152,7 +180,8 @@ export function parseMediaPlaylist(playlist: string, playlistUrl: string): Media
       continue;
     }
     if (!line || line.startsWith('#') || pendingDuration <= 0) continue;
-    if (hasStitchedAds && !recordingPathPattern.test(line)) {
+    const source = new URL(line, playlistUrl);
+    if (hasRecording && !recordingPathPattern.test(source.pathname)) {
       pendingDuration = 0;
       range = undefined;
       continue;
@@ -160,7 +189,7 @@ export function parseMediaPlaylist(playlist: string, playlistUrl: string): Media
 
     const start = elapsed;
     elapsed += pendingDuration;
-    const url = new URL(line, playlistUrl).href;
+    const url = source.href;
     let byteRange: MediaSegment['byteRange'];
     if (range) {
       const previous = segments.at(-1);
@@ -248,37 +277,76 @@ async function createPickerWriter(handle: FileSystemFileHandle): Promise<Downloa
   };
 }
 
+async function removeAbandonedDownloads(directory: FileSystemDirectoryHandle): Promise<void> {
+  for await (const name of directory.keys()) {
+    if (!temporaryFilePattern.test(name)) continue;
+    await navigator.locks
+      .request(name, { ifAvailable: true }, async (lock) => {
+        if (!lock) return;
+        const handle = await directory.getFileHandle(name);
+        const file = await handle.getFile();
+        if (Date.now() - file.lastModified >= downloadGracePeriod) await directory.removeEntry(name);
+      })
+      .catch((): void => undefined);
+  }
+}
+
+// Hold the lock through the browser's download handoff. Closing the page releases it for a later sweep.
+function lockTemporaryFile(name: string): Promise<() => void> {
+  return new Promise((resolve, reject) => {
+    navigator.locks.request(name, () => new Promise<void>((release) => resolve(release))).catch(reject);
+  });
+}
+
 async function createTemporaryWriter(fileName: string, mime: string, pageDocument: Document): Promise<DownloadWriter> {
   const directory = await navigator.storage.getDirectory();
+  if (!checkedTemporaryFiles && navigator.locks) {
+    checkedTemporaryFiles = true;
+    removeAbandonedDownloads(directory).catch((): void => undefined);
+  }
   const temporaryName = `zenx-${crypto.randomUUID()}.download`;
-  const handle = await directory.getFileHandle(temporaryName, { create: true });
-  const stream = await handle.createWritable();
-
-  const removeTemporaryFile = (): void => {
-    directory.removeEntry(temporaryName).catch((): void => undefined);
+  const release = navigator.locks ? await lockTemporaryFile(temporaryName) : undefined;
+  const removeTemporaryFile = async (): Promise<void> => {
+    await directory.removeEntry(temporaryName).catch((): void => undefined);
+    release?.();
   };
+  let handle: FileSystemFileHandle;
+  let stream: FileSystemWritableFileStream;
+  try {
+    handle = await directory.getFileHandle(temporaryName, { create: true });
+    stream = await handle.createWritable();
+  } catch (error) {
+    await removeTemporaryFile();
+    throw error;
+  }
 
   return {
     write: (data): Promise<void> => stream.write(toWritableChunk(data)),
     async complete(): Promise<void> {
       await stream.close();
       const file = await handle.getFile();
+      const link = pageDocument.createElement('a');
       const url = URL.createObjectURL(new Blob([file], { type: mime }));
       const dispose = (): void => {
         URL.revokeObjectURL(url);
         removeTemporaryFile();
       };
-      const link = pageDocument.createElement('a');
-      link.download = fileName;
-      link.href = url;
-      pageDocument.body.append(link);
-      link.click();
-      link.remove();
-      pageDocument.defaultView?.setTimeout(dispose, 60_000);
+      try {
+        link.download = fileName;
+        link.href = url;
+        pageDocument.body.append(link);
+        link.click();
+        setTimeout(dispose, downloadGracePeriod);
+      } catch (error) {
+        URL.revokeObjectURL(url);
+        throw error;
+      } finally {
+        link.remove();
+      }
     },
     async abort(): Promise<void> {
       await stream.abort().catch((): void => undefined);
-      removeTemporaryFile();
+      await removeTemporaryFile();
     },
   };
 }
@@ -336,11 +404,18 @@ async function* downloadSegments(
 ): AsyncGenerator<Uint8Array, void, void> {
   let completedSegments = 0;
   let downloadedBytes = 0;
+  const transfer = new AbortController();
+  const fetchSignal = AbortSignal.any([signal, transfer.signal]);
 
   for (let index = 0; index < segments.length; index += parallelSegmentRequests) {
     signal.throwIfAborted();
     const batch = segments.slice(index, index + parallelSegmentRequests);
-    const sources = await Promise.all(batch.map((segment) => fetchSegment(segment, signal)));
+    const sources = await Promise.all(batch.map((segment) => fetchSegment(segment, fetchSignal))).catch(
+      (error: unknown) => {
+        transfer.abort();
+        throw error;
+      },
+    );
 
     for (const source of sources) {
       signal.throwIfAborted();
@@ -625,7 +700,7 @@ export async function downloadMedia(options: MediaDownloadOptions): Promise<void
       await writeMp4File(playlistResponse, options, writer);
     } else {
       const playlist = await playlistResponse.text();
-      const allSegments = parseMediaPlaylist(playlist, options.variant.playlistUrl);
+      const allSegments = parseMediaPlaylist(playlist, playlistResponse.url || options.variant.playlistUrl);
       const segments = selectMediaSegments(allSegments, options.start, options.end);
       if (segments.length === 0) throw new Error('The selected video range does not contain any video segments.');
 
@@ -643,5 +718,11 @@ export async function downloadMedia(options: MediaDownloadOptions): Promise<void
 export async function loadMediaVariants(manifestUrl: string, signal?: AbortSignal): Promise<MediaVariant[]> {
   const response = await fetch(manifestUrl, { signal });
   if (!response.ok) throw new Error(`Kick returned ${response.status} for the video qualities.`);
-  return parseMediaMasterPlaylist(await response.text(), manifestUrl);
+  const playlist = await response.text();
+  const url = response.url || manifestUrl;
+  const variants = parseMediaMasterPlaylist(playlist, url);
+  if (!variants.length && playlist.includes('#EXTINF:') && parseMediaPlaylist(playlist, url).length) {
+    return [{ id: 'source', label: 'Source', width: 0, height: 0, frameRate: 0, bandwidth: 0, playlistUrl: url }];
+  }
+  return variants;
 }

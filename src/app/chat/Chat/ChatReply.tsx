@@ -5,17 +5,22 @@ import ReplyIcon from '~/assets/Icons/ActionIcons/ReplyIcon';
 import { Tooltip } from '~/UI/Tooltip';
 
 export function ChatReply({ message }: { message: ChatMessage }): React.JSX.Element | null {
-  const { chatActions, isVod, settings } = useChatContext();
+  const { chatActions, state, settings } = useChatContext();
   const delegatedTooltips = Boolean(useOptionalChatDisplay()?.delegatedTooltips);
   const reply = message.reply;
   if (!reply) return null;
 
-  const canOpenThread = !isVod || Boolean(reply.threadId && reply.messageId);
+  const canOpenThread = !state.replaySource || Boolean(reply.threadId && reply.messageId);
   const preview = (
     <>
       <ReplyIcon className="zenx-reply-icon" aria-hidden="true" />
       Replying to <span className="zenx-reply-username">{reply.username}</span>:{' '}
-      <MessageTokens interactiveMentions content={reply.content} emotes={settings.emotes} />
+      <MessageTokens
+        interactiveMentions={!canOpenThread}
+        interactiveLinks={!canOpenThread}
+        content={reply.content}
+        emotes={settings.emotes}
+      />
     </>
   );
 

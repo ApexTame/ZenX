@@ -26,11 +26,38 @@ export function forceCompressorVolume(player: CompressorNativePlayer, host: HTML
   const hadOwnSetVolume = Object.hasOwn(player, 'setVolume');
   const lockedSetVolume = (): void => undefined;
 
-  forcedVideos.add(video);
-  originalSetVolume.call(player, 1);
-  player.setVolume = lockedSetVolume;
+  let stopControls: (() => void) | undefined;
+  const restore = (): void => {
+    try {
+      stopControls?.();
+      if (player.setVolume === lockedSetVolume) {
+        if (hadOwnSetVolume) player.setVolume = originalSetVolume;
+        else Reflect.deleteProperty(player, 'setVolume');
+      }
+      if (player.setVolume === originalSetVolume) originalSetVolume.call(player, savedVolume);
+    } catch {
+      // IVS may already have released the old player.
+    } finally {
+      forcedVideos.delete(video);
+    }
+  };
 
-  const stopControls = watchReactComponents<NativeVolumeControlProps, HTMLElement>({
+  forcedVideos.add(video);
+  try {
+    originalSetVolume.call(player, 1);
+    if (player.setVolume !== originalSetVolume) throw new Error('The volume control changed during activation.');
+    player.setVolume = lockedSetVolume;
+    if (player.setVolume !== lockedSetVolume) throw new Error('The player rejected the volume lock.');
+    stopControls = hideVolumeControls(video, host);
+    return restore;
+  } catch (error) {
+    restore();
+    throw error;
+  }
+}
+
+function hideVolumeControls(video: HTMLVideoElement, host: HTMLElement): () => void {
+  return watchReactComponents<NativeVolumeControlProps, HTMLElement>({
     document: video.ownerDocument,
     prop: 'isVolumeSliding',
     identify: (fiber) => {
@@ -58,14 +85,4 @@ export function forceCompressorVolume(player: CompressorNativePlayer, host: HTML
       };
     },
   });
-
-  return (): void => {
-    stopControls();
-    if (player.setVolume === lockedSetVolume) {
-      if (hadOwnSetVolume) player.setVolume = originalSetVolume;
-      else Reflect.deleteProperty(player, 'setVolume');
-      originalSetVolume.call(player, savedVolume);
-    }
-    forcedVideos.delete(video);
-  };
 }

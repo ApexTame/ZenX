@@ -118,7 +118,12 @@
 .zenx-color-popover {
   position: fixed;
   z-index: 100001;
+  box-sizing: border-box;
   width: 288px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 12px;
   color: var(--zenx-text);
   @include surfaces.popover;

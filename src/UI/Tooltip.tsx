@@ -33,6 +33,7 @@ export function Tooltip({
   offset = variant === 'player' ? 2 : 8,
 }: TooltipProps): React.JSX.Element {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const visible = Boolean(anchor) && content !== null && content !== undefined;
   const [pointerX, setPointerX] = useState<number | null>(null);
   const [position, setPosition] = useState<TooltipPosition>({ top: 0, left: 0, arrowOffset: 0, placement });
   const tooltipRef = useRef<HTMLDivElement | null>(null);
@@ -66,7 +67,7 @@ export function Tooltip({
   );
 
   useEffect(() => {
-    if (!anchor) return;
+    if (!anchor || !visible) return;
 
     let x = pointerX;
     const update = (): void => {
@@ -86,19 +87,20 @@ export function Tooltip({
       if (event.target instanceof Node && anchor.contains(event.target)) return;
       hide();
     };
-    const frame = requestAnimationFrame(update);
+    const resizeObserver = new ResizeObserver(update);
+    if (tooltipRef.current) resizeObserver.observe(tooltipRef.current);
     if (followPointerX) anchor.addEventListener('pointermove', move);
     window.addEventListener('resize', update);
     document.addEventListener('scroll', hideOnScroll, { capture: true, passive: true });
     document.addEventListener('pointerdown', hideOnPointerDown, true);
     return (): void => {
-      cancelAnimationFrame(frame);
+      resizeObserver.disconnect();
       anchor.removeEventListener('pointermove', move);
       window.removeEventListener('resize', update);
       document.removeEventListener('scroll', hideOnScroll, true);
       document.removeEventListener('pointerdown', hideOnPointerDown, true);
     };
-  }, [anchor, followPointerX, pointerX, updatePosition]);
+  }, [anchor, followPointerX, pointerX, updatePosition, visible]);
 
   const trigger = cloneElement(children, {
     onPointerEnter: (event) => {
@@ -130,9 +132,7 @@ export function Tooltip({
   return (
     <>
       {trigger}
-      {anchor &&
-        content !== null &&
-        content !== undefined &&
+      {visible &&
         createPortal(
           <div
             ref={setTooltip}

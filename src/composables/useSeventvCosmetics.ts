@@ -161,7 +161,7 @@ export function useSevenTvCosmetics(userId: number, enabled = true): SevenTvUser
   }));
 
   useEffect(() => {
-    if (!enabled || cosmeticsCache.has(userId)) return;
+    if (!enabled) return;
 
     return subscribeCosmetics(userId, (cosmetics) =>
       setState((current) =>

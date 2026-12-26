@@ -142,13 +142,14 @@ export function createAdaptiveSpeedController(
     const own = state.ownership;
     const restoring = own?.restoring;
     if (!own || !restoring) return;
-    if (!stillAttached()) {
+    const now = win.performance.now();
+    if ((lifetime.signal.aborted && now >= restoring.until) || !stillAttached()) {
       relinquish();
       return;
     }
     const rates = readRates();
     if (restoring.requested && rates?.every((r) => matchesExpected(r, restoring.rate))) {
-      if (win.performance.now() < restoring.settleAfter) return;
+      if (now < restoring.settleAfter) return;
       if (restoring.rate === 1) {
         relinquish();
       } else {
@@ -163,7 +164,6 @@ export function createAdaptiveSpeedController(
       relinquish();
       return;
     }
-    const now = win.performance.now();
     if (now < restoring.nextAttemptAt) return;
     if (setRate(restoring.rate)) restoring.requested = true;
     restoring.nextAttemptAt = now + (now < restoring.until ? 250 : 1_000);
@@ -289,7 +289,8 @@ export function createAdaptiveSpeedController(
       if (now < state.resumeAt || now - state.sampleAt < 150) return;
       state.sampleAt = now;
 
-      const { rate: nextRate, atTarget } = policy.step(sample, activeRate, options.strength());
+      const strength = options.strength();
+      const { rate: nextRate, atTarget } = policy.step(sample, activeRate, strength);
       if (nextRate === null) return;
       if (nextRate === 1) {
         if (own && own.rate !== restingRate) stopCorrection(restingRate);
@@ -300,7 +301,8 @@ export function createAdaptiveSpeedController(
         if (nextRate < own.rate) stopCorrection(restingRate);
         return;
       }
-      if (Math.abs(nextRate - activeRate) < 0.015) return;
+      // A ceiling between 0.02x steps can require a final 0.01x adjustment.
+      if (nextRate === activeRate || (Math.abs(nextRate - activeRate) < 0.015 && nextRate !== strength)) return;
 
       const active = own ?? {
         rate: 1,

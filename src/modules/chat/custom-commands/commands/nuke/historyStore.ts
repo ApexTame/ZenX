@@ -2,9 +2,10 @@ import type { ChatMessage, ChatModerationState } from '~/types/chat';
 import type { ChatModerationAction } from '~/types/events';
 import { isProtectedChatter } from './matcher';
 import { MaxPastSeconds } from './settings';
-import type { NukeRequest } from './types';
+import type { NukePreview, NukePreviewCounts, NukeRequest } from './types';
 
 const HistoryMs = MaxPastSeconds * 1000;
+const PreviewRefreshMs = 50;
 
 export interface HistoryScanResult {
   targets: ChatMessage[];
@@ -12,12 +13,25 @@ export interface HistoryScanResult {
   uniqueUserCount: number;
   protectedCount: number;
   sampleUsers: string[];
+  expiresAt: number;
+}
+
+interface PreviewSubscription {
+  changed: (message?: ChatMessage, previous?: ChatMessage) => void;
+  dispose: () => void;
 }
 
 /** Rolling 30-minute per-channel chat archive indexed by message ID and lowercase username. */
 export class NukeHistoryStore {
   private readonly messages = new Map<string, ChatMessage>();
   private readonly idsByUser = new Map<string, Set<string>>();
+  private readonly previews = new Set<PreviewSubscription>();
+  private revision = 0;
+
+  private changed(message?: ChatMessage, previous?: ChatMessage): void {
+    this.revision += 1;
+    for (const preview of this.previews) preview.changed(message, previous);
+  }
 
   get(id: string): ChatMessage | undefined {
     return this.messages.get(id);
@@ -36,6 +50,12 @@ export class NukeHistoryStore {
   clear(): void {
     this.messages.clear();
     this.idsByUser.clear();
+    this.changed();
+  }
+
+  dispose(): void {
+    for (const preview of this.previews) preview.dispose();
+    this.clear();
   }
 
   prune(now = Date.now()): void {
@@ -50,13 +70,15 @@ export class NukeHistoryStore {
       const timestamp = Date.parse(message.createdAt);
       if (!message.id || !Number.isFinite(timestamp) || timestamp < now - HistoryMs || timestamp > now + 5000) continue;
 
-      if (this.messages.has(message.id)) this.remove(message.id);
+      const previous = this.messages.get(message.id);
+      if (previous) this.remove(message.id);
       this.messages.set(message.id, message);
 
       const username = message.sender.username.toLowerCase();
       const ids = this.idsByUser.get(username) ?? new Set<string>();
       ids.add(message.id);
       this.idsByUser.set(username, ids);
+      this.changed(message, previous);
     }
   }
 
@@ -76,30 +98,102 @@ export class NukeHistoryStore {
       const message = this.messages.get(id);
       if (!message || message.moderationState === 'deleted') continue;
       this.messages.set(id, { ...message, moderationState: state, moderationActive: state !== undefined });
+      this.changed(message);
     }
+  }
+
+  preview(
+    request: NukeRequest,
+    matcher: (message: ChatMessage) => boolean,
+    canModerate: (message: ChatMessage) => boolean,
+  ): NukePreview {
+    let version = this.revision;
+    let expiresAt = Infinity;
+    const read = (): NukePreviewCounts => {
+      const scan = this.scan(request, matcher, canModerate, false);
+      version = this.revision;
+      expiresAt = scan.expiresAt;
+      return {
+        userCount: scan.uniqueUserCount,
+        messageCount: scan.matchedMessages,
+        protectedCount: scan.protectedCount,
+        sampleUsers: scan.sampleUsers,
+      };
+    };
+    let counts = read();
+    return {
+      ...counts,
+      request,
+      error: null,
+      getSnapshot: () => counts,
+      subscribe: (listener) => {
+        if (!request.pastSeconds) return () => {};
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        let queued = false;
+        let nextRefresh = 0;
+        const scheduleExpiry = (): void => {
+          if (Number.isFinite(expiresAt)) timer = setTimeout(refresh, Math.max(nextRefresh, expiresAt) - Date.now());
+        };
+        const refresh = (): void => {
+          queued = false;
+          nextRefresh = Date.now() + PreviewRefreshMs;
+          counts = read();
+          scheduleExpiry();
+          listener();
+        };
+        const subscription: PreviewSubscription = {
+          changed: (message, previous) => {
+            if (queued || (message && !matcher(message) && !(previous && matcher(previous)))) return;
+            // Coalesce a burst without postponing the update as more messages arrive.
+            queued = true;
+            clearTimeout(timer);
+            timer = setTimeout(refresh, Math.max(0, nextRefresh - Date.now()));
+          },
+          dispose: () => {
+            clearTimeout(timer);
+            this.previews.delete(subscription);
+          },
+        };
+        this.previews.add(subscription);
+        if (version !== this.revision || expiresAt <= Date.now()) refresh();
+        else scheduleExpiry();
+        return subscription.dispose;
+      },
+    };
   }
 
   scan(
     request: NukeRequest,
     matcher: (message: ChatMessage) => boolean,
     canModerate: (message: ChatMessage) => boolean,
+    collectTargets = true,
   ): HistoryScanResult {
-    this.prune();
+    if (collectTargets) this.prune();
     if (request.pastSeconds === 0) {
-      return { targets: [], matchedMessages: 0, uniqueUserCount: 0, protectedCount: 0, sampleUsers: [] };
+      return {
+        targets: [],
+        matchedMessages: 0,
+        uniqueUserCount: 0,
+        protectedCount: 0,
+        sampleUsers: [],
+        expiresAt: Infinity,
+      };
     }
 
     const cutoff = Date.now() - request.pastSeconds * 1000;
-    const seenTargets = new Set<string>();
+    const seenTargets = collectTargets ? new Set<string>() : null;
     const targets: ChatMessage[] = [];
     const uniqueUsers = new Set<number>();
     const sampleUsers: string[] = [];
     let matchedMessages = 0;
     let protectedCount = 0;
+    let expiresAt = Infinity;
 
     for (const message of this.messages.values()) {
-      if (Date.parse(message.createdAt) < cutoff || !matcher(message)) continue;
+      const timestamp = Date.parse(message.createdAt);
+      if (timestamp < cutoff || !matcher(message)) continue;
       if (message.moderationState) continue;
+      expiresAt = Math.min(expiresAt, timestamp + request.pastSeconds * 1000 + 1);
 
       if (isProtectedChatter(message, request.protectRoles) || !canModerate(message)) {
         protectedCount += 1;
@@ -112,12 +206,13 @@ export class NukeHistoryStore {
         if (sampleUsers.length < 4) sampleUsers.push(message.sender.username);
       }
 
+      if (!seenTargets) continue;
       const key = request.action === 'delete' ? message.id : String(message.sender.id);
       if (seenTargets.has(key)) continue;
       seenTargets.add(key);
       targets.push(message);
     }
 
-    return { targets, matchedMessages, uniqueUserCount: uniqueUsers.size, protectedCount, sampleUsers };
+    return { targets, matchedMessages, uniqueUserCount: uniqueUsers.size, protectedCount, sampleUsers, expiresAt };
   }
 }

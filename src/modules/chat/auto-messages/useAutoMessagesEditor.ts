@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { getKickRoute } from '~/common/kickRoute';
-import { loadModuleSettings } from '~/db/moduleSettings';
+import { requireStoredSettings } from '~/db/moduleSettings';
 import { normalizeChannelSlug } from '~/lib/Kick/getChannel';
 import {
   AutoMessageLimit,
   createAutoMessageRule,
-  getAutoMessageVariableError,
+  autoMessageTimingDefaults,
+  isMessageTrigger,
   validateAutoMessageRule,
 } from '~/modules/chat/auto-messages/autoMessageRules';
 import type { AutoMessageRule } from '~/modules/chat/auto-messages/autoMessageRules';
@@ -19,6 +20,7 @@ import {
 export function useAutoMessagesEditor() {
   const lifetime = useRef<AbortController | null>(null);
   const pending = useRef(false);
+  const original = useRef<AutoMessageRule | undefined>(undefined);
   const [rules, setRules] = useState(readAutoMessageRules);
   const [draft, setDraft] = useState<AutoMessageRule | null>(null);
   const [loading, setLoading] = useState(true);
@@ -32,7 +34,7 @@ export function useAutoMessagesEditor() {
       if (!controller.signal.aborted) setRules(readAutoMessageRules());
     };
     const unsubscribe = subscribeAutoMessageRules(refresh);
-    loadModuleSettings()
+    requireStoredSettings()
       .then(() => {
         if (controller.signal.aborted) return;
         refresh();
@@ -71,11 +73,13 @@ export function useAutoMessagesEditor() {
   const addRule = (): void => {
     if (draft || loading || pending.current || rules.length >= AutoMessageLimit) return;
     const { pathname, search, hostname } = window.location;
+    original.current = undefined;
     setDraft(createAutoMessageRule(getKickRoute(pathname, search, hostname).channelSlug));
     setError('');
   };
   const editRule = (rule: AutoMessageRule): void => {
     if (draft || pending.current) return;
+    original.current = rule;
     setDraft({ ...rule });
     setError('');
   };
@@ -90,24 +94,27 @@ export function useAutoMessagesEditor() {
   };
   const saveDraft = (): void => {
     if (!draft) return;
+    const timer = draft.trigger === 'interval';
     const normalized = {
       ...draft,
       name: draft.name.trim(),
       channel: normalizeChannelSlug(draft.channel),
-      username: draft.username.trim().replace(/^@/u, ''),
-      match: draft.match.trim(),
+      username: timer ? '' : draft.username.trim().replace(/^@/u, ''),
+      match: isMessageTrigger(draft.trigger) ? draft.match.trim() : '',
+      intervalMinutes: timer ? draft.intervalMinutes : autoMessageTimingDefaults.intervalMinutes,
+      cooldownSeconds: timer ? autoMessageTimingDefaults.cooldownSeconds : draft.cooldownSeconds,
       message: draft.message.trim(),
       emotes: draft.emotes?.filter(({ name }) => draft.message.split(/\s+/u).includes(name)),
     };
-    const validation = validateAutoMessageRule(normalized) ?? getAutoMessageVariableError(normalized);
+    const validation = validateAutoMessageRule(normalized);
     if (validation) {
       setError(validation);
       return;
     }
-    persist(() => saveAutoMessageRule(normalized), true);
+    persist(() => saveAutoMessageRule(normalized, original.current), true);
   };
   const toggleRule = (rule: AutoMessageRule, enabled: boolean): void => {
-    if (!draft) persist(() => saveAutoMessageRule({ ...rule, enabled }));
+    if (!draft) persist(() => saveAutoMessageRule({ ...rule, enabled }, rule));
   };
   const removeRule = (id: string): void => {
     if (!draft) persist(() => deleteAutoMessageRule(id));

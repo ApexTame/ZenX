@@ -165,23 +165,28 @@ function NativeThreadAction({
 }: NativeThreadBridgeProps & {
   request: ThreadActionRequest;
 }): null {
-  const messageElement = renderMessage(request.message);
-  if (!isReactElement(messageElement)) return null;
+  let action: (() => void) | null = null;
+  try {
+    const messageElement = renderMessage(request.message);
+    if (!isReactElement(messageElement)) return null;
 
-  const renderEntry = getComponentRender(messageElement.type);
-  const entryElement = renderEntry?.({ ...messageElement.props, withoutOpenThread: false });
-  if (!isReactElement(entryElement)) return null;
+    const renderEntry = getComponentRender(messageElement.type);
+    const entryElement = renderEntry?.({ ...messageElement.props, withoutOpenThread: false });
+    if (!isReactElement(entryElement)) return null;
 
-  const renderReply = getComponentRender(entryElement.type);
-  const replyElement = renderReply?.(entryElement.props);
-  const action = findThreadAction(replyElement);
-
-  if (!request.scheduled) {
-    request.scheduled = true;
-    queueMicrotask((): void => {
-      action?.();
-      request.complete();
-    });
+    const renderReply = getComponentRender(entryElement.type);
+    action = findThreadAction(renderReply?.(entryElement.props));
+  } finally {
+    if (!request.scheduled) {
+      request.scheduled = true;
+      queueMicrotask((): void => {
+        try {
+          action?.();
+        } finally {
+          request.complete();
+        }
+      });
+    }
   }
   return null;
 }

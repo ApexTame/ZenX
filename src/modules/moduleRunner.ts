@@ -1,3 +1,4 @@
+import { normalizeSliderValue } from '~/app/settings/components/inputs/sliderValue';
 import type { ModuleCleanup, ModuleDefinition } from '~/modules/moduleDefinition';
 import { readModuleSetting, subscribeModuleSetting, subscribeModuleSettingPreview } from '~/db/moduleSettings';
 import type { StoredSettingValue } from '~/db/moduleSettings';
@@ -6,7 +7,13 @@ import { log } from '~/lib/logger';
 export function applyModuleEffect(module: ModuleDefinition, value: StoredSettingValue): ModuleCleanup | undefined {
   if (module.control === 'EDITOR') return undefined;
   if (module.control === 'TOGGLE' && typeof value === 'boolean') return module.effect?.(value) ?? undefined;
-  if (module.control === 'SLIDER' && typeof value === 'number') return module.effect?.(value) ?? undefined;
+  if (module.control === 'SLIDER' && typeof value === 'number') {
+    const { min, max, step } = module.options;
+    return (
+      module.effect?.(normalizeSliderValue(Number.isFinite(value) ? value : module.defaultValue, min, max, step)) ??
+      undefined
+    );
+  }
   if (
     (module.control === 'COLOR' || module.control === 'SELECT' || module.control === 'TEXT') &&
     typeof value === 'string'

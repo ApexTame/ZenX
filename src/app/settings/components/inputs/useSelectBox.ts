@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { usePopoverDismiss, usePopoverPosition } from '~/composables/usePopover';
 
@@ -52,17 +52,12 @@ export function useSelectBox<T extends string>({ value, options, onChange, disab
   const baseId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const scrollOnHighlight = useRef(true);
   const [open, setOpen] = useState(false);
+  if (disabled && open) setOpen(false);
   const isOpen = open && !disabled;
-  const selectedIndex = useMemo(
-    () =>
-      Math.max(
-        0,
-        options.findIndex((option) => option.value === value),
-      ),
-    [options, value],
-  );
-  const [highlightedIndex, setHighlightedIndex] = useState(selectedIndex);
+  const selectedIndex = useMemo(() => options.findIndex((option) => option.value === value), [options, value]);
+  const [highlightedIndex, setHighlightedIndex] = useState(Math.max(0, selectedIndex));
   const calculatePosition = useCallback(
     (trigger: HTMLButtonElement) => calculateMenuPosition(trigger, options.length),
     [options.length],
@@ -71,13 +66,20 @@ export function useSelectBox<T extends string>({ value, options, onChange, disab
   const selectedOption = options[selectedIndex];
   const menuId = `${baseId}-menu`;
 
+  useLayoutEffect(() => {
+    if (position && scrollOnHighlight.current) {
+      menuRef.current?.children[highlightedIndex]?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [position, highlightedIndex]);
+
   const closeMenu = useCallback((): void => {
     setOpen(false);
   }, []);
 
   const openMenu = useCallback((): void => {
     if (disabled || options.length === 0) return;
-    setHighlightedIndex(selectedIndex);
+    scrollOnHighlight.current = true;
+    setHighlightedIndex(Math.max(0, selectedIndex));
     setOpen(true);
   }, [disabled, options.length, selectedIndex]);
 
@@ -95,6 +97,7 @@ export function useSelectBox<T extends string>({ value, options, onChange, disab
   const moveHighlight = useCallback(
     (direction: 1 | -1): void => {
       if (options.length === 0) return;
+      scrollOnHighlight.current = true;
       setHighlightedIndex((current) => (current + direction + options.length) % options.length);
     },
     [options.length],
@@ -113,6 +116,7 @@ export function useSelectBox<T extends string>({ value, options, onChange, disab
     if (event.key === 'Home' || event.key === 'End') {
       if (!open || options.length === 0) return;
       event.preventDefault();
+      scrollOnHighlight.current = true;
       setHighlightedIndex(event.key === 'Home' ? 0 : options.length - 1);
       return;
     }
@@ -147,7 +151,10 @@ export function useSelectBox<T extends string>({ value, options, onChange, disab
     closeMenu,
     openMenu,
     selectOption,
-    setHighlightedIndex,
+    highlightPointerOption: (index: number) => {
+      scrollOnHighlight.current = false;
+      setHighlightedIndex(index);
+    },
     handleKeyDown,
   };
 }

@@ -69,6 +69,7 @@ export function VodChatHeatmap({ store, video, progress, videoId, channelSlug, o
     selection.videoId === videoId ? state.markers.find((entry) => entry.id === selection.markerId) : undefined;
   const selectedTime = marker?.time ?? (bin ? (bin.start + bin.end) / 2 : 0);
   const visible = hovered || focused;
+  const showPreview = visible && (marker && marker.kind !== 'emote' ? focused : Boolean(bin?.emotes.length));
   const fraction = duration ? selectedTime / duration : 0;
   const empty = state.status === 'ready' && !state.activity.some((rate) => rate > 0);
   const status = state.status === 'error' ? 'Activity unavailable · Retry' : empty ? 'No chat activity found' : null;
@@ -135,12 +136,14 @@ export function VodChatHeatmap({ store, video, progress, videoId, channelSlug, o
       onPointerDown={(event) => {
         event.preventDefault();
         event.stopPropagation();
+        setFocused(false);
         buttonRef.current?.focus({ preventScroll: true });
       }}
       onKeyDown={(event) => {
         if (!['Enter', ' ', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(event.key)) return;
         event.preventDefault();
         event.stopPropagation();
+        setFocused(true);
         if (event.key === 'Enter' || event.key === ' ') {
           const targetMarker = markerAt(event.target);
           jump(targetMarker ? pick(0, targetMarker) : index, targetMarker ?? marker?.id ?? null);
@@ -173,7 +176,7 @@ export function VodChatHeatmap({ store, video, progress, videoId, channelSlug, o
         type="button"
         className="zenx-heatmap"
         aria-label="VOD activity timeline. Arrow keys choose a chat window, Page Up and Page Down choose moments, Enter jumps."
-        aria-describedby={visible && (!marker || marker.kind === 'emote') && bin?.emotes.length ? previewId : undefined}
+        aria-describedby={showPreview ? previewId : undefined}
         style={{ bottom: trackHeight, pointerEvents: state.status === 'error' ? 'auto' : undefined }}
       >
         <svg viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden="true">
@@ -189,7 +192,7 @@ export function VodChatHeatmap({ store, video, progress, videoId, channelSlug, o
           key={`${entry.id}:${entry.emote?.imageUrl ?? ''}`}
           marker={entry}
           duration={duration}
-          selected={entry.id === marker?.id}
+          selected={visible && entry.id === marker?.id}
           height={
             entry.kind === 'emote'
               ? Math.sqrt(
@@ -202,9 +205,9 @@ export function VodChatHeatmap({ store, video, progress, videoId, channelSlug, o
           }
         />
       ))}
-      {visible && (!marker || marker.kind === 'emote') && (
-        <VodTimelinePreview id={previewId} bin={bin} marker={marker} fraction={fraction} />
-      )}
+      <div aria-live={focused ? 'polite' : 'off'} aria-atomic="true">
+        {showPreview && <VodTimelinePreview id={previewId} bin={bin} marker={marker} fraction={fraction} />}
+      </div>
     </div>
   );
 }

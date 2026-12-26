@@ -1,4 +1,5 @@
 import { getCachedVodTranscript, saveCachedVodTranscript } from '~/db/vodTranscripts';
+import type { VodTranscriptCacheRecord } from '~/db/vodTranscripts';
 import type { StreamNames } from '~/modules/chat/chat-search/core/transcript/chapterTopics';
 import {
   buildTranscriptIndexFromCues,
@@ -6,8 +7,8 @@ import {
 } from '~/modules/chat/chat-search/core/transcript/transcriptStore';
 import { EmptyTranscriptIndex } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
 import type {
-  SubtitleSegment,
   SubtitleTrack,
+  TranscriptIndex,
   TranscriptLine,
   TranscriptLoadProgress,
   TranscriptSection,
@@ -25,16 +26,21 @@ const MaxSegmentRetries = 2;
 const ProgressThrottleMs = 180;
 
 const masterTracksCache = new Map<string, SubtitleTrack[]>();
-const trackCache = new Map<string, IncrementalTranscriptStore>();
+const trackCache = new Map<string, { playlistUrl: string; store: IncrementalTranscriptStore }>();
 
-export async function loadSubtitleTracks(manifestUrl: string, signal?: AbortSignal): Promise<SubtitleTrack[]> {
+export async function loadSubtitleTracks(
+  manifestUrl: string,
+  signal?: AbortSignal,
+  refresh = false,
+): Promise<SubtitleTrack[]> {
   const cached = masterTracksCache.get(manifestUrl);
-  if (cached) return cached;
+  if (cached && !refresh) return cached;
 
-  const response = await fetch(manifestUrl, { signal });
+  const response = await fetch(manifestUrl, { signal, cache: refresh ? 'no-store' : 'default' });
   if (!response.ok) throw new Error(`Could not load the VOD manifest (${response.status}).`);
 
   const tracks = parseSubtitleTracks(await response.text(), manifestUrl);
+  signal?.throwIfAborted();
   masterTracksCache.set(manifestUrl, tracks);
   if (masterTracksCache.size > MaxCachedManifests) {
     const oldest = masterTracksCache.keys().next().value;
@@ -43,35 +49,60 @@ export async function loadSubtitleTracks(manifestUrl: string, signal?: AbortSign
   return tracks;
 }
 
-function getOrCreateTrackStore(
-  playlistUrl: string,
-  segments: SubtitleSegment[],
-  duration: number,
+export function restoreCachedTranscript(
+  record: VodTranscriptCacheRecord,
+  videoId: string,
+  knownDuration: number,
   names: StreamNames,
-): IncrementalTranscriptStore {
-  const existing = trackCache.get(playlistUrl);
-  if (existing) {
-    trackCache.delete(playlistUrl);
-    trackCache.set(playlistUrl, existing);
-    return existing;
+  trackId?: string,
+): TranscriptIndex | null {
+  if (
+    typeof record.videoId !== 'string' ||
+    record.videoId.toLowerCase() !== videoId.toLowerCase() ||
+    typeof record.trackId !== 'string' ||
+    !record.trackId.trim() ||
+    (trackId && record.trackId.toLowerCase() !== trackId.toLowerCase()) ||
+    typeof record.language !== 'string' ||
+    typeof record.title !== 'string' ||
+    !Number.isFinite(record.duration) ||
+    record.duration < 0 ||
+    !Array.isArray(record.cues) ||
+    !record.cues.length
+  )
+    return null;
+
+  let lastStart = 0;
+  for (const cue of record.cues) {
+    if (
+      !cue ||
+      typeof cue.text !== 'string' ||
+      !Number.isFinite(cue.start) ||
+      !Number.isFinite(cue.end) ||
+      cue.start < lastStart ||
+      cue.end < cue.start
+    )
+      return null;
+    lastStart = cue.start;
   }
 
-  const store = new IncrementalTranscriptStore(segments, duration, names);
-  trackCache.set(playlistUrl, store);
-  if (trackCache.size > MaxCachedTracks) {
-    const oldest = trackCache.keys().next().value;
-    if (oldest) trackCache.delete(oldest);
+  try {
+    return buildTranscriptIndexFromCues(record.cues, Math.max(knownDuration, record.duration), {
+      ...names,
+      title: names.title || record.title,
+    });
+  } catch {
+    // A bad stored index must not prevent a fresh load from the playlist.
+    return null;
   }
-  return store;
 }
 
-async function fetchVttSegmentWithRetry(url: string, signal: AbortSignal): Promise<string | null> {
+async function fetchVttSegmentWithRetry(url: string, signal: AbortSignal, refresh: boolean): Promise<string | null> {
   for (let attempt = 0; attempt <= MaxSegmentRetries; attempt += 1) {
     signal.throwIfAborted();
     try {
-      const response = await fetch(url, { signal });
-      // Only treat confirmed missing/empty segments as empty; 403/5xx remain retryable errors.
-      if (response.status === 204 || response.status === 404 || response.status === 410) return '';
+      const response = await fetch(url, { signal, cache: refresh || attempt > 0 ? 'no-store' : 'default' });
+      // A listed URL can temporarily return 404. Only explicit empty or gone responses confirm a gap.
+      if (response.status === 204 || response.status === 410) return '';
       if (response.ok) return await response.text();
       if (attempt >= MaxSegmentRetries) return null;
     } catch (error: unknown) {
@@ -105,32 +136,40 @@ export async function loadVodTranscript(
   names: StreamNames,
   onProgress: (progress: TranscriptLoadProgress) => void,
   signal: AbortSignal,
+  refresh = false,
 ): Promise<void> {
   const cacheTrackId = `${track.id}:${track.name}`;
-  const cached = await getCachedVodTranscript(videoId, cacheTrackId);
+  const cached = refresh ? null : await getCachedVodTranscript(videoId, cacheTrackId);
   signal.throwIfAborted();
-  if (cached && cached.cues.length > 0) {
-    const duration = Math.max(knownDuration, cached.duration);
-    const index = buildTranscriptIndexFromCues(cached.cues, duration, { ...names, title: names.title || cached.title });
+  const index = cached && restoreCachedTranscript(cached, videoId, knownDuration, names, cacheTrackId);
+  if (index) {
     onProgress({
       index,
       loadedSegments: index.cues.length,
       totalSegments: index.cues.length,
-      duration,
+      duration: index.duration,
       done: true,
     });
     return;
   }
 
-  let store = trackCache.get(track.playlistUrl);
-
-  if (!store) {
-    const playlistResponse = await fetch(track.playlistUrl, { signal });
+  const cacheKey = `${videoId.toLowerCase()}:${cacheTrackId}`;
+  const previous = trackCache.get(cacheKey);
+  let store = previous?.store;
+  if (!store || previous?.playlistUrl !== track.playlistUrl || (refresh && store.loadedCount < store.segments.length)) {
+    const playlistResponse = await fetch(track.playlistUrl, { signal, cache: refresh ? 'no-store' : 'default' });
     if (!playlistResponse.ok) throw new Error(`Could not load captions playlist (${playlistResponse.status}).`);
 
     const parsed = parseSubtitlePlaylist(await playlistResponse.text(), track.playlistUrl);
+    signal.throwIfAborted();
     const duration = Math.max(knownDuration, parsed.totalSeconds);
-    store = getOrCreateTrackStore(track.playlistUrl, parsed.segments, duration, names);
+    store = new IncrementalTranscriptStore(parsed.segments, duration, names, store);
+    trackCache.delete(cacheKey);
+    trackCache.set(cacheKey, { playlistUrl: track.playlistUrl, store });
+    if (trackCache.size > MaxCachedTracks) {
+      const oldest = trackCache.keys().next().value;
+      if (oldest) trackCache.delete(oldest);
+    }
   }
 
   const totalSegments = store.segments.length;
@@ -145,8 +184,7 @@ export async function loadVodTranscript(
     return;
   }
 
-  const pending = store.segments.filter((segment) => !store.hasSegment(segment.index));
-  if (pending.length === 0) {
+  if (store.complete) {
     const finalIndex = store.getSnapshot();
     onProgress({
       index: finalIndex,
@@ -158,6 +196,7 @@ export async function loadVodTranscript(
     return;
   }
 
+  const pending = store.segments.filter((segment) => !store.hasSegment(segment.index));
   let nextCursor = 0;
   let lastEmitAt = 0;
   let failedSegments = 0;
@@ -176,7 +215,7 @@ export async function loadVodTranscript(
     });
   };
 
-  emitProgress(true);
+  if (pending.length) emitProgress(true);
 
   const lanes = Math.min(MaxSegmentConcurrency, pending.length);
   await Promise.all(
@@ -185,7 +224,8 @@ export async function loadVodTranscript(
         signal.throwIfAborted();
         const segment = pending[nextCursor++]!;
 
-        const text = await fetchVttSegmentWithRetry(segment.url, signal);
+        const text = segment.gap ? '' : await fetchVttSegmentWithRetry(segment.url, signal, refresh);
+        signal.throwIfAborted();
         if (text === null) {
           failedSegments += 1;
         } else {

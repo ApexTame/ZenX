@@ -1,6 +1,7 @@
 import { asRecord } from '~/common/objects';
-import { readModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
+import { readModuleSetting, subscribeModuleSetting, updateModuleSetting } from '~/db/moduleSettings';
 import { normalizeChannelSlug } from '~/lib/Kick/getChannel';
+import { log } from '~/lib/logger';
 
 export interface VodBookmark {
   id: string;
@@ -19,8 +20,13 @@ export interface ResolvedVodBookmark {
 
 export interface VodBookmarkStore {
   getBookmarks: () => VodBookmark[];
-  addLiveBookmark: (channelSlug: string, video: HTMLVideoElement) => void;
-  addVodBookmark: (channelSlug: string, videoId: string, seconds: number, startedAt?: number | null) => void;
+  addLiveBookmark: (channelSlug: string, video: HTMLVideoElement) => Promise<boolean>;
+  addVodBookmark: (
+    channelSlug: string,
+    videoId: string,
+    seconds: number,
+    startedAt?: number | null,
+  ) => Promise<boolean>;
   removeBookmark: (id: string) => void;
   subscribe: (listener: () => void) => () => void;
   dispose: () => void;
@@ -83,7 +89,7 @@ export function parseVodBookmarks(value: unknown): VodBookmark[] {
       !channelSlug ||
       !Number.isFinite(timestamp) ||
       timestamp <= 0 ||
-      !Number.isFinite(createdAt) ||
+      !Number.isFinite(new Date(createdAt).getTime()) ||
       createdAt <= 0
     ) {
       continue;
@@ -145,10 +151,16 @@ export function createVodBookmarkStore(): VodBookmarkStore {
     listeners.forEach((listener) => listener());
   };
 
-  const commit = (next: VodBookmark[]): void => {
-    bookmarks = next.slice(-MaxBookmarks);
-    notify();
-    setModuleSetting(BookmarkSettingId, JSON.stringify(bookmarks));
+  const commit = async (update: (current: VodBookmark[]) => VodBookmark[]): Promise<boolean> => {
+    try {
+      await updateModuleSetting(BookmarkSettingId, (value) =>
+        JSON.stringify(update(parseVodBookmarks(value)).slice(-MaxBookmarks)),
+      );
+      return true;
+    } catch (error) {
+      log.warn('Could not update VOD bookmarks', error);
+      return false;
+    }
   };
 
   const unsubscribe = subscribeModuleSetting(BookmarkSettingId, (value) => {
@@ -158,34 +170,25 @@ export function createVodBookmarkStore(): VodBookmarkStore {
 
   return {
     getBookmarks: () => bookmarks,
-    addLiveBookmark: (channelSlug, video) => {
+    addLiveBookmark: async (channelSlug, video) => {
       const slug = normalizeChannelSlug(channelSlug);
       const timestamp = getLiveBookmarkTimestamp(video);
-      if (!slug || !Number.isFinite(timestamp) || timestamp <= 0) return;
+      if (!slug || !Number.isFinite(timestamp) || timestamp <= 0) return false;
       const createdAt = Date.now();
-      commit([
-        ...bookmarks,
-        { id: `${Math.round(timestamp)}-${globalThis.crypto.randomUUID()}`, channelSlug: slug, timestamp, createdAt },
-      ]);
+      const id = `${Math.round(timestamp)}-${globalThis.crypto.randomUUID()}`;
+      return commit((current) => [...current, { id, channelSlug: slug, timestamp, createdAt }]);
     },
-    addVodBookmark: (channelSlug, videoId, seconds, startedAt = null) => {
+    addVodBookmark: async (channelSlug, videoId, seconds, startedAt = null) => {
       const slug = normalizeChannelSlug(channelSlug);
-      if (!slug || !videoId || !Number.isFinite(seconds) || seconds < 0) return;
+      if (!slug || !videoId || !Number.isFinite(seconds) || seconds < 0) return false;
       const createdAt = Date.now();
       const timestamp = startedAt !== null ? startedAt + seconds * 1_000 : createdAt;
-      commit([
-        ...bookmarks,
-        {
-          id: `${Math.round(timestamp)}-${globalThis.crypto.randomUUID()}`,
-          channelSlug: slug,
-          timestamp,
-          createdAt,
-          videoId,
-          seconds,
-        },
-      ]);
+      const id = `${Math.round(timestamp)}-${globalThis.crypto.randomUUID()}`;
+      return commit((current) => [...current, { id, channelSlug: slug, timestamp, createdAt, videoId, seconds }]);
     },
-    removeBookmark: (id) => commit(bookmarks.filter((entry) => entry.id !== id)),
+    removeBookmark: (id) => {
+      commit((current) => current.filter((entry) => entry.id !== id));
+    },
     subscribe: (listener) => {
       listeners.add(listener);
       return (): void => {

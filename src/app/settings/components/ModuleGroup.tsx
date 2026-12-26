@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { EditorControl } from '~/app/settings/components/EditorControl';
 import { ModuleControl } from '~/app/settings/components/ModuleControl';
 import type { SettingsEditorModule, SettingsModuleGroup } from '~/app/settings/settings';
+import { isSettingsGroupEnabled } from '~/app/settings/settings';
 import { useModuleSetting } from '~/composables/useModuleSetting';
 import type { ModuleDefinition } from '~/modules/moduleDefinition';
 
@@ -30,14 +31,7 @@ const ModuleParentGroup = memo(function ModuleParentGroup({
 }: ModuleGroupProps): React.JSX.Element {
   const { module, children } = group;
   const storedValue = useModuleSetting(module.id);
-  const currentValue = storedValue ?? module.defaultValue;
-  const enabled =
-    module.control === 'SELECT'
-      ? currentValue !== 'disabled'
-      : typeof currentValue === 'boolean'
-        ? currentValue
-        : Boolean(module.defaultValue);
-  const expanded = enabled && !parentDisabled;
+  const expanded = !parentDisabled && isSettingsGroupEnabled(module, storedValue);
   const notice = moduleNoticeIds.has(module.id) || (!expanded && hasDescendantNotice(children, moduleNoticeIds));
 
   return (

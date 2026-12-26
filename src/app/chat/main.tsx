@@ -12,6 +12,7 @@ import { mountFullscreenChat } from '~/modules/chat/fullscreen-chat/fullscreenCh
 
 export function mountChat(chatModules: ChatModule[]): () => void {
   const stopSender = interceptChatSender();
+  let disposed = false;
   let mountedContainer: HTMLElement | null = null;
   let mountedRoute = '';
   let renderedContainer: HTMLElement | null = null;
@@ -70,7 +71,7 @@ export function mountChat(chatModules: ChatModule[]): () => void {
   const handleSurface = (container: HTMLElement | null): void => {
     if (container) {
       queueMicrotask((): void => {
-        if (container.isConnected) renderChat(container);
+        if (!disposed && container.isConnected) renderChat(container);
       });
       return;
     }
@@ -89,6 +90,7 @@ export function mountChat(chatModules: ChatModule[]): () => void {
   const originalPushState = history.pushState;
   const originalReplaceState = history.replaceState;
   const handleNavigation = (): void => {
+    if (disposed) return;
     const route = getKickRoute(location.pathname, location.search, location.hostname);
     if (mountedContainer?.isConnected) renderChat(mountedContainer);
     else if (getKickRouteKey(route) !== mountedRoute) clearMount();
@@ -107,6 +109,7 @@ export function mountChat(chatModules: ChatModule[]): () => void {
   window.addEventListener('popstate', handleNavigation);
 
   return (): void => {
+    disposed = true;
     stopSender();
     window.removeEventListener('popstate', handleNavigation);
     if (history.pushState === pushState) history.pushState = originalPushState;

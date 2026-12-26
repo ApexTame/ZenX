@@ -23,28 +23,37 @@ export function AutoMessageInput({ draft, busy, onUpdate }: AutoMessageInputProp
   const inputId = useId();
   const frame = useRef(0);
   const [open, setOpen] = useState(false);
+  const [emoteError, setEmoteError] = useState('');
   const channel = normalizeChannelSlug(draft.channel);
   useEffect(() => () => window.cancelAnimationFrame(frame.current), []);
 
-  const insert = (value: string): boolean => {
+  const insert = (item: string | ChatEmote): void => {
+    if (typeof item !== 'string' && item.locked) return;
+    const value = typeof item === 'string' ? item : item.name;
     const start = input.current?.selectionStart ?? draft.message.length;
     const end = input.current?.selectionEnd ?? start;
     const inserted = insertAutoMessageText(draft.message, value, start, end);
-    if (inserted.message.length > 500) return false;
+    if (inserted.message.length > 500) return;
+    if (typeof item !== 'string') {
+      const bindings = draft.emotes ?? [];
+      const current = bindings.find(({ name }) => name === value);
+      const id = item.provider === 'kick' ? item.id : undefined;
+      // Kick binds every occurrence by name. 7TV uses the unencoded word.
+      const words = inserted.message.split(/\s+/u);
+      if (current?.id !== id && words.indexOf(value) !== words.lastIndexOf(value)) {
+        setEmoteError(`All copies of ${value} must use the same emote. Remove the others before switching.`);
+        return;
+      }
+      const others = bindings.filter(({ name }) => name !== value);
+      onUpdate('emotes', id ? [...others, { id, name: value }] : others);
+      setOpen(false);
+    }
     onUpdate('message', inserted.message);
     window.cancelAnimationFrame(frame.current);
     frame.current = window.requestAnimationFrame(() => {
       input.current?.focus();
       input.current?.setSelectionRange(inserted.caret, inserted.caret);
     });
-    return true;
-  };
-  const selectEmote = (emote: ChatEmote): void => {
-    if (emote.locked) return;
-    if (!insert(emote.name)) return;
-    const bindings = (draft.emotes ?? []).filter(({ name }) => name !== emote.name);
-    onUpdate('emotes', emote.provider === 'kick' ? [...bindings, { id: emote.id, name: emote.name }] : bindings);
-    setOpen(false);
   };
 
   return (
@@ -60,7 +69,14 @@ export function AutoMessageInput({ draft, busy, onUpdate }: AutoMessageInputProp
           <button aria-pressed={!open} disabled={busy} onClick={() => setOpen(false)}>
             Write
           </button>
-          <button aria-pressed={open} disabled={busy || !channel} onClick={() => setOpen(true)}>
+          <button
+            aria-pressed={open}
+            disabled={busy || !channel}
+            onClick={() => {
+              setEmoteError('');
+              setOpen(true);
+            }}
+          >
             Emotes
           </button>
         </div>
@@ -74,8 +90,13 @@ export function AutoMessageInput({ draft, busy, onUpdate }: AutoMessageInputProp
           placeholder="What should we send?"
           onChange={(event) => onUpdate('message', event.currentTarget.value)}
         />
-        {open && channel ? <AutoMessageEmotes key={channel} channel={channel} onSelect={selectEmote} /> : null}
+        {open && channel ? <AutoMessageEmotes key={channel} channel={channel} onSelect={insert} /> : null}
       </div>
+      {open && emoteError ? (
+        <span className="zenx-automessage-error" role="status">
+          {emoteError}
+        </span>
+      ) : null}
       {!open ? (
         <div className="zenx-automessage-tools">
           <SelectBox

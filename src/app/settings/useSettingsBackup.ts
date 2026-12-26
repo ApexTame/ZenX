@@ -14,12 +14,14 @@ export function useSettingsBackup() {
   const [message, setMessage] = useState('');
 
   const exportSettings = (): void => {
+    setMessage('');
     exportSettingsBackup()
       .then((backup) => downloadBackup(JSON.stringify(backup, null, 2)))
       .catch(() => setMessage('Settings could not be exported.'));
   };
 
   const importSettings = (): void => {
+    setMessage('');
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'application/json,.json';

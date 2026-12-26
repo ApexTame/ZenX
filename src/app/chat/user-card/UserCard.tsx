@@ -13,6 +13,7 @@ export function UserCard({ request, onClose }: { request: UserCardRequest; onClo
       <Draggable
         className="zenx-user-card"
         initialPosition={position}
+        keepInViewport
         onClose={onClose}
         outsideSelector=".zenx-select-menu"
       >

@@ -31,13 +31,21 @@ export function createKickChatSurfaceRegistry(
     activeSurface = surface;
     onSurface(surface);
   };
+  const resizeObserver = new ResizeObserver(selectSurface);
 
   const createRef = (kind: ChatSurfaceKind): ChatSurfaceRef => {
     let surface: HTMLElement | null = null;
     return (element): void => {
-      if (surface) mounted.delete(surface);
+      if (signal.aborted) return;
+      if (surface) {
+        resizeObserver.unobserve(surface);
+        mounted.delete(surface);
+      }
       surface = element instanceof HTMLElement ? element : null;
-      if (surface) mounted.set(surface, kind);
+      if (surface) {
+        mounted.set(surface, kind);
+        resizeObserver.observe(surface);
+      }
       queueMicrotask(selectSurface);
     };
   };
@@ -53,6 +61,7 @@ export function createKickChatSurfaceRegistry(
   return {
     active: (): HTMLElement | null => activeSurface,
     clear: (): void => {
+      resizeObserver.disconnect();
       activeSurface = null;
       mounted.clear();
     },

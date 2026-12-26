@@ -28,11 +28,13 @@ export function rewriteVodAds(
     url: URL;
     duration: number;
     isAd: boolean;
+    range?: { offset: number; length: number };
   }
 
   const entries: MediaEntry[] = [];
   let entryStart = -1;
   let entryDuration = NaN;
+  let byteRange = '';
 
   try {
     for (let index = 0; index < lines.length; index += 1) {
@@ -40,12 +42,34 @@ export function rewriteVodAds(
       if (trimmed.startsWith('#EXTINF:')) {
         if (entryStart === -1) entryStart = index;
         entryDuration = Number.parseFloat(trimmed.slice(8));
+      } else if (trimmed.startsWith('#EXT-X-BYTERANGE:')) {
+        byteRange = trimmed.slice('#EXT-X-BYTERANGE:'.length);
       } else if (/^#EXT-X-(?:DISCONTINUITY$|PROGRAM-DATE-TIME:)/u.test(trimmed)) {
         if (entryStart === -1) entryStart = index;
       } else if (trimmed && !trimmed.startsWith('#')) {
         if (entryStart === -1 || !Number.isFinite(entryDuration) || entryDuration <= 0) return unchanged;
         const url = new URL(trimmed, source);
-        entries.push({ startLine: entryStart, endLine: index, url, duration: entryDuration, isAd: isAdHost(url) });
+        const entry: MediaEntry = {
+          startLine: entryStart,
+          endLine: index,
+          url,
+          duration: entryDuration,
+          isAd: isAdHost(url),
+        };
+        if (byteRange) {
+          const [length, explicitOffset] = byteRange.split('@').map(Number);
+          const previous = entries.at(-1);
+          const offset =
+            explicitOffset ??
+            (previous?.range && previous.url.hostname === url.hostname && previous.url.pathname === url.pathname
+              ? previous.range.offset + previous.range.length
+              : NaN);
+          if (Number.isSafeInteger(length) && length > 0 && Number.isSafeInteger(offset) && offset >= 0) {
+            entry.range = { length, offset };
+          }
+          byteRange = '';
+        }
+        entries.push(entry);
         entryStart = -1;
         entryDuration = NaN;
       }
@@ -56,14 +80,20 @@ export function rewriteVodAds(
 
   if (!entries.length || !entries.some((entry) => entry.isAd)) return unchanged;
 
+  const firstContentIndex = entries.findIndex((entry) => !entry.isAd);
+  const firstContentLine = entries[firstContentIndex]?.endLine ?? -1;
   const blockedSegments: BlockedAdSegment[] = entries
     .filter((entry) => entry.isAd && entry.duration <= 600)
-    .map((entry) => ({
-      id: `${entry.url.hostname}${entry.url.pathname}`,
-      duration: entry.duration,
-    }));
+    .map(({ url, range, duration, endLine }) => {
+      const path = `${url.hostname}${url.pathname}`;
+      const suffix = range ? ` ${range.length}@${range.offset}` : '';
+      return {
+        id: range ? path.slice(0, 2_048 - suffix.length) + suffix : path,
+        duration,
+        preroll: endLine < firstContentLine,
+      };
+    });
 
-  const firstContentIndex = entries.findIndex((entry) => !entry.isAd);
   const hasComplexTags =
     /#EXT-X-(?:KEY|MAP|BYTERANGE|PART|PRELOAD-HINT|SKIP|DATERANGE|START|GAP|I-FRAMES-ONLY)(?::|\s|$)/u.test(body);
   const canTrimLeadingPreroll =

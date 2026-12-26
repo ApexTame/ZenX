@@ -3,6 +3,7 @@ import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { clampVodChatWidth } from '~/modules/chat/vod-chat-resize/vodChatResize';
 
 interface DragState {
+  pointerId: number;
   direction: number;
   startWidth: number;
   startX: number;
@@ -35,14 +36,17 @@ export function useVodChatResize(chat: HTMLElement, width: number, onWidthCommit
     [chat],
   );
 
-  const stopResizing = useCallback((): void => {
-    if (!drag.current) return;
-    drag.current = null;
-    chat.classList.remove('zenx-vod-resizing');
-    document.body.classList.remove('zenx-vod-resizing');
-    setTooltip(null);
-    onWidthCommit(currentWidth.current);
-  }, [chat, onWidthCommit]);
+  const stopResizing = useCallback(
+    (event: PointerEvent): void => {
+      if (drag.current?.pointerId !== event.pointerId) return;
+      drag.current = null;
+      chat.classList.remove('zenx-vod-resizing');
+      document.body.classList.remove('zenx-vod-resizing');
+      setTooltip(null);
+      onWidthCommit(currentWidth.current);
+    },
+    [chat, onWidthCommit],
+  );
 
   useEffect((): void => {
     currentWidth.current = clampVodChatWidth(width);
@@ -51,7 +55,7 @@ export function useVodChatResize(chat: HTMLElement, width: number, onWidthCommit
   useEffect((): (() => void) => {
     const handlePointerMove = (event: PointerEvent): void => {
       const currentDrag = drag.current;
-      if (!currentDrag) return;
+      if (!currentDrag || currentDrag.pointerId !== event.pointerId) return;
       const nextWidth = clampVodChatWidth(
         currentDrag.startWidth + (event.clientX - currentDrag.startX) * currentDrag.direction,
       );
@@ -74,11 +78,16 @@ export function useVodChatResize(chat: HTMLElement, width: number, onWidthCommit
   }, [chat, stopResizing, updateWidth]);
 
   const startResizing = (event: ReactPointerEvent<HTMLDivElement>): void => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || !event.isPrimary || drag.current) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     currentWidth.current = clampVodChatWidth(chat.getBoundingClientRect().width);
-    drag.current = { startWidth: currentWidth.current, startX: event.clientX, direction: getResizeDirection(chat) };
+    drag.current = {
+      pointerId: event.pointerId,
+      startWidth: currentWidth.current,
+      startX: event.clientX,
+      direction: getResizeDirection(chat),
+    };
     chat.classList.add('zenx-vod-resizing');
     document.body.classList.add('zenx-vod-resizing');
     setTooltip({ width: currentWidth.current, x: event.clientX, y: event.clientY });
