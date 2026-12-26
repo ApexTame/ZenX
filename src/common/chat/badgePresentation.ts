@@ -27,10 +27,7 @@ const badgeOrder = [
 ];
 
 function normalizeBadgeKey(value: string): string {
-  const key = value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]/gu, '');
+  const key = value.toLowerCase().replace(/[^a-z0-9]/gu, '');
   return badgeAliases[key] ?? key;
 }
 
@@ -110,12 +107,6 @@ export function getSubscriberMonths(badges: KickChatBadge[]): number | null {
 export function getLevelBadgeCount(badges: KickChatBadge[]): number | null {
   const levelBadge = badges.find((badge) => getBadgeLookupKeys(badge).includes('level'));
   return levelBadge ? getTextCount(levelBadge) : getSubscriberMonths(badges);
-}
-
-export function getBadgeImageUrl(value: string): string {
-  if (value.startsWith('//')) return `https:${value}`;
-  if (value.startsWith('/')) return `https://kick.com${value}`;
-  return value;
 }
 
 export function isSubscriberLevelBadge(badge: KickChatBadgeImage): boolean {

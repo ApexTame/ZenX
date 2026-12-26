@@ -1,4 +1,4 @@
-@use '../theme/surfaces';
+@use 'picker';
 
 .zenx-channel-input {
   display: flex;
@@ -93,24 +93,8 @@
 }
 
 .zenx-channel-menu {
-  position: fixed;
-  z-index: 2147483400;
-  overflow: hidden auto;
-  padding: 4px;
-  border: 1px solid var(--zenx-border);
-  border-radius: var(--zenx-radius-large);
-  @include surfaces.popover;
-  box-shadow: var(--zenx-shadow-elevated);
-  color: var(--zenx-text);
+  @include picker.menu;
   font-family: var(--zenx-font-family);
-  scrollbar-color: var(--zenx-border) transparent;
-  scrollbar-width: thin;
-  transform-origin: top center;
-  animation: zenx-settings-popover-in 120ms ease-out;
-
-  &[data-placement='top'] {
-    transform-origin: bottom center;
-  }
 
   &[data-loading] [role='listbox'] {
     opacity: 0.65;
@@ -118,12 +102,16 @@
   }
 }
 
-.zenx-channel-option {
+.zenx-channel-option,
+.zenx-channel-skeleton {
   display: flex;
   min-height: 44px;
   align-items: center;
   gap: 10px;
   padding: 6px 8px;
+}
+
+.zenx-channel-option {
   border-radius: var(--zenx-radius);
   cursor: pointer;
   transition: background-color 100ms ease;
@@ -133,15 +121,19 @@
   }
 }
 
-.zenx-channel-avatar {
-  display: grid;
+.zenx-channel-avatar,
+.zenx-channel-skeleton-avatar {
   width: 30px;
   height: 30px;
   flex: none;
-  place-items: center;
-  overflow: hidden;
   border-radius: 50%;
   background: var(--zenx-surface-active);
+}
+
+.zenx-channel-avatar {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
   color: var(--zenx-text-secondary);
   font-size: 12px;
   font-weight: 600;
@@ -210,22 +202,6 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-}
-
-.zenx-channel-skeleton {
-  display: flex;
-  min-height: 44px;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 8px;
-}
-
-.zenx-channel-skeleton-avatar {
-  width: 30px;
-  height: 30px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--zenx-surface-active);
 }
 
 .zenx-channel-skeleton-line {

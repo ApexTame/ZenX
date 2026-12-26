@@ -41,8 +41,7 @@ async function createZip(baseDirectory: string, paths: string[], outputPath: str
   }
 
   while (directories.length) {
-    const directory = directories.pop();
-    if (!directory) continue;
+    const directory = directories.pop()!;
 
     for (const entry of await readdir(directory, { withFileTypes: true })) {
       const path = join(directory, entry.name);

@@ -1,15 +1,12 @@
 import { ColorPopover } from '~/app/settings/components/inputs/color-picker/ColorPopover';
 import { useColorPicker } from '~/app/settings/components/inputs/color-picker/useColorPicker';
+import type { ColorPickerOptions } from '~/app/settings/components/inputs/color-picker/useColorPicker';
 import ChevronDownIcon from '~/assets/Icons/ControlIcons/ChevronDownIcon';
 import { hsvToHex } from '~/common/color';
 import { createPortal } from 'react-dom';
 
-interface ColorPickerProps {
-  value: string;
-  onChange: (value: string) => void;
-  onPreview?: (value: string) => void;
+interface ColorPickerProps extends ColorPickerOptions {
   label?: string;
-  disabled?: boolean;
   compact?: boolean;
 }
 
@@ -74,7 +71,6 @@ export default function ColorPicker({
             role="dialog"
             className="zenx-color-popover"
             data-zenx-settings-popover=""
-            data-top={position.placement === 'top' || undefined}
             aria-label={label}
             onKeyDown={(event) => {
               if (event.key !== 'Tab') return;

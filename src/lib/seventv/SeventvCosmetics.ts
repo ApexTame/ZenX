@@ -7,7 +7,7 @@ const cosmeticsQuery = `
   query GetCosmetics($list: [ObjectID!]) {
     cosmetics(list: $list) {
       paints {
-        id name function color angle shape image_url repeat
+        id function color angle shape image_url repeat
         stops { at color }
         shadows { x_offset y_offset radius color }
       }
@@ -46,7 +46,6 @@ function parsePaint(value: unknown): SevenTvPaint | null {
 
   return {
     id,
-    name: typeof paint?.name === 'string' ? paint.name : '',
     function: fn as SevenTvPaint['function'],
     color: typeof paint?.color === 'number' ? paint.color : null,
     angle: typeof paint?.angle === 'number' ? paint.angle : 0,

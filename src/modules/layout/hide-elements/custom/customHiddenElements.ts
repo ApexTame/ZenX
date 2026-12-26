@@ -1,5 +1,12 @@
 import { asRecord } from '~/common/objects';
-import { getReactFiber, getReactRoot, visitReactFibers } from '~/composables/UseReactHook';
+import {
+  getReactFiber,
+  getReactRoot,
+  getRootFiber,
+  hasZenxPrefix,
+  isZenxHostTag,
+  visitReactFibers,
+} from '~/composables/UseReactHook';
 import type { ReactFiber } from '~/composables/UseReactHook';
 import { readModuleSetting, subscribeModuleSetting, updateModuleSetting } from '~/db/moduleSettings';
 import { hideElement } from '~/modules/layout/hide-elements/HideElement';
@@ -86,18 +93,13 @@ const IgnoredComponents = new Set([
 ]);
 
 function isZenxRoot(fiber: ReactFiber | null): boolean {
-  let current = fiber;
-  while (current?.return) current = current.return;
-  const container = asRecord(current?.stateNode)?.containerInfo;
-  return container instanceof Element && (container.tagName === 'ZENX-ROOT' || container.tagName === 'ZENX-CONTAINER');
+  if (!fiber) return false;
+  const container = asRecord(getRootFiber(fiber).stateNode)?.containerInfo;
+  return container instanceof Element && isZenxHostTag(container.tagName);
 }
 
 function isZenxHost(element: Element): boolean {
-  return (
-    element.localName.startsWith('zenx-') ||
-    (typeof element.id === 'string' && element.id.startsWith('zenx-')) ||
-    Boolean(element.closest('zenx-root, zenx-container'))
-  );
+  return hasZenxPrefix(element) || Boolean(element.closest('zenx-root, zenx-container'));
 }
 
 export function isZenxOwnedElement(element: Element): boolean {
@@ -523,9 +525,8 @@ export function toggleCustomHiddenRule(id: string, enabled: boolean): Promise<vo
 }
 
 export function renameCustomHiddenRule(id: string, label: string): Promise<void> {
-  const trimmed = label.trim().slice(0, CustomHide.labelLimit);
-  if (!trimmed) return Promise.resolve();
-  return updateCustomHiddenRules((rules) => rules.map((rule) => (rule.id === id ? { ...rule, label: trimmed } : rule)));
+  const clipped = label.slice(0, CustomHide.labelLimit);
+  return updateCustomHiddenRules((rules) => rules.map((rule) => (rule.id === id ? { ...rule, label: clipped } : rule)));
 }
 
 export function removeCustomHiddenRule(id: string): Promise<void> {

@@ -9,12 +9,6 @@ export function clampVodChatWidth(width: number): number {
   return Math.min(VodChatWidthMax, Math.max(VodChatWidthMin, Math.round(width)));
 }
 
-export function parseVodChatWidth(value: string): number {
-  const normalizedValue = value.trim();
-  if (!normalizedValue) return VodChatWidthDefault;
-  return clampVodChatWidth(Number(normalizedValue));
-}
-
 export function getInitialChatWidth(kickWidth: string, measuredWidth: number): number {
   const parsedKickWidth = Number.parseFloat(kickWidth);
   if (Number.isFinite(parsedKickWidth) && parsedKickWidth > 0) return clampVodChatWidth(parsedKickWidth);

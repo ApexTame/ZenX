@@ -1,4 +1,4 @@
-import { asRecord } from '~/common/objects';
+import { asRecord, isPlainObject } from '~/common/objects';
 
 export interface StreamCardIdentity {
   streamId: string | null;
@@ -28,12 +28,6 @@ const MaxVisitedNodes = 8_000;
 const ClockSkewToleranceMs = 5 * 60_000;
 const SqlUtcTimestampPattern = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?$/;
 const ExcludedQueryPrefixPattern = /video|clip|vod/i;
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== 'object' || value === null) return false;
-  const prototype: unknown = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
-}
 
 export function toStreamIdentifier(value: unknown): string | null {
   if (typeof value === 'number' && Number.isFinite(value)) return String(value);
@@ -183,7 +177,6 @@ export interface StreamStartTimeIndex {
   ) => boolean;
   removeQuery: (source: object) => boolean;
   resolve: (identity: StreamCardIdentity) => number | null;
-  clear: () => void;
 }
 
 export function createStreamStartTimeIndex(): StreamStartTimeIndex {
@@ -261,11 +254,6 @@ export function createStreamStartTimeIndex(): StreamStartTimeIndex {
         if (latest) return latest.startedAt;
       }
       return null;
-    },
-
-    clear(): void {
-      byQuery.clear();
-      for (const field of fields) index[field].clear();
     },
   };
 }

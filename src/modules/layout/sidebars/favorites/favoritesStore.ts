@@ -250,16 +250,13 @@ export function useFavoriteChannels(
       });
     };
 
-    const onRefresh = (): void => {
-      refresh();
-    };
     refresh();
-    const timer = window.setInterval(onRefresh, PollIntervalMs);
-    window.addEventListener('focus', onRefresh);
+    const timer = window.setInterval(refresh, PollIntervalMs);
+    window.addEventListener('focus', refresh);
     return (): void => {
       controller.abort();
       window.clearInterval(timer);
-      window.removeEventListener('focus', onRefresh);
+      window.removeEventListener('focus', refresh);
     };
   }, [requestKey]);
 

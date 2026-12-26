@@ -15,21 +15,23 @@ export function mountChat(chatModules: ChatModule[]): () => void {
   let disposed = false;
   let mountedContainer: HTMLElement | null = null;
   let mountedRoute = '';
-  let renderedContainer: HTMLElement | null = null;
   let chatHost: HTMLElement | null = null;
   let chatRoot: ReturnType<typeof mountComponent> | null = null;
   let stopFullscreenChat: (() => void) | null = null;
 
-  const clearMount = (): void => {
+  const releaseContainer = (): void => {
     stopFullscreenChat?.();
     stopFullscreenChat = null;
+    mountedContainer = null;
+    mountedRoute = '';
+  };
+
+  const clearMount = (): void => {
+    releaseContainer();
     chatRoot?.unmount();
     chatRoot = null;
     chatHost?.remove();
     chatHost = null;
-    mountedContainer = null;
-    mountedRoute = '';
-    renderedContainer = null;
   };
 
   const renderChat = (container: HTMLElement): void => {
@@ -46,16 +48,14 @@ export function mountChat(chatModules: ChatModule[]): () => void {
       chatRoot = mountComponent(chatHost);
     }
     if (container !== mountedContainer && chatHost) {
-      stopFullscreenChat?.();
+      releaseContainer();
       container.append(chatHost);
-      mountedContainer = container;
       stopFullscreenChat = mountFullscreenChat(container, chatHost);
+      mountedContainer = container;
     }
-    if (!chatRoot || (routeKey === mountedRoute && container === renderedContainer)) return;
+    if (routeKey === mountedRoute) return;
 
     applyRootAppearance();
-    mountedRoute = routeKey;
-    renderedContainer = container;
     chatRoot.render(
       <ChatApp
         key={routeKey}
@@ -65,6 +65,7 @@ export function mountChat(chatModules: ChatModule[]): () => void {
         host={container}
       />,
     );
+    mountedRoute = routeKey;
     log.info(`Custom chat mounted (${route.kind}) (site/kick)`);
   };
 

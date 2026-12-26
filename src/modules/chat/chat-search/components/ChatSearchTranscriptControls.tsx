@@ -1,8 +1,8 @@
 import type { KeyboardEvent } from 'react';
 import SelectBox from '~/app/settings/components/inputs/SelectBox';
 import type { SelectOption } from '~/app/settings/components/inputs/SelectBox';
-import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import SearchIcon from '~/assets/Icons/ControlIcons/SearchIcon';
+import { ClearButton } from '~/modules/chat/chat-search/components/ClearButton';
 import type { VodTranscriptState } from '~/modules/chat/chat-search/hooks/useVodTranscript';
 import { Tooltip } from '~/UI/Tooltip';
 
@@ -31,7 +31,6 @@ export function ChatSearchTranscriptControls({
   const percent = Math.min(99, Math.max(0, Math.floor(transcript.progress * 100)));
   const hasQuery = Boolean(transcript.query.trim());
   const hasSections = transcript.sections.length > 0;
-  const sectionCount = hasQuery ? transcript.visibleSections.length : transcript.sections.length;
 
   return (
     <div className="zenx-search-controls">
@@ -46,16 +45,7 @@ export function ChatSearchTranscriptControls({
           onChange={(event) => transcript.setQuery(event.target.value)}
           onKeyDown={onInputKeyDown}
         />
-        {transcript.query && (
-          <button
-            type="button"
-            className="clear-button"
-            aria-label="Clear transcript search"
-            onClick={() => transcript.setQuery('')}
-          >
-            <CloseIcon aria-hidden="true" />
-          </button>
-        )}
+        {transcript.query && <ClearButton label="Clear transcript search" onClear={() => transcript.setQuery('')} />}
       </div>
       <div className="search-filters">
         {hasSections && (
@@ -68,7 +58,7 @@ export function ChatSearchTranscriptControls({
               onClick={() => transcript.setViewMode('sections')}
             >
               Sections
-              <span className="count">{sectionCount}</span>
+              <span className="count">{transcript.visibleSections.length}</span>
             </button>
             <button
               type="button"

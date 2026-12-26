@@ -67,20 +67,6 @@
     font-size: 11px;
     font-variant-numeric: tabular-nums;
   }
-
-  .progress-bar {
-    height: 6px;
-    overflow: hidden;
-    border-radius: 999px;
-    background: var(--zenx-control-track);
-
-    > div {
-      height: 100%;
-      transform-origin: left;
-      background: var(--zenx-accent);
-      transition: transform 120ms ease-out;
-    }
-  }
 }
 
 .zenx-transcript-group {
@@ -92,9 +78,9 @@
   background: var(--zenx-surface-inset);
 }
 
-.zenx-transcript-section {
+.zenx-transcript-section,
+.zenx-transcript-item {
   display: flex;
-  align-items: center;
   gap: 8px;
   padding: 7px 12px;
   border-bottom: 1px solid var(--zenx-border-subtle);
@@ -110,6 +96,51 @@
     background: var(--zenx-settings-hover);
     box-shadow: inset 2px 0 0 var(--zenx-accent);
   }
+
+  .copy-button {
+    opacity: 0;
+  }
+}
+
+.zenx-transcript-section .duration,
+.zenx-transcript-section .hit-count,
+.zenx-transcript-section-details .moment-time,
+.zenx-transcript-item .timestamp {
+  flex-shrink: 0;
+  color: var(--zenx-text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.zenx-transcript-section .copy-button,
+.zenx-transcript-section .expand-button,
+.zenx-transcript-item .copy-button {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  align-self: center;
+  width: 24px;
+  height: 24px;
+  color: var(--zenx-text-muted);
+  transition:
+    opacity 100ms ease,
+    color 100ms ease,
+    background-color 100ms ease;
+
+  &:hover:not(:disabled) {
+    color: var(--zenx-text);
+  }
+}
+
+.zenx-transcript-section:is(:hover, [data-selected]) :is(.copy-button, .expand-button),
+.zenx-transcript-section :is(.copy-button, .expand-button):focus-visible,
+.zenx-transcript-item:is(:hover, [data-selected]) .copy-button,
+.zenx-transcript-item .copy-button:focus-visible {
+  opacity: 1;
+}
+
+.zenx-transcript-section {
+  align-items: center;
 
   &[data-expanded] {
     border-bottom-color: transparent;
@@ -133,11 +164,7 @@
   }
 
   &:hover .timestamp,
-  &[data-selected] .timestamp {
-    background: var(--zenx-surface-hover);
-    color: var(--zenx-text);
-  }
-
+  &[data-selected] .timestamp,
   &[data-playing] .timestamp {
     background: var(--zenx-surface-hover);
     color: var(--zenx-text);
@@ -161,14 +188,6 @@
     font-weight: 600;
   }
 
-  .duration,
-  .hit-count {
-    flex-shrink: 0;
-    color: var(--zenx-text-muted);
-    font-size: 11px;
-    font-variant-numeric: tabular-nums;
-  }
-
   .hit-count,
   .kind-tag {
     flex-shrink: 0;
@@ -182,24 +201,9 @@
     line-height: 1.4;
   }
 
-  .hit-count {
-    font-variant-numeric: tabular-nums;
-  }
-
   .copy-button,
   .expand-button {
-    display: grid;
-    place-items: center;
-    flex-shrink: 0;
-    align-self: center;
-    width: 24px;
-    height: 24px;
     border-radius: var(--zenx-radius);
-    color: var(--zenx-text-muted);
-    transition:
-      opacity 100ms ease,
-      color 100ms ease,
-      background-color 100ms ease;
 
     svg {
       width: 12px;
@@ -207,13 +211,8 @@
     }
 
     &:hover:not(:disabled) {
-      color: var(--zenx-text);
       background: var(--zenx-surface-active);
     }
-  }
-
-  .copy-button {
-    opacity: 0;
   }
 
   .expand-button {
@@ -233,18 +232,6 @@
     svg {
       transform: rotate(90deg);
     }
-  }
-
-  &:hover .copy-button,
-  &[data-selected] .copy-button,
-  .copy-button:focus-visible {
-    opacity: 1;
-  }
-
-  &:hover .expand-button,
-  &[data-selected] .expand-button,
-  .expand-button:focus-visible {
-    opacity: 1;
   }
 }
 
@@ -316,13 +303,6 @@
     }
   }
 
-  .moment-time {
-    flex-shrink: 0;
-    color: var(--zenx-text-muted);
-    font-size: 11px;
-    font-variant-numeric: tabular-nums;
-  }
-
   .moment-text {
     flex: 1;
     min-width: 0;
@@ -335,30 +315,7 @@
 }
 
 .zenx-transcript-item {
-  display: flex;
   align-items: baseline;
-  gap: 8px;
-  padding: 7px 12px;
-  border-bottom: 1px solid var(--zenx-border-subtle);
-  cursor: pointer;
-  transition: background-color 100ms ease;
-
-  &:hover,
-  &[data-selected] {
-    background: var(--zenx-settings-hover);
-  }
-
-  &[data-playing] {
-    background: var(--zenx-settings-hover);
-    box-shadow: inset 2px 0 0 var(--zenx-accent);
-  }
-
-  .timestamp {
-    flex-shrink: 0;
-    color: var(--zenx-text-muted);
-    font-size: 11px;
-    font-variant-numeric: tabular-nums;
-  }
 
   &:hover .timestamp,
   &[data-selected] .timestamp,
@@ -411,39 +368,13 @@
     white-space: nowrap;
   }
 
-  .copy-button {
-    display: grid;
-    place-items: center;
-    flex-shrink: 0;
-    align-self: center;
-    width: 24px;
-    height: 24px;
-    color: var(--zenx-text-muted);
-    opacity: 0;
-    transition:
-      opacity 100ms ease,
-      color 100ms ease,
-      background-color 100ms ease;
-
-    svg {
-      width: 13px;
-      height: 13px;
-    }
-
-    &:hover:not(:disabled) {
-      color: var(--zenx-text);
-    }
-  }
-
-  &:hover .copy-button,
-  &[data-selected] .copy-button,
-  .copy-button:focus-visible {
-    opacity: 1;
+  .copy-button svg {
+    width: 13px;
+    height: 13px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .zenx-transcript-progress .progress-bar > div,
   .zenx-transcript-section,
   .zenx-transcript-section .timestamp,
   .zenx-transcript-section .copy-button,

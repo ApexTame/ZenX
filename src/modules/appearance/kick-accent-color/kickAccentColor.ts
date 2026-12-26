@@ -63,8 +63,7 @@ function hasStylesheetMutation(mutations: MutationRecord[], ownStyle: HTMLStyleE
   return false;
 }
 
-export function applyKickAccentColor(pageDocument: Document, value: string): () => void {
-  let color = normalizeKickAccentColor(value);
+export function applyKickAccentColor(pageDocument: Document, color: string): () => void {
   // Color previews can update the active controller without replacing the module's cleanup.
   const stop = (): void => activeControllers.get(pageDocument)?.stop();
   const activeController = activeControllers.get(pageDocument);
@@ -134,7 +133,6 @@ export function applyKickAccentColor(pageDocument: Document, value: string): () 
       syncTimer = 0;
       if (!stopped) synchronizeVariables();
     };
-    // Defer custom-property discovery past the current paint so it never forces a pre-paint style recalc.
     if (!pageDocument.hidden && typeof pageWindow.requestIdleCallback === 'function') {
       syncIdle = pageWindow.requestIdleCallback(run, { timeout: 1_000 });
     } else {
@@ -143,13 +141,7 @@ export function applyKickAccentColor(pageDocument: Document, value: string): () 
   };
 
   const controller: KickAccentController = {
-    update: (nextValue): void => {
-      if (stopped) return;
-      const nextColor = normalizeKickAccentColor(nextValue);
-      if (nextColor === DefaultKickAccentColor) {
-        controller.stop();
-        return;
-      }
+    update: (nextColor): void => {
       if (nextColor === color) return;
       color = nextColor;
       render();

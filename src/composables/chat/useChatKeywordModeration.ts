@@ -46,7 +46,7 @@ export function useChatKeywordModeration(
       const { match } = engine.matchMessage(message, channelSlug);
       if (!match) return message;
 
-      const prepared: ChatMessage = { ...message, keywordMatch: { ruleId: match.ruleId, label: match.label } };
+      const prepared: ChatMessage = { ...message, keywordMatch: { label: match.label } };
       if (executor.apply(moderation, prepared, match, channelSlug) === 'not-ready') {
         if (pending.current.size >= MaxPendingMessages) {
           pending.current.delete(pending.current.keys().next().value ?? '');

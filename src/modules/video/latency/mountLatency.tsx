@@ -1,10 +1,11 @@
 import { getKickRoute } from '~/common/kickRoute';
-import { findFiberParent, findReactComponent, watchReactComponents, watchReactHost } from '~/composables/UseReactHook';
+import { findFiberParent, findReactComponent, watchReactComponents } from '~/composables/UseReactHook';
 import { createObjectId, getActivePlayerVideo, getPlayerVideo } from '~/composables/usePlayerHost';
 import { mountComponent } from '~/modules/mountComponent';
 import type { MountedComponent } from '~/modules/mountComponent';
 import type { LatencyPlacement } from '~/modules/video/latency/latency';
 import { Latency } from '~/modules/video/latency/components/Latency';
+import { watchPlayerVideo } from '~/modules/video/playerMedia';
 
 export function startLatency(placement: LatencyPlacement, pageDocument: Document = document): () => void {
   const identify = createObjectId();
@@ -21,21 +22,16 @@ export function startLatency(placement: LatencyPlacement, pageDocument: Document
       mount.render(active ? <Latency video={active} host={host} placement={placement} /> : null),
     );
   };
-  const stopVideo = watchReactHost(
-    (props, fiber) => fiber.type === 'video' && props.id === 'video-player',
-    (host) => {
-      if (!(host instanceof HTMLVideoElement)) return (): void => undefined;
-      videos.add(host);
-      if (placement === 'chat' && videos.size === 2) pageDocument.addEventListener('focusin', renderChat);
+  const stopVideo = watchPlayerVideo(pageDocument, (host) => {
+    videos.add(host);
+    if (placement === 'chat' && videos.size === 2) pageDocument.addEventListener('focusin', renderChat);
+    renderChat();
+    return (): void => {
+      videos.delete(host);
+      if (placement === 'chat' && videos.size === 1) pageDocument.removeEventListener('focusin', renderChat);
       renderChat();
-      return (): void => {
-        videos.delete(host);
-        if (placement === 'chat' && videos.size === 1) pageDocument.removeEventListener('focusin', renderChat);
-        renderChat();
-      };
-    },
-    { document: pageDocument, id: 'video-player' },
-  );
+    };
+  });
   const stopTargets = watchReactComponents<
     Record<string, unknown>,
     { host: HTMLElement; before: Node | null; video: HTMLVideoElement | null }
@@ -46,7 +42,6 @@ export function startLatency(placement: LatencyPlacement, pageDocument: Document
     enabled: () => getKickRoute(pageDocument.location.pathname, pageDocument.location.search).kind === 'channel',
     identify: (fiber) => {
       if (!(fiber.stateNode instanceof HTMLElement)) return null;
-      if (placement === 'player' ? fiber.type !== 'span' : fiber.type !== 'span' && fiber.type !== 'h2') return null;
       const route = getKickRoute(pageDocument.location.pathname, pageDocument.location.search);
       if (route.kind !== 'channel') return null;
       const label = fiber.memoizedProps?.children;

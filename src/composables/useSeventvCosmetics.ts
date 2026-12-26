@@ -66,18 +66,12 @@ let activeRequests = 0;
 let scheduleTimer = 0;
 let backoffUntil = 0;
 
-function schedulePendingCosmetics(delayMs = 0): void {
-  if (scheduleTimer) {
-    if (delayMs > 0) return;
-    window.clearTimeout(scheduleTimer);
-  }
-  scheduleTimer = window.setTimeout(
-    () => {
-      scheduleTimer = 0;
-      loadPendingCosmetics();
-    },
-    Math.max(0, delayMs),
-  );
+function schedulePendingCosmetics(delayMs: number): void {
+  if (scheduleTimer) return;
+  scheduleTimer = window.setTimeout(() => {
+    scheduleTimer = 0;
+    loadPendingCosmetics();
+  }, delayMs);
 }
 
 function loadPendingCosmetics(): void {
@@ -177,10 +171,9 @@ export function useSevenTvCosmetics(userId: number, enabled = true): SevenTvUser
 
 export function useSevenTvUsernameStyle(
   sender: KickChatSender,
-  paintsEnabled?: boolean,
   cosmeticsOverride?: SevenTvUserCosmetics | null,
 ): CSSProperties {
-  const enabled = cosmeticsOverride === undefined && (paintsEnabled ?? readToggleSetting('username-paints', true));
+  const enabled = cosmeticsOverride === undefined && readToggleSetting('username-paints', true);
   const fetched = useSevenTvCosmetics(sender.id, enabled);
   const cosmetics = cosmeticsOverride !== undefined ? cosmeticsOverride : fetched;
   const fallbackColor = sender.identity.color || '#ffffff';

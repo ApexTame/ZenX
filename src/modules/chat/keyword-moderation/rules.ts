@@ -8,14 +8,12 @@ export const MaxKeywordTimeoutMinutes = 10_080; // 7 days
 const MaxMessageLength = 2_000;
 
 export interface KeywordRuleMatch {
-  ruleId: string;
   label: string;
   action: KeywordRuleAction;
   timeoutMinutes: number;
   reason: string;
   sharedReason: string;
   protectRoles: ProtectedRoleLevel;
-  channelSlugs: string[];
   crossChannelAction: boolean;
 }
 
@@ -145,12 +143,9 @@ export function validateKeywordRule(rule: KeywordModerationRule): string | null 
 function buildTextMatcher(
   rule: Pick<KeywordModerationRule, 'phrase' | 'matchMode'>,
 ): (content: string) => KeywordTestResult {
-  if (getPhraseError(rule)) return () => ({ matched: false, excerpt: null });
-
   if (rule.matchMode === 'pattern') {
     const regex = compileFlexibleChatRegex(rule.phrase);
     return (content) => {
-      if (content.length > MaxMessageLength) return { matched: false, excerpt: null };
       const result = regex.exec(content);
       return result ? { matched: true, excerpt: result[0] } : { matched: false, excerpt: null };
     };
@@ -160,7 +155,6 @@ function buildTextMatcher(
 
   if (rule.matchMode === 'exact') {
     return (content) => {
-      if (content.length > MaxMessageLength) return { matched: false, excerpt: null };
       const normalized = normalizeChatText(content);
       return normalized === target ? { matched: true, excerpt: content.trim() } : { matched: false, excerpt: null };
     };
@@ -169,32 +163,30 @@ function buildTextMatcher(
   if (rule.matchMode === 'word') {
     const wordRegex = new RegExp(`(?:^|[^\\p{L}\\p{N}_])(${escapePattern(target)})(?=$|[^\\p{L}\\p{N}_])`, 'u');
     return (content) => {
-      if (content.length > MaxMessageLength) return { matched: false, excerpt: null };
       const result = wordRegex.exec(normalizeChatText(content));
       return result ? { matched: true, excerpt: result[1] ?? target } : { matched: false, excerpt: null };
     };
   }
 
-  return (content) => {
-    if (content.length > MaxMessageLength) return { matched: false, excerpt: null };
-    return normalizeChatText(content).includes(target)
+  return (content) =>
+    normalizeChatText(content).includes(target)
       ? { matched: true, excerpt: target }
       : { matched: false, excerpt: null };
-  };
 }
 
 export function testKeywordRule(
   rule: Pick<KeywordModerationRule, 'phrase' | 'matchMode'>,
   content: string,
 ): KeywordTestResult {
-  if (!content.trim()) return { matched: false, excerpt: null };
+  if (content.length > MaxMessageLength || !content.trim() || getPhraseError(rule)) {
+    return { matched: false, excerpt: null };
+  }
   return buildTextMatcher(rule)(content);
 }
 
 function actionSeverity(rule: KeywordModerationRule): number {
   if (rule.action === 'ban') return 3_000_000;
-  if (rule.action === 'timeout')
-    return 1_000_000 + Math.min(MaxKeywordTimeoutMinutes, Math.max(1, rule.timeoutMinutes));
+  if (rule.action === 'timeout') return 1_000_000 + rule.timeoutMinutes;
   return 1;
 }
 
@@ -213,26 +205,22 @@ interface CompiledKeywordRule {
 export function createKeywordRuleEngine(rules: KeywordModerationRule[]) {
   const compiled: CompiledKeywordRule[] = rules
     .filter((rule) => rule.enabled && !validateKeywordRule(rule))
-    .slice()
     .sort((first, second) => actionSeverity(second) - actionSeverity(first))
     .map((rule) => {
-      const channels = getRuleChannels(rule);
       const protectRoles = getRuleProtectRoles(rule);
       const label = rule.note.trim() || rule.phrase.trim();
       return {
         matches: buildTextMatcher(rule),
         shared: rule.scope === 'shared',
-        channels: new Set(channels),
+        channels: new Set(getRuleChannels(rule)),
         protectRoles,
         match: {
-          ruleId: rule.id,
           label,
           action: rule.action,
           timeoutMinutes: rule.timeoutMinutes,
           reason: rule.reason?.trim() || label,
           sharedReason: rule.reason?.trim() ?? '',
           protectRoles,
-          channelSlugs: rule.scope === 'channel' ? channels : [],
           crossChannelAction: rule.scope === 'shared' && supportsCrossChannelAction(rule.action),
         },
       };
@@ -241,24 +229,18 @@ export function createKeywordRuleEngine(rules: KeywordModerationRule[]) {
   return {
     ruleCount: compiled.length,
 
-    matchMessage(
-      message: ChatMessage,
-      channelSlug: string,
-    ): { match: KeywordRuleMatch | null; protectedSkip: boolean } {
+    matchMessage(message: ChatMessage, channelSlug: string): { match: KeywordRuleMatch | null } {
+      if (message.content.length > MaxMessageLength) return { match: null };
       const channel = channelSlug.toLowerCase();
-      let protectedSkip = false;
 
       for (const rule of compiled) {
         if (!rule.shared && !rule.channels.has(channel)) continue;
         if (!rule.matches(message.content).matched) continue;
-        if (isProtectedChatter(message, rule.protectRoles)) {
-          protectedSkip = true;
-          continue;
-        }
-        return { match: rule.match, protectedSkip: false };
+        if (isProtectedChatter(message, rule.protectRoles)) continue;
+        return { match: rule.match };
       }
 
-      return { match: null, protectedSkip };
+      return { match: null };
     },
   };
 }

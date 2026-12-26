@@ -1,11 +1,12 @@
 import type { NativeThreadBridgeHandle } from '~/common/chat/kickChatTree';
+import { isRecord } from '~/common/objects';
 import { getCurrentReactFiber } from '~/composables/UseReactHook';
 import type { ReactFiber } from '~/composables/UseReactHook';
 import type { ChatMessage } from '~/types/chat';
 
 export interface KickChatActions {
-  openThread: (message: ChatMessage) => boolean;
-  replyTo: (message: ChatMessage) => boolean;
+  openThread: (message: ChatMessage) => void;
+  replyTo: (message: ChatMessage) => void;
 }
 
 interface NativeMessage {
@@ -25,10 +26,6 @@ export interface KickChatMessageBridge {
   publish: (messages: unknown[]) => void;
   setChatFiber: (fiber: ReactFiber) => void;
   setThreadBridge: (bridge: NativeThreadBridgeHandle | null) => void;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value && typeof value === 'object' && !Array.isArray(value));
 }
 
 function getFunctionSource(value: unknown): string {
@@ -151,19 +148,17 @@ export function createKickChatMessageBridge(onMessages: (messages: unknown[]) =>
   };
 
   const actions: KickChatActions = {
-    openThread: (message): boolean => {
+    openThread: (message): void => {
       const { threadId, messageId } = message.reply ?? {};
       const open = threadId && messageId && chatFiber ? findNativeThreadAction(chatFiber) : null;
       if (open && threadId && messageId) {
         open({ thread_parent_id: threadId, scroll_target_id: messageId });
-        return true;
+        return;
       }
       const entry = findLatestNativeMessage(message.id)?.entry;
-      if (!entry || !threadBridge) return false;
-      threadBridge.open(entry);
-      return true;
+      if (entry) threadBridge?.open(entry);
     },
-    replyTo: (message): boolean => {
+    replyTo: (message): void => {
       // HTTP/Pusher can confirm a message before Kick's native message list catches up.
       const nativeMessage = findLatestNativeMessage(message.id)?.message ?? {
         id: message.id,
@@ -174,10 +169,9 @@ export function createKickChatMessageBridge(onMessages: (messages: unknown[]) =>
         ...(message.reply?.threadId ? { thread_parent_id: message.reply.threadId } : {}),
       };
       const controller = chatFiber ? findNativeReplyController(chatFiber) : null;
-      if (!controller) return false;
+      if (!controller) return;
       controller.setReplyingMessage(nativeMessage);
       controller.editor?.current?.focus?.();
-      return true;
     },
   };
 

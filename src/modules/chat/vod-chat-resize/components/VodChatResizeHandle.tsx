@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom';
 import { VodChatWidthMax, VodChatWidthMin } from '~/modules/chat/vod-chat-resize/vodChatResize';
 import { useVodChatResize } from '~/modules/chat/vod-chat-resize/useVodChatResize';
 
-interface VodChatResizeHandleProps {
+export interface VodChatResizeHandleProps {
   chat: HTMLElement;
   width: number;
   onWidthCommit: (width: number) => void;

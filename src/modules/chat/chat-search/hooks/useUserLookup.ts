@@ -59,18 +59,9 @@ export function useUserLookup(currentChannel: string) {
     return (): void => controller.abort();
   }, [request]);
 
-  const search = useCallback(
-    (username: string, scope: UserLookupScope, globalChannel?: string): void => {
-      const normalizedUser = username.trim().replace(/^@/, '');
-      const targetChannel = scope === 'global' ? normalizeChannelSlug(globalChannel ?? '') : normalizedCurrent;
-      if (!normalizedUser || !targetChannel) {
-        setRequest(null);
-        return;
-      }
-      setRequest({ username: normalizedUser, targetChannel, scope });
-    },
-    [normalizedCurrent],
-  );
+  const search = useCallback((next: LookupRequest): void => {
+    setRequest(next.username && next.targetChannel ? next : null);
+  }, []);
 
   const clear = useCallback((): void => {
     setRequest(null);

@@ -1,6 +1,7 @@
 import { getReplayChatHistory, getReplayRetryDelayMs, isRetryableReplayError } from '~/lib/Kick/getChat';
+import type { ReplayHistoryPage } from '~/lib/Kick/getChat';
 import { sleepAbortable } from '~/lib/http';
-import { createReplayBuffer, parseReplayTime, toOldestFirst, upperBoundDisplayAt } from '~/common/chat/replayTimeline';
+import { createReplayBuffer, parseReplayTime, toOldestFirst, upperBound } from '~/common/chat/replayTimeline';
 import type { ReplaySegment } from '~/common/chat/replayTimeline';
 import type { ChatMessage } from '~/types/chat';
 import type { ReplaySource } from '~/types/playback';
@@ -127,7 +128,7 @@ export function createReplayChat(options: ReplayChatOptions) {
 
   const publish = (target: ReplaySegment, forceReplace: boolean): void => {
     const entries = target.entries;
-    const end = upperBoundDisplayAt(entries, playback.playhead);
+    const end = upperBound(entries, playback.playhead, 'displayAt');
     const start = Math.max(0, end - limits.active);
     const count = end - start;
     const firstId = count > 0 ? entries[start]!.message.id : null;
@@ -174,6 +175,16 @@ export function createReplayChat(options: ReplayChatOptions) {
     }
   };
 
+  const advancePage = (page: ReplayHistoryPage, cursor: string, oldest: number) => {
+    const rawOldest = pageOldestMs(page.messages, page.cursor);
+    const next = nextCursor(page.cursor, BigInt(cursor));
+    return {
+      oldest: rawOldest === null ? oldest : Math.min(oldest, rawOldest),
+      cursor: next ?? cursor,
+      exhausted: !next || (rawOldest !== null && rawOldest <= vodStart),
+    };
+  };
+
   const handleError = (error: unknown, signal: AbortSignal): void => {
     if (signal.aborted || disposed) return;
     // Older pages are requested explicitly. A failed scrollback must not stop forward playback.
@@ -188,14 +199,10 @@ export function createReplayChat(options: ReplayChatOptions) {
     start: number,
     end: number,
     messages: ChatMessage[],
-    cursor: string | null,
-    exhausted: boolean,
+    nextCursor: string,
     forceReplace: boolean,
   ): void => {
-    const merged = buffer.merge(
-      { start, end, messages, nextCursor: exhausted ? null : cursor, exhausted },
-      playback.playhead,
-    );
+    const merged = buffer.merge({ start, end, messages, nextCursor }, playback.playhead);
     if (merged.start <= playback.playhead && (playback.playhead <= merged.end || request?.kind !== 'previous')) {
       segment = merged;
       clearTimer('loading');
@@ -212,21 +219,14 @@ export function createReplayChat(options: ReplayChatOptions) {
 
     (async () => {
       let collected: ChatMessage[] = [];
-      let cursor: string | null = toCursorUs(target);
+      let cursor = toCursorUs(target);
       let oldest = target;
       let exhausted = false;
       let painted = base !== null;
       let countAtPlayhead = 0;
 
       const commit = (forceReplace: boolean): void =>
-        commitWindow(
-          exhausted ? vodStart : Math.max(vodStart, oldest),
-          target,
-          collected,
-          cursor,
-          exhausted,
-          forceReplace,
-        );
+        commitWindow(exhausted ? vodStart : Math.max(vodStart, oldest), target, collected, cursor, forceReplace);
       const measureRate = (): number =>
         collected.length / (Math.max(250, target - (exhausted ? vodStart : oldest)) / 1_000);
       const finish = (forceReplace: boolean): void => {
@@ -236,11 +236,6 @@ export function createReplayChat(options: ReplayChatOptions) {
       };
 
       for (let pageIndex = 0; pageIndex < 24; pageIndex += 1) {
-        if (!cursor) {
-          exhausted = true;
-          break;
-        }
-        const currentCursor = BigInt(cursor);
         const page = await fetchPage(cursor, controller.signal);
         controller.signal.throwIfAborted();
 
@@ -250,16 +245,7 @@ export function createReplayChat(options: ReplayChatOptions) {
           if (time >= vodStart && time <= playback.playhead) countAtPlayhead += 1;
         }
 
-        const rawOldest = pageOldestMs(page.messages, page.cursor);
-        if (rawOldest !== null && rawOldest < oldest) oldest = rawOldest;
-
-        const next = nextCursor(page.cursor, currentCursor);
-        if (!next || (rawOldest !== null && rawOldest <= vodStart)) {
-          exhausted = true;
-          cursor = null;
-        } else {
-          cursor = next;
-        }
+        ({ oldest, cursor, exhausted } = advancePage(page, cursor, oldest));
 
         const paintable = countAtPlayhead >= Math.min(limits.active, SeekPaintCount);
         // Fast chat refills the list from playback in seconds. Load what comes next before older history.
@@ -407,11 +393,7 @@ export function createReplayChat(options: ReplayChatOptions) {
       if (!current) return;
 
       const nextLimit = Math.min(1_000, limits.active + 150);
-      if (
-        upperBoundDisplayAt(current.entries, playback.playhead) >= nextLimit ||
-        current.exhausted ||
-        current.start <= vodStart
-      ) {
+      if (upperBound(current.entries, playback.playhead, 'displayAt') >= nextLimit || current.start <= vodStart) {
         if (nextLimit !== limits.active) {
           limits.active = nextLimit;
           publish(current, true);
@@ -431,35 +413,22 @@ export function createReplayChat(options: ReplayChatOptions) {
       request = active;
 
       try {
-        let cursor: string | null = current.nextCursor ?? toCursorUs(current.start);
+        let cursor = current.nextCursor ?? toCursorUs(current.start);
         let collected: ChatMessage[] = [];
         let oldest = current.start;
         let exhausted = false;
 
         for (let pageIndex = 0; pageIndex < 4; pageIndex += 1) {
-          if (!cursor) {
-            exhausted = true;
-            break;
-          }
-          const currentCursor = BigInt(cursor);
           const page = await fetchPage(cursor, controller.signal);
           controller.signal.throwIfAborted();
           collected = [...toOldestFirst(page.messages), ...collected];
 
-          const rawOldest = pageOldestMs(page.messages, page.cursor);
-          if (rawOldest !== null && rawOldest < oldest) oldest = rawOldest;
-
-          const next = nextCursor(page.cursor, currentCursor);
-          if (!next || (rawOldest !== null && rawOldest <= vodStart)) {
-            exhausted = true;
-            cursor = null;
-            break;
-          }
-          cursor = next;
+          ({ oldest, cursor, exhausted } = advancePage(page, cursor, oldest));
+          if (exhausted) break;
         }
 
         limits.active = nextLimit;
-        commitWindow(exhausted ? vodStart : oldest, current.end, collected, cursor, exhausted, true);
+        commitWindow(exhausted ? vodStart : oldest, current.end, collected, cursor, true);
       } catch (error) {
         handleError(error, controller.signal);
       } finally {

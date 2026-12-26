@@ -47,15 +47,13 @@ export function getAdBlockerController(page: Window): AdBlockerController {
   const { worker } = early;
   const policy = (channel: string) => resolveChannelPolicy(early.getPreferences(), channel);
 
-  early.setSegmentListener((kind, channel, segments) =>
-    recordAdSegments(kind, channel, segments, page.location.pathname),
-  );
+  early.setSegmentListener((channel, segments) => recordAdSegments('vod', channel, segments, page.location.pathname));
 
   const syncNativeBlocker = (changed: boolean): void => {
     if (!changed && nativeBlocker) return;
     nativeBlocker?.dispose();
     nativeBlocker = hasAnyBlockingEnabled(early.getPreferences())
-      ? startNativeAdBlocker(page, policy, (kind, channel) => recordAdBlock(kind, channel))
+      ? startNativeAdBlocker(page, policy, recordAdBlock)
       : undefined;
   };
 

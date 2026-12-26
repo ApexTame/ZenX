@@ -1,21 +1,14 @@
 import { getKickRoute, getKickRouteKey } from '~/common/kickRoute';
 import { createObjectId } from '~/composables/usePlayerHost';
 import { watchReactComponents } from '~/composables/UseReactHook';
-import { readModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import { createAdaptiveSpeedController } from '~/modules/video/adaptive-speed/adaptiveSpeedController';
 import { isAdaptiveSpeedPlayer } from '~/modules/video/adaptive-speed/adaptiveSpeedPlayer';
 import type { AdaptiveSpeedPlayer } from '~/modules/video/adaptive-speed/adaptiveSpeedPlayer';
-import {
-  adaptiveSpeedStrengthSettingId,
-  normalizeAdaptiveSpeedStrength,
-} from '~/modules/video/adaptive-speed/adaptiveSpeedSettings';
+import { watchAdaptiveSpeedStrength } from '~/modules/video/adaptive-speed/adaptiveSpeedSettings';
 import { isRestartingPlayer, playerRestartEvent } from '~/modules/video/restart-player/restartPlayer';
 
 export function startAdaptiveSpeed(pageDocument: Document = document): () => void {
-  let strength = normalizeAdaptiveSpeedStrength(readModuleSetting(adaptiveSpeedStrengthSettingId));
-  const unsubscribe = subscribeModuleSetting(adaptiveSpeedStrengthSettingId, (value) => {
-    strength = normalizeAdaptiveSpeedStrength(value);
-  });
+  const { strength, stopStrength } = watchAdaptiveSpeedStrength();
   const identity = createObjectId();
   const route = (): ReturnType<typeof getKickRoute> =>
     getKickRoute(pageDocument.location.pathname, pageDocument.location.search, pageDocument.location.hostname);
@@ -62,7 +55,7 @@ export function startAdaptiveSpeed(pageDocument: Document = document): () => voi
               return;
             video = nextVideo;
             controller = createAdaptiveSpeedController(nextVideo, player, {
-              strength: () => strength,
+              strength,
               canRun: () => getKickRouteKey(route()) === routeKey && !isRestartingPlayer(nextVideo),
             });
             nextVideo.addEventListener(playerRestartEvent, controller.interrupt);
@@ -105,6 +98,6 @@ export function startAdaptiveSpeed(pageDocument: Document = document): () => voi
   });
   return (): void => {
     stopHosts();
-    unsubscribe();
+    stopStrength();
   };
 }

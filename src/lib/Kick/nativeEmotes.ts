@@ -1,5 +1,6 @@
 import { asRecord, readString } from '~/common/objects';
 import { getChatHostFiber } from '~/common/chat/chatHost';
+import { createObjectId } from '~/composables/usePlayerHost';
 import { watchReactComponents } from '~/composables/UseReactHook';
 import type { ReactFiber } from '~/composables/UseReactHook';
 import { canUseKickSubscriberEmotes, parseKickSets } from '~/lib/Kick/getEmotes';
@@ -50,8 +51,7 @@ export function watchNativeEmotes(
   onChannel: (userId: number, avatarUrl?: string) => void,
   onUnavailable: () => void,
 ): { refresh: () => Promise<boolean>; stop: () => void } {
-  const ids = new WeakMap<object, number>();
-  let nextId = 0;
+  const identifyObserver = createObjectId();
   let current: NativeQueries = {};
   const refresh = async (): Promise<boolean> => {
     await Promise.allSettled(Object.values(current).map((observer) => observer.refetch()));
@@ -72,12 +72,7 @@ export function watchNativeEmotes(
         return null;
       const queries = readQueries(fiber, channelSlug);
       if (!Object.keys(queries).length) return null;
-      const key = Object.values(queries)
-        .map((observer) => {
-          if (!ids.has(observer)) ids.set(observer, ++nextId);
-          return ids.get(observer);
-        })
-        .join(':');
+      const key = Object.values(queries).map(identifyObserver).join(':');
       return { key, data: queries };
     },
     hook: (_fiber, queries) => {

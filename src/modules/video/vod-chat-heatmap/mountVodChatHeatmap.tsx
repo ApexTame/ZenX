@@ -19,7 +19,7 @@ export function startVodChatHeatmap(pageDocument: Document = document): () => vo
     entry.owners += 1;
     const owner = entry;
     return {
-      entry: owner,
+      store: owner.store,
       release: (): void => {
         owner.owners -= 1;
         if (owner.owners) return;
@@ -43,8 +43,7 @@ export function startVodChatHeatmap(pageDocument: Document = document): () => vo
     hook: (_fiber, host) => {
       const route = getKickRoute(pageDocument.location.pathname);
       if (route.kind !== 'vod') return (): void => {};
-      const { entry, release } = acquire(host);
-      const { store } = entry;
+      const { store, release } = acquire(host);
       const load = (): void => store.load(route.channelSlug, route.videoId, host.duration);
       host.addEventListener('durationchange', load);
       host.addEventListener('loadedmetadata', load);
@@ -79,8 +78,7 @@ export function startVodChatHeatmap(pageDocument: Document = document): () => vo
     hook: (_fiber, { progress, track, video }) => {
       const route = getKickRoute(pageDocument.location.pathname);
       if (route.kind !== 'vod') return (): void => {};
-      const { entry, release } = acquire(video);
-      const { store } = entry;
+      const { store, release } = acquire(video);
       store.load(route.channelSlug, route.videoId, video.duration);
       // The native track owns the fade, visibility, and position of the timeline.
       const mount = mountComponent(

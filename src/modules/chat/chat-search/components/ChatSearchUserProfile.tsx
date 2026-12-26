@@ -4,17 +4,14 @@ import { useSevenTvUsernameStyle } from '~/composables/useSeventvCosmetics';
 import { ChatSearchUserMessages } from '~/modules/chat/chat-search/components/ChatSearchUserMessages';
 import type { SearchPanelState } from '~/modules/chat/chat-search/hooks/useSearchPanel';
 import { useUserHistory } from '~/modules/chat/chat-search/hooks/useUserHistory';
+import type { UserLookupResult } from '~/modules/chat/chat-search/hooks/useUserLookup';
 import type { KickChatSender } from '~/types/chat';
 import type { UserCardProfile } from '~/types/user';
 import { Avatar } from '~/UI/Avatar';
 
-interface ChatSearchUserProfileProps {
-  sender: KickChatSender;
-  profile: UserCardProfile;
-  channel: string;
+interface ChatSearchUserProfileProps extends UserLookupResult {
   isCurrentChannel: boolean;
   onCopy: SearchPanelState['copy'];
-  onSeek: SearchPanelState['seek'];
 }
 
 interface UserProfileCardProps {
@@ -79,7 +76,6 @@ function CurrentChannelUserProfile({
   profile,
   channel,
   onCopy,
-  onSeek,
 }: Omit<ChatSearchUserProfileProps, 'isCurrentChannel'>): React.JSX.Element {
   const { history, scroller, onScroll } = useUserHistory(sender);
   const identity = buildResolvedIdentity(sender, history.sender, profile);
@@ -88,7 +84,7 @@ function CurrentChannelUserProfile({
     <div className="zenx-search-timeline" ref={scroller} onScroll={onScroll}>
       <div className="zenx-search-user">
         <UserProfileCard sender={sender} resolvedSender={history.sender} profile={profile} channel={channel} />
-        <ChatSearchUserMessages sender={identity} history={history} onCopy={onCopy} onSeek={onSeek} />
+        <ChatSearchUserMessages sender={identity} history={history} onCopy={onCopy} />
       </div>
     </div>
   );
@@ -100,12 +96,9 @@ export function ChatSearchUserProfile({
   channel,
   isCurrentChannel,
   onCopy,
-  onSeek,
 }: ChatSearchUserProfileProps): React.JSX.Element {
   if (isCurrentChannel) {
-    return (
-      <CurrentChannelUserProfile sender={sender} profile={profile} channel={channel} onCopy={onCopy} onSeek={onSeek} />
-    );
+    return <CurrentChannelUserProfile sender={sender} profile={profile} channel={channel} onCopy={onCopy} />;
   }
 
   return (

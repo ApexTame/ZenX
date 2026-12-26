@@ -1,23 +1,11 @@
 import { useEffect, useRef } from 'react';
-import { findFiberParent, watchReactComponents } from '~/composables/UseReactHook';
+import { watchReactComponents } from '~/composables/UseReactHook';
 import { createObjectId } from '~/composables/usePlayerHost';
 import { readModuleSetting, subscribeModuleSetting, subscribeModuleSettingPreview } from '~/db/moduleSettings';
 import { isGainWheelEvent } from '~/modules/video/audio-compressor/compressorSession';
 import { isCompressorVolumeForced } from '~/modules/video/audio-compressor/compressorVolume';
-
-export interface VolumePlayer {
-  getHTMLVideoElement: () => HTMLVideoElement;
-  getVolume: () => number;
-  isMuted: () => boolean;
-  setVolume: (volume: number) => void;
-  setMuted: (muted: boolean) => void;
-}
-
-interface VolumeControl {
-  volume: number;
-  isVolumeSliding: boolean;
-  setVolume: (volume: number[]) => void;
-}
+import { getVolumeControl } from '~/modules/video/playerMedia';
+import type { VolumeControl, VolumePlayer } from '~/modules/video/playerMedia';
 
 const stepSetting = 'volume-on-mouse-wheel-step';
 const updateInterval = 16;
@@ -59,14 +47,8 @@ export function useWheelVolume(host: HTMLElement, player: VolumePlayer) {
       document: host.ownerDocument,
       prop: 'isVolumeSliding',
       identify: (fiber) => {
-        const props = fiber.memoizedProps;
-        if (
-          typeof props?.volume !== 'number' ||
-          typeof props.isVolumeSliding !== 'boolean' ||
-          typeof props.setVolume !== 'function' ||
-          !findFiberParent(fiber, (parent) => parent.stateNode === host, 60)
-        )
-          return null;
+        const props = getVolumeControl(fiber, host);
+        if (!props) return null;
         return { key: String(identify(props.setVolume)), data: props };
       },
       hook: (_fiber, control) => {

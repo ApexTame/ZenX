@@ -5,7 +5,6 @@ import type { UserCardProfile } from '~/types/user';
 
 const emptyProfile: UserCardProfile = {
   profileImageUrl: null,
-  bannerImageUrl: null,
   accountCreatedAt: null,
   followedAt: null,
   subscribedAt: null,

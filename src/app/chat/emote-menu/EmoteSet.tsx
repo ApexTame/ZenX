@@ -49,7 +49,7 @@ export const EmoteSet = memo(function EmoteSet({
   onToggle,
 }: EmoteSetProps): React.JSX.Element {
   const provider = set.emotes[0]?.provider ?? 'kick';
-  const hasVisibleRows = !collapsed && endRow > startRow;
+  const hasVisibleRows = endRow > startRow;
   const visibleEmotes = hasVisibleRows ? set.emotes.slice(startRow * GridColumns, endRow * GridColumns) : [];
   const paddingTop = GridPadding + startRow * RowStride;
   const paddingBottom = GridPadding + (totalRows - endRow) * RowStride;

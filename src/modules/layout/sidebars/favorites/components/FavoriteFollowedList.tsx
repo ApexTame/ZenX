@@ -95,7 +95,7 @@ export function FavoriteFollowedList({ settings }: { settings: SidebarFavoritesS
   const pinned = new Set(settings.channels.map((channel) => channel.slug));
   const matches = channels
     .filter((channel) => !pinned.has(channel.channelSlug.toLowerCase()))
-    .filter((channel) => matchesFollowedChannel(channel.username, channel.channelSlug, query))
+    .filter(matchesFollowedChannel(query))
     .toSorted((first, second) => Number(second.isLive) - Number(first.isLive));
 
   useEffect(loadChannels, [loadChannels]);

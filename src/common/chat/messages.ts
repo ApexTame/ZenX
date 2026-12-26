@@ -1,16 +1,6 @@
 import type { ChatMessage, ChatReply, KickChatBadge, KickChatBadgeImage, KickChatSender } from '~/types/chat';
-import { asRecord } from '~/common/objects';
+import { asRecord, unwrapRecord, parseRecord } from '~/common/objects';
 import { getMessageModerationDetails } from '~/common/chat/moderation';
-
-function parseMetadata(value: unknown): Record<string, unknown> | null {
-  if (typeof value !== 'string') return asRecord(value);
-
-  try {
-    return asRecord(JSON.parse(value));
-  } catch {
-    return null;
-  }
-}
 
 function getString(value: unknown, key: string): string | null {
   const property = asRecord(value)?.[key];
@@ -22,7 +12,7 @@ function getReply(message: Record<string, unknown>): ChatReply | null {
   if (threadId === message.id) return null;
   if (message.type !== 'reply' && !threadId) return null;
 
-  const metadata = parseMetadata(message.metadata);
+  const metadata = parseRecord(message.metadata);
   const originalMessage = metadata?.original_message;
   const originalSender = metadata?.original_sender;
   const originalId = getString(originalMessage, 'id');
@@ -127,9 +117,8 @@ export function getWireEventName(name: string): string {
 }
 
 export function getMessageRef(value: unknown): string | null {
-  const envelope = asRecord(value);
-  const message = asRecord(envelope?.data) ?? envelope;
-  const metadata = parseMetadata(message?.metadata);
+  const message = unwrapRecord(value);
+  const metadata = parseRecord(message?.metadata);
   const reference = metadata?.message_ref;
   return typeof reference === 'string' && reference.trim() ? reference : null;
 }
@@ -137,8 +126,7 @@ export function getMessageRef(value: unknown): string | null {
 export function parseLiveChatMessage(name: string, value: unknown): ChatMessage | null {
   if (getWireEventName(name) !== 'ChatMessageEvent') return null;
 
-  const envelope = asRecord(value);
-  const message = asRecord(envelope?.data) ?? envelope;
+  const message = unwrapRecord(value);
   return message && message.type !== 'celebration' ? normalizeMessage(message) : null;
 }
 

@@ -8,13 +8,12 @@ import type { ModuleSettingRecord } from '~/db/idb';
 import { log } from '~/lib/logger';
 import { runSettingPreview } from '~/store/settingPreview';
 
-export type StoredSettingValue = SettingValue;
-type ModuleSettingListener = (value: StoredSettingValue | undefined) => void;
-type ModuleSettingPreviewListener = (value: StoredSettingValue) => void;
+type ModuleSettingListener = (value: SettingValue | undefined) => void;
+type ModuleSettingPreviewListener = (value: SettingValue) => void;
 
 export interface SettingsBackup {
   version: 2;
-  moduleSettings: Record<string, StoredSettingValue>;
+  moduleSettings: Record<string, SettingValue>;
 }
 
 const LegacyRestoreChannel = 'zenx:legacy-storage';
@@ -24,16 +23,16 @@ const ReplacementId = '__settings_replacement';
 const settingListeners = new Map<string, Set<ModuleSettingListener>>();
 const previewListeners = new Map<string, Set<ModuleSettingPreviewListener>>();
 const replaceNotifier = createChangeNotifier();
-const settingValues = new Map<string, StoredSettingValue>();
+const settingValues = new Map<string, SettingValue>();
 const pendingWrites = new Map<string, number>();
 
 let loadPromise: Promise<void> | null = null;
 let liveSubscription: Subscription | null = null;
-let replacement: StoredSettingValue | undefined;
+let replacement: SettingValue | undefined;
 let restorePromise: Promise<void> | null = null;
 let retriedHydration = false;
 
-function notifySetting(id: string, value: StoredSettingValue | undefined): void {
+function notifySetting(id: string, value: SettingValue | undefined): void {
   settingListeners.get(id)?.forEach((listener) => {
     try {
       listener(value);
@@ -43,7 +42,7 @@ function notifySetting(id: string, value: StoredSettingValue | undefined): void 
   });
 }
 
-function applySetting(id: string, value: StoredSettingValue): void {
+function applySetting(id: string, value: SettingValue): void {
   if (settingValues.get(id) === value) return;
   settingValues.set(id, value);
   notifySetting(id, value);
@@ -51,7 +50,7 @@ function applySetting(id: string, value: StoredSettingValue): void {
 
 function syncFromRecords(records: ModuleSettingRecord[], preservePending = true): void {
   const previous = new Map(settingValues);
-  const next = new Map<string, StoredSettingValue>();
+  const next = new Map<string, SettingValue>();
   const generation = records.find(({ id }) => id === ReplacementId)?.value;
   const replaced = generation !== replacement;
   replacement = generation;
@@ -63,8 +62,7 @@ function syncFromRecords(records: ModuleSettingRecord[], preservePending = true)
   }
 
   if (preservePending) {
-    for (const [id, count] of pendingWrites) {
-      if (count <= 0) continue;
+    for (const id of pendingWrites.keys()) {
       const optimistic = previous.get(id);
       if (optimistic !== undefined) next.set(id, optimistic);
     }
@@ -104,7 +102,7 @@ function observeSettingsTable(): void {
 }
 
 async function importLegacyExtensionStorage(
-  settings: Record<string, StoredSettingValue>,
+  settings: Record<string, SettingValue>,
   previousRestore: boolean,
   retry: boolean,
 ): Promise<void> {
@@ -168,21 +166,17 @@ export function loadModuleSettings(): Promise<void> {
   return loadPromise;
 }
 
-export function waitForModuleSettingsHydration(): Promise<void> {
-  return loadModuleSettings();
-}
-
 export async function requireStoredSettings(): Promise<void> {
   await loadModuleSettings();
   if (!liveSubscription) throw new Error('Saved settings could not be loaded.');
 }
 
-export async function getModuleSetting(id: string): Promise<StoredSettingValue | undefined> {
+export async function getModuleSetting(id: string): Promise<SettingValue | undefined> {
   await loadModuleSettings();
   return readModuleSetting(id);
 }
 
-export function readModuleSetting(id: string): StoredSettingValue | undefined {
+export function readModuleSetting(id: string): SettingValue | undefined {
   return settingValues.get(id);
 }
 
@@ -197,7 +191,7 @@ export function readNumberSetting(id: string, defaultValue: number, min: number,
   return Math.min(max, Math.max(min, value));
 }
 
-export async function setModuleSetting(id: string, value: StoredSettingValue): Promise<void> {
+export async function setModuleSetting(id: string, value: SettingValue): Promise<void> {
   if (!id || id.startsWith('__') || !isSettingValue(value)) return;
   pendingWrites.set(id, (pendingWrites.get(id) ?? 0) + 1);
   try {
@@ -214,7 +208,7 @@ export async function setModuleSetting(id: string, value: StoredSettingValue): P
 }
 
 // Editors only close after a durable write. Ordinary controls keep the session fallback above.
-export async function saveModuleSetting(id: string, value: StoredSettingValue): Promise<void> {
+export async function saveModuleSetting(id: string, value: SettingValue): Promise<void> {
   if (!id || id.startsWith('__') || !isSettingValue(value)) throw new Error('Invalid setting.');
   if (!(await database.ready())) throw new Error('Settings storage unavailable.');
   await database.moduleSettings.put({ id, value });
@@ -223,7 +217,7 @@ export async function saveModuleSetting(id: string, value: StoredSettingValue): 
 
 export async function updateModuleSetting(
   id: string,
-  update: (current: StoredSettingValue | undefined) => StoredSettingValue,
+  update: (current: SettingValue | undefined) => SettingValue,
   skipAfterReplacement = false,
 ): Promise<void> {
   const generation = replacement;
@@ -241,34 +235,30 @@ export async function updateModuleSetting(
   if (value !== undefined && !pendingWrites.has(id)) applySetting(id, value);
 }
 
-export function subscribeModuleSetting(id: string, listener: ModuleSettingListener): () => void {
-  const listeners = settingListeners.get(id) ?? new Set<ModuleSettingListener>();
+function subscribe<T>(byId: Map<string, Set<T>>, id: string, listener: T): () => void {
+  const listeners = byId.get(id) ?? new Set<T>();
   listeners.add(listener);
-  settingListeners.set(id, listeners);
+  byId.set(id, listeners);
   return (): void => {
     listeners.delete(listener);
-    if (!listeners.size) settingListeners.delete(id);
+    if (!listeners.size) byId.delete(id);
   };
 }
 
-export function subscribeSettingsReplaced(listener: () => void): () => void {
-  return replaceNotifier.subscribe(listener);
+export function subscribeModuleSetting(id: string, listener: ModuleSettingListener): () => void {
+  return subscribe(settingListeners, id, listener);
 }
 
-export function previewModuleSetting(id: string, value: StoredSettingValue): void {
+export const subscribeSettingsReplaced = replaceNotifier.subscribe;
+
+export function previewModuleSetting(id: string, value: SettingValue): void {
   runSettingPreview(() => {
     previewListeners.get(id)?.forEach((listener) => listener(value));
   });
 }
 
 export function subscribeModuleSettingPreview(id: string, listener: ModuleSettingPreviewListener): () => void {
-  const listeners = previewListeners.get(id) ?? new Set<ModuleSettingPreviewListener>();
-  listeners.add(listener);
-  previewListeners.set(id, listeners);
-  return (): void => {
-    listeners.delete(listener);
-    if (!listeners.size) previewListeners.delete(id);
-  };
+  return subscribe(previewListeners, id, listener);
 }
 
 export function parseSettingsBackup(value: unknown): SettingsBackup | null {

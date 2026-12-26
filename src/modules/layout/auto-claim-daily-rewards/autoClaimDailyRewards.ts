@@ -107,6 +107,11 @@ export function getDailyReward(challenges: unknown[]): DailyReward | null {
   return null;
 }
 
+function getParentReward(fiber: ReactFiber): DailyReward | null {
+  const parent = findFiberParent<{ challenge?: unknown }>(fiber, (owner) => Boolean(owner.memoizedProps?.challenge));
+  return getDailyReward([parent?.memoizedProps?.challenge]);
+}
+
 export function getRewardRefreshDelay(reward: DailyReward | null, now = Date.now()): number {
   if (!reward || reward.status === 'claimable') return minute;
   const remaining = reward.condition.threshold - reward.condition.progress;
@@ -352,10 +357,7 @@ export function startAutoClaimDailyRewards(pageDocument: Document = document): (
         !belongsToPreview(fiber)
       )
         return null;
-      const parent = findFiberParent<{ challenge?: unknown }>(fiber, (candidate) =>
-        Boolean(candidate.memoizedProps?.challenge),
-      );
-      const reward = getDailyReward([parent?.memoizedProps?.challenge]);
+      const reward = getParentReward(fiber);
       if (!reward || reward.status !== 'claimable') return null;
       return { key: reward.id, data: { rewardId: reward.id, claim: props.onClaim } };
     },
@@ -374,10 +376,7 @@ export function startAutoClaimDailyRewards(pageDocument: Document = document): (
         !belongsToPreview(fiber)
       )
         return null;
-      const parent = findFiberParent<{ challenge?: unknown }>(fiber, (candidate) =>
-        Boolean(candidate.memoizedProps?.challenge),
-      );
-      const reward = getDailyReward([parent?.memoizedProps?.challenge]);
+      const reward = getParentReward(fiber);
       return reward?.id === preview.rewardId ? { key: reward.id, data: reward.id } : null;
     },
     hook: () => {

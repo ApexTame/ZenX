@@ -1,5 +1,5 @@
 declare module 'mux.js' {
-  interface Mp4Segment {
+  export interface Mp4Segment {
     initSegment: Uint8Array;
     data: Uint8Array;
     type?: 'audio' | 'combined' | 'video';
@@ -10,7 +10,7 @@ declare module 'mux.js' {
     remux?: boolean;
   }
 
-  interface Transmuxer {
+  export interface Transmuxer {
     on(event: 'data', listener: (segment: Mp4Segment) => void): void;
     off(event: 'data', listener?: (segment: Mp4Segment) => void): void;
     push(data: Uint8Array): void;

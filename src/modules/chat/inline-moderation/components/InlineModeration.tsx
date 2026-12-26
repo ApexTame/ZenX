@@ -1,14 +1,8 @@
 import { ModerationButtons } from '~/app/chat/ActionBar/ActionButton';
 import { useToggleSetting } from '~/composables/useModuleSetting';
-import type { ModerationController } from '~/composables/useModeration';
-import type { ChatMessage } from '~/types/chat';
 import '~/assets/Scss/modules/inline-moderation.scss';
 
-interface InlineModerationProps {
-  message: ChatMessage;
-  moderation: ModerationController;
-  onDelete?: () => void;
-}
+type InlineModerationProps = React.ComponentProps<typeof ModerationButtons>;
 
 export function InlineModeration({ message, moderation, onDelete }: InlineModerationProps): React.JSX.Element | null {
   const enabled = useToggleSetting('inline-moderation');

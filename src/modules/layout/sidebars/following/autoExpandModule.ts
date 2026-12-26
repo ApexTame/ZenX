@@ -4,5 +4,5 @@ import { acquireSidebarFeature } from '~/modules/layout/sidebars/following/sideb
 export default defineModule('auto-expand-following', ['Layout', 'Sidebar'], {
   label: 'Auto Expand Following',
   description: 'Shows all followed channels when you load Kick.',
-  start: () => acquireSidebarFeature('expand'),
+  start: acquireSidebarFeature,
 });

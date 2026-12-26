@@ -7,7 +7,7 @@ import { matchesKeyboardShortcut } from '~/common/shortcut';
 import { useModuleSetting, useToggleSetting } from '~/composables/useModuleSetting';
 import { watchReactHost } from '~/composables/UseReactHook';
 import ChatSearchPanel from '~/modules/chat/chat-search/components/ChatSearchPanel';
-import { createChatSearchSession } from '~/modules/chat/chat-search/core/searchSession';
+import { ChatSearchSession } from '~/modules/chat/chat-search/core/searchSession';
 import { ComponentPortal } from '~/modules/mountComponent';
 import { Tooltip } from '~/UI/Tooltip';
 
@@ -17,7 +17,7 @@ function ActiveChatSearch(): React.JSX.Element {
   const { timeline, host, settings } = useChatContext();
   const shortcutSetting = useModuleSetting(chatSearchShortcutSettingId);
   const shortcut = typeof shortcutSetting === 'string' ? shortcutSetting : '';
-  const [session] = useState(createChatSearchSession);
+  const [session] = useState(() => new ChatSearchSession());
   const [anchor, setAnchor] = useState<{ element: HTMLElement; replay: boolean } | null>(null);
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);

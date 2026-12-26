@@ -1,48 +1,19 @@
-import { asRecord } from '~/common/objects';
-import { findReactComponent, watchReactComponents } from '~/composables/UseReactHook';
-import { createObjectId } from '~/composables/usePlayerHost';
+import { asRecord, isPlainObject } from '~/common/objects';
+import { watchQueryClients } from '~/modules/layout/kickQueries';
+import type { KickQuery, KickQueryClient } from '~/modules/layout/kickQueries';
 
 const hiddenViewerFlagKeys = ['showViewCount', 'show_view_count'] as const;
 const viewerCountKeys = ['viewerCount', 'viewer_count', 'viewers', 'count'] as const;
 const maxTraversalDepth = 12;
 const maxVisitedNodes = 8_000;
 
-interface QueryState {
-  data: unknown;
-  dataUpdatedAt?: number;
-}
-
-interface KickQuery {
-  queryKey: readonly unknown[];
-  state: QueryState;
-  setData?: (data: unknown, options?: { updatedAt?: number }) => unknown;
-}
-
-interface KickQueryCacheEvent {
-  type: string;
-  query?: KickQuery;
-  action?: { type: string; manual?: boolean };
-}
-
 interface ViewerBackup {
   patched: unknown;
   original: unknown;
 }
 
-interface KickQueryCache {
-  getAll: () => KickQuery[];
-  subscribe: (listener: (event: KickQueryCacheEvent) => void) => () => void;
-}
-
-interface KickQueryClient {
-  getQueryCache: () => KickQueryCache;
+interface ViewerQueryClient extends KickQueryClient {
   setQueryData: (queryKey: readonly unknown[], data: unknown, options?: { updatedAt?: number }) => unknown;
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== 'object' || value === null) return false;
-  const prototype: unknown = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
 }
 
 function hasNumericViewerCount(record: Record<string, unknown>): boolean {
@@ -167,19 +138,7 @@ export function revealHiddenViewerCounts(value: unknown): unknown {
   return mapViewerFlags(value);
 }
 
-function asQueryClient(value: unknown): KickQueryClient | null {
-  const record = asRecord(value);
-  if (!record || typeof record.getQueryCache !== 'function' || typeof record.setQueryData !== 'function') {
-    return null;
-  }
-  const cache = asRecord((record.getQueryCache as () => unknown)());
-  if (!cache || typeof cache.getAll !== 'function' || typeof cache.subscribe !== 'function') {
-    return null;
-  }
-  return record as unknown as KickQueryClient;
-}
-
-function attachQueryClient(client: KickQueryClient): () => void {
+function attachQueryClient(client: ViewerQueryClient): () => void {
   const cache = client.getQueryCache();
   const originals = new Map<KickQuery, ViewerBackup>();
   let syncing = false;
@@ -238,54 +197,5 @@ function attachQueryClient(client: KickQueryClient): () => void {
 }
 
 export function showHiddenViewerCount(): () => void {
-  const clients = new WeakMap<KickQueryClient, { users: number; dispose: () => void }>();
-
-  const retain = (client: KickQueryClient): (() => void) => {
-    let entry = clients.get(client);
-    if (!entry) {
-      entry = { users: 0, dispose: attachQueryClient(client) };
-      clients.set(client, entry);
-    }
-    entry.users += 1;
-    let released = false;
-    return (): void => {
-      if (released) return;
-      released = true;
-      entry.users -= 1;
-      if (entry.users > 0) return;
-      clients.delete(client);
-      entry.dispose();
-    };
-  };
-
-  // Attach immediately when re-enabled on a hydrated page without waiting for the next watcher scan.
-  const initialClient = asQueryClient(
-    findReactComponent<Record<string, unknown>>(
-      (fiber) =>
-        typeof fiber.type === 'object' &&
-        fiber.type !== null &&
-        fiber.memoizedProps?.value != null &&
-        asQueryClient(fiber.memoizedProps.value) !== null,
-    )?.memoizedProps?.value,
-  );
-  let releaseInitial = initialClient ? retain(initialClient) : null;
-  const clientId = createObjectId();
-
-  const stopWatching = watchReactComponents<Record<string, unknown>, KickQueryClient>({
-    filter: 'provider',
-    identify: (fiber) => {
-      const client = asQueryClient(fiber.memoizedProps?.value);
-      return client ? { key: String(clientId(client)), data: client } : null;
-    },
-    hook: (_fiber, client) => retain(client),
-    afterSync: () => {
-      releaseInitial?.();
-      releaseInitial = null;
-    },
-  });
-
-  return (): void => {
-    stopWatching();
-    releaseInitial?.();
-  };
+  return watchQueryClients(['getQueryCache', 'setQueryData'], attachQueryClient);
 }

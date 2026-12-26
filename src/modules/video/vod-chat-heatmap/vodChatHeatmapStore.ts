@@ -274,11 +274,6 @@ export function createVodChatHeatmapStore() {
       };
     },
     load,
-    cancel: (): void => {
-      cancel();
-      authoritativeDuration = false;
-      snapshot = emptySnapshot();
-    },
     dispose: (): void => {
       cancel();
       authoritativeDuration = false;

@@ -1,12 +1,12 @@
-import { refreshDrops } from '~/modules/layout/auto-claim-drops/dropStore';
-import { useDrops } from '~/modules/layout/auto-claim-drops/useDrops';
+import { useSyncExternalStore } from 'react';
+import { readDrops, refreshDrops, subscribeDrops } from '~/modules/layout/auto-claim-drops/dropStore';
 import { DropCampaignCard } from '~/modules/layout/auto-claim-drops/components/DropCampaignCard';
 import { EditorPanel } from '~/UI/EditorPanel';
 import type { ModuleEditorProps } from '~/modules/moduleDefinition';
 import '~/assets/Scss/modules/auto-claim-drops.scss';
 
 export function DropsEditor({ onClose }: ModuleEditorProps): React.JSX.Element {
-  const drops = useDrops();
+  const drops = useSyncExternalStore(subscribeDrops, readDrops, readDrops);
   return (
     <EditorPanel
       title="Active Drops"

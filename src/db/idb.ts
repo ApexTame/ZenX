@@ -4,6 +4,7 @@ import { FavoriteEmotesSettingId, parseFavoriteEmotes } from '~/common/settings'
 import type { SettingValue } from '~/common/settings';
 import type { VodTranscriptCacheRecord } from '~/db/vodTranscripts';
 import { log } from '~/lib/logger';
+import { createStoreNotifier } from '~/store/changeNotifier';
 import type {
   AdBlockerHistoryRecord,
   AdBlockerSegmentReceipt,
@@ -114,24 +115,7 @@ export class ZenXDatabase extends Dexie {
 export const database = new ZenXDatabase();
 
 export function createChangeNotifier(): ChangeNotifier {
-  const listeners = new Set<() => void>();
-  return {
-    subscribe(listener: () => void): () => void {
-      listeners.add(listener);
-      return (): void => {
-        listeners.delete(listener);
-      };
-    },
-    notify(): void {
-      listeners.forEach((listener) => {
-        try {
-          listener();
-        } catch (error: unknown) {
-          log.warn('Database change listener failed', error);
-        }
-      });
-    },
-  };
+  return createStoreNotifier((error) => log.warn('Database change listener failed', error));
 }
 
 export async function pruneOldestRecords<T, Key>(

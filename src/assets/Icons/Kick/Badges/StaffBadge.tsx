@@ -1,6 +1,6 @@
 import type { IconProps } from '~/types/icons';
 
-export function KickStaffBadge({ width, height }: IconProps): React.JSX.Element {
+export function Badge({ width, height }: IconProps): React.JSX.Element {
   return (
     <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" width={width} height={height}>
       <path
@@ -25,5 +25,3 @@ export function KickStaffBadge({ width, height }: IconProps): React.JSX.Element 
     </svg>
   );
 }
-
-export { KickStaffBadge as Badge };

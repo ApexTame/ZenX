@@ -1,18 +1,11 @@
+@use 'shared';
+
 .zenx-editor-button {
   min-width: 76px;
   min-height: 34px;
   justify-self: end;
   padding: 6px 14px;
-  color: var(--zenx-text);
-  background: var(--zenx-surface-active);
-  border: 0;
-  border-radius: var(--zenx-radius-large);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    color 140ms ease,
-    background-color 140ms ease;
+  @include shared.button;
 
   &:disabled {
     opacity: 0.4;
@@ -26,17 +19,7 @@
   }
 }
 
-.zenx-options-content:has(> .zenx-options-editor) {
-  overflow: hidden;
-  padding: 0;
-}
-
 .zenx-options-editor {
-  display: flex;
-  height: 100%;
-  min-height: 0;
-  flex-direction: column;
-
   > div:first-child {
     flex: none;
     display: flex;
@@ -47,21 +30,7 @@
     > button {
       width: 32px;
       height: 32px;
-      display: grid;
-      flex: none;
-      place-items: center;
-      padding: 0;
-      color: var(--zenx-text-muted);
-      background: transparent;
-      border: 0;
-      border-radius: var(--zenx-radius);
-      cursor: pointer;
-
-      &:hover,
-      &:focus-visible {
-        color: var(--zenx-text);
-        background: var(--zenx-surface-active);
-      }
+      @include shared.icon-button;
 
       svg {
         width: 18px;
@@ -93,12 +62,6 @@
 
   > div:last-child {
     flex: 1;
-    min-width: 0;
-    min-height: 0;
-    overflow: hidden auto;
-    overscroll-behavior: contain;
     padding: 4px var(--zenx-settings-gutter) 28px;
-    scrollbar-color: var(--zenx-settings-divider) transparent;
-    scrollbar-width: thin;
   }
 }

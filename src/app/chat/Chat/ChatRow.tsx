@@ -8,7 +8,6 @@ interface ChatRowProps {
   item: ChatFeedItem;
   active: boolean;
   alt: boolean;
-  firstRow: boolean;
   showModerationState: boolean;
   firstLive: boolean;
 }
@@ -18,17 +17,11 @@ export const ChatRow = memo(function ChatRow({
   item,
   active,
   alt,
-  firstRow,
   showModerationState,
   firstLive,
 }: ChatRowProps): React.JSX.Element {
   return (
-    <div
-      className="zenx-message"
-      data-row-key={rowKey}
-      data-alt={alt ? '' : undefined}
-      data-first-row={firstRow ? '' : undefined}
-    >
+    <div className="zenx-message" data-row-key={rowKey} data-alt={alt ? '' : undefined}>
       {firstLive && (
         <div className="zenx-chat-new-messages">
           <span>New messages</span>

@@ -4,6 +4,7 @@ import type {
   KickVodChatProps,
   KickVodRenderFunction,
 } from '~/common/chat/kickChatTree';
+import { isRecord } from '~/common/objects';
 import type { ReactFiber } from '~/composables/UseReactHook';
 
 interface ForwardRefType {
@@ -20,10 +21,6 @@ export interface KickChatPatchRegistry {
     wrap: (original: KickVodRenderFunction) => KickVodRenderFunction,
   ) => void;
   restore: () => void;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value && typeof value === 'object' && !Array.isArray(value));
 }
 
 function isForwardRefType(value: unknown): value is ForwardRefType {

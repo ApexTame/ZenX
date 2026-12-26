@@ -1,8 +1,19 @@
 import { parsePlaybackTime } from '~/common/playbackTime';
 import { findFiberParent, watchReactHost } from '~/composables/UseReactHook';
+import type { ReactFiber } from '~/composables/UseReactHook';
 import '~/assets/Scss/ui/vod-seek-preview.scss';
 
 const captions = new WeakMap<HTMLElement, { users: number; dispose: () => void }>();
+
+export function findSeekbar(owner: ReactFiber | null): ReactFiber | null {
+  return findFiberParent<Record<string, unknown>>(
+    owner,
+    (parent) =>
+      typeof parent.memoizedProps?.durationInMs === 'number' &&
+      typeof parent.memoizedProps.handleSeekbarClick === 'function',
+    8,
+  );
+}
 
 export function clampVodSeekPreview(label: HTMLElement, getHoverPx?: () => number | undefined): () => void {
   let caption = captions.get(label);
@@ -85,15 +96,7 @@ export function watchNativeVodSeekLabel(
       Boolean(props.ref) &&
       fiber.stateNode instanceof HTMLElement &&
       track.contains(fiber.stateNode) &&
-      Boolean(
-        findFiberParent<Record<string, unknown>>(
-          fiber.return,
-          (parent) =>
-            typeof parent.memoizedProps?.durationInMs === 'number' &&
-            typeof parent.memoizedProps.handleSeekbarClick === 'function',
-          8,
-        ),
-      ),
+      Boolean(findSeekbar(fiber.return)),
     (label) => {
       const unclamp = clampVodSeekPreview(label);
       const preview = label.parentElement;

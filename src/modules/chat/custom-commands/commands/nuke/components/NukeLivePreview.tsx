@@ -14,12 +14,11 @@ function formatPreviewAction(preview: NukePreview): string {
   return `Timeout ${formatTimeoutShort(timeoutMinutes)}`;
 }
 
-export function NukeLivePreview({ preview }: NukeLivePreviewProps): React.JSX.Element | null {
+export function NukeLivePreview({ preview }: NukeLivePreviewProps): React.JSX.Element {
   const { userCount, messageCount, protectedCount, sampleUsers } = useSyncExternalStore(
     preview.subscribe,
     preview.getSnapshot,
   );
-  if (preview.error) return null;
 
   const { pastSeconds, futureSeconds } = preview.request;
   const windowLabel =

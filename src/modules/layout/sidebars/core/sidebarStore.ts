@@ -6,7 +6,7 @@ import { readModuleSetting } from '~/db/moduleSettings';
 import {
   findNativeFollowing,
   findNativeFollowingQuery,
-  findNativeSidebar,
+  findNativeSidebarRows,
   findNativeSidebarStore,
   hasAllNativeSidebarRows,
   mergeNativeSidebarRows,
@@ -17,7 +17,6 @@ import type {
   NativeFollowing,
   NativeFollowingQuery,
   NativeFollowingSnapshot,
-  NativeSidebar,
   NativeSidebarRows,
   NativeSidebarStore,
 } from '~/modules/layout/sidebars/core/kickSidebar';
@@ -25,7 +24,7 @@ import type { SidebarRowHost, SidebarTab } from '~/modules/layout/sidebars/core/
 
 export interface NativeSidebarSnapshot extends NativeFollowingSnapshot {
   following: NativeFollowing | null;
-  template: NativeSidebar | null;
+  templates: NativeSidebarRows | null;
   expanded: boolean;
   load: () => void;
 }
@@ -51,7 +50,7 @@ const ReadyFallbackMs = 3_000;
 const sidebarListeners = new Set<() => void>();
 const emptySidebarSnapshot: NativeSidebarSnapshot = {
   following: null,
-  template: null,
+  templates: null,
   channels: [],
   detailed: new Set(),
   complete: false,
@@ -67,7 +66,7 @@ function publishSidebar(next: Partial<NativeSidebarSnapshot>): void {
   sidebarListeners.forEach((notify) => notify());
 }
 
-function hasNewTemplateSlot(current: NativeSidebarRows | undefined, next: NativeSidebarRows): boolean {
+function hasNewTemplateSlot(current: NativeSidebarRows | null, next: NativeSidebarRows): boolean {
   if (!current) return true;
   return (
     (!current.online && Boolean(next.online)) ||
@@ -79,32 +78,27 @@ function hasNewTemplateSlot(current: NativeSidebarRows | undefined, next: Native
 function watchSidebar(): () => void {
   const owners = new Map<ReactFiber, NativeSidebarSnapshot>();
   let active: NativeSidebarSnapshot | undefined;
-  const identifyObserver = createObjectId();
+  const identifySource = createObjectId();
   return watchReactComponents<
     Record<string, unknown>,
     {
       following: NativeFollowing;
       observer: NativeFollowingQuery;
       store: NativeSidebarStore;
-      template: NativeSidebar | null;
+      templates: NativeSidebarRows | null;
     }
   >({
     filter: 'host',
     hostId: 'sidebar-wrapper',
     identify: (wrapper) => {
-      let section: ReactFiber | null = null;
       let following: NativeFollowing | null = null;
       findReactComponent((candidate) => {
         if (candidate.type !== 'section') return false;
-        const found = findNativeFollowing(candidate);
-        if (!found) return false;
-        section = candidate;
-        following = found;
-        return true;
+        following = findNativeFollowing(candidate);
+        return following !== null;
       }, wrapper);
-      if (!section || !following) return null;
+      if (!following) return null;
 
-      const resolvedSection: ReactFiber = section;
       const resolvedFollowing: NativeFollowing = following;
       const ownerFiber = resolvedFollowing.owner;
       const observer = findNativeFollowingQuery(ownerFiber);
@@ -114,28 +108,25 @@ function watchSidebar(): () => void {
       if (!store) return null;
 
       const current = owners.get(ownerFiber) ?? (ownerFiber.alternate && owners.get(ownerFiber.alternate));
-      const template =
-        current && hasAllNativeSidebarRows(current.template?.rows)
-          ? current.template
-          : findNativeSidebar(resolvedSection);
+      const templates =
+        current && hasAllNativeSidebarRows(current.templates)
+          ? current.templates
+          : findNativeSidebarRows(resolvedFollowing);
 
-      if (current && template && hasNewTemplateSlot(current.template?.rows, template.rows)) {
-        current.template = {
-          ...template,
-          rows: current.template ? mergeNativeSidebarRows(current.template.rows, template.rows) : template.rows,
-        };
-        if (current === active) publishSidebar({ template: current.template });
+      if (current && templates && hasNewTemplateSlot(current.templates, templates)) {
+        current.templates = current.templates ? mergeNativeSidebarRows(current.templates, templates) : templates;
+        if (current === active) publishSidebar({ templates: current.templates });
       }
       return {
-        key: `following:${identifyObserver(observer)}`,
-        data: { following: resolvedFollowing, observer, store, template },
+        key: `following:${identifySource(observer)}:${identifySource(store)}`,
+        data: { following: resolvedFollowing, observer, store, templates },
       };
     },
-    hook: (_fiber, { following, observer, store, template }) => {
+    hook: (_fiber, { following, observer, store, templates }) => {
       const snapshot: NativeSidebarSnapshot = {
         ...emptySidebarSnapshot,
         following,
-        template,
+        templates,
         expanded: store.getState().state === 'open',
       };
 
@@ -180,11 +171,7 @@ function subscribeSidebar(listener: () => void): () => void {
 }
 
 export function useNativeSidebar(): NativeSidebarSnapshot {
-  return useSyncExternalStore(
-    subscribeSidebar,
-    () => sidebarSnapshot,
-    () => sidebarSnapshot,
-  );
+  return useSyncExternalStore(subscribeSidebar, () => sidebarSnapshot);
 }
 
 // --- Mounted Sidebar Channel Rows Store ---
@@ -195,8 +182,7 @@ let stopRowsWatch: (() => void) | null = null;
 
 function watchSidebarRows(): () => void {
   const rows = new Map<HTMLElement, SidebarRowHost>();
-  const ids = new WeakMap<HTMLElement, number>();
-  let nextId = 0;
+  const identifyRow = createObjectId();
   let queued = false;
   let active = true;
 
@@ -230,13 +216,11 @@ function watchSidebarRows(): () => void {
       const section =
         typeof fiber.memoizedProps.sectionName === 'string' ? fiber.memoizedProps.sectionName : 'following';
       const nameHost = nameFiber ? getReactHost(nameFiber) : null;
-      const target = nameHost ?? element;
-      const id = ids.get(target) ?? nextId++;
-      ids.set(target, id);
+      const id = identifyRow(nameHost ?? element);
 
       return {
         key: JSON.stringify([id, channel, section]),
-        data: { id, element, name: nameHost, channel, section, fiber },
+        data: { id, element, name: nameHost, channel, fiber },
       };
     },
     hook: (_fiber, row) => {
@@ -272,7 +256,7 @@ export function getSidebarRowsSnapshot(): readonly SidebarRowHost[] {
 }
 
 export function useSidebarRows(): readonly SidebarRowHost[] {
-  return useSyncExternalStore(subscribeSidebarRows, getSidebarRowsSnapshot, getSidebarRowsSnapshot);
+  return useSyncExternalStore(subscribeSidebarRows, getSidebarRowsSnapshot);
 }
 
 // --- Ephemeral Sidebar UI Preferences ---
@@ -312,11 +296,7 @@ function subscribePreferences(listener: () => void): () => void {
 }
 
 export function useSidebarPreferences(): SidebarPreferences {
-  return useSyncExternalStore(
-    subscribePreferences,
-    () => preferences,
-    () => preferences,
-  );
+  return useSyncExternalStore(subscribePreferences, () => preferences);
 }
 
 // --- Sidebar Initial Reveal Gate ---

@@ -95,7 +95,6 @@ export function createEmoteSets(emotes: ChatEmote[], filter: EmoteFilter, query:
   const result: EmoteSet[] = [];
   for (const { set, entries } of getMenuIndex(emotes).sets) {
     const emote = set.emotes[0];
-    if (!emote) continue;
     if (filter === 'channel' && emote.scope !== 'channel') continue;
     if (filter === 'seventv' && emote.provider !== 'seventv') continue;
     if (filter === 'other' && emote.scope !== 'other-channel') continue;

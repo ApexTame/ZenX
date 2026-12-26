@@ -52,8 +52,6 @@ export function useKeywordRulesEditor() {
       ...source,
       id: crypto.randomUUID(),
       note: baseName ? `${baseName} (copy)` : '',
-      protectRoles: getRuleProtectRoles(source),
-      reason: source.reason ?? '',
     });
     setStatus('');
   };
@@ -118,10 +116,6 @@ export function useKeywordRulesEditor() {
 
   const removeRule = async (): Promise<void> => {
     if (!draft || busy) return;
-    if (!isExistingDraft) {
-      cancel();
-      return;
-    }
 
     const controller = lifetime.current;
     setBusy(true);

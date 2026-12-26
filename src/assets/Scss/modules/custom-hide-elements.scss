@@ -1,4 +1,4 @@
-@use '../theme/surfaces';
+@use '../ui/window';
 
 $mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', monospace;
 
@@ -72,7 +72,8 @@ $mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', monospace;
   gap: 6px;
 }
 
-.zenx-hidden-tag {
+.zenx-hidden-tag,
+.zenx-picker-tag {
   flex: none;
   padding: 1px 6px;
   color: var(--zenx-text-secondary);
@@ -83,14 +84,20 @@ $mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', monospace;
   font-weight: 600;
 }
 
-.zenx-hidden-id {
+.zenx-hidden-id,
+.zenx-picker-id,
+.zenx-picker-hint {
   min-width: 0;
   overflow: hidden;
   color: var(--zenx-text-muted);
-  font-family: $mono;
   font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.zenx-hidden-id,
+.zenx-picker-id {
+  font-family: $mono;
 }
 
 .zenx-hidden-actions {
@@ -116,11 +123,6 @@ $mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', monospace;
   &:focus-visible {
     color: var(--zenx-text);
     background: var(--zenx-surface-active);
-  }
-
-  &:disabled {
-    opacity: 0.4;
-    cursor: default;
   }
 
   > svg {
@@ -192,9 +194,7 @@ html.zenx-picking .zenx-picker-hud button:not(:disabled) * {
   gap: 14px;
   padding: 10px 14px;
   color: var(--zenx-text);
-  @include surfaces.panel;
-  border: 1px solid var(--zenx-border);
-  border-radius: var(--zenx-radius-window);
+  @include window.frame;
   box-shadow: var(--zenx-shadow-elevated);
 }
 
@@ -228,39 +228,15 @@ html.zenx-picking .zenx-picker-hud button:not(:disabled) * {
   white-space: nowrap;
 }
 
-.zenx-picker-tag,
 .zenx-picker-matches {
   flex: none;
   padding: 1px 6px;
   border-radius: var(--zenx-radius);
   font-size: 11px;
   font-weight: 600;
-}
-
-.zenx-picker-tag {
-  color: var(--zenx-text-secondary);
-  background: var(--zenx-surface-active);
-  font-family: $mono;
-}
-
-.zenx-picker-matches {
   color: var(--zenx-text);
   background: var(--zenx-surface-active);
   font-variant-numeric: tabular-nums;
-}
-
-.zenx-picker-id,
-.zenx-picker-hint {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--zenx-text-muted);
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.zenx-picker-id {
-  font-family: $mono;
 }
 
 .zenx-picker-actions {

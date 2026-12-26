@@ -36,15 +36,9 @@
           background: var(--zenx-settings-hover);
         }
 
-        &[data-deleted] {
-          .zenx-user-card-message-content,
-          .zenx-user-card-message-moderated {
-            color: var(--zenx-text-subtle);
-          }
-
-          .zenx-user-card-message-content {
-            text-decoration: line-through;
-          }
+        &[data-deleted] .zenx-user-card-message-content {
+          color: var(--zenx-text-subtle);
+          text-decoration: line-through;
         }
 
         .zenx-user-card-message-timestamp {
@@ -62,7 +56,6 @@
         .zenx-user-card-message-line,
         .zenx-user-card-message-content {
           display: inline;
-          min-width: 0;
           color: var(--zenx-text);
           overflow-wrap: anywhere;
         }
@@ -85,40 +78,10 @@
             user-select: none;
           }
 
-          .zenx-chat-badge {
-            display: inline-flex;
-            width: 14px;
-            height: 14px;
-            flex: 0 0 14px;
-            align-items: center;
-            justify-content: center;
-
-            svg,
-            .zenx-chat-badge-image,
-            .zenx-chat-badge-text {
-              width: 100%;
-              height: 100%;
-            }
-
-            svg,
-            .zenx-chat-badge-image {
-              display: block;
-            }
-
-            .zenx-chat-badge-image {
-              object-fit: contain;
-            }
-
-            .zenx-chat-badge-text {
-              display: inline-flex;
-              align-items: center;
-              justify-content: center;
-              border-radius: 2px;
-              background: var(--zenx-settings-hover);
-              color: var(--zenx-text-secondary);
-              font-size: 8px;
-              font-weight: 700;
-            }
+          .zenx-chat-badge svg {
+            display: block;
+            width: 100%;
+            height: 100%;
           }
 
           .zenx-chat-user-username {

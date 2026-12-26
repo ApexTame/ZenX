@@ -7,12 +7,12 @@ export function normalizeFollowedChannelSlug(value: string): string {
     .toLocaleLowerCase();
 }
 
-export function matchesFollowedChannel(name: string, slug: string, query: string): boolean {
+export function matchesFollowedChannel(query: string): (channel: FollowedChannel) => boolean {
   const normalizedQuery = query.trim().toLocaleLowerCase();
-  if (!normalizedQuery) return true;
-  return (
-    name.toLocaleLowerCase().includes(normalizedQuery) || normalizeFollowedChannelSlug(slug).includes(normalizedQuery)
-  );
+  return ({ username, channelSlug }) =>
+    !normalizedQuery ||
+    username.toLocaleLowerCase().includes(normalizedQuery) ||
+    normalizeFollowedChannelSlug(channelSlug).includes(normalizedQuery);
 }
 
 export function sortFollowingChannels(channels: readonly FollowedChannel[], ascending: boolean): FollowedChannel[] {

@@ -7,7 +7,7 @@ import {
   getTrackpadDragDelta,
 } from '~/modules/chat/drag-to-moderate/dragModeration';
 
-interface DragModerationOptions {
+export interface DragModerationOptions {
   busy: boolean;
   banned: boolean;
   onBan: () => void;
@@ -20,7 +20,6 @@ type WheelHandler = (event: WheelEvent) => void;
 
 interface ShiftWheelController {
   handlers: Map<HTMLElement, WheelHandler>;
-  wheelActive: boolean;
   stop: () => void;
 }
 
@@ -65,9 +64,6 @@ function registerShiftWheelHandler(element: HTMLElement, handler: WheelHandler):
 
     controller = {
       handlers,
-      get wheelActive(): boolean {
-        return wheelActive;
-      },
       stop: (): void => {
         setWheelActive(false);
         pageDocument.removeEventListener('keydown', onKeyDown, true);

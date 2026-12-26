@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import OfflineIcon from '~/assets/Icons/Kick/OfflineIcon';
 import { nativeSidebarChildren } from '~/modules/layout/sidebars/core/kickSidebar';
 import type { NativeSidebarElement, NativeSidebarRows } from '~/modules/layout/sidebars/core/kickSidebar';
@@ -31,7 +30,7 @@ function renderFallbackLinkRow(
   channel: FollowedChannel,
   sectionName: string,
   template: NativeSidebarElement,
-): ReactNode {
+): React.JSX.Element | null {
   const [avatar, information] = nativeSidebarChildren(template.props.children);
   if (!avatar || !information) return null;
   const [name, category] = nativeSidebarChildren(information.props.children);
@@ -132,7 +131,7 @@ export function NativeChannelRow({
 
   if (!status && templates.link) {
     const link = renderFallbackLinkRow(channel, sectionName, templates.link);
-    if (link) return link as React.JSX.Element;
+    if (link) return link;
   }
 
   // Kick can supply only live rows or only offline rows, and neither represents an unknown status.

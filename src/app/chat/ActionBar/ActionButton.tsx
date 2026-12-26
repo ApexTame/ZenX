@@ -2,10 +2,8 @@ import type { ReactNode } from 'react';
 import BanIcon from '~/assets/Icons/ActionIcons/BanIcon';
 import DeleteIcon from '~/assets/Icons/ActionIcons/DeleteIcon';
 import TimeoutIcon from '~/assets/Icons/ActionIcons/TimeoutIcon';
-import { useOptionalChatDisplay } from '~/app/chat/ChatContext';
 import type { ModerationController } from '~/composables/useModeration';
 import type { ChatMessage } from '~/types/chat';
-import { Tooltip } from '~/UI/Tooltip';
 
 interface ActionButtonProps {
   label: string;
@@ -24,26 +22,17 @@ export function ActionButton({
   onClick,
   children,
 }: ActionButtonProps): React.JSX.Element {
-  const delegated = Boolean(useOptionalChatDisplay()?.delegatedTooltips);
-  const button = (
+  return (
     <button
       type="button"
       className={className ? `zenx-button ${className}` : 'zenx-button'}
       aria-label={label}
-      data-zenx-tip={delegated ? tooltip : undefined}
+      data-zenx-tip={tooltip}
       disabled={disabled}
       onClick={onClick}
     >
       {children}
     </button>
-  );
-
-  return delegated ? (
-    button
-  ) : (
-    <Tooltip content={tooltip} variant="chat">
-      {button}
-    </Tooltip>
   );
 }
 

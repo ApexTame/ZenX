@@ -1,29 +1,18 @@
+@use 'player-button';
+@use 'vod-timeline';
+
 .zenx-bookmarks-button {
-  width: 44px;
-  height: 44px;
-  display: grid;
-  flex: none;
-  place-items: center;
-  padding: 0;
-  color: var(--zenx-player-control-icon);
-  background: transparent;
-  border: 0;
-  border-radius: var(--edge-radius-md, var(--zenx-radius));
-  cursor: pointer;
-  transition:
-    color 120ms ease,
-    background-color 120ms ease,
-    transform 120ms ease;
+  @include player-button.base {
+    transition:
+      color 120ms ease,
+      background-color 120ms ease,
+      transform 120ms ease;
 
-  &:hover,
-  &:focus-visible {
-    color: var(--zenx-kick-accent-color);
-    background: var(--edge-color-state-hovered, rgb(255 255 255 / 5%));
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--zenx-player-control-icon);
-    outline-offset: -4px;
+    &:hover,
+    &:focus-visible {
+      color: var(--zenx-kick-accent-color);
+      background: var(--edge-color-state-hovered, rgb(255 255 255 / 5%));
+    }
   }
 
   &:active {
@@ -46,10 +35,7 @@
 }
 
 .zenx-bookmarks-timeline {
-  position: absolute;
-  inset: auto 0 0;
-  height: 0;
-  pointer-events: none;
+  @include vod-timeline.track;
 }
 
 .zenx-bookmarks-native-preview {
@@ -129,21 +115,7 @@
 }
 
 .zenx-bookmarks-preview {
-  position: absolute;
-  bottom: 62px;
-  z-index: 6;
-  width: min(204px, 100%);
-  padding: 5px;
-  color: var(--zenx-text);
-  background: var(--zenx-player-menu-background);
-  border: 1px solid var(--zenx-border);
-  border-radius: var(--zenx-radius-large);
-  box-shadow: var(--zenx-player-menu-shadow);
-  font-family: var(--zenx-font-family);
-  font-size: 12px;
-  line-height: 20px;
-  text-align: left;
-  pointer-events: none;
+  @include vod-timeline.preview(6);
 }
 
 .zenx-bookmarks-time {
@@ -184,10 +156,7 @@
 }
 
 .zenx-bookmarks-label {
-  overflow: hidden;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  @include vod-timeline.label;
 }
 
 .zenx-bookmarks-hint {

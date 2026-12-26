@@ -1,4 +1,5 @@
 @use '../theme/surfaces';
+@use 'picker';
 
 .zenx-color-picker {
   width: 154px;
@@ -17,26 +18,8 @@
     align-items: center;
     gap: 8px;
     padding: 4px 8px;
-    color: var(--zenx-text);
-    background: var(--zenx-input-background);
-    border: 1px solid var(--zenx-input-border);
-    border-radius: var(--zenx-radius);
     font-family: var(--zenx-font-family);
-    text-align: left;
-    cursor: pointer;
-    transition:
-      background-color 120ms ease,
-      border-color 120ms ease;
-
-    &:hover:not(:disabled) {
-      border-color: var(--zenx-text-disabled);
-    }
-
-    &:focus-visible {
-      border-color: var(--zenx-accent);
-      outline: 1px solid var(--zenx-accent);
-      outline-offset: 1px;
-    }
+    @include picker.trigger;
 
     &[aria-expanded='true'] {
       border-color: var(--zenx-accent);
@@ -130,13 +113,8 @@
   border: 1px solid var(--zenx-border);
   border-radius: var(--zenx-radius-window);
   box-shadow: var(--zenx-shadow-elevated);
-  transform-origin: top right;
   animation: zenx-settings-popover-in 120ms ease-out;
   contain: layout paint;
-
-  &[data-top] {
-    transform-origin: bottom right;
-  }
 
   > div:first-child {
     display: grid;
@@ -148,7 +126,6 @@
     > span {
       width: 40px;
       height: 40px;
-      flex: 0 0 auto;
       background-clip: padding-box;
       border: 0;
       border-radius: var(--zenx-radius);
@@ -175,10 +152,7 @@
         font-size: 12px;
         font-weight: 600;
 
-        &:focus-within {
-          border-color: var(--zenx-accent);
-        }
-
+        &:focus-within,
         &[data-invalid] {
           border-color: var(--zenx-accent);
         }

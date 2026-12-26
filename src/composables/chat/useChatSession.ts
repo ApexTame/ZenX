@@ -3,7 +3,7 @@ import { loadChatChannel } from '~/common/chat/chatChannel';
 import type { ChatChannel } from '~/common/chat/chatChannel';
 import { createChatTimeline } from '~/common/chat/chatTimeline';
 import { connectLiveChat } from '~/common/chat/liveChat';
-import { setMessageModeration, setUserModeration } from '~/common/chat/chatFeed';
+import { setMessageDeletion, setUserModeration } from '~/common/chat/chatFeed';
 import { useChatSettings } from '~/composables/chat/useChatSettings';
 import { useChatKeywordModeration } from '~/composables/chat/useChatKeywordModeration';
 import { useModeration } from '~/composables/useModeration';
@@ -33,9 +33,7 @@ export function useChatSession(route: KickRoute) {
   const markModerated = useCallback(
     (message: ChatMessage, state: ChatModerationState | null): void => {
       timeline.update((items) =>
-        state === 'deleted'
-          ? setMessageModeration(items, message.id, state)
-          : setUserModeration(items, message.sender, state),
+        state === 'deleted' ? setMessageDeletion(items, message.id) : setUserModeration(items, message.sender, state),
       );
     },
     [timeline],
@@ -43,27 +41,6 @@ export function useChatSession(route: KickRoute) {
   const moderation = useModeration(channelSlug, channel?.chatroom.id ?? null, channel?.user_id ?? null, markModerated);
   const prepareMessage = useChatKeywordModeration(channelSlug, settings.keywordRules, moderation);
   const handleMessage = useEffectEvent(prepareMessage);
-  const handleReplayAppend = useCallback(
-    (messages: ChatMessage[], limit: number): void => {
-      timeline.appendMessages(messages, limit);
-    },
-    [timeline],
-  );
-  const handleReplayReplace = useCallback(
-    (messages: ChatMessage[]): void => {
-      timeline.replaceMessages(messages);
-    },
-    [timeline],
-  );
-  const handleReplayLoading = useCallback((loading: boolean): void => {
-    // Cached rows can still arrive after a terminal fetch error. Only the request lifecycle clears it.
-    setStatus((current) =>
-      current.loading === loading && current.error === null ? current : { ...current, loading, error: null },
-    );
-  }, []);
-  const handleReplayError = useCallback((error: string): void => {
-    setStatus((current) => ({ ...current, loading: false, error }));
-  }, []);
   const replay = useReplayChat({
     enabled: sessionRoute.kind === 'vod' || sessionRoute.kind === 'clip',
     isVod: sessionRoute.kind === 'vod',
@@ -72,10 +49,15 @@ export function useChatSession(route: KickRoute) {
     source: loaded?.replaySource ?? null,
     channelId: channel?.chatroom.channel_id ?? null,
     historyLimit: settings.performance.historyLimit,
-    onAppend: handleReplayAppend,
-    onReplace: handleReplayReplace,
-    onLoadingChange: handleReplayLoading,
-    onError: handleReplayError,
+    onAppend: timeline.appendMessages,
+    onReplace: timeline.replaceMessages,
+    onLoadingChange: (loading) => {
+      // Cached rows can still arrive after a terminal fetch error. Only the request lifecycle clears it.
+      setStatus((current) =>
+        current.loading === loading && current.error === null ? current : { ...current, loading, error: null },
+      );
+    },
+    onError: (error) => setStatus((current) => ({ ...current, loading: false, error })),
   });
   useEffect(() => {
     const controller = new AbortController();

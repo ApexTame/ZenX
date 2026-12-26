@@ -39,12 +39,7 @@ export function startVodResume(pageDocument: Document = document): () => void {
     filter: 'host',
     hostTag: 'a',
     identify: (fiber) => {
-      if (
-        fiber.type !== 'a' ||
-        !(fiber.stateNode instanceof HTMLAnchorElement) ||
-        typeof fiber.memoizedProps?.href !== 'string'
-      )
-        return null;
+      if (!(fiber.stateNode instanceof HTMLAnchorElement) || typeof fiber.memoizedProps?.href !== 'string') return null;
       const videoId = getVodIdFromUrl(fiber.memoizedProps.href);
       if (!videoId || !findReactComponent((child) => child.type === 'img', fiber)) return null;
       return { key: videoId, data: { element: fiber.stateNode, videoId } };

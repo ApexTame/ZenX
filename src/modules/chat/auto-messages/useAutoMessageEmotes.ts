@@ -9,7 +9,6 @@ import type { ChatEmote } from '~/types/emotes';
 type EmoteSource = 'kick' | 'seventvChannel' | 'seventvGlobal';
 
 interface EmoteResult {
-  channel: string;
   useCurrent: boolean;
   emotes: ChatEmote[];
   loading: boolean;
@@ -21,13 +20,12 @@ export function useAutoMessageEmotes(channel: string) {
   const current = useEmoteLoadState();
   const useCurrent = current.channelSlug === channel;
   const [result, setResult] = useState<EmoteResult>({
-    channel,
     useCurrent,
     emotes: [],
     loading: true,
     error: null,
   });
-  const available = result.channel === channel && result.useCurrent === useCurrent ? result : null;
+  const available = result.useCurrent === useCurrent ? result : null;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -43,7 +41,6 @@ export function useAutoMessageEmotes(channel: string) {
       if (failed) failures.add(source);
       const availableEmotes = [...sources.kick, ...sources.seventvChannel, ...sources.seventvGlobal];
       setResult({
-        channel,
         useCurrent,
         emotes: availableEmotes,
         loading: pending.size > 0,
@@ -70,11 +67,9 @@ export function useAutoMessageEmotes(channel: string) {
           if (!useCurrent) {
             getKickEmotes(
               {
-                fallbackScope: 'channel',
                 channelSlug: channel,
                 channelId: data.id,
                 channelUserId: data.user_id,
-                canUseSubscriberOnly: false,
               },
               signal,
             ).then(

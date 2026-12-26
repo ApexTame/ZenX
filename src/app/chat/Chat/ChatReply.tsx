@@ -1,12 +1,11 @@
 import type { ChatMessage } from '~/types/chat';
 import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
-import { useChatContext, useOptionalChatDisplay } from '~/app/chat/ChatContext';
+import { useChatContext } from '~/app/chat/ChatContext';
 import ReplyIcon from '~/assets/Icons/ActionIcons/ReplyIcon';
 import { Tooltip } from '~/UI/Tooltip';
 
 export function ChatReply({ message }: { message: ChatMessage }): React.JSX.Element | null {
   const { chatActions, state, settings } = useChatContext();
-  const delegatedTooltips = Boolean(useOptionalChatDisplay()?.delegatedTooltips);
   const reply = message.reply;
   if (!reply) return null;
 
@@ -24,7 +23,7 @@ export function ChatReply({ message }: { message: ChatMessage }): React.JSX.Elem
     </>
   );
 
-  if (canOpenThread && delegatedTooltips) {
+  if (canOpenThread) {
     return (
       <button
         type="button"
@@ -37,9 +36,7 @@ export function ChatReply({ message }: { message: ChatMessage }): React.JSX.Elem
     );
   }
 
-  const tooltip = canOpenThread ? (
-    'View thread'
-  ) : (
+  const tooltip = (
     <span className="zenx-reply-tooltip">
       <span className="zenx-reply-tooltip-username">{reply.username}</span>:{' '}
       <MessageTokens interactiveMentions content={reply.content} emotes={settings.emotes} />
@@ -48,15 +45,9 @@ export function ChatReply({ message }: { message: ChatMessage }): React.JSX.Elem
 
   return (
     <Tooltip content={tooltip} variant="chat">
-      {canOpenThread ? (
-        <button type="button" className="zenx-reply-part" onClick={() => chatActions.openThread(message)}>
-          {preview}
-        </button>
-      ) : (
-        <span className="zenx-reply-part" tabIndex={0}>
-          {preview}
-        </span>
-      )}
+      <span className="zenx-reply-part" tabIndex={0}>
+        {preview}
+      </span>
     </Tooltip>
   );
 }

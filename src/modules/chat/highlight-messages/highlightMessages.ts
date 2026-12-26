@@ -9,7 +9,6 @@ interface HighlightMessageRoleDefinition {
   id: keyof HighlightMessageSettings;
   label: string;
   description: string;
-  badgeKeys: string[];
   color: string;
 }
 
@@ -21,70 +20,60 @@ export const HighlightMessageRoles: HighlightMessageRoleDefinition[] = [
     id: 'staff',
     label: 'Kick Staff',
     description: 'Kick employees and platform staff.',
-    badgeKeys: ['staff', 'kickstaff'],
     color: '#ff8a5b',
   },
   {
     id: 'broadcaster',
     label: 'Broadcaster',
     description: 'The owner of the current channel.',
-    badgeKeys: ['broadcaster'],
     color: '#b794f4',
   },
   {
     id: 'verified',
     label: 'Verified Account',
     description: 'Accounts verified by Kick.',
-    badgeKeys: ['verified'],
     color: '#37c6d0',
   },
   {
     id: 'bot',
     label: 'Bot',
     description: 'Accounts marked as bots by Kick.',
-    badgeKeys: ['bot'],
     color: '#94a3b8',
   },
   {
     id: 'moderator',
     label: 'Moderator',
     description: 'Channel and global moderators.',
-    badgeKeys: ['moderator'],
     color: '#f472b6',
   },
   {
     id: 'vip',
     label: 'VIP',
     description: 'Accounts with the channel VIP role.',
-    badgeKeys: ['vip'],
     color: '#c4b5fd',
   },
   {
     id: 'founder',
     label: 'Founder',
     description: 'Founding subscribers of the channel.',
-    badgeKeys: ['founder'],
     color: '#f59e72',
   },
   {
     id: 'og',
     label: 'OG',
     description: 'Accounts with the Kick OG badge.',
-    badgeKeys: ['og'],
     color: '#67e8a6',
   },
   {
     id: 'subgifter',
     label: 'Sub Gifter',
     description: 'Accounts with a subscription gifting badge.',
-    badgeKeys: ['subgifter'],
     color: '#e879f9',
   },
   {
     id: 'subscriber',
     label: 'Subscriber',
     description: 'Current subscribers of the channel.',
-    badgeKeys: ['subscriber'],
     color: '#5eead4',
   },
 ];
@@ -149,9 +138,6 @@ export function getRoleMessageHighlight(
 
   const badgeKeys = getSenderBadgeKeys(message.sender);
   const isBot = badgeKeys.has('bot') || message.sender.id === BotRixUserId;
-  const role = HighlightMessageRoles.find(
-    ({ id, badgeKeys: roleBadgeKeys }) =>
-      settings[id] && (isBot ? id === 'bot' : id !== 'bot' && roleBadgeKeys.some((key) => badgeKeys.has(key))),
-  );
+  const role = HighlightMessageRoles.find(({ id }) => settings[id] && (isBot ? id === 'bot' : badgeKeys.has(id)));
   return role ? { color: role.color, label: `${role.label} sent a message` } : null;
 }

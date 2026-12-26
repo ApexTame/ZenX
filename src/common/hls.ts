@@ -6,6 +6,17 @@ interface PlaylistVariant {
   bandwidth: number;
 }
 
+export function parseHlsAttributes(value: string): Record<string, string> {
+  const attributes: Record<string, string> = {};
+  const pattern = /([A-Z0-9-]+)=("[^"]*"|[^,]*)/gu;
+
+  for (const [, key, rawValue] of value.matchAll(pattern)) {
+    if (rawValue) attributes[key] = rawValue.replace(/^"|"$/gu, '');
+  }
+
+  return attributes;
+}
+
 export function keepHighestQualityVariant(playlist: string): string {
   if (!playlist.includes('#EXTM3U') || !playlist.includes('#EXT-X-STREAM-INF:')) return playlist;
 

@@ -4,40 +4,24 @@ import { formatSearchTime } from '~/modules/chat/chat-search/core/searchTime';
 import { findSectionAtTime } from '~/modules/chat/chat-search/core/transcript/chapters';
 import { exportTranscriptAsText } from '~/modules/chat/chat-search/core/transcript/transcriptLoader';
 import { searchTranscript } from '~/modules/chat/chat-search/core/transcript/transcriptSearch';
-import { EmptyTranscriptIndex } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
-import { getVodTranscriptEntry } from '~/modules/chat/chat-search/core/transcript/vodTranscriptHub';
-import type { VodTranscriptHubSnapshot } from '~/modules/chat/chat-search/core/transcript/vodTranscriptHub';
+import {
+  getIdleTranscriptSnapshot,
+  getVodTranscriptEntry,
+} from '~/modules/chat/chat-search/core/transcript/vodTranscriptHub';
 import { normalizeTranscriptText } from '~/modules/chat/chat-search/core/transcript/transcriptText';
 import { vodPlayback } from '~/store/vodPlayback';
 
 export type TranscriptStatus = 'idle' | 'loading' | 'ready' | 'unavailable' | 'error';
 export type TranscriptBrowseView = 'sections' | 'transcript';
 
-const IdleHubSnapshot: VodTranscriptHubSnapshot = {
-  videoId: '',
-  channelSlug: '',
-  status: 'idle',
-  activeTrack: null,
-  index: EmptyTranscriptIndex,
-  loadedSegments: 0,
-  totalSegments: 0,
-  duration: 0,
-  done: false,
-  error: null,
-};
-
 const noopSubscribe = (): (() => void) => (): void => undefined;
-const getIdleSnapshot = (): VodTranscriptHubSnapshot => IdleHubSnapshot;
 
 export function useVodTranscript(active: boolean, isVod: boolean, pageDocument: Document) {
   const playback = useSyncExternalStore(vodPlayback.subscribe, vodPlayback.getSnapshot, vodPlayback.getSnapshot);
   const [query, setQueryState] = useState('');
   const [newestFirst, setNewestFirst] = useState(false);
   const [preferredView, setPreferredView] = useState<TranscriptBrowseView>('sections');
-  const [searchViewState, setSearchViewState] = useState<{ query: string; view: TranscriptBrowseView }>({
-    query: '',
-    view: 'transcript',
-  });
+  const [searchView, setSearchView] = useState<TranscriptBrowseView>('transcript');
   const attemptedManifest = useRef<string | null>(null);
 
   const route = getKickRoute(pageDocument.location.pathname, pageDocument.location.search);
@@ -52,8 +36,8 @@ export function useVodTranscript(active: boolean, isVod: boolean, pageDocument: 
 
   const hubSnapshot = useSyncExternalStore(
     entry ? entry.subscribe : noopSubscribe,
-    entry ? entry.getSnapshot : getIdleSnapshot,
-    getIdleSnapshot,
+    entry ? entry.getSnapshot : getIdleTranscriptSnapshot,
+    getIdleTranscriptSnapshot,
   );
 
   useEffect(() => {
@@ -79,7 +63,6 @@ export function useVodTranscript(active: boolean, isVod: boolean, pageDocument: 
   const sections = hubSnapshot.index.sections;
   const hasQuery = Boolean(query.trim());
 
-  // When searching, compute which sections match (by spoken hits, title, or keywords) and per-section hit counts.
   const { visibleSections, sectionHitCounts } = useMemo(() => {
     const hitCounts = new Map<string, number>();
     if (!hasQuery || !sections.length) {
@@ -104,24 +87,18 @@ export function useVodTranscript(active: boolean, isVod: boolean, pageDocument: 
 
   const setQuery = useCallback((nextQuery: string): void => {
     setQueryState(nextQuery);
-    if (nextQuery.trim()) {
-      setSearchViewState({ query: nextQuery, view: 'transcript' });
-    }
+    if (nextQuery.trim()) setSearchView('transcript');
   }, []);
 
   const setViewMode = useCallback(
     (mode: TranscriptBrowseView): void => {
-      if (hasQuery) {
-        setSearchViewState({ query, view: mode });
-      } else {
-        setPreferredView(mode);
-      }
+      if (hasQuery) setSearchView(mode);
+      else setPreferredView(mode);
     },
-    [hasQuery, query],
+    [hasQuery],
   );
 
-  const activeSearchView = searchViewState.query === query ? searchViewState.view : 'transcript';
-  const desiredView = hasQuery ? activeSearchView : preferredView;
+  const desiredView = hasQuery ? searchView : preferredView;
   const effectiveView: TranscriptBrowseView =
     sections.length > 0 && desiredView === 'sections' ? 'sections' : 'transcript';
 

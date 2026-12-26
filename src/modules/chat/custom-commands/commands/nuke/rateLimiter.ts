@@ -16,18 +16,12 @@ export function waitAbortable(milliseconds: number, signal: AbortSignal): Promis
  * Allows short bursts for fast spam response while pacing sustained waves and backing off on HTTP 429.
  */
 export class NukeRateLimiter {
-  private readonly capacity: number;
-  private readonly refillIntervalMs: number;
-  private tokens: number;
+  private readonly capacity = 6;
+  private readonly refillIntervalMs = 240;
+  private tokens: number = this.capacity;
   private lastRefillAt = Date.now();
   private backoffUntil = 0;
   private consecutiveRateLimits = 0;
-
-  constructor(capacity = 6, refillIntervalMs = 240) {
-    this.capacity = capacity;
-    this.refillIntervalMs = refillIntervalMs;
-    this.tokens = capacity;
-  }
 
   get isBackingOff(): boolean {
     return this.backoffUntil > Date.now();

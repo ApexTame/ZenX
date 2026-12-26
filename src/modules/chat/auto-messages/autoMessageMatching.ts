@@ -1,5 +1,4 @@
 import { parseChatEvent } from '~/common/chat/events';
-import { parseLiveChatMessage } from '~/common/chat/messages';
 import { isMessageTrigger } from '~/modules/chat/auto-messages/autoMessageRules';
 import type { AutoMessageRule } from '~/modules/chat/auto-messages/autoMessageRules';
 import type { RealtimeEvent } from '~/types/events';
@@ -17,9 +16,9 @@ export interface AutoMessageEvent {
 const normalize = (value: string): string => value.normalize('NFKC').toLowerCase().replace(/\s+/gu, ' ').trim();
 
 export function parseAutoMessageEvent(event: RealtimeEvent): AutoMessageEvent | null {
-  const message = event.message ?? parseLiveChatMessage(event.name, event.data);
+  const message = event.message;
   if (message) {
-    if (message.moderationState || message.autoModeration) return null;
+    if (message.moderationState || message.moderationActive || message.autoModeration) return null;
     const createdAt = Date.parse(message.createdAt);
     return {
       id: message.id,

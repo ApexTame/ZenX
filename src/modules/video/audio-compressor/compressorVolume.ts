@@ -1,17 +1,6 @@
-import { findFiberParent, getReactHost, watchReactComponents } from '~/composables/UseReactHook';
-
-export interface CompressorNativePlayer {
-  getHTMLVideoElement: () => HTMLVideoElement;
-  getVolume: () => number;
-  setVolume: (volume: number) => void;
-  setMuted: (muted: boolean) => void;
-}
-
-interface NativeVolumeControlProps {
-  volume: number;
-  isVolumeSliding: boolean;
-  setVolume: unknown;
-}
+import { getReactHost, watchReactComponents } from '~/composables/UseReactHook';
+import { getVolumeControl } from '~/modules/video/playerMedia';
+import type { AudioPlayer, VolumeControl } from '~/modules/video/playerMedia';
 
 const forcedVideos = new WeakSet<HTMLVideoElement>();
 
@@ -19,7 +8,7 @@ export function isCompressorVolumeForced(video: HTMLVideoElement): boolean {
   return forcedVideos.has(video);
 }
 
-export function forceCompressorVolume(player: CompressorNativePlayer, host: HTMLElement): () => void {
+export function forceCompressorVolume(player: AudioPlayer, host: HTMLElement): () => void {
   const video = player.getHTMLVideoElement();
   const savedVolume = player.getVolume();
   const originalSetVolume = player.setVolume;
@@ -57,19 +46,11 @@ export function forceCompressorVolume(player: CompressorNativePlayer, host: HTML
 }
 
 function hideVolumeControls(video: HTMLVideoElement, host: HTMLElement): () => void {
-  return watchReactComponents<NativeVolumeControlProps, HTMLElement>({
+  return watchReactComponents<VolumeControl, HTMLElement>({
     document: video.ownerDocument,
     prop: 'isVolumeSliding',
     identify: (fiber) => {
-      const props = fiber.memoizedProps;
-      if (
-        typeof props?.volume !== 'number' ||
-        typeof props.isVolumeSliding !== 'boolean' ||
-        typeof props.setVolume !== 'function' ||
-        !findFiberParent(fiber, (parent) => parent.stateNode === host, 60)
-      ) {
-        return null;
-      }
+      if (!getVolumeControl(fiber, host)) return null;
       const element = getReactHost(fiber);
       return element ? { key: '', data: element } : null;
     },

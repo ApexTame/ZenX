@@ -1,5 +1,5 @@
+import type { VolumePlayer } from '~/modules/video/playerMedia';
 import { useWheelVolume } from '~/modules/video/volume-on-mouse-wheel/useWheelVolume';
-import type { VolumePlayer } from '~/modules/video/volume-on-mouse-wheel/useWheelVolume';
 
 export function VolumePopup({ host, player }: { host: HTMLElement; player: VolumePlayer }): React.JSX.Element {
   const { popupRef, valueRef, fillRef } = useWheelVolume(host, player);

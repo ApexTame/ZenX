@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import type { MediaDownloadFormat, MediaVariant } from '~/lib/mediaDownload';
+import type { MediaDownloadFormat, MediaDownloadProgress, MediaVariant } from '~/lib/mediaDownload';
 import {
   estimateMediaDownloadBytes,
   formatMediaDownloadBytes,
+  getDownloadFileName,
   sanitizeMediaFileName,
   downloadMedia,
   loadMediaVariants,
@@ -18,25 +19,10 @@ interface QualityState {
   error: string;
 }
 
-interface DownloadProgress {
-  completedSegments: number;
-  totalSegments: number;
-  downloadedBytes: number;
-}
-
 interface DownloadState {
   status: 'idle' | 'downloading' | 'error';
   error: string;
-  progress: DownloadProgress;
-}
-
-function getExtension(format: MediaDownloadFormat): string {
-  return format === 'mp4' ? '.mp4' : '.mp3';
-}
-
-function getDownloadFileName(value: string, format: MediaDownloadFormat): string {
-  const baseName = value.replace(/\.(?:mp3|mp4|ts)$/iu, '');
-  return `${sanitizeMediaFileName(baseName)}${getExtension(format)}`;
+  progress: MediaDownloadProgress;
 }
 
 export function useVodDownloader(playback: VodPlayback, host: HTMLElement) {
@@ -54,7 +40,7 @@ export function useVodDownloader(playback: VodPlayback, host: HTMLElement) {
   const [download, setDownload] = useState<DownloadState>({
     status: 'idle',
     error: '',
-    progress: { completedSegments: 0, totalSegments: 0, downloadedBytes: 0 },
+    progress: { completedSegments: 0, totalSegments: 0 },
   });
   const { status: state, error, progress } = download;
   const downloadController = useRef<AbortController | null>(null);
@@ -134,7 +120,7 @@ export function useVodDownloader(playback: VodPlayback, host: HTMLElement) {
     setDownload({
       status: 'downloading',
       error: '',
-      progress: { completedSegments: 0, totalSegments: 0, downloadedBytes: 0 },
+      progress: { completedSegments: 0, totalSegments: 0 },
     });
 
     try {

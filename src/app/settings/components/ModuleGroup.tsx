@@ -36,15 +36,7 @@ const ModuleParentGroup = memo(function ModuleParentGroup({
 
   return (
     <div className="zenx-options-group" data-expanded={expanded || undefined}>
-      {module.control === 'EDITOR' ? (
-        <EditorControl
-          module={module}
-          definitions={definitions}
-          notice={notice}
-          parentDisabled={parentDisabled}
-          onOpen={onEditorOpen}
-        />
-      ) : (
+      {module.control !== 'EDITOR' && (
         <ModuleControl module={module} definitions={definitions} notice={notice} parentDisabled={parentDisabled} />
       )}
 
@@ -74,25 +66,11 @@ const ModuleParentGroup = memo(function ModuleParentGroup({
   );
 });
 
-export const ModuleGroup = memo(function ModuleGroup({
-  group,
-  definitions,
-  moduleNoticeIds,
-  parentDisabled = false,
-  onEditorOpen,
-}: ModuleGroupProps): React.JSX.Element {
-  if (group.children.length) {
-    return (
-      <ModuleParentGroup
-        group={group}
-        definitions={definitions}
-        moduleNoticeIds={moduleNoticeIds}
-        parentDisabled={parentDisabled}
-        onEditorOpen={onEditorOpen}
-      />
-    );
-  }
+export const ModuleGroup = memo(function ModuleGroup(props: ModuleGroupProps): React.JSX.Element {
+  const { group } = props;
+  if (group.children.length) return <ModuleParentGroup {...props} />;
 
+  const { definitions, moduleNoticeIds, parentDisabled = false, onEditorOpen } = props;
   const { module } = group;
   const notice = moduleNoticeIds.has(module.id);
 

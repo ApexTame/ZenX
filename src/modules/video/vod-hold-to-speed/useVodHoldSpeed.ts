@@ -5,8 +5,6 @@ import { getPlayerVideo } from '~/composables/usePlayerHost';
 
 interface Press {
   pointerId: number;
-  player: HTMLElement;
-  video: HTMLVideoElement;
   timer: number;
   previousRate: number | null;
 }
@@ -26,7 +24,7 @@ export function useVodHoldSpeed(player: HTMLElement, video: HTMLVideoElement) {
     if (!pageWindow) return;
     const listeners = new AbortController();
     let press: Press | null = null;
-    let suppressedClickPlayer: HTMLElement | null = null;
+    let suppressNextClick = false;
     let clearClickTimer = 0;
     const timelines = new Set<HTMLElement>();
     const stopTimeline = watchReactHost(
@@ -53,12 +51,12 @@ export function useVodHoldSpeed(player: HTMLElement, video: HTMLVideoElement) {
       setSpeed(null);
       if (current.previousRate === null) return;
 
-      current.video.playbackRate = current.previousRate;
+      video.playbackRate = current.previousRate;
       if (!suppressClick) return;
-      suppressedClickPlayer = current.player;
+      suppressNextClick = true;
       pageWindow.clearTimeout(clearClickTimer);
       clearClickTimer = pageWindow.setTimeout((): void => {
-        suppressedClickPlayer = null;
+        suppressNextClick = false;
         clearClickTimer = 0;
       }, 250);
     };
@@ -83,7 +81,7 @@ export function useVodHoldSpeed(player: HTMLElement, video: HTMLVideoElement) {
       }
       for (const timeline of timelines) if (timeline.contains(target)) return;
 
-      const pending: Press = { pointerId: event.pointerId, player, video, timer: 0, previousRate: null };
+      const pending: Press = { pointerId: event.pointerId, timer: 0, previousRate: null };
       press = pending;
       pending.timer = pageWindow.setTimeout((): void => {
         if (press !== pending || !video.isConnected || video.paused || video.ended) return;
@@ -98,9 +96,8 @@ export function useVodHoldSpeed(player: HTMLElement, video: HTMLVideoElement) {
       if (event.pointerId === press?.pointerId) release(event.type === 'pointerup');
     };
     const onClick = (event: MouseEvent): void => {
-      const player = suppressedClickPlayer;
-      if (!player) return;
-      suppressedClickPlayer = null;
+      if (!suppressNextClick) return;
+      suppressNextClick = false;
       pageWindow.clearTimeout(clearClickTimer);
       clearClickTimer = 0;
       if (!(event.target instanceof Node) || !player.contains(event.target)) return;

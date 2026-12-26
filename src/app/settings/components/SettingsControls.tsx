@@ -24,6 +24,10 @@ interface SettingsControlsProps {
 
 const InitialVisibleSubcategories = 2;
 
+function findSubcategory(container: HTMLElement, categoryId: number, subcategoryId: string): HTMLElement | null {
+  return container.querySelector<HTMLElement>(`#${CSS.escape(getSubcategoryAnchorId(categoryId, subcategoryId))}`);
+}
+
 const SettingsControls = memo(function SettingsControls({
   categoryId,
   categoryName,
@@ -62,9 +66,7 @@ const SettingsControls = memo(function SettingsControls({
     const orderedIds: string[] = [];
     const elementToId = new Map<Element, string>();
     for (const subcategory of renderedSubcategories) {
-      const element = container.querySelector<HTMLElement>(
-        `#${CSS.escape(getSubcategoryAnchorId(categoryId, subcategory.id))}`,
-      );
+      const element = findSubcategory(container, categoryId, subcategory.id);
       if (!element) continue;
       orderedIds.push(subcategory.id);
       elementToId.set(element, subcategory.id);
@@ -94,7 +96,6 @@ const SettingsControls = memo(function SettingsControls({
       }
     };
 
-    // Pure IntersectionObserver tracking (zero scroll listeners, ResizeObservers, or layout reads).
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -142,9 +143,7 @@ const SettingsControls = memo(function SettingsControls({
         .filter((module) => moduleNoticeIds.has(module.id))
         .map((module) => module.id);
       if (!unreadIds.length) continue;
-      const element = container.querySelector<HTMLElement>(
-        `#${CSS.escape(getSubcategoryAnchorId(categoryId, subcategory.id))}`,
-      );
+      const element = findSubcategory(container, categoryId, subcategory.id);
       if (element) unreadByElement.set(element, unreadIds);
     }
     if (!unreadByElement.size) return;

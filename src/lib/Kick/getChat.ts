@@ -37,8 +37,6 @@ export async function getReplayChatHistory(
   cursorUs: string,
   signal?: AbortSignal,
 ): Promise<ReplayHistoryPage> {
-  if (!cursorUs) throw new Error('Replay chat requires a microsecond cursor.');
-
   const query = new URLSearchParams({ cursor: cursorUs });
   replayRequests += 1;
   try {
@@ -125,7 +123,6 @@ function waitForReplayIdle(signal: AbortSignal): Promise<void> {
       signal.removeEventListener('abort', stop);
     };
     const ready = (): void => {
-      if (replayRequests) return;
       cleanup();
       resolve();
     };

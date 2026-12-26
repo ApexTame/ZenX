@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import KicksIcon from '~/assets/Icons/Kick/KicksIcon';
 import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
 import { ChatMessage, ModerationLabel } from '~/app/chat/Chat/ChatMessage';
-import { getKicksMessage, useOptionalChatDisplay } from '~/app/chat/ChatContext';
+import { getKicksMessage, useChatDisplay } from '~/app/chat/ChatContext';
 import { formatLocaleNumber } from '~/common/locale';
 import { useChatSender } from '~/composables/chat/useChatSender';
 import type { ChatEvent } from '~/types/events';
@@ -13,10 +13,6 @@ interface KicksEventProps {
   event: Extract<ChatEvent, { kind: 'kicks' }>;
   emotes: EmoteMap;
   showModerationState: boolean;
-}
-
-interface GiftTheme {
-  accent: string;
 }
 
 interface GiftStyle extends React.CSSProperties {
@@ -47,10 +43,6 @@ function getGiftImageUrl(event: Extract<ChatEvent, { kind: 'kicks' }>): string {
   return imageSlug ? `https://files.kick.com/kicks/gifts/${imageSlug}.webp` : '';
 }
 
-function getGiftTheme(event: Extract<ChatEvent, { kind: 'kicks' }>): GiftTheme {
-  return giftThemes.find((theme) => event.amount >= theme.amount) ?? { accent: '#53fc18' };
-}
-
 function InlineKicksEvent({
   event,
   emotes,
@@ -75,13 +67,13 @@ function InlineKicksEvent({
 
 export function KicksEvent({ event, emotes, showModerationState }: KicksEventProps): React.JSX.Element {
   const [showArtwork, setShowArtwork] = useState(true);
-  const kicks = useOptionalChatDisplay()?.kicks;
+  const { kicks } = useChatDisplay();
   const display = event.amount < 500 ? kicks?.smallGifts : kicks?.largeGifts;
 
   const imageUrl = getGiftImageUrl(event);
-  const theme = getGiftTheme(event);
+  const accent = giftThemes.find((theme) => event.amount >= theme.amount)?.accent ?? '#53fc18';
   const style: GiftStyle = {
-    '--zenx-kicks-accent': theme.accent,
+    '--zenx-kicks-accent': accent,
     '--zenx-kicks-username': event.usernameColor || '#ffffff',
   };
 
@@ -123,7 +115,6 @@ export function KicksEvent({ event, emotes, showModerationState }: KicksEventPro
             <div
               className="kicks-message kicks-message-body zenx-user-message"
               data-deleted={moderationState ? '' : undefined}
-              data-moderation={moderationState}
             >
               {moderationState ? <del>{note}</del> : note}
               {moderationState && <ModerationLabel state={moderationState} />}

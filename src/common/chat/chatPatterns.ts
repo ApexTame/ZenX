@@ -37,13 +37,9 @@ export function normalizeChatText(text: string): string {
 
 function readQuantifier(source: string, index: number): { unbounded: boolean; variable: boolean; end: number } | null {
   const ch = source[index];
-  if (ch === '*' || ch === '+') {
+  if (ch === '*' || ch === '+' || ch === '?') {
     const lazy = source[index + 1] === '?' ? 1 : 0;
-    return { unbounded: true, variable: true, end: index + 1 + lazy };
-  }
-  if (ch === '?') {
-    const lazy = source[index + 1] === '?' ? 1 : 0;
-    return { unbounded: false, variable: true, end: index + 1 + lazy };
+    return { unbounded: ch !== '?', variable: true, end: index + 1 + lazy };
   }
   if (ch !== '{') return null;
 

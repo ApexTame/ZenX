@@ -48,10 +48,14 @@ export function getReactFiber(element: Element): ReactFiber | null {
   return null;
 }
 
+export function getRootFiber(fiber: ReactFiber): ReactFiber {
+  while (fiber.return) fiber = fiber.return;
+  return fiber;
+}
+
 export function getCurrentReactFiber<Props extends object>(fiber: ReactFiber<Props>): ReactFiber<Props> {
   if (!fiber.alternate) return fiber;
-  let root: ReactFiber = fiber;
-  while (root.return) root = root.return;
+  const root = getRootFiber(fiber);
   const current = (root.stateNode as { current?: ReactFiber } | null)?.current;
   return current && current !== root ? fiber.alternate : fiber;
 }
@@ -99,12 +103,7 @@ export function getReactRoot(pageDocument: Document): ReactFiber | null {
   const candidates: Node[] = [pageDocument, pageDocument.documentElement];
   if (pageDocument.body) candidates.push(pageDocument.body, ...pageDocument.body.children);
   for (const node of candidates) {
-    if (
-      node instanceof Element &&
-      (node.localName.startsWith('zenx-') || (typeof node.id === 'string' && node.id.startsWith('zenx-')))
-    ) {
-      continue;
-    }
+    if (node instanceof Element && hasZenxPrefix(node)) continue;
     for (const key of Object.keys(node)) {
       if (!key.startsWith('__reactContainer$')) continue;
       const root = readContainerFiber(node, key);
@@ -121,8 +120,7 @@ export function getReactRoot(pageDocument: Document): ReactFiber | null {
 export function visitReactFibers(root: ReactFiber, visit: (fiber: ReactFiber) => void): void {
   const pending = [root];
   while (pending.length) {
-    const fiber = pending.pop();
-    if (!fiber) continue;
+    const fiber = pending.pop()!;
     visit(fiber);
     for (let child = fiber.child; child; child = child.sibling) pending.push(child);
   }
@@ -151,19 +149,6 @@ export function findReactComponent<Props extends object>(
   return null;
 }
 
-export function findReactHost(
-  matches: (props: Record<string, unknown>, fiber: ReactFiber) => boolean,
-  pageDocument: Document = document,
-): HTMLElement | null {
-  const fiber = findReactComponent<Record<string, unknown>>(
-    (candidate) =>
-      typeof candidate.type === 'string' &&
-      Boolean(candidate.memoizedProps && matches(candidate.memoizedProps, candidate)),
-    getReactRoot(pageDocument),
-  );
-  return fiber?.stateNode instanceof HTMLElement ? fiber.stateNode : null;
-}
-
 type Render<Props> = (this: unknown, props: Props) => unknown;
 
 interface Match<Data> {
@@ -171,7 +156,7 @@ interface Match<Data> {
   data: Data;
 }
 
-export type FiberFilter = 'all' | 'host' | 'function' | 'class' | 'provider' | 'root';
+type FiberFilter = 'host' | 'function' | 'class' | 'provider' | 'root';
 
 interface HookOptions<Props extends object, Data> {
   identify: (fiber: ReactFiber<Props>) => Match<Data> | null;
@@ -196,7 +181,6 @@ export interface HostWatchOptions {
 }
 
 interface ScannedFibers {
-  all: ReactFiber[];
   host: ReactFiber[];
   function: ReactFiber[];
   class: ReactFiber[];
@@ -264,18 +248,17 @@ function getSubscriptionFibers(scanned: ScannedFibers, entry: WatcherSubscriptio
 export function watchReactHost(
   matches: (props: Record<string, unknown>, fiber: ReactFiber) => boolean,
   mount: (element: HTMLElement, fiber: ReactFiber) => () => void,
-  documentOrOptions: Document | HostWatchOptions = document,
+  options: HostWatchOptions = {},
 ): () => void {
-  const isOptions = !('documentElement' in documentOrOptions);
-  const pageDocument = isOptions ? (documentOrOptions.document ?? document) : documentOrOptions;
+  const pageDocument = options.document ?? document;
   return watchReactComponents<Record<string, unknown>, HTMLElement>({
     document: pageDocument,
     filter: 'host',
-    hostId: isOptions ? documentOrOptions.id : undefined,
-    hostTestId: isOptions ? documentOrOptions.testId : undefined,
-    hostTag: isOptions ? documentOrOptions.tag : undefined,
-    prop: isOptions ? documentOrOptions.prop : undefined,
-    enabled: isOptions ? documentOrOptions.enabled : undefined,
+    hostId: options.id,
+    hostTestId: options.testId,
+    hostTag: options.tag,
+    prop: options.prop,
+    enabled: options.enabled,
     identify: (fiber) => {
       if (typeof fiber.type !== 'string' || !fiber.memoizedProps || !matches(fiber.memoizedProps, fiber)) return null;
       return fiber.stateNode instanceof HTMLElement
@@ -322,7 +305,11 @@ export function createActiveElementTracker<T extends HTMLElement>(onChange: (act
   };
 }
 
-function isZenxHostTag(tagName: string | undefined): boolean {
+export function hasZenxPrefix(element: Element): boolean {
+  return element.localName.startsWith('zenx-') || (typeof element.id === 'string' && element.id.startsWith('zenx-'));
+}
+
+export function isZenxHostTag(tagName: string | undefined): boolean {
   return tagName === 'ZENX-ROOT' || tagName === 'ZENX-CONTAINER';
 }
 
@@ -418,8 +405,6 @@ function createWatcher(pageDocument: Document) {
   };
 
   const scan = (): void => {
-    if (cooldownTimer) window.clearTimeout(cooldownTimer);
-    cooldownTimer = 0;
     if (commitTimer) window.clearTimeout(commitTimer);
     commitTimer = 0;
     commitPendingSince = 0;
@@ -428,7 +413,6 @@ function createWatcher(pageDocument: Document) {
     const activeSubscribers = [...subscribers];
     const disabledSubscribers = new WeakSet<WatcherSubscription>();
 
-    let needAll = false;
     let needHost = false;
     let needFunction = false;
     let needClass = false;
@@ -436,7 +420,6 @@ function createWatcher(pageDocument: Document) {
     let requestedIds: Set<string> | null = null;
     let requestedTestIds: Set<string> | null = null;
     let requestedTags: Set<string> | null = null;
-    let requestedProps: string[] | null = null;
     let requestedPropsSet: Set<string> | null = null;
 
     for (let i = 0; i < activeSubscribers.length; i += 1) {
@@ -456,20 +439,15 @@ function createWatcher(pageDocument: Document) {
         for (let j = 0; j < sub.hostTags.length; j += 1) requestedTags.add(sub.hostTags[j]!);
       } else if (sub.prop !== undefined) {
         requestedPropsSet ??= new Set();
-        if (!requestedPropsSet.has(sub.prop)) {
-          requestedPropsSet.add(sub.prop);
-          requestedProps ??= [];
-          requestedProps.push(sub.prop);
-        }
-      } else if (sub.filter === 'all') needAll = true;
-      else if (sub.filter === 'host') needHost = true;
+        requestedPropsSet.add(sub.prop);
+      } else if (sub.filter === 'host') needHost = true;
       else if (sub.filter === 'function') needFunction = true;
       else if (sub.filter === 'class') needClass = true;
       else if (sub.filter === 'provider') needProvider = true;
     }
 
+    const requestedProps = requestedPropsSet ? [...requestedPropsSet] : null;
     const scanned: ScannedFibers = {
-      all: needAll ? [] : emptyFibers,
       host: needHost ? [] : emptyFibers,
       function: needFunction ? [] : emptyFibers,
       class: needClass ? [] : emptyFibers,
@@ -483,8 +461,7 @@ function createWatcher(pageDocument: Document) {
 
     if (
       root &&
-      (needAll ||
-        needHost ||
+      (needHost ||
         needFunction ||
         needClass ||
         needProvider ||
@@ -497,7 +474,6 @@ function createWatcher(pageDocument: Document) {
       try {
         while (scanStack.length) {
           const fiber = scanStack.pop()!;
-          if (needAll) scanned.all.push(fiber);
           const fiberType = fiber.type;
           const typeOf = typeof fiberType;
           const props = fiber.memoizedProps as Record<string, unknown> | null;
@@ -614,16 +590,12 @@ function createWatcher(pageDocument: Document) {
     return false;
   };
   const isZenxFiber = (initial: ReactFiber | null): boolean => {
-    let fiber = initial;
-    while (fiber?.return) fiber = fiber.return;
-    const container = (fiber?.stateNode as { containerInfo?: Element } | undefined)?.containerInfo;
+    if (!initial) return false;
+    const container = (getRootFiber(initial).stateNode as { containerInfo?: Element } | undefined)?.containerInfo;
     return isZenxHostTag(container?.tagName);
   };
   const isZenxPortalElement = (node: Node): boolean =>
-    node instanceof Element &&
-    (node.localName.startsWith('zenx-') ||
-      (typeof node.id === 'string' && node.id.startsWith('zenx-')) ||
-      isZenxFiber(getReactFiber(node)));
+    node instanceof Element && (hasZenxPrefix(node) || isZenxFiber(getReactFiber(node)));
   const observer = new MutationObserver((records) => {
     // A deferred continuation still uses the previous snapshot.
     if (scanning ? pending : scheduled) return;
@@ -637,22 +609,13 @@ function createWatcher(pageDocument: Document) {
         if (isInsideZenxHost(target)) continue;
         let hasElement = false;
         let allZenxPortals = true;
-        for (const node of record.addedNodes) {
-          if (!(node instanceof Element)) continue;
-          hasElement = true;
-          if (!isZenxPortalElement(node)) {
-            allZenxPortals = false;
-            break;
-          }
-        }
-        if (allZenxPortals) {
-          for (const node of record.removedNodes) {
+        for (let i = 0; i < 2 && allZenxPortals; i += 1) {
+          const nodes = i === 0 ? record.addedNodes : record.removedNodes;
+          for (const node of nodes) {
             if (!(node instanceof Element)) continue;
             hasElement = true;
-            if (!isZenxPortalElement(node)) {
-              allZenxPortals = false;
-              break;
-            }
+            allZenxPortals = isZenxPortalElement(node);
+            if (!allZenxPortals) break;
           }
         }
         if (hasElement && allZenxPortals) continue;
@@ -679,10 +642,9 @@ function createWatcher(pageDocument: Document) {
       if (isZenxFiber(targetFiber)) continue;
       changed = true;
       if (
-        record.type === 'attributes' &&
-        (record.attributeName === 'id' ||
-          record.attributeName === 'data-testid' ||
-          (record.attributeName === 'data-state' && target.getAttribute('data-state') === 'open'))
+        record.attributeName === 'id' ||
+        record.attributeName === 'data-testid' ||
+        (record.attributeName === 'data-state' && target.getAttribute('data-state') === 'open')
       ) {
         schedule();
         return;
@@ -745,7 +707,7 @@ export function watchReactComponents<Props extends object, Data>({
   hook,
   afterSync,
   document: pageDocument = document,
-  filter = 'all',
+  filter = 'host',
   hostId,
   hostTestId,
   hostTag,

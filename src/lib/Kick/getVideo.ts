@@ -176,11 +176,8 @@ export async function getVodPlayback(videoId: string, signal?: AbortSignal): Pro
   return normalizeVodPlayback(payload, videoId);
 }
 
-async function resolveVodManifestFromPlayback(
-  videoId: string,
-  signal?: AbortSignal,
-): Promise<ResolvedVodManifest | null> {
-  const normalized = await getVodPlayback(videoId, signal);
+async function resolveVodManifestFromPlayback(videoId: string): Promise<ResolvedVodManifest | null> {
+  const normalized = await getVodPlayback(videoId);
   if (!normalized) return null;
   return {
     manifestUrl: normalized.manifestUrl,
@@ -190,15 +187,11 @@ async function resolveVodManifestFromPlayback(
   };
 }
 
-async function resolveVodManifestFromVideoApi(
-  videoId: string,
-  signal?: AbortSignal,
-): Promise<ResolvedVodManifest | null> {
+async function resolveVodManifestFromVideoApi(videoId: string): Promise<ResolvedVodManifest | null> {
   const payload = asRecord(
     await kickOptionalJson(`${KickApi.origin}/api/v1/video/${encodeURIComponent(videoId)}`, {
       cache: 'no-store',
       webPlatform: false,
-      signal,
     }),
   );
   const livestream = asRecord(payload?.livestream);
@@ -218,9 +211,8 @@ async function resolveVodManifestFromVideoApi(
 async function resolveVodManifestFromListings(
   channelSlug: string,
   normalizedId: string,
-  signal?: AbortSignal,
 ): Promise<ResolvedVodManifest | null> {
-  const v2Videos = await getChannelVideoRecords(channelSlug, signal);
+  const v2Videos = await getChannelVideoRecords(channelSlug);
   const directMatch = v2Videos.find((entry) => {
     const nested = asRecord(entry.video);
     const uuid = readString(nested, 'uuid');
@@ -244,7 +236,7 @@ async function resolveVodManifestFromListings(
   const channelId = v2Videos.map((entry) => readPositiveInteger(entry.channel_id)).find((id) => id !== null) ?? null;
   if (channelId === null) return null;
 
-  const v1Videos = await getChannelVideos(channelId, signal);
+  const v1Videos = await getChannelVideos(channelId);
   const target = v1Videos.find((entry) => String(entry.id ?? '').toLowerCase() === normalizedId);
   const targetStartRaw = readString(target ?? null, 'start_time');
   if (!target || !targetStartRaw) return null;

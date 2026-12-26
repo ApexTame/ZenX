@@ -1,6 +1,6 @@
 import { asRecord } from '~/common/objects';
-import { findFiberParent, findReactComponent, watchReactComponents } from '~/composables/UseReactHook';
-import { createObjectId } from '~/composables/usePlayerHost';
+import { findFiberParent, watchReactComponents } from '~/composables/UseReactHook';
+import { watchQueryClients } from '~/modules/layout/kickQueries';
 import {
   createStreamStartTimeIndex,
   extractDirectStartTime,
@@ -10,31 +10,8 @@ import {
   toStreamIdentifier,
 } from '~/modules/layout/stream-card-uptime/StreamCardUptime';
 import type { ReactFiber } from '~/composables/UseReactHook';
+import type { KickQuery, KickQueryClient } from '~/modules/layout/kickQueries';
 import type { StreamCardIdentity } from '~/modules/layout/stream-card-uptime/StreamCardUptime';
-
-interface QueryState {
-  data: unknown;
-  dataUpdatedAt?: number;
-}
-
-interface KickQuery {
-  queryKey: readonly unknown[];
-  state: QueryState;
-}
-
-interface KickQueryCacheEvent {
-  type: string;
-  query?: KickQuery;
-}
-
-interface KickQueryCache {
-  getAll: () => KickQuery[];
-  subscribe: (listener: (event: KickQueryCacheEvent) => void) => () => void;
-}
-
-interface KickQueryClient {
-  getQueryCache: () => KickQueryCache;
-}
 
 interface ThumbnailCardMatch {
   host: HTMLElement;
@@ -49,14 +26,6 @@ interface MountedBadge {
 
 const MaxOwnerDepth = 16;
 const RefreshIntervalMs = 60_000;
-
-function asQueryClient(value: unknown): KickQueryClient | null {
-  const record = asRecord(value);
-  if (!record || typeof record.getQueryCache !== 'function') return null;
-  const cache = asRecord((record.getQueryCache as () => unknown)());
-  if (!cache || typeof cache.getAll !== 'function' || typeof cache.subscribe !== 'function') return null;
-  return record as unknown as KickQueryClient;
-}
 
 function getCardLivestream(fiber: ReactFiber): Record<string, unknown> | null {
   const livestream = asRecord(asRecord(fiber.memoizedProps)?.livestream);
@@ -99,7 +68,6 @@ function identifyThumbnailCard(fiber: ReactFiber): { key: string; data: Thumbnai
 export function mountStreamCardUptime(): () => void {
   const startTimes = createStreamStartTimeIndex();
   const badges = new Set<MountedBadge>();
-  const clients = new WeakMap<KickQueryClient, { users: number; dispose: () => void }>();
   const indexedQueries = new WeakMap<KickQuery, unknown>();
   let timer = 0;
 
@@ -181,49 +149,7 @@ export function mountStreamCardUptime(): () => void {
     };
   };
 
-  const retainClient = (client: KickQueryClient): (() => void) => {
-    let entry = clients.get(client);
-    if (!entry) {
-      entry = { users: 0, dispose: attachQueryClient(client) };
-      clients.set(client, entry);
-    }
-    entry.users += 1;
-    let released = false;
-    return (): void => {
-      if (released) return;
-      released = true;
-      entry.users -= 1;
-      if (entry.users > 0) return;
-      clients.delete(client);
-      entry.dispose();
-    };
-  };
-
-  // Attach immediately when enabled on an already-hydrated page so initial badges resolve on the first scan.
-  const initialClient = asQueryClient(
-    findReactComponent<Record<string, unknown>>(
-      (fiber) =>
-        typeof fiber.type === 'object' &&
-        fiber.type !== null &&
-        fiber.memoizedProps?.value != null &&
-        asQueryClient(fiber.memoizedProps.value) !== null,
-    )?.memoizedProps?.value,
-  );
-  let releaseInitialClient = initialClient ? retainClient(initialClient) : null;
-  const clientId = createObjectId();
-
-  const stopClients = watchReactComponents<Record<string, unknown>, KickQueryClient>({
-    filter: 'provider',
-    identify: (fiber) => {
-      const client = asQueryClient(fiber.memoizedProps?.value);
-      return client ? { key: String(clientId(client)), data: client } : null;
-    },
-    hook: (_fiber, client) => retainClient(client),
-    afterSync: () => {
-      releaseInitialClient?.();
-      releaseInitialClient = null;
-    },
-  });
+  const stopClients = watchQueryClients(['getQueryCache'], attachQueryClient);
 
   const stopCards = watchReactComponents<Record<string, unknown>, ThumbnailCardMatch>({
     filter: 'host',
@@ -249,7 +175,6 @@ export function mountStreamCardUptime(): () => void {
   return (): void => {
     stopCards();
     stopClients();
-    releaseInitialClient?.();
     document.removeEventListener('visibilitychange', onVisibilityChange);
     if (timer) {
       window.clearInterval(timer);
@@ -257,6 +182,5 @@ export function mountStreamCardUptime(): () => void {
     }
     badges.forEach((entry) => entry.badge.remove());
     badges.clear();
-    startTimes.clear();
   };
 }

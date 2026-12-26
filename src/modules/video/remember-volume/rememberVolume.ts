@@ -1,34 +1,15 @@
 import { findFiberParent, getReactFiber, watchReactComponents } from '~/composables/UseReactHook';
 import { createObjectId, getPlayerHost, hasMethods } from '~/composables/usePlayerHost';
-import {
-  readModuleSetting,
-  setModuleSetting,
-  subscribeModuleSetting,
-  waitForModuleSettingsHydration,
-} from '~/db/moduleSettings';
+import { loadModuleSettings, readModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import { log } from '~/lib/logger';
 import { isGainWheelEvent } from '~/modules/video/audio-compressor/compressorSession';
 import { isCompressorVolumeForced } from '~/modules/video/audio-compressor/compressorVolume';
+import { getVolumeControl, volumePlayerMethods } from '~/modules/video/playerMedia';
+import type { VolumeControl, VolumePlayer, VolumePlayerProps } from '~/modules/video/playerMedia';
 
-interface VolumePlayer {
-  getHTMLVideoElement: () => HTMLVideoElement;
-  getVolume: () => number;
-  setVolume: (volume: number) => void;
-  isMuted: () => boolean;
-  setMuted: (muted: boolean) => void;
+interface ObservableVolumePlayer extends VolumePlayer {
   addEventListener: (event: string, listener: () => void) => void;
   removeEventListener: (event: string, listener: () => void) => void;
-}
-
-interface PlayerProps {
-  videoPlayer?: unknown;
-  isCarousel?: boolean;
-}
-
-interface VolumeControl {
-  volume: number;
-  isVolumeSliding: boolean;
-  setVolume: (volume: number[]) => void;
 }
 
 const volumeSetting = 'remember-volume-value';
@@ -41,15 +22,7 @@ function parseVolume(value: unknown): number | null {
     : null;
 }
 
-const volumePlayerMethods = [
-  'getHTMLVideoElement',
-  'getVolume',
-  'setVolume',
-  'isMuted',
-  'setMuted',
-  'addEventListener',
-  'removeEventListener',
-] as const;
+const observablePlayerMethods = [...volumePlayerMethods, 'addEventListener', 'removeEventListener'] as const;
 
 export function startRememberVolume(pageDocument: Document = document): () => void {
   const pageWindow = pageDocument.defaultView;
@@ -88,12 +61,15 @@ export function startRememberVolume(pageDocument: Document = document): () => vo
   });
 
   const watchPlayers = (): (() => void) =>
-    watchReactComponents<PlayerProps, { player: VolumePlayer; host: HTMLElement }>({
+    watchReactComponents<VolumePlayerProps, { player: ObservableVolumePlayer; host: HTMLElement }>({
       document: pageDocument,
       prop: 'videoPlayer',
       identify: (fiber) => {
         const props = fiber.memoizedProps;
-        if (props?.isCarousel !== false || !hasMethods<VolumePlayer>(props.videoPlayer, volumePlayerMethods))
+        if (
+          props?.isCarousel !== false ||
+          !hasMethods<ObservableVolumePlayer>(props.videoPlayer, observablePlayerMethods)
+        )
           return null;
         const player = props.videoPlayer;
         const video = player.getHTMLVideoElement();
@@ -213,14 +189,8 @@ export function startRememberVolume(pageDocument: Document = document): () => vo
             document: pageDocument,
             prop: 'isVolumeSliding',
             identify: (fiber) => {
-              const props = fiber.memoizedProps;
-              if (
-                typeof props?.volume !== 'number' ||
-                typeof props.isVolumeSliding !== 'boolean' ||
-                typeof props.setVolume !== 'function' ||
-                !findFiberParent(fiber, (parent) => parent.stateNode === host, 60)
-              )
-                return null;
+              const props = getVolumeControl(fiber, host);
+              if (!props) return null;
               return { key: `${identify(props.setVolume)}:${props.volume}:${props.isVolumeSliding}`, data: props };
             },
             hook: (_controlFiber, control) => {
@@ -286,10 +256,9 @@ export function startRememberVolume(pageDocument: Document = document): () => vo
         }
       },
     });
-  waitForModuleSettingsHydration().then((): void => {
-    if (saved.stopped) return;
-    saved.remembered = parseVolume(readModuleSetting(volumeSetting));
-    saved.stopPlayers = watchPlayers();
+  // A failed startup read resets hydration. Retry before the player can overwrite a saved volume.
+  loadModuleSettings().then((): void => {
+    if (!saved.stopped) saved.stopPlayers = watchPlayers();
   });
   pageWindow.addEventListener('pagehide', flush);
   return (): void => {

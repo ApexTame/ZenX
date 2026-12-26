@@ -33,9 +33,6 @@ export type ChatEvent =
       amount: number;
       message: string;
       giftId: string;
-      giftType: string;
-      tier: string;
-      pinnedTimeSeconds: number;
     }
   | { kind: 'reward'; id: string; redemptionId: string; username: string; title: string; input: string; color: string }
   | ({ kind: 'seventv-emote' } & SeventvEmoteUpdate);

@@ -7,6 +7,7 @@ import {
   estimateMediaDownloadBytes,
   formatMediaDownloadBytes,
   loadMediaVariants,
+  getDownloadFileName,
   sanitizeMediaFileName,
 } from '~/lib/mediaDownload';
 
@@ -14,15 +15,6 @@ interface LoadedClip {
   clip: KickClipSource;
   variants: MediaVariant[];
   isHls: boolean;
-}
-
-function getExtension(format: MediaDownloadFormat): string {
-  return format === 'mp4' ? '.mp4' : '.mp3';
-}
-
-function getDownloadFileName(value: string, format: MediaDownloadFormat): string {
-  const baseName = value.replace(/\.(?:mp3|mp4|ts)$/iu, '');
-  return `${sanitizeMediaFileName(baseName)}${getExtension(format)}`;
 }
 
 export function useClipDownload(clipId: string, pageDocument: Document) {
@@ -44,9 +36,8 @@ export function useClipDownload(clipId: string, pageDocument: Document) {
         const isHls = new URL(clip.url).pathname.endsWith('.m3u8');
         const parsedVariants = isHls ? await loadMediaVariants(clip.url, loading.signal) : [];
         loading.signal.throwIfAborted();
-        const sortedVariants = [...parsedVariants].sort((left, right) => right.bandwidth - left.bandwidth);
-        const variants = sortedVariants.length
-          ? sortedVariants
+        const variants = parsedVariants.length
+          ? parsedVariants.sort((left, right) => right.bandwidth - left.bandwidth)
           : [
               {
                 id: clipId,
@@ -59,7 +50,6 @@ export function useClipDownload(clipId: string, pageDocument: Document) {
               },
             ];
         setLoaded({ clip, variants, isHls });
-        setSelectedVariantId(variants[0]?.id ?? '');
         setFileName(sanitizeMediaFileName(`${clip.channelName} - Clip - ${clip.title}`));
       } catch (reason: unknown) {
         if (!loading.signal.aborted) {
@@ -77,10 +67,9 @@ export function useClipDownload(clipId: string, pageDocument: Document) {
 
   const variants = loaded?.variants ?? [];
   const selectedVariant = variants.find((variant) => variant.id === selectedVariantId) ?? variants[0] ?? null;
-  const effectiveFormat: MediaDownloadFormat = loaded?.isHls ? format : 'mp4';
   const estimatedSize =
-    loaded && selectedVariant && (effectiveFormat === 'mp3' || selectedVariant.bandwidth > 0)
-      ? formatMediaDownloadBytes(estimateMediaDownloadBytes(selectedVariant, loaded.clip.duration, effectiveFormat))
+    loaded && selectedVariant && (format === 'mp3' || selectedVariant.bandwidth > 0)
+      ? formatMediaDownloadBytes(estimateMediaDownloadBytes(selectedVariant, loaded.clip.duration, format))
       : '';
 
   const selectQuality = (variantId: string): void => {
@@ -114,8 +103,8 @@ export function useClipDownload(clipId: string, pageDocument: Document) {
       // Start the picker in this click's user activation, before fetching any media.
       await downloadMedia({
         variant: selectedVariant,
-        format: effectiveFormat,
-        fileName: getDownloadFileName(fileName, effectiveFormat),
+        format,
+        fileName: getDownloadFileName(fileName, format),
         duration: loaded.clip.duration,
         start: 0,
         end: Number.POSITIVE_INFINITY,
@@ -148,7 +137,7 @@ export function useClipDownload(clipId: string, pageDocument: Document) {
     isHls: loaded?.isHls ?? false,
     variants,
     selectedVariant,
-    format: effectiveFormat,
+    format,
     fileName,
     estimatedSize,
     busy,

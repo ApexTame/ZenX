@@ -1,0 +1,29 @@
+@mixin remove-button {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--zenx-radius);
+  background: transparent;
+  color: var(--zenx-text-muted);
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--zenx-surface-hover);
+    color: var(--zenx-text);
+  }
+}
+
+@mixin choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+
+  @media (max-width: 680px) {
+    grid-template-columns: 1fr;
+  }
+}

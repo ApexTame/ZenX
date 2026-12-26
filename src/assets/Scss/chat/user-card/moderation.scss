@@ -1,3 +1,5 @@
+@use 'actions';
+
 .zenx-user-card {
   .zenx-user-card-mod {
     flex: none;
@@ -42,16 +44,7 @@
         font-variant-numeric: tabular-nums;
         cursor: pointer;
 
-        &:hover:not(:disabled),
-        &:focus-visible {
-          background: var(--zenx-surface-active);
-          color: var(--zenx-text);
-        }
-
-        &:focus-visible {
-          outline: 1px solid var(--zenx-accent);
-          outline-offset: -1px;
-        }
+        @include actions.interaction;
 
         &:disabled {
           cursor: not-allowed;

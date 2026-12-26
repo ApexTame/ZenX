@@ -11,15 +11,11 @@ export interface NukeDefaults {
   protectRoles: NukeProtectRoles;
 }
 
-export interface NukeRequest {
-  action: NukeAction;
-  timeoutMinutes: number;
+export interface NukeRequest extends NukeDefaults {
   pattern: string;
-  pastSeconds: number;
-  futureSeconds: number;
-  reason: string;
-  protectRoles: NukeProtectRoles;
 }
+
+export type NukeActionDetail = Pick<NukeRequest, 'action' | 'timeoutMinutes'>;
 
 export interface NukeEnteredTokens {
   pattern: string;
@@ -28,10 +24,10 @@ export interface NukeEnteredTokens {
 }
 
 export type NukeParsedCommand =
-  | { kind: 'run'; request: NukeRequest; entered: NukeEnteredTokens; error: null }
-  | { kind: 'stop'; id: number | null; error: null }
-  | { kind: 'status'; error: null }
-  | { kind: 'undo'; id: number | null; error: null }
+  | { kind: 'run'; request: NukeRequest; entered: NukeEnteredTokens }
+  | { kind: 'stop'; id: number | null }
+  | { kind: 'status' }
+  | { kind: 'undo'; id: number | null }
   | { kind: 'error'; error: string; entered: NukeEnteredTokens };
 
 export interface NukePreviewCounts {
@@ -43,7 +39,6 @@ export interface NukePreviewCounts {
 
 export interface NukePreview extends NukePreviewCounts {
   request: NukeRequest;
-  error: string | null;
   getSnapshot: () => NukePreviewCounts;
   subscribe: (listener: () => void) => () => void;
 }
@@ -56,7 +51,6 @@ export interface NukeWatchSnapshot {
   startedAt: number;
   watchUntil: number;
   succeeded: number;
-  failed: number;
   pending: number;
   rateLimited: boolean;
 }
@@ -64,9 +58,7 @@ export interface NukeWatchSnapshot {
 export interface NukeUndoSummary {
   id: number;
   pattern: string;
-  action: Exclude<NukeAction, 'delete'>;
   count: number;
-  createdAt: number;
 }
 
 export interface NukeSnapshot {

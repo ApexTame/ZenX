@@ -1,8 +1,8 @@
 import { getKickRoute } from '~/common/kickRoute';
 import { asRecord } from '~/common/objects';
 import { parsePlaybackTime } from '~/common/playbackTime';
-import { clampVodSeekPreview } from '~/composables/clampVodSeekPreview';
-import { findFiberParent, findReactComponent, watchReactComponents, watchReactHost } from '~/composables/UseReactHook';
+import { clampVodSeekPreview, findSeekbar } from '~/composables/clampVodSeekPreview';
+import { findReactComponent, watchReactComponents, watchReactHost } from '~/composables/UseReactHook';
 import type { ReactFiber } from '~/composables/UseReactHook';
 import { createObjectId, getPlayerVideo } from '~/composables/usePlayerHost';
 import { getChannel } from '~/lib/Kick/getChannel';
@@ -18,27 +18,12 @@ const vodLocalTimeFormatOptions: Intl.DateTimeFormatOptions = {
   timeZoneName: 'short',
 };
 
-let defaultVodLocalTimeFormatter: Intl.DateTimeFormat | null = null;
+let vodLocalTimeFormatter: Intl.DateTimeFormat | undefined;
 
-function createVodLocalTimeFormatter(locale?: Intl.LocalesArgument, timeZone?: string): Intl.DateTimeFormat {
-  return new Intl.DateTimeFormat(
-    locale,
-    timeZone ? { ...vodLocalTimeFormatOptions, timeZone } : vodLocalTimeFormatOptions,
-  );
-}
-
-export function formatVodLocalTime(
-  startedAt: number,
-  offsetSeconds: number,
-  locale?: Intl.LocalesArgument,
-  timeZone?: string,
-): string {
+export function formatVodLocalTime(startedAt: number, offsetSeconds: number): string {
   const timestamp = startedAt + offsetSeconds * 1_000;
-  const formatter =
-    locale === undefined && timeZone === undefined
-      ? (defaultVodLocalTimeFormatter ??= createVodLocalTimeFormatter())
-      : createVodLocalTimeFormatter(locale, timeZone);
-  return formatter.format(timestamp);
+  vodLocalTimeFormatter ??= new Intl.DateTimeFormat(undefined, vodLocalTimeFormatOptions);
+  return vodLocalTimeFormatter.format(timestamp);
 }
 
 function hasPrecedingDurationSibling(owner: ReactFiber): boolean {
@@ -48,16 +33,6 @@ function hasPrecedingDurationSibling(owner: ReactFiber): boolean {
     }
   }
   return false;
-}
-
-function findSeekbar(owner: ReactFiber | null): ReactFiber | null {
-  return findFiberParent<Record<string, unknown>>(
-    owner,
-    (parent) =>
-      typeof parent.memoizedProps?.durationInMs === 'number' &&
-      typeof parent.memoizedProps.handleSeekbarClick === 'function',
-    8,
-  );
 }
 
 interface TimeLabel {
@@ -215,7 +190,7 @@ export function startLocalTime(): () => void {
     hostTag: 'span',
     enabled: () => videos.size > 0 && getKickRoute(window.location.pathname).kind === 'vod',
     identify: (fiber) => {
-      if (fiber.type !== 'span' || !(fiber.stateNode instanceof HTMLElement)) return null;
+      if (!(fiber.stateNode instanceof HTMLElement)) return null;
       const owner = fiber.return;
       const durationMs = owner?.memoizedProps && Reflect.get(owner.memoizedProps, 'durationMs');
       const current = typeof durationMs === 'number';

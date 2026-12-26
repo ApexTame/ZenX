@@ -11,9 +11,9 @@ import type { ChatChannel } from '~/common/chat/chatChannel';
 import type { ChatTimeline } from '~/common/chat/chatTimeline';
 import { getDeletedMessageUpdate, mergeAutoModeration } from '~/common/chat/moderation';
 import { getActiveModerationHides } from '~/common/chat/moderationHides';
-import { parseLiveChatMessage } from '~/common/chat/messages';
-import { isChatCleared, isMessageDeleted, parseChatEvent } from '~/common/chat/events';
-import { asRecord } from '~/common/objects';
+import { getWireEventName } from '~/common/chat/messages';
+import { parseChatEvent } from '~/common/chat/events';
+import { unwrapRecord } from '~/common/objects';
 import { clearModeratedUser, getModerationHides, hideModeratedMessage, hideModeratedUser } from '~/db/moderation';
 import type { ModerationHideRecord } from '~/db/moderation';
 import { getChatHistory } from '~/lib/Kick/getChat';
@@ -81,14 +81,17 @@ export function connectLiveChat({
   // Coalesce rapid bursts to ~15 commits/sec when delay is 0 while keeping idle messages instant on the next frame.
   const burstCooldownMs = 64;
 
-  const flush = (): void => {
+  const cancelPending = (): void => {
     window.clearTimeout(timer);
     window.cancelAnimationFrame(frame);
     timer = 0;
     frame = 0;
-    const pending = updates;
     updates = [];
     pendingCount = 0;
+  };
+  const flush = (): void => {
+    const pending = updates;
+    cancelPending();
     if (controller.signal.aborted || !pending.length) return;
     lastFlushAt = performance.now();
     if (pending.length === 1 && Array.isArray(pending[0])) {
@@ -101,14 +104,6 @@ export function connectLiveChat({
         items,
       ),
     );
-  };
-  const cancelPending = (): void => {
-    window.clearTimeout(timer);
-    window.cancelAnimationFrame(frame);
-    timer = 0;
-    frame = 0;
-    updates = [];
-    pendingCount = 0;
   };
   const scheduleFlush = (): void => {
     if (++pendingCount >= 1_000) {
@@ -202,8 +197,7 @@ export function connectLiveChat({
     queue((items) => setMessageDeletion(items, deletion.messageId, autoModeration));
   };
   const handleClear = (data: unknown, receivedAt: number): void => {
-    const envelope = asRecord(data);
-    const payload = asRecord(envelope?.data) ?? envelope;
+    const payload = unwrapRecord(data);
     const sourceId = payload?.id;
     const fingerprint = JSON.stringify(payload ?? data) ?? '';
     // ID-less clears can arrive through several channel aliases together.
@@ -270,16 +264,16 @@ export function connectLiveChat({
   const handleEvent = (event: RealtimeEvent): void => {
     if (controller.signal.aborted) return;
     const receivedAt = Date.now();
-    const message = event.message ?? parseLiveChatMessage(event.name, event.data);
-    if (message) {
-      handleMessage(message, event.replacesMessageId);
+    if (event.message) {
+      handleMessage(event.message, event.replacesMessageId);
       return;
     }
-    if (isMessageDeleted(event.name)) {
+    const name = getWireEventName(event.name);
+    if (name === 'MessageDeletedEvent') {
       handleDeletion(event.data, receivedAt);
       return;
     }
-    if (isChatCleared(event.name)) {
+    if (name === 'ChatroomClearEvent') {
       handleClear(event.data, receivedAt);
       return;
     }

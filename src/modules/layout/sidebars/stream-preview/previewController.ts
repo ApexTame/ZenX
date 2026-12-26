@@ -91,7 +91,7 @@ export function startSidebarStreamPreview(): () => void {
     if (!entry) {
       entry = {
         count: 0,
-        restore: registerSidebarHoverCardHook(store, { suppressOpen: () => isOpen || activeRow !== null }),
+        restore: registerSidebarHoverCardHook(store, { suppressOpen: () => activeRow !== null }),
       };
       suppressedHoverStores.set(store, entry);
     }
@@ -143,7 +143,7 @@ export function startSidebarStreamPreview(): () => void {
     },
     hook: (fiber, api) => {
       hoverCardProviders.add(fiber);
-      if (api.open && (isOpen || activeRow !== null)) {
+      if (api.open && activeRow !== null) {
         queueMicrotask(() => api.setOpen(false));
       }
       return (): void => {
@@ -224,7 +224,6 @@ export function startSidebarStreamPreview(): () => void {
       openTimer = 0;
       if (activeRow !== row) return;
       isOpen = true;
-      setOpenFlag(true);
       closeNativeTooltips();
       renderCard();
     };

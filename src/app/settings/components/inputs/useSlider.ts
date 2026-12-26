@@ -1,4 +1,5 @@
 import {
+  getSliderDirection,
   getSliderProgress,
   getSliderValueAtPosition,
   normalizeSliderValue,
@@ -131,17 +132,10 @@ export function useSlider({
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>): void => {
     if (disabled) return;
-    if (
-      event.key !== 'ArrowLeft' &&
-      event.key !== 'ArrowDown' &&
-      event.key !== 'ArrowRight' &&
-      event.key !== 'ArrowUp'
-    ) {
-      return;
-    }
+    const direction = getSliderDirection(event.key);
+    if (!direction) return;
 
     event.preventDefault();
-    const direction = event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? -1 : 1;
     const nextValue = normalizeSliderValue(valueRef.current + step * direction, min, max, step);
     renderValue(nextValue);
     if (!Object.is(nextValue, value)) onChange(nextValue);

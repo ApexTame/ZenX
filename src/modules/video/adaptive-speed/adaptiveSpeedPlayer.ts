@@ -1,7 +1,6 @@
 import { hasMethods } from '~/composables/usePlayerHost';
 
 export interface AdaptiveSpeedPlayer {
-  isPaused?: unknown;
   getHTMLVideoElement: () => HTMLVideoElement;
   getDuration: () => number;
   getLiveLatency: () => number;
@@ -13,7 +12,7 @@ export interface AdaptiveSpeedPlayer {
   removeEventListener: (event: string, listener: () => void) => void;
 }
 
-const adaptiveSpeedPlayerMethods = [
+export const adaptiveSpeedPlayerMethods = [
   'getHTMLVideoElement',
   'getDuration',
   'getLiveLatency',

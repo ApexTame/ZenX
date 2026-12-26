@@ -1,7 +1,8 @@
 import type { ChatEmote, SeventvEmoteUpdate, EmoteMap } from '~/types/emotes';
 import { createEmoteMap } from '~/common/emotes';
+import { createStoreNotifier } from '~/store/changeNotifier';
 
-const listeners = new Set<() => void>();
+const notifier = createStoreNotifier();
 const updateListeners = new Set<(update: SeventvEmoteUpdate) => void>();
 let currentEmotes: EmoteMap = new Map();
 let currentEmoteList: ChatEmote[] = [];
@@ -47,7 +48,7 @@ export function setLoadedEmotes(channelSlug: string, emotes: ChatEmote[], loadin
     currentEmotes = createEmoteMap(next);
   }
   if (stateChanged) state = { channelSlug, loading };
-  listeners.forEach((listener) => listener());
+  notifier.notify();
 }
 
 export function applySeventvEmoteUpdate(emotes: ChatEmote[], update: SeventvEmoteUpdate): ChatEmote[] {
@@ -67,12 +68,7 @@ export function publishEmoteUpdate(update: SeventvEmoteUpdate): void {
   if (state.channelSlug === update.channelSlug) updateListeners.forEach((listener) => listener(update));
 }
 
-export function subscribeToEmotes(listener: () => void): () => void {
-  listeners.add(listener);
-  return (): void => {
-    listeners.delete(listener);
-  };
-}
+export const subscribeToEmotes = notifier.subscribe;
 
 export function subscribeToEmoteUpdates(listener: (update: SeventvEmoteUpdate) => void): () => void {
   updateListeners.add(listener);

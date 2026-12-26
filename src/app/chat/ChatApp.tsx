@@ -7,7 +7,6 @@ import { useTimestampSettings } from '~/composables/useTimestampSettings';
 import { SubscriberBadgeProvider } from '~/app/chat/badges/Badges';
 import { ChatContext, ChatDisplayContext, ChatInteractionsContext } from '~/app/chat/ChatContext';
 import { ChatViewport } from '~/app/chat/Chat/ChatViewport';
-import { ChatExtensions } from '~/app/chat/ChatExtensions';
 import { UserCard } from '~/app/chat/user-card/UserCard';
 import type { ChatModule } from '~/modules/moduleDefinition';
 import type { KickRoute } from '~/types/playback';
@@ -63,7 +62,9 @@ export function ChatApp({ route, chatModules, chatActions, host }: ChatAppProps)
         <ChatDisplayContext value={display}>
           <SubscriberBadgeProvider badges={state.subscriberBadges}>
             <ChatViewport />
-            <ChatExtensions modules={chatModules} />
+            {chatModules.map(({ id, Component }) => (
+              <Component key={id} />
+            ))}
             {userCard.userCard && (
               <UserCard
                 key={userCard.userCard.sender.id}

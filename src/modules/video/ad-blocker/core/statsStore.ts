@@ -1,8 +1,7 @@
 import { liveQuery } from 'dexie';
 import type { Subscription } from 'dexie';
-import { database } from '~/db/idb';
+import { database, pruneOldestRecords } from '~/db/idb';
 import type {
-  AdBlockEvent,
   AdBlockKind,
   AdBlockerHistoryRecord,
   AdBlockerStats,
@@ -115,11 +114,7 @@ async function persistHistoryRecord(event: AdBlockerHistoryRecord): Promise<void
   });
 
   await database.adBlockerHistory.add(event);
-
-  const excess = (await database.adBlockerHistory.count()) - HistoryRetentionLimit;
-  if (excess > 0) {
-    await database.adBlockerHistory.orderBy('occurredAt').limit(excess).delete();
-  }
+  await pruneOldestRecords(database.adBlockerHistory, 'occurredAt', HistoryRetentionLimit);
 }
 
 async function hashSegmentFingerprint(kind: 'live' | 'vod', channel: string, segmentId: string): Promise<string> {
@@ -158,24 +153,15 @@ export const adBlockerStats = {
   },
 };
 
-export function recordAdBlock(
-  kind: AdBlockKind,
-  channel: string,
-  count = 1,
-  seconds = 0,
-  phase?: AdBlockEvent['phase'],
-): void {
-  if (!Number.isFinite(count) || count <= 0 || !Number.isFinite(seconds) || seconds < 0) return;
-
+export function recordAdBlock(kind: AdBlockKind, channel: string): void {
   const event: AdBlockerHistoryRecord = {
     id: crypto.randomUUID(),
     confirmed: true,
     occurredAt: Date.now(),
     kind,
     channel,
-    count,
-    seconds,
-    ...(phase ? { phase } : {}),
+    count: 1,
+    seconds: 0,
   };
 
   publish({ ...snapshot, last: event });
@@ -228,17 +214,12 @@ export function recordAdSegments(
 
         await database.adBlockerSegmentReceipts.bulkAdd(fresh.map(({ fingerprint }) => ({ fingerprint, occurredAt })));
         await persistHistoryRecord(event);
-
-        const excess = (await database.adBlockerSegmentReceipts.count()) - SegmentReceiptLimit;
-        if (excess > 0) {
-          await database.adBlockerSegmentReceipts.orderBy('occurredAt').limit(excess).delete();
-        }
+        await pruneOldestRecords(database.adBlockerSegmentReceipts, 'occurredAt', SegmentReceiptLimit);
 
         return event;
       },
     );
 
-    // Only newly committed local actions trigger player notices.
     if (committed) publish({ ...snapshot, last: committed });
   });
 }

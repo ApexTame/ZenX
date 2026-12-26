@@ -10,7 +10,7 @@ import type { AdBlockerPolicy, BlockedAdSegment } from '../core/types';
 export interface PlaybackInterceptorOptions {
   policy: (channel: string) => AdBlockerPolicy;
   signal: () => AbortSignal;
-  onSegments: (kind: 'live' | 'vod', channel: string, segments: BlockedAdSegment[]) => void;
+  onSegments: (channel: string, segments: BlockedAdSegment[]) => void;
 }
 
 const AdSdkKeys = ['ima_sdk', 'google_ads_sdk', 'pal_sdk'] as const;
@@ -75,7 +75,6 @@ export function installPlaybackInterceptor(page: Window, options: PlaybackInterc
       ...(callerSignal ? [callerSignal] : []),
     ]);
 
-    // Pre-fetch the clean live master in parallel with Kick's playback request to cut rewrite latency in half.
     const routeChannel = route.channelSlug.toLowerCase();
     const prefetchedLive =
       route.kind === 'channel' && routePolicy.live && routeChannel
@@ -142,7 +141,7 @@ export function installPlaybackInterceptor(page: Window, options: PlaybackInterc
           inspectVodAdSegments(previousSource, nativeFetch, inspectSignal)
             .then((segments) => {
               if (!activeSignal.aborted && requestPath === page.location.pathname && options.policy(channel).vod) {
-                options.onSegments('vod', channel, segments);
+                options.onSegments(channel, segments);
               }
             })
             .catch(() => undefined);

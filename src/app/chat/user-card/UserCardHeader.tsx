@@ -16,9 +16,6 @@ export function UserCardHeader({ identity, onDragStart }: UserCardHeaderProps): 
   const { canManageRoles, onClose } = useUserCardContext();
   const { sender, senderWithRoles, roleState, canGift, onGift } = identity;
   const { value: profile, loading: profileLoading } = identity.profile;
-  const profileImageUrl = profile.profileImageUrl?.startsWith('//')
-    ? `https:${profile.profileImageUrl}`
-    : profile.profileImageUrl;
   const isLive = profile.isLive;
   const usernameStyle = useSevenTvUsernameStyle(sender);
   const giftLabel = `Gift a Sub to ${sender.username}`;
@@ -29,7 +26,7 @@ export function UserCardHeader({ identity, onDragStart }: UserCardHeaderProps): 
         live={isLive}
         userId={sender.id}
         username={sender.username}
-        profileImageUrl={profileImageUrl}
+        profileImageUrl={profile.profileImageUrl}
         loading={profileLoading}
       >
         {isLive && <span className="zenx-user-card-live">LIVE</span>}

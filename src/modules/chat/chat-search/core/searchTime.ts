@@ -6,6 +6,12 @@ const MsPerMinute = 60_000;
 const LocalTimePattern = /^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/;
 const VodTimePattern = /^\d+(?::[0-5]?\d){0,2}$/;
 
+export const timestampFormatter = new Intl.DateTimeFormat(undefined, {
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+});
+
 export function createSearchClock(origin: number, segments: readonly { seconds: number; offsetMs: number }[]) {
   return {
     origin,
@@ -39,11 +45,7 @@ export function formatSearchTime(seconds: number): string {
 }
 
 export function formatCompactSearchTime(seconds: number): string {
-  const total = Math.max(0, Math.floor(seconds));
-  const hours = Math.floor(total / SecondsPerHour);
-  const minutes = Math.floor(total / SecondsPerMinute) % SecondsPerMinute;
-  const secs = String(total % SecondsPerMinute).padStart(2, '0');
-  return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${secs}` : `${minutes}:${secs}`;
+  return formatSearchTime(seconds).replace(/^0:0?/, '');
 }
 
 export function formatLocalSearchTime(timestamp: number): string {

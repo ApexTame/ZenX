@@ -1,12 +1,23 @@
-.zenx-options-content {
+.zenx-options-content,
+.zenx-options-changelog .zenx-options-changelog-body,
+.zenx-options-editor > div:last-child {
   min-width: 0;
   min-height: 0;
   overflow: hidden auto;
   overscroll-behavior: contain;
-  padding: 22px var(--zenx-settings-gutter) 28px;
-  background: var(--zenx-background);
   scrollbar-color: var(--zenx-settings-divider) transparent;
   scrollbar-width: thin;
+}
+
+.zenx-options-content {
+  padding: 22px var(--zenx-settings-gutter) 28px;
+  background: var(--zenx-background);
+
+  &:has(> .zenx-options-changelog),
+  &:has(> .zenx-options-editor) {
+    overflow: hidden;
+    padding: 0;
+  }
 
   > [hidden] {
     // Preserve Gecko frame/style state while skipping layout and paint on inactive category panels.
@@ -24,6 +35,14 @@
     font-size: 13px;
     overflow-wrap: anywhere;
   }
+}
+
+.zenx-options-changelog,
+.zenx-options-editor {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
 }
 
 .zenx-options-content > h2,

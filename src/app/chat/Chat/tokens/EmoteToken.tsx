@@ -1,4 +1,4 @@
-import { useOptionalChatDisplay } from '~/app/chat/ChatContext';
+import { useChatDisplay } from '~/app/chat/ChatContext';
 import { useToggleSetting } from '~/composables/useModuleSetting';
 import { Tooltip } from '~/UI/Tooltip';
 
@@ -57,10 +57,10 @@ export function EmoteToken({
   provider = 'Kick',
   setName,
 }: EmoteTokenProps): React.JSX.Element {
-  const display = useOptionalChatDisplay();
+  const { delegatedTooltips } = useChatDisplay();
   const source = imageUrl ?? `https://files.kick.com/emotes/${id}/fullsize`;
 
-  if (display?.delegatedTooltips) {
+  if (delegatedTooltips) {
     return (
       <span
         className="zenx-emote-box"

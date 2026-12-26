@@ -113,7 +113,7 @@ export function startElementPicker(onFinish: (candidate: CustomHiddenCandidate |
     });
   };
 
-  const selectAtPoint = (x: number, y: number, forceRender = false): void => {
+  const selectAtPoint = (x: number, y: number): void => {
     const target = document.elementsFromPoint(x, y).find((element) => !isZenxOwnedElement(element));
     const element = resolvePickableElement(target ?? null);
     if (element !== currentCandidate?.element) {
@@ -124,9 +124,7 @@ export function startElementPicker(onFinish: (candidate: CustomHiddenCandidate |
       scheduleRender();
       return;
     }
-    if (forceRender || (!locked && computeDockTop(currentCandidate?.element.getBoundingClientRect()) !== dockTop)) {
-      scheduleRender();
-    }
+    if (!locked && computeDockTop(element.getBoundingClientRect()) !== dockTop) scheduleRender();
   };
 
   const stepParent = (): void => {
@@ -225,7 +223,7 @@ export function startElementPicker(onFinish: (candidate: CustomHiddenCandidate |
       if (saving || event.button !== 0) return;
 
       const previousElement = currentCandidate?.element ?? null;
-      selectAtPoint(event.clientX, event.clientY, true);
+      selectAtPoint(event.clientX, event.clientY);
       const selectedElement = currentCandidate?.element ?? null;
       if (!selectedElement?.isConnected) return;
 

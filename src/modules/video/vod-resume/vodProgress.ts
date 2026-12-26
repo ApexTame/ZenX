@@ -22,16 +22,12 @@ export function formatVodProgress(seconds: number): string {
   return hours ? `${String(hours).padStart(2, '0')}:${time}` : time;
 }
 
-export function formatVodResumeLabel(seconds: number): string {
-  return `Resume ${formatVodProgress(seconds)}`;
+export function isVodProgressCurrent(progress: VodProgressRecord): boolean {
+  return Date.now() - progress.updatedAt <= VodProgressMaxAge;
 }
 
-export function isVodProgressCurrent(progress: VodProgressRecord, now = Date.now()): boolean {
-  return now - progress.updatedAt <= VodProgressMaxAge;
-}
-
-export function getVodResumeTime(progress: VodProgressRecord, duration: number, now = Date.now()): number | null {
-  if (!isVodProgressCurrent(progress, now)) return null;
+export function getVodResumeTime(progress: VodProgressRecord, duration: number): number | null {
+  if (!isVodProgressCurrent(progress)) return null;
   if (!Number.isFinite(duration) || duration <= 0) return null;
   if (!Number.isFinite(progress.seconds) || progress.seconds < 5 || progress.seconds >= duration - 10) return null;
   return Math.min(progress.seconds, duration);

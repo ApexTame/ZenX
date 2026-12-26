@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { UserConfigFnObject } from 'vite';
 import packageJson from './package.json' with { type: 'json' };
 
 export type BrowserTarget = 'chromium' | 'firefox';
@@ -33,4 +34,30 @@ export const devServerUrl = `http://127.0.0.1:${devPort}`;
 
 export function getDevReloadPath(target: BrowserTarget): string {
   return `/@zenx/reload/${target}`;
+}
+
+interface ExtensionEntry {
+  entry: string;
+  name: string;
+  fileName: string;
+  define: (target: BrowserTarget, dev: boolean) => Record<string, string>;
+}
+
+export function extensionConfig({ entry, name, fileName, define }: ExtensionEntry): UserConfigFnObject {
+  return ({ mode }) => {
+    const target = getBrowserTarget(mode);
+    const dev = isDevMode(mode);
+    return {
+      publicDir: false,
+      resolve: { alias: sourceAlias },
+      define: define(target, dev),
+      build: {
+        outDir: getOutDir(target, dev),
+        emptyOutDir: false,
+        sourcemap: dev,
+        lib: { entry: r(entry), formats: ['iife'], name },
+        rolldownOptions: { output: { entryFileNames: fileName } },
+      },
+    };
+  };
 }

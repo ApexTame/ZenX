@@ -37,8 +37,6 @@ zenx-container {
       }
 
       &[data-selected] {
-        color: var(--zenx-text);
-
         &[data-action='timeout'] {
           background: var(--zenx-warning);
           color: var(--zenx-text-contrast);

@@ -76,7 +76,8 @@ zenx-container {
       background-color 120ms ease;
   }
 
-  .zenx-chat-message-wrapper {
+  .zenx-chat-message-wrapper,
+  .zenx-chat-list {
     width: 100%;
     display: flex;
     min-height: 100%;
@@ -84,10 +85,6 @@ zenx-container {
   }
 
   .zenx-chat-list {
-    width: 100%;
-    display: flex;
-    min-height: 100%;
-    flex-direction: column;
     padding: 4px 0 8px;
 
     &[data-vod] {

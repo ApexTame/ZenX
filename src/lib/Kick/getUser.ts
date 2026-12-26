@@ -13,47 +13,41 @@ function usernameToSlug(username: string): string {
   return username.toLowerCase().replace(/_/gu, '-');
 }
 
-function firstString(sources: unknown[], paths: string[]): string | null {
+function* profileValues(sources: unknown[], paths: string[]): Generator<unknown> {
   for (const source of sources) {
-    for (const path of paths) {
-      const value = readPath(source, path);
-      if (typeof value === 'string' && value.trim()) return value;
-    }
+    for (const path of paths) yield readPath(source, path);
+  }
+}
+
+function firstString(sources: unknown[], paths: string[]): string | null {
+  for (const value of profileValues(sources, paths)) {
+    if (typeof value === 'string' && value.trim()) return value;
   }
   return null;
 }
 
 function firstNumber(sources: unknown[], paths: string[]): number | null {
-  for (const source of sources) {
-    for (const path of paths) {
-      const value = readPath(source, path);
-      if (typeof value === 'number' && Number.isFinite(value)) return value;
-      if (typeof value === 'string' && value.trim()) {
-        const number = Number(value);
-        if (Number.isFinite(number)) return number;
-      }
+  for (const value of profileValues(sources, paths)) {
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
+    if (typeof value === 'string' && value.trim()) {
+      const number = Number(value);
+      if (Number.isFinite(number)) return number;
     }
   }
   return null;
 }
 
 function firstBoolean(sources: unknown[], paths: string[]): boolean | null {
-  for (const source of sources) {
-    for (const path of paths) {
-      const value = readPath(source, path);
-      if (typeof value === 'boolean') return value;
-    }
+  for (const value of profileValues(sources, paths)) {
+    if (typeof value === 'boolean') return value;
   }
   return null;
 }
 
 function firstArray(sources: unknown[], paths: string[], required: boolean): unknown[] | null {
-  for (const source of sources) {
-    for (const path of paths) {
-      const value = readPath(source, path);
-      if (Array.isArray(value)) return value;
-      if (required && value !== undefined) throw new Error('Kick returned invalid badge data.');
-    }
+  for (const value of profileValues(sources, paths)) {
+    if (Array.isArray(value)) return value;
+    if (required && value !== undefined) throw new Error('Kick returned invalid badge data.');
   }
   return null;
 }
@@ -251,7 +245,6 @@ export async function getUserCardProfile(
       'user.profile_pic',
       'user.profilePic',
     ]),
-    bannerImageUrl: firstString(sources, ['banner_image.url', 'banner_image', 'banner_url', 'user.banner_image.url']),
     accountCreatedAt: firstString(sources, ['created_at', 'user.created_at', 'account_created_at']),
     followedAt: firstString(sources, ['following_since', 'followed_at', 'relationship.followed_at']),
     subscribedAt: firstString(sources, ['subscribed_at', 'subscription.created_at', 'subscription_since']),

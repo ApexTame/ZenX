@@ -2,9 +2,9 @@ import { useState } from 'react';
 import SelectBox from '~/app/settings/components/inputs/SelectBox';
 import type { SelectOption } from '~/app/settings/components/inputs/SelectBox';
 import ChevronDownIcon from '~/assets/Icons/ControlIcons/ChevronDownIcon';
-import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import SearchIcon from '~/assets/Icons/ControlIcons/SearchIcon';
 import { ChatSearchTimeRange } from '~/modules/chat/chat-search/components/ChatSearchTimeRange';
+import { ClearButton } from '~/modules/chat/chat-search/components/ClearButton';
 import type { SearchQuery } from '~/modules/chat/chat-search/core/searchTypes';
 import type { SearchPanelState } from '~/modules/chat/chat-search/hooks/useSearchPanel';
 import { Tooltip } from '~/UI/Tooltip';
@@ -35,16 +35,7 @@ export function ChatSearchControls({ query, vod, onChange }: ChatSearchControlsP
           value={query.text}
           onChange={(event) => onChange({ text: event.target.value })}
         />
-        {query.text && (
-          <button
-            type="button"
-            className="clear-button"
-            aria-label="Clear search"
-            onClick={() => onChange({ text: '' })}
-          >
-            <CloseIcon aria-hidden="true" />
-          </button>
-        )}
+        {query.text && <ClearButton label="Clear search" onClear={() => onChange({ text: '' })} />}
       </div>
       <div className="search-filters">
         <div className="zenx-input filter-input">
@@ -55,16 +46,7 @@ export function ChatSearchControls({ query, vod, onChange }: ChatSearchControlsP
             maxLength={100}
             onChange={(event) => onChange({ username: event.target.value })}
           />
-          {query.username && (
-            <button
-              type="button"
-              className="clear-button"
-              aria-label="Clear username filter"
-              onClick={() => onChange({ username: '' })}
-            >
-              <CloseIcon aria-hidden="true" />
-            </button>
-          )}
+          {query.username && <ClearButton label="Clear username filter" onClear={() => onChange({ username: '' })} />}
         </div>
         <SelectBox
           ariaLabel="Result order"

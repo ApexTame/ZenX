@@ -4,7 +4,11 @@ import type { KickEditorElement } from '~/types/editor';
 import type { KickRoute } from '~/types/playback';
 import type { ReactFiber } from '~/composables/UseReactHook';
 
-/** Resolve the editor belonging to this Kick chat, including event chats. */
+export function claimChatKey(event: KeyboardEvent): void {
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}
+
 export function getChatHostFiber(host: HTMLElement) {
   return findFiberParent<Record<string, unknown>>(
     getReactFiber(host),
@@ -62,6 +66,7 @@ export function watchChatInputs(
     filter: 'host',
     hostTestId: 'chat-input',
     identify: (fiber) => {
+      // The watcher can yield between indexing this fiber and mounting the input.
       if (fiber.memoizedProps?.['data-testid'] !== 'chat-input' || !(fiber.stateNode instanceof HTMLElement))
         return null;
       const input = fiber.stateNode as KickEditorElement;

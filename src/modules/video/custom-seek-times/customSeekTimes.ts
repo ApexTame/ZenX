@@ -1,7 +1,7 @@
 import { getKickRoute } from '~/common/kickRoute';
 import { matchesKeyboardShortcut } from '~/common/shortcut';
-import { watchReactHost } from '~/composables/UseReactHook';
 import { getActivePlayerVideo } from '~/composables/usePlayerHost';
+import { watchPlayerVideo } from '~/modules/video/playerMedia';
 
 const playerShortcuts = new WeakMap<Document, Set<() => string>>();
 
@@ -41,17 +41,12 @@ export function startCustomSeekTimes(seconds: number, pageDocument: Document = d
   if (!pageWindow) return (): void => undefined;
 
   const videos = new Set<HTMLVideoElement>();
-  const stopVideo = watchReactHost(
-    (props, fiber) => fiber.type === 'video' && props.id === 'video-player',
-    (host) => {
-      if (!(host instanceof HTMLVideoElement)) return (): void => undefined;
-      videos.add(host);
-      return (): void => {
-        videos.delete(host);
-      };
-    },
-    { document: pageDocument, id: 'video-player' },
-  );
+  const stopVideo = watchPlayerVideo(pageDocument, (host) => {
+    videos.add(host);
+    return (): void => {
+      videos.delete(host);
+    };
+  });
 
   const seek = (event: KeyboardEvent): void => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;

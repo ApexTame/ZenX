@@ -23,7 +23,6 @@ interface MenuPosition {
   width: number;
   maxWidth: number;
   maxHeight: number;
-  placement: 'top' | 'bottom';
 }
 
 const VIEWPORT_GAP = 8;
@@ -45,7 +44,7 @@ function calculateMenuPosition(trigger: HTMLButtonElement, optionCount: number):
   const left = Math.max(VIEWPORT_GAP, Math.min(rect.left, window.innerWidth - rect.width - VIEWPORT_GAP));
   const maxWidth = Math.max(rect.width, Math.min(MAX_MENU_WIDTH, window.innerWidth - left - VIEWPORT_GAP));
 
-  return { top, bottom, left, width: rect.width, maxWidth, maxHeight, placement };
+  return { top, bottom, left, width: rect.width, maxWidth, maxHeight };
 }
 
 export function useSelectBox<T extends string>({ value, options, onChange, disabled = false }: SelectBoxProps<T>) {

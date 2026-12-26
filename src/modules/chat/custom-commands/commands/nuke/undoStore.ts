@@ -16,7 +16,6 @@ export interface UndoBatch {
   id: number;
   pattern: string;
   action: Exclude<NukeAction, 'delete'>;
-  createdAt: number;
   restrictions: Map<number, UndoRestriction>;
 }
 
@@ -60,9 +59,7 @@ export class NukeUndoStore {
       .map((batch) => ({
         id: batch.id,
         pattern: batch.pattern,
-        action: batch.action,
         count: batch.restrictions.size,
-        createdAt: batch.createdAt,
       }));
   }
 

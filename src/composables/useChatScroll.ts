@@ -294,7 +294,6 @@ export function useChatScroll(
       seeking.current = event.type === 'seeking';
       snapAfterSeek.current = true;
       prependAnchor.current = null;
-      catchUp.current?.stop();
       pausedRef.current = null;
       setPausedState(null);
       catchUp.current?.follow(listRef.current, 0);

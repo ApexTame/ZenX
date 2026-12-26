@@ -7,7 +7,6 @@ import {
   createAutoMessageRule,
   autoMessageTimingDefaults,
   isMessageTrigger,
-  validateAutoMessageRule,
 } from '~/modules/chat/auto-messages/autoMessageRules';
 import type { AutoMessageRule } from '~/modules/chat/auto-messages/autoMessageRules';
 import {
@@ -106,11 +105,6 @@ export function useAutoMessagesEditor() {
       message: draft.message.trim(),
       emotes: draft.emotes?.filter(({ name }) => draft.message.split(/\s+/u).includes(name)),
     };
-    const validation = validateAutoMessageRule(normalized);
-    if (validation) {
-      setError(validation);
-      return;
-    }
     persist(() => saveAutoMessageRule(normalized, original.current), true);
   };
   const toggleRule = (rule: AutoMessageRule, enabled: boolean): void => {

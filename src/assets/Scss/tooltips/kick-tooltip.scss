@@ -1,7 +1,6 @@
 .zenx-tooltip {
   &[data-variant='kick'] {
     --zenx-tooltip-surface: var(--zenx-text);
-    --zenx-tooltip-border: var(--zenx-tooltip-surface);
   }
 
   &[data-variant='kick'] .zenx-tooltip-content {

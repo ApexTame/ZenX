@@ -68,7 +68,6 @@ export function mergeHeaders(base: Record<string, string>, extra?: HeadersInit):
 export interface FetchRequestOptions {
   method?: string;
   headers?: HeadersInit;
-  body?: BodyInit;
   json?: unknown;
   credentials?: RequestCredentials;
   cache?: RequestCache;
@@ -99,21 +98,20 @@ function buildRequestInit(options: FetchRequestOptions): RequestInit {
     cache: options.cache,
     priority: options.priority,
     headers: mergeHeaders(baseHeaders, options.headers),
-    body: hasJson ? JSON.stringify(options.json) : options.body,
+    body: hasJson ? JSON.stringify(options.json) : undefined,
     signal,
   };
+}
+
+function checkResponse(response: Response, label?: string): void {
+  if (response.ok) return;
+  throw new HttpError(response.status, label, parseRetryAfterMs(response.headers.get('Retry-After')));
 }
 
 export async function fetchResponse(url: string | URL, options: FetchRequestOptions = {}): Promise<Response> {
   const fetcher = options.request ?? fetch;
   const response = await fetcher(url, buildRequestInit(options));
-  if (!response.ok) {
-    throw new HttpError(
-      response.status,
-      options.errorLabel ?? 'Request failed',
-      parseRetryAfterMs(response.headers.get('Retry-After')),
-    );
-  }
+  checkResponse(response, options.errorLabel);
   return response;
 }
 
@@ -121,13 +119,7 @@ export async function fetchJson(url: string | URL, options: FetchJsonOptions = {
   const fetcher = options.request ?? fetch;
   const response = await fetcher(url, buildRequestInit(options));
   if (options.allowStatuses?.includes(response.status)) return null;
-  if (!response.ok) {
-    throw new HttpError(
-      response.status,
-      options.errorLabel ?? 'Request failed',
-      parseRetryAfterMs(response.headers.get('Retry-After')),
-    );
-  }
+  checkResponse(response, options.errorLabel);
   return response.json();
 }
 
@@ -140,7 +132,6 @@ export interface PromiseCacheOptions<Value> {
 export interface PromiseCache<Key, Value> {
   getOrLoad: (key: Key, load: () => Promise<Value>, signal?: AbortSignal) => Promise<Value>;
   delete: (key: Key) => void;
-  clear: () => void;
 }
 
 export function createPromiseCache<Key, Value>({
@@ -194,10 +185,6 @@ export function createPromiseCache<Key, Value>({
 
     delete(key): void {
       entries.delete(key);
-    },
-
-    clear(): void {
-      entries.clear();
     },
   };
 }

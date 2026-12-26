@@ -3,7 +3,7 @@ import { hexToHsv, hsvToHex, normalizeHexColor, normalizeHsvColor } from '~/comm
 import type { HsvColor } from '~/common/color';
 import { usePopoverDismiss, usePopoverPosition } from '~/composables/usePopover';
 
-interface ColorPickerOptions {
+export interface ColorPickerOptions {
   value: string;
   onChange: (value: string) => void;
   onPreview?: (value: string) => void;
@@ -13,7 +13,6 @@ interface ColorPickerOptions {
 interface PickerPosition {
   top: number;
   left: number;
-  placement: 'top' | 'bottom';
 }
 
 const POPOVER_WIDTH = 288;
@@ -31,7 +30,7 @@ function calculatePosition(trigger: HTMLButtonElement): PickerPosition {
   const preferredTop = placement === 'top' ? rect.top - height - POPOVER_GAP : rect.bottom + POPOVER_GAP;
   const left = Math.max(VIEWPORT_GAP, Math.min(rect.right - width, window.innerWidth - width - VIEWPORT_GAP));
   const top = Math.max(VIEWPORT_GAP, Math.min(preferredTop, window.innerHeight - height - VIEWPORT_GAP));
-  return { top, left, placement };
+  return { top, left };
 }
 
 export function useColorPicker({ value, onChange, onPreview, disabled = false }: ColorPickerOptions) {

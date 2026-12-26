@@ -23,11 +23,10 @@ const mentionPattern = /^@([\p{L}\p{N}_-]+)([.,!?;:]*)$/u;
 
 // Preserve flag emoji sequences; remove stray invisible tags that can create blank lines.
 const strayTagPattern = /(\u{1F3F4}[\u{E0020}-\u{E007E}]+\u{E007F})|[\u{E0000}-\u{E007F}]/gu;
-const emptyEmotes: EmoteMap = new Map();
 const tokenCaches = new WeakMap<EmoteMap, Map<string, ChatToken[]>>();
 const maxTokenCacheEntries = 2_000;
 
-export function tokenizeChatMessage(content: string, emotes: EmoteMap = emptyEmotes): ChatToken[] {
+export function tokenizeChatMessage(content: string, emotes: EmoteMap): ChatToken[] {
   let cache = tokenCaches.get(emotes);
   const cached = cache?.get(content);
   if (cached) return cached;
@@ -100,7 +99,6 @@ export function tokenizeChatMessage(content: string, emotes: EmoteMap = emptyEmo
     const index = match.index;
     const id = match[1];
     const name = match[2];
-    if (index === undefined || !id || !name) continue;
 
     if (index > cursor) {
       tokenizeText(normalizedContent.slice(cursor, index));
@@ -114,12 +112,6 @@ export function tokenizeChatMessage(content: string, emotes: EmoteMap = emptyEmo
   if (cursor < normalizedContent.length) {
     tokenizeText(normalizedContent.slice(cursor));
   }
-
-  const firstToken = tokens[0];
-  if (firstToken?.kind === 'text' && !firstToken.content.trim()) tokens.shift();
-
-  const lastToken = tokens.at(-1);
-  if (lastToken?.kind === 'text' && !lastToken.content.trim()) tokens.pop();
 
   if (!cache) {
     cache = new Map();

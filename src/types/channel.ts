@@ -12,7 +12,6 @@ export interface FollowedChannel {
 }
 
 export interface SubscriberBadge {
-  id: number;
   months: number;
   imageUrl: string;
 }

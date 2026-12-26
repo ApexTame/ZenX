@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
-import { useSettings } from '~/composables/useSettings';
+import { closeSettings, getSettingsOpen, subscribeSettings } from '~/store/settings';
 import { Draggable } from '~/UI/Draggable';
 import Changelog from '~/app/settings/components/Changelog';
 import SettingsControls from '~/app/settings/components/SettingsControls';
@@ -20,8 +20,7 @@ interface SettingsAppProps {
   modules: Record<string, ModuleDefinition>;
 }
 
-interface SettingsModalProps {
-  modules: Record<string, ModuleDefinition>;
+interface SettingsModalProps extends SettingsAppProps {
   navigation: ReturnType<typeof useSettingsNavigation>;
   onCloseSettings: () => void;
 }
@@ -124,11 +123,7 @@ function SettingsModal({ modules, navigation, onCloseSettings }: SettingsModalPr
       return;
     }
     setClosing(true);
-    closeTimer.current = window.setTimeout(() => {
-      onCloseSettings();
-      setClosing(false);
-      closeTimer.current = 0;
-    }, 160);
+    closeTimer.current = window.setTimeout(onCloseSettings, 160);
   }, [closing, onCloseSettings]);
 
   const openFirstSearchResult = useCallback((): void => {
@@ -264,7 +259,7 @@ function SettingsModal({ modules, navigation, onCloseSettings }: SettingsModalPr
 }
 
 function SettingsApp({ modules }: SettingsAppProps): React.JSX.Element | null {
-  const { open, closeSettings } = useSettings();
+  const open = useSyncExternalStore(subscribeSettings, getSettingsOpen, getSettingsOpen);
   const navigation = useSettingsNavigation(modules, open);
 
   if (!open) return null;

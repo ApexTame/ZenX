@@ -19,7 +19,6 @@ interface ChatSearchTranscriptListProps {
   listRef: RefObject<HTMLDivElement | null>;
   transcript: VodTranscriptState;
   showingSections: boolean;
-  visibleSections: TranscriptSection[];
   visibleMatches: TranscriptMatch[];
   activeIndex: number;
   playingIndex: number;
@@ -27,7 +26,6 @@ interface ChatSearchTranscriptListProps {
   onScroll: (event: UIEvent<HTMLDivElement>) => void;
   onHoverIndex: (index: number) => void;
   onToggleExpand: (sectionId: string) => void;
-  onSearchTopic: (topic: string) => void;
   onSeekMatch: (time: number) => void;
   onSeekSection: (section: TranscriptSection) => void;
   onCopyMatch: (event: MouseEvent<HTMLElement>, match: TranscriptMatch) => void;
@@ -62,7 +60,6 @@ export function ChatSearchTranscriptList({
   listRef,
   transcript,
   showingSections,
-  visibleSections,
   visibleMatches,
   activeIndex,
   playingIndex,
@@ -70,12 +67,12 @@ export function ChatSearchTranscriptList({
   onScroll,
   onHoverIndex,
   onToggleExpand,
-  onSearchTopic,
   onSeekMatch,
   onSeekSection,
   onCopyMatch,
   onCopySection,
 }: ChatSearchTranscriptListProps): React.JSX.Element {
+  const { visibleSections } = transcript;
   const hasQuery = Boolean(transcript.query.trim());
 
   return (
@@ -205,7 +202,7 @@ export function ChatSearchTranscriptList({
                             key={keyword}
                             type="button"
                             className="topic-chip"
-                            onClick={() => onSearchTopic(keyword)}
+                            onClick={() => transcript.setQuery(keyword)}
                           >
                             {keyword}
                           </button>

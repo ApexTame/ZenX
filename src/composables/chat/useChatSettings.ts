@@ -20,7 +20,6 @@ import { useModuleSetting, useNumberSetting } from '~/composables/useModuleSetti
 
 export interface ChatPerformanceSettings {
   catchUpDuration: number;
-  messageDelay: number;
   historyLimit: number;
 }
 
@@ -38,7 +37,6 @@ const emptyRules: KeywordModerationRule[] = [];
 
 export function useChatSettings(): ChatSettings {
   const catchUpDuration = useNumberSetting('chat-catch-up', 0, 0, 1_000);
-  const messageDelay = useNumberSetting('new-message-delay', 0, 0, 1_000);
   const historyLimit = Math.round(useNumberSetting('chat-history-size', 250, 50, 1_000));
   const [highlights, setHighlights] = useState<HighlightUsersSettings | null>(null);
   const keywordRules = useSyncExternalStore(subscribeKeywordRules, readKeywordRules) ?? emptyRules;
@@ -50,10 +48,7 @@ export function useChatSettings(): ChatSettings {
     () => parseHighlightMessageSettings(storedMessageHighlights) ?? DefaultHighlightMessageSettings,
     [storedMessageHighlights],
   );
-  const performance = useMemo(
-    () => ({ catchUpDuration, messageDelay, historyLimit }),
-    [catchUpDuration, historyLimit, messageDelay],
-  );
+  const performance = useMemo(() => ({ catchUpDuration, historyLimit }), [catchUpDuration, historyLimit]);
 
   useEffect(() => {
     let active = true;

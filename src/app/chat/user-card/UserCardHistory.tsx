@@ -16,9 +16,7 @@ interface MessageGroup {
 
 export function UserCardHistory(): React.JSX.Element {
   const { request, history } = useUserCardContext();
-  const { settings } = useChatContext();
-  const sender = request.sender;
-  const emotes = settings.emotes;
+  const { emotes } = useChatContext().settings;
   const { messages, loading, loadingMore, hasMore, error } = history;
   const { messagesElement, loadOlderMessages, loadPage } = useUserCardHistoryScroll(history);
   const groups = useMemo(() => {
@@ -70,7 +68,7 @@ export function UserCardHistory(): React.JSX.Element {
               <span>{group.label}</span>
             </div>
             {group.messages.map((message) => (
-              <UserCardHistoryMessage key={message.id} message={message} sender={sender} emotes={emotes} />
+              <UserCardHistoryMessage key={message.id} message={message} sender={request.sender} emotes={emotes} />
             ))}
           </div>
         ))}

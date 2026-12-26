@@ -11,7 +11,7 @@ import type { ModuleDefinition, ValueModuleDefinition } from '~/modules/moduleDe
 import { previewModuleSetting, readModuleSetting, saveModuleSetting, setModuleSetting } from '~/db/moduleSettings';
 import { AdBlockerSettingIds } from '~/modules/video/ad-blocker/core/types';
 import { normalizeSliderValue } from '~/app/settings/components/inputs/sliderValue';
-import type { StoredSettingValue } from '~/db/moduleSettings';
+import type { SettingValue } from '~/common/settings';
 import { useModuleSetting } from '~/composables/useModuleSetting';
 import { useModuleDisabled } from '~/app/settings/useModuleDisabled';
 import { SettingsOption } from '~/app/settings/components/SettingsOption';
@@ -26,8 +26,8 @@ interface ModuleControlProps {
 
 function isValidValue(
   control: ValueModuleDefinition['control'],
-  value: StoredSettingValue | undefined,
-): value is StoredSettingValue {
+  value: SettingValue | undefined,
+): value is SettingValue {
   if (control === 'TOGGLE') return typeof value === 'boolean';
   if (control === 'SLIDER') return typeof value === 'number' && Number.isFinite(value);
   return typeof value === 'string';
@@ -58,12 +58,12 @@ export const ModuleControl = memo(function ModuleControl({
   );
 
   const previewValue = useCallback(
-    (nextValue: StoredSettingValue): void => previewModuleSetting(module.id, nextValue),
+    (nextValue: SettingValue): void => previewModuleSetting(module.id, nextValue),
     [module.id],
   );
 
   const updateValue = useCallback(
-    (nextValue: StoredSettingValue): void => {
+    (nextValue: SettingValue): void => {
       if (
         nextValue === true &&
         warning &&

@@ -2,7 +2,6 @@ import { asRecord, readHttpsUrl, readString } from '~/common/objects';
 import { createPromiseCache, fetchJson } from '~/lib/http';
 
 export interface TwitchClipPreview {
-  slug: string;
   title: string;
   broadcaster: string | null;
   creator: string | null;
@@ -14,7 +13,6 @@ const clipPreviewCache = createPromiseCache<string, TwitchClipPreview | null>({ 
 const clipPreviewQuery = `
   query GetClipPreview($slug: ID!) {
     clip(slug: $slug) {
-      slug
       title
       thumbnailURL(width: 260, height: 147)
       broadcaster {
@@ -59,7 +57,7 @@ export function getTwitchClipSlug(value: string): string | null {
   }
 }
 
-export function normalizeTwitchClipPreview(value: unknown, slug: string): TwitchClipPreview | null {
+export function normalizeTwitchClipPreview(value: unknown): TwitchClipPreview | null {
   const payload = asRecord(value);
   const clip = asRecord(asRecord(payload?.data)?.clip);
   if (!clip) return null;
@@ -71,7 +69,6 @@ export function normalizeTwitchClipPreview(value: unknown, slug: string): Twitch
   const broadcaster = asRecord(clip.broadcaster);
   const curator = asRecord(clip.curator);
   return {
-    slug: readString(clip, 'slug') ?? slug,
     title,
     broadcaster: readString(broadcaster, 'displayName') ?? readString(broadcaster, 'login'),
     creator: readString(curator, 'displayName') ?? readString(curator, 'login'),
@@ -79,7 +76,7 @@ export function normalizeTwitchClipPreview(value: unknown, slug: string): Twitch
   };
 }
 
-async function requestTwitchClipPreview(slug: string, signal?: AbortSignal): Promise<TwitchClipPreview | null> {
+async function requestTwitchClipPreview(slug: string): Promise<TwitchClipPreview | null> {
   const payload = asRecord(
     await fetchJson('https://gql.twitch.tv/gql', {
       method: 'POST',
@@ -87,7 +84,6 @@ async function requestTwitchClipPreview(slug: string, signal?: AbortSignal): Pro
       json: { query: clipPreviewQuery, variables: { slug } },
       allowStatuses: [400, 404],
       timeoutMs: 10_000,
-      signal,
       errorLabel: 'Could not load the Twitch clip preview',
     }),
   );
@@ -99,7 +95,7 @@ async function requestTwitchClipPreview(slug: string, signal?: AbortSignal): Pro
   const data = asRecord(payload.data);
   if (data && data.clip === null) return null;
 
-  const preview = normalizeTwitchClipPreview(payload, slug);
+  const preview = normalizeTwitchClipPreview(payload);
   if (!preview) throw new Error('Twitch returned incomplete clip preview details.');
   return preview;
 }

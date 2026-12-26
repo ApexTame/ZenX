@@ -1,6 +1,6 @@
-import { watchReactHost } from '~/composables/UseReactHook';
 import { getPlayerVideo } from '~/composables/usePlayerHost';
 import { mountComponent, mountControl } from '~/modules/mountComponent';
+import { watchPlayerVideo } from '~/modules/video/playerMedia';
 import { StreamStatsControl } from '~/modules/video/stream-stats/components/StreamStatsControl';
 import { StreamStatsOverlayHost } from '~/modules/video/stream-stats/components/StreamStatsOverlay';
 import '~/assets/Scss/modules/stream-stats.scss';
@@ -45,19 +45,14 @@ export function mountStreamStats(pageDocument: Document = document): () => void 
   };
 
   // Mount the overlay against the video host so auto-hiding Kick's controls does not close it.
-  const stopVideos = watchReactHost(
-    (props, fiber) => fiber.type === 'video' && props.id === 'video-player',
-    (host) => {
-      if (!(host instanceof HTMLVideoElement)) return (): void => undefined;
-      const state = getState(host);
-      const mount = mountComponent(pageDocument.body, <StreamStatsOverlayHost video={host} state={state} />);
-      return (): void => {
-        state.close();
-        mount.unmount();
-      };
-    },
-    { document: pageDocument, id: 'video-player' },
-  );
+  const stopVideos = watchPlayerVideo(pageDocument, (host) => {
+    const state = getState(host);
+    const mount = mountComponent(pageDocument.body, <StreamStatsOverlayHost video={host} state={state} />);
+    return (): void => {
+      state.close();
+      mount.unmount();
+    };
+  });
 
   const stopControls = mountControl(pageDocument, {
     id: 'stream-stats',

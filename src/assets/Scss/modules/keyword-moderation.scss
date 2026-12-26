@@ -139,7 +139,8 @@
     }
   }
 
-  .zenx-keywords-presets {
+  .zenx-keywords-presets,
+  .zenx-keywords-chips {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
@@ -188,12 +189,6 @@
       color: var(--zenx-text-muted);
       font-size: 12px;
     }
-  }
-
-  .zenx-keywords-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
   }
 
   .zenx-keywords-chip {

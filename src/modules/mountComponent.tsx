@@ -18,7 +18,6 @@ interface MountProps {
   children: ReactNode;
   target: Element | DocumentFragment | null;
   before: Node | null;
-  order: number;
 }
 
 class MountBoundary extends Component<MountProps, { failed: boolean }> {
@@ -79,9 +78,9 @@ class MountBoundary extends Component<MountProps, { failed: boolean }> {
     const nodes = this.nodes();
     if (nodes.includes(before)) return;
     const placements = target.ownerDocument && documents.get(target.ownerDocument)?.placements;
-    const peers = [...(placements ?? [])]
-      .filter((mount) => mount.props.target === target && mount.props.before === before)
-      .sort((left, right) => left.props.order - right.props.order);
+    const peers = [...(placements ?? [])].filter(
+      (mount) => mount.props.target === target && mount.props.before === before,
+    );
     let next = before;
     // Peers sharing an anchor must keep their order instead of repeatedly moving past each other.
     for (const peer of peers.slice(peers.indexOf(this) + 1)) {
@@ -167,18 +166,13 @@ function createMountOwner(pageDocument: Document) {
     placements,
     trackPlacement,
     untrackPlacement,
-    mount(
-      target: Element | DocumentFragment | null,
-      node: ReactNode,
-      before: Node | null,
-      order: number,
-    ): MountedComponent {
+    mount(target: Element | DocumentFragment | null, node: ReactNode, before: Node | null): MountedComponent {
       const id = nextId++;
       let mounted = true;
       const render = (content: ReactNode): void => {
         if (!mounted) return;
         const element = (
-          <MountBoundary key={id} target={target} before={before} order={order}>
+          <MountBoundary key={id} target={target} before={before}>
             {content}
           </MountBoundary>
         );
@@ -209,7 +203,7 @@ export function ComponentPortal({
   children: ReactNode;
 }): ReactNode {
   return createPortal(
-    <MountBoundary target={target} before={before} order={0}>
+    <MountBoundary target={target} before={before}>
       {children}
     </MountBoundary>,
     target,
@@ -220,7 +214,6 @@ export function mountComponent(
   target: Element | DocumentFragment | null,
   node: ReactNode = null,
   before: Node | null = null,
-  order = 0,
 ): MountedComponent {
   const pageDocument = target?.ownerDocument ?? document;
   let owner = documents.get(pageDocument);
@@ -228,7 +221,7 @@ export function mountComponent(
     owner = createMountOwner(pageDocument);
     documents.set(pageDocument, owner);
   }
-  return owner.mount(target, node, before, order);
+  return owner.mount(target, node, before);
 }
 
 interface ControlOptions {
@@ -236,7 +229,7 @@ interface ControlOptions {
   target: 'player' | 'channel';
   order: number;
   visible?: () => boolean;
-  content: ReactNode | ((host: HTMLElement) => ReactNode);
+  content: (host: HTMLElement) => ReactNode;
 }
 
 const controls = new WeakMap<Document, Map<ControlOptions['target'], ReturnType<typeof createControlGroup>>>();
@@ -249,9 +242,7 @@ function createControlGroup(pageDocument: Document, target: ControlOptions['targ
     [...entries.values()]
       .filter((entry) => entry.visible?.() !== false)
       .sort((left, right) => left.order - right.order)
-      .map((entry) => (
-        <Fragment key={entry.id}>{typeof entry.content === 'function' ? entry.content(host) : entry.content}</Fragment>
-      ));
+      .map((entry) => <Fragment key={entry.id}>{entry.content(host)}</Fragment>);
   const refresh = (): void => mounts.forEach((host, mount) => mount.render(render(host)));
   const stopAnchor = watchReactComponents<Record<string, unknown>, HTMLElement>({
     document: pageDocument,

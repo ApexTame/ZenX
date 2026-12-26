@@ -1,8 +1,7 @@
-import { asRecord } from '~/common/objects';
+import { formatLocaleDecimal } from '~/common/locale';
+import { hasMethods } from '~/composables/usePlayerHost';
 
 export type LatencyPlacement = 'player' | 'chat';
-
-import { formatLocaleDecimal } from '~/common/locale';
 
 export interface LatencyPlayer {
   getHTMLVideoElement: () => HTMLVideoElement;
@@ -11,11 +10,7 @@ export interface LatencyPlayer {
 }
 
 export function isLatencyPlayer(value: unknown): value is LatencyPlayer {
-  const player = asRecord(value);
-  return (
-    player !== null &&
-    ['getHTMLVideoElement', 'getDuration', 'getLiveLatency'].every((name) => typeof player[name] === 'function')
-  );
+  return hasMethods<LatencyPlayer>(value, ['getHTMLVideoElement', 'getDuration', 'getLiveLatency']);
 }
 
 const badLatencyThreshold = 3;

@@ -121,7 +121,6 @@
 
   .zenx-chat-message-body {
     display: inline;
-    min-width: 0;
     color: var(--zenx-text);
     line-height: inherit;
     overflow-wrap: anywhere;
@@ -235,28 +234,13 @@
   }
 }
 
-.zenx-alternate-backgrounds {
-  zenx-container {
-    .zenx-message[data-alt] .zenx-chat-message-container:not([data-user-highlight], [data-keyword-match]) {
-      --zenx-message-background: var(--zenx-chat-alternate-background-color);
+.zenx-alternate-backgrounds zenx-container {
+  .zenx-message[data-alt] .zenx-chat-message-container:not([data-user-highlight], [data-keyword-match]) {
+    --zenx-message-background: var(--zenx-chat-alternate-background-color);
 
-      &:hover,
-      &:focus-within {
-        --zenx-message-background: var(--zenx-settings-hover);
-      }
-    }
-  }
-
-  :is(.zenx-mod-logger, .zenx-search) {
-    .zenx-message {
-      &:nth-child(even) .zenx-chat-message-container:not([data-user-highlight], [data-keyword-match]) {
-        --zenx-message-background: var(--zenx-chat-alternate-background-color);
-
-        &:hover,
-        &:focus-within {
-          --zenx-message-background: var(--zenx-settings-hover);
-        }
-      }
+    &:hover,
+    &:focus-within {
+      --zenx-message-background: var(--zenx-settings-hover);
     }
   }
 }

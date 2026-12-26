@@ -40,10 +40,7 @@ export function useChatUserCard({ channelSlug, timeline, host, canModerate }: Ch
       pending.current = null;
       const bounds =
         Number.isFinite(x) && Number.isFinite(y) ? undefined : (getChatHostInput(host) ?? host).getBoundingClientRect();
-      const position = {
-        x: Number.isFinite(x) ? x : (bounds?.right ?? window.innerWidth - 12),
-        y: Number.isFinite(y) ? y : (bounds?.top ?? window.innerHeight - 80),
-      };
+      const position = bounds ? { x: bounds.right, y: bounds.top } : { x, y };
       const sender = timeline.getParticipant(username);
       if (sender) {
         setUserCard({ sender, ...position });

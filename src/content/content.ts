@@ -25,7 +25,6 @@ function inject(): void {
   script.id = 'zenx-extension';
   script.type = 'module';
   script.src = devServer ? `${devServer}/@zenx/dev.js` : chrome.runtime.getURL('site.js');
-  script.dataset.extensionOrigin = chrome.runtime.getURL('');
 
   if (devServer) {
     script.addEventListener(

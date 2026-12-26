@@ -8,7 +8,9 @@
     user-select: none;
     vertical-align: text-bottom;
   }
+}
 
+:is(zenx-container, .zenx-user-card, .zenx-mod-logger, .zenx-search) {
   .zenx-chat-badge {
     display: inline-flex;
     width: 14px;
@@ -37,4 +39,9 @@
     font-size: 9px;
     font-weight: 700;
   }
+}
+
+.zenx-user-card .zenx-chat-badge-text {
+  background: var(--zenx-settings-hover);
+  font-size: 8px;
 }

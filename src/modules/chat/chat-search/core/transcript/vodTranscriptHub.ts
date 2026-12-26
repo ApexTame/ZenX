@@ -3,6 +3,7 @@ import { hasMethods } from '~/composables/usePlayerHost';
 import { getCachedVodTranscriptByVideoId } from '~/db/vodTranscripts';
 import type { VodTranscriptCacheRecord } from '~/db/vodTranscripts';
 import { resolveVodManifest } from '~/lib/Kick/getVideo';
+import type { ResolvedVodManifest as TranscriptSource } from '~/lib/Kick/getVideo';
 import {
   loadSubtitleTracks,
   loadVodTranscript,
@@ -84,13 +85,6 @@ export interface VodTranscriptHubSnapshot {
 
 type Listener = () => void;
 
-interface TranscriptSource {
-  manifestUrl: string;
-  duration: number;
-  language: string | null;
-  title: string;
-}
-
 const MaxRetainedVideos = 6;
 
 function createInitialSnapshot(channelSlug: string, videoId: string): VodTranscriptHubSnapshot {
@@ -107,6 +101,9 @@ function createInitialSnapshot(channelSlug: string, videoId: string): VodTranscr
     error: null,
   };
 }
+
+const idleSnapshot = createInitialSnapshot('', '');
+export const getIdleTranscriptSnapshot = (): VodTranscriptHubSnapshot => idleSnapshot;
 
 class VodTranscriptEntry {
   snapshot: VodTranscriptHubSnapshot;
@@ -292,7 +289,8 @@ class VodTranscriptEntry {
       return;
     }
 
-    if (!tracks.length) {
+    const activeTrack = pickDefaultSubtitleTrack(tracks, source.language);
+    if (!activeTrack) {
       this.clearController(controller);
       this.emit({
         status: 'unavailable',
@@ -303,8 +301,6 @@ class VodTranscriptEntry {
       });
       return;
     }
-
-    const activeTrack = pickDefaultSubtitleTrack(tracks, source.language) ?? tracks[0]!;
 
     this.emit({ activeTrack, duration: source.duration });
     await this.loadSelectedTrack(activeTrack, controller, forceRetry);

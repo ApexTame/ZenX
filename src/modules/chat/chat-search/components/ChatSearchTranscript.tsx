@@ -128,10 +128,6 @@ export function ChatSearchTranscript({
     setExpandedSectionId((current) => (current === sectionId ? null : sectionId));
   };
 
-  const searchTopic = (topic: string): void => {
-    transcript.setQuery(topic);
-  };
-
   const jumpToCurrent = (): void => {
     if (!video || !Number.isFinite(video.currentTime) || !totalItems) return;
     const targetIndex = showingSections
@@ -162,7 +158,7 @@ export function ChatSearchTranscript({
       return;
     }
 
-    if (event.key === 'Enter' && activeIndex >= 0) {
+    if (event.key === 'Enter') {
       event.preventDefault();
       if (showingSections) {
         const section = visibleSections[activeIndex];
@@ -228,7 +224,6 @@ export function ChatSearchTranscript({
         listRef={listRef}
         transcript={transcript}
         showingSections={showingSections}
-        visibleSections={visibleSections}
         visibleMatches={visibleMatches}
         activeIndex={activeIndex}
         playingIndex={highlightPlayback && video ? playingIndex : -1}
@@ -236,7 +231,6 @@ export function ChatSearchTranscript({
         onScroll={handleListScroll}
         onHoverIndex={setSelectedIndex}
         onToggleExpand={toggleExpandSection}
-        onSearchTopic={searchTopic}
         onSeekMatch={seekToSpokenMatch}
         onSeekSection={seekToSection}
         onCopyMatch={copyMatch}

@@ -4,7 +4,7 @@ import { findSectionAtTime } from '~/modules/chat/chat-search/core/transcript/ch
 import { TranscriptSeekTitleLimit } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
 import { getVodTranscriptEntry } from '~/modules/chat/chat-search/core/transcript/vodTranscriptHub';
 
-interface VodSectionsTimelineProps {
+export interface VodSectionsTimelineProps {
   video: HTMLVideoElement;
   progress: HTMLElement;
   track: HTMLElement;
@@ -39,8 +39,7 @@ export function VodSectionsTimeline({
     };
     const syncTime = (): void => {
       if (!Number.isFinite(video.currentTime)) return;
-      const nextId = findSectionAtTime(sections, video.currentTime)?.id ?? null;
-      setPlayingSectionId((prev) => (prev === nextId ? prev : nextId));
+      setPlayingSectionId(findSectionAtTime(sections, video.currentTime)?.id ?? null);
     };
 
     syncDuration();
@@ -67,7 +66,6 @@ export function VodSectionsTimeline({
 
   const effectiveDuration = Math.max(duration, snapshot.duration, snapshot.index.duration);
 
-  // Append the hovered section title straight into Kick's native seek preview via its React host.
   useEffect(() => {
     if (sections.length < 2) return;
     return watchNativeVodSeekLabel(video, track, 'zenx-sections-native-preview', (seconds) => {
@@ -80,7 +78,6 @@ export function VodSectionsTimeline({
     }).stop;
   }, [sections, track, video]);
 
-  // Highlight whichever section corresponds to the user's hover position on Kick's seekbar.
   useEffect(() => {
     if (sections.length < 2 || effectiveDuration <= 0) return;
 
@@ -88,14 +85,10 @@ export function VodSectionsTimeline({
       const rect = track.getBoundingClientRect();
       if (rect.width <= 0) return;
       const fraction = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-      const section = findSectionAtTime(sections, fraction * effectiveDuration);
-      const nextId = section?.id ?? null;
-      setHoveredId((current) => (current === nextId ? current : nextId));
+      setHoveredId(findSectionAtTime(sections, fraction * effectiveDuration)?.id ?? null);
     };
 
-    const onPointerLeave = (): void => {
-      setHoveredId((current) => (current === null ? current : null));
-    };
+    const onPointerLeave = (): void => setHoveredId(null);
 
     track.addEventListener('pointermove', onPointerMove, { passive: true });
     track.addEventListener('pointerleave', onPointerLeave, { passive: true });

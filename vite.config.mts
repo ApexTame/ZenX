@@ -204,7 +204,6 @@ export default defineConfig(({ command, mode }): UserConfig => {
     base: dev ? `${devServerUrl}/` : './',
     define: {
       'import.meta.env.VITE_ZENX_VERSION': JSON.stringify(version),
-      'import.meta.env.VITE_ZENX_DEV_SERVER': JSON.stringify(dev ? devServerUrl : ''),
     },
     resolve: {
       alias: sourceAlias,

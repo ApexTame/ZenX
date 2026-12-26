@@ -149,7 +149,6 @@ class ResultWindowCache {
   }
 }
 
-/** Coordinates the chat corpus, worker search sync, virtualized result window, and VOD loader. */
 export class ChatSearchSession {
   private readonly corpus = new Map<string, StoredMessage>();
   private readonly listeners = new Set<() => void>();
@@ -195,7 +194,6 @@ export class ChatSearchSession {
 
   readonly attach = (timeline: ChatTimeline): (() => void) => {
     const unsubscribe = timeline.subscribeMessages((batch, replacements) => this.ingest(batch, replacements));
-    if (this.corpus.size > 0 && this.active) this.schedule(0);
     return (): void => {
       this.active = false;
       unsubscribe();
@@ -341,7 +339,7 @@ export class ChatSearchSession {
 
   private consumePendingRequest(): SearchSyncRequest {
     const seeding = !this.worker.alive;
-    const request: SearchSyncRequest = { type: 'sync' };
+    const request: SearchSyncRequest = {};
 
     const docsSource = seeding ? this.corpus : this.pending.documents;
     if (docsSource.size > 0) {
@@ -462,8 +460,4 @@ export class ChatSearchSession {
 
     if (added && this.active) this.schedule(LiveBatchDebounceMs);
   }
-}
-
-export function createChatSearchSession(): ChatSearchSession {
-  return new ChatSearchSession();
 }

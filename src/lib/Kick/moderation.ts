@@ -59,7 +59,7 @@ function isEnabled(value: unknown): boolean {
   return value === true || value === 1 || value === '1' || value === 'true';
 }
 
-export async function getModerationAccess(channelSlug: string, signal: AbortSignal): Promise<ModerationAccess> {
+export async function getModerationAccess(channelSlug: string, signal?: AbortSignal): Promise<ModerationAccess> {
   const encodedSlug = encodeURIComponent(channelSlug);
   const options = { auth: true, xsrf: true, signal, allowStatuses: [401, 403], timeoutMs: 10_000 };
   const [role, userResponse] = await Promise.all([
@@ -182,27 +182,26 @@ async function moderateUserAcrossChannels(
     (channel) => channel && channel !== excludedChannel,
   );
   const results: CrossChannelModerationResult[] = [];
-  const signal = rule?.signal ?? new AbortController().signal;
+  const signal = rule?.signal;
 
   for (let index = 0; index < targets.length; index += 1) {
     const channelSlug = targets[index];
-    if (!channelSlug) continue;
-    signal.throwIfAborted();
+    signal?.throwIfAborted();
     try {
       const access = await getModerationAccess(channelSlug, signal);
-      signal.throwIfAborted();
+      signal?.throwIfAborted();
       if (
         !access.canModerate ||
         (rule && (access.userId !== rule.operatorId || !(await rule.canTarget(channelSlug))))
       ) {
         results.push({ channelSlug, success: false });
       } else {
-        signal.throwIfAborted();
+        signal?.throwIfAborted();
         await applyAction(channelSlug);
         results.push({ channelSlug, success: true });
       }
     } catch {
-      signal.throwIfAborted();
+      signal?.throwIfAborted();
       results.push({ channelSlug, success: false });
     }
     if (index < targets.length - 1) await sleepAbortable(250, signal);

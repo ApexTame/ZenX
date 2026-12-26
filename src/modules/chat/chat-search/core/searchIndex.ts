@@ -42,8 +42,7 @@ export function createChatSearchIndex() {
   };
 
   const mergeSorted = (existing: IndexedDoc[], additions: IndexedDoc[], replaced: Set<string> | null): IndexedDoc[] => {
-    const hasReplaced = replaced !== null && replaced.size > 0;
-    if (!hasReplaced && (!existing.length || !additions.length || compareDocs(existing.at(-1)!, additions[0]) < 0)) {
+    if (!replaced && (!existing.length || !additions.length || compareDocs(existing.at(-1)!, additions[0]) < 0)) {
       for (const doc of additions) existing.push(doc);
       return existing;
     }
@@ -52,7 +51,7 @@ export function createChatSearchIndex() {
     let left = 0;
     let right = 0;
     while (left < existing.length || right < additions.length) {
-      if (hasReplaced && left < existing.length && replaced.has(existing[left].id)) {
+      if (replaced && left < existing.length && replaced.has(existing[left].id)) {
         left += 1;
         continue;
       }
@@ -74,7 +73,6 @@ export function createChatSearchIndex() {
   const selectTop = (map: Map<string, number>, limit = TopLimit): [string, number][] => {
     const top: [string, number][] = [];
     for (const [key, count] of map) {
-      if (count <= 0) continue;
       if (top.length === limit) {
         const last = top[limit - 1];
         if (count < last[1] || (count === last[1] && key >= last[0])) continue;
@@ -331,20 +329,11 @@ export function createChatSearchIndex() {
       const narrowExisting = canNarrow && this.matches.length <= bucket.length;
       const source = narrowExisting ? this.matches : bucket;
 
-      if (!source.length) {
-        this.matches = [];
-        return;
-      }
-
       const start = this.query.from > 0 ? lowerBound(source, (doc) => doc.time < this.query.from) : 0;
       const end =
         this.query.to < Number.MAX_SAFE_INTEGER
           ? lowerBound(source, (doc) => doc.time <= this.query.to)
           : source.length;
-      if (start >= end) {
-        this.matches = [];
-        return;
-      }
 
       const checkUser = narrowExisting && this.userFilter !== prevUser;
       if (!this.needle && !checkUser) {

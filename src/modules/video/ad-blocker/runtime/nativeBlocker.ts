@@ -11,9 +11,8 @@ interface BannerErrorBoundary {
   forceUpdate: () => void;
 }
 
-type NativeAdPlacement =
-  | { kind: 'banners'; channel: string; boundary: BannerErrorBoundary }
-  | { kind: 'live' | 'vod' | 'endStream'; channel: string };
+type BannerPlacement = { channel: string; boundary: BannerErrorBoundary };
+type PlayerPlacement = { kind: Exclude<AdBlockKind, 'banners'>; channel: string };
 
 const MaxBannerTreeDepth = 8;
 
@@ -65,7 +64,7 @@ function resolvePlacementChannel(config: Record<string, unknown>, page: Window):
   return normalizeChannelSlug(mastheadSuffix ?? '') ?? getCurrentChannelSlug(page);
 }
 
-function classifyAdPlayerKind(config: Record<string, unknown>): 'live' | 'vod' | 'endStream' | null {
+function classifyAdPlayerKind(config: Record<string, unknown>): PlayerPlacement['kind'] | null {
   if (config.position === 'postroll') return 'endStream';
   if (config.position === 'preroll' && (config.contentType === 'live' || config.contentType === 'vod')) {
     return config.contentType;
@@ -149,18 +148,13 @@ export function startNativeAdBlocker(
 ): { dispose: () => void } {
   let active = true;
 
-  // 1. Kick native ad player component (pre-roll / post-roll).
-  const stopPlayers = watchReactComponents<
-    Record<string, unknown>,
-    Extract<NativeAdPlacement, { kind: 'live' | 'vod' | 'endStream' }>
-  >({
+  const stopPlayers = watchReactComponents<Record<string, unknown>, PlayerPlacement>({
     document: page.document,
     prop: 'config',
     identify: (fiber) => {
       if (typeof fiber.type !== 'function' || !fiber.memoizedProps) return null;
       const props = fiber.memoizedProps;
       if (
-        !props.config ||
         typeof props.enabled !== 'boolean' ||
         typeof props.contentVolume !== 'number' ||
         !asRecord(props.controlLabels)
@@ -175,7 +169,6 @@ export function startNativeAdBlocker(
       return { key: `${kind}:${channel}`, data: { kind, channel } };
     },
     hook: (fiber, placement) => {
-      let suppressed = false;
       const restoreRenderer = patchReactRenderer(
         fiber,
         (original) =>
@@ -185,28 +178,23 @@ export function startNativeAdBlocker(
             const kind = classifyAdPlayerKind(config);
             const shouldBlock =
               active && props.enabled === true && kind !== null && policy(resolvePlacementChannel(config, page))[kind];
-            suppressed ||= shouldBlock;
             // Preserve hook order and Kick's native SDK cleanup across toggle changes and SPA reuse.
             return original.call(this, shouldBlock ? { ...props, enabled: false } : props);
           },
       );
 
-      if (policy(placement.channel)[placement.kind]) {
-        suppressed = true;
-        if (teardownNativeAdPlayer(fiber, true)) {
-          onBlocked(placement.kind, placement.channel);
-        }
+      if (teardownNativeAdPlayer(fiber, true)) {
+        onBlocked(placement.kind, placement.channel);
       }
 
       return (): void => {
         restoreRenderer();
-        if (suppressed) teardownNativeAdPlayer(fiber, false);
+        teardownNativeAdPlayer(fiber, false);
       };
     },
   });
 
-  // 2. GPT banner slot wrapped by a class error boundary.
-  const stopBanners = watchReactComponents<Record<string, unknown>, Extract<NativeAdPlacement, { kind: 'banners' }>>({
+  const stopBanners = watchReactComponents<Record<string, unknown>, BannerPlacement>({
     document: page.document,
     filter: 'class',
     identify: (fiber) => {
@@ -223,7 +211,7 @@ export function startNativeAdBlocker(
 
       return {
         key: `banner:${channel}`,
-        data: { kind: 'banners', channel, boundary: instance as unknown as BannerErrorBoundary },
+        data: { channel, boundary: instance as unknown as BannerErrorBoundary },
       };
     },
     hook: (_fiber, placement) => {

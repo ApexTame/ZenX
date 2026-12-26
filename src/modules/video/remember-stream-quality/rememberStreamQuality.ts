@@ -1,17 +1,25 @@
-import { asRecord } from '~/common/objects';
-import { watchReactComponents, watchReactHost } from '~/composables/UseReactHook';
-import { createObjectId, getNativePlayer } from '~/composables/usePlayerHost';
+import { watchReactComponents } from '~/composables/UseReactHook';
+import { createObjectId, getNativePlayer, hasMethods } from '~/composables/usePlayerHost';
 import { readModuleSetting, setModuleSetting } from '~/db/moduleSettings';
+import { watchPlayerVideo } from '~/modules/video/playerMedia';
 
 const qualityPreferenceSettingId = 'remember-stream-quality-value';
 const streamQualityKey = 'stream_quality';
+const qualityPlayerMethods = [
+  'getHTMLVideoElement',
+  'getQualities',
+  'getQuality',
+  'isAutoQualityMode',
+  'setAutoQualityMode',
+  'setQuality',
+] as const;
 
 interface KickQuality {
   height: number;
 }
 
 interface KickVideoPlayer {
-  getHTMLVideoElement?: () => HTMLVideoElement;
+  getHTMLVideoElement: () => HTMLVideoElement;
   getQualities: () => KickQuality[];
   getQuality: () => KickQuality | null;
   isAutoQualityMode: () => boolean;
@@ -33,14 +41,7 @@ function readSessionQuality(storage: Storage): number | null {
 }
 
 function isKickVideoPlayer(value: unknown): value is KickVideoPlayer {
-  const player = asRecord(value);
-  return (
-    typeof player?.getQualities === 'function' &&
-    typeof player.getQuality === 'function' &&
-    typeof player.isAutoQualityMode === 'function' &&
-    typeof player.setAutoQualityMode === 'function' &&
-    typeof player.setQuality === 'function'
-  );
+  return hasMethods<KickVideoPlayer>(value, qualityPlayerMethods);
 }
 
 export function getAvailableQualityHeight(availableHeights: number[], preferredHeight: number): number | null {
@@ -60,34 +61,28 @@ function getPreferredQuality(player: KickVideoPlayer, preferredHeight: number): 
   return qualities.find((quality) => quality.height === height) ?? null;
 }
 
-export function isQualityPreferenceApplied(player: KickVideoPlayer, preferredHeight: number): boolean {
-  if (preferredHeight === 0) return player.isAutoQualityMode();
-  const quality = getPreferredQuality(player, preferredHeight);
-  return Boolean(quality && !player.isAutoQualityMode() && player.getQuality()?.height === quality.height);
-}
-
-export function applyQualityPreference(player: KickVideoPlayer, preferredHeight: number): boolean {
+// Only a match observed before writing counts toward the three stable checks.
+function restoreQualityPreference(player: KickVideoPlayer, preferredHeight: number): boolean {
   if (preferredHeight === 0) {
-    if (!player.isAutoQualityMode()) player.setAutoQualityMode(true);
-    return true;
+    if (player.isAutoQualityMode()) return true;
+    player.setAutoQualityMode(true);
+    return false;
   }
 
   const quality = getPreferredQuality(player, preferredHeight);
   if (!quality) return false;
-
-  if (player.isAutoQualityMode() || player.getQuality()?.height !== quality.height) player.setQuality(quality);
-  return true;
+  if (!player.isAutoQualityMode() && player.getQuality()?.height === quality.height) return true;
+  player.setQuality(quality);
+  return false;
 }
 
 export function startRememberStreamQuality(pageWindow: Window & typeof globalThis = window): () => void {
   const storage = pageWindow.sessionStorage;
   let preferredHeight = normalizeQualityPreference(readModuleSetting(qualityPreferenceSettingId));
-  const sessionHeight = readSessionQuality(storage);
-
   if (preferredHeight !== null) storage.setItem(streamQualityKey, JSON.stringify(preferredHeight));
-  else if (sessionHeight !== null) {
-    preferredHeight = sessionHeight;
-    setModuleSetting(qualityPreferenceSettingId, sessionHeight);
+  else {
+    preferredHeight = readSessionQuality(storage);
+    if (preferredHeight !== null) setModuleSetting(qualityPreferenceSettingId, preferredHeight);
   }
 
   const storagePrototype = Object.getPrototypeOf(storage) as Storage;
@@ -115,7 +110,7 @@ export function startRememberStreamQuality(pageWindow: Window & typeof globalThi
     prop: 'videoPlayer',
     identify: (fiber) => {
       const candidate = fiber.memoizedProps?.videoPlayer;
-      if (!isKickVideoPlayer(candidate) || typeof candidate.getHTMLVideoElement !== 'function') return null;
+      if (!isKickVideoPlayer(candidate)) return null;
       try {
         const video = candidate.getHTMLVideoElement();
         if (!(video instanceof HTMLVideoElement) || video.id !== 'video-player') return null;
@@ -160,11 +155,7 @@ export function startRememberStreamQuality(pageWindow: Window & typeof globalThi
             fallbackLookups += 1;
             player = getNativePlayer(video, isKickVideoPlayer);
           }
-          if (player && isQualityPreferenceApplied(player, preferredHeight)) stableChecks += 1;
-          else {
-            stableChecks = 0;
-            if (player) applyQualityPreference(player, preferredHeight);
-          }
+          stableChecks = player && restoreQualityPreference(player, preferredHeight) ? stableChecks + 1 : 0;
         } catch {
           // IVS can expose the player before quality reads and writes are ready.
           stableChecks = 0;
@@ -198,11 +189,7 @@ export function startRememberStreamQuality(pageWindow: Window & typeof globalThi
     }
   };
 
-  const stopHosts = watchReactHost(
-    (props, fiber) => fiber.type === 'video' && props.id === 'video-player',
-    (host) => (host instanceof HTMLVideoElement ? bindVideo(host) : (): void => undefined),
-    { document: pageWindow.document, id: 'video-player' },
-  );
+  const stopHosts = watchPlayerVideo(pageWindow.document, bindVideo);
 
   return (): void => {
     stopHosts();

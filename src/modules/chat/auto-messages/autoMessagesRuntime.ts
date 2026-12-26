@@ -1,7 +1,6 @@
 import { getKickRoute, getKickRouteKey } from '~/common/kickRoute';
 import { watchChatInputs } from '~/common/chat/chatHost';
 import type { NativeChatInput } from '~/common/chat/chatHost';
-import { parseLiveChatMessage } from '~/common/chat/messages';
 import { getChannel, normalizeChannelSlug } from '~/lib/Kick/getChannel';
 import { getChatHistory } from '~/lib/Kick/getChat';
 import { getCurrentUser } from '~/lib/Kick/getUser';
@@ -144,8 +143,6 @@ function startChat(chat: NativeChatInput, rules: AutoMessageRule[]): () => void 
         };
         const onEvent = (wire: RealtimeEvent): void => {
           if (!active()) return;
-          const message = wire.message ?? parseLiveChatMessage(wire.name, wire.data);
-          if (message?.moderationState || message?.moderationActive) return;
           const event = parseAutoMessageEvent(wire);
           if (!event || event.userId === user.id || event.username.toLowerCase() === user.username.toLowerCase())
             return;

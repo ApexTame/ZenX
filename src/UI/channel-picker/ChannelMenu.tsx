@@ -37,7 +37,6 @@ export function ChannelMenu({
       ref={menuRef}
       className="zenx-channel-menu"
       data-zenx-settings-popover=""
-      data-placement={geometry.placement}
       data-loading={updating || undefined}
       style={{
         top: geometry.top,

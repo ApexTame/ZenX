@@ -25,7 +25,6 @@ export function isNavigationSearch(props: Record<string, unknown>, fiber: ReactF
 }
 
 export function isRecommendedChannels(_props: Record<string, unknown>, fiber: ReactFiber): boolean {
-  if (fiber.type !== 'section') return false;
   if (!(fiber.stateNode instanceof HTMLElement) || !fiber.stateNode.closest('#sidebar-wrapper')) return false;
   return Boolean(
     findReactComponent<Record<string, unknown>>(
@@ -38,7 +37,6 @@ export function isRecommendedChannels(_props: Record<string, unknown>, fiber: Re
 }
 
 export function isChatPanel(_props: Record<string, unknown>, fiber: ReactFiber): boolean {
-  if (fiber.type !== 'aside' && fiber.type !== 'div') return false;
   // Current channel layouts wrap chat in a channel-owned div; older layouts use aside.
   if (fiber.type === 'div') {
     let child = fiber.child;
@@ -59,7 +57,7 @@ export function isChatPanel(_props: Record<string, unknown>, fiber: ReactFiber):
 
 export function isChatSendButton(props: Record<string, unknown>, fiber: ReactFiber): boolean {
   if (props.id === 'send-message-button') return true;
-  if (fiber.type !== 'button' || !(fiber.stateNode instanceof HTMLElement)) return false;
+  if (!(fiber.stateNode instanceof HTMLElement)) return false;
   return Boolean(
     fiber.stateNode.querySelector('svg[data-ds-icon="Send"]') &&
     fiber.stateNode.parentElement?.querySelector('#chat-input-wrapper'),
@@ -67,7 +65,6 @@ export function isChatSendButton(props: Record<string, unknown>, fiber: ReactFib
 }
 
 export function isPinnedKicks(_props: Record<string, unknown>, fiber: ReactFiber): boolean {
-  if (fiber.type !== 'div') return false;
   const banner = fiber.return?.type as { displayName?: string } | undefined;
   if (banner?.displayName !== 'ChatBannerRoot' && banner?.displayName !== 'ChatroomBanner.Root') return false;
   return Boolean(

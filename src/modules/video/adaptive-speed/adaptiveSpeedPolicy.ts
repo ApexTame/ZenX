@@ -125,12 +125,6 @@ export function createAdaptiveSpeedPolicy(): AdaptiveSpeedPolicy {
       const silentFor = arrived ? 0 : (sample.at - state.lastArrivalAt) / 1_000;
       const excess = sample.buffer - state.target;
 
-      // Stop immediately if buffer approaches floor or media pauses near low headroom.
-      if (sample.buffer <= tuning.floor + 0.08 || (silentFor > 0.35 && sample.buffer < tuning.floor + 0.35)) {
-        state.catchingUp = false;
-        return { rate: 1, atTarget };
-      }
-
       if (excess >= tuning.startExcess && silentFor < 0.25) state.catchingUp = true;
       if (excess <= tuning.stopExcess) state.catchingUp = false;
       if (!state.catchingUp) return { rate: 1, atTarget };

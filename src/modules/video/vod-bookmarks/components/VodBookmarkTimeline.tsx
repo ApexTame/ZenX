@@ -1,7 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import BookmarkIcon from '~/assets/Icons/ModuleIcons/BookmarkIcon';
 import { watchNativeVodSeekLabel } from '~/composables/clampVodSeekPreview';
-import { formatVodTime, resolveVodBookmarks } from '~/modules/video/vod-bookmarks/bookmarks';
+import { formatCompactSearchTime as formatVodTime } from '~/modules/chat/chat-search/core/searchTime';
+import { resolveVodBookmarks } from '~/modules/video/vod-bookmarks/bookmarks';
 import type { VodBookmarkStore } from '~/modules/video/vod-bookmarks/bookmarks';
 
 interface VodBookmarkTimelineProps {
@@ -60,8 +61,7 @@ export function VodBookmarkTimeline({
   useEffect(() => {
     if (!markers.length) return;
     return watchNativeVodSeekLabel(video, track, 'zenx-bookmarks-native-preview', (seconds, width) => {
-      const maxDistance = width > 0 && Number.isFinite(duration) && duration > 0 ? (duration / width) * 8 + 0.5 : 0;
-      if (!Number.isFinite(maxDistance)) return null;
+      const maxDistance = width > 0 ? (duration / width) * 8 + 0.5 : 0;
       return markers.some((entry) => Math.abs(entry.seconds - seconds) <= maxDistance) ? ' \u00b7 Bookmark' : null;
     }).stop;
   }, [duration, markers, track, video]);

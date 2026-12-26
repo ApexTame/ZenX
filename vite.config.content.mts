@@ -1,35 +1,11 @@
-import { defineConfig } from 'vite';
-import type { UserConfig } from 'vite';
-import { devServerUrl, getBrowserTarget, getOutDir, isDevMode, r, sourceAlias, version } from './vite.utils.ts';
+import { devServerUrl, extensionConfig } from './vite.utils.ts';
 
-export default defineConfig(({ mode }): UserConfig => {
-  const target = getBrowserTarget(mode);
-  const dev = isDevMode(mode);
-
-  return {
-    publicDir: false,
-    resolve: {
-      alias: sourceAlias,
-    },
-    define: {
-      'import.meta.env.VITE_ZENX_VERSION': JSON.stringify(version),
-      'import.meta.env.VITE_ZENX_DEV_SERVER': JSON.stringify(dev ? devServerUrl : ''),
-      'import.meta.env.VITE_ZENX_DEV_LOADER': JSON.stringify(dev && target === 'firefox'),
-    },
-    build: {
-      outDir: getOutDir(target, dev),
-      emptyOutDir: false,
-      sourcemap: dev,
-      lib: {
-        entry: r('src/content/content.ts'),
-        formats: ['iife'],
-        name: 'ZenXContent',
-      },
-      rolldownOptions: {
-        output: {
-          entryFileNames: 'content.js',
-        },
-      },
-    },
-  };
+export default extensionConfig({
+  entry: 'src/content/content.ts',
+  name: 'ZenXContent',
+  fileName: 'content.js',
+  define: (target, dev) => ({
+    'import.meta.env.VITE_ZENX_DEV_SERVER': JSON.stringify(dev ? devServerUrl : ''),
+    'import.meta.env.VITE_ZENX_DEV_LOADER': JSON.stringify(dev && target === 'firefox'),
+  }),
 });

@@ -1,6 +1,6 @@
 import type { CompressorConfig, GainScrollRule } from '~/modules/video/audio-compressor/compressorConfig';
 import { forceCompressorVolume } from '~/modules/video/audio-compressor/compressorVolume';
-import type { CompressorNativePlayer } from '~/modules/video/audio-compressor/compressorVolume';
+import type { AudioPlayer } from '~/modules/video/playerMedia';
 
 export interface CompressorSnapshot {
   active: boolean;
@@ -15,13 +15,11 @@ export interface CompressorSnapshot {
 export interface CompressorSession {
   getSnapshot: () => CompressorSnapshot;
   subscribe: (listener: () => void) => () => void;
-  bind: (player: CompressorNativePlayer, host: HTMLElement) => void;
+  bind: (player: AudioPlayer, host: HTMLElement) => void;
   unbind: () => void;
   updateConfig: (config: CompressorConfig) => void;
-  contains: (target: EventTarget | null) => boolean;
   toggle: () => void;
   setGain: (value: number, preview?: boolean) => void;
-  handleWheel: (event: WheelEvent) => boolean;
 }
 
 type AudioRouteMode = 'none' | 'bypass' | 'compressor' | 'compressor-gain';
@@ -106,7 +104,7 @@ function isCapturableVideo(video: HTMLVideoElement): boolean {
 export function createCompressorSession(video: HTMLVideoElement, initialConfig: CompressorConfig): CompressorSession {
   const listeners = new Set<() => void>();
   let config = initialConfig;
-  let player: CompressorNativePlayer | null = null;
+  let player: AudioPlayer | null = null;
   let host: HTMLElement | null = null;
   let binding: AbortController | null = null;
   let manualActive: boolean | null = null;
@@ -265,14 +263,13 @@ export function createCompressorSession(video: HTMLVideoElement, initialConfig: 
     return matchesGainScrollRule(event, rule);
   };
 
-  const handleWheel = (event: WheelEvent): boolean => {
-    if (!canHandleWheel(event)) return false;
+  const handleWheel = (event: WheelEvent): void => {
+    if (!canHandleWheel(event)) return;
     const currentGain = manualGain ?? snapshot.gain;
     setGain(currentGain + (event.deltaY < 0 ? 1 : -1) * config.scrollStep);
     if ((event.buttons & 2) !== 0) suppressContextMenu = true;
     if (event.cancelable) event.preventDefault();
     event.stopImmediatePropagation();
-    return true;
   };
 
   return {
@@ -320,13 +317,11 @@ export function createCompressorSession(video: HTMLVideoElement, initialConfig: 
       if (manualGain !== null) manualGain = clampGain(manualGain);
       refresh();
     },
-    contains: (target) => target instanceof Node && host?.contains(target) === true,
     toggle: () => {
       if (!snapshot.available) return;
       manualActive = !snapshot.active;
       apply();
     },
     setGain,
-    handleWheel,
   };
 }

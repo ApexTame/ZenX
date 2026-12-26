@@ -1,14 +1,7 @@
 import { findReactComponent } from '~/composables/UseReactHook';
 import { getChatHostFiber, watchChatInputs } from '~/common/chat/chatHost';
-import { readEditorText, setEditorText } from '~/common/chat/chatEditor';
-import type { EditorState, KickEditor, KickEditorElement } from '~/types/editor';
-
-interface QuickSendDraft {
-  text: string;
-  route: string;
-  editor?: KickEditor;
-  state?: EditorState;
-}
+import { readEditorText } from '~/common/chat/chatEditor';
+import { captureDraft, restoreDraft } from '~/modules/chat/messageDraft';
 
 export function isQuickSendShortcut(
   event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey' | 'isComposing'>,
@@ -16,33 +9,6 @@ export function isQuickSendShortcut(
   return (
     event.key === 'Enter' && event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && !event.isComposing
   );
-}
-
-function captureDraft(input: KickEditorElement): QuickSendDraft {
-  const editor = input.__lexicalEditor;
-  return {
-    text: readEditorText(input),
-    route: input.ownerDocument.location.href,
-    editor,
-    state: editor?.getEditorState?.() ?? editor?._editorState,
-  };
-}
-
-function restoreDraft(input: KickEditorElement, draft: QuickSendDraft): void {
-  if (!input.isConnected || input.ownerDocument.location.href !== draft.route || readEditorText(input)) return;
-
-  if (draft.editor && draft.editor === input.__lexicalEditor && draft.state && draft.editor.setEditorState) {
-    try {
-      draft.editor.setEditorState(draft.state);
-      draft.editor.focus();
-      return;
-    } catch {
-      // Fall back to text insertion when Kick changes its editor implementation.
-    }
-  }
-
-  setEditorText(draft.text, input);
-  input.focus();
 }
 
 export function mountQuickSendMessage(): () => void {
@@ -57,6 +23,7 @@ export function mountQuickSendMessage(): () => void {
 
       const draft = captureDraft(input);
       if (!draft.text) return;
+      const route = input.ownerDocument.location.href;
 
       const button = findReactComponent<Record<string, unknown>>(
         (fiber) => fiber.type === 'button' && fiber.memoizedProps?.id === 'send-message-button',
@@ -71,7 +38,6 @@ export function mountQuickSendMessage(): () => void {
         return;
 
       event.preventDefault();
-      event.stopPropagation();
       event.stopImmediatePropagation();
       restoreTimers.forEach((timer) => pageWindow.clearTimeout(timer));
       restoreTimers.clear();
@@ -79,7 +45,8 @@ export function mountQuickSendMessage(): () => void {
       for (const delay of [0, 50]) {
         const timer = pageWindow.setTimeout(() => {
           restoreTimers.delete(timer);
-          restoreDraft(input, draft);
+          if (!input.isConnected || input.ownerDocument.location.href !== route || readEditorText(input)) return;
+          if (!restoreDraft(input, draft)) input.focus();
         }, delay);
         restoreTimers.add(timer);
       }

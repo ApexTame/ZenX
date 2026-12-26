@@ -49,7 +49,6 @@ export interface ChatMessage {
   moderationActive?: boolean;
   autoModeration?: ChatAutoModeration;
   keywordMatch?: {
-    ruleId: string;
     label: string;
   };
 }

@@ -174,8 +174,7 @@ export function createChatTimeline() {
           if (touchedUsers && histories.has(evicted.message.sender.id)) touchedUsers.add(evicted.message.sender.id);
         }
       }
-      const next = overflow >= items.length ? additions.slice(-cap) : items.slice(overflow).concat(additions);
-      items = next;
+      items = overflow >= items.length ? additions.slice(-cap) : items.slice(overflow).concat(additions);
     } else {
       items = items.concat(additions);
     }

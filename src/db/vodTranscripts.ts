@@ -57,7 +57,6 @@ export async function getCachedVodTranscriptByVideoId(videoId: string): Promise<
 export async function saveCachedVodTranscript(
   record: Omit<VodTranscriptCacheRecord, 'key' | 'updatedAt'>,
 ): Promise<void> {
-  if (!record.cues.length) return;
   try {
     const key = createVodTranscriptCacheKey(record.videoId, record.trackId);
     await database.vodTranscripts.put({

@@ -7,7 +7,6 @@ import type { SelectBoxProps } from '~/app/settings/components/inputs/useSelectB
 
 export type { SelectOption } from '~/app/settings/components/inputs/useSelectBox';
 
-// A customizable select box component for use in the settings UI.
 export default function SelectBox<T extends string>({
   value,
   options,
@@ -63,7 +62,6 @@ export default function SelectBox<T extends string>({
             role="listbox"
             className="zenx-select-menu"
             data-zenx-settings-popover=""
-            data-top={position.placement === 'top' || undefined}
             aria-label={ariaLabel}
             style={{
               top: position.top,

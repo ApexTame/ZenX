@@ -46,11 +46,7 @@ export function useUserCardModeration(channelSlug: string, sender: KickChatSende
     const controller = session.controller;
     setState({ ...current, initial: initiallyBanned, override: banned, busyAction: action, error: '' });
     try {
-      if (action === 'ban') {
-        await banUser(channelSlug, sender.id, sender.username);
-        await hideModeratedUser(channelSlug, sender.username);
-        update(controller, { override: true });
-      } else if (action === 'cross-ban') {
+      if (action === 'cross-ban') {
         const channels = await getModeratedChannels().catch(() => null);
         if (controller.signal.aborted) return;
         if (!channels) {
@@ -70,7 +66,8 @@ export function useUserCardModeration(channelSlug: string, sender: KickChatSende
         await clearModeratedUser(channelSlug, sender.username);
         update(controller, { override: false });
       } else {
-        await timeoutUser(channelSlug, sender.id, sender.username, action);
+        if (action === 'ban') await banUser(channelSlug, sender.id, sender.username);
+        else await timeoutUser(channelSlug, sender.id, sender.username, action);
         await hideModeratedUser(channelSlug, sender.username);
         update(controller, { override: true });
       }

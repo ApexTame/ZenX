@@ -18,17 +18,11 @@ interface HistoryScrollOptions {
 
 function captureScrollSnapshot(element: HTMLDivElement): ScrollSnapshot | null {
   const containerTop = element.getBoundingClientRect().top;
-  const anchor =
-    Array.from(element.querySelectorAll<HTMLElement>('.zenx-user-card-message')).find(
-      (message) => message.getBoundingClientRect().bottom > containerTop,
-    ) ?? null;
-  if (!anchor) return null;
-
-  return {
-    anchor,
-    offset: anchor.getBoundingClientRect().top - containerTop,
-    top: element.scrollTop,
-  };
+  for (const anchor of element.querySelectorAll<HTMLElement>('.zenx-user-card-message')) {
+    const rect = anchor.getBoundingClientRect();
+    if (rect.bottom > containerTop) return { anchor, offset: rect.top - containerTop, top: element.scrollTop };
+  }
+  return null;
 }
 
 export function useUserCardHistoryScroll({

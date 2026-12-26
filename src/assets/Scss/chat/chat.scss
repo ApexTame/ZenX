@@ -1,5 +1,4 @@
-@use '../tokens' as theme;
-@use '../ui/select-box';
+@use '../ui/defaults';
 @use 'feed';
 @use 'message';
 @use 'badges';
@@ -31,11 +30,7 @@ zenx-container {
   line-height: 1.4;
   background: transparent;
 
-  *,
-  *::before,
-  *::after {
-    box-sizing: border-box;
-  }
+  @include defaults.border-box;
 
   button,
   input,

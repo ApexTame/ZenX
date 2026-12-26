@@ -30,7 +30,6 @@ export class SearchWorkerClient {
   }
 
   send(request: SearchSyncRequest): boolean {
-    if (this.busy) return false;
     try {
       this.ensureWorker();
       this.busy = true;

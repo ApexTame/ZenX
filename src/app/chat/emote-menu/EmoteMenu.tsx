@@ -85,10 +85,8 @@ export function EmoteMenu({ emotes, loading, onClose, onSelect }: EmoteMenuProps
     const totalRows = collapsed ? 0 : Math.ceil(set.emotes.length / GridColumns);
     const gridHeight = totalRows > 0 ? GridPadding * 2 + totalRows * RowHeight + (totalRows - 1) * RowGap : 0;
     const gridTop = offsetY + SetHeaderHeight + GridPadding;
-    const startRow =
-      totalRows > 0 ? Math.max(0, Math.min(totalRows, Math.floor((visibleTop - gridTop) / RowStride))) : 0;
-    const endRow =
-      totalRows > 0 ? Math.max(startRow, Math.min(totalRows, Math.ceil((visibleBottom - gridTop) / RowStride))) : 0;
+    const startRow = Math.max(0, Math.min(totalRows, Math.floor((visibleTop - gridTop) / RowStride)));
+    const endRow = Math.max(startRow, Math.min(totalRows, Math.ceil((visibleBottom - gridTop) / RowStride)));
     offsetY += SetHeaderHeight + gridHeight;
     return { set, collapsed, totalRows, gridHeight, startRow, endRow };
   });

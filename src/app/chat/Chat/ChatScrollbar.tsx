@@ -30,13 +30,15 @@ export const ChatScrollbar = memo(function ChatScrollbar({
   const thumbRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragSession | null>(null);
   const hoveredRef = useRef(false);
-  const onDragChangeRef = useRef(onDragChange);
   const lastHeightRef = useRef(-1);
   const lastTopRef = useRef(-1);
 
-  useEffect(() => {
-    onDragChangeRef.current = onDragChange;
-  }, [onDragChange]);
+  const positionThumb = useCallback((thumb: HTMLDivElement, top: number): void => {
+    if (Math.abs(top - lastTopRef.current) >= 0.5) {
+      lastTopRef.current = top;
+      thumb.style.transform = `translate3d(0, ${top}px, 0)`;
+    }
+  }, []);
 
   const syncThumb = useCallback((): void => {
     const scroller = scrollerRef.current;
@@ -63,11 +65,8 @@ export const ChatScrollbar = memo(function ChatScrollbar({
       lastHeightRef.current = thumbHeight;
       thumb.style.height = `${thumbHeight}px`;
     }
-    if (Math.abs(thumbTop - lastTopRef.current) >= 0.5) {
-      lastTopRef.current = thumbTop;
-      thumb.style.transform = `translate3d(0, ${thumbTop}px, 0)`;
-    }
-  }, [scrollerRef]);
+    positionThumb(thumb, thumbTop);
+  }, [positionThumb, scrollerRef]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -112,10 +111,10 @@ export const ChatScrollbar = memo(function ChatScrollbar({
       container.removeEventListener('pointerleave', onPointerLeave);
       if (dragRef.current) {
         dragRef.current = null;
-        onDragChangeRef.current(false);
+        onDragChange(false);
       }
     };
-  }, [containerRef, scrollerRef, syncThumb]);
+  }, [containerRef, onDragChange, scrollerRef, syncThumb]);
 
   const stopDragging = (pointerId?: number): void => {
     const active = dragRef.current;
@@ -126,7 +125,7 @@ export const ChatScrollbar = memo(function ChatScrollbar({
       delete track.dataset.dragging;
       if (track.hasPointerCapture(active.pointerId)) track.releasePointerCapture(active.pointerId);
     }
-    onDragChangeRef.current(false);
+    onDragChange(false);
   };
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>): void => {
@@ -151,7 +150,7 @@ export const ChatScrollbar = memo(function ChatScrollbar({
     );
     const maxThumbTop = Math.max(0, trackRect.height - thumbHeight);
 
-    onDragChangeRef.current(true);
+    onDragChange(true);
 
     if (event.target !== thumb && maxThumbTop > 0) {
       const targetThumbTop = clamp(event.clientY - trackRect.top - thumbHeight / 2, 0, maxThumbTop);
@@ -182,13 +181,7 @@ export const ChatScrollbar = memo(function ChatScrollbar({
       active.maxScroll,
     );
     scroller.scrollTop = nextScrollTop;
-    if (thumb) {
-      const thumbTop = clamp(nextScrollTop / active.maxScroll, 0, 1) * active.maxThumbTop;
-      if (Math.abs(thumbTop - lastTopRef.current) >= 0.5) {
-        lastTopRef.current = thumbTop;
-        thumb.style.transform = `translate3d(0, ${thumbTop}px, 0)`;
-      }
-    }
+    if (thumb) positionThumb(thumb, clamp(nextScrollTop / active.maxScroll, 0, 1) * active.maxThumbTop);
   };
 
   return (

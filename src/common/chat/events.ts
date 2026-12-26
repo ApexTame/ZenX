@@ -1,6 +1,6 @@
 import type { ChatEvent } from '~/types/events';
 import { getWireEventName, parseChatSender } from '~/common/chat/messages';
-import { asRecord } from '~/common/objects';
+import { asRecord, parseRecord } from '~/common/objects';
 
 function getString(record: Record<string, unknown>, key: string): string {
   const value = record[key];
@@ -18,23 +18,10 @@ function getUsername(value: unknown): string {
   return record ? getString(record, 'username') : '';
 }
 
-function getNestedRecord(record: Record<string, unknown>, key: string): Record<string, unknown> | null {
-  return asRecord(record[key]);
-}
-
-function getRecord(value: unknown): Record<string, unknown> | null {
-  if (typeof value !== 'string') return asRecord(value);
-  try {
-    return asRecord(JSON.parse(value));
-  } catch {
-    return null;
-  }
-}
-
 function unwrap(value: unknown): Record<string, unknown> | null {
   const record = asRecord(value);
   if (!record) return null;
-  return getRecord(record.data) ?? record;
+  return parseRecord(record.data) ?? record;
 }
 
 function getUsernames(value: unknown): string[] {
@@ -50,9 +37,9 @@ function getEventId(kind: string, record: Record<string, unknown>, username: str
 type EventParser = (record: Record<string, unknown>) => ChatEvent | null;
 
 function parseCelebration(record: Record<string, unknown>): ChatEvent | null {
-  const message = getNestedRecord(record, 'data') ?? record;
-  const metadata = getRecord(message.metadata);
-  const celebration = getRecord(metadata?.celebration);
+  const message = asRecord(record.data) ?? record;
+  const metadata = parseRecord(message.metadata);
+  const celebration = parseRecord(metadata?.celebration);
   if (getString(message, 'type') !== 'celebration' || celebration?.type !== 'subscription_renewed') return null;
 
   const sender = parseChatSender(message.sender);
@@ -71,7 +58,7 @@ function parseCelebration(record: Record<string, unknown>): ChatEvent | null {
 }
 
 function parseSubscription(record: Record<string, unknown>): ChatEvent | null {
-  const message = getNestedRecord(record, 'message');
+  const message = asRecord(record.message);
   const username =
     getUsername(record.username) ||
     getUsername(record.subscriber) ||
@@ -83,8 +70,7 @@ function parseSubscription(record: Record<string, unknown>): ChatEvent | null {
     1,
     getNumber(record, 'months') ||
       getNumber(record, 'months_subscribed') ||
-      (message ? getNumber(message, 'months_subscribed') : 0) ||
-      1,
+      (message ? getNumber(message, 'months_subscribed') : 0),
   );
   return { kind: 'sub', id: getEventId('sub', record, username), username, months };
 }
@@ -122,7 +108,7 @@ function parseGiftedSubscriptions(record: Record<string, unknown>): ChatEvent | 
 }
 
 function parseRaid(record: Record<string, unknown>): ChatEvent | null {
-  const message = getNestedRecord(record, 'message');
+  const message = asRecord(record.message);
   const username = getUsername(record.host_username) || getUsername(record.user);
   if (!username) return null;
 
@@ -162,8 +148,8 @@ function parseUnban(record: Record<string, unknown>): ChatEvent | null {
 }
 
 function parseKicksGift(record: Record<string, unknown>): ChatEvent | null {
-  const sender = getNestedRecord(record, 'sender');
-  const gift = getNestedRecord(record, 'gift');
+  const sender = asRecord(record.sender);
+  const gift = asRecord(record.gift);
   const username = sender ? getString(sender, 'username') : '';
   const giftId = gift ? getString(gift, 'gift_id') : '';
   const giftName = gift ? getString(gift, 'name') : '';
@@ -186,9 +172,6 @@ function parseKicksGift(record: Record<string, unknown>): ChatEvent | null {
     amount: getNumber(gift, 'amount'),
     message: getString(record, 'message'),
     giftId,
-    giftType,
-    tier,
-    pinnedTimeSeconds: getNumber(gift, 'pinned_time'),
   };
 }
 
@@ -227,12 +210,4 @@ export function parseChatEvent(name: string, value: unknown): ChatEvent | null {
   const parser = eventParsers[getWireEventName(name)];
   const record = unwrap(value);
   return parser && record ? parser(record) : null;
-}
-
-export function isChatCleared(name: string): boolean {
-  return getWireEventName(name) === 'ChatroomClearEvent';
-}
-
-export function isMessageDeleted(name: string): boolean {
-  return getWireEventName(name) === 'MessageDeletedEvent';
 }

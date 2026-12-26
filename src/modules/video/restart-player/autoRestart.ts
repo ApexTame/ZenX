@@ -1,8 +1,8 @@
 import { getKickRoute } from '~/common/kickRoute';
-import { watchReactHost } from '~/composables/UseReactHook';
 import { getNativePlayer, hasMethods } from '~/composables/usePlayerHost';
 import { readModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import { log } from '~/lib/logger';
+import { watchPlayerVideo } from '~/modules/video/playerMedia';
 import { restartPlayer } from '~/modules/video/restart-player/restartPlayer';
 
 export const autoRestartDelaySettingId = 'auto-restart-delay';
@@ -119,7 +119,6 @@ export function startAutoRestart(pageDocument: Document = document): () => void 
       if (state.highSamples < 2) return;
       state.highSamples = 0;
       state.pending = true;
-      state.cooldownUntil = now + RestartCooldownMs;
 
       restartPlayer(video, lifetime.signal)
         .catch((error: unknown) => {
@@ -142,11 +141,7 @@ export function startAutoRestart(pageDocument: Document = document): () => void 
     return (): void => lifetime.abort();
   };
 
-  const stopHosts = watchReactHost(
-    (props, fiber) => fiber.type === 'video' && props.id === 'video-player',
-    (host) => (host instanceof HTMLVideoElement ? bindVideo(host) : (): void => undefined),
-    { document: pageDocument, id: 'video-player' },
-  );
+  const stopHosts = watchPlayerVideo(pageDocument, bindVideo);
 
   return (): void => {
     stopHosts();

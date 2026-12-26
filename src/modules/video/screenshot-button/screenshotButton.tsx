@@ -1,9 +1,9 @@
-import { watchReactHost } from '~/composables/UseReactHook';
 import { getActivePlayerVideo } from '~/composables/usePlayerHost';
-import { readModuleSetting, subscribeModuleSetting, subscribeModuleSettingPreview } from '~/db/moduleSettings';
+import { readModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import { log } from '~/lib/logger';
 import { mountControl } from '~/modules/mountComponent';
 import { bindPlayerShortcut } from '~/modules/video/custom-seek-times/customSeekTimes';
+import { watchPlayerVideo } from '~/modules/video/playerMedia';
 import ScreenshotControl from '~/modules/video/screenshot-button/components/ScreenshotControl';
 import { captureScreenshot } from '~/modules/video/screenshot-button/screenshotCapture';
 import type { ScreenshotMode } from '~/modules/video/screenshot-button/screenshotCapture';
@@ -19,11 +19,9 @@ export function mountScreenshotButton(mode: ScreenshotMode, pageDocument: Docume
   let shortcut = parseShortcut(readModuleSetting(screenshotShortcutSettingId));
   let capturing = false;
 
-  const updateShortcut = (value: unknown): void => {
+  const stopSetting = subscribeModuleSetting(screenshotShortcutSettingId, (value) => {
     shortcut = parseShortcut(value);
-  };
-  const stopSetting = subscribeModuleSetting(screenshotShortcutSettingId, updateShortcut);
-  const stopPreview = subscribeModuleSettingPreview(screenshotShortcutSettingId, updateShortcut);
+  });
 
   const unmountControl = mountControl(pageDocument, {
     id: 'screenshot',
@@ -33,17 +31,12 @@ export function mountScreenshotButton(mode: ScreenshotMode, pageDocument: Docume
   });
 
   const videos = new Set<HTMLVideoElement>();
-  const stopVideos = watchReactHost(
-    (props, fiber) => fiber.type === 'video' && props.id === 'video-player',
-    (element) => {
-      if (!(element instanceof HTMLVideoElement)) return (): void => undefined;
-      videos.add(element);
-      return (): void => {
-        videos.delete(element);
-      };
-    },
-    { document: pageDocument, id: 'video-player' },
-  );
+  const stopVideos = watchPlayerVideo(pageDocument, (element) => {
+    videos.add(element);
+    return (): void => {
+      videos.delete(element);
+    };
+  });
 
   const triggerShortcutCapture = async (video: HTMLVideoElement): Promise<void> => {
     if (capturing) return;
@@ -71,8 +64,6 @@ export function mountScreenshotButton(mode: ScreenshotMode, pageDocument: Docume
     stopShortcut();
     stopVideos();
     stopSetting();
-    stopPreview();
-    videos.clear();
     unmountControl();
   };
 }

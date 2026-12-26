@@ -8,9 +8,9 @@ import {
   ChatDisplayContext,
   getKicksMessage,
   useChatContext,
+  useChatDisplay,
   useChatItems,
   useFirstLiveMessageId,
-  useOptionalChatDisplay,
 } from '~/app/chat/ChatContext';
 import { getVisibleChatFeed, retainChatItems } from '~/common/chat/chatFeed';
 import { useModuleSetting, useToggleSetting } from '~/composables/useModuleSetting';
@@ -25,7 +25,7 @@ import type { ChatFeedItem } from '~/types/events';
 
 export const ChatViewport = memo(function ChatViewport(): React.JSX.Element {
   const { state, timeline, settings, moderation, loadPreviousReplayMessages, replayVideo } = useChatContext();
-  const baseDisplay = useOptionalChatDisplay();
+  const baseDisplay = useChatDisplay();
   const showEmoteTooltipImages = useToggleSetting('emote-tooltips', true);
   const moderationEvents = useToggleSetting('moderation-events');
   const showModerationState = moderation.access.canModerate || moderationEvents;
@@ -103,7 +103,7 @@ export const ChatViewport = memo(function ChatViewport(): React.JSX.Element {
   }, [displayedItems, firstLiveMessageId, isBlocked, state.replaySource]);
 
   const viewportDisplay = useMemo(
-    () => (baseDisplay ? { ...baseDisplay, delegatedTooltips: true, kicks: { smallGifts, largeGifts } } : null),
+    () => ({ ...baseDisplay, delegatedTooltips: true, kicks: { smallGifts, largeGifts } }),
     [baseDisplay, smallGifts, largeGifts],
   );
 
@@ -132,5 +132,5 @@ export const ChatViewport = memo(function ChatViewport(): React.JSX.Element {
     </div>
   );
 
-  return viewportDisplay ? <ChatDisplayContext value={viewportDisplay}>{content}</ChatDisplayContext> : content;
+  return <ChatDisplayContext value={viewportDisplay}>{content}</ChatDisplayContext>;
 });

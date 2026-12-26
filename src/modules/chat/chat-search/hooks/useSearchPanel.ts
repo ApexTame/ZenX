@@ -2,15 +2,9 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { useChatContext } from '~/app/chat/ChatContext';
 import { seekPlayerVideo } from '~/composables/usePlayerHost';
 import type { ChatSearchSession } from '~/modules/chat/chat-search/core/searchSession';
-import { createSearchClock, formatSearchTime } from '~/modules/chat/chat-search/core/searchTime';
+import { createSearchClock, formatSearchTime, timestampFormatter } from '~/modules/chat/chat-search/core/searchTime';
 import type { SearchMessage, SearchQuery, SearchTab } from '~/modules/chat/chat-search/core/searchTypes';
 import { useTimeRange } from '~/modules/chat/chat-search/hooks/useTimeRange';
-
-const timestampFormatter = new Intl.DateTimeFormat(undefined, {
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-});
 
 export interface CopyNotice {
   x: number;

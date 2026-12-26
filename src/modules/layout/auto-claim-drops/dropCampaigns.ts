@@ -1,7 +1,5 @@
 import type { DropCampaign, DropReward } from '~/types/drops';
 
-export const AutoClaimDropsSettingId = 'auto-claim-drops';
-
 export function mergeDropProgress(
   campaigns: DropCampaign[],
   inventory: DropCampaign[],

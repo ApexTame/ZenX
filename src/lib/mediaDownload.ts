@@ -1,4 +1,5 @@
-import type muxjs from 'mux.js';
+import type { Mp4Segment, Transmuxer } from 'mux.js';
+import { parseHlsAttributes } from '~/common/hls';
 import { formatLocaleDecimal } from '~/common/locale';
 
 export type MediaDownloadFormat = 'mp4' | 'mp3';
@@ -21,10 +22,9 @@ export interface MediaSegment {
   byteRange?: { offset: number; length: number };
 }
 
-interface MediaDownloadProgress {
+export interface MediaDownloadProgress {
   completedSegments: number;
   totalSegments: number;
-  downloadedBytes: number;
 }
 
 interface MediaDownloadOptions {
@@ -36,7 +36,6 @@ interface MediaDownloadOptions {
   pageDocument: Document;
   signal: AbortSignal;
   onProgress: (progress: MediaDownloadProgress) => void;
-  useFilePicker?: boolean;
   duration?: number;
 }
 
@@ -51,12 +50,6 @@ interface SavePickerWindow extends Window {
     suggestedName: string;
     types: Array<{ description: string; accept: Record<string, string[]> }>;
   }) => Promise<FileSystemFileHandle>;
-}
-
-interface TransmuxedSegment {
-  initSegment: Uint8Array;
-  data: Uint8Array;
-  type?: 'audio' | 'combined' | 'video';
 }
 
 interface Mp4MetadataBox {
@@ -75,19 +68,6 @@ const temporaryFilePattern = /^zenx-[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-
 const downloadGracePeriod = 60_000;
 let checkedTemporaryFiles = false;
 
-function parseAttributes(value: string): Record<string, string> {
-  const attributes: Record<string, string> = {};
-  const pattern = /([A-Z0-9-]+)=("[^"]*"|[^,]*)/gu;
-
-  for (const match of value.matchAll(pattern)) {
-    const key = match[1];
-    const rawValue = match[2];
-    if (key && rawValue) attributes[key] = rawValue.replace(/^"|"$/gu, '');
-  }
-
-  return attributes;
-}
-
 function readNumber(value: string | undefined): number {
   const number = Number(value);
   return Number.isFinite(number) ? number : 0;
@@ -104,7 +84,7 @@ export function parseMediaMasterPlaylist(playlist: string, manifestUrl: string):
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line.startsWith('#EXT-X-MEDIA:')) continue;
-    const attributes = parseAttributes(line.slice('#EXT-X-MEDIA:'.length));
+    const attributes = parseHlsAttributes(line.slice('#EXT-X-MEDIA:'.length));
     const group = attributes['GROUP-ID'];
     if (attributes.TYPE !== 'AUDIO' || !group) continue;
     if (attributes.URI) separateAudio.add(group);
@@ -115,7 +95,7 @@ export function parseMediaMasterPlaylist(playlist: string, manifestUrl: string):
     const line = lines[index]?.trim() ?? '';
     if (!line.startsWith('#EXT-X-STREAM-INF:')) continue;
 
-    const attributes = parseAttributes(line.slice('#EXT-X-STREAM-INF:'.length));
+    const attributes = parseHlsAttributes(line.slice('#EXT-X-STREAM-INF:'.length));
     if (separateAudio.has(attributes.AUDIO) && !muxedAudio.has(attributes.AUDIO)) {
       skippedSeparateAudio = true;
       continue;
@@ -256,10 +236,9 @@ export function formatMediaDownloadBytes(bytes: number): string {
   return `${formatLocaleDecimal(value, digits)} ${units[unitIndex]}`;
 }
 
-function toWritableChunk(data: Uint8Array): Uint8Array<ArrayBuffer> {
-  const chunk = new Uint8Array(data.byteLength);
-  chunk.set(data);
-  return chunk;
+export function getDownloadFileName(value: string, format: MediaDownloadFormat): string {
+  const baseName = value.replace(/\.(?:mp3|mp4|ts)$/iu, '');
+  return `${sanitizeMediaFileName(baseName)}${getFileType(format).extension}`;
 }
 
 function getFileType(format: MediaDownloadFormat): { description: string; mime: string; extension: string } {
@@ -271,7 +250,7 @@ function getFileType(format: MediaDownloadFormat): { description: string; mime: 
 async function createPickerWriter(handle: FileSystemFileHandle): Promise<DownloadWriter> {
   const stream = await handle.createWritable();
   return {
-    write: (data): Promise<void> => stream.write(toWritableChunk(data)),
+    write: (data): Promise<void> => stream.write(new Uint8Array(data)),
     complete: (): Promise<void> => stream.close(),
     abort: (): Promise<void> => stream.abort(),
   };
@@ -321,7 +300,7 @@ async function createTemporaryWriter(fileName: string, mime: string, pageDocumen
   }
 
   return {
-    write: (data): Promise<void> => stream.write(toWritableChunk(data)),
+    write: (data): Promise<void> => stream.write(new Uint8Array(data)),
     async complete(): Promise<void> {
       await stream.close();
       const file = await handle.getFile();
@@ -351,17 +330,12 @@ async function createTemporaryWriter(fileName: string, mime: string, pageDocumen
   };
 }
 
-async function createDownloadWriter({
-  fileName,
-  format,
-  pageDocument,
-  useFilePicker = true,
-}: MediaDownloadOptions): Promise<DownloadWriter> {
+async function createDownloadWriter({ fileName, format, pageDocument }: MediaDownloadOptions): Promise<DownloadWriter> {
   const fileType = getFileType(format);
   const pageWindow = pageDocument.defaultView as SavePickerWindow | null;
   const picker = pageWindow?.showSaveFilePicker;
 
-  if (useFilePicker && picker && pageWindow) {
+  if (picker && pageWindow) {
     try {
       const handle = await picker.call(pageWindow, {
         suggestedName: fileName,
@@ -403,7 +377,6 @@ async function* downloadSegments(
   { signal, onProgress }: MediaDownloadOptions,
 ): AsyncGenerator<Uint8Array, void, void> {
   let completedSegments = 0;
-  let downloadedBytes = 0;
   const transfer = new AbortController();
   const fetchSignal = AbortSignal.any([signal, transfer.signal]);
 
@@ -422,18 +395,14 @@ async function* downloadSegments(
       yield source;
       // Report progress only after the caller has converted and written this segment.
       completedSegments += 1;
-      downloadedBytes += source.byteLength;
-      onProgress({ completedSegments, totalSegments: segments.length, downloadedBytes });
+      onProgress({ completedSegments, totalSegments: segments.length });
     }
   }
 }
 
-function transmuxSegment(
-  transmuxer: InstanceType<typeof muxjs.mp4.Transmuxer>,
-  source: Uint8Array,
-): TransmuxedSegment[] {
-  const output: TransmuxedSegment[] = [];
-  const collect = (segment: TransmuxedSegment): void => {
+function transmuxSegment(transmuxer: Transmuxer, source: Uint8Array): Mp4Segment[] {
+  const output: Mp4Segment[] = [];
+  const collect = (segment: Mp4Segment): void => {
     output.push(segment);
   };
 

@@ -7,9 +7,8 @@ import type { MentionTitleFlasher } from '~/modules/chat/mention-alerts/mentionT
 import { useChatContext, useChatItems, useFirstLiveMessageId } from '~/app/chat/ChatContext';
 import type { ChatMessage } from '~/types/chat';
 
-function messageAlertsUser(message: ChatMessage, currentUsername: string): boolean {
-  const username = normalizeChatUsername(currentUsername);
-  if (!username || normalizeChatUsername(message.sender.username) === username) return false;
+function messageAlertsUser(message: ChatMessage, username: string): boolean {
+  if (normalizeChatUsername(message.sender.username) === username) return false;
   return (
     normalizeChatUsername(message.reply?.username ?? '') === username ||
     messageMentionsUsername(message.content, username)

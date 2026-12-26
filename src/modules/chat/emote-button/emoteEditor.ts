@@ -24,14 +24,16 @@ export function getEmoteInput(wrapper: HTMLElement): KickEditorElement | null {
   return input instanceof HTMLElement ? (input as KickEditorElement) : null;
 }
 
+export function isCollapsedTextSelection(selection: EditorSelection | null): selection is EditorSelection {
+  return (
+    selection?.anchor.type === 'text' &&
+    selection.anchor.key === selection.focus.key &&
+    selection.anchor.offset === selection.focus.offset
+  );
+}
+
 function getSelectionContext(selection: EditorSelection): { before: string; after: string } {
-  if (
-    selection.anchor.type !== 'text' ||
-    selection.anchor.key !== selection.focus.key ||
-    selection.anchor.offset !== selection.focus.offset
-  ) {
-    return { before: '', after: '' };
-  }
+  if (!isCollapsedTextSelection(selection)) return { before: '', after: '' };
 
   const text = selection.anchor.getNode?.().getTextContent() ?? '';
   return {
@@ -169,14 +171,7 @@ export function prefixEditorQuery(query: string, prefix: ':' | '/', input: KickE
   editor.update(() => {
     const state = editor._pendingEditorState ?? editor._editorState;
     const selection = state._selection;
-    if (
-      !selection ||
-      selection.anchor.type !== 'text' ||
-      selection.anchor.key !== selection.focus.key ||
-      selection.anchor.offset !== selection.focus.offset
-    ) {
-      return;
-    }
+    if (!isCollapsedTextSelection(selection)) return;
 
     const textNode = selection.anchor.getNode?.();
     const start = selection.anchor.offset - query.length;
@@ -209,9 +204,7 @@ export function insertEditorEmote(emote: ChatEmote, options: InsertEditorEmoteOp
       if (
         replaceBefore > 0 &&
         textNode &&
-        selection.anchor.type === 'text' &&
-        selection.anchor.key === selection.focus.key &&
-        selection.anchor.offset === selection.focus.offset &&
+        isCollapsedTextSelection(selection) &&
         selection.anchor.offset >= replaceBefore
       ) {
         selection.setTextNodeRange(

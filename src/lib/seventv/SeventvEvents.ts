@@ -42,27 +42,8 @@ function parseChanges(
   });
 }
 
-export function parseSeventvEmoteUpdates(payload: unknown, context: SeventvUpdateContext): SeventvEmoteUpdate[] {
-  const envelope = asRecord(payload);
-  const dispatch = asRecord(envelope?.d);
-  const body = asRecord(dispatch?.body);
-  if (envelope?.op !== 0 || dispatch?.type !== 'emote_set.update' || body?.id !== context.setId) return [];
-
-  const actor = readString(body?.actor, 'display_name') ?? readString(body?.actor, 'username');
-  const sequence = typeof envelope.s === 'number' ? envelope.s : Date.now();
-  return [
-    ...parseChanges(body.pushed, 'added', context, actor, sequence),
-    ...parseChanges(body.pulled, 'removed', context, actor, sequence),
-  ];
-}
-
-interface SeventvEventSubscription {
-  channelSlug: string;
-  setId: string;
-  setName: string;
-  avatarUrl?: string;
+interface SeventvEventSubscription extends SeventvUpdateContext {
   onUpdates: (updates: SeventvEmoteUpdate[]) => void;
-  onReconnect: () => void;
   onInvalidate: () => void;
 }
 
@@ -106,7 +87,7 @@ export function connectSeventvEmoteUpdates(subscription: SeventvEventSubscriptio
             }),
           );
           reconnectDelay = 1_000;
-          if (connected) subscription.onReconnect();
+          if (connected) subscription.onInvalidate();
           connected = true;
           return;
         }
@@ -119,14 +100,21 @@ export function connectSeventvEmoteUpdates(subscription: SeventvEventSubscriptio
           return;
         }
 
-        const updates = parseSeventvEmoteUpdates(payload, subscription);
-        if (updates.length) subscription.onUpdates(updates);
         const dispatch = asRecord(envelope?.d);
         const body = asRecord(dispatch?.body);
-        // Nested alias/flag edits need an authoritative snapshot rather than a guessed delta.
-        if (dispatch?.type === 'emote_set.update' && body?.id === subscription.setId && body.updated) {
-          subscription.onInvalidate();
+        if (dispatch?.type !== 'emote_set.update' || body?.id !== subscription.setId) return;
+
+        if (envelope?.op === 0) {
+          const actor = readString(body.actor, 'display_name') ?? readString(body.actor, 'username');
+          const sequence = typeof envelope.s === 'number' ? envelope.s : Date.now();
+          const updates = [
+            ...parseChanges(body.pushed, 'added', subscription, actor, sequence),
+            ...parseChanges(body.pulled, 'removed', subscription, actor, sequence),
+          ];
+          if (updates.length) subscription.onUpdates(updates);
         }
+        // Nested alias/flag edits need an authoritative snapshot rather than a guessed delta.
+        if (body.updated) subscription.onInvalidate();
       } catch (error) {
         log.warn('Unable to read a 7TV emote update (site/kick)', error);
       }
@@ -139,7 +127,6 @@ export function connectSeventvEmoteUpdates(subscription: SeventvEventSubscriptio
       if (stopped || socket !== nextSocket) return;
       window.clearTimeout(heartbeatTimer);
       socket = null;
-      if (stopped) return;
       reconnectTimer = window.setTimeout(connect, reconnectDelay);
       reconnectDelay = Math.min(reconnectDelay * 2, maximumReconnectDelay);
     });

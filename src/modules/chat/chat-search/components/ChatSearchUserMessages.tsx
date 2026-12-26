@@ -1,28 +1,17 @@
 import { useChatContext } from '~/app/chat/ChatContext';
 import { ChatSearchMessage } from '~/modules/chat/chat-search/components/ChatSearchMessage';
+import { timestampFormatter } from '~/modules/chat/chat-search/core/searchTime';
 import type { SearchPanelState } from '~/modules/chat/chat-search/hooks/useSearchPanel';
 import type { UserHistoryState } from '~/modules/chat/chat-search/hooks/useUserHistory';
 import type { KickChatSender } from '~/types/chat';
-
-const timestampFormatter = new Intl.DateTimeFormat(undefined, {
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-});
 
 interface ChatSearchUserMessagesProps {
   sender: KickChatSender;
   history: UserHistoryState;
   onCopy: SearchPanelState['copy'];
-  onSeek: SearchPanelState['seek'];
 }
 
-export function ChatSearchUserMessages({
-  sender,
-  history,
-  onCopy,
-  onSeek,
-}: ChatSearchUserMessagesProps): React.JSX.Element {
+export function ChatSearchUserMessages({ sender, history, onCopy }: ChatSearchUserMessagesProps): React.JSX.Element {
   const { settings } = useChatContext();
   const { messages } = history;
   const reachedBeginning =
@@ -55,7 +44,6 @@ export function ChatSearchUserMessages({
             selected={false}
             emotes={settings.emotes}
             onCopy={onCopy}
-            onSeek={onSeek}
           />
         );
       })}

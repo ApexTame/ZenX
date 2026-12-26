@@ -28,10 +28,6 @@ export interface NativeFollowing {
   refresh: (onMounted: (restore: () => void) => void) => void;
 }
 
-export interface NativeSidebar extends NativeFollowing {
-  rows: NativeSidebarRows;
-}
-
 export interface NativeSidebarStore {
   getState: () => { state: string; toggleSidebar: () => void };
   subscribe: (listener: () => void) => () => void;
@@ -42,7 +38,6 @@ export type NativeSidebarHoverCards = Map<string, unknown> | Record<string, unkn
 export interface NativeSidebarHoverCardStoreState {
   cards: NativeSidebarHoverCards;
   cardVersion?: number;
-  isMoving: boolean;
   enterRow: (value: string, card: unknown, isMoving?: boolean) => void;
 }
 
@@ -89,29 +84,16 @@ function createEmptyHoverCards(cards: NativeSidebarHoverCards): NativeSidebarHov
   return cards instanceof Map ? new Map<string, unknown>() : {};
 }
 
-function mapHoverCards(
-  cards: NativeSidebarHoverCards,
-  transform: (card: unknown) => unknown,
-): { cards: NativeSidebarHoverCards; changed: boolean } {
-  if (cards instanceof Map) {
-    let changed = false;
-    const next = new Map<string, unknown>();
-    for (const [key, card] of cards) {
-      const updated = transform(card);
-      if (updated !== card) changed = true;
-      next.set(key, updated);
-    }
-    return { cards: changed ? next : cards, changed };
-  }
-
+function stripHoverCardPreviews(cards: NativeSidebarHoverCards): NativeSidebarHoverCards | null {
+  const next = createEmptyHoverCards(cards);
   let changed = false;
-  const next: Record<string, unknown> = {};
-  for (const [key, card] of Object.entries(cards)) {
-    const updated = transform(card);
+  for (const [key, card] of cards instanceof Map ? cards : Object.entries(cards)) {
+    const updated = stripHoverCardPreview(card);
     if (updated !== card) changed = true;
-    next[key] = updated;
+    if (next instanceof Map) next.set(key, updated);
+    else next[key] = updated;
   }
-  return { cards: changed ? next : cards, changed };
+  return changed ? next : null;
 }
 
 function nextCardVersion(state: NativeSidebarHoverCardStoreState): Partial<NativeSidebarHoverCardStoreState> {
@@ -153,9 +135,8 @@ export function registerSidebarHoverCardHook(
   controller.hooks.add(hook);
   if (hook.stripPreview?.() && hasHoverCards(store.getState().cards)) {
     store.setState((state) => {
-      const mapped = mapHoverCards(state.cards, stripHoverCardPreview);
-      if (!mapped.changed) return state;
-      return { cards: mapped.cards, ...nextCardVersion(state) };
+      const cards = stripHoverCardPreviews(state.cards);
+      return cards ? { cards, ...nextCardVersion(state) } : state;
     });
   }
 
@@ -403,17 +384,14 @@ export function findNativeFollowing(section: ReactFiber): NativeFollowing | null
   };
 }
 
-export function findNativeSidebar(section: ReactFiber): NativeSidebar | null {
-  const following = findNativeFollowing(section);
-  if (!following) return null;
-
-  const onlineRow = findReactComponent(isNativeOnlineRow, following.owner) ?? findReactComponent(isNativeOnlineRow);
+export function findNativeSidebarRows({ owner }: NativeFollowing): NativeSidebarRows | null {
+  const onlineRow = findReactComponent(isNativeOnlineRow, owner) ?? findReactComponent(isNativeOnlineRow);
   const offlineRow = findReactComponent<Record<string, unknown>>(
     (fiber) =>
       typeof fiber.type === 'function' &&
       typeof fiber.memoizedProps?.slug === 'string' &&
       fiber.memoizedProps.gaEvent === 'click_sidebar_offline_channel',
-    following.owner,
+    owner,
   );
   const linkFiber =
     offlineRow?.child ??
@@ -428,7 +406,7 @@ export function findNativeSidebar(section: ReactFiber): NativeSidebar | null {
     offline: cloneFiberElement(offlineRow),
     link: cloneFiberElement(linkFiber),
   };
-  return hasNativeSidebarRow(rows) ? { ...following, rows } : null;
+  return hasNativeSidebarRow(rows) ? rows : null;
 }
 
 export function asSidebarHoverCardStore(value: unknown): NativeSidebarHoverCardStore | null {
@@ -459,23 +437,21 @@ export function asNativeHoverCardApi(value: unknown): NativeHoverCardApi | null 
   return api as unknown as NativeHoverCardApi;
 }
 
-export function findSidebarHoverCardStore(fiber: ReactFiber): NativeSidebarHoverCardStore | null {
-  const provider = findFiberParent<{ value?: unknown }>(
+function findHoverProvider<T>(fiber: ReactFiber, read: (value: unknown) => T | null): T | null {
+  let match: T | null = null;
+  findFiberParent<{ value?: unknown }>(
     fiber,
-    (parent) => asSidebarHoverCardStore(parent.memoizedProps?.value) !== null,
+    (parent) => {
+      match = read(parent.memoizedProps?.value);
+      return match !== null;
+    },
     80,
   );
-  return asSidebarHoverCardStore(provider?.memoizedProps?.value);
+  return match;
 }
 
-export function findNativeHoverCardApi(fiber: ReactFiber): NativeHoverCardApi | null {
-  const provider = findFiberParent<{ value?: unknown }>(
-    fiber,
-    (parent) => asNativeHoverCardApi(parent.memoizedProps?.value) !== null,
-    80,
-  );
-  return asNativeHoverCardApi(provider?.memoizedProps?.value);
-}
+export const findSidebarHoverCardStore = (fiber: ReactFiber) => findHoverProvider(fiber, asSidebarHoverCardStore);
+export const findNativeHoverCardApi = (fiber: ReactFiber) => findHoverProvider(fiber, asNativeHoverCardApi);
 
 export function findNativeSidebarStore(fiber: ReactFiber): NativeSidebarStore | null {
   const provider = findFiberParent<{ value?: unknown }>(

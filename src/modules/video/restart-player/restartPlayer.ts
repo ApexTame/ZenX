@@ -1,12 +1,9 @@
 import { watchReactComponents } from '~/composables/UseReactHook';
 import { getNativePlayer, getPlayerVideo, hasMethods } from '~/composables/usePlayerHost';
-import { readModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import { createAdaptiveSpeedController } from '~/modules/video/adaptive-speed/adaptiveSpeedController';
+import { adaptiveSpeedPlayerMethods } from '~/modules/video/adaptive-speed/adaptiveSpeedPlayer';
 import type { AdaptiveSpeedPlayer } from '~/modules/video/adaptive-speed/adaptiveSpeedPlayer';
-import {
-  adaptiveSpeedStrengthSettingId,
-  normalizeAdaptiveSpeedStrength,
-} from '~/modules/video/adaptive-speed/adaptiveSpeedSettings';
+import { watchAdaptiveSpeedStrength } from '~/modules/video/adaptive-speed/adaptiveSpeedSettings';
 
 interface StreamQuality {
   name: string;
@@ -28,13 +25,7 @@ interface RestartablePlayer extends AdaptiveSpeedPlayer {
 }
 
 const restartablePlayerMethods = [
-  'getHTMLVideoElement',
-  'getBufferDuration',
-  'getPlaybackRate',
-  'setPlaybackRate',
-  'getLiveLatency',
-  'getDuration',
-  'getPosition',
+  ...adaptiveSpeedPlayerMethods,
   'getPath',
   'load',
   'play',
@@ -47,8 +38,6 @@ const restartablePlayerMethods = [
   'setAutoQualityMode',
   'setLiveLowLatencyEnabled',
   'setInitialBufferDuration',
-  'addEventListener',
-  'removeEventListener',
 ] as const;
 
 const RestartTimeoutMs = 15_000;
@@ -91,10 +80,7 @@ async function catchUpToLiveEdge(
   if (!pageWindow) return;
 
   const scope = new AbortController();
-  let strength = normalizeAdaptiveSpeedStrength(readModuleSetting(adaptiveSpeedStrengthSettingId));
-  const stopStrength = subscribeModuleSetting(adaptiveSpeedStrengthSettingId, (value) => {
-    strength = normalizeAdaptiveSpeedStrength(value);
-  });
+  const { strength, stopStrength } = watchAdaptiveSpeedStrength();
   let controller: ReturnType<typeof createAdaptiveSpeedController> | undefined;
   let timer = 0;
 
@@ -106,7 +92,7 @@ async function catchUpToLiveEdge(
       video.addEventListener('error', done, { signal: scope.signal, passive: true });
       timer = pageWindow.setTimeout(done, CatchUpTimeoutMs);
       controller = createAdaptiveSpeedController(video, player, {
-        strength: () => strength,
+        strength,
         canRun: () => !signal.aborted,
         onTarget: done,
       });
@@ -203,9 +189,7 @@ export async function restartPlayer(host: HTMLElement, signal: AbortSignal): Pro
           filter: 'host',
           hostTag: 'video',
           identify: (fiber) =>
-            fiber.type === 'video' && fiber.stateNode === video
-              ? { key: video.ownerDocument.location.pathname, data: video }
-              : null,
+            fiber.stateNode === video ? { key: video.ownerDocument.location.pathname, data: video } : null,
           hook: () => () => settle(new Error('The stream player changed while restarting.')),
         });
 

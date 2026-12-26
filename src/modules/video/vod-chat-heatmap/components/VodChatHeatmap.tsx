@@ -13,7 +13,6 @@ interface VodChatHeatmapProps {
 }
 
 interface Selection {
-  videoId: string;
   index: number;
   markerId: string | null;
 }
@@ -37,7 +36,7 @@ function createAreaPath(activity: number[]): string {
 
 export function VodChatHeatmap({ store, video, progress, videoId, channelSlug, onSeek }: VodChatHeatmapProps) {
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
-  const [selection, setSelection] = useState<Selection>({ videoId, index: 0, markerId: null });
+  const [selection, setSelection] = useState<Selection>({ index: 0, markerId: null });
   const selectionRef = useRef(selection);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const boundsRef = useRef<DOMRect | null>(null);
@@ -63,10 +62,9 @@ export function VodChatHeatmap({ store, video, progress, videoId, channelSlug, o
   const duration =
     state.duration > 0 ? state.duration : Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
   const count = state.bins.length;
-  const index = Math.max(0, Math.min(selection.videoId === videoId ? selection.index : 0, count - 1));
+  const index = Math.max(0, Math.min(selection.index, count - 1));
   const bin = state.bins[index];
-  const marker =
-    selection.videoId === videoId ? state.markers.find((entry) => entry.id === selection.markerId) : undefined;
+  const marker = state.markers.find((entry) => entry.id === selection.markerId);
   const selectedTime = marker?.time ?? (bin ? (bin.start + bin.end) / 2 : 0);
   const visible = hovered || focused;
   const showPreview = visible && (marker && marker.kind !== 'emote' ? focused : Boolean(bin?.emotes.length));
@@ -80,10 +78,9 @@ export function VodChatHeatmap({ store, video, progress, videoId, channelSlug, o
     boundsRef.current = box;
   };
   const select = (nextIndex: number, markerId: string | null = null): void => {
-    const next = { videoId, index: Math.max(0, Math.min(nextIndex, Math.max(0, count - 1))), markerId };
+    const next = { index: Math.max(0, Math.min(nextIndex, count - 1)), markerId };
     const previous = selectionRef.current;
-    if (previous.videoId === next.videoId && previous.index === next.index && previous.markerId === next.markerId)
-      return;
+    if (previous.index === next.index && previous.markerId === next.markerId) return;
     selectionRef.current = next;
     setSelection(next);
   };
@@ -111,7 +108,6 @@ export function VodChatHeatmap({ store, video, progress, videoId, channelSlug, o
   return (
     <div
       className="zenx-heatmap-timeline"
-      data-status={state.status}
       onPointerEnter={(event) => {
         measureBounds();
         setHovered(true);

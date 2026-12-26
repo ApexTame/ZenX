@@ -1,7 +1,7 @@
 import { useLayoutEffect, useSyncExternalStore } from 'react';
 import type { CSSProperties } from 'react';
 import type { VodProgressStore } from '~/modules/video/vod-resume/vodProgressStore';
-import { formatVodResumeLabel, getVodProgressPercent } from '~/modules/video/vod-resume/vodProgress';
+import { formatVodProgress, getVodProgressPercent } from '~/modules/video/vod-resume/vodProgress';
 
 export function VodResumeProgress({
   host,
@@ -26,7 +26,7 @@ export function VodResumeProgress({
   if (!progress) return null;
   return (
     <>
-      <span className="zenx-vod-resume-time">{formatVodResumeLabel(progress.seconds)}</span>
+      <span className="zenx-vod-resume-time">Resume {formatVodProgress(progress.seconds)}</span>
       <span
         className="zenx-vod-resume-bar"
         style={{ '--zenx-vod-progress': `${getVodProgressPercent(progress)}%` } as CSSProperties}

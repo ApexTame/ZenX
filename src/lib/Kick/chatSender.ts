@@ -45,12 +45,15 @@ export function interceptChatSender(): () => void {
     const url = new URL(request?.url ?? String(input), location.href);
     const isV1Send = url.origin === KickApi.webOrigin && v1SendPathPattern.test(url.pathname);
     if (init?.body != null && typeof init.body !== 'string') return previousFetch.call(this, input, init);
+    const match = url.origin === KickApi.origin ? url.pathname.match(/^\/api\/v2\/messages\/send\/(\d+)$/u) : null;
+    const chatroomId = Number(match?.[1]);
+    if (isV1Send ? !hasAnyChatSession() : !hasChatSession(chatroomId)) return previousFetch.call(this, input, init);
+
+    const body = typeof init?.body === 'string' ? init.body : request ? await request.clone().text() : null;
+    lifecycle.signal.throwIfAborted();
+    callerSignal?.throwIfAborted();
+    const payload = parseJsonRecord(body);
     if (isV1Send) {
-      if (!hasAnyChatSession()) return previousFetch.call(this, input, init);
-      const body = typeof init?.body === 'string' ? init.body : request ? await request.clone().text() : null;
-      lifecycle.signal.throwIfAborted();
-      callerSignal?.throwIfAborted();
-      const payload = parseJsonRecord(body);
       const reference =
         typeof payload?.client_ref === 'string'
           ? payload.client_ref
@@ -60,13 +63,7 @@ export function interceptChatSender(): () => void {
       if (reference) ignoreOptimisticChatMessageId(reference);
       return previousFetch.call(this, input, init);
     }
-    const match = url.origin === KickApi.origin ? url.pathname.match(/^\/api\/v2\/messages\/send\/(\d+)$/u) : null;
-    const chatroomId = Number(match?.[1]);
-    if (!hasChatSession(chatroomId)) return previousFetch.call(this, input, init);
-    const body = typeof init?.body === 'string' ? init.body : request ? await request.clone().text() : null;
-    lifecycle.signal.throwIfAborted();
-    callerSignal?.throwIfAborted();
-    const payload = parseJsonRecord(body);
+
     if (!body || !payload || (payload.type !== 'message' && payload.type !== 'reply'))
       return previousFetch.call(this, input, init);
     const reference = typeof payload.message_ref === 'string' ? payload.message_ref : '';
@@ -77,8 +74,7 @@ export function interceptChatSender(): () => void {
 
     const controller = new AbortController();
     const abort = (): void => controller.abort(callerSignal?.reason ?? lifecycle.signal.reason);
-    if (callerSignal?.aborted) abort();
-    else callerSignal?.addEventListener('abort', abort, { once: true });
+    callerSignal?.addEventListener('abort', abort, { once: true });
     lifecycle.signal.addEventListener('abort', abort, { once: true });
     const timer = window.setTimeout(
       () => controller.abort(new DOMException('Message send timed out', 'TimeoutError')),

@@ -139,9 +139,7 @@ export interface KickRequestOptions extends FetchRequestOptions {
   webPlatform?: boolean;
 }
 
-export interface KickJsonOptions extends KickRequestOptions {
-  allowStatuses?: readonly number[];
-}
+export type KickJsonOptions = KickRequestOptions & FetchJsonOptions;
 
 async function resolveKickOptions<Options extends KickRequestOptions>(options: Options): Promise<Options> {
   const effectiveSignal =
@@ -173,7 +171,7 @@ export async function kickRequest(url: string | URL, options: KickRequestOptions
 }
 
 export async function kickJson(url: string | URL, options: KickJsonOptions = {}): Promise<unknown> {
-  return fetchJson(url, await resolveKickOptions<FetchJsonOptions & KickJsonOptions>(options));
+  return fetchJson(url, await resolveKickOptions(options));
 }
 
 export async function kickOptionalJson(url: string | URL, options: KickJsonOptions = {}): Promise<unknown> {

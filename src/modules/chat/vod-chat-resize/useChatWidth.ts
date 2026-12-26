@@ -7,13 +7,14 @@ import {
 } from '~/composables/UseReactHook';
 import { getKickRoute } from '~/common/kickRoute';
 import { readModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
+import type { VodChatResizeHandleProps } from '~/modules/chat/vod-chat-resize/components/VodChatResizeHandle';
 import {
   clampVodChatWidth,
   getInitialChatWidth,
-  parseVodChatWidth,
   VodChatDefaultWidthSettingId,
   VodChatWidthSettingId,
 } from '~/modules/chat/vod-chat-resize/vodChatResize';
+
 interface MountedChat {
   chat: HTMLElement;
   parent: HTMLElement;
@@ -22,7 +23,7 @@ interface MountedChat {
 }
 
 function readStoredWidth(value: unknown): number | null {
-  return typeof value === 'string' && value.trim() ? parseVodChatWidth(value) : null;
+  return typeof value === 'string' && value.trim() ? clampVodChatWidth(Number(value)) : null;
 }
 
 function readKickWidth(chat: HTMLElement): number {
@@ -31,11 +32,7 @@ function readKickWidth(chat: HTMLElement): number {
 }
 
 export function useChatWidth(resizeEnabled: boolean) {
-  const [handle, setHandle] = useState<{
-    chat: HTMLElement;
-    width: number;
-    onWidthCommit: (width: number) => void;
-  } | null>(null);
+  const [handle, setHandle] = useState<VodChatResizeHandleProps | null>(null);
   useEffect(() => {
     let mountedChat: MountedChat | null = null;
     let defaultWidth = readStoredWidth(readModuleSetting(VodChatDefaultWidthSettingId));
@@ -73,20 +70,12 @@ export function useChatWidth(resizeEnabled: boolean) {
       setModuleSetting(VodChatWidthSettingId, String(normalizedWidth));
     };
 
-    const render = (): void => {
-      if (!mountedChat || !resizeEnabled) {
-        setHandle(null);
-        return;
-      }
-
-      const width = getEffectiveWidth(mountedChat.chat);
-      setHandle({ chat: mountedChat.chat, width, onWidthCommit: saveDefaultWidth });
-    };
-
     const applyWidth = (): void => {
       if (!mountedChat) return;
-      mountedChat.parent.style.setProperty('--chat-width', `${getEffectiveWidth(mountedChat.chat)}px`);
-      render();
+      const { chat, parent } = mountedChat;
+      const width = getEffectiveWidth(chat);
+      parent.style.setProperty('--chat-width', `${width}px`);
+      setHandle(resizeEnabled ? { chat, width, onWidthCommit: saveDefaultWidth } : null);
     };
 
     const isChannelOrVod = (): boolean => {

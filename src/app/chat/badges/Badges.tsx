@@ -1,7 +1,6 @@
 import { createContext, memo, useContext, useMemo } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import {
-  getBadgeImageUrl,
   getBadgeKeyFromPath,
   getBadgeLookupKeys,
   getBadgeOrder,
@@ -13,13 +12,13 @@ import {
   getTextBadgeTooltip,
   isSubscriberLevelBadge,
 } from '~/common/chat/badgePresentation';
+import { resolveEmoteImageUrl } from '~/common/emotes';
 import type { BadgeComponentProps } from '~/types/icons';
 import type { SubscriberBadge } from '~/types/channel';
 import type { KickChatSender } from '~/types/chat';
 import type { SevenTvBadge } from '~/types/seventv';
 import { ChatBadge } from '~/app/chat/badges/ChatBadge';
-import { useOptionalChatDisplay } from '~/app/chat/ChatContext';
-import { useToggleSetting } from '~/composables/useModuleSetting';
+import { useChatDisplay } from '~/app/chat/ChatContext';
 import { useSevenTvCosmetics } from '~/composables/useSeventvCosmetics';
 
 interface BadgeFile {
@@ -86,7 +85,7 @@ function BadgesView({ sender, showAllBadges, sevenTvBadge }: BadgesViewProps): R
       ...imageBadges.map((badge) => ({
         badge: { type: badge.badge_type, text: badge.name },
         tooltip: getImageBadgeTooltip(badge, level),
-        imageUrl: getBadgeImageUrl(badge.image_url),
+        imageUrl: resolveEmoteImageUrl(badge.image_url) ?? '',
       })),
       ...textBadges.map((badge) => ({
         badge,
@@ -135,32 +134,12 @@ function BadgesWithFetchedSevenTv({
   return <BadgesView sender={sender} showAllBadges={showAllBadges} sevenTvBadge={sevenTvBadge} />;
 }
 
-function StandaloneBadges({ sender, sevenTvBadge }: BadgesProps): React.JSX.Element | null {
-  const showAllBadges = useToggleSetting('badge-display');
-  const sevenTvBadgesEnabled = useToggleSetting(sevenTvBadge === undefined ? 'seven-tv-badges' : undefined, true);
+export const Badges = memo(function Badges({ sender, sevenTvBadge }: BadgesProps): React.JSX.Element | null {
+  const { showAllBadges, sevenTvBadges } = useChatDisplay();
   if (sevenTvBadge !== undefined) {
     return <BadgesView sender={sender} showAllBadges={showAllBadges} sevenTvBadge={sevenTvBadge} />;
   }
   return (
-    <BadgesWithFetchedSevenTv
-      sender={sender}
-      showAllBadges={showAllBadges}
-      sevenTvBadgesEnabled={sevenTvBadgesEnabled}
-    />
-  );
-}
-
-export const Badges = memo(function Badges({ sender, sevenTvBadge }: BadgesProps): React.JSX.Element | null {
-  const display = useOptionalChatDisplay();
-  if (!display) return <StandaloneBadges sender={sender} sevenTvBadge={sevenTvBadge} />;
-  if (sevenTvBadge !== undefined) {
-    return <BadgesView sender={sender} showAllBadges={display.showAllBadges} sevenTvBadge={sevenTvBadge} />;
-  }
-  return (
-    <BadgesWithFetchedSevenTv
-      sender={sender}
-      showAllBadges={display.showAllBadges}
-      sevenTvBadgesEnabled={display.sevenTvBadges}
-    />
+    <BadgesWithFetchedSevenTv sender={sender} showAllBadges={showAllBadges} sevenTvBadgesEnabled={sevenTvBadges} />
   );
 });

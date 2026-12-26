@@ -9,14 +9,9 @@ export function getChatInput(): KickEditorElement | null {
 export function readEditorText(input: HTMLElement): string {
   const copy = input.cloneNode(true) as HTMLElement;
   copy.querySelectorAll('img').forEach((image): void => {
-    const label = image.alt || image.title;
-    image.replaceWith(label ? document.createTextNode(label) : document.createTextNode(''));
+    image.replaceWith(document.createTextNode(image.alt || image.title));
   });
   return (copy.textContent ?? '').replace(zeroWidthCharacters, '').trim();
-}
-
-function notifyEditorChange(input: KickEditorElement): void {
-  input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 function isEditorElementNode(node: EditorElementNode | EditorNode | undefined): node is EditorElementNode {
@@ -43,7 +38,7 @@ export function setEditorText(value: string, input: KickEditorElement | null = g
 
   if (!editor) {
     input.textContent = value;
-    notifyEditorChange(input);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
     return;
   }
 

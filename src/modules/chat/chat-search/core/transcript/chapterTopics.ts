@@ -1,5 +1,4 @@
-import { Determiners } from '~/modules/chat/chat-search/core/transcript/chapterVocabulary';
-import { SpreadCounter } from '~/modules/chat/chat-search/core/transcript/chapterVocabulary';
+import { Determiners, SpreadCounter } from '~/modules/chat/chat-search/core/transcript/chapterVocabulary';
 import type { Vocabulary } from '~/modules/chat/chat-search/core/transcript/chapterVocabulary';
 import { isProfaneToken } from '~/modules/chat/chat-search/core/transcript/profanityFilter';
 import { normalizeWord } from '~/modules/chat/chat-search/core/transcript/transcriptText';
@@ -40,7 +39,6 @@ export interface TopicMention {
   /** Range in the spoken-word list, end exclusive. */
   from: number;
   to: number;
-  time: number;
 }
 
 interface WordUse {
@@ -179,7 +177,7 @@ function isName(word: string, use: WordUse, { common }: Vocabulary): boolean {
   if (word.length < 2 || /^\d/u.test(word) || use.capitalized < MinNameUses || isProfaneToken(word)) return false;
   // "I'm" is always capitalized.
   if ([...use.surfaces.keys()].some((surface) => /['’]\p{Ll}/u.test(surface))) return false;
-  const share = use.capitalized / Math.max(1, use.inner);
+  const share = use.capitalized / use.inner;
   // Captions miss some capitals. Frequent capitals still mark a name that is also an ordinary word.
   return share >= 0.5 || (!common.has(word) && use.capitalized >= 6 && share >= 0.3);
 }
@@ -257,10 +255,9 @@ function findPhrases(words: SpokenWord[], uses: Map<string, WordUse>, vocabulary
     if (new Set(parts).size < parts.length || parts.some(isProfaneToken)) continue;
     const contentParts = parts.filter((part) => isNamePart.get(part));
     // Two everyday words with capitals ("White House") are fine, but every word needs name evidence.
-    if (contentParts.length < 2 || contentParts.some((part) => (uses.get(part)?.capitalized ?? 0) < MinNameUses))
-      continue;
+    if (contentParts.length < 2 || contentParts.some((part) => uses.get(part)!.capitalized < MinNameUses)) continue;
     const rarest = Math.min(...contentParts.map((part) => uses.get(part)!.count));
-    const together = spoken.get(key) ?? entry.count;
+    const together = spoken.get(key)!;
     if (together / rarest < 0.25) continue;
     topics.set(key, {
       id: key,
@@ -447,7 +444,7 @@ export function findTopicMentions(words: SpokenWord[], vocabulary: Vocabulary, n
     if (!match) continue;
     inPhrase.fill(1, i, match.to);
     addCount(phraseUses, match.topic);
-    if (!words[i]!.isLyrics) mentions.push({ topic: match.topic, from: i, to: match.to, time: words[i]!.time });
+    if (!words[i]!.isLyrics) mentions.push({ topic: match.topic, from: i, to: match.to });
     i = match.to - 1;
   }
 
@@ -459,9 +456,9 @@ export function findTopicMentions(words: SpokenWord[], vocabulary: Vocabulary, n
     phraseUses,
     vocabulary,
   );
-  for (const [index, { word, time, isLyrics }] of words.entries()) {
+  for (const [index, { word, isLyrics }] of words.entries()) {
     const topic = inPhrase[index] || isLyrics ? undefined : singles.get(word);
-    if (topic) mentions.push({ topic, from: index, to: index + 1, time });
+    if (topic) mentions.push({ topic, from: index, to: index + 1 });
   }
   const channelSlug = names.channelSlug.toLowerCase().replace(/[^a-z\d]/gu, '');
   return mentions

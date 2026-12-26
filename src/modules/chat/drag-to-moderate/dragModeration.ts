@@ -1,7 +1,6 @@
 export const dragToModerateMaximum = 300;
 
 export function getTrackpadDragDelta(deltaX: number, deltaY: number): number {
-  if (deltaX === 0 && deltaY === 0) return 0;
   return Math.abs(deltaX) >= Math.abs(deltaY) && deltaX !== 0 ? -deltaX : deltaY;
 }
 
@@ -25,20 +24,15 @@ export const dragToModerateOptions: DragToModerateAction[] = [
 
 const dragDeadzone = 8;
 
-function clamp(value: number, minimum: number, maximum: number): number {
-  return Math.min(maximum, Math.max(minimum, value));
-}
-
 export function getDragToModerateOptions(banned: boolean): DragToModerateAction[] {
   if (!banned) return dragToModerateOptions;
   return dragToModerateOptions.map((option) => (option.kind === 'ban' ? { kind: 'unban', label: 'Unban' } : option));
 }
 
 export function getDragToModerateAction(position: number, options: DragToModerateAction[]): DragToModerateAction {
-  const distance = clamp(position, 0, dragToModerateMaximum);
-  if (distance < dragDeadzone) return { kind: 'none', label: '' };
+  if (position < dragDeadzone) return { kind: 'none', label: '' };
 
   const optionWidth = dragToModerateMaximum / options.length;
-  const optionIndex = Math.min(options.length - 1, Math.floor(distance / optionWidth));
+  const optionIndex = Math.min(options.length - 1, Math.floor(position / optionWidth));
   return options[optionIndex] ?? { kind: 'none', label: '' };
 }

@@ -6,7 +6,7 @@ import { acquireSidebarFeature } from '~/modules/layout/sidebars/following/sideb
 export default defineModule('sidebar-favorites', ['Layout', 'Sidebar'], {
   label: 'Sidebar Favorites & Groups',
   description: 'Pin sidebar channels and arrange your favorites.',
-  start: () => acquireSidebarFeature('favorites'),
+  start: acquireSidebarFeature,
   children: {
     'sidebar-favorites-editor': editor({
       label: 'Manage Sidebar Favorites & Groups',

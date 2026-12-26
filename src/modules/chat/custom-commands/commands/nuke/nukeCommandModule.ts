@@ -1,4 +1,5 @@
 import { readModuleSetting, setModuleSetting } from '~/db/moduleSettings';
+import { ProtectedRoleOptions } from '~/modules/chat/protectedRoleOptions';
 import { defineModule, select, text } from '~/modules/moduleDefinition';
 import { CustomCommandMenu } from '../../components/CustomCommandMenu';
 import {
@@ -62,15 +63,7 @@ export default defineModule(NUKE_ENABLED, ['Chat', 'Moderation'], {
       label: 'Protected Chatters',
       description: 'Extra roles skipped by /nuke (mods and staff are always skipped).',
       defaultValue: 'mods',
-      options: [
-        { label: 'None', value: 'mods', description: 'Only skip mods and staff.' },
-        { label: 'VIPs, OGs & Founders', value: 'vips', description: 'Skip VIPs, OGs, and Founders.' },
-        {
-          label: 'VIPs, OGs, Founders & Subs',
-          value: 'subs',
-          description: 'Skip VIPs, OGs, Founders, and Subs.',
-        },
-      ],
+      options: ProtectedRoleOptions,
     }),
   },
 });

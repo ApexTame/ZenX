@@ -19,8 +19,8 @@ const hideToggle = (
   label: string,
   description: string,
   matches: (props: Record<string, unknown>, fiber: ReactFiber) => boolean,
+  options: HostWatchOptions,
   defaultValue = false,
-  options?: HostWatchOptions,
 ) =>
   toggle({
     category,
@@ -36,7 +36,6 @@ export default defineModules({
     'Hide Search Bar',
     'Hides the search bar.',
     isNavigationSearch,
-    false,
     { tag: ['form', 'div', 'a'] },
   ),
   'hide-left-sidebar': hideToggle(
@@ -44,7 +43,6 @@ export default defineModules({
     'Hide Left Sidebar',
     'Hides the followed and recommended channel sidebar.',
     (props) => props.id === 'sidebar-wrapper',
-    false,
     { id: 'sidebar-wrapper' },
   ),
   'hide-recommended-channels': hideToggle(
@@ -52,7 +50,6 @@ export default defineModules({
     'Hide Recommended Channels',
     'Hides recommended channels from the sidebar.',
     isRecommendedChannels,
-    false,
     { tag: 'section' },
   ),
   'hide-featured-stream': hideToggle(
@@ -60,7 +57,6 @@ export default defineModules({
     'Hide Featured Stream',
     'Hides the featured stream carousel.',
     (props) => props['data-testid'] === 'carousel',
-    false,
     { testId: 'carousel' },
   ),
   'hide-top-categories': hideToggle(
@@ -68,7 +64,6 @@ export default defineModules({
     'Hide Top Categories',
     'Hides the top live categories.',
     (props) => props['data-testid'] === 'top-live-categories' || props['data-testid'] === 'categories-for-you',
-    false,
     { testId: ['top-live-categories', 'categories-for-you'] },
   ),
   'hide-floating-player': hideToggle(
@@ -76,7 +71,6 @@ export default defineModules({
     'Hide Floating Player',
     'Hides the floating player while browsing.',
     (props) => props.id === 'injected-embedded-channel-player',
-    false,
     { id: 'injected-embedded-channel-player' },
   ),
   'hide-chat-panel': hideToggle(
@@ -84,7 +78,6 @@ export default defineModules({
     'Hide Chat Panel',
     'Hides the chat panel beside streams and videos.',
     isChatPanel,
-    false,
     { tag: ['aside', 'div'], enabled: isChatRoute },
   ),
   'hide-chat-input': hideToggle(
@@ -92,7 +85,6 @@ export default defineModules({
     'Hide Chat Input',
     'Hides the chat input.',
     (props) => props.id === 'chat-input-wrapper',
-    false,
     { id: 'chat-input-wrapper' },
   ),
   'hide-chat-Button': hideToggle(
@@ -100,7 +92,6 @@ export default defineModules({
     'Hide Chat Button',
     'Hides the chat send button.',
     isChatSendButton,
-    false,
     { tag: 'button', enabled: isChatRoute },
   ),
   'hide-channel-points': hideToggle(
@@ -108,17 +99,13 @@ export default defineModules({
     'Hide Channel Points',
     'Hides the channel points button.',
     (props) => props['data-testid'] === 'channel-points-button',
-    false,
     { testId: 'channel-points-button' },
   ),
   'hide-channel-notifications': hideToggle(
     ['Layout', 'Channel'],
     'Hide Notification Button',
     'Hides the channel notification bell.',
-    (props, fiber) =>
-      fiber.type === 'button' &&
-      (props['aria-label'] === 'Turn on notifications' || props['aria-label'] === 'Turn off notifications'),
-    false,
+    (props) => props['aria-label'] === 'Turn on notifications' || props['aria-label'] === 'Turn off notifications',
     { tag: 'button', enabled: isChatRoute },
   ),
   'hide-follow-button': hideToggle(
@@ -126,28 +113,23 @@ export default defineModules({
     'Hide Follow Button',
     'Hides the follow button on channel pages.',
     (props) => props['data-testid'] === 'follow-button',
-    false,
     { testId: 'follow-button' },
   ),
   'hide-gift-subs-button': hideToggle(
     ['Layout', 'Channel'],
     'Hide Gift Subs Button',
     'Hides the gift subscriptions button on channel pages.',
-    (props, fiber) =>
-      props['data-testid'] === 'gift-sub-button' || (fiber.type === 'button' && props['aria-label'] === 'Gift Subs'),
-    false,
+    (props) => props['data-testid'] === 'gift-sub-button' || props['aria-label'] === 'Gift Subs',
     { tag: 'button', enabled: isChatRoute },
   ),
   'hide-subscribe-button': hideToggle(
     ['Layout', 'Channel'],
     'Hide Subscribe Button',
     'Hides Subscribe, even when already subscribed.',
-    (props, fiber) =>
+    (props) =>
       props['data-testid'] === 'sub-button' ||
-      (fiber.type === 'button' &&
-        (props['aria-label'] === 'Subscribe' ||
-          (typeof props['aria-label'] === 'string' && props['aria-label'].startsWith('Subscribed until')))),
-    false,
+      props['aria-label'] === 'Subscribe' ||
+      (typeof props['aria-label'] === 'string' && props['aria-label'].startsWith('Subscribed until')),
     { tag: 'button', enabled: isChatRoute },
   ),
   'hide-kicks-button': hideToggle(
@@ -155,7 +137,6 @@ export default defineModules({
     'Hide KICKs Button',
     'Hides the KICKs button from the top navigation.',
     (props) => props['data-testid'] === 'kicks-top-nav',
-    false,
     { testId: 'kicks-top-nav' },
   ),
   'hide-gift-shop': hideToggle(
@@ -163,7 +144,6 @@ export default defineModules({
     'Hide KICKs Gift Shop',
     'Hides the KICKs gift shop button.',
     (props) => props['data-testid'] === 'gift-shop-button',
-    false,
     { testId: 'gift-shop-button' },
   ),
   'hide-pinned-kicks': hideToggle(
@@ -171,7 +151,7 @@ export default defineModules({
     'Hide Pinned KICKs',
     'Hides pinned KICKs above the chat header.',
     isPinnedKicks,
-    true,
     { tag: 'div', enabled: isChatRoute },
+    true,
   ),
 });

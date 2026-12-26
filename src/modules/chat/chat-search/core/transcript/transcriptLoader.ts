@@ -104,11 +104,10 @@ async function fetchVttSegmentWithRetry(url: string, signal: AbortSignal, refres
       // A listed URL can temporarily return 404. Only explicit empty or gone responses confirm a gap.
       if (response.status === 204 || response.status === 410) return '';
       if (response.ok) return await response.text();
-      if (attempt >= MaxSegmentRetries) return null;
     } catch (error: unknown) {
       if (signal.aborted) throw error;
-      if (attempt >= MaxSegmentRetries) return null;
     }
+    if (attempt >= MaxSegmentRetries) break;
 
     await new Promise<void>((resolve, reject) => {
       const timer = setTimeout(
@@ -245,13 +244,7 @@ export async function loadVodTranscript(
   const isComplete = failedSegments === 0 && activeStore.loadedCount === totalSegments;
   if (!isComplete) {
     // Keep fetched segments in memory for retry, and wait for a complete fetch before publishing chapters or lines.
-    onProgress({
-      index: EmptyTranscriptIndex,
-      loadedSegments: activeStore.loadedCount,
-      totalSegments,
-      duration: Math.max(knownDuration, activeStore.duration),
-      done: false,
-    });
+    emitProgress(true);
     throw new Error(
       `Could not load ${failedSegments.toLocaleString()} caption ${failedSegments === 1 ? 'segment' : 'segments'} (${activeStore.loadedCount.toLocaleString()} / ${totalSegments.toLocaleString()} loaded). Click Retry to load the rest.`,
     );
@@ -266,7 +259,7 @@ export async function loadVodTranscript(
       title: names.title,
       duration: finalIndex.duration,
       cues: finalIndex.cues,
-    }).catch(() => undefined);
+    });
   }
 
   onProgress({

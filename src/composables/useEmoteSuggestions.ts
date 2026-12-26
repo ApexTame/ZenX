@@ -7,7 +7,7 @@ import type { ChatEmote } from '~/types/emotes';
 import { createActiveElementTracker, watchReactHost } from '~/composables/UseReactHook';
 import { useToggleSetting } from '~/composables/useModuleSetting';
 import { NUKE_ENABLED } from '~/modules/chat/custom-commands/commands/nuke/settings';
-import { getChatHostFiber, getChatSuggestionPanel } from '~/common/chat/chatHost';
+import { claimChatKey, getChatHostFiber, getChatSuggestionPanel } from '~/common/chat/chatHost';
 import type { KickEditorElement } from '~/types/editor';
 
 interface SuggestionQuery {
@@ -17,12 +17,6 @@ interface SuggestionQuery {
 
 function isSuggestionArrow(key: string): key is SuggestionArrow {
   return key === 'ArrowLeft' || key === 'ArrowRight' || key === 'ArrowUp' || key === 'ArrowDown';
-}
-
-function consumeKeyboardEvent(event: KeyboardEvent): void {
-  event.preventDefault();
-  event.stopPropagation();
-  event.stopImmediatePropagation();
 }
 
 function getCaretOffset(editor: HTMLElement, text: string): number {
@@ -294,11 +288,11 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
 
     if (activeQuery && suggestions.length) {
       if (isSuggestionArrow(event.key)) {
-        consumeKeyboardEvent(event);
+        claimChatKey(event);
         const key = event.key;
         setSelected((index) => getSuggestionIndex(index, suggestions.length, key));
       } else if (event.key === 'Enter' || event.key === 'Tab') {
-        consumeKeyboardEvent(event);
+        claimChatKey(event);
         select(suggestions[selected] ?? suggestions[0]);
       } else if (event.key === 'Escape') {
         event.preventDefault();
@@ -325,7 +319,7 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
     const quickQuery = emoteTabCompletion ? getQuickEmoteQuery(beforeCaret) : null;
     if (quickQuery && getMatchingEmotes(emotes, quickQuery).length) {
       if (!prefixEditorQuery(quickQuery, ':', editor)) return;
-      consumeKeyboardEvent(event);
+      claimChatKey(event);
       updateQuery({ text: quickQuery, offset: beforeCaret.length + 1 });
       setSelected(0);
       return;
@@ -333,7 +327,7 @@ export function useEmoteSuggestions(emotes: ChatEmote[], enabled: boolean, wrapp
 
     const commandQuery = getQuickCommandQuery(beforeCaret, actionCommand);
     if (!commandQuery || !prefixEditorQuery(commandQuery, '/', editor)) return;
-    consumeKeyboardEvent(event);
+    claimChatKey(event);
   });
 
   useEffect(() => {

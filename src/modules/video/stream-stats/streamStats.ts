@@ -1,6 +1,7 @@
 import { getKickRoute } from '~/common/kickRoute';
 import { formatLocaleDecimal, formatLocaleNumber, formatLocalePercent } from '~/common/locale';
 import { asRecord } from '~/common/objects';
+import { readPlayableBuffer } from '~/modules/video/playerMedia';
 
 export interface StreamStatsPlayer {
   getHTMLVideoElement: () => HTMLVideoElement;
@@ -90,15 +91,6 @@ function formatPlaybackRate(rate: number): string | null {
   return `${formatLocaleNumber(rate, { maximumFractionDigits: 2 })}×`;
 }
 
-function getBufferDuration(video: HTMLVideoElement): number | null {
-  const ranges = video.buffered;
-  const time = video.currentTime;
-  for (let index = 0; index < ranges.length; index += 1) {
-    if (ranges.start(index) <= time && time <= ranges.end(index)) return ranges.end(index) - time;
-  }
-  return video.readyState >= 1 ? 0 : null;
-}
-
 function getPlaybackStatus(
   video: HTMLVideoElement,
   player: StreamStatsPlayer | null,
@@ -141,14 +133,15 @@ export function readStreamStats(video: HTMLVideoElement, player: StreamStatsPlay
   const status = getPlaybackStatus(video, player);
   const rateSuffix = formatPlaybackRate(video.playbackRate);
   const version = read(player?.getVersion, player);
+  const buffer =
+    validNumber(read(player?.getBufferDuration, player)) ??
+    readPlayableBuffer(video) ??
+    (video.readyState >= 1 ? 0 : null);
 
   const playbackRows: StreamStat[] = [
     { label: 'State', value: rateSuffix ? `${status.label} · ${rateSuffix}` : status.label },
     ...(isLive ? [{ label: 'Live delay', value: formatMetric(liveLatency, ' s') }] : []),
-    {
-      label: 'Buffer',
-      value: formatMetric(validNumber(read(player?.getBufferDuration, player)) ?? getBufferDuration(video), ' s'),
-    },
+    { label: 'Buffer', value: formatMetric(buffer, ' s') },
     { label: 'Frames', value: formatFrames(droppedFrames, decodedFrames) },
   ];
 

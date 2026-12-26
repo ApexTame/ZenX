@@ -3,7 +3,6 @@ import { getTwitchClipPreview, getTwitchClipSlug, type TwitchClipPreview } from 
 import { getYouTubePreview, getYouTubePreviewTarget, type YouTubePreviewTarget } from '~/lib/youtube/getPreview';
 
 export interface UrlPreviewData {
-  key: string;
   title: string;
   subtitle: string;
   thumbnailUrl: string;
@@ -70,7 +69,6 @@ export async function getUrlPreview(target: UrlPreviewTarget): Promise<UrlPrevie
   if (target.provider === 'kick-clip') {
     const clip = await getKickClipPreview(target.id);
     return storeSettledPreview(target.key, {
-      key: target.key,
       title: clip.title,
       subtitle: `Clipped by ${clip.creator}`,
       thumbnailUrl: clip.thumbnailUrl,
@@ -84,7 +82,6 @@ export async function getUrlPreview(target: UrlPreviewTarget): Promise<UrlPrevie
       target.key,
       clip
         ? {
-            key: target.key,
             title: clip.title,
             subtitle: formatTwitchClipSubtitle(clip),
             thumbnailUrl: clip.thumbnailUrl,
@@ -99,7 +96,6 @@ export async function getUrlPreview(target: UrlPreviewTarget): Promise<UrlPrevie
     target.key,
     video
       ? {
-          key: target.key,
           title: video.title,
           subtitle: video.kind === 'playlist' ? `Playlist · ${video.author}` : video.author,
           thumbnailUrl: video.thumbnailUrl,

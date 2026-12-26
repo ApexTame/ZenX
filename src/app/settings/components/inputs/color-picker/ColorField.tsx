@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useColorDrag } from '~/app/settings/components/inputs/color-picker/useColorDrag';
 import type { HsvColor } from '~/common/color';
 import type { KeyboardEvent, PointerEvent } from 'react';
 
@@ -11,35 +11,14 @@ interface ColorFieldProps {
 }
 
 export function ColorField({ color, hueColor, onChange, onCommit, onCancel }: ColorFieldProps): React.JSX.Element {
-  const dragRef = useRef<{ pointerId: number; bounds: DOMRect } | null>(null);
-
-  const updateFromPointer = (event: PointerEvent<HTMLDivElement>): void => {
-    const bounds = dragRef.current?.bounds;
-    if (!bounds || bounds.width <= 0 || bounds.height <= 0) return;
+  const updateFromPointer = (event: PointerEvent<HTMLDivElement>, bounds: DOMRect): void => {
+    if (bounds.width <= 0 || bounds.height <= 0) return;
     const saturation = ((event.clientX - bounds.left) / bounds.width) * 100;
     const value = (1 - (event.clientY - bounds.top) / bounds.height) * 100;
     onChange({ ...color, saturation, value });
   };
 
-  const handlePointerDown = (event: PointerEvent<HTMLDivElement>): void => {
-    if (event.button !== 0 || !event.isPrimary || dragRef.current) return;
-    dragRef.current = { pointerId: event.pointerId, bounds: event.currentTarget.getBoundingClientRect() };
-    event.currentTarget.setPointerCapture(event.pointerId);
-    updateFromPointer(event);
-  };
-
-  const handlePointerMove = (event: PointerEvent<HTMLDivElement>): void => {
-    if (dragRef.current?.pointerId === event.pointerId && event.currentTarget.hasPointerCapture(event.pointerId)) {
-      updateFromPointer(event);
-    }
-  };
-
-  const handleCommit = (event: PointerEvent<HTMLDivElement>): void => {
-    if (dragRef.current?.pointerId !== event.pointerId) return;
-    dragRef.current = null;
-    if (event.type === 'pointercancel') onCancel();
-    else onCommit();
-  };
+  const dragHandlers = useColorDrag(updateFromPointer, onCommit, onCancel);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     const nextColor = { ...color };
@@ -65,11 +44,7 @@ export function ColorField({ color, hueColor, onChange, onCommit, onCancel }: Co
       aria-valuenow={Math.round(color.saturation)}
       aria-valuetext={`${Math.round(color.saturation)}% saturation, ${Math.round(color.value)}% brightness`}
       style={{ backgroundColor: hueColor }}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handleCommit}
-      onPointerCancel={handleCommit}
-      onLostPointerCapture={handleCommit}
+      {...dragHandlers}
       onKeyDown={handleKeyDown}
     >
       <span style={{ left: `${color.saturation}%`, top: `${100 - color.value}%` }} />

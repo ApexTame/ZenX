@@ -4,10 +4,7 @@ import { useLoadedEmoteList } from '~/composables/useEmotes';
 import { useModuleSetting } from '~/composables/useModuleSetting';
 import { log } from '~/lib/logger';
 import { getFavoriteQuickEmotes } from '~/modules/chat/favorite-quick-emotes/favoriteQuickEmoteList';
-import {
-  prepareFavoriteQuickEmoteSender,
-  sendFavoriteQuickEmote,
-} from '~/modules/chat/favorite-quick-emotes/sendFavoriteQuickEmote';
+import { retainChatroom, sendFavoriteQuickEmote } from '~/modules/chat/favorite-quick-emotes/sendFavoriteQuickEmote';
 import type { ChatEmote } from '~/types/emotes';
 
 export function useFavoriteQuickEmotes(channelSlug: string) {
@@ -20,7 +17,7 @@ export function useFavoriteQuickEmotes(channelSlug: string) {
 
   const hasFavorites = favoriteEmotes.length > 0;
   useEffect(() => {
-    if (channelSlug && hasFavorites) return prepareFavoriteQuickEmoteSender(channelSlug);
+    if (channelSlug && hasFavorites) return retainChatroom(channelSlug).release;
   }, [channelSlug, hasFavorites]);
 
   const sendEmote = (emote: ChatEmote): void => {

@@ -1,4 +1,5 @@
 import { asRecord } from '~/common/objects';
+import { createStoreNotifier } from '~/store/changeNotifier';
 
 export interface VodPlayback {
   videoId: string;
@@ -9,8 +10,6 @@ export interface VodPlayback {
   language?: string | null;
 }
 
-type VodPlaybackListener = () => void;
-
 const MaxCachedPlaybacks = 16;
 const IvsBasePathPattern =
   /([0-9a-f]+\/ivs\/v1\/\d+\/[\w-]+\/\d{4}\/\d{1,2}\/\d{1,2}\/\d{1,2}\/\d{1,2}\/[\w-]+)\/media\//u;
@@ -18,13 +17,7 @@ const IvsBasePathPattern =
 let currentPlayback: VodPlayback | null = null;
 let interceptionStarted = false;
 const playbackByVideoId = new Map<string, VodPlayback>();
-const listeners = new Set<VodPlaybackListener>();
-
-function getRequestUrl(input: RequestInfo | URL): string {
-  if (typeof input === 'string') return input;
-  if (input instanceof Request) return input.url;
-  return input.href;
-}
+const notifier = createStoreNotifier();
 
 export function extractIvsManifestUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null;
@@ -82,22 +75,16 @@ function updatePlayback(playback: VodPlayback): void {
   playbackByVideoId.delete(key);
   playbackByVideoId.set(key, playback);
   if (playbackByVideoId.size > MaxCachedPlaybacks) {
-    const oldest = playbackByVideoId.keys().next().value;
-    if (oldest) playbackByVideoId.delete(oldest);
+    playbackByVideoId.delete(playbackByVideoId.keys().next().value!);
   }
-  listeners.forEach((listener) => listener());
+  notifier.notify();
 }
 
 export const vodPlayback = {
   getSnapshot: (): VodPlayback | null => currentPlayback,
   getByVideoId: (videoId: string): VodPlayback | null => playbackByVideoId.get(videoId.toLowerCase()) ?? null,
   update: updatePlayback,
-  subscribe(listener: VodPlaybackListener): () => void {
-    listeners.add(listener);
-    return (): void => {
-      listeners.delete(listener);
-    };
-  },
+  subscribe: notifier.subscribe,
 };
 
 export function interceptVodPlayback(pageWindow: Pick<Window, 'fetch'> = window): void {
@@ -107,7 +94,7 @@ export function interceptVodPlayback(pageWindow: Pick<Window, 'fetch'> = window)
 
   pageWindow.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const response = await nativeFetch(input, init);
-    const url = getRequestUrl(input);
+    const url = typeof input === 'string' ? input : input instanceof Request ? input.url : input.href;
     const match = /\/api\/v\d+\/stream\/([^/?#]+)\/playback(?:[/?#]|$)/u.exec(url);
     if (!match || !response.ok) return response;
 

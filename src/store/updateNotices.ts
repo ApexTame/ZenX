@@ -4,7 +4,7 @@ import {
   updateModuleSetting,
   subscribeModuleSetting,
   subscribeSettingsReplaced,
-  waitForModuleSettingsHydration,
+  loadModuleSettings,
 } from '~/db/moduleSettings';
 import { log } from '~/lib/logger';
 
@@ -17,10 +17,6 @@ export interface UpdateNoticeState {
   fixes: boolean;
   moduleIds: Set<string>;
   hasUnread: boolean;
-}
-
-export interface UpdateNoticeSnapshot extends UpdateNoticeState {
-  loaded: boolean;
 }
 
 export const SeenUpdatesSettingId = 'zenx-seen-updates';
@@ -55,9 +51,8 @@ export function mergeSeenUpdates(
   incoming: SeenUpdates | null,
   currentVersion: string,
 ): SeenUpdates | null {
-  if (!current)
-    return incoming ? { version: incoming.version, moduleIds: normalizeModuleIds(incoming.moduleIds) } : null;
-  if (!incoming) return { version: current.version, moduleIds: normalizeModuleIds(current.moduleIds) };
+  if (!current) return incoming;
+  if (!incoming) return current;
 
   const version =
     currentVersion && (current.version === currentVersion || incoming.version === currentVersion)
@@ -75,18 +70,8 @@ export function getUpdateNoticeState(
   currentModuleIds: string[],
   seenUpdates: SeenUpdates | null,
 ): UpdateNoticeState {
-  if (!seenUpdates) {
-    const moduleIds = new Set(currentModuleIds);
-    const fixes = currentVersion.length > 0;
-    return {
-      fixes,
-      moduleIds,
-      hasUnread: fixes || moduleIds.size > 0,
-    };
-  }
-
-  const seenModules = new Set(seenUpdates.moduleIds);
-  const fixes = currentVersion.length > 0 && seenUpdates.version !== currentVersion;
+  const seenModules = new Set(seenUpdates?.moduleIds);
+  const fixes = currentVersion.length > 0 && seenUpdates?.version !== currentVersion;
   const moduleIds = new Set(currentModuleIds.filter((moduleId) => !seenModules.has(moduleId)));
   return {
     fixes,
@@ -121,18 +106,16 @@ let loadingPromise: Promise<void> | null = null;
 let persistPromise: Promise<void> | null = null;
 let pendingSeen: SeenUpdates | null = null;
 
-let snapshot: UpdateNoticeSnapshot = {
-  loaded: false,
+let snapshot: UpdateNoticeState = {
   fixes: false,
   moduleIds: new Set<string>(),
   hasUnread: false,
 };
 
 function publishSnapshot(): void {
-  const state = loaded
+  snapshot = loaded
     ? getUpdateNoticeState(currentVersion, currentModuleIds, seenUpdates)
     : { fixes: false, moduleIds: new Set<string>(), hasUnread: false };
-  snapshot = { loaded, ...state };
   notifier.notify();
 }
 
@@ -190,13 +173,11 @@ function schedulePersist(): Promise<void> {
 subscribeModuleSetting(SeenUpdatesSettingId, applyIncomingSeenUpdates);
 subscribeSettingsReplaced(resetFromReplacedSettings);
 
-export function getUpdateNoticeSnapshot(): UpdateNoticeSnapshot {
+export function getUpdateNoticeSnapshot(): UpdateNoticeState {
   return snapshot;
 }
 
-export function subscribeUpdateNotices(listener: () => void): () => void {
-  return notifier.subscribe(listener);
-}
+export const subscribeUpdateNotices = notifier.subscribe;
 
 export function configureUpdateNotices(version: string, moduleIds: string[]): void {
   const normalizedIds = normalizeModuleIds(moduleIds);
@@ -216,7 +197,7 @@ export function configureUpdateNotices(version: string, moduleIds: string[]): vo
 
 export function loadUpdateNotices(): Promise<void> {
   if (loaded && pendingSeen) return schedulePersist();
-  loadingPromise ??= waitForModuleSettingsHydration().then(() => {
+  loadingPromise ??= loadModuleSettings().then(() => {
     const stored = parseSeenUpdates(readModuleSetting(SeenUpdatesSettingId));
     seenUpdates = mergeSeenUpdates(seenUpdates, stored, currentVersion);
     loaded = true;
@@ -228,22 +209,17 @@ export function loadUpdateNotices(): Promise<void> {
 export async function markUpdatesSeen(fixes: boolean, moduleIds: string[]): Promise<void> {
   if (!loaded) await loadUpdateNotices();
 
-  const current = seenUpdates ?? { version: '', moduleIds: [] };
-  const next = mergeSeenUpdates(
-    current,
-    {
-      version: fixes ? currentVersion : current.version,
-      moduleIds,
-    },
-    currentVersion,
-  );
+  // Merge raw IDs with an empty record so even the first batch gets normalized.
+  const empty = { version: '', moduleIds: [] };
+  const changes = { version: fixes ? currentVersion : '', moduleIds };
+  const next = mergeSeenUpdates(seenUpdates ?? empty, changes, currentVersion);
 
   if (!next || areSeenUpdatesEqual(seenUpdates, next)) {
     if (pendingSeen) await schedulePersist();
     return;
   }
 
-  pendingSeen = mergeSeenUpdates(pendingSeen, { version: fixes ? currentVersion : '', moduleIds }, currentVersion);
+  pendingSeen = mergeSeenUpdates(pendingSeen ?? empty, changes, currentVersion);
   seenUpdates = next;
   publishSnapshot();
   await schedulePersist();

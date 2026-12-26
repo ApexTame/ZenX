@@ -2,7 +2,6 @@ import type { ReactFiber } from '~/composables/UseReactHook';
 import type { FollowedChannel } from '~/types/channel';
 
 export type SidebarTab = 'online' | 'offline';
-export type SidebarFeature = 'tabs' | 'sort' | 'favorites' | 'search' | 'expand';
 
 export interface SidebarFavorite {
   slug: string;
@@ -33,6 +32,5 @@ export interface SidebarRowHost {
   element: HTMLElement;
   name: HTMLElement | null;
   channel: FollowedChannel;
-  section: string;
   fiber: ReactFiber;
 }

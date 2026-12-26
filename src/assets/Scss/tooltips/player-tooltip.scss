@@ -1,7 +1,6 @@
 .zenx-tooltip {
   &[data-variant='player'] {
     --zenx-tooltip-surface: #fff;
-    --zenx-tooltip-border: var(--zenx-tooltip-surface);
   }
 
   &[data-variant='player'] .zenx-tooltip-content {

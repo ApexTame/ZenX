@@ -228,12 +228,6 @@
   color: var(--zenx-text-secondary);
   font-size: 11px;
   cursor: pointer;
-
-  &:hover,
-  &:focus-visible {
-    color: var(--zenx-text);
-    background: var(--zenx-settings-hover);
-  }
 }
 
 .zenx-automessage-info {
@@ -293,15 +287,18 @@
   border-radius: var(--zenx-radius);
   cursor: pointer;
 
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.zenx-automessage-emotes-more,
+.zenx-automessage-delete {
   &:hover,
   &:focus-visible {
     color: var(--zenx-text);
     background: var(--zenx-settings-hover);
-  }
-
-  svg {
-    width: 14px;
-    height: 14px;
   }
 }
 

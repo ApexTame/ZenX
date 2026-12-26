@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useOptionalChatDisplay } from '~/app/chat/ChatContext';
+import { useChatDisplay } from '~/app/chat/ChatContext';
 import { Tooltip } from '~/UI/Tooltip';
 
 interface ChatBadgeProps {
@@ -11,7 +11,7 @@ interface ChatBadgeProps {
 }
 
 export function ChatBadge({ label, tooltip, imageUrl, imageSet, children }: ChatBadgeProps): React.JSX.Element {
-  const delegatedTooltips = Boolean(useOptionalChatDisplay()?.delegatedTooltips);
+  const { delegatedTooltips } = useChatDisplay();
   const badge = (
     <span className="zenx-chat-badge" data-zenx-tip={delegatedTooltips ? tooltip : undefined}>
       {imageUrl ? (

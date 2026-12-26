@@ -7,6 +7,7 @@ import {
   watchReactComponents,
 } from '~/composables/UseReactHook';
 import type { ReactFiber } from '~/composables/UseReactHook';
+import { createObjectId } from '~/composables/usePlayerHost';
 import { getKickRoute } from '~/common/kickRoute';
 import { asRecord } from '~/common/objects';
 import { watchClosedNativeEmotePicker } from '~/common/chat/pruneNativeEmotePicker';
@@ -42,15 +43,8 @@ interface NativeEmoteButton {
 }
 
 export function mountEmoteButton(placement: EmoteButtonPlacement): () => void {
-  const ids = new WeakMap<Node, number>();
+  const id = createObjectId();
   const nativeButtons = new WeakMap<ReactFiber, NativeEmoteButton>();
-  let nextId = 0;
-  const id = (node: Node | null): number => {
-    if (!node) return -1;
-    const value = ids.get(node) ?? nextId++;
-    ids.set(node, value);
-    return value;
-  };
   const stopPrunePicker = watchClosedNativeEmotePicker();
   const stopButton = watchReactComponents<
     Record<string, unknown>,

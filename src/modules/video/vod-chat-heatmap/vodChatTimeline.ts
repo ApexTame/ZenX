@@ -1,4 +1,4 @@
-import { asRecord } from '~/common/objects';
+import { asRecord, parseRecord } from '~/common/objects';
 import { parseChatEvent } from '~/common/chat/events';
 import { tokenizeChatMessage } from '~/common/chat/tokenizeChatMessage';
 import type { EmoteMap } from '~/types/emotes';
@@ -33,17 +33,8 @@ export interface TimelineBin {
   loaded: boolean;
 }
 
-function metadataRecord(value: unknown): Record<string, unknown> | null {
-  if (typeof value !== 'string') return asRecord(value);
-  try {
-    return asRecord(JSON.parse(value));
-  } catch {
-    return null;
-  }
-}
-
 function readEvent(message: Record<string, unknown>, time: number): TimelineMarker | null {
-  const metadata = metadataRecord(message.metadata);
+  const metadata = parseRecord(message.metadata);
   const name = typeof metadata?.event === 'string' ? metadata.event : message.type;
   const event =
     message.type === 'celebration'
@@ -166,17 +157,14 @@ export function getTimelineMarkers(bins: TimelineBin[]): TimelineMarker[] {
   const baseline = rates[Math.floor(rates.length / 2)] ?? 0;
   const candidates = bins
     .flatMap((bin, index) => {
-      if (loaded.length < 8 || !bin.loaded || bin.sampleCount < 4 || bin.rate < Math.max(10, baseline * 2)) return [];
+      if (loaded.length < 8 || bin.sampleCount < 4 || bin.rate < Math.max(10, baseline * 2)) return [];
       if (bin.rate < (bins[index - 1]?.rate ?? 0) || bin.rate <= (bins[index + 1]?.rate ?? 0)) return [];
       return [{ bin, index }];
     })
     .sort((left, right) => right.bin.rate - left.bin.rate);
-  const selected: number[] = [];
   const spikes: TimelineMarker[] = [];
   for (const { bin, index } of candidates) {
     if (spikes.length >= 12) break;
-    if (selected.some((previous) => Math.abs(previous - index) < 2)) continue;
-    selected.push(index);
     spikes.push({
       id: `spike:${index}`,
       kind: 'spike',
@@ -185,18 +173,7 @@ export function getTimelineMarkers(bins: TimelineBin[]): TimelineMarker[] {
     });
   }
   const momentCandidates = bins
-    .flatMap((bin, index) => {
-      if (!bin.loaded) return [];
-      return bin.emotes
-        .filter(
-          (emote) =>
-            emote.count >= 2 &&
-            Number.isFinite(emote.firstSeen) &&
-            emote.firstSeen >= bin.start &&
-            emote.firstSeen < bin.end,
-        )
-        .map((emote) => ({ emote, index }));
-    })
+    .flatMap((bin, index) => bin.emotes.filter((emote) => emote.count >= 2).map((emote) => ({ emote, index })))
     .sort((left, right) => right.emote.count - left.emote.count || left.emote.firstSeen - right.emote.firstSeen);
   const moments: TimelineMarker[] = [];
   const momentBins: number[] = [];

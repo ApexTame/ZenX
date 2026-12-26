@@ -1,4 +1,4 @@
-import { mergeEmotes } from '~/common/emotes';
+import { mergeEmotes, resolveEmoteImageUrl } from '~/common/emotes';
 import { getChannel } from '~/lib/Kick/getChannel';
 import { getKickEmotes } from '~/lib/Kick/getEmotes';
 import { watchNativeEmotes } from '~/lib/Kick/nativeEmotes';
@@ -13,14 +13,6 @@ const refreshInterval = 5 * 60_000;
 const requestTimeout = 12_000;
 type Source = 'kick-global' | 'kick-channel' | 'seventv-global' | 'seventv-channel';
 const sourceOrder: Source[] = ['kick-global', 'kick-channel', 'seventv-global', 'seventv-channel'];
-
-function resolveAvatarUrl(value: string | null | undefined): string | undefined {
-  const trimmed = typeof value === 'string' ? value.trim() : '';
-  if (!trimmed) return undefined;
-  if (trimmed.startsWith('//')) return `https:${trimmed}`;
-  if (trimmed.startsWith('/')) return `https://kick.com${trimmed}`;
-  return trimmed;
-}
 
 interface RetryState {
   key: string;
@@ -72,7 +64,7 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
       ?.avatarUrl;
 
   const setChannelAvatar = (value: string | null | undefined): void => {
-    const resolved = resolveAvatarUrl(value);
+    const resolved = resolveEmoteImageUrl(typeof value === 'string' ? value.trim() : null);
     if (!resolved || resolved === channelAvatarUrl) return;
     channelAvatarUrl = resolved;
     publish();
@@ -99,10 +91,6 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
   const beginRequest = (): void => {
     if (++pending === 1) publishIfEmpty();
   };
-  const cache = (source: Source): void => {
-    const resource = resources.get(source)!;
-    if (resource.data) cacheEmotes(resource.key, resource.data, resource.updatedAt);
-  };
   const commit = (source: Source, data: EmoteLoadResult): void => {
     const resource = resources.get(source)!;
     resource.data = data;
@@ -110,7 +98,7 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
     resource.retryAt = resource.updatedAt + refreshInterval;
     resource.failures = 0;
     resource.revision++;
-    cache(source);
+    cacheEmotes(resource.key, data, resource.updatedAt);
     publish();
   };
   const fail = (resource: RetryState, error: unknown): void => {
@@ -159,23 +147,19 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
         });
         updates.forEach(publishEmoteUpdate);
       },
-      onReconnect: () => {
-        if (!signal.aborted) requestSevenTv('seventv-channel', true);
-      },
       onInvalidate: () => {
         if (!signal.aborted) requestSevenTv('seventv-channel', true);
       },
     });
   };
-  const requestSevenTv = (source: 'seventv-global' | 'seventv-channel', force = false): Promise<void> => {
-    if (signal.aborted || navigator.onLine === false) return Promise.resolve();
+  const requestSevenTv = (source: 'seventv-global' | 'seventv-channel', force = false): void => {
+    if (signal.aborted || navigator.onLine === false) return;
     const resource = resources.get(source)!;
     if (resource.request) {
       if (force) resource.refetchAfterRequest = true;
-      return resource.request;
+      return;
     }
-    if ((source === 'seventv-channel' && !userId) || (!force && resource.retryAt > Date.now()))
-      return Promise.resolve();
+    if ((source === 'seventv-channel' && !userId) || (!force && resource.retryAt > Date.now())) return;
     const effectiveSignal = AbortSignal.any([signal, AbortSignal.timeout(requestTimeout)]);
     const requestedUserId = userId;
     if (source === 'seventv-channel') liveChanges = [];
@@ -208,7 +192,6 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
           requestSevenTv(source, true);
         }
       });
-    return resource.request;
   };
   const resolveChannel = (): void => {
     if (channelRequest || signal.aborted || navigator.onLine === false || channelMetadata.retryAt > Date.now()) return;
@@ -238,10 +221,7 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
     const revision = nativeRevision;
     awaitingFallback = false;
     beginRequest();
-    kickRequest = getKickEmotes(
-      { channelSlug, fallbackScope: 'channel', canUseSubscriberOnly: false },
-      AbortSignal.any([signal, AbortSignal.timeout(requestTimeout)]),
-    )
+    kickRequest = getKickEmotes({ channelSlug }, AbortSignal.any([signal, AbortSignal.timeout(requestTimeout)]))
       .then((result) => {
         if (signal.aborted || nativeRevision !== revision) return;
         if (result.globalEmotes) commit('kick-global', { emotes: result.globalEmotes, seventvSetId: null });

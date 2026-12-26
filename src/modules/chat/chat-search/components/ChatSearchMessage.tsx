@@ -3,18 +3,16 @@ import type { AnimationEvent, KeyboardEvent, MouseEvent } from 'react';
 import { ChatUser } from '~/app/chat/Chat/ChatUser';
 import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
 import type { SearchMessage } from '~/modules/chat/chat-search/core/searchTypes';
+import type { SearchPanelState } from '~/modules/chat/chat-search/hooks/useSearchPanel';
 import type { EmoteMap } from '~/types/emotes';
 import { Tooltip } from '~/UI/Tooltip';
 
-interface MessageActions {
-  onSeek: (seconds: number) => void;
-  onCopy: (value: string, x: number, y: number) => void;
-}
-
-interface ChatSearchMessageProps extends MessageActions {
+interface ChatSearchMessageProps {
   entry: SearchMessage;
   emotes: EmoteMap;
   selected: boolean;
+  onSeek?: SearchPanelState['seek'];
+  onCopy: SearchPanelState['copy'];
   onContext?: (id: string | null) => void;
 }
 
@@ -27,7 +25,8 @@ export const ChatSearchMessage = memo(function ChatSearchMessage({
   onCopy,
 }: ChatSearchMessageProps): React.JSX.Element {
   const { message, time, seconds } = entry;
-  const timestampTooltip = seconds === null ? new Date(message.createdAt).toLocaleString() : 'Jump to this moment';
+  const canSeek = seconds !== null && onSeek !== undefined;
+  const timestampTooltip = canSeek ? 'Jump to this moment' : new Date(message.createdAt).toLocaleString();
   const toggleContext = (): void => onContext?.(selected ? null : message.id);
 
   const handleClick = (event: MouseEvent<HTMLDivElement>): void => {
@@ -60,7 +59,7 @@ export const ChatSearchMessage = memo(function ChatSearchMessage({
       onKeyDown={onContext ? handleKeyDown : undefined}
     >
       <Tooltip variant="chat" content={timestampTooltip}>
-        {seconds === null ? (
+        {!canSeek ? (
           <span className="timestamp" onContextMenu={(event) => handleCopy(event, time)}>
             {time}
           </span>
@@ -96,12 +95,14 @@ export const ChatSearchMessage = memo(function ChatSearchMessage({
   );
 });
 
-interface ChatSearchContextProps extends MessageActions {
+interface ChatSearchContextProps {
   messages: SearchMessage[];
   selectedId: string;
   closing: boolean;
   emotes: EmoteMap;
   onClose: () => void;
+  onSeek: SearchPanelState['seek'];
+  onCopy: SearchPanelState['copy'];
 }
 
 function revealWithoutAnimation(node: HTMLDivElement | null): void {

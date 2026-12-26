@@ -59,7 +59,6 @@ function patchFollowingRenderer(following: NativeFollowing) {
             onToggleSort={toggleSidebarSort}
             onToggleGroup={toggleSidebarFavoriteGroup}
             onSetLimit={following.setRowLimit}
-            onRetry={() => latestView?.retry()}
           >
             {children}
           </NativeFollowingView>
@@ -144,7 +143,6 @@ export function SidebarRuntime(): React.JSX.Element | null {
       tabs,
       sort,
       autoExpand,
-      retry: native.load,
       favorites: pinned ? { settings: favorites, channels: favoriteChannels, error: favoriteError } : null,
     }),
     [

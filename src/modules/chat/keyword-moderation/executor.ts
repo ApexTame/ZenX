@@ -49,7 +49,7 @@ export function createKeywordExecutor() {
     let channels: string[] = [];
     if (match.crossChannelAction) {
       try {
-        channels = match.channelSlugs.length ? match.channelSlugs : await getModeratedChannels();
+        channels = await getModeratedChannels();
       } catch (error) {
         if (!signal.aborted) log.warn('[KeywordMod] Could not load moderated channels. Shared action skipped.', error);
         return;

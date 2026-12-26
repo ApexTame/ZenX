@@ -2,6 +2,7 @@ import type { UserCardMessage } from '~/types/user';
 import type { KickChatSender } from '~/types/chat';
 import type { EmoteMap } from '~/types/emotes';
 import { Badges } from '~/app/chat/badges/Badges';
+import { getModerationLabel } from '~/common/chat/moderation';
 import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
 import { useSevenTvUsernameStyle } from '~/composables/useSeventvCosmetics';
 
@@ -19,23 +20,12 @@ function formatTime(value: string): string {
   return messageTimeFormat.format(date);
 }
 
-function getModerationLabel(message: UserCardMessage): string | null {
-  if (message.moderationState === 'deleted') return '(Deleted)';
-  if (message.moderationState === 'banned') return '(Banned)';
-  if (message.moderationState === 'timedout') return '(Timed out)';
-  return null;
-}
-
 export function UserCardHistoryMessage({ message, sender, emotes }: UserCardHistoryMessageProps): React.JSX.Element {
   const identity = message.sender ?? sender;
   const usernameStyle = useSevenTvUsernameStyle(identity);
-  const moderationLabel = getModerationLabel(message);
+  const moderationLabel = getModerationLabel(message.moderationState);
   return (
-    <div
-      className="zenx-user-card-message"
-      data-deleted={message.moderationState ? '' : undefined}
-      data-moderation={message.moderationState ?? undefined}
-    >
+    <div className="zenx-user-card-message" data-deleted={message.moderationState ? '' : undefined}>
       <time className="zenx-user-card-message-timestamp">{formatTime(message.createdAt)}</time>
       <span className="zenx-user-card-message-line">
         <span className="zenx-chat-user">
@@ -48,12 +38,7 @@ export function UserCardHistoryMessage({ message, sender, emotes }: UserCardHist
         <span className="zenx-user-card-message-content">
           <MessageTokens interactiveMentions content={message.content} emotes={emotes} />
         </span>
-        {moderationLabel && (
-          <span className="zenx-user-card-message-moderated" data-moderation={message.moderationState}>
-            {' '}
-            {moderationLabel}
-          </span>
-        )}
+        {moderationLabel && <span className="zenx-user-card-message-moderated"> {moderationLabel}</span>}
       </span>
     </div>
   );

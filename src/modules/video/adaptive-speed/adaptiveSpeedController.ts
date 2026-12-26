@@ -2,6 +2,7 @@ import { log } from '~/lib/logger';
 import { createAdaptiveSpeedPolicy } from '~/modules/video/adaptive-speed/adaptiveSpeedPolicy';
 import type { AdaptiveSpeedPlayer } from '~/modules/video/adaptive-speed/adaptiveSpeedPlayer';
 import type { AdaptiveSpeedSample } from '~/modules/video/adaptive-speed/adaptiveSpeedPolicy';
+import { readPlayableBuffer } from '~/modules/video/playerMedia';
 
 interface ControllerOptions {
   strength: () => number;
@@ -28,15 +29,6 @@ interface Ownership {
 
 const rateMatches = (a: number, b: number): boolean => Math.abs(a - b) < 0.003;
 const bufferIsSafe = (buffer: number, rate: number): boolean => buffer > 0.38 + Math.max(0, rate - 1) * 0.55;
-
-function readPlayableBuffer(video: HTMLVideoElement): number {
-  for (let i = 0; i < video.buffered.length; i += 1) {
-    if (video.buffered.start(i) <= video.currentTime && video.buffered.end(i) > video.currentTime) {
-      return video.buffered.end(i) - video.currentTime;
-    }
-  }
-  return 0;
-}
 
 export function createAdaptiveSpeedController(
   video: HTMLVideoElement,
@@ -121,7 +113,7 @@ export function createAdaptiveSpeedController(
     player.getDuration() === Infinity;
 
   const readSample = (at: number): AdaptiveSpeedSample | null => {
-    const playable = readPlayableBuffer(video);
+    const playable = readPlayableBuffer(video) ?? 0;
     const position = player.getPosition();
     const buffer = Math.min(playable, player.getBufferDuration());
     const bufferEnd = video.currentTime + playable;
@@ -229,7 +221,8 @@ export function createAdaptiveSpeedController(
       if (
         video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA ||
         now - state.advancedAt > 750 ||
-        (peakRate > 1.005 && !bufferIsSafe(Math.min(readPlayableBuffer(video), player.getBufferDuration()), peakRate))
+        (peakRate > 1.005 &&
+          !bufferIsSafe(Math.min(readPlayableBuffer(video) ?? 0, player.getBufferDuration()), peakRate))
       ) {
         stopCorrection(restingRate);
         return;

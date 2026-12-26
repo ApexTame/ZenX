@@ -1,4 +1,4 @@
-import { database } from '~/db/idb';
+import { database, pruneOldestRecords } from '~/db/idb';
 import type { ChatEmote, EmoteCacheRecord, EmoteLoadResult } from '~/types/emotes';
 
 const maximumRecords = 64;
@@ -39,11 +39,7 @@ export function cacheEmotes(key: string, result: EmoteLoadResult, updatedAt: num
     .then(async () => {
       await database.transaction('rw', database.emoteCache, async () => {
         await database.emoteCache.put(record);
-        const excess = (await database.emoteCache.count()) - maximumRecords;
-        if (excess > 0) {
-          const keys = await database.emoteCache.orderBy('updatedAt').limit(excess).primaryKeys();
-          await database.emoteCache.bulkDelete(keys);
-        }
+        await pruneOldestRecords(database.emoteCache, 'updatedAt', maximumRecords);
       });
     })
     .catch(() => undefined);

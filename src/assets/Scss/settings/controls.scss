@@ -65,11 +65,6 @@
     outline: 0;
   }
 
-  > .zenx-input {
-    width: 138px;
-    max-width: 100%;
-  }
-
   > div:first-child {
     min-width: 0;
     display: grid;
@@ -164,7 +159,6 @@
     > div:first-child {
       > div > span:first-child {
         font-size: 13px;
-        font-weight: 600;
       }
 
       > span {

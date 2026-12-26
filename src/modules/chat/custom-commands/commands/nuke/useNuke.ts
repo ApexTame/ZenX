@@ -1,24 +1,24 @@
 import { useCallback, useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
 import { useChatContext } from '~/app/chat/ChatContext';
-import { appendChatEvent, setMessageModeration, setUserModeration } from '~/common/chat/chatFeed';
+import { appendChatEvent, setMessageDeletion, setUserModeration } from '~/common/chat/chatFeed';
 import type { ChatTimeline } from '~/common/chat/chatTimeline';
 import type { ChatMessage, ChatModerationState } from '~/types/chat';
 import { createNukeEngine } from './engine';
 import type { NukeEngine } from './engine';
 import { EmptyNukeSnapshot } from './types';
-import type { NukeRequest, NukeSnapshot } from './types';
+import type { NukeActionDetail, NukeSnapshot } from './types';
 
 function updateChatModeration(
   timeline: ChatTimeline,
   message: ChatMessage,
   state: ChatModerationState | null,
-  request: NukeRequest,
+  detail: NukeActionDetail,
   id: string,
   dispatchedAt: number,
   moderator: string,
 ): void {
   timeline.update((items) => {
-    if (state === 'deleted') return setMessageModeration(items, message.id, state);
+    if (state === 'deleted') return setMessageDeletion(items, message.id);
     return setUserModeration(items, message.sender, state);
   });
 
@@ -32,9 +32,9 @@ function updateChatModeration(
   if (state === 'banned') {
     timeline.recordModeration({ ...author, kind: 'ban', message });
   } else if (state === 'timedout') {
-    timeline.recordModeration({ ...author, kind: 'timeout', duration: request.timeoutMinutes * 60, message });
+    timeline.recordModeration({ ...author, kind: 'timeout', duration: detail.timeoutMinutes * 60, message });
   } else {
-    timeline.recordModeration({ ...author, kind: request.action === 'timeout' ? 'untimeout' : 'unban' });
+    timeline.recordModeration({ ...author, kind: detail.action === 'timeout' ? 'untimeout' : 'unban' });
   }
 }
 
@@ -68,8 +68,8 @@ export function useNuke(enabled: boolean): { engine: NukeEngine | null; snapshot
       notice: (text) => {
         timeline.update((items) => appendChatEvent(items, { kind: 'system', id: crypto.randomUUID(), text }));
       },
-      onAction: (message, next, request, id, dispatchedAt) =>
-        updateChatModeration(timeline, message, next, request, id, dispatchedAt, getModerator()),
+      onAction: (message, next, detail, id, dispatchedAt) =>
+        updateChatModeration(timeline, message, next, detail, id, dispatchedAt, getModerator()),
     });
 
     let stopped = false;

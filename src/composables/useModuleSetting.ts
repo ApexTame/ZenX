@@ -1,8 +1,8 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { loadModuleSettings, readModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
-import type { StoredSettingValue } from '~/db/moduleSettings';
+import type { SettingValue } from '~/common/settings';
 
-export function useModuleSetting(id: string | undefined): StoredSettingValue | undefined {
+export function useModuleSetting(id: string | undefined): SettingValue | undefined {
   const subscribe = useCallback(
     (onChange: () => void): (() => void) => {
       if (!id) return (): void => undefined;
@@ -12,7 +12,7 @@ export function useModuleSetting(id: string | undefined): StoredSettingValue | u
     },
     [id],
   );
-  const getSnapshot = useCallback((): StoredSettingValue | undefined => (id ? readModuleSetting(id) : undefined), [id]);
+  const getSnapshot = useCallback((): SettingValue | undefined => (id ? readModuleSetting(id) : undefined), [id]);
 
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }

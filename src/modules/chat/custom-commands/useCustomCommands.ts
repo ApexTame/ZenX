@@ -2,7 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 import { useChatContext } from '~/app/chat/ChatContext';
 import { setEditorText } from '~/common/chat/chatEditor';
 import { appendChatEvent } from '~/common/chat/chatFeed';
-import { getChatHostInput, isSameChatContainer } from '~/common/chat/chatHost';
+import { claimChatKey, getChatHostInput, isSameChatContainer } from '~/common/chat/chatHost';
 import { useToggleSetting } from '~/composables/useModuleSetting';
 import { createActiveElementTracker, watchReactHost } from '~/composables/UseReactHook';
 import type { KickEditorElement } from '~/types/editor';
@@ -15,12 +15,6 @@ import { useNuke } from './commands/nuke/useNuke';
 import { generateRegex } from './commands/regex/regexCommand';
 import { nativeCommandMenu, watchCommandList } from './nativeCommandMenu';
 import type { ChatCommand } from './types';
-
-function claimKey(event: KeyboardEvent): void {
-  event.preventDefault();
-  event.stopPropagation();
-  event.stopImmediatePropagation();
-}
 
 function isCommandNameOnly(text: string): boolean {
   return /^\s*\/\S*\s*$/u.test(text);
@@ -90,8 +84,8 @@ export function useCustomCommands() {
   }, [host]);
 
   useEffect(() => {
-    const resetState = (): void => {
-      setValue('');
+    const resetState = (text = ''): void => {
+      setValue(text);
       setError(null);
       setHelp(null);
       setSelection(null);
@@ -115,11 +109,7 @@ export function useCustomCommands() {
       }
       if (text === previousText && !forceReset) return;
       previousText = text;
-      setValue(text);
-      setError(null);
-      setHelp(null);
-      setSelection(null);
-      setDismissed(false);
+      resetState(text);
     }
 
     const onInputChange = (): void => syncInput();
@@ -181,7 +171,7 @@ export function useCustomCommands() {
     const choice = selected === null ? undefined : choices[selected];
     const completion = choice ?? (choices.length === 1 ? choices[0] : undefined);
     if (event.key === 'Tab' && nameOnly && completion) {
-      claimKey(event);
+      claimChatKey(event);
       completeCommand(completion);
       return;
     }
@@ -190,14 +180,14 @@ export function useCustomCommands() {
       const atFirstNativeRow = rows.length > 0 && menu.selected(rows[0]!);
       const nativeHasSelection = rows.some(menu.selected);
       if (selected !== null || !nativeHasSelection || atFirstNativeRow) {
-        claimKey(event);
+        claimChatKey(event);
         setSelection({ choices, index: selected === null ? choices.length - 1 : Math.max(0, selected - 1) });
         menu.select(-1);
         return;
       }
     }
     if (canSelect && menu && event.key === 'ArrowDown' && selected !== null) {
-      claimKey(event);
+      claimChatKey(event);
       if (selected + 1 < choices.length) {
         setSelection({ choices, index: selected + 1 });
       } else {
@@ -210,7 +200,7 @@ export function useCustomCommands() {
     const plainEnter = event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
     if (!plainEnter) return;
     if (nameOnly && choice) {
-      claimKey(event);
+      claimChatKey(event);
       completeCommand(choice);
       return;
     }
@@ -219,7 +209,7 @@ export function useCustomCommands() {
     const command = findCommand(parsed?.name ?? '');
     if (!parsed || !command) return;
 
-    claimKey(event);
+    claimChatKey(event);
     try {
       const canModerate = moderation.access.canModerate;
       if (command.moderatorOnly && !canModerate) throw new Error('Moderator access is required.');

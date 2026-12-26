@@ -1,18 +1,16 @@
 import { getKickPlayerWorkerController } from '~/lib/Kick/playerWorker';
 import type { KickPlayerWorkerController } from '~/lib/Kick/playerWorker';
 import { readCachedPreferences, resolveChannelPolicy } from '../core/preferences';
-import type { AdBlockerPreferences, BlockedAdSegment } from '../core/types';
+import type { AdBlockerPreferences } from '../core/types';
 import { installPlaybackInterceptor } from './playbackInterceptor';
+import type { PlaybackInterceptorOptions } from './playbackInterceptor';
 
 export interface EarlyAdBlockerHooks {
   worker: KickPlayerWorkerController;
   getPreferences: () => AdBlockerPreferences;
   setPreferences: (next: AdBlockerPreferences) => void;
-  getSignal: () => AbortSignal;
   resetCancellation: () => void;
-  setSegmentListener: (
-    listener: ((kind: 'live' | 'vod', channel: string, segments: BlockedAdSegment[]) => void) | null,
-  ) => void;
+  setSegmentListener: (listener: PlaybackInterceptorOptions['onSegments'] | null) => void;
 }
 
 const installedHooks = new WeakMap<Window, EarlyAdBlockerHooks>();
@@ -24,14 +22,14 @@ export function getEarlyAdBlockerHooks(page: Window): EarlyAdBlockerHooks {
 
   let preferences = readCachedPreferences(page);
   let cancellation = new AbortController();
-  let segmentListener: ((kind: 'live' | 'vod', channel: string, segments: BlockedAdSegment[]) => void) | null = null;
+  let segmentListener: PlaybackInterceptorOptions['onSegments'] | null = null;
 
   const worker = getKickPlayerWorkerController(page);
 
   installPlaybackInterceptor(page, {
     policy: (channel) => resolveChannelPolicy(preferences, channel),
     signal: () => cancellation.signal,
-    onSegments: (kind, channel, segments) => segmentListener?.(kind, channel, segments),
+    onSegments: (channel, segments) => segmentListener?.(channel, segments),
   });
 
   const hooks: EarlyAdBlockerHooks = {
@@ -40,7 +38,6 @@ export function getEarlyAdBlockerHooks(page: Window): EarlyAdBlockerHooks {
     setPreferences: (next) => {
       preferences = next;
     },
-    getSignal: () => cancellation.signal,
     resetCancellation: () => {
       cancellation.abort();
       cancellation = new AbortController();

@@ -135,7 +135,6 @@ export function createChapters(
 
     return {
       id: `section-${index}`,
-      index,
       start: span.start,
       end: span.end,
       kind: span.kind,
@@ -144,7 +143,6 @@ export function createChapters(
       keywords: named?.keywords ?? [],
       moments: [...moments].sort((a, b) => a.time - b.time),
       firstLine: span.firstLine,
-      lastLine: span.lastLine,
     };
   });
 }

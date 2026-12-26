@@ -2,7 +2,7 @@ import DeleteIcon from '~/assets/Icons/ActionIcons/DeleteIcon';
 import SelectBox from '~/app/settings/components/inputs/SelectBox';
 import type { SelectOption } from '~/app/settings/components/inputs/SelectBox';
 import Toggle from '~/app/settings/components/inputs/Toggle';
-import type { ProtectedRoleLevel } from '~/common/chat/protectedRoles';
+import { ProtectedRoleOptions } from '~/modules/chat/protectedRoleOptions';
 import type { KeywordModerationRule, KeywordRuleAction } from '~/types/moderation';
 import { EditorActions } from '~/UI/EditorActions';
 import { EditorHeading } from '~/UI/EditorHeading';
@@ -14,12 +14,6 @@ const ActionOptions: SelectOption<KeywordRuleAction>[] = [
   { label: 'Delete message', value: 'delete', description: 'Remove the matching message.' },
   { label: 'Timeout user', value: 'timeout', description: 'Temporarily time out the user.' },
   { label: 'Ban user', value: 'ban', description: 'Permanently ban the user.' },
-];
-
-const ProtectOptions: SelectOption<ProtectedRoleLevel>[] = [
-  { label: 'None', value: 'mods', description: 'Only skip mods and staff.' },
-  { label: 'VIPs, OGs & Founders', value: 'vips', description: 'Skip VIPs, OGs, and Founders.' },
-  { label: 'VIPs, OGs, Founders & Subs', value: 'subs', description: 'Skip VIPs, OGs, Founders, and Subs.' },
 ];
 
 const TimeoutPresets = [1, 5, 10, 60, 1440];
@@ -78,7 +72,7 @@ export function KeywordRuleForm({
           <SelectBox
             ariaLabel="Protected chatters"
             value={getRuleProtectRoles(draft)}
-            options={ProtectOptions}
+            options={ProtectedRoleOptions}
             onChange={(protectRoles) => onChange({ protectRoles })}
           />
         </label>

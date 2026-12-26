@@ -2,10 +2,7 @@ import { messageMentionsUsername } from '~/common/chat/mentions';
 import { normalizeHexColor } from '~/common/color';
 import { asRecord } from '~/common/objects';
 import { getModuleSetting, saveModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
-import {
-  DefaultZenXAccentColor,
-  normalizeZenXAccentColor,
-} from '~/modules/appearance/zenx-accent-color/zenxAccentColor';
+import { DefaultZenXAccentColor } from '~/modules/appearance/zenx-accent-color/zenxAccentColor';
 import type { ChatMessage } from '~/types/chat';
 import type { HighlightUser, HighlightUsersSettings, MessageHighlight } from '~/types/highlight';
 
@@ -132,7 +129,7 @@ export function getMessageHighlight(
   message: ChatMessage,
   settings: HighlightUsersSettings | null,
   currentUsername: string | null,
-  zenxAccentColor = DefaultZenXAccentColor,
+  zenxAccentColor: string,
 ): MessageHighlight | null {
   if (!settings) return null;
 
@@ -140,12 +137,12 @@ export function getMessageHighlight(
   const sender = normalizeHighlightUsername(message.sender.username);
   if (currentUser && sender === currentUser) {
     if (!settings.highlightSelf) return null;
-    return { color: normalizeZenXAccentColor(zenxAccentColor), label: 'You sent a message' };
+    return { color: zenxAccentColor, label: 'You sent a message' };
   }
 
   if (settings.highlightReplies && currentUser) {
     if (normalizeHighlightUsername(message.reply?.username ?? '') === currentUser) {
-      return { color: settings.replyColor ?? normalizeZenXAccentColor(zenxAccentColor), label: 'Replying to you' };
+      return { color: settings.replyColor ?? zenxAccentColor, label: 'Replying to you' };
     }
     if (messageMentionsUsername(message.content, currentUser)) {
       return { color: settings.mentionColor, label: 'Mentions you' };

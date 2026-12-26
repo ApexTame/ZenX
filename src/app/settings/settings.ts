@@ -1,4 +1,4 @@
-import type { ModuleDefinition } from '~/modules/moduleDefinition';
+import type { ModuleDefinition, ModuleDisabledCondition } from '~/modules/moduleDefinition';
 
 export type SettingsModule = ModuleDefinition & {
   id: string;
@@ -35,7 +35,6 @@ export interface SettingsSearchResult {
   module: SettingsModule;
   subcategoryId: string;
   subcategoryName: string;
-  parentIds: string[];
   parentLabels: string[];
   showDescription: boolean;
 }
@@ -45,14 +44,7 @@ interface SettingsLocation {
   subcategory: SettingsSubcategory | null;
 }
 
-interface IndexedSearchEntry {
-  categoryId: number;
-  categoryName: string;
-  subcategoryId: string;
-  subcategoryName: string;
-  parentIds: string[];
-  parentLabels: string[];
-  module: SettingsModule;
+interface IndexedSearchEntry extends Omit<SettingsSearchResult, 'showDescription'> {
   label: string;
   location: string;
   fullText: string;
@@ -261,18 +253,17 @@ export function isSettingsGroupEnabled(parent: ModuleDefinition, storedValue: un
   return typeof storedValue === 'boolean' ? storedValue : Boolean(parent.defaultValue);
 }
 
-function isCollapsibleParent(parent: SettingsModule, condition: SettingsModule['disabledIf']): boolean {
-  if (!condition) return false;
+function isCollapsibleParent(parent: SettingsModule, condition: ModuleDisabledCondition): boolean {
   if (parent.control === 'TOGGLE') return condition.equals === false;
   if (parent.control === 'SELECT') return condition.equals === 'disabled';
   return false;
 }
 
-function getParentModuleId(module: SettingsModule, byId: Map<string, SettingsModule>): string | null {
+function getParentModuleId(module: SettingsModule, nodes: Map<string, SettingsModuleGroup>): string | null {
   const condition = module.disabledIf;
   if (!condition || condition.setting === module.id) return null;
 
-  const parent = byId.get(condition.setting);
+  const parent = nodes.get(condition.setting)?.module;
   if (!parent || !isCollapsibleParent(parent, condition)) return null;
 
   // Guard against accidental cycles in parent chains.
@@ -281,9 +272,9 @@ function getParentModuleId(module: SettingsModule, byId: Map<string, SettingsMod
   while (current) {
     if (visited.has(current.id)) return null;
     visited.add(current.id);
-    const nextCondition = current.disabledIf;
+    const nextCondition: ModuleDisabledCondition | undefined = current.disabledIf;
     if (!nextCondition) break;
-    const nextParent = byId.get(nextCondition.setting);
+    const nextParent: SettingsModule | undefined = nodes.get(nextCondition.setting)?.module;
     if (!nextParent || !isCollapsibleParent(nextParent, nextCondition)) break;
     current = nextParent;
   }
@@ -304,17 +295,15 @@ function flattenModuleGroups(groups: SettingsModuleGroup[]): SettingsModule[] {
 }
 
 function buildSubcategoryGroups(modules: SettingsModule[]): SettingsModuleGroup[] {
-  const byId = new Map<string, SettingsModule>();
   const nodes = new Map<string, SettingsModuleGroup>();
   for (const module of modules) {
-    byId.set(module.id, module);
     nodes.set(module.id, { module, children: [] });
   }
 
   const roots: SettingsModuleGroup[] = [];
   for (const module of modules) {
     const node = nodes.get(module.id)!;
-    const parentId = getParentModuleId(module, byId);
+    const parentId = getParentModuleId(module, nodes);
     const parentNode = parentId ? nodes.get(parentId) : undefined;
     if (parentNode) parentNode.children.push(node);
     else roots.push(node);
@@ -411,7 +400,6 @@ export function createSettingsIndex(modules: Record<string, ModuleDefinition>): 
           categoryName: category.name,
           subcategoryId: subcategory.id,
           subcategoryName: subcategory.name,
-          parentIds,
           parentLabels,
           module,
           label,
@@ -432,18 +420,8 @@ export function createSettingsIndex(modules: Record<string, ModuleDefinition>): 
   return { categories, categoryById, subcategoriesByCategory, parentIdsByModule, searchEntries };
 }
 
-export function getDefaultSelection(index: SettingsIndex): SettingsSelection {
-  const category = index.categories[0];
-
-  if (!category) throw new Error('Settings must include at least one category.');
-
-  return { categoryId: category.id, subcategoryId: category.subcategories[0]?.id ?? null };
-}
-
 export function resolveSettingsLocation(index: SettingsIndex, selection: SettingsSelection): SettingsLocation {
   const category = index.categoryById.get(selection.categoryId) ?? index.categories[0];
-
-  if (!category) throw new Error('Settings must include at least one category.');
 
   const subcategory =
     (selection.subcategoryId ? index.subcategoriesByCategory.get(category.id)?.get(selection.subcategoryId) : null) ??
@@ -478,7 +456,6 @@ export function searchSettings(index: SettingsIndex, query: string): SettingsSea
         module: entry.module,
         subcategoryId: entry.subcategoryId,
         subcategoryName: entry.subcategoryName,
-        parentIds: entry.parentIds,
         parentLabels: entry.parentLabels,
         showDescription,
       },

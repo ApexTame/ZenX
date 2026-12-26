@@ -72,11 +72,11 @@
   box-shadow: var(--zenx-shadow-elevated);
   color: var(--zenx-text);
   font: 13px/1.5 var(--zenx-font-family);
-  animation: zenx-search-fade-in 160ms var(--zenx-ease);
+  animation: zenx-settings-layer-in 160ms var(--zenx-ease);
 
   &[data-closing] {
     pointer-events: none;
-    animation: zenx-search-fade-out 160ms ease-in forwards;
+    animation: zenx-settings-layer-out 160ms ease-in forwards;
   }
 
   &[data-transparent] {
@@ -237,26 +237,6 @@
   font: 12px/1.4 var(--zenx-font-family);
 }
 
-@keyframes zenx-search-fade-in {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes zenx-search-fade-out {
-  from {
-    opacity: 1;
-  }
-
-  to {
-    opacity: 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .zenx-search {
     animation: none;
@@ -279,10 +259,6 @@
 }
 
 @container stream-search (height <= 380px) {
-  .zenx-search-header {
-    padding-block: 4px;
-  }
-
   .zenx-search-content,
   .zenx-search-sidebar {
     padding-top: 8px;

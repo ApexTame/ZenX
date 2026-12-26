@@ -28,7 +28,6 @@ export function AutoMessageInput({ draft, busy, onUpdate }: AutoMessageInputProp
   useEffect(() => () => window.cancelAnimationFrame(frame.current), []);
 
   const insert = (item: string | ChatEmote): void => {
-    if (typeof item !== 'string' && item.locked) return;
     const value = typeof item === 'string' ? item : item.name;
     const start = input.current?.selectionStart ?? draft.message.length;
     const end = input.current?.selectionEnd ?? start;

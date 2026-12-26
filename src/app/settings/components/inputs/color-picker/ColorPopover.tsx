@@ -18,7 +18,6 @@ interface ColorPopoverProps {
 
 function sanitizeHexDraft(value: string): string {
   return `#${value
-    .replace(/^#/, '')
     .replace(/[^\da-f]/gi, '')
     .slice(0, 8)
     .toUpperCase()}`;

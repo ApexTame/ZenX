@@ -1,4 +1,10 @@
-import { readModuleSetting, subscribeModuleSetting, subscribeModuleSettingPreview } from '~/db/moduleSettings';
+import {
+  readModuleSetting,
+  readNumberSetting,
+  readToggleSetting,
+  subscribeModuleSetting,
+  subscribeModuleSettingPreview,
+} from '~/db/moduleSettings';
 
 export const compressorSettingIds = {
   enabledByDefault: 'audio-compressor-default',
@@ -50,11 +56,6 @@ export interface CompressorConfig {
   release: number;
 }
 
-function readBoolean(id: string, fallback: boolean): boolean {
-  const value = readModuleSetting(id);
-  return typeof value === 'boolean' ? value : fallback;
-}
-
 function readString(id: string, fallback: string): string {
   const value = readModuleSetting(id);
   return typeof value === 'string' ? value : fallback;
@@ -62,19 +63,19 @@ function readString(id: string, fallback: string): string {
 
 export function readCompressorConfig(previews?: ReadonlyMap<string, number>): CompressorConfig {
   const readNumber = (id: string, fallback: number, min: number, max: number): number => {
-    const value = previews?.get(id) ?? readModuleSetting(id);
-    if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
-    return Math.min(max, Math.max(min, value));
+    const preview = previews?.get(id);
+    if (preview === undefined) return readNumberSetting(id, fallback, min, max);
+    return Number.isFinite(preview) ? Math.min(max, Math.max(min, preview)) : fallback;
   };
   const minGain = readNumber(compressorSettingIds.minGain, 0, 0, 100) / 100;
   const maxGain = readNumber(compressorSettingIds.maxGain, 200, 100, 1000) / 100;
   const gainScrollKey = readString(compressorSettingIds.gainScroll, '0');
 
   return {
-    enabledByDefault: readBoolean(compressorSettingIds.enabledByDefault, false),
+    enabledByDefault: readToggleSetting(compressorSettingIds.enabledByDefault),
     shortcut: readString(compressorSettingIds.shortcut, '').trim().toLowerCase() || 'a',
-    gainEnabled: readBoolean(compressorSettingIds.gainEnabled, false),
-    forceVolume: readBoolean(compressorSettingIds.forceVolume, false),
+    gainEnabled: readToggleSetting(compressorSettingIds.gainEnabled),
+    forceVolume: readToggleSetting(compressorSettingIds.forceVolume),
     gain: readNumber(compressorSettingIds.gain, 100, 0, 1000) / 100,
     minGain,
     maxGain,

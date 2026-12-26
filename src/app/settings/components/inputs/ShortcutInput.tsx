@@ -7,7 +7,7 @@ interface ShortcutRecorderProps extends ModuleTextInputProps {
   allowMouse?: boolean;
 }
 
-function ShortcutRecorder({
+export default function ShortcutRecorder({
   value,
   label,
   placeholder,
@@ -79,10 +79,6 @@ function ShortcutRecorder({
       onContextMenu={handleContextMenu}
     />
   );
-}
-
-export default function ShortcutInput(props: ModuleTextInputProps): React.JSX.Element {
-  return <ShortcutRecorder {...props} />;
 }
 
 export function ClickShortcutInput(props: ModuleTextInputProps): React.JSX.Element {

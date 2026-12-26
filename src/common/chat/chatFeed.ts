@@ -77,12 +77,12 @@ export function mergeChatHistory(messages: ChatMessage[], liveItems: ChatFeedIte
 }
 
 export function filterModeratedMessages(messages: ChatMessage[], records: ModerationHideRecord[]): ChatMessage[] {
-  const messageIds = new Set(records.filter((record) => record.kind === 'message').map((record) => record.target));
-  const userCutoffs = new Map(
-    records
-      .filter((record) => record.kind === 'user' && record.performedAt !== null)
-      .map((record) => [record.target, record.performedAt ?? 0]),
-  );
+  const messageIds = new Set<string>();
+  const userCutoffs = new Map<string, number>();
+  for (const { kind, target, performedAt } of records) {
+    if (kind === 'message') messageIds.add(target);
+    if (kind === 'user' && performedAt !== null) userCutoffs.set(target, performedAt);
+  }
   return messages.filter((message) => {
     const cutoff = userCutoffs.get(message.sender.username.toLocaleLowerCase());
     return !messageIds.has(message.id) && (cutoff === undefined || Date.parse(message.createdAt) > cutoff);
@@ -212,14 +212,6 @@ function updateMessageState(
   if (item.kind === 'message') return { ...item, message: { ...item.message, ...update } };
   if (item.event.kind === 'kicks') return { ...item, event: { ...item.event, ...update } };
   return item;
-}
-
-export function setMessageModeration(
-  items: ChatFeedItem[],
-  messageId: string,
-  state: ChatModerationState,
-): ChatFeedItem[] {
-  return mapFeedItems(items, (item) => updateMessageState(item, (message) => message.id === messageId, state));
 }
 
 export function setMessageDeletion(

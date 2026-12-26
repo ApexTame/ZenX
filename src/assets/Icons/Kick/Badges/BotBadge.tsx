@@ -8,7 +8,7 @@ export function Badge({ width, height }: IconProps): React.JSX.Element {
           d="M17.56 0H14.4533C13.717 0 13.12 0.597452 13.12 1.33445V4.4437C13.12 5.1807 13.717 5.77815 14.4533 5.77815H17.56C18.2964 5.77815 18.8933 5.1807 18.8933 4.4437V1.33445C18.8933 0.597452 18.2964 0 17.56 0Z"
           fill="url(#paint0_linear_209_29907)"
         ></path>
-        <path d="M17.3333 5.77815H14.6667V8.44704H17.3333V5.77815Z" fill="url(#paint1_linear_209_29907)"></path>
+        <path d="M17.3333 5.77815H14.6667V8.44704H17.3333V5.77815Z" fill="#006399"></path>
         <path
           d="M5.33333 14.8257C5.33333 14.8257 0 14.8257 0 20.1635C0 25.5013 5.33333 25.5013 5.33333 25.5013V14.8257Z"
           fill="url(#paint2_linear_209_29907)"
@@ -38,17 +38,6 @@ export function Badge({ width, height }: IconProps): React.JSX.Element {
           y1="0.886836"
           x2="15.963"
           y2="43.3072"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop stopColor="#00C7FF"></stop>
-          <stop offset="0.99" stopColor="#006399"></stop>
-        </linearGradient>
-        <linearGradient
-          id="paint1_linear_209_29907"
-          x1="16"
-          y1="-69.28"
-          x2="16"
-          y2="-69.28"
           gradientUnits="userSpaceOnUse"
         >
           <stop stopColor="#00C7FF"></stop>

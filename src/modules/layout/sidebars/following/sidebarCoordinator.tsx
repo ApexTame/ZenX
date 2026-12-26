@@ -1,24 +1,23 @@
 import { mountComponent } from '~/modules/mountComponent';
 import type { MountedComponent } from '~/modules/mountComponent';
 import { acquireSidebarReadyGate } from '~/modules/layout/sidebars/core/sidebarStore';
-import type { SidebarFeature } from '~/modules/layout/sidebars/core/sidebarTypes';
 import { SidebarRuntime } from '~/modules/layout/sidebars/following/components/SidebarRuntime';
 
-const activeFeatures = new Set<SidebarFeature>();
+let activeFeatures = 0;
 let mountedRuntime: MountedComponent | null = null;
 let releaseReadyGate: (() => void) | null = null;
 
-export function acquireSidebarFeature(feature: SidebarFeature): () => void {
-  activeFeatures.add(feature);
+export function acquireSidebarFeature(): () => void {
   releaseReadyGate ??= acquireSidebarReadyGate();
   mountedRuntime ??= mountComponent(null, <SidebarRuntime />);
+  activeFeatures += 1;
 
   let released = false;
   return (): void => {
     if (released) return;
     released = true;
-    activeFeatures.delete(feature);
-    if (activeFeatures.size) return;
+    activeFeatures -= 1;
+    if (activeFeatures > 0) return;
     mountedRuntime?.unmount();
     mountedRuntime = null;
     releaseReadyGate?.();

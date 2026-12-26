@@ -16,18 +16,6 @@ function isQuickCopyMode(value: string): value is QuickCopyMode {
   return value === 'disabled' || value === 'emote-only' || value === 'emote-text' || value === 'text-only';
 }
 
-type MessagePart = { kind: 'text'; value: string } | { kind: 'emote'; value: ChatEmote };
-
-function appendTextPart(parts: MessagePart[], value: string): void {
-  if (!value) return;
-  const previous = parts.at(-1);
-  if (previous?.kind === 'text') {
-    previous.value += value;
-    return;
-  }
-  parts.push({ kind: 'text', value });
-}
-
 export function parseCopiedEmote(name: string, source: string): ChatEmote | null {
   const sevenTvId = source.match(/cdn\.7tv\.app\/emote\/([^/]+)/u)?.[1];
   const kickId = source.match(/files\.kick\.com\/emotes\/([^/]+)/u)?.[1];
@@ -53,63 +41,28 @@ function readEmote(image: HTMLImageElement): ChatEmote | null {
   return getNativeKickEmote(getLoadedEmotes(), emote.id) ?? { ...emote, locked: true };
 }
 
-function collectMessageParts(node: Node, parts: MessagePart[]): void {
+function collectMessageParts(node: Node, parts: string[], textOnly: boolean): void {
   if (node.nodeType === Node.TEXT_NODE) {
-    appendTextPart(parts, node.textContent ?? '');
+    parts.push(node.textContent ?? '');
     return;
   }
 
   if (!(node instanceof HTMLElement) || node.classList.contains('zenx-clip-embed')) return;
   if (node instanceof HTMLImageElement) {
+    if (textOnly) return;
     const emote = readEmote(node);
-    if (emote) {
-      if (!emote.locked) parts.push({ kind: 'emote', value: emote });
-    } else appendTextPart(parts, node.alt || node.title);
+    if (!emote) parts.push(node.alt || node.title);
+    else if (!emote.locked) parts.push(emote.name);
     return;
   }
 
-  node.childNodes.forEach((child) => collectMessageParts(child, parts));
+  node.childNodes.forEach((child) => collectMessageParts(child, parts, textOnly));
 }
 
-function collectTextParts(node: Node, parts: MessagePart[]): void {
-  if (node.nodeType === Node.TEXT_NODE) {
-    appendTextPart(parts, node.textContent ?? '');
-    return;
-  }
-
-  if (!(node instanceof HTMLElement) || node instanceof HTMLImageElement || node.classList.contains('zenx-clip-embed'))
-    return;
-  node.childNodes.forEach((child) => collectTextParts(child, parts));
-}
-
-function readMessageParts(target: Element): MessagePart[] {
-  const body = target.closest<HTMLElement>(messageBodySelector);
-  if (!body || target.closest('a, button, input, textarea, select')) return [];
-
-  const parts: MessagePart[] = [];
-  body.childNodes.forEach((child) => collectMessageParts(child, parts));
-  return parts;
-}
-
-function readMessageText(target: Element): string {
-  const body = target.closest<HTMLElement>(messageBodySelector);
-  if (!body || target.closest('a, button, input, textarea, select')) return '';
-
-  const parts: MessagePart[] = [];
-  body.childNodes.forEach((child) => collectTextParts(child, parts));
-  return getPartText(parts);
-}
-
-function getPartText(parts: MessagePart[]): string {
-  return parts
-    .map((part) => (part.kind === 'text' ? part.value : part.value.name))
-    .join('')
-    .replace(zeroWidthCharacters, '')
-    .trim();
-}
-
-function insertText(parts: MessagePart[], input: KickEditorElement): void {
-  const text = getPartText(parts);
+function insertText(body: Element, input: KickEditorElement, textOnly: boolean): void {
+  const parts: string[] = [];
+  body.childNodes.forEach((child) => collectMessageParts(child, parts, textOnly));
+  const text = parts.join('').replace(zeroWidthCharacters, '').trim();
   if (!text) return;
 
   setEditorText(text, input);
@@ -121,9 +74,8 @@ function insertEmote(emote: ChatEmote, input: KickEditorElement): void {
   input.focus();
 }
 
-export function mountQuickCopy(value: string): () => void {
-  if (!isQuickCopyMode(value) || value === 'disabled') return (): void => undefined;
-  const mode = value;
+export function mountQuickCopy(mode: string): () => void {
+  if (!isQuickCopyMode(mode) || mode === 'disabled') return (): void => undefined;
   const modeClass = `zenx-quick-copy-${mode}`;
 
   toggleRootAppearance('zenx-quick-copy', true);
@@ -144,13 +96,10 @@ export function mountQuickCopy(value: string): () => void {
         return;
       }
 
-      if (mode === 'emote-only') return;
-      if (mode === 'text-only') {
-        if (!event.target.closest('.zenx-text-token')) return;
-        insertText([{ kind: 'text', value: readMessageText(event.target) }], input);
-        return;
-      }
-      insertText(readMessageParts(event.target), input);
+      if (mode === 'emote-only' || event.target.closest('a, button, input, textarea, select')) return;
+      const textOnly = mode === 'text-only';
+      if (textOnly && !event.target.closest('.zenx-text-token')) return;
+      insertText(body, input, textOnly);
     };
 
     host.addEventListener('click', handleMessageClick);

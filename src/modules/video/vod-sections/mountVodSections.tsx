@@ -1,28 +1,11 @@
 import { getKickRoute } from '~/common/kickRoute';
 import { watchReactComponents } from '~/composables/UseReactHook';
-import { getPlayerVideo } from '~/composables/usePlayerHost';
+import { createObjectId, getPlayerVideo } from '~/composables/usePlayerHost';
 import { mountComponent } from '~/modules/mountComponent';
 import { VodSectionsTimeline } from '~/modules/video/vod-sections/components/VodSectionsTimeline';
+import type { VodSectionsTimelineProps } from '~/modules/video/vod-sections/components/VodSectionsTimeline';
 
-interface VodSectionsHostData {
-  progress: HTMLElement;
-  track: HTMLElement;
-  video: HTMLVideoElement;
-  channelSlug: string;
-  videoId: string;
-}
-
-const elementIds = new WeakMap<Element, number>();
-let nextElementId = 1;
-
-function getElementId(element: Element): number {
-  let id = elementIds.get(element);
-  if (id === undefined) {
-    id = nextElementId++;
-    elementIds.set(element, id);
-  }
-  return id;
-}
+const getElementId = createObjectId();
 
 export function startVodSections(pageDocument: Document = document): () => void {
   const pageWindow = pageDocument.defaultView;
@@ -32,7 +15,7 @@ export function startVodSections(pageDocument: Document = document): () => void 
     getKickRoute(pageWindow.location.pathname, pageWindow.location.search, pageWindow.location.hostname);
 
   // Reconcile on route, video, and track identity so replaced players cleanly rebind listeners.
-  return watchReactComponents<Record<string, unknown>, VodSectionsHostData>({
+  return watchReactComponents<Record<string, unknown>, VodSectionsTimelineProps>({
     document: pageDocument,
     filter: 'host',
     prop: 'aria-label',
@@ -54,21 +37,6 @@ export function startVodSections(pageDocument: Document = document): () => void 
         data: { progress, track, video, channelSlug: route.channelSlug, videoId: route.videoId },
       };
     },
-    hook(_fiber, { progress, track, video, channelSlug, videoId }) {
-      const mount = mountComponent(
-        track,
-        <VodSectionsTimeline
-          video={video}
-          progress={progress}
-          track={track}
-          channelSlug={channelSlug}
-          videoId={videoId}
-        />,
-      );
-
-      return (): void => {
-        mount.unmount();
-      };
-    },
+    hook: (_fiber, data) => mountComponent(data.track, <VodSectionsTimeline {...data} />).unmount,
   });
 }

@@ -41,7 +41,7 @@ export default function KicksEventIcon({ width, height }: IconProps): React.JSX.
       ></path>
       <path
         d="M4.42493 4.3516L1.98119 4.96305L3.09747 3.00638L4.42493 4.3516Z"
-        fill="url(#paint7_linear_21129_281951)"
+        fill="url(#paint5_linear_21129_281951)"
       ></path>
       <path
         d="M12.611 2.62929L7.99502 7.97961L4.41488 4.35159L12.1484 2.39491L12.2791 2.43566C12.3998 2.47643 12.5004 2.54776 12.6009 2.62929H12.611Z"
@@ -49,7 +49,7 @@ export default function KicksEventIcon({ width, height }: IconProps): React.JSX.
       ></path>
       <path
         d="M10.8611 10.8739L3.9925 12.6166L7.99502 7.97961L10.8611 10.8739Z"
-        fill="url(#paint9_linear_21129_281951)"
+        fill="url(#paint4_linear_21129_281951)"
       ></path>
       <path
         fillRule="evenodd"
@@ -137,17 +137,6 @@ export default function KicksEventIcon({ width, height }: IconProps): React.JSX.
           <stop offset="0.99" stopColor="#00FF8C"></stop>
         </linearGradient>
         <linearGradient
-          id="paint7_linear_21129_281951"
-          x1="0.00488281"
-          y1="7.9949"
-          x2="16.0052"
-          y2="7.9949"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop stopColor="#53FC18"></stop>
-          <stop offset="0.99" stopColor="#00FF8C"></stop>
-        </linearGradient>
-        <linearGradient
           id="paint8_linear_21129_281951"
           x1="0.0245151"
           y1="7.9949"
@@ -157,17 +146,6 @@ export default function KicksEventIcon({ width, height }: IconProps): React.JSX.
         >
           <stop stopColor="#53FC18"></stop>
           <stop offset="0.99" stopColor="#00BA61"></stop>
-        </linearGradient>
-        <linearGradient
-          id="paint9_linear_21129_281951"
-          x1="0.00488281"
-          y1="7.97733"
-          x2="16.0052"
-          y2="7.97733"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop stopColor="#01FFFF" stopOpacity="0"></stop>
-          <stop offset="1" stopColor="white" stopOpacity="0.6"></stop>
         </linearGradient>
       </defs>
     </svg>

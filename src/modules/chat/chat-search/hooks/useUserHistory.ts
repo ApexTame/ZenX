@@ -49,7 +49,8 @@ export function useUserHistory(sender: KickChatSender) {
     return history.messages.slice(sliceStart).reverse();
   }, [firstIndex, history.messages, windowState.count]);
 
-  const hasMore = firstIndex > 0 || messages.length < history.messages.length || history.hasMore;
+  const hiddenCount = history.messages.length - messages.length;
+  const hasMore = hiddenCount > 0 || history.hasMore;
 
   const captureAnchor = useCallback((): void => {
     const element = scroller.current;
@@ -61,16 +62,14 @@ export function useUserHistory(sender: KickChatSender) {
     loadingOlder.current = true;
     captureAnchor();
 
-    const oldestVisibleId = messages.at(-1)?.id;
-    const index = oldestVisibleId ? history.messages.findIndex((message) => message.id === oldestVisibleId) : -1;
-    if (index <= 0) loadMore();
+    if (hiddenCount === 0) loadMore();
 
-    const nextIndex = Math.max(0, index - HistoryPageSize);
+    const nextIndex = hiddenCount - HistoryPageSize;
     setWindowState({
       count: null,
-      oldestId: nextIndex > 0 ? (history.messages[nextIndex]?.id ?? null) : null,
+      oldestId: nextIndex > 0 ? history.messages[nextIndex].id : null,
     });
-  }, [captureAnchor, hasMore, history.loading, history.loadingMore, history.messages, loadMore, messages]);
+  }, [captureAnchor, hasMore, hiddenCount, history.loading, history.loadingMore, history.messages, loadMore]);
 
   const onScroll = useCallback((): void => {
     const element = scroller.current;

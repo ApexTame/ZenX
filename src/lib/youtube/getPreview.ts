@@ -10,7 +10,6 @@ export interface YouTubePreviewTarget {
 }
 
 export interface YouTubePreview {
-  id: string;
   kind: YouTubePreviewKind;
   title: string;
   author: string;
@@ -86,20 +85,16 @@ export function normalizeYouTubePreview(value: unknown, target: YouTubePreviewTa
   const author = readString(payload, 'author_name');
   const thumbnailUrl = readHttpsUrl(payload, 'thumbnail_url');
 
-  return title && author && thumbnailUrl ? { id: target.id, kind: target.kind, title, author, thumbnailUrl } : null;
+  return title && author && thumbnailUrl ? { kind: target.kind, title, author, thumbnailUrl } : null;
 }
 
-async function requestYouTubePreview(
-  target: YouTubePreviewTarget,
-  signal?: AbortSignal,
-): Promise<YouTubePreview | null> {
+async function requestYouTubePreview(target: YouTubePreviewTarget): Promise<YouTubePreview | null> {
   // Cache unavailable or non-embeddable links as null so repeated chat messages do not keep retrying them.
   const payload = await fetchJson(
     `https://www.youtube.com/oembed?url=${encodeURIComponent(target.canonicalUrl)}&format=json`,
     {
       allowStatuses: [400, 401, 403, 404],
       timeoutMs: 10_000,
-      signal,
       errorLabel: 'Could not load the YouTube preview',
     },
   );

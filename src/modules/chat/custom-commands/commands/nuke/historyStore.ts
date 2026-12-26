@@ -124,7 +124,6 @@ export class NukeHistoryStore {
     return {
       ...counts,
       request,
-      error: null,
       getSnapshot: () => counts,
       subscribe: (listener) => {
         if (!request.pastSeconds) return () => {};
@@ -181,7 +180,6 @@ export class NukeHistoryStore {
     }
 
     const cutoff = Date.now() - request.pastSeconds * 1000;
-    const seenTargets = collectTargets ? new Set<string>() : null;
     const targets: ChatMessage[] = [];
     const uniqueUsers = new Set<number>();
     const sampleUsers: string[] = [];
@@ -201,16 +199,12 @@ export class NukeHistoryStore {
       }
 
       matchedMessages += 1;
-      if (!uniqueUsers.has(message.sender.id)) {
+      const firstForUser = !uniqueUsers.has(message.sender.id);
+      if (firstForUser) {
         uniqueUsers.add(message.sender.id);
         if (sampleUsers.length < 4) sampleUsers.push(message.sender.username);
       }
-
-      if (!seenTargets) continue;
-      const key = request.action === 'delete' ? message.id : String(message.sender.id);
-      if (seenTargets.has(key)) continue;
-      seenTargets.add(key);
-      targets.push(message);
+      if (collectTargets && (request.action === 'delete' || firstForUser)) targets.push(message);
     }
 
     return { targets, matchedMessages, uniqueUserCount: uniqueUsers.size, protectedCount, sampleUsers, expiresAt };

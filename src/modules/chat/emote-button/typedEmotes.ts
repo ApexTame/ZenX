@@ -1,4 +1,4 @@
-import { insertEditorEmote } from '~/modules/chat/emote-button/emoteEditor';
+import { insertEditorEmote, isCollapsedTextSelection } from '~/modules/chat/emote-button/emoteEditor';
 import { getLoadedEmotes } from '~/store/emotes/emoteStore';
 import type { ChatEmote, EmoteMap } from '~/types/emotes';
 import type { KickEditor, KickEditorElement } from '~/types/editor';
@@ -35,14 +35,7 @@ function readTypedEmote(editor: KickEditor, mode: TypedEmoteMode): ChatEmote | n
   let emote: ChatEmote | null = null;
   state.read(() => {
     const selection = state._selection;
-    if (
-      !selection ||
-      selection.anchor.type !== 'text' ||
-      selection.anchor.key !== selection.focus.key ||
-      selection.anchor.offset !== selection.focus.offset
-    ) {
-      return;
-    }
+    if (!isCollapsedTextSelection(selection)) return;
 
     const text = selection.anchor.getNode?.().getTextContent() ?? '';
     emote = getTypedEmote(text, selection.anchor.offset, getLoadedEmotes(), mode);

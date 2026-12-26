@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { getBadgeLookupKeys } from '~/common/chat/badgePresentation';
+import { getSenderBadgeKeys } from '~/common/chat/badgePresentation';
 import { getUserCardRoles, setUserCardRole } from '~/lib/Kick/getUser';
 import type { KickChatSender } from '~/types/chat';
 import type { UserCardRole, UserCardRoles } from '~/types/user';
@@ -13,8 +13,7 @@ interface RoleState {
 }
 
 function getInitialRoles(sender: KickChatSender): UserCardRoles {
-  const imageBadges = (sender.identity.badges_v2 ?? []).map((badge) => ({ type: badge.badge_type, text: badge.name }));
-  const keys = new Set([...sender.identity.badges, ...imageBadges].flatMap(getBadgeLookupKeys));
+  const keys = getSenderBadgeKeys(sender);
   return { moderator: keys.has('moderator'), vip: keys.has('vip'), og: keys.has('og') };
 }
 
@@ -58,34 +57,21 @@ export function useUserCardRoles(channelSlug: string, sender: KickChatSender, en
     session.busy = true;
     const next = !roles[role];
     setState({ ...current, busyRole: role, error: '' });
-    setUserCardRole(channelSlug, sender, role, next)
-      .then(() => {
-        if (!session.controller.signal.aborted)
-          setState((previous) =>
-            previous?.key === key
-              ? {
-                  ...previous,
-                  overrides: { ...previous.overrides, [role]: next },
-                }
-              : previous,
-          );
-      })
-      .catch(() => {
-        if (!session.controller.signal.aborted)
-          setState((previous) =>
-            previous?.key === key
-              ? {
-                  ...previous,
-                  error: `Could not ${next ? 'add' : 'remove'} the ${role} role.`,
-                }
-              : previous,
-          );
-      })
-      .finally(() => {
-        session.busy = false;
-        if (!session.controller.signal.aborted)
-          setState((previous) => (previous?.key === key ? { ...previous, busyRole: null } : previous));
+    const finish = (success: boolean): void => {
+      session.busy = false;
+      if (session.controller.signal.aborted) return;
+      setState((previous) => {
+        if (previous?.key !== key) return previous;
+        const changes = success
+          ? { overrides: { ...previous.overrides, [role]: next } }
+          : { error: `Could not ${next ? 'add' : 'remove'} the ${role} role.` };
+        return { ...previous, ...changes, busyRole: null };
       });
+    };
+    setUserCardRole(channelSlug, sender, role, next).then(
+      () => finish(true),
+      () => finish(false),
+    );
   };
 
   return { roles, busyRole: current.busyRole, error: current.error, toggleRole };

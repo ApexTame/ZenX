@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { readModuleSetting } from '~/db/moduleSettings';
 import type { ModuleDefinition } from '~/modules/moduleDefinition';
-import type { SettingsEditorModule, SettingsSearchResult, SettingsSelection } from '~/app/settings/settings';
+import type {
+  SettingsEditorModule,
+  SettingsIndex,
+  SettingsSearchResult,
+  SettingsSelection,
+} from '~/app/settings/settings';
 import {
+  Categories,
   createSettingsIndex,
-  getDefaultSelection,
   getModuleAnchorId,
   getSubcategoryAnchorId,
   isSettingsGroupEnabled,
@@ -35,10 +40,11 @@ function writeSidebarCollapsed(collapsed: boolean): void {
 
 function getVisibleModuleAnchorId(
   moduleId: string,
-  parentIds: string[] | undefined,
+  parentIdsByModule: SettingsIndex['parentIdsByModule'],
   definitions: Record<string, ModuleDefinition>,
 ): string {
-  if (parentIds?.length) {
+  const parentIds = parentIdsByModule.get(moduleId);
+  if (parentIds) {
     for (const parentId of parentIds) {
       const parent = definitions[parentId];
       if (parent && !isSettingsGroupEnabled(parent, readModuleSetting(parentId))) return getModuleAnchorId(parentId);
@@ -49,7 +55,7 @@ function getVisibleModuleAnchorId(
 
 export function useSettingsNavigation(modules: Record<string, ModuleDefinition>, open: boolean) {
   const index = useMemo(() => createSettingsIndex(modules), [modules]);
-  const [selection, setSelection] = useState<SettingsSelection>(() => getDefaultSelection(index));
+  const [selection, setSelection] = useState<SettingsSelection>({ categoryId: Categories.Home, subcategoryId: null });
   const [panel, setPanel] = useState<SettingsPanel>({ kind: 'category' });
   const [searchQuery, setSearchText] = useState('');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
@@ -137,9 +143,9 @@ export function useSettingsNavigation(modules: Record<string, ModuleDefinition>,
       setPanel((current) => (current.kind === 'category' ? current : { kind: 'category' }));
       setSearchText((current) => (current ? '' : current));
       setSelection(next);
-      scrollTo(next, getVisibleModuleAnchorId(result.module.id, result.parentIds, modules), true, false);
+      scrollTo(next, getVisibleModuleAnchorId(result.module.id, index.parentIdsByModule, modules), true, false);
     },
-    [modules, scrollTo],
+    [index.parentIdsByModule, modules, scrollTo],
   );
 
   const selectProfile = useCallback((): void => {
@@ -187,12 +193,7 @@ export function useSettingsNavigation(modules: Record<string, ModuleDefinition>,
   const closeEditor = useCallback((): void => {
     if (panel.kind !== 'editor') return;
     setPanel({ kind: 'category' });
-    scrollTo(
-      selection,
-      getVisibleModuleAnchorId(panel.module.id, index.parentIdsByModule.get(panel.module.id), modules),
-      true,
-      false,
-    );
+    scrollTo(selection, getVisibleModuleAnchorId(panel.module.id, index.parentIdsByModule, modules), true, false);
   }, [index.parentIdsByModule, modules, panel, scrollTo, selection]);
 
   const handleShortcut = useEffectEvent((event: KeyboardEvent): void => {

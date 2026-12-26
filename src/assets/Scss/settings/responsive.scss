@@ -35,7 +35,6 @@
 
     #zenx-settings-navigation {
       flex-direction: row;
-      gap: 2px;
       overflow: auto hidden;
 
       > div {
@@ -92,11 +91,6 @@
     padding-block: 16px 24px;
   }
 
-  .zenx-options-content:has(> .zenx-options-editor),
-  .zenx-options-content:has(> .zenx-options-changelog) {
-    padding-block: 0;
-  }
-
   .zenx-options-changelog .zenx-options-changelog-body {
     padding-block: 16px 24px;
   }
@@ -120,7 +114,6 @@
 @media (max-width: 480px) {
   .zenx-options-item {
     gap: 10px;
-    padding-inline: 12px;
 
     &:not(:has(> .zenx-toggle)) {
       grid-template-columns: minmax(0, 1fr);
@@ -133,7 +126,6 @@
 
   .zenx-options-submodules {
     > div > div {
-      margin-left: 12px;
       padding-left: 6px;
     }
 

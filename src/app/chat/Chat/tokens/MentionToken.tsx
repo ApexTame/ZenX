@@ -8,12 +8,10 @@ export function MentionToken({ username, content }: { username: string; content:
   const participant = useSyncExternalStore(
     (listener) => timeline.subscribeParticipant(username, listener),
     () => timeline.getParticipantName(username),
-    () => timeline.getParticipantName(username),
   );
   const name = participant?.username ?? username;
   const currentUsername = settings.currentUser?.username;
-  const isSelf =
-    Boolean(currentUsername) && normalizeChatUsername(username) === normalizeChatUsername(currentUsername ?? '');
+  const isSelf = Boolean(currentUsername && normalizeChatUsername(username) === normalizeChatUsername(currentUsername));
   const style = participant?.color ? { color: participant.color } : undefined;
   return (
     <button

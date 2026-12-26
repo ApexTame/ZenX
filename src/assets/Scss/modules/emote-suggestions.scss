@@ -1,4 +1,4 @@
-@use '../theme/surfaces';
+@use '../ui/window';
 
 .zenx-autocomplete-hide-native {
   display: none !important;
@@ -11,14 +11,11 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--zenx-border);
-  border-radius: var(--zenx-radius-window);
-  @include surfaces.panel;
+  @include window.frame;
   box-shadow: var(--zenx-shadow-elevated);
   color: var(--zenx-text);
   font: 12px/1.25 var(--zenx-font-family);
-  transform-origin: bottom center;
-  animation: zenx-emote-suggestions-open 160ms var(--zenx-ease);
+  animation: zenx-settings-popover-in 160ms var(--zenx-ease);
 
   *,
   *::before,
@@ -30,8 +27,6 @@
     display: flex;
     min-height: 32px;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
     padding: 0 10px;
     border-bottom: 1px solid var(--zenx-border-subtle);
     color: var(--zenx-text-muted);
@@ -104,18 +99,6 @@
         color: var(--zenx-provider-seventv);
       }
     }
-  }
-}
-
-@keyframes zenx-emote-suggestions-open {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
   }
 }
 

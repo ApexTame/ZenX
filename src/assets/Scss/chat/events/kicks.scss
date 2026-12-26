@@ -21,9 +21,7 @@ zenx-container {
   }
 
   .zenx-event-kicks {
-    --zenx-kicks-accent: var(--zenx-kick-accent-color, var(--zenx-kick-green));
     --zenx-kicks-background: color-mix(in srgb, var(--zenx-kicks-accent) 35%, var(--zenx-background));
-    --zenx-kicks-username: var(--zenx-text);
     position: relative;
     display: flex;
     width: auto;
@@ -93,7 +91,6 @@ zenx-container {
       flex-wrap: wrap;
       gap: 4px;
       font-weight: 500;
-      line-height: 1.25;
       overflow-wrap: anywhere;
     }
 

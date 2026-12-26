@@ -14,7 +14,6 @@ const encoder = new TextEncoder();
 let sequence = 0;
 
 function addDuplicateMessageMarker(content: string, identifier: number): string {
-  if (!content.trim() || content.trimStart().startsWith('/')) return content;
   const marker = identifier.toString(2).replace(/0/gu, '\u200B').replace(/1/gu, '\u2060');
   const marked = `${content} ${marker}`;
   if (encoder.encode(marked).length > 2_048) return content;
@@ -40,7 +39,6 @@ export function startAllowDuplicateMessages(pageDocument: Document = document): 
       getKickRoute(pageDocument.location.pathname, pageDocument.location.search, pageDocument.location.hostname)
         .kind !== 'unknown',
     identify: (fiber) => {
-      if (typeof fiber.type !== 'function') return null;
       const observers: SendObserver[] = [];
       for (let hook = fiber.memoizedState; hook; hook = hook.next) {
         const candidate = asRecord(hook.memoizedState);

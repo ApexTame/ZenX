@@ -119,79 +119,27 @@ export interface ModuleFile {
   default: ModuleBundle;
 }
 
-export interface ToggleSettingInput {
+type SettingInput<Module extends ModuleDefinition> = Omit<Module, 'control' | 'category'> & {
   category?: ModuleCategory;
-  label: string;
-  description: string;
+};
+
+export type ToggleSettingInput = Omit<SettingInput<ToggleModule>, 'defaultValue'> & {
   defaultValue?: boolean;
-  defaultSetting?: string;
-  disabledIf?: ModuleDisabledCondition;
-  enableWarning?: ModuleEnableWarning;
   start?: () => ModuleCleanup | void;
-  effect?: (value: boolean) => ModuleCleanup | void;
   children?: Record<string, SettingBlueprint>;
-}
+};
 
-export interface SliderSettingInput {
-  category?: ModuleCategory;
-  label: string;
-  description: string;
-  defaultValue: number;
-  min: number;
-  max: number;
-  step: number;
-  unit?: string;
-  defaultSetting?: string;
-  disabledIf?: ModuleDisabledCondition;
-  effect?: (value: number) => ModuleCleanup | void;
-}
+export type SliderSettingInput = Omit<SettingInput<SliderModule>, 'options'> & SliderOptions;
 
-export interface ColorSettingInput {
-  category?: ModuleCategory;
-  label: string;
-  description: string;
-  defaultValue: string;
-  defaultSetting?: string;
-  disabledIf?: ModuleDisabledCondition;
-  effect?: (value: string) => ModuleCleanup | void;
-}
+export type ColorSettingInput = SettingInput<ColorModule>;
 
-export interface SelectSettingInput {
-  category?: ModuleCategory;
-  label: string;
-  description: string;
-  defaultValue: string;
-  options: SelectOption[];
-  defaultSetting?: string;
-  disabledIf?: ModuleDisabledCondition;
-  effect?: (value: string) => ModuleCleanup | void;
+export type SelectSettingInput = SettingInput<SelectModule> & {
   children?: Record<string, SettingBlueprint>;
-}
+};
 
-export interface TextSettingInput {
-  category?: ModuleCategory;
-  label: string;
-  description: string;
-  defaultValue: string;
-  placeholder?: string;
-  unit?: string;
-  input?: ComponentType<ModuleTextInputProps>;
-  defaultSetting?: string;
-  disabledIf?: ModuleDisabledCondition;
-  effect?: (value: string) => ModuleCleanup | void;
-}
+export type TextSettingInput = SettingInput<TextModule>;
 
-export interface EditorSettingInput {
-  category?: ModuleCategory;
-  label: string;
-  description: string;
-  placement?: 'start' | 'inline' | 'end';
-  buttonLabel?: string;
-  editor: ComponentType<ModuleEditorProps>;
-  hasData?: () => Promise<boolean>;
-  subscribe?: (listener: () => void) => ModuleCleanup;
-  disabledIf?: ModuleDisabledCondition;
-}
+export type EditorSettingInput = Omit<SettingInput<EditorModule>, 'defaultValue'>;
 
 export type SettingBlueprint =
   | ({ control: 'TOGGLE' } & ToggleSettingInput)
@@ -252,7 +200,6 @@ function registerSetting(
       effect ?? (start ? (enabled: boolean): ModuleCleanup | void => (enabled ? start() : undefined) : undefined);
     target[id] = {
       ...rest,
-      control: 'TOGGLE',
       category,
       defaultValue,
       disabledIf,
@@ -285,7 +232,6 @@ function registerSetting(
     const { min, max, step, unit, ...rest } = blueprint;
     target[id] = {
       ...rest,
-      control: 'SLIDER',
       category,
       disabledIf,
       options: { min, max, step, unit },
@@ -296,7 +242,6 @@ function registerSetting(
   if (blueprint.control === 'EDITOR') {
     target[id] = {
       ...blueprint,
-      control: 'EDITOR',
       category,
       defaultValue: false,
       disabledIf,
@@ -315,32 +260,21 @@ function isSettingBlueprint(value: SettingBlueprint | ModuleToggleInput): value 
   return 'control' in value;
 }
 
-export function defineModule(
-  id: string,
-  category: ModuleCategory,
-  config: ModuleToggleInput,
-  options?: { chat?: ComponentType },
-): ModuleBundle;
-export function defineModule(
-  id: string,
-  category: ModuleCategory,
-  config: SettingBlueprint,
-  options?: { chat?: ComponentType },
-): ModuleBundle;
+export function defineModule(id: string, category: ModuleCategory, config: ModuleToggleInput): ModuleBundle;
+export function defineModule(id: string, category: ModuleCategory, config: SettingBlueprint): ModuleBundle;
 export function defineModule(
   id: string,
   category: ModuleCategory,
   config: SettingBlueprint | ModuleToggleInput,
-  options?: { chat?: ComponentType },
 ): ModuleBundle {
   const modules: Record<string, ModuleDefinition> = {};
-  let chatComponent = options?.chat;
+  let chatComponent: ComponentType | undefined;
 
   if (isSettingBlueprint(config)) {
     registerSetting(modules, id, config, category);
   } else {
     const { chat, ...toggleConfig } = config;
-    chatComponent ??= chat;
+    chatComponent = chat;
     registerSetting(modules, id, { control: 'TOGGLE', ...toggleConfig }, category);
   }
 

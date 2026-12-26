@@ -160,7 +160,7 @@ const readClock = (): number => clockNow;
 const noopSubscribe = (): (() => void) => (): void => undefined;
 
 export function useLastLiveClock(active: boolean): number {
-  return useSyncExternalStore(active ? subscribeClock : noopSubscribe, readClock, readClock);
+  return useSyncExternalStore(active ? subscribeClock : noopSubscribe, readClock);
 }
 
 // --- Hooks ---

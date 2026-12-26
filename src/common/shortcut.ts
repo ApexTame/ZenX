@@ -46,9 +46,7 @@ export function formatMouseShortcut(
 
 export function parseMouseShortcut(shortcut: string): ParsedMouseShortcut | null {
   const parts = shortcut.trim().toLowerCase().split('+').filter(Boolean);
-  if (parts.length === 0) return null;
-
-  const buttonToken = parts[parts.length - 1];
+  const buttonToken = parts.at(-1);
   if (!buttonToken || !(buttonToken in mouseButtons)) return null;
 
   const modifiers = parts.slice(0, -1);
@@ -63,13 +61,7 @@ export function parseMouseShortcut(shortcut: string): ParsedMouseShortcut | null
   };
 }
 
-export function isMouseShortcut(shortcut: string): boolean {
-  return parseMouseShortcut(shortcut) !== null;
-}
-
-export function matchesMouseShortcut(event: MouseEvent, shortcut: string | ParsedMouseShortcut): boolean {
-  const parsed = typeof shortcut === 'string' ? parseMouseShortcut(shortcut) : shortcut;
-  if (!parsed) return false;
+export function matchesMouseShortcut(event: MouseEvent, parsed: ParsedMouseShortcut): boolean {
   return (
     event.button === parsed.button &&
     event.ctrlKey === parsed.ctrlKey &&
@@ -104,7 +96,7 @@ export function matchesKeyboardShortcut(event: KeyboardEvent, shortcut: string):
     return false;
   }
   const normalized = shortcut.trim().toLowerCase();
-  if (!normalized || isMouseShortcut(normalized)) {
+  if (!normalized || parseMouseShortcut(normalized)) {
     return false;
   }
   return formatKeyboardShortcut(event) === normalized;

@@ -3,23 +3,17 @@ import { EditorActions } from '~/UI/EditorActions';
 import { EditorHeading } from '~/UI/EditorHeading';
 import { EditorStatus } from '~/UI/EditorStatus';
 
-export type EditorVariant = 'panel' | 'plain';
-export type EditorDoneTone = 'default' | 'primary';
-
 interface EditorPanelProps {
-  variant?: EditorVariant;
+  variant?: 'panel' | 'plain';
   className?: string;
   title?: ReactNode;
   description?: ReactNode;
   headerAction?: ReactNode;
   ready?: boolean;
   error?: string | null;
-  loadingLabel?: string;
   actions?: ReactNode;
-  actionsClassName?: string;
   onDone?: () => void;
-  doneLabel?: string;
-  doneTone?: EditorDoneTone;
+  doneTone?: 'default' | 'primary';
   doneDisabled?: boolean;
   children: ReactNode;
 }
@@ -32,11 +26,8 @@ export function EditorPanel({
   headerAction,
   ready,
   error,
-  loadingLabel,
   actions,
-  actionsClassName,
   onDone,
-  doneLabel = 'Done',
   doneTone = 'default',
   doneDisabled = false,
   children,
@@ -54,9 +45,9 @@ export function EditorPanel({
         </EditorHeading>
       ) : null}
       {children}
-      {showStatus ? <EditorStatus ready={ready ?? true} error={error ?? null} loadingLabel={loadingLabel} /> : null}
+      {showStatus ? <EditorStatus ready={ready ?? true} error={error ?? null} /> : null}
       {showFooter ? (
-        <EditorActions className={actionsClassName}>
+        <EditorActions>
           {actions}
           {onDone ? (
             <button
@@ -66,7 +57,7 @@ export function EditorPanel({
               disabled={doneDisabled}
               onClick={onDone}
             >
-              {doneLabel}
+              Done
             </button>
           ) : null}
         </EditorActions>

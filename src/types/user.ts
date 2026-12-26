@@ -8,7 +8,6 @@ export interface UserCardRequest {
 
 export interface UserCardProfile {
   profileImageUrl: string | null;
-  bannerImageUrl: string | null;
   accountCreatedAt: string | null;
   followedAt: string | null;
   subscribedAt: string | null;
@@ -33,11 +32,7 @@ export interface UserCardMessage {
 
 export type UserCardRole = 'moderator' | 'vip' | 'og';
 
-export interface UserCardRoles {
-  moderator: boolean;
-  vip: boolean;
-  og: boolean;
-}
+export type UserCardRoles = Record<UserCardRole, boolean>;
 
 export interface CurrentUser {
   id: number;

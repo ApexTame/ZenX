@@ -74,8 +74,7 @@ function AnchoredSettingsButton({
     if (popout || anchor.dataset.testid !== 'kicks-top-nav') return;
 
     const update = (): void => {
-      const next = resolveBeforeNode(container, anchor, popout);
-      setBefore((current) => (current === next ? current : next));
+      setBefore(resolveBeforeNode(container, anchor, popout));
     };
 
     update();

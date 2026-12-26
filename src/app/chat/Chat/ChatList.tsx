@@ -243,7 +243,6 @@ export const ChatList = memo(function ChatList({
     return 0;
   }, [rowParity, visibleItems]);
 
-  // Compute the virtualized slice [startIndex, endIndex) so high-velocity chats stay under ~45 DOM rows.
   const windowLayout = useMemo(() => {
     const getItemHeight = (item: ChatFeedItem): number => heightCache.get(item) ?? DefaultRowHeight;
     const total = visibleItems.length;
@@ -372,7 +371,6 @@ export const ChatList = memo(function ChatList({
             item={item}
             active={activeRowKey === rowKey}
             alt={((index + parityOffset) & 1) === 1}
-            firstRow={index === 0}
             showModerationState={showModerationState}
             firstLive={!isVod && item.kind === 'message' && item.id === firstVisibleLiveMessageId}
           />

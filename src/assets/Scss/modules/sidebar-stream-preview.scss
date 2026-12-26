@@ -1,4 +1,4 @@
-@use '../theme/surfaces';
+@use '../ui/window';
 
 html[data-zenx-stream-preview-open] [data-scope='hover-card'][data-part='positioner'] {
   display: none !important;
@@ -14,9 +14,7 @@ html[data-zenx-stream-preview-open] [data-scope='hover-card'][data-part='positio
   height: min(var(--zenx-sidebar-preview-height), 100vh - 16px);
   overflow: hidden;
   color: var(--zenx-text);
-  @include surfaces.panel;
-  border: 1px solid var(--zenx-border);
-  border-radius: var(--zenx-radius-window);
+  @include window.frame;
   box-shadow: var(--zenx-shadow-elevated);
   font-family: var(--zenx-font-family);
   animation: zenx-sidebar-stream-preview-in 120ms ease-out;

@@ -11,14 +11,13 @@ import AudioCompressorButton from '~/modules/video/audio-compressor/components/A
 import { readCompressorConfig, subscribeCompressorConfig } from '~/modules/video/audio-compressor/compressorConfig';
 import { createCompressorSession } from '~/modules/video/audio-compressor/compressorSession';
 import type { CompressorSession } from '~/modules/video/audio-compressor/compressorSession';
-import type { CompressorNativePlayer } from '~/modules/video/audio-compressor/compressorVolume';
 import { bindPlayerShortcut } from '~/modules/video/custom-seek-times/customSeekTimes';
+import { audioPlayerMethods } from '~/modules/video/playerMedia';
+import type { AudioPlayer } from '~/modules/video/playerMedia';
 import '~/assets/Scss/modules/audio-compressor.scss';
 
-const nativePlayerMethods = ['getHTMLVideoElement', 'getVolume', 'setVolume', 'setMuted'] as const;
-
 interface PlayerOwner {
-  native: CompressorNativePlayer;
+  native: AudioPlayer;
   host: HTMLElement;
 }
 
@@ -51,13 +50,13 @@ export function startAudioCompressor(pageDocument: Document = document): () => v
   const identify = createObjectId();
   const stopPlayers = watchReactComponents<
     { videoPlayer?: unknown },
-    { native: CompressorNativePlayer; video: HTMLVideoElement; host: HTMLElement }
+    { native: AudioPlayer; video: HTMLVideoElement; host: HTMLElement }
   >({
     document: pageDocument,
     prop: 'videoPlayer',
     identify: (fiber) => {
       const native = fiber.memoizedProps?.videoPlayer;
-      if (!hasMethods<CompressorNativePlayer>(native, nativePlayerMethods)) return null;
+      if (!hasMethods<AudioPlayer>(native, audioPlayerMethods)) return null;
       const video = native.getHTMLVideoElement();
       if (!(video instanceof HTMLVideoElement) || !video.isConnected || video.id !== 'video-player') return null;
       const host = getPlayerHost(video);

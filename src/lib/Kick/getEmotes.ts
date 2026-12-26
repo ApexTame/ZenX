@@ -77,7 +77,7 @@ export function parseKickSets(value: unknown, context: KickSetContext): ChatEmot
       scope === 'global'
         ? undefined
         : (resolveEmoteImageUrl(readString(user, 'profile_pic')) ?? context.fallbackAvatarUrl);
-    const setName = formatKickSetName(setId, sourceName, displayChannelName, scope);
+    const setName = scope === 'global' ? formatGlobalSetName(setId, sourceChannelName) : `${displayChannelName} Emotes`;
     const canUseSubscriberOnly = scope !== 'channel' || context.canUseSubscriberOnly;
 
     for (const rawEmote of set.emotes) {
@@ -103,22 +103,16 @@ export function parseKickSets(value: unknown, context: KickSetContext): ChatEmot
   return emotes;
 }
 
-function formatKickSetName(
-  setId: string,
-  sourceName: string | null,
-  channelName: string,
-  scope: ChatEmote['scope'],
-): string {
-  if (scope !== 'global') return `${channelName} Emotes`;
-  const identity = `${setId} ${sourceName ?? ''}`.toLowerCase();
+function formatGlobalSetName(setId: string, sourceName: string): string {
+  const identity = `${setId} ${sourceName.toLowerCase()}`;
   if (identity.includes('emoji')) return 'Emojis';
   if (identity.includes('collectible')) return 'Collectibles';
   if (identity.includes('global')) return 'Global';
-  return sourceName?.replace(/\s+emotes$/iu, '').trim() || 'Global';
+  return sourceName || 'Global';
 }
 
 export async function getKickEmotes(
-  context: KickSetContext,
+  context: Omit<KickSetContext, 'fallbackScope' | 'canUseSubscriberOnly'>,
   signal: AbortSignal,
 ): Promise<{ globalEmotes: ChatEmote[] | null; channelEmotes: ChatEmote[] | null }> {
   const encodedSlug = encodeURIComponent(context.channelSlug);
@@ -142,11 +136,11 @@ export async function getKickEmotes(
   return {
     globalEmotes:
       global.status === 'fulfilled' && Array.isArray(global.value)
-        ? parseKickSets(global.value, { ...context, fallbackScope: 'global' })
+        ? parseKickSets(global.value, { ...context, fallbackScope: 'global', canUseSubscriberOnly: false })
         : null,
     channelEmotes:
       channel.status === 'fulfilled' && Array.isArray(channel.value)
-        ? parseKickSets(channel.value, { ...context, canUseSubscriberOnly })
+        ? parseKickSets(channel.value, { ...context, fallbackScope: 'channel', canUseSubscriberOnly })
         : null,
   };
 }

@@ -1,4 +1,4 @@
-import { compileChatRegex, escapePattern } from '../../patterns';
+import { compileChatRegex, escapePattern } from '~/common/chat/chatPatterns';
 
 function field(source: string, length: number, loose: boolean): string {
   if (loose) return `${source}+`;

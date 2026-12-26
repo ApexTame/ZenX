@@ -60,7 +60,6 @@ export interface SectionSpan {
 
 export interface TranscriptSection {
   id: string;
-  index: number;
   start: number;
   end: number;
   kind: TranscriptSectionKind;
@@ -69,13 +68,10 @@ export interface TranscriptSection {
   keywords: string[];
   moments: TranscriptSectionMoment[];
   firstLine: number;
-  lastLine: number;
 }
 
 export interface TranscriptIndex {
   cues: TranscriptCue[];
-  /** Compact per-cue classification: 0 = speech, 1 = lyrics. */
-  cueKinds: Uint8Array;
   lines: TranscriptLine[];
   normLines: string[];
   sections: TranscriptSection[];
@@ -100,8 +96,6 @@ export interface TranscriptMatch {
   end: number;
   snippet: string;
   highlights: TranscriptHighlight[];
-  wholeWord?: boolean;
-  score?: number;
 }
 
 export interface TranscriptSearchResult {
@@ -119,16 +113,8 @@ export interface TranscriptLoadProgress {
   done: boolean;
 }
 
-export const CueKindSpeech = 0;
-export const CueKindLyrics = 1;
-
-export function decodeCueKind(code: number | undefined): TranscriptSpeechKind {
-  return code === CueKindLyrics ? 'lyrics' : 'speech';
-}
-
 export const EmptyTranscriptIndex: TranscriptIndex = {
   cues: [],
-  cueKinds: new Uint8Array(0),
   lines: [],
   normLines: [],
   sections: [],

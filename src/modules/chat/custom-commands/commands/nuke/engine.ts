@@ -10,7 +10,7 @@ import { NukeHistoryStore } from './historyStore';
 import { compileNukeMatcher, isProtectedChatter, isStaffOrMod } from './matcher';
 import { NukeRateLimiter } from './rateLimiter';
 import { formatDurationShort, formatTimeoutShort } from './settings';
-import type { NukePreview, NukeRequest, NukeSnapshot, NukeWatchSnapshot } from './types';
+import type { NukeActionDetail, NukePreview, NukeRequest, NukeSnapshot, NukeWatchSnapshot } from './types';
 import { NukeUndoStore } from './undoStore';
 import type { UndoBatch, UndoRestriction } from './undoStore';
 
@@ -61,7 +61,7 @@ export interface NukeEngineOptions {
   onAction: (
     message: ChatMessage,
     state: ChatModerationState | null,
-    request: NukeRequest,
+    detail: NukeActionDetail,
     id: string,
     dispatchedAt: number,
   ) => void;
@@ -84,7 +84,6 @@ function buildSnapshot(session: ChannelSession): NukeSnapshot {
       startedAt: watch.startedAt,
       watchUntil: watch.watchUntil,
       succeeded: watch.succeeded,
-      failed: watch.failed,
       pending: Math.max(0, watch.queue.length - watch.nextIndex),
       rateLimited: session.limiter.isBackingOff,
     });
@@ -115,6 +114,12 @@ function getOrCreateSession(key: string): ChannelSession {
 function notifySession(session: ChannelSession): void {
   session.snapshot = buildSnapshot(session);
   session.listeners.forEach((listener) => listener());
+}
+
+function stopWatch(watch: ActiveWatch): void {
+  watch.watchUntil = 0;
+  watch.abortController.abort();
+  watch.notifyQueue?.();
 }
 
 function formatCompletionNotice(watch: ActiveWatch, undoStore: NukeUndoStore): string {
@@ -153,11 +158,11 @@ export function createNukeEngine(options: NukeEngineOptions) {
     }
   };
 
-  const confirmAction: NukeEngineOptions['onAction'] = (message, state, request, id, dispatchedAt) => {
+  const confirmAction: NukeEngineOptions['onAction'] = (message, state, detail, id, dispatchedAt) => {
     const owner = activeHost();
     if (!owner) return;
     try {
-      owner.options.onAction(message, state, request, id, dispatchedAt);
+      owner.options.onAction(message, state, detail, id, dispatchedAt);
     } catch (error) {
       log.warn(`[Nuke] Local chat update failed in #${channel}`, error);
     }
@@ -328,7 +333,6 @@ export function createNukeEngine(options: NukeEngineOptions) {
           id: watch.id,
           pattern: request.pattern,
           action: request.action,
-          createdAt: Date.now(),
           restrictions: new Map(),
         };
         session.undoStore.recordRestriction(watch.undoBatch, id, restriction);
@@ -410,18 +414,14 @@ export function createNukeEngine(options: NukeEngineOptions) {
       };
     },
 
-    preview(request: NukeRequest, canModerate: (message: ChatMessage) => boolean = options.canModerate): NukePreview {
+    preview(
+      request: NukeRequest,
+      canModerate: (message: ChatMessage) => boolean = options.canModerate,
+    ): NukePreview | null {
       try {
         return history.preview(request, compileNukeMatcher(request.pattern), canModerate);
-      } catch (error) {
-        const empty = { userCount: 0, messageCount: 0, protectedCount: 0, sampleUsers: [] };
-        return {
-          ...empty,
-          request,
-          getSnapshot: () => empty,
-          subscribe: () => () => {},
-          error: error instanceof Error ? error.message : 'Invalid pattern.',
-        };
+      } catch {
+        return null;
       }
     },
 
@@ -486,18 +486,12 @@ export function createNukeEngine(options: NukeEngineOptions) {
         const watch = session.watches.get(id);
         if (!watch) throw new Error(`No active nuke #${id}.`);
         log.info(`[Nuke #${id}] Stopped manually in #${channel}`);
-        watch.watchUntil = 0;
-        watch.abortController.abort();
-        watch.notifyQueue?.();
+        stopWatch(watch);
         return;
       }
       if (!session.watches.size && !session.undoing) throw new Error('There are no active nukes running.');
       log.info(`[Nuke] Stopped all active watches in #${channel}`, { count: session.watches.size });
-      for (const watch of session.watches.values()) {
-        watch.watchUntil = 0;
-        watch.abortController.abort();
-        watch.notifyQueue?.();
-      }
+      session.watches.forEach(stopWatch);
       session.undoAbort?.abort();
     },
 
@@ -546,16 +540,6 @@ export function createNukeEngine(options: NukeEngineOptions) {
       session.undoAbort = controller;
       notifySession(session);
 
-      const undoRequest: NukeRequest = {
-        action: batch.action,
-        timeoutMinutes: 10,
-        pattern: batch.pattern,
-        pastSeconds: 0,
-        futureSeconds: 0,
-        reason: '',
-        protectRoles: 'mods',
-      };
-
       const runUndo = async (): Promise<void> => {
         log.info(`[Nuke #${batch.id}] Undo started in #${channel}`, {
           pattern: batch.pattern,
@@ -588,7 +572,7 @@ export function createNukeEngine(options: NukeEngineOptions) {
               confirmAction(
                 record.message,
                 null,
-                undoRequest,
+                { action: batch.action, timeoutMinutes: record.duration / 60 },
                 `zenx-nuke-undo-${batch.id}-${dispatchedAt}-${record.message.id}`,
                 dispatchedAt,
               );
@@ -624,11 +608,7 @@ export function createNukeEngine(options: NukeEngineOptions) {
       history.dispose();
       session.hosts.delete(host);
       if (!session.hosts.size) {
-        for (const watch of session.watches.values()) {
-          watch.watchUntil = 0;
-          watch.abortController.abort();
-          watch.notifyQueue?.();
-        }
+        session.watches.forEach(stopWatch);
         session.undoAbort?.abort();
         sessions.delete(sessionKey);
       }

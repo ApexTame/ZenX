@@ -19,7 +19,6 @@ export function useNativeUserCommand(enabled: boolean, host: HTMLElement, onOpen
       if (!username) return;
 
       event.preventDefault();
-      event.stopPropagation();
       event.stopImmediatePropagation();
       setEditorText('', input);
       onOpen(username);

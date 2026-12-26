@@ -88,25 +88,23 @@ export default function ChatSearchPanel({ session, closing, onClose }: ChatSearc
     }
 
     if (search.tab === 'users') {
-      return <ChatSearchUsers channel={search.channel} onCopy={search.copy} onSeek={search.seek} />;
+      return <ChatSearchUsers channel={search.channel} onCopy={search.copy} />;
     }
 
+    const status = results.error ? (
+      <div className="zenx-search-error" role="alert">
+        {results.error}
+      </div>
+    ) : !search.ready ? (
+      <ChatSearchLoading
+        progress={snapshot.progress}
+        indexed={results.indexed}
+        error={snapshot.error ?? results.error}
+      />
+    ) : null;
+
     if (search.tab === 'stats') {
-      if (results.error)
-        return (
-          <div className="zenx-search-error" role="alert">
-            {results.error}
-          </div>
-        );
-      if (!search.ready) {
-        return (
-          <ChatSearchLoading
-            progress={snapshot.progress}
-            indexed={results.indexed}
-            error={snapshot.error ?? results.error}
-          />
-        );
-      }
+      if (status) return status;
       return (
         <div className="zenx-search-timeline">
           <ChatSearchStats results={results} emotes={search.emotes} onSelect={search.filterStat} />
@@ -118,11 +116,7 @@ export default function ChatSearchPanel({ session, closing, onClose }: ChatSearc
       <>
         <ChatSearchControls query={query} vod={search.vod} onChange={search.changeQuery} />
         {!range.valid && !snapshot.error && <span className="zenx-search-hint">Loading VOD timestamps…</span>}
-        {results.error ? (
-          <div className="zenx-search-error" role="alert">
-            {results.error}
-          </div>
-        ) : search.ready ? (
+        {status ?? (
           <ChatSearchResults
             key={resultsKey}
             total={results.total}
@@ -138,12 +132,6 @@ export default function ChatSearchPanel({ session, closing, onClose }: ChatSearc
             onContext={search.selectContext}
             onSeek={search.seek}
             onCopy={search.copy}
-          />
-        ) : (
-          <ChatSearchLoading
-            progress={snapshot.progress}
-            indexed={results.indexed}
-            error={snapshot.error ?? results.error}
           />
         )}
       </>

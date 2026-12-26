@@ -78,14 +78,11 @@ export function getKickPlayerWorkerController(page: Window): KickPlayerWorkerCon
   const workers = new Set<PlayerWorker>();
   const reportListeners = new Set<(report: AdBlockReport) => void>();
 
-  const settings: PlayerWorkerSettings = {
+  const settings = {
     autoMaxQuality: false,
     blockLiveAds: cached.live,
     blockVodAds: cached.vod,
-    liveChannel: '',
     whitelist: cached.whitelist,
-    channel: '',
-    path: '',
   };
 
   const buildSnapshot = (): PlayerWorkerSettings => {

@@ -14,12 +14,9 @@ zenx-container {
     z-index: 2;
   }
 
-  .zenx-message {
-    &:first-child .zenx-chat-message-buttons,
-    &[data-first-row] .zenx-chat-message-buttons {
-      top: 2px;
-      bottom: auto;
-    }
+  .zenx-message:first-child .zenx-chat-message-buttons {
+    top: 2px;
+    bottom: auto;
   }
 
   .zenx-button {

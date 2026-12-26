@@ -3,12 +3,12 @@ import { useChatContext } from '~/app/chat/ChatContext';
 import SelectBox from '~/app/settings/components/inputs/SelectBox';
 import type { SelectOption } from '~/app/settings/components/inputs/SelectBox';
 import GlobeIcon from '~/assets/Icons/ChatIcons/GlobeIcon';
-import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import LoadingIcon from '~/assets/Icons/ControlIcons/LoadingIcon';
 import SearchIcon from '~/assets/Icons/ControlIcons/SearchIcon';
 import ProfileIcon from '~/assets/Icons/ModuleIcons/ProfileIcon';
 import { normalizeChannelSlug } from '~/lib/Kick/getChannel';
 import { ChatSearchUserProfile } from '~/modules/chat/chat-search/components/ChatSearchUserProfile';
+import { ClearButton } from '~/modules/chat/chat-search/components/ClearButton';
 import type { UserLookupScope } from '~/modules/chat/chat-search/core/searchTypes';
 import type { SearchPanelState } from '~/modules/chat/chat-search/hooks/useSearchPanel';
 import { useUserLookup } from '~/modules/chat/chat-search/hooks/useUserLookup';
@@ -16,7 +16,6 @@ import { useUserLookup } from '~/modules/chat/chat-search/hooks/useUserLookup';
 interface ChatSearchUsersProps {
   channel: string;
   onCopy: SearchPanelState['copy'];
-  onSeek: SearchPanelState['seek'];
 }
 
 const lookupScopeOptions: SelectOption<UserLookupScope>[] = [
@@ -24,17 +23,17 @@ const lookupScopeOptions: SelectOption<UserLookupScope>[] = [
   { label: 'All channels', value: 'global' },
 ];
 
-export function ChatSearchUsers({ channel, onCopy, onSeek }: ChatSearchUsersProps): React.JSX.Element {
+export function ChatSearchUsers({ channel, onCopy }: ChatSearchUsersProps): React.JSX.Element {
   const [scope, setScope] = useState<UserLookupScope>('channel');
   const [targetChannel, setTargetChannel] = useState('');
   const [username, setUsername] = useState('');
   const { state: chat } = useChatContext();
   const { state, search, clear, normalizedCurrent } = useUserLookup(channel);
 
-  const hasUsername = Boolean(username.trim().replace(/^@/, ''));
+  const normalizedUser = username.trim().replace(/^@/, '');
   const resolvedChannel = scope === 'channel' ? normalizedCurrent : normalizeChannelSlug(targetChannel);
   const missingCurrent = scope === 'channel' && !resolvedChannel;
-  const canSubmit = hasUsername && Boolean(resolvedChannel);
+  const canSubmit = Boolean(normalizedUser && resolvedChannel);
 
   const handleScopeChange = (nextScope: UserLookupScope): void => {
     setScope(nextScope);
@@ -47,7 +46,7 @@ export function ChatSearchUsers({ channel, onCopy, onSeek }: ChatSearchUsersProp
         className="zenx-search-controls"
         onSubmit={(event) => {
           event.preventDefault();
-          if (canSubmit) search(username, scope, targetChannel);
+          if (canSubmit) search({ username: normalizedUser, scope, targetChannel: resolvedChannel });
         }}
       >
         <div className="search-row">
@@ -62,17 +61,13 @@ export function ChatSearchUsers({ channel, onCopy, onSeek }: ChatSearchUsersProp
               onChange={(event) => setUsername(event.target.value)}
             />
             {username && (
-              <button
-                type="button"
-                className="clear-button"
-                aria-label="Clear username"
-                onClick={() => {
+              <ClearButton
+                label="Clear username"
+                onClear={() => {
                   setUsername('');
                   clear();
                 }}
-              >
-                <CloseIcon aria-hidden="true" />
-              </button>
+              />
             )}
           </div>
           <button className="search-submit" type="submit" disabled={!canSubmit}>
@@ -103,7 +98,6 @@ export function ChatSearchUsers({ channel, onCopy, onSeek }: ChatSearchUsersProp
           {...state.result}
           isCurrentChannel={state.result.channel === normalizedCurrent}
           onCopy={onCopy}
-          onSeek={onSeek}
         />
       ) : (
         <div className="zenx-search-timeline">

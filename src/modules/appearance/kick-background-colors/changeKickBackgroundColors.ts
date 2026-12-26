@@ -36,10 +36,6 @@ interface KickSurfaceController {
 const backgroundControllers = new WeakMap<Document, KickSurfaceController>();
 const subUiControllers = new WeakMap<Document, KickSurfaceController>();
 
-function normalizeSurfaceColor(value: unknown, fallback: string): string {
-  return typeof value === 'string' ? (normalizeHexColor(value) ?? fallback) : fallback;
-}
-
 function applyKickSurfaceColor(
   pageDocument: Document,
   value: string,
@@ -47,7 +43,7 @@ function applyKickSurfaceColor(
   variables: string[],
   controllers: WeakMap<Document, KickSurfaceController>,
 ): () => void {
-  let color = normalizeSurfaceColor(value, fallback);
+  let color = normalizeHexColor(value) ?? fallback;
   const stop = (): void => controllers.get(pageDocument)?.stop();
   const activeController = controllers.get(pageDocument);
   if (color === fallback) {
@@ -70,14 +66,8 @@ function applyKickSurfaceColor(
   };
   const controller: KickSurfaceController = {
     update: (nextColor): void => {
-      if (stopped) return;
-      const normalizedColor = normalizeSurfaceColor(nextColor, fallback);
-      if (normalizedColor === fallback) {
-        controller.stop();
-        return;
-      }
-      if (normalizedColor === color) return;
-      color = normalizedColor;
+      if (nextColor === color) return;
+      color = nextColor;
       render();
     },
     stop: (): void => {

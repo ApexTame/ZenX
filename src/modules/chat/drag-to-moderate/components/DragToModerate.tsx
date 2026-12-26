@@ -2,14 +2,10 @@ import type { ReactNode } from 'react';
 import DeleteIcon from '~/assets/Icons/ActionIcons/DeleteIcon';
 import type { DragToModerateAction } from '~/modules/chat/drag-to-moderate/dragModeration';
 import { useDragToModerate } from '~/modules/chat/drag-to-moderate/useDragToModerate';
-interface DragToModerateProps {
+import type { DragModerationOptions } from '~/modules/chat/drag-to-moderate/useDragToModerate';
+
+interface DragToModerateProps extends DragModerationOptions {
   children: ReactNode;
-  busy: boolean;
-  banned: boolean;
-  onBan: () => void;
-  onDelete?: () => void;
-  onTimeout: (minutes: number) => void;
-  onUnban: () => void;
 }
 
 function isSelectedOption(option: DragToModerateAction, selected: DragToModerateAction): boolean {

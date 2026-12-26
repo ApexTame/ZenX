@@ -1,15 +1,13 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import {
   getUpdateNoticeSnapshot,
   loadUpdateNotices,
   markUpdatesSeen,
   subscribeUpdateNotices,
 } from '~/store/updateNotices';
+import type { UpdateNoticeState } from '~/store/updateNotices';
 
-interface UpdateNotices {
-  fixes: boolean;
-  moduleIds: Set<string>;
-  hasUnread: boolean;
+interface UpdateNotices extends UpdateNoticeState {
   markSeen: (fixes: boolean, moduleIds: string[]) => void;
 }
 
@@ -17,17 +15,9 @@ export function useUpdateNotices(): UpdateNotices {
   const snapshot = useSyncExternalStore(subscribeUpdateNotices, getUpdateNoticeSnapshot, getUpdateNoticeSnapshot);
 
   useEffect(() => {
+    // Remounting retries acknowledgments that failed to persist.
     loadUpdateNotices();
   }, []);
 
-  const markSeen = useCallback((fixes: boolean, moduleIds: string[]): void => {
-    markUpdatesSeen(fixes, moduleIds);
-  }, []);
-
-  return {
-    fixes: snapshot.fixes,
-    moduleIds: snapshot.moduleIds,
-    hasUnread: snapshot.hasUnread,
-    markSeen,
-  };
+  return { ...snapshot, markSeen: markUpdatesSeen };
 }

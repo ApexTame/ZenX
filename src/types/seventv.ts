@@ -12,7 +12,6 @@ interface SevenTvPaintShadow {
 
 export interface SevenTvPaint {
   id: string;
-  name: string;
   function: 'LINEAR_GRADIENT' | 'RADIAL_GRADIENT' | 'URL';
   color: number | null;
   angle: number;

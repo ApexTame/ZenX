@@ -1,12 +1,10 @@
 import { countSpread } from '~/modules/chat/chat-search/core/transcript/chapterVocabulary';
-import {
-  hasMusicTag,
-  normalizeTranscriptText,
-  tokenizeNormalized,
-} from '~/modules/chat/chat-search/core/transcript/transcriptText';
-import { CueKindLyrics, CueKindSpeech } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
+import { normalizeTranscriptText, tokenizeNormalized } from '~/modules/chat/chat-search/core/transcript/transcriptText';
 import type { TranscriptCue } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
 
+export const CueKindLyrics = 1;
+
+const MusicTagPattern = /[♪♫]|[[(]\s*(?:music|singing|song|lyrics|instrumental)\s*[\])]/iu;
 const PhraseWords = 5;
 const MinRefrainUses = 3;
 const MinRefrainGapSeconds = 5;
@@ -24,17 +22,15 @@ interface Bin {
   refrain: number;
 }
 
-/**
- * Tags cues that belong to a song. A song is recognized by its refrain: distinctive phrases that
- * return within a couple of minutes. Unclear passages stay speech so real chapters are never hidden.
- */
+// Repeated phrases and music tags suggest a refrain. The duration and recurrence thresholds
+// filter out short repeats, but looped speech can still look like lyrics.
 export function classifySongCues(cues: TranscriptCue[]): Uint8Array {
-  const kinds = new Uint8Array(cues.length).fill(CueKindSpeech);
+  const kinds = new Uint8Array(cues.length);
   const words: string[] = [];
   const times: number[] = [];
   const isTagged: boolean[] = [];
   for (const cue of cues) {
-    const tagged = hasMusicTag(cue.text);
+    const tagged = MusicTagPattern.test(cue.text);
     for (const word of tokenizeNormalized(normalizeTranscriptText(cue.text))) {
       words.push(word);
       times.push(cue.start);
@@ -46,7 +42,6 @@ export function classifySongCues(cues: TranscriptCue[]): Uint8Array {
   const common = countSpread(words).findCommon();
   const isRefrain = new Uint8Array(words.length);
   const lastSeen = new Map<string, { position: number; uses: number }>();
-  // A looped clip repeats its words too, but only a chorus keeps coming back.
   const chorusTimes: number[] = [];
   for (let i = 0; i + PhraseWords <= words.length; i += 1) {
     const phrase = words.slice(i, i + PhraseWords);

@@ -41,7 +41,6 @@ export interface SearchResults {
 }
 
 export interface SearchSyncRequest {
-  type: 'sync';
   documents?: SearchDocument[];
   removedIds?: string[];
   emotes?: string[];

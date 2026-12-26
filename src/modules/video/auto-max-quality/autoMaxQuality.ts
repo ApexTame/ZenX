@@ -101,12 +101,11 @@ export function startAutoMaxQuality(pageDocument: Document = document): () => vo
         entry = { owners: 0, dispose: bindPlayer(player) };
         players.set(player, entry);
       }
-      const mounted = entry;
-      mounted.owners += 1;
+      entry.owners += 1;
       return (): void => {
-        mounted.owners -= 1;
-        if (mounted.owners) return;
-        mounted.dispose();
+        entry.owners -= 1;
+        if (entry.owners) return;
+        entry.dispose();
         players.delete(player);
       };
     },

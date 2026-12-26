@@ -88,18 +88,15 @@ export default function CleanClipDownload({
     ? error
       ? 'Clip unavailable'
       : 'Loading clip…'
-    : busy
-      ? `Downloading… ${progress}%`
-      : downloaded
-        ? 'Downloaded'
-        : format === 'mp3'
-          ? 'Download MP3'
-          : variants.length > 1 && selectedVariant
-            ? `Download ${selectedVariant.label}`
-            : 'Download Clip';
+    : downloaded
+      ? 'Downloaded'
+      : format === 'mp3'
+        ? 'Download MP3'
+        : variants.length > 1 && selectedVariant
+          ? `Download ${selectedVariant.label}`
+          : 'Download Clip';
 
-  const metaParts: string[] = [];
-  if (clip?.channelName) metaParts.push(clip.channelName);
+  const metaParts = clip ? [clip.channelName] : [];
   if (clip?.creatorName) metaParts.push(`Clipped by ${clip.creatorName}`);
   if (clip) metaParts.push(formatMediaDownloadTime(clip.duration));
 

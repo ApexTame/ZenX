@@ -56,11 +56,9 @@ export function useVodChatResize(chat: HTMLElement, width: number, onWidthCommit
     const handlePointerMove = (event: PointerEvent): void => {
       const currentDrag = drag.current;
       if (!currentDrag || currentDrag.pointerId !== event.pointerId) return;
-      const nextWidth = clampVodChatWidth(
-        currentDrag.startWidth + (event.clientX - currentDrag.startX) * currentDrag.direction,
-      );
+      const nextWidth = currentDrag.startWidth + (event.clientX - currentDrag.startX) * currentDrag.direction;
       updateWidth(nextWidth);
-      setTooltip({ width: nextWidth, x: event.clientX, y: event.clientY });
+      setTooltip({ width: currentWidth.current, x: event.clientX, y: event.clientY });
     };
 
     window.addEventListener('pointermove', handlePointerMove);

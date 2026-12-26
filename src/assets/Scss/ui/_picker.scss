@@ -1,0 +1,38 @@
+@use '../theme/surfaces';
+
+@mixin trigger {
+  color: var(--zenx-text);
+  background: var(--zenx-input-background);
+  border: 1px solid var(--zenx-input-border);
+  border-radius: var(--zenx-radius);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+
+  &:hover:not(:disabled) {
+    border-color: var(--zenx-text-disabled);
+  }
+
+  &:focus-visible {
+    border-color: var(--zenx-accent);
+    outline: 1px solid var(--zenx-accent);
+    outline-offset: 1px;
+  }
+}
+
+@mixin menu {
+  position: fixed;
+  z-index: 2147483400;
+  overflow: hidden auto;
+  padding: 4px;
+  border: 1px solid var(--zenx-border);
+  border-radius: var(--zenx-radius-large);
+  @include surfaces.popover;
+  box-shadow: var(--zenx-shadow-elevated);
+  color: var(--zenx-text);
+  scrollbar-color: var(--zenx-border) transparent;
+  scrollbar-width: thin;
+  animation: zenx-settings-popover-in 120ms ease-out;
+}

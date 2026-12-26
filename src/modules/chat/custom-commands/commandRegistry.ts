@@ -6,7 +6,6 @@ export const commands: ChatCommand[] = [
   {
     name: 'nuke',
     description: 'Bulk delete, time out, or ban matching spam with live preview. /help nuke',
-    usage: 'nuke <pattern> [action] [past:future] [reason]',
     moderatorOnly: true,
     help: [
       'Usage: /nuke <phrase or /regex/i> [action] [past:future] [reason] (or /nuke <action> <pattern> [past:future] [reason])',
@@ -19,7 +18,6 @@ export const commands: ChatCommand[] = [
   {
     name: 'regex',
     description: 'Generate a format regex and copy it.',
-    usage: 'regex <sample>',
     moderatorOnly: false,
     help: [
       'Usage: /regex <copied spam sample>',
@@ -31,7 +29,6 @@ export const commands: ChatCommand[] = [
   {
     name: 'undo',
     description: 'Undo bans and timeouts from recent nukes.',
-    usage: 'undo [#id]',
     moderatorOnly: true,
     help: [
       'Use /undo (or /undo #id) to lift confirmed bans and timeouts from your recent nukes in this channel. Deletions cannot be restored.',
@@ -40,7 +37,6 @@ export const commands: ChatCommand[] = [
   {
     name: 'help',
     description: 'Show command help.',
-    usage: 'help [command]',
     moderatorOnly: false,
     help: ['Use /help nuke, /help regex or /help undo.'],
   },
@@ -120,7 +116,7 @@ function nukeArgumentParts(argumentsText: string): CommandPart[] {
   return [
     placeholder('<pattern>', Boolean(entered.pattern)),
     placeholder('[action]', Boolean(entered.action)),
-    placeholder('[past:future]', Boolean(entered.time) && parsed.error === null),
+    placeholder('[past:future]', Boolean(entered.time) && parsed.kind === 'run'),
   ];
 }
 

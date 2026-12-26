@@ -6,6 +6,5 @@ export function getAvatarKey(value: string): string {
 }
 
 export function getDefaultAvatarIndex(userId: number, avatarCount: number): number {
-  if (avatarCount <= 0) return -1;
   return Math.abs(Math.trunc(userId)) % avatarCount;
 }

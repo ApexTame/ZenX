@@ -44,7 +44,6 @@ interface ChatRoom {
   nativeAvailable: boolean;
   recoveryTimer: number;
   recoveryAttempts: number;
-  needsRecovery: boolean;
 }
 
 function notify(room: ChatRoom, callback: (session: ChatSession) => void): void {
@@ -57,12 +56,11 @@ function notify(room: ChatRoom, callback: (session: ChatSession) => void): void 
   });
 }
 
-function rememberMessageId(ids: Set<string>, id: string): void {
+function rememberMessageId(ids: Set<string>, id: string, limit = maximumMessageIds): void {
   ids.add(id);
-  if (ids.size > maximumMessageIds) {
-    const oldest = ids.values().next().value;
-    if (oldest) ids.delete(oldest);
-  }
+  if (ids.size <= limit) return;
+  const oldest = ids.values().next().value;
+  if (oldest) ids.delete(oldest);
 }
 
 function applyRoomDeletion(room: ChatRoom, message: ChatMessage): ChatMessage {
@@ -129,12 +127,8 @@ function setStatus(room: ChatRoom, status: ChatRoom['status']): void {
     window.clearTimeout(room.recoveryTimer);
     room.recoveryTimer = room.recoveryAttempts = 0;
     // Also close the gap between the initial history response and the first subscription.
-    if (room.needsRecovery) {
-      room.needsRecovery = false;
-      notify(room, (session) => session.onRecovery());
-    }
+    notify(room, (session) => session.onRecovery());
   } else {
-    room.needsRecovery = true;
     scheduleRecovery(room);
   }
 }
@@ -155,19 +149,14 @@ function getConnection(): PusherConnection {
   return connection;
 }
 
-function rememberSeenNativeId(channel: string, id: string): Set<string> {
+function rememberSeenNativeId(channel: string, id: string): void {
   let ids = seenNativeIds.get(channel);
   if (!ids) {
     ids = new Set();
     seenNativeIds.set(channel, ids);
     if (seenNativeIds.size > 20) seenNativeIds.delete(seenNativeIds.keys().next().value!);
   }
-  ids.add(id);
-  if (ids.size > maximumMessageIds) {
-    const oldest = ids.values().next().value;
-    if (oldest) ids.delete(oldest);
-  }
-  return ids;
+  rememberMessageId(ids, id);
 }
 
 function getRawNativeMessageMeta(value: unknown): { channel: string; id: string } | null {
@@ -191,11 +180,7 @@ function allSessionsHaveMessage(room: ChatRoom, id: string): boolean {
 /** Kick now inserts optimistic native entries using the client UUID message_ref before server confirmation. */
 export function ignoreOptimisticChatMessageId(id: string): void {
   if (!id) return;
-  ignoredOptimisticIds.add(id);
-  if (ignoredOptimisticIds.size > maximumOptimisticIds) {
-    const oldest = ignoredOptimisticIds.values().next().value;
-    if (oldest) ignoredOptimisticIds.delete(oldest);
-  }
+  rememberMessageId(ignoredOptimisticIds, id, maximumOptimisticIds);
   for (const [channel, snapshot] of nativeSnapshots) {
     const next = snapshot.filter((entry) => entry.id !== id);
     if (next.length !== snapshot.length) nativeSnapshots.set(channel, next);
@@ -290,7 +275,6 @@ export function connectChatEvents(options: ChatConnectionOptions): () => void {
       nativeAvailable: navigator.onLine && Boolean(nativeSnapshots.get(channel)?.length),
       recoveryTimer: 0,
       recoveryAttempts: 0,
-      needsRecovery: true,
     };
     rooms.set(channel, room);
   }

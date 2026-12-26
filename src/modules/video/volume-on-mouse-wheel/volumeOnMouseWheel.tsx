@@ -1,20 +1,14 @@
 import { watchReactComponents } from '~/composables/UseReactHook';
 import { createObjectId, getPlayerHost, hasMethods } from '~/composables/usePlayerHost';
 import { mountComponent } from '~/modules/mountComponent';
+import { volumePlayerMethods } from '~/modules/video/playerMedia';
+import type { VolumePlayer, VolumePlayerProps } from '~/modules/video/playerMedia';
 import { VolumePopup } from '~/modules/video/volume-on-mouse-wheel/components/VolumePopup';
-import type { VolumePlayer } from '~/modules/video/volume-on-mouse-wheel/useWheelVolume';
-
-interface PlayerProps {
-  videoPlayer?: unknown;
-  isCarousel?: boolean;
-}
-
-const volumePlayerMethods = ['getHTMLVideoElement', 'getVolume', 'isMuted', 'setVolume', 'setMuted'] as const;
 
 export function startVolumeOnMouseWheel(pageDocument: Document = document): () => void {
   const identify = createObjectId();
 
-  return watchReactComponents<PlayerProps, { host: HTMLElement; popupHost: HTMLElement; player: VolumePlayer }>({
+  return watchReactComponents<VolumePlayerProps, { host: HTMLElement; popupHost: HTMLElement; player: VolumePlayer }>({
     document: pageDocument,
     prop: 'videoPlayer',
     identify: (fiber) => {

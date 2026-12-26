@@ -4,7 +4,7 @@ import { log } from '~/lib/logger';
 
 interface AutosaveEditorOptions<Value> {
   defaultValue: Value;
-  load: () => Promise<Value | null>;
+  load: () => Promise<Value>;
   save: (value: Value) => Promise<void>;
   onClose: () => void;
 }
@@ -45,10 +45,8 @@ export function useAutosaveEditor<Value>({
         if (!active) return false;
         const storedValue = await load();
         if (!active) return false;
-        if (revision === 0 && storedValue !== null) {
-          latestValue = storedValue;
-          setValue(storedValue);
-        }
+        latestValue = storedValue;
+        setValue(storedValue);
         loaded = true;
         setReady(true);
         setError(null);

@@ -1,10 +1,10 @@
+@use 'editor-controls';
+
 .zenx-highlight-editor {
-  animation: zenx-highlight-message-in 160ms var(--zenx-ease);
+  animation: zenx-settings-popover-in 160ms var(--zenx-ease);
 
   .zenx-highlight-roles {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    @include editor-controls.choice-grid;
   }
 
   .zenx-highlight-role {
@@ -42,26 +42,6 @@
       line-height: 1.3;
       text-overflow: ellipsis;
       white-space: nowrap;
-    }
-  }
-}
-
-@keyframes zenx-highlight-message-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@media (max-width: 680px) {
-  .zenx-highlight-editor {
-    .zenx-highlight-roles {
-      grid-template-columns: 1fr;
     }
   }
 }

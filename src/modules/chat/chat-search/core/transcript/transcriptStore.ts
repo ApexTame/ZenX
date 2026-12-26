@@ -1,14 +1,8 @@
 import { decodeRollUpCaptions } from '~/modules/chat/chat-search/core/transcript/captionDecoder';
 import { createChapters } from '~/modules/chat/chat-search/core/transcript/chapters';
 import type { StreamNames } from '~/modules/chat/chat-search/core/transcript/chapterTopics';
-import { classifySongCues } from '~/modules/chat/chat-search/core/transcript/songDetector';
-import {
-  CueKindLyrics,
-  CueKindSpeech,
-  decodeCueKind,
-  EmptyTranscriptIndex,
-  LineGapBreakSeconds,
-} from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
+import { classifySongCues, CueKindLyrics } from '~/modules/chat/chat-search/core/transcript/songDetector';
+import { EmptyTranscriptIndex, LineGapBreakSeconds } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
 import type {
   RawVttCue,
   SubtitleSegment,
@@ -22,15 +16,12 @@ const LineWindowSeconds = 18;
 const LineMaxChars = 240;
 const LineSentenceBreakChars = 130;
 
-export function buildTranscriptLines(cues: TranscriptCue[], cueKinds?: Uint8Array): TranscriptLine[] {
-  if (!cues.length) return [];
-
+function buildTranscriptLines(cues: TranscriptCue[], cueKinds: Uint8Array): TranscriptLine[] {
   const lines: TranscriptLine[] = [];
   let start = cues[0]!.start;
   let end = cues[0]!.end;
   let firstCue = 0;
   let lastCue = 0;
-  let lineKindCode = cueKinds?.[0] ?? CueKindSpeech;
   let parts: string[] = [cues[0]!.text];
   let length = cues[0]!.text.length;
 
@@ -40,7 +31,7 @@ export function buildTranscriptLines(cues: TranscriptCue[], cueKinds?: Uint8Arra
       start,
       end,
       text: parts.join(' '),
-      kind: decodeCueKind(lineKindCode),
+      kind: cueKinds[firstCue] === CueKindLyrics ? 'lyrics' : 'speech',
       firstCue,
       lastCue,
     });
@@ -48,13 +39,10 @@ export function buildTranscriptLines(cues: TranscriptCue[], cueKinds?: Uint8Arra
 
   for (let i = 1; i < cues.length; i += 1) {
     const cue = cues[i]!;
-    const cueKindCode = cueKinds?.[i] ?? CueKindSpeech;
     const endedSentence = /[.!?]$/u.test(parts[parts.length - 1] ?? '');
-    // Always break display rows when transitioning into or out of detected song lyrics.
-    const lyricsBoundary = (cueKindCode === CueKindLyrics) !== (lineKindCode === CueKindLyrics);
 
     const shouldBreak =
-      lyricsBoundary ||
+      cueKinds[i] !== cueKinds[firstCue] ||
       cue.start - end >= LineGapBreakSeconds ||
       cue.start - start >= LineWindowSeconds ||
       length + cue.text.length + 1 > LineMaxChars ||
@@ -66,7 +54,6 @@ export function buildTranscriptLines(cues: TranscriptCue[], cueKinds?: Uint8Arra
       end = cue.end;
       firstCue = i;
       lastCue = i;
-      lineKindCode = cueKindCode;
       parts = [cue.text];
       length = cue.text.length;
     } else {
@@ -88,8 +75,7 @@ export function buildTranscriptIndexFromCues(
 ): TranscriptIndex {
   if (!cues.length) return EmptyTranscriptIndex;
 
-  const cueKinds = classifySongCues(cues);
-  const lines = buildTranscriptLines(cues, cueKinds);
+  const lines = buildTranscriptLines(cues, classifySongCues(cues));
   const normLines = new Array<string>(lines.length);
   const invertedIndex = new Map<string, number[]>();
   const lineTokenCounts = new Uint16Array(lines.length);
@@ -121,7 +107,6 @@ export function buildTranscriptIndexFromCues(
 
   return {
     cues,
-    cueKinds,
     lines,
     normLines,
     sections,
@@ -199,9 +184,7 @@ export class IncrementalTranscriptStore {
       for (const cue of cues) rawCues.push(cue);
     }
 
-    this.cachedSnapshot = rawCues.length
-      ? buildTranscriptIndexFromCues(decodeRollUpCaptions(rawCues), this.duration, this.names)
-      : EmptyTranscriptIndex;
+    this.cachedSnapshot = buildTranscriptIndexFromCues(decodeRollUpCaptions(rawCues), this.duration, this.names);
     this.dirty = false;
     // Seal only a successfully indexed, complete track. Late writes must not replace it with a partial index.
     if (this.loadedCount === this.segments.length) this.cuesBySegment = null;

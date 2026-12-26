@@ -1,13 +1,7 @@
-import { readEditorText, setEditorText } from '~/common/chat/chatEditor';
+import { readEditorText } from '~/common/chat/chatEditor';
 import { getChatHostFiber, watchChatInputs } from '~/common/chat/chatHost';
 import { findReactComponent, watchReactHost } from '~/composables/UseReactHook';
-import type { EditorState, KickEditor, KickEditorElement } from '~/types/editor';
-
-interface MessageDraft {
-  text: string;
-  editor?: KickEditor;
-  state?: EditorState;
-}
+import { captureDraft, restoreDraft, type MessageDraft } from '~/modules/chat/messageDraft';
 
 interface ChannelHistory {
   messages: MessageDraft[];
@@ -17,36 +11,13 @@ interface ChannelHistory {
 const historyLimit = 50;
 const channelLimit = 50;
 
-function captureDraft(input: KickEditorElement): MessageDraft {
-  const editor = input.__lexicalEditor;
-  return {
-    text: readEditorText(input),
-    editor,
-    state: editor?.getEditorState?.() ?? editor?._editorState,
-  };
-}
-
-function restoreDraft(input: KickEditorElement, draft: MessageDraft): void {
-  if (draft.editor && draft.editor === input.__lexicalEditor && draft.state && draft.editor.setEditorState) {
-    try {
-      draft.editor.setEditorState(draft.state);
-      draft.editor.focus();
-      return;
-    } catch {
-      // Fall back to text if Kick replaces the editor state.
-    }
-  }
-  setEditorText(draft.text, input);
-}
-
 function suggestionsOpen(input: HTMLElement, host: HTMLElement): boolean {
   if (readEditorText(input).startsWith('/')) return true;
   const native = findReactComponent<Record<string, unknown>>(
     (fiber) => fiber.memoizedProps?.id === 'chat-emote-suggestion-panel',
     getChatHostFiber(host),
   )?.stateNode;
-  const custom = host.querySelector<HTMLElement>('.zenx-autocomplete');
-  return [native, custom].some((panel) => panel instanceof HTMLElement && panel.getBoundingClientRect().height > 0);
+  return native instanceof HTMLElement && native.getBoundingClientRect().height > 0;
 }
 
 export function startSentMessageHistory(): () => void {

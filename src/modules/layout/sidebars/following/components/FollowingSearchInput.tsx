@@ -105,10 +105,8 @@ export function FollowingSearchInput(): React.JSX.Element | null {
     };
   }, []);
 
-  useLayoutEffect(() => {
-    setSidebarSearchQuery(activeQuery);
-    return (): void => setSidebarSearchQuery('');
-  }, [activeQuery]);
+  useLayoutEffect(() => setSidebarSearchQuery(activeQuery), [activeQuery]);
+  useLayoutEffect(() => () => setSidebarSearchQuery(''), []);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {

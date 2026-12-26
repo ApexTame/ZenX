@@ -1,5 +1,6 @@
 import { asRecord } from '~/common/objects';
 import { findReactComponent, getReactRoot, watchReactComponents } from '~/composables/UseReactHook';
+import { createObjectId } from '~/composables/usePlayerHost';
 
 interface MatureContentState {
   showMatureContent: boolean;
@@ -55,15 +56,7 @@ function attachMatureContentStore(store: MatureContentStore): () => void {
 
 export function startSkipMatureWarning(pageDocument: Document = document): () => void {
   const stores = new WeakMap<MatureContentStore, { users: number; dispose: () => void }>();
-  const storeIds = new WeakMap<MatureContentStore, number>();
-  let nextStoreId = 1;
-  const id = (store: MatureContentStore): number => {
-    const existing = storeIds.get(store);
-    if (existing !== undefined) return existing;
-    const assigned = nextStoreId++;
-    storeIds.set(store, assigned);
-    return assigned;
-  };
+  const id = createObjectId();
 
   const retain = (store: MatureContentStore): (() => void) => {
     let entry = stores.get(store);

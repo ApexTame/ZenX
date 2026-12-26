@@ -46,7 +46,10 @@
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
+}
 
+.zenx-search-loading,
+.zenx-transcript-progress {
   .progress-bar {
     height: 6px;
     overflow: hidden;
@@ -88,7 +91,7 @@
     }
 
     &[data-loading] svg {
-      animation: zenx-search-spin 700ms linear infinite;
+      animation: zenx-spin 700ms linear infinite;
     }
   }
 
@@ -140,7 +143,6 @@
     cursor: default;
 
     &[data-selected] {
-      background: var(--zenx-settings-hover);
       box-shadow: inset 2px 0 0 var(--zenx-accent);
     }
   }
@@ -179,7 +181,6 @@
 
   .zenx-chat-emote {
     max-height: 28px;
-    vertical-align: middle;
   }
 }
 
@@ -230,12 +231,6 @@
   }
 }
 
-@keyframes zenx-search-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 @keyframes zenx-search-context-open {
   from {
     grid-template-rows: 0fr;
@@ -261,6 +256,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .zenx-transcript-progress .progress-bar > div,
   .zenx-search-loading .progress-bar > div {
     transition: none;
   }

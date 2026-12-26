@@ -1,7 +1,8 @@
 import { useCallback, useId, useRef, useState } from 'react';
-import type { KeyboardEvent, RefObject } from 'react';
+import type { KeyboardEvent } from 'react';
 import { usePopoverDismiss, usePopoverPosition } from '~/composables/usePopover';
 import type { KickChannelSuggestion } from '~/lib/Kick/searchChannels';
+import type { ChannelPickerProps } from '~/UI/channel-picker/ChannelPicker';
 import { useChannelSuggestions } from '~/UI/channel-picker/useChannelSuggestions';
 
 export interface MenuGeometry {
@@ -10,19 +11,13 @@ export interface MenuGeometry {
   left: number;
   width: number;
   maxHeight: number;
-  placement: 'top' | 'bottom';
 }
 
-interface UseChannelPickerOptions {
-  query: string;
-  excluded: readonly string[];
-  disabled: boolean;
-  readOnly: boolean;
-  inputRef?: RefObject<HTMLInputElement | null>;
-  onChange: (value: string) => void;
-  onSelect: (channel: KickChannelSuggestion) => void;
-  onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
-}
+type UseChannelPickerOptions = Pick<
+  ChannelPickerProps,
+  'query' | 'excluded' | 'inputRef' | 'onChange' | 'onSelect' | 'onKeyDown'
+> &
+  Required<Pick<ChannelPickerProps, 'disabled' | 'readOnly'>>;
 
 export function useChannelPicker({
   query,
@@ -59,8 +54,8 @@ export function useChannelPicker({
     const left = Math.max(8, Math.min(preferredLeft, window.innerWidth - width - 8));
 
     return placement === 'top'
-      ? { bottom: window.innerHeight - rect.top + 6, left, width, maxHeight, placement }
-      : { top: rect.bottom + 6, left, width, maxHeight, placement };
+      ? { bottom: window.innerHeight - rect.top + 6, left, width, maxHeight }
+      : { top: rect.bottom + 6, left, width, maxHeight };
   }, []);
 
   const geometry = usePopoverPosition(expanded, pickerRef, calculatePosition);
@@ -133,12 +128,9 @@ export function useChannelPicker({
     }
 
     if (event.key === 'Enter' && expanded && safeActiveIndex >= 0) {
-      const selected = suggestions[safeActiveIndex];
-      if (selected) {
-        event.preventDefault();
-        selectChannel(selected);
-        return;
-      }
+      event.preventDefault();
+      selectChannel(suggestions[safeActiveIndex]);
+      return;
     }
 
     onKeyDown?.(event);

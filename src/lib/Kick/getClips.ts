@@ -3,7 +3,6 @@ import { createPromiseCache } from '~/lib/http';
 import { KickApi, kickJson } from '~/lib/Kick/request';
 
 export interface KickClipPreview {
-  id: string;
   title: string;
   creator: string;
   thumbnailUrl: string;
@@ -103,15 +102,13 @@ export async function getLegacyKickClipPlayback(
   };
 }
 
-export function normalizeKickClipPreview(value: unknown): KickClipPreview | null {
-  const clip = unwrapKickClipRecord(value);
-  const creator = asRecord(clip?.creator);
+export function normalizeKickClipPreview(clip: Record<string, unknown> | null): KickClipPreview | null {
   const id = readString(clip, 'id');
   const title = readString(clip, 'title');
-  const creatorName = readString(creator, 'username');
+  const creator = readString(clip?.creator, 'username');
   const thumbnailUrl = readString(clip, 'thumbnail_url');
 
-  return id && title && creatorName && thumbnailUrl ? { id, title, creator: creatorName, thumbnailUrl } : null;
+  return id && title && creator && thumbnailUrl ? { title, creator, thumbnailUrl } : null;
 }
 
 export async function getKickClipSource(clipId: string, signal?: AbortSignal): Promise<KickClipSource> {

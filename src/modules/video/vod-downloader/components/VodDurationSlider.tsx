@@ -10,7 +10,8 @@ interface VodDurationSliderProps {
   onChange: (start: number, end: number) => void;
 }
 
-type SliderHandle = 'start' | 'end';
+const handles = ['start', 'end'] as const;
+type SliderHandle = (typeof handles)[number];
 
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.min(Math.max(value, minimum), maximum);
@@ -31,8 +32,8 @@ export default function VodDurationSlider({
 }: VodDurationSliderProps): React.JSX.Element {
   const track = useRef<HTMLDivElement>(null);
   const maximum = Math.max(1, duration);
-  const startPercent = (start / maximum) * 100;
-  const endPercent = (end / maximum) * 100;
+  const percent = { start: (start / maximum) * 100, end: (end / maximum) * 100 };
+  const times = { start: formatMediaDownloadTime(start), end: formatMediaDownloadTime(end) };
 
   const updateHandle = (handle: SliderHandle, value: number): void => {
     if (handle === 'start') {
@@ -84,33 +85,26 @@ export default function VodDurationSlider({
       <div className="zenx-downloader-track" ref={track} onPointerDown={jumpToPointer}>
         <span
           className="zenx-downloader-selection"
-          style={{ left: `${startPercent}%`, width: `${endPercent - startPercent}%` }}
+          style={{ left: `${percent.start}%`, width: `${percent.end - percent.start}%` }}
         />
-        <button
-          className="start"
-          aria-label={`Download starts at ${formatMediaDownloadTime(start)}`}
-          title={formatMediaDownloadTime(start)}
-          disabled={disabled}
-          style={{ left: `${startPercent}%` }}
-          onKeyDown={(event) => handleKeyDown('start', event)}
-          onPointerDown={(event) => handlePointerDown('start', event)}
-          onPointerMove={(event) => handlePointerMove('start', event)}
-        />
-        <button
-          className="end"
-          aria-label={`Download ends at ${formatMediaDownloadTime(end)}`}
-          title={formatMediaDownloadTime(end)}
-          disabled={disabled}
-          style={{ left: `${endPercent}%` }}
-          onKeyDown={(event) => handleKeyDown('end', event)}
-          onPointerDown={(event) => handlePointerDown('end', event)}
-          onPointerMove={(event) => handlePointerMove('end', event)}
-        />
+        {handles.map((handle) => (
+          <button
+            key={handle}
+            className={handle}
+            aria-label={`Download ${handle === 'start' ? 'starts' : 'ends'} at ${times[handle]}`}
+            title={times[handle]}
+            disabled={disabled}
+            style={{ left: `${percent[handle]}%` }}
+            onKeyDown={(event) => handleKeyDown(handle, event)}
+            onPointerDown={(event) => handlePointerDown(handle, event)}
+            onPointerMove={(event) => handlePointerMove(handle, event)}
+          />
+        ))}
       </div>
       <div className="zenx-downloader-times">
-        <span>{formatMediaDownloadTime(start)}</span>
+        <span>{times.start}</span>
         <span>{formatMediaDownloadTime(end - start)} selected</span>
-        <span>{formatMediaDownloadTime(end)}</span>
+        <span>{times.end}</span>
       </div>
     </div>
   );

@@ -10,13 +10,18 @@ import {
 import type { ModuleEditorProps } from '~/modules/moduleDefinition';
 
 export function HighlightMessagesEditor({ onClose }: ModuleEditorProps): React.JSX.Element {
-  const { value, ready, error, updateValue, finishEditing } = useAutosaveEditor({
+  const {
+    value: settings,
+    ready,
+    error,
+    updateValue,
+    finishEditing,
+  } = useAutosaveEditor({
     defaultValue: DefaultHighlightMessageSettings,
     load: getHighlightMessageSettings,
     save: saveHighlightMessageSettings,
     onClose,
   });
-  const settings = value;
   const selectedRoles = HighlightMessageRoles.filter(({ id }) => settings[id]).length;
   const selectedRolesLabel =
     selectedRoles === 0

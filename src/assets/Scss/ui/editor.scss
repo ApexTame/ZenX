@@ -109,19 +109,9 @@
   font: inherit;
   font-size: 12px;
   text-align: left;
-  cursor: pointer;
 
-  &:hover,
-  &:focus-visible {
+  &:hover {
     background: var(--zenx-surface-active);
-  }
-
-  > span:first-child {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    overflow-wrap: anywhere;
   }
 
   .zenx-editor-row-title {

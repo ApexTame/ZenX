@@ -5,11 +5,7 @@ import type { FollowedChannel, SubscriberBadge } from '~/types/channel';
 interface KickChatroom {
   id: number;
   channel_id: number;
-  chat_mode: string;
   slow_mode: boolean;
-  followers_mode: boolean;
-  subscribers_mode: boolean;
-  emotes_mode: boolean;
   message_interval?: number | null;
 }
 
@@ -32,8 +28,6 @@ export interface FollowedChannelsPage {
   channels: FollowedChannel[];
   nextCursor: number | string | null;
 }
-
-export type FollowedChannelsRequest = (url: string, init: RequestInit) => Promise<Response>;
 
 export function normalizeChannelSlug(value: string): string {
   const normalized = value.trim().toLowerCase();
@@ -104,7 +98,6 @@ export async function getSubscriberBadges(slug: string, signal: AbortSignal): Pr
       return Number.isSafeInteger(id) && id > 0 && Number.isFinite(months)
         ? [
             {
-              id,
               months: Math.max(0, Math.trunc(months)),
               imageUrl: `https://files.kick.com/channel_subscriber_badges/${id}/original`,
             },
@@ -162,48 +155,33 @@ export function readFollowedChannelsPage(value: unknown): FollowedChannelsPage |
 
 export async function getFollowedChannels(
   signal: AbortSignal,
-  { request, overview = false }: { request?: FollowedChannelsRequest; overview?: boolean } = {},
+  { overview = false }: { overview?: boolean } = {},
 ): Promise<FollowedChannel[]> {
   const channels = new Map<string, FollowedChannel>();
   const visitedCursors = new Set<string>();
   let cursor: number | string | null = null;
 
-  try {
-    while (true) {
-      const url = new URL(`${KickApi.origin}/api/v2/channels/${overview ? 'followed-page' : 'followed'}`);
-      if (cursor !== null) url.searchParams.set('cursor', String(cursor));
+  while (true) {
+    const url = new URL(`${KickApi.origin}/api/v2/channels/${overview ? 'followed-page' : 'followed'}`);
+    if (cursor !== null) url.searchParams.set('cursor', String(cursor));
 
-      const rawPage = request
-        ? await (async (): Promise<unknown> => {
-            const response = await request(url.toString(), {
-              credentials: 'include',
-              headers: { Accept: 'application/json' },
-              signal,
-            });
-            if (!response.ok) throw new Error(`Followed channels request failed (${response.status}).`);
-            return response.json();
-          })()
-        : await kickJson(url, {
-            method: 'GET',
-            auth: true,
-            xsrf: true,
-            signal,
-            errorLabel: 'Followed channels request failed',
-          });
+    const rawPage = await kickJson(url, {
+      method: 'GET',
+      auth: true,
+      xsrf: true,
+      signal,
+      errorLabel: 'Followed channels request failed',
+    });
+    const page = readFollowedChannelsPage(rawPage);
+    if (!page) throw new Error('Followed channels response was invalid.');
 
-      const page = readFollowedChannelsPage(rawPage);
-      if (!page) throw new Error('Followed channels response was invalid.');
+    page.channels.forEach((channel) => channels.set(channel.channelSlug, channel));
+    if (page.nextCursor === null) break;
 
-      page.channels.forEach((channel) => channels.set(channel.channelSlug, channel));
-      if (page.nextCursor === null) break;
-
-      const cursorKey = String(page.nextCursor);
-      if (visitedCursors.has(cursorKey)) throw new Error('Followed channels pagination did not advance.');
-      visitedCursors.add(cursorKey);
-      cursor = page.nextCursor;
-    }
-  } catch (error) {
-    if (!signal.aborted) throw error;
+    const cursorKey = String(page.nextCursor);
+    if (visitedCursors.has(cursorKey)) throw new Error('Followed channels pagination did not advance.');
+    visitedCursors.add(cursorKey);
+    cursor = page.nextCursor;
   }
 
   return [...channels.values()];

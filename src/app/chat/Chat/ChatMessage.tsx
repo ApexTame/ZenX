@@ -6,7 +6,8 @@ import { ChatAutoMod } from '~/app/chat/Chat/ChatAutoMod';
 import { ChatReply } from '~/app/chat/Chat/ChatReply';
 import { ChatUser } from '~/app/chat/Chat/ChatUser';
 import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
-import { useChatContext, useOptionalChatDisplay } from '~/app/chat/ChatContext';
+import { getModerationLabel } from '~/common/chat/moderation';
+import { useChatContext, useChatDisplay } from '~/app/chat/ChatContext';
 import { getContrastColor } from '~/common/color';
 import { formatChatTimestamp } from '~/store/timestamps';
 import { DragToModerate } from '~/modules/chat/drag-to-moderate/components/DragToModerate';
@@ -27,13 +28,6 @@ interface HighlightStyle extends CSSProperties {
   '--zenx-highlight-contrast'?: string;
 }
 
-function getModerationLabel(state: ChatMessageValue['moderationState']): string | null {
-  if (state === 'deleted') return '(Deleted)';
-  if (state === 'banned') return '(Banned)';
-  if (state === 'timedout') return '(Timed out)';
-  return null;
-}
-
 export function ModerationLabel({ state }: { state: ChatMessageValue['moderationState'] }): React.JSX.Element {
   return (
     <>
@@ -51,9 +45,9 @@ export const ChatMessage = memo(function ChatMessage({
   children,
 }: ChatMessageProps): React.JSX.Element {
   const { moderation, settings, chatActions, state } = useChatContext();
-  const display = useOptionalChatDisplay();
+  const { dragToModerate, timestamps, replayStartedAt } = useChatDisplay();
   const canModerateMessage = moderation.canModerate(message);
-  const canDragToModerate = Boolean(display?.dragToModerate) && canModerateMessage;
+  const canDragToModerate = dragToModerate && canModerateMessage;
   const moderationState = showModerationState ? message.moderationState : undefined;
   const currentUsername = settings.currentUser?.username ?? null;
   const highlight = useMemo(
@@ -67,9 +61,8 @@ export const ChatMessage = memo(function ChatMessage({
     ? { '--zenx-highlight-color': highlight.color, '--zenx-highlight-contrast': getContrastColor(highlight.color) }
     : undefined;
   const onDelete = messageId ? () => moderation.delete(message) : undefined;
-  const timestamps = display?.timestamps;
-  const formattedTime = timestamps?.enabled
-    ? formatChatTimestamp(message.createdAt, timestamps.format, display?.replayStartedAt)
+  const formattedTime = timestamps.enabled
+    ? formatChatTimestamp(message.createdAt, timestamps.format, replayStartedAt)
     : '';
 
   const row = (
@@ -86,12 +79,7 @@ export const ChatMessage = memo(function ChatMessage({
       {!message.keywordMatch && highlight && (
         <span className="zenx-chat-message-highlight-label">{highlight.label}</span>
       )}
-      <span
-        className="zenx-user-message"
-        data-user-highlight={highlight ? '' : undefined}
-        data-deleted={moderationState ? '' : undefined}
-        data-moderation={moderationState ?? undefined}
-      >
+      <span className="zenx-user-message" data-deleted={moderationState ? '' : undefined}>
         {message.reply && <ChatReply message={message} />}
         {canModerateMessage && <InlineModeration message={message} moderation={moderation} onDelete={onDelete} />}
         {formattedTime && <span className="zenx-chat-message-timestamp">{formattedTime}</span>}

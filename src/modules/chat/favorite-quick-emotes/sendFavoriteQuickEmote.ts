@@ -10,7 +10,7 @@ interface ChatroomRequest {
 
 const chatroomRequests = new Map<string, ChatroomRequest>();
 
-function retainChatroom(channelSlug: string) {
+export function retainChatroom(channelSlug: string) {
   const normalizedSlug = channelSlug.toLocaleLowerCase();
   let request = chatroomRequests.get(normalizedSlug);
   if (!request) {
@@ -31,10 +31,6 @@ function retainChatroom(channelSlug: string) {
       request.controller.abort();
     },
   };
-}
-
-export function prepareFavoriteQuickEmoteSender(channelSlug: string): () => void {
-  return retainChatroom(channelSlug).release;
 }
 
 export async function sendFavoriteQuickEmote(channelSlug: string, emote: ChatEmote): Promise<void> {

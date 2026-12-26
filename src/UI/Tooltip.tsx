@@ -17,7 +17,6 @@ interface TooltipProps {
   variant?: TooltipVariant;
   placement?: TooltipPlacement;
   alignment?: TooltipAlignment;
-  followPointerX?: boolean;
   offset?: number;
 }
 
@@ -29,23 +28,19 @@ export function Tooltip({
   variant = 'kick',
   placement = 'top',
   alignment = 'center',
-  followPointerX = false,
   offset = variant === 'player' ? 2 : 8,
 }: TooltipProps): React.JSX.Element {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const visible = Boolean(anchor) && content !== null && content !== undefined;
-  const [pointerX, setPointerX] = useState<number | null>(null);
   const [position, setPosition] = useState<TooltipPosition>({ top: 0, left: 0, arrowOffset: 0, placement });
   const tooltipRef = useRef<HTMLDivElement | null>(null);
 
   const updatePosition = useCallback(
-    (tooltip: HTMLDivElement, x: number | null = pointerX): void => {
+    (tooltip: HTMLDivElement): void => {
       if (!anchor?.isConnected) return;
-      const bounds = anchor.getBoundingClientRect();
-      const reference = followPointerX && x !== null ? new DOMRect(x, bounds.top, 0, bounds.height) : bounds;
       setPosition(
         getTooltipPosition(
-          reference,
+          anchor.getBoundingClientRect(),
           tooltip.getBoundingClientRect(),
           placement,
           window.innerWidth,
@@ -55,7 +50,7 @@ export function Tooltip({
         ),
       );
     },
-    [alignment, anchor, followPointerX, offset, placement, pointerX],
+    [alignment, anchor, offset, placement],
   );
 
   const setTooltip = useCallback(
@@ -69,13 +64,8 @@ export function Tooltip({
   useEffect(() => {
     if (!anchor || !visible) return;
 
-    let x = pointerX;
     const update = (): void => {
-      if (tooltipRef.current) updatePosition(tooltipRef.current, x);
-    };
-    const move = (event: PointerEvent): void => {
-      x = event.clientX;
-      update();
+      if (tooltipRef.current) updatePosition(tooltipRef.current);
     };
     const hide = (): void => setAnchor(null);
     const hideOnScroll = (event: Event): void => {
@@ -89,23 +79,20 @@ export function Tooltip({
     };
     const resizeObserver = new ResizeObserver(update);
     if (tooltipRef.current) resizeObserver.observe(tooltipRef.current);
-    if (followPointerX) anchor.addEventListener('pointermove', move);
     window.addEventListener('resize', update);
     document.addEventListener('scroll', hideOnScroll, { capture: true, passive: true });
     document.addEventListener('pointerdown', hideOnPointerDown, true);
     return (): void => {
       resizeObserver.disconnect();
-      anchor.removeEventListener('pointermove', move);
       window.removeEventListener('resize', update);
       document.removeEventListener('scroll', hideOnScroll, true);
       document.removeEventListener('pointerdown', hideOnPointerDown, true);
     };
-  }, [anchor, followPointerX, pointerX, updatePosition, visible]);
+  }, [anchor, updatePosition, visible]);
 
   const trigger = cloneElement(children, {
     onPointerEnter: (event) => {
       children.props.onPointerEnter?.(event);
-      setPointerX(event.clientX);
       setAnchor(event.currentTarget);
     },
     onPointerLeave: (event) => {
@@ -114,7 +101,6 @@ export function Tooltip({
     },
     onFocus: (event) => {
       children.props.onFocus?.(event);
-      setPointerX(null);
       setAnchor(event.currentTarget);
     },
     onBlur: (event) => {

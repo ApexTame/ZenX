@@ -76,13 +76,9 @@ export function getSubscriptionText(profile: UserCardProfile): string | null {
     if (date) return `Subscribed since ${date}`;
   }
 
-  if (active) {
-    if (!months) return 'Subscribed';
-    return `Subscribed for ${formatLocaleNumber(months)} ${months === 1 ? 'month' : 'months'}`;
-  }
-
-  if (!months) return null;
-  return `Previously subscribed for ${formatLocaleNumber(months)} ${months === 1 ? 'month' : 'months'}`;
+  if (!months) return active ? 'Subscribed' : null;
+  const prefix = active ? 'Subscribed' : 'Previously subscribed';
+  return `${prefix} for ${formatLocaleNumber(months)} ${months === 1 ? 'month' : 'months'}`;
 }
 
 export function getUserCardDateKey(value: string): string {
@@ -121,13 +117,14 @@ interface GiftSubscriptionDialog {
 
 const paymentDialogEvent = 'openPaymentDialog';
 
-function getGiftSubscriptionDialog(
+export function openGiftSubscriptionDialog(
   channelSlug: string,
   channelId: number,
   chatroomId: number,
   recipient: Pick<KickChatSender, 'id' | 'username'>,
-): GiftSubscriptionDialog {
-  return {
+  closeUserCard: () => void,
+): void {
+  const detail: GiftSubscriptionDialog = {
     type: 'gift',
     channelSlug,
     channelId,
@@ -141,16 +138,6 @@ function getGiftSubscriptionDialog(
       },
     },
   };
-}
-
-export function openGiftSubscriptionDialog(
-  channelSlug: string,
-  channelId: number,
-  chatroomId: number,
-  recipient: Pick<KickChatSender, 'id' | 'username'>,
-  closeUserCard: () => void,
-): void {
-  const detail = getGiftSubscriptionDialog(channelSlug, channelId, chatroomId, recipient);
   closeUserCard();
   requestAnimationFrame(() => window.dispatchEvent(new CustomEvent(paymentDialogEvent, { detail })));
 }

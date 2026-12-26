@@ -11,7 +11,6 @@ export interface ReplaySegment {
   end: number;
   entries: ReplayEntry[];
   nextCursor: string | null;
-  exhausted: boolean;
 }
 
 export interface ReplaySegmentInput {
@@ -20,7 +19,6 @@ export interface ReplaySegmentInput {
   /** Oldest first, in Kick's order. */
   messages: ChatMessage[];
   nextCursor: string | null;
-  exhausted: boolean;
 }
 
 export function parseReplayTime(createdAt: string): number {
@@ -62,25 +60,13 @@ function assignDisplayTimes(entries: ReplayEntry[]): void {
   }
 }
 
-/** Count of entries with displayAt <= playhead. */
-export function upperBoundDisplayAt(entries: readonly ReplayEntry[], playhead: number): number {
+/** History coverage uses raw time. Visible rows use the paced display time. */
+export function upperBound(entries: readonly ReplayEntry[], target: number, field: 'time' | 'displayAt'): number {
   let low = 0;
   let high = entries.length;
   while (low < high) {
     const mid = (low + high) >>> 1;
-    if (entries[mid]!.displayAt <= playhead) low = mid + 1;
-    else high = mid;
-  }
-  return low;
-}
-
-/** Count of entries with raw message time <= target. */
-export function upperBoundTime(entries: readonly ReplayEntry[], target: number): number {
-  let low = 0;
-  let high = entries.length;
-  while (low < high) {
-    const mid = (low + high) >>> 1;
-    if (entries[mid]!.time <= target) low = mid + 1;
+    if (entries[mid]![field] <= target) low = mid + 1;
     else high = mid;
   }
   return low;
@@ -112,13 +98,12 @@ export function createReplayBuffer(vodStart: number, maxCachedMessages = 4_000) 
           evictIndex = index;
         }
       }
-      if (evictIndex < 0) break;
       const [removed] = segments.splice(evictIndex, 1);
       total -= removed!.entries.length;
     }
 
     if (active.entries.length > maxCachedMessages) {
-      const pivot = upperBoundDisplayAt(active.entries, playhead);
+      const pivot = upperBound(active.entries, playhead, 'displayAt');
       const keepBehind = Math.min(pivot, Math.floor(maxCachedMessages * 0.65));
       const sliceStart = Math.max(0, pivot - keepBehind);
       const sliceEnd = Math.min(active.entries.length, sliceStart + maxCachedMessages);
@@ -129,7 +114,6 @@ export function createReplayBuffer(vodStart: number, maxCachedMessages = 4_000) 
       active.entries = kept;
       if (trimmedStart && kept[0]) {
         active.start = kept[0].time;
-        active.exhausted = false;
         active.nextCursor = null;
       }
       if (trimmedEnd) {
@@ -147,9 +131,8 @@ export function createReplayBuffer(vodStart: number, maxCachedMessages = 4_000) 
     },
 
     hasHistoryAt(segment: ReplaySegment, playhead: number, minCount: number, fallbackSpanMs: number): boolean {
-      if (segment.exhausted || segment.start <= vodStart) return true;
       if (segment.start <= Math.max(vodStart, playhead - fallbackSpanMs)) return true;
-      return upperBoundTime(segment.entries, playhead) >= minCount;
+      return upperBound(segment.entries, playhead, 'time') >= minCount;
     },
 
     merge(input: ReplaySegmentInput, playhead: number): ReplaySegment {
@@ -190,28 +173,21 @@ export function createReplayBuffer(vodStart: number, maxCachedMessages = 4_000) 
 
       let mergedStart = rangeStart;
       let mergedEnd = rangeEnd;
-      let exhausted = input.exhausted || mergedStart <= vodStart;
       let oldestCursor = input.nextCursor;
-      let oldestStart = rangeStart;
 
       for (const segment of overlapping) {
         mergedEnd = Math.max(mergedEnd, segment.end);
-        if (segment.start < oldestStart || (segment.start === oldestStart && segment.exhausted)) {
-          oldestStart = segment.start;
+        if (segment.start < mergedStart) {
+          mergedStart = segment.start;
           oldestCursor = segment.nextCursor;
         }
-        if (segment.exhausted) exhausted = true;
-        mergedStart = Math.min(mergedStart, segment.start);
       }
-
-      if (mergedStart <= vodStart) exhausted = true;
 
       const merged: ReplaySegment = {
         start: mergedStart,
         end: mergedEnd,
         entries,
-        nextCursor: exhausted ? null : oldestCursor,
-        exhausted,
+        nextCursor: mergedStart <= vodStart ? null : oldestCursor,
       };
 
       segments = [...remaining, merged].sort((first, second) => first.start - second.start);

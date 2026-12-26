@@ -1,14 +1,20 @@
-import type { ChatAutoModeration } from '~/types/chat';
+import type { ChatAutoModeration, ChatMessage } from '~/types/chat';
 import type { ChatEvent } from '~/types/events';
 import { asRecord } from '~/common/objects';
 
 export interface MessageModerationDetails {
-  deleted: true;
   autoModeration?: ChatAutoModeration;
 }
 
 export interface DeletedMessageUpdate extends MessageModerationDetails {
   messageId: string;
+}
+
+export function getModerationLabel(state: ChatMessage['moderationState']): string | null {
+  if (state === 'deleted') return '(Deleted)';
+  if (state === 'banned') return '(Banned)';
+  if (state === 'timedout') return '(Timed out)';
+  return null;
 }
 
 export function formatAutoModRule(rule: string): string {
@@ -48,7 +54,6 @@ function collectRecords(value: unknown): Record<string, unknown>[] {
   const records: Record<string, unknown>[] = root === envelope ? [root] : [root, envelope];
   for (let index = 0; index < records.length; index += 1) {
     const record = records[index];
-    if (!record) continue;
     for (const key of nestedRecordKeys) {
       const nested = asRecord(record[key]);
       if (nested && !records.includes(nested)) records.push(nested);
@@ -123,10 +128,7 @@ function getModerationDetailsFromRecords(records: Record<string, unknown>[]): Me
   const deleted = autoModerated || hasTrue(records, deletedFlagKeys) || hasDeletedStatus(records);
   if (!deleted) return null;
 
-  return {
-    deleted: true,
-    ...(autoModerated ? { autoModeration: { rules } } : {}),
-  };
+  return autoModerated ? { autoModeration: { rules } } : {};
 }
 
 export function getMessageModerationDetails(value: unknown): MessageModerationDetails | null {
@@ -137,12 +139,7 @@ export function getDeletedMessageUpdate(value: unknown): DeletedMessageUpdate | 
   const records = collectRecords(value);
   const messageId = getMessageId(records);
   if (!messageId) return null;
-  const details = getModerationDetailsFromRecords(records);
-  return {
-    messageId,
-    deleted: true,
-    ...(details?.autoModeration ? { autoModeration: details.autoModeration } : {}),
-  };
+  return { messageId, ...getModerationDetailsFromRecords(records) };
 }
 
 type ModerationEventValue = Extract<ChatEvent, { kind: 'ban' | 'unban' | 'timeout' | 'untimeout' | 'clear-prevented' }>;

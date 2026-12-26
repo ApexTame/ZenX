@@ -9,7 +9,6 @@ import {
 } from '~/modules/layout/sidebars/core/kickSidebar';
 import type {
   NativeFollowingSnapshot,
-  NativeSidebar,
   NativeSidebarElement,
   NativeSidebarRows,
 } from '~/modules/layout/sidebars/core/kickSidebar';
@@ -21,7 +20,7 @@ import { NativeFollowingControls } from '~/modules/layout/sidebars/components/Na
 import type { FollowedChannel } from '~/types/channel';
 
 export interface SidebarView extends NativeFollowingSnapshot {
-  template: NativeSidebar | null;
+  templates: NativeSidebarRows | null;
   expanded: boolean;
   tabs: boolean;
   sort: boolean;
@@ -30,7 +29,7 @@ export interface SidebarView extends NativeFollowingSnapshot {
   tab: SidebarTab;
   ascending: boolean;
   favorites: SidebarFavoritesView | null;
-  retry: () => void;
+  load: () => void;
 }
 
 interface NativeFollowingViewProps {
@@ -46,7 +45,6 @@ interface NativeFollowingViewProps {
   onSelectTab: (tab: SidebarTab) => void;
   onToggleSort: () => void;
   onToggleGroup: (groupId: string) => void;
-  onRetry: () => void;
   onSetLimit: (limit: number) => void;
 }
 
@@ -67,9 +65,7 @@ function buildFollowingModel(view: SidebarView): FollowingModel {
   const pinned = new Set(view.favorites?.settings.channels.map(({ slug }) => slug));
   const channels = view.channels.filter((channel) => !pinned.has(channel.channelSlug));
   if (view.searchQuery) {
-    const matched = channels.filter((channel) =>
-      matchesFollowedChannel(channel.username, channel.channelSlug, view.searchQuery),
-    );
+    const matched = channels.filter(matchesFollowedChannel(view.searchQuery));
     return { tabsVisible: false, online: [], offline: [], sorted: matched };
   }
 
@@ -183,37 +179,27 @@ export class NativeFollowingView extends Component<NativeFollowingViewProps, Nat
     searchLoading: boolean,
     visibleCount: number,
   ): ReactNode {
+    let status: ReactNode;
     if (searchLoading) {
-      return (
-        <span key="status" data-zenx-following-control="" className="zenx-sidebar-tab-status">
-          Loading followed channels...
-        </span>
+      status = 'Loading followed channels...';
+    } else if (view.error) {
+      status = (
+        <button type="button" onClick={view.load}>
+          Could not load all channels. Retry
+        </button>
       );
+    } else if (searching && !visibleCount) {
+      status = 'No followed channels found.';
+    } else if (ready && !visibleCount) {
+      status = `No ${model.tabsVisible && view.tab === 'offline' ? 'offline' : 'online'} channels.`;
+    } else {
+      return null;
     }
-    if (view.error) {
-      return (
-        <span key="status" data-zenx-following-control="" className="zenx-sidebar-tab-status">
-          <button type="button" onClick={this.props.onRetry}>
-            Could not load all channels. Retry
-          </button>
-        </span>
-      );
-    }
-    if (searching && !visibleCount) {
-      return (
-        <span key="status" data-zenx-following-control="" className="zenx-sidebar-tab-status">
-          No followed channels found.
-        </span>
-      );
-    }
-    if (ready && !visibleCount && !searching) {
-      return (
-        <span key="status" data-zenx-following-control="" className="zenx-sidebar-tab-status">
-          No {model.tabsVisible && view.tab === 'offline' ? 'offline' : 'online'} channels.
-        </span>
-      );
-    }
-    return null;
+    return (
+      <span key="status" data-zenx-following-control="" className="zenx-sidebar-tab-status">
+        {status}
+      </span>
+    );
   }
 
   private renderFollowing(
@@ -245,7 +231,7 @@ export class NativeFollowingView extends Component<NativeFollowingViewProps, Nat
 
     const onlineRow = items.find((item) => isSidebarViewerCountProp(item.props.viewerCount)) ?? null;
     const offlineRow = items.find((item) => item.props.gaEvent === 'click_sidebar_offline_channel') ?? null;
-    this.templates = mergeNativeSidebarRows(this.templates, view.template?.rows);
+    this.templates = mergeNativeSidebarRows(this.templates, view.templates);
     this.templates = mergeNativeSidebarRows(this.templates, { online: onlineRow, offline: offlineRow });
 
     if (!custom) {

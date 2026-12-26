@@ -1,8 +1,3 @@
-/**
- * Small, shared console logger for the extension runtime.
- * Prefixes stay consistent so browser logs can be filtered by `[ZenX]`.
- */
-
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
 const levelColors: Record<LogLevel, string> = {
@@ -12,17 +7,9 @@ const levelColors: Record<LogLevel, string> = {
   error: '#FF3131',
 };
 
-type ConsoleMethod = (...arguments_: unknown[]) => void;
-
-function getConsoleMethod(level: LogLevel): ConsoleMethod {
-  if (level === 'debug') return globalThis.console.log.bind(globalThis.console);
-  if (level === 'info') return globalThis.console.info.bind(globalThis.console);
-  if (level === 'warn') return globalThis.console.warn.bind(globalThis.console);
-  return globalThis.console.error.bind(globalThis.console);
-}
-
 function write(level: LogLevel, message: string, arguments_: unknown[]): void {
-  getConsoleMethod(level)(
+  const method = level === 'debug' ? 'log' : level;
+  globalThis.console[method](
     '%c[ZenX]%c [%s]%c %s',
     'color: #4F69FF; font-weight: 700;',
     `color: ${levelColors[level]}; font-weight: 700;`,

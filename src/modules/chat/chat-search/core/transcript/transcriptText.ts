@@ -1,5 +1,3 @@
-const MusicTagPattern = /[♪♫]|[[(]\s*(?:music|singing|song|lyrics|instrumental)\s*[\])]/iu;
-
 function foldTranscriptText(value: string): string {
   return value
     .toLowerCase()
@@ -60,11 +58,6 @@ export function buildNormalizedMap(raw: string): {
   }
 
   return { norm, normToRawStart, normToRawEnd };
-}
-
-/** Checks for caption tags such as "[music]" or "♪" that mark sung words. */
-export function hasMusicTag(text: string): boolean {
-  return MusicTagPattern.test(text);
 }
 
 export function capitalizeFirstLetter(phrase: string): string {

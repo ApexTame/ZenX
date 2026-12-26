@@ -47,12 +47,14 @@ export function useChatInteractions(): ChatInteractions {
   return context;
 }
 
-export function useOptionalChatDisplay(): ChatDisplayConfig | null {
-  return useContext(ChatDisplayContext);
+export function useChatDisplay(): ChatDisplayConfig {
+  const display = useContext(ChatDisplayContext);
+  if (!display) throw new Error('Chat display settings are unavailable outside ChatApp.');
+  return display;
 }
 
 export function useChatItems(timeline: ChatTimeline) {
-  return useSyncExternalStore(timeline.subscribe, timeline.getItems, timeline.getItems);
+  return useSyncExternalStore(timeline.subscribe, timeline.getItems);
 }
 
 export function getKicksMessage(
@@ -80,5 +82,5 @@ export function getKicksMessage(
 }
 
 export function useFirstLiveMessageId(timeline: ChatTimeline): string | null {
-  return useSyncExternalStore(timeline.subscribe, timeline.getFirstLiveMessageId, timeline.getFirstLiveMessageId);
+  return useSyncExternalStore(timeline.subscribe, timeline.getFirstLiveMessageId);
 }

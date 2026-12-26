@@ -3,8 +3,7 @@ import type { NukeAction, NukeDefaults, NukeEnteredTokens, NukeParsedCommand } f
 
 interface Token {
   raw: string;
-  quoted: boolean;
-  regex: boolean;
+  plain: boolean;
 }
 
 const DurationTokenPattern = /^\d+[smhd]$/iu;
@@ -41,7 +40,7 @@ function tokenizeInput(input: string): Token[] {
         i += 1;
       }
       if (!closed) throw new Error('Close the quoted phrase.');
-      tokens.push({ raw: input.slice(start, i), quoted: true, regex: false });
+      tokens.push({ raw: input.slice(start, i), plain: false });
       continue;
     }
 
@@ -66,18 +65,18 @@ function tokenizeInput(input: string): Token[] {
         i += 1;
       }
       if (!closed) throw new Error('Close the regex with /flags.');
-      tokens.push({ raw: input.slice(start, i), quoted: false, regex: true });
+      tokens.push({ raw: input.slice(start, i), plain: false });
       continue;
     }
 
     while (i < input.length && !/\s/u.test(input[i]!)) i += 1;
-    tokens.push({ raw: input.slice(start, i), quoted: false, regex: false });
+    tokens.push({ raw: input.slice(start, i), plain: true });
   }
 
   return tokens;
 }
 
-function unquote(raw: string): string {
+export function unquote(raw: string): string {
   if (raw.length >= 2 && (raw[0] === '"' || raw[0] === "'") && raw[raw.length - 1] === raw[0]) {
     return raw.slice(1, -1).replace(/\\(["'\\])/gu, '$1');
   }
@@ -85,7 +84,7 @@ function unquote(raw: string): string {
 }
 
 function isPlainWindow(token: Token | undefined): token is Token {
-  return Boolean(token && !token.quoted && !token.regex && WindowTokenPattern.test(token.raw));
+  return Boolean(token?.plain && WindowTokenPattern.test(token.raw));
 }
 
 function parseTimeoutMinutes(raw: string): number {
@@ -98,7 +97,6 @@ function parseTimeoutMinutes(raw: string): number {
 
 function parseTimeWindow(raw: string, defaults: NukeDefaults): { pastSeconds: number; futureSeconds: number } {
   const parts = raw.split(':');
-  if (parts.length > 2) throw new Error('Use 5m or 5m:2m for past:future.');
 
   const past = parseDurationSeconds(parts[0]!);
   const future = parts.length === 2 ? parseDurationSeconds(parts[1]!) : defaults.futureSeconds;
@@ -109,12 +107,22 @@ function parseTimeWindow(raw: string, defaults: NukeDefaults): { pastSeconds: nu
   return { pastSeconds: past, futureSeconds: future };
 }
 
-function parseActionToken(token: Token): { action: NukeAction; timeoutMinutes: number | null } | null {
-  if (token.quoted || token.regex) return null;
-  const lower = token.raw.toLowerCase();
-  if (isNukeAction(lower)) return { action: lower, timeoutMinutes: null };
-  if (DurationTokenPattern.test(lower)) return { action: 'timeout', timeoutMinutes: parseTimeoutMinutes(lower) };
-  return null;
+function isActionOrDuration(token: Token): boolean {
+  return isNukeAction(token.raw.toLowerCase()) || DurationTokenPattern.test(token.raw);
+}
+
+function findPatternEnd(tokens: Token[], start: number): number {
+  if (!tokens[start]!.plain) return start + 1;
+  // The first explicit suffix ends the phrase. Action words after its window belong to the reason.
+  for (let i = start + 1; i < tokens.length; i += 1) {
+    const token = tokens[i]!;
+    if (start === 0) {
+      if (isActionOrDuration(token) || (token.raw.includes(':') && isPlainWindow(token))) return i;
+    } else if ((token.raw !== '0' || i === tokens.length - 1) && isPlainWindow(token)) {
+      return i;
+    }
+  }
+  return tokens.length;
 }
 
 function parseSubcommand(trimmed: string): NukeParsedCommand | null {
@@ -127,58 +135,9 @@ function parseSubcommand(trimmed: string): NukeParsedCommand | null {
   if (id !== null && (!Number.isSafeInteger(id) || id < 1)) {
     throw new Error('Use a positive numeric ID or quote the phrase to search for it.');
   }
-  if (verb === 'stop' || verb === 'cancel' || verb === 'clear') return { kind: 'stop', id, error: null };
-  if (verb === 'status' || verb === 'list') return { kind: 'status', error: null };
-  return { kind: 'undo', id, error: null };
-}
-
-function consumeActionAndTail(
-  tokens: Token[],
-  startIndex: number,
-  defaults: NukeDefaults,
-  entered: NukeEnteredTokens,
-): { action: NukeAction; timeoutMinutes: number; pastSeconds: number; futureSeconds: number; reason: string } {
-  let action = defaults.action;
-  let timeoutMinutes = defaults.timeoutMinutes;
-  let pastSeconds = defaults.pastSeconds;
-  let futureSeconds = defaults.futureSeconds;
-  let reason = defaults.reason;
-  let cursor = startIndex;
-
-  const parsedAction = tokens[cursor] ? parseActionToken(tokens[cursor]!) : null;
-  if (parsedAction) {
-    action = parsedAction.action;
-    entered.action = tokens[cursor]!.raw;
-    cursor += 1;
-    if (parsedAction.timeoutMinutes !== null) {
-      timeoutMinutes = parsedAction.timeoutMinutes;
-    } else if (action === 'timeout' && tokens[cursor] && DurationTokenPattern.test(tokens[cursor]!.raw)) {
-      timeoutMinutes = parseTimeoutMinutes(tokens[cursor]!.raw);
-      entered.action = `${action} ${tokens[cursor]!.raw}`;
-      cursor += 1;
-    }
-  }
-
-  if (isPlainWindow(tokens[cursor])) {
-    ({ pastSeconds, futureSeconds } = parseTimeWindow(tokens[cursor]!.raw, defaults));
-    entered.time = tokens[cursor]!.raw;
-    cursor += 1;
-  } else if (
-    !tokens[0]!.quoted &&
-    !tokens[0]!.regex &&
-    tokens.slice(cursor).some((token) => isNukeAction(token.raw.toLowerCase()) || DurationTokenPattern.test(token.raw))
-  ) {
-    throw new Error('Quote the phrase to separate it from the action and reason.');
-  }
-
-  if (cursor < tokens.length) {
-    reason = tokens
-      .slice(cursor)
-      .map((token) => unquote(token.raw))
-      .join(' ');
-  }
-
-  return { action, timeoutMinutes, pastSeconds, futureSeconds, reason };
+  if (verb === 'stop' || verb === 'cancel' || verb === 'clear') return { kind: 'stop', id };
+  if (verb === 'status' || verb === 'list') return { kind: 'status' };
+  return { kind: 'undo', id };
 }
 
 /**
@@ -198,89 +157,60 @@ export function parseNukeCommand(argumentsText: string, defaults: NukeDefaults):
     const tokens = tokenizeInput(trimmed);
     if (!tokens.length) throw new Error('Enter a phrase or /regex/i to nuke.');
 
-    let action = defaults.action;
-    let timeoutMinutes = defaults.timeoutMinutes;
-    let pastSeconds = defaults.pastSeconds;
-    let futureSeconds = defaults.futureSeconds;
-    let reason = defaults.reason;
-    let pattern = '';
+    let { action, timeoutMinutes, pastSeconds, futureSeconds, reason } = defaults;
 
-    const leadingAction = parseActionToken(tokens[0]!);
-    if (leadingAction) {
-      // Action-first shorthand: /nuke ban <pattern> [past:future] [reason]
-      action = leadingAction.action;
-      entered.action = tokens[0]!.raw;
-      let cursor = 1;
-      if (leadingAction.timeoutMinutes !== null) {
-        timeoutMinutes = leadingAction.timeoutMinutes;
-      } else if (action === 'timeout' && tokens[cursor] && DurationTokenPattern.test(tokens[cursor]!.raw)) {
-        timeoutMinutes = parseTimeoutMinutes(tokens[cursor]!.raw);
-        entered.action = `${action} ${tokens[cursor]!.raw}`;
-        cursor += 1;
-      }
-
-      const rest = tokens.slice(cursor);
-      const first = rest[0];
-      if (!first || (first.raw !== '0' && isPlainWindow(first))) {
-        throw new Error('Enter a phrase or /regex/i after the action.');
-      }
-      const windowIndex = rest.findIndex(
-        (token, index) => index > 0 && (token.raw !== '0' || index === rest.length - 1) && isPlainWindow(token),
-      );
-      const end = first.quoted || first.regex ? 1 : windowIndex < 0 ? rest.length : windowIndex;
-      pattern = rest
-        .slice(0, end)
-        .map((token) => token.raw)
-        .join(' ');
-      let next = end;
-      if (isPlainWindow(rest[next])) {
-        ({ pastSeconds, futureSeconds } = parseTimeWindow(rest[next]!.raw, defaults));
-        entered.time = rest[next]!.raw;
-        next += 1;
-      }
-      if (next < rest.length) {
-        reason = rest
-          .slice(next)
-          .map((token) => unquote(token.raw))
-          .join(' ');
-      }
-    } else if (tokens[0]!.quoted || tokens[0]!.regex) {
-      // 7TV quoted/regex pattern-first: /nuke /regex/i [action] [past:future] [reason]
-      pattern = tokens[0]!.raw;
-      ({ action, timeoutMinutes, pastSeconds, futureSeconds, reason } = consumeActionAndTail(
-        tokens,
-        1,
-        defaults,
-        entered,
-      ));
-    } else {
-      // 7TV plain phrase pattern-first: /nuke something bad [action] [past:future] [reason]
-      // The first explicit suffix ends the phrase. Action words after its window belong to the reason.
-      const tailIndex = tokens.findIndex(
-        (token, index) =>
-          index > 0 &&
-          (isNukeAction(token.raw.toLowerCase()) ||
-            DurationTokenPattern.test(token.raw) ||
-            (token.raw.includes(':') && isPlainWindow(token))),
-      );
-      if (tailIndex >= 1) {
-        pattern = tokens
-          .slice(0, tailIndex)
-          .map((token) => token.raw)
-          .join(' ');
-        ({ action, timeoutMinutes, pastSeconds, futureSeconds, reason } = consumeActionAndTail(
-          tokens,
-          tailIndex,
-          defaults,
-          entered,
-        ));
+    const consumeAction = (index: number): number => {
+      const token = tokens[index];
+      if (!token?.plain) return index;
+      const lower = token.raw.toLowerCase();
+      if (isNukeAction(lower)) {
+        action = lower;
+        entered.action = token.raw;
+        const duration = tokens[index + 1];
+        if (action === 'timeout' && duration && DurationTokenPattern.test(duration.raw)) {
+          timeoutMinutes = parseTimeoutMinutes(duration.raw);
+          entered.action = `${action} ${duration.raw}`;
+          return index + 2;
+        }
+      } else if (DurationTokenPattern.test(lower)) {
+        action = 'timeout';
+        timeoutMinutes = parseTimeoutMinutes(lower);
+        entered.action = token.raw;
       } else {
-        pattern = tokens.map((token) => token.raw).join(' ');
+        return index;
       }
+      return index + 1;
+    };
+
+    const start = consumeAction(0);
+    const actionFirst = start > 0;
+    const first = tokens[start];
+    if (!first || (actionFirst && first.raw !== '0' && isPlainWindow(first))) {
+      throw new Error('Enter a phrase or /regex/i after the action.');
+    }
+
+    const end = findPatternEnd(tokens, start);
+    const pattern = tokens
+      .slice(start, end)
+      .map((token) => token.raw)
+      .join(' ');
+    let cursor = actionFirst ? end : consumeAction(end);
+    const windowToken = tokens[cursor];
+    const hasWindow = isPlainWindow(windowToken);
+    if (hasWindow) {
+      ({ pastSeconds, futureSeconds } = parseTimeWindow(windowToken.raw, defaults));
+      entered.time = windowToken.raw;
+      cursor += 1;
+    }
+    if (cursor < tokens.length) {
+      const tail = tokens.slice(cursor);
+      if (!actionFirst && first.plain && !hasWindow && tail.some(isActionOrDuration)) {
+        throw new Error('Quote the phrase to separate it from the action and reason.');
+      }
+      reason = tail.map((token) => unquote(token.raw)).join(' ');
     }
 
     entered.pattern = pattern;
-    if (!pattern) throw new Error('Enter a phrase or /regex/i to nuke.');
     if (pastSeconds === 0 && futureSeconds === 0) {
       throw new Error('Past and follow-up windows cannot both be 0.');
     }
@@ -298,7 +228,6 @@ export function parseNukeCommand(argumentsText: string, defaults: NukeDefaults):
         protectRoles: defaults.protectRoles,
       },
       entered,
-      error: null,
     };
   } catch (error) {
     return {

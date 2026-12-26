@@ -1,3 +1,4 @@
+import { parseHlsAttributes } from '~/common/hls';
 import type {
   ParsedSubtitlePlaylist,
   RawVttCue,
@@ -17,19 +18,6 @@ const HtmlEntities: Record<string, string> = {
 
 const CueTimingPattern = /^(\d{1,2}:)?\d{2}:\d{2}[.,]\d{3}\s+-->\s+(\d{1,2}:)?\d{2}:\d{2}[.,]\d{3}/u;
 
-function parseAttributes(value: string): Record<string, string> {
-  const attributes: Record<string, string> = {};
-  const pattern = /([A-Z0-9-]+)=("[^"]*"|[^,]*)/gu;
-
-  for (const match of value.matchAll(pattern)) {
-    const key = match[1];
-    const rawValue = match[2];
-    if (key && rawValue) attributes[key] = rawValue.replace(/^"|"$/gu, '');
-  }
-
-  return attributes;
-}
-
 export function parseSubtitleTracks(playlist: string, manifestUrl: string): SubtitleTrack[] {
   const lines = playlist.replace(/\r\n?/gu, '\n').split('\n');
   const seenUrls = new Set<string>();
@@ -39,7 +27,7 @@ export function parseSubtitleTracks(playlist: string, manifestUrl: string): Subt
     const line = rawLine.trim();
     if (!line.startsWith('#EXT-X-MEDIA:')) continue;
 
-    const attributes = parseAttributes(line.slice('#EXT-X-MEDIA:'.length));
+    const attributes = parseHlsAttributes(line.slice('#EXT-X-MEDIA:'.length));
     if (attributes.TYPE !== 'SUBTITLES' || !attributes.URI) continue;
 
     let playlistUrl: string;
@@ -69,7 +57,6 @@ export function parseSubtitleTracks(playlist: string, manifestUrl: string): Subt
 }
 
 export function pickDefaultSubtitleTrack(tracks: SubtitleTrack[], vodLanguage?: string | null): SubtitleTrack | null {
-  if (!tracks.length) return null;
   const vodLang = vodLanguage?.trim().slice(0, 2).toLowerCase();
   const browserLang = (typeof navigator !== 'undefined' ? navigator.language : 'en').split('-')[0]?.toLowerCase();
 
@@ -151,10 +138,7 @@ function cleanCueText(raw: string): string {
 }
 
 export function parseWebVttCues(vtt: string, segment?: SubtitleSegment): RawVttCue[] {
-  const lines = vtt
-    .replace(/^\uFEFF/u, '')
-    .replace(/\r\n?/gu, '\n')
-    .split('\n');
+  const lines = vtt.replace(/\r\n?/gu, '\n').split('\n');
   const cues: RawVttCue[] = [];
   let cursor = 0;
 
@@ -167,7 +151,6 @@ export function parseWebVttCues(vtt: string, segment?: SubtitleSegment): RawVttC
 
     const [startRaw, restRaw] = line.split('-->');
     cursor += 1;
-    if (!startRaw || !restRaw) continue;
 
     const start = parseVttTimestamp(startRaw);
     const end = parseVttTimestamp(restRaw.trim().split(/\s+/u)[0] ?? '');

@@ -32,7 +32,7 @@ export function useUserCardHistory(
     [timeline, userId],
   );
   const getSnapshot = useCallback(() => timeline.getUserMessages(userId), [timeline, userId]);
-  const sessionMessages = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const sessionMessages = useSyncExternalStore(subscribe, getSnapshot);
   const scope = useMemo(
     () => ({ userId, channelId, canViewHistory, timeline }),
     [userId, channelId, canViewHistory, timeline],
@@ -42,10 +42,11 @@ export function useUserCardHistory(
   const request = useRef<{ scope: HistoryScope; controller: AbortController; busy: boolean } | null>(null);
 
   useEffect(() => {
+    if (!scope.canViewHistory) return;
     const next = new AbortController();
     const session = { scope, controller: next, busy: true };
     request.current = session;
-    (scope.canViewHistory && scope.channelId
+    (scope.channelId
       ? getUserMessageHistory(scope.channelId, scope.userId, 0, next.signal)
       : Promise.resolve({ messages: [], cursor: null })
     )
@@ -69,7 +70,6 @@ export function useUserCardHistory(
     const session = request.current;
     if (
       !channelId ||
-      !canViewHistory ||
       history.cursor === null ||
       !session ||
       session.scope !== scope ||
@@ -107,19 +107,19 @@ export function useUserCardHistory(
       .finally(() => {
         session.busy = false;
       });
-  }, [canViewHistory, channelId, history.cursor, userId, scope]);
+  }, [channelId, history.cursor, userId, scope]);
   const messages = useMemo(
-    () => mergeUserCardMessages(canViewHistory ? history.messages : [], sessionMessages),
-    [canViewHistory, history.messages, sessionMessages],
+    () => mergeUserCardMessages(history.messages, sessionMessages),
+    [history.messages, sessionMessages],
   );
   return {
     messages,
     restricted: hasActiveUserModeration(sessionMessages),
     loading: canViewHistory && history.status === 'loading',
-    loadingMore: canViewHistory && history.status === 'loading-more',
+    loadingMore: history.status === 'loading-more',
     historyVersion: history.version,
-    hasMore: canViewHistory && history.status !== 'error' && history.cursor !== null && history.cursor > 0,
-    error: canViewHistory && history.status === 'error',
+    hasMore: history.status !== 'error' && history.cursor !== null && history.cursor > 0,
+    error: history.status === 'error',
     retry: loadMore,
     loadMore,
   };

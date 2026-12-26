@@ -1,0 +1,42 @@
+@mixin button {
+  color: var(--zenx-text);
+  background: var(--zenx-surface-active);
+  border: 0;
+  border-radius: var(--zenx-radius-large);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    color 140ms ease,
+    background-color 140ms ease;
+}
+
+@mixin icon-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  color: var(--zenx-text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--zenx-radius);
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--zenx-text);
+    background: var(--zenx-surface-active);
+  }
+}
+
+@mixin avatar {
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  img.bundled {
+    transform: scale(1.25);
+  }
+}

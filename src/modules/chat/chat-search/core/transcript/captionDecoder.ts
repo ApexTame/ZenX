@@ -13,10 +13,6 @@ interface CaptionScreen {
   end: number;
 }
 
-function splitWords(text: string): string[] {
-  return text.split(/\s+/u).filter(Boolean);
-}
-
 /** Finds how many leading words of `next` are already on screen, or 0 when the screen shows new text. */
 function countShownWords(shown: string[], next: string[]): { count: number; finishesWord: boolean } {
   for (let dropped = 0; dropped < shown.length; dropped += 1) {
@@ -59,8 +55,7 @@ export function decodeRollUpCaptions(rawCues: RawVttCue[]): TranscriptCue[] {
   const screen: CaptionScreen = { words: [], end: -Infinity };
 
   for (const raw of [...rawCues].sort((a, b) => a.start - b.start || a.end - b.end)) {
-    const words = splitWords(raw.text);
-    if (!words.length) continue;
+    const words = raw.text.split(' ');
     const pause = raw.start - screen.end;
     const visible = pause < RedrawSeconds ? screen.words : [];
     const shown = countShownWords(visible, words);

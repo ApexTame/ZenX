@@ -1,3 +1,5 @@
+import { isRecord } from '~/common/objects';
+
 export interface KickMessageListProps extends Record<string, unknown> {
   messages?: unknown[];
   children?: (message: unknown) => unknown;
@@ -60,10 +62,6 @@ export interface NativeThreadBridgeHandle {
 export type NativeThreadBridgeRef = (bridge: NativeThreadBridgeHandle | null) => void;
 
 const defaultReactElementSymbol = Symbol.for('react.transitional.element');
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value && typeof value === 'object' && !Array.isArray(value));
-}
 
 function isKickMessage(value: unknown): boolean {
   const record = isRecord(value) ? value : null;

@@ -7,18 +7,18 @@ export default defineModules(['Layout', 'Sidebar'], {
   'sidebar-online-offline': toggle({
     label: 'Online/Offline Tabs',
     description: 'Separate followed channels into Online and Offline tabs.',
-    start: () => acquireSidebarFeature('tabs'),
+    start: acquireSidebarFeature,
   }),
   'sidebar-viewer-sort': toggle({
     label: 'Sidebar Viewer Sorting',
     description: 'Sort followed channels by viewer count.',
-    start: () => acquireSidebarFeature('sort'),
+    start: acquireSidebarFeature,
   }),
   'sidebar-following-tools': toggle({
     label: 'Following Search',
     description: 'Search followed channels. Press Ctrl + Shift + F to focus.',
     start: () => {
-      const stopSidebar = acquireSidebarFeature('search');
+      const stopSidebar = acquireSidebarFeature();
       const search = mountComponent(document.body, <FollowingSearchInput />);
       return (): void => {
         search.unmount();

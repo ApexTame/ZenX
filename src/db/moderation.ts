@@ -5,12 +5,8 @@ import { log } from '~/lib/logger';
 
 export type { ModerationHideRecord } from '~/db/idb';
 
-function normalizeChannel(channelSlug: string): string {
-  return channelSlug.toLocaleLowerCase();
-}
-
 function getHideKey(channelSlug: string, kind: ModerationHideRecord['kind'], target: string): string {
-  return `${normalizeChannel(channelSlug)}:${kind}:${target.toLocaleLowerCase()}`;
+  return `${channelSlug}:${kind}:${target}`;
 }
 
 export async function getModeratedChannels(): Promise<string[]> {
@@ -47,9 +43,9 @@ async function saveModerationHide(record: ModerationHideRecord): Promise<void> {
 }
 
 export async function hideModeratedMessage(channelSlug: string, messageId: string): Promise<void> {
-  const normalizedChannel = normalizeChannel(channelSlug);
+  const normalizedChannel = channelSlug.toLocaleLowerCase();
   await saveModerationHide({
-    key: getHideKey(normalizedChannel, 'message', messageId),
+    key: getHideKey(normalizedChannel, 'message', messageId.toLocaleLowerCase()),
     channelSlug: normalizedChannel,
     kind: 'message',
     target: messageId,
@@ -58,7 +54,7 @@ export async function hideModeratedMessage(channelSlug: string, messageId: strin
 }
 
 export async function hideModeratedUser(channelSlug: string, username: string): Promise<void> {
-  const normalizedChannel = normalizeChannel(channelSlug);
+  const normalizedChannel = channelSlug.toLocaleLowerCase();
   const normalizedUsername = username.toLocaleLowerCase();
   await saveModerationHide({
     key: getHideKey(normalizedChannel, 'user', normalizedUsername),
@@ -71,7 +67,8 @@ export async function hideModeratedUser(channelSlug: string, username: string): 
 
 export async function clearModeratedUser(channelSlug: string, username: string): Promise<void> {
   try {
-    await database.moderationHides.delete(getHideKey(channelSlug, 'user', username));
+    const slug = channelSlug.toLocaleLowerCase();
+    await database.moderationHides.delete(getHideKey(slug, 'user', username.toLocaleLowerCase()));
   } catch (error) {
     log.warn('Could not clear moderation hide (site/kick)', error);
   }
@@ -101,7 +98,8 @@ export async function clearInactiveModerationHide(
 
 export async function getModerationHides(channelSlug: string): Promise<ModerationHideRecord[]> {
   try {
-    const records = await database.moderationHides.where('channelSlug').equals(normalizeChannel(channelSlug)).toArray();
+    const slug = channelSlug.toLocaleLowerCase();
+    const records = await database.moderationHides.where('channelSlug').equals(slug).toArray();
     const now = Date.now();
     const repairKeys: string[] = [];
     const normalized = records.map((record) => {
