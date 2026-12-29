@@ -10,6 +10,7 @@ export function ModeratedChannelsEditor(): React.JSX.Element {
   const [channels, setChannels] = useState<string[] | null>();
   const [channelInput, setChannelInput] = useState('');
   const [message, setMessage] = useState('');
+  const [failedRemoval, setFailedRemoval] = useState('');
   const [checking, setChecking] = useState(false);
   const accessRequest = useRef<AbortController | null>(null);
   const searchId = useId();
@@ -103,6 +104,11 @@ export function ModeratedChannelsEditor(): React.JSX.Element {
         )}
       </form>
       <h3 className="zenx-moderated-title">Saved channels</h3>
+      {failedRemoval && channels?.includes(failedRemoval) && (
+        <span className="zenx-editor-empty" role="alert">
+          Could not remove {failedRemoval}. Try again.
+        </span>
+      )}
       {channels === undefined ? (
         <span className="zenx-editor-empty">Loading channels…</span>
       ) : channels === null ? (
@@ -125,9 +131,11 @@ export function ModeratedChannelsEditor(): React.JSX.Element {
                 type="button"
                 className="zenx-editor-button"
                 aria-label={`Remove ${channel}`}
-                onClick={() =>
-                  deleteModeratedChannel(channel).catch(() => setMessage(`Could not remove ${channel}. Try again.`))
-                }
+                onClick={() => {
+                  setMessage('');
+                  setFailedRemoval('');
+                  deleteModeratedChannel(channel).catch(() => setFailedRemoval(channel));
+                }}
               >
                 <DeleteIcon aria-hidden="true" /> Remove
               </button>

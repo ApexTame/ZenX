@@ -116,7 +116,12 @@ export function interceptChatSender(): () => void {
 }
 
 /** Feature sends use the same endpoint and confirmation path as the native input. */
-export async function sendChatMessage(chatroomId: number, content: string, signal?: AbortSignal): Promise<void> {
+export async function sendChatMessage(
+  chatroomId: number,
+  content: string,
+  signal?: AbortSignal,
+  claim?: () => boolean,
+): Promise<void> {
   if (!Number.isSafeInteger(chatroomId) || chatroomId <= 0 || !content.trim()) throw new Error('Invalid chat message.');
   const result = await kickJson(`${KickApi.origin}/api/v2/messages/send/${chatroomId}`, {
     method: 'POST',
@@ -125,6 +130,13 @@ export async function sendChatMessage(chatroomId: number, content: string, signa
     json: { content, type: 'message', message_ref: createMessageReference() },
     timeoutMs: sendTimeout,
     signal,
+    // Authorization can take several seconds. Claim an automatic reply only at dispatch.
+    request: claim
+      ? (input, init) => {
+          if (!claim()) throw new DOMException('Message is no longer eligible.', 'AbortError');
+          return fetch(input, init);
+        }
+      : undefined,
   });
   // Also support feature sends when rebuilt chat is disabled.
   const status = asRecord(asRecord(result)?.status);

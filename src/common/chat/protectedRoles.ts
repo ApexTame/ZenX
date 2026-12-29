@@ -12,13 +12,12 @@ export function isStaffOrMod(message: ChatMessage): boolean {
 }
 
 export function isProtectedChatter(message: ChatMessage, level: ProtectedRoleLevel): boolean {
-  const { badges, badges_v2 } = message.sender.identity;
+  const { badges, badges_v2, fallbackBadgeNamesV2 } = message.sender.identity;
   const matches = (key: string): boolean =>
     staffRoles.has(key) || (level !== 'mods' && vipRoles.has(key)) || (level === 'subs' && subscriberRoles.has(key));
-  // Legacy badge text is a display label, not an authoritative role.
-  if (badges.some(({ type }) => getBadgeLookupKeys({ type, text: '' }).some(matches))) return true;
-  return (
-    badges_v2?.some(({ badge_type, name }) => getBadgeLookupKeys({ type: badge_type, text: name }).some(matches)) ??
-    false
-  );
+  const matchesBadge = (type: string, text = '') => getBadgeLookupKeys({ type, text }).some(matches);
+  // Only V2 badge names carry role information. Legacy text is a display label.
+  if (badges.some(({ type }) => matchesBadge(type))) return true;
+  if (fallbackBadgeNamesV2?.some((name) => matchesBadge(name))) return true;
+  return badges_v2?.some(({ badge_type, name }) => matchesBadge(badge_type, name)) ?? false;
 }

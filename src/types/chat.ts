@@ -20,6 +20,7 @@ export interface KickChatSender {
     color: string;
     badges: KickChatBadge[];
     badges_v2?: KickChatBadgeImage[];
+    fallbackBadgeNamesV2?: string[];
   };
 }
 

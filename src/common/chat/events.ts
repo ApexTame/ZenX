@@ -29,8 +29,17 @@ function getUsernames(value: unknown): string[] {
   return value.map(getUsername).filter(Boolean);
 }
 
+function getSourceId(record: Record<string, unknown>): string {
+  return getString(record, 'id') || getString(record, 'gift_transaction_id');
+}
+
+export function hasChatEventId(value: unknown): boolean {
+  const record = unwrap(value);
+  return Boolean(record && getSourceId(record));
+}
+
 function getEventId(kind: string, record: Record<string, unknown>, username: string): string {
-  const id = getString(record, 'id') || getString(record, 'gift_transaction_id');
+  const id = getSourceId(record);
   return id ? `${kind}-${id}` : `${kind}-${username}-${JSON.stringify(record)}`;
 }
 

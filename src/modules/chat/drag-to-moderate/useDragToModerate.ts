@@ -25,6 +25,16 @@ interface ShiftWheelController {
 
 const shiftWheelControllers = new WeakMap<Document, ShiftWheelController>();
 
+function isPreviewVisible(cell: HTMLSpanElement): boolean {
+  const page = cell.ownerDocument;
+  if (page.hidden || !cell.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+
+  // The chat scroller can clip an otherwise visible cell. Check both edges at label height.
+  const { left, right, top, height } = cell.getBoundingClientRect();
+  const y = top + height / 2;
+  return cell.contains(page.elementFromPoint(left + 1, y)) && cell.contains(page.elementFromPoint(right - 1, y));
+}
+
 // Attach a non-passive wheel listener only while Shift is held so normal chat scrolling stays compositor-driven.
 function registerShiftWheelHandler(element: HTMLElement, handler: WheelHandler): () => void {
   const pageDocument = element.ownerDocument;
@@ -94,6 +104,8 @@ export function useDragToModerate({ busy, banned, onBan, onDelete, onTimeout, on
   const startX = useRef(0);
   const pointerId = useRef<number | null>(null);
   const trackpadTimeout = useRef<number | null>(null);
+  const visibleCell = useRef<HTMLSpanElement | null>(null);
+  const action = getDragToModerateAction(position, options);
 
   const updatePosition = useCallback((value: number): void => {
     const nextPosition = Math.min(dragToModerateMaximum, Math.max(0, value));
@@ -107,31 +119,60 @@ export function useDragToModerate({ busy, banned, onBan, onDelete, onTimeout, on
     trackpadTimeout.current = null;
   }, []);
 
-  const executeAction = useCallback((): void => {
-    const action = getDragToModerateAction(positionRef.current, options);
-    updatePosition(0);
-    if (busy) return;
-    if (action.kind === 'delete') onDelete?.();
-    if (action.kind === 'timeout') onTimeout(action.minutes);
-    if (action.kind === 'ban') onBan();
-    if (action.kind === 'unban') onUnban();
-  }, [busy, onBan, onDelete, onTimeout, onUnban, options, updatePosition]);
+  const releaseGesture = useCallback(() => {
+    clearTrackpadTimeout();
+    const element = containerRef.current;
+    const id = pointerId.current;
+    pointerId.current = null;
+    if (id !== null && element?.hasPointerCapture(id)) element.releasePointerCapture(id);
+  }, [clearTrackpadTimeout]);
 
   // Changing the available actions invalidates the gesture, even if the pointer hasn't moved.
   useLayoutEffect(() => {
-    const element = containerRef.current;
     if (positionRef.current) updatePosition(0);
-    return () => {
-      clearTrackpadTimeout();
-      const id = pointerId.current;
-      pointerId.current = null;
-      if (id !== null && element?.hasPointerCapture(id)) element.releasePointerCapture(id);
-    };
-  }, [busy, clearTrackpadTimeout, options, updatePosition]);
+    return releaseGesture;
+  }, [busy, options, releaseGesture, updatePosition]);
+
+  // A pointer release can beat both React's commit and the first frame of the new selection.
+  const cellRef = useCallback(
+    (cell: HTMLSpanElement | null) => {
+      if (!cell) return;
+      const page = cell.ownerDocument;
+      const frame = window.requestAnimationFrame(() => {
+        if (isPreviewVisible(cell)) visibleCell.current = cell;
+      });
+      const onVisibilityChange = (): void => {
+        if (!page.hidden) return;
+        releaseGesture();
+        updatePosition(0);
+      };
+      page.addEventListener('visibilitychange', onVisibilityChange);
+      return () => {
+        page.removeEventListener('visibilitychange', onVisibilityChange);
+        window.cancelAnimationFrame(frame);
+        visibleCell.current = null;
+      };
+    },
+    [releaseGesture, updatePosition],
+  );
+
+  const executeAction = useCallback(
+    (endPosition: number): void => {
+      const current = getDragToModerateAction(endPosition, options);
+      const cell = visibleCell.current;
+      updatePosition(0);
+      if (busy || current !== action || !cell || !isPreviewVisible(cell)) return;
+      if (action.kind === 'delete') onDelete?.();
+      if (action.kind === 'timeout') onTimeout(action.minutes);
+      if (action.kind === 'ban') onBan();
+      if (action.kind === 'unban') onUnban();
+    },
+    [action, busy, onBan, onDelete, onTimeout, onUnban, options, updatePosition],
+  );
 
   const commitWheel = useEffectEvent(() => {
     trackpadTimeout.current = null;
-    executeAction();
+    executeAction(positionRef.current);
   });
 
   const handleWheel = useEffectEvent((event: WheelEvent): void => {
@@ -169,15 +210,10 @@ export function useDragToModerate({ busy, banned, onBan, onDelete, onTimeout, on
 
   const handlePointerEnd = (event: PointerEvent<HTMLDivElement>, execute: boolean): void => {
     if (pointerId.current !== event.pointerId) return;
-    pointerId.current = null;
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-    if (execute) executeAction();
+    releaseGesture();
+    if (execute) executeAction(event.clientX - startX.current);
     else updatePosition(0);
   };
 
-  const action = getDragToModerateAction(position, options);
-
-  return { containerRef, position, action, options, handlePointerDown, handlePointerMove, handlePointerEnd };
+  return { containerRef, cellRef, position, action, options, handlePointerDown, handlePointerMove, handlePointerEnd };
 }

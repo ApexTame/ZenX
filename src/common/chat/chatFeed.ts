@@ -40,15 +40,24 @@ function applyMessageDeletion(
   };
 }
 
-export function mergeChatHistory(messages: ChatMessage[], liveItems: ChatFeedItem[]): ChatFeedItem[] {
+export function applyHistoryDeletions(messages: ChatMessage[], liveItems: ChatFeedItem[]): ChatFeedItem[] {
   const deletions = new Map(
     messages.filter((message) => message.moderationState === 'deleted').map((message) => [message.id, message]),
   );
-  const currentItems = mapFeedItems(liveItems, (item) => {
+  if (!deletions.size) return liveItems;
+  return mapFeedItems(liveItems, (item) => {
     if (item.kind !== 'message') return item;
     const deleted = deletions.get(item.id);
     return deleted ? applyMessageDeletion(item, deleted.autoModeration) : item;
   });
+}
+
+export function mergeChatHistory(
+  messages: ChatMessage[],
+  liveItems: ChatFeedItem[],
+  limit = maximumFeedItems,
+): ChatFeedItem[] {
+  const currentItems = applyHistoryDeletions(messages, liveItems);
   const known = new Set(liveItems.filter((item) => item.kind === 'message').map((item) => item.id));
   const missing = messages
     .filter((message) => {
@@ -73,7 +82,7 @@ export function mergeChatHistory(messages: ChatMessage[], liveItems: ChatFeedIte
     const message = missing[index];
     merged.push({ kind: 'message', id: message.id, message });
   }
-  return merged.slice(-maximumFeedItems);
+  return retainChatItems(merged, limit);
 }
 
 export function filterModeratedMessages(messages: ChatMessage[], records: ModerationHideRecord[]): ChatMessage[] {

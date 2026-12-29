@@ -2,7 +2,7 @@ import type { ChatTimeline } from '~/common/chat/chatTimeline';
 import { formatLocaleNumber } from '~/common/locale';
 import { clearModeratedUser, hideModeratedMessage, hideModeratedUser } from '~/db/moderation';
 import { HttpError } from '~/lib/http';
-import { banUser, deleteMessage, timeoutUser, unbanUser } from '~/lib/Kick/moderation';
+import { banUser, deleteMessage, subscribeLocalRestrictions, timeoutUser, unbanUser } from '~/lib/Kick/moderation';
 import { log } from '~/lib/logger';
 import type { ChatMessage, ChatModerationState } from '~/types/chat';
 import type { ChatModerationAction } from '~/types/events';
@@ -45,6 +45,7 @@ interface ChannelSession {
   undoing: boolean;
   undoAbort: AbortController | null;
   limiter: NukeRateLimiter;
+  backoffTimer: ReturnType<typeof setTimeout> | null;
   listeners: Set<() => void>;
   snapshot: NukeSnapshot;
 }
@@ -104,6 +105,7 @@ function getOrCreateSession(key: string): ChannelSession {
     undoing: false,
     undoAbort: null,
     limiter: new NukeRateLimiter(),
+    backoffTimer: null,
     listeners: new Set(),
     snapshot: { watches: [], undoStack: [], undoing: false },
   };
@@ -122,7 +124,7 @@ function stopWatch(watch: ActiveWatch): void {
   watch.notifyQueue?.();
 }
 
-function formatCompletionNotice(watch: ActiveWatch, undoStore: NukeUndoStore): string {
+function formatCompletionNotice(watch: ActiveWatch, undoStack: NukeSnapshot['undoStack']): string {
   const { action, timeoutMinutes, pattern } = watch.request;
   const count = formatLocaleNumber(watch.succeeded);
   let summary: string;
@@ -135,7 +137,7 @@ function formatCompletionNotice(watch: ActiveWatch, undoStore: NukeUndoStore): s
     summary = `Timed out ${count} ${watch.succeeded === 1 ? 'user' : 'users'} matching ${pattern} for ${formatTimeoutShort(timeoutMinutes)}.`;
   }
 
-  if (watch.undoBatch?.restrictions.size && undoStore.findBatch(watch.id) === watch.undoBatch) {
+  if (undoStack.some((batch) => batch.id === watch.id)) {
     return `${summary} Undo with /undo #${watch.id}.`;
   }
   return summary;
@@ -194,7 +196,8 @@ export function createNukeEngine(options: NukeEngineOptions) {
 
       for (const message of messages) {
         const timestamp = Date.parse(message.createdAt);
-        if (timestamp < startedFloor || timestamp > now + 5000 || !watch.matcher(message)) continue;
+        if (!Number.isFinite(timestamp) || timestamp < startedFloor || timestamp > now + 5000) continue;
+        if (!watch.matcher(message)) continue;
         const key = watch.request.action === 'delete' ? message.id : String(message.sender.id);
         if (watch.seenTargets.has(key) || !canTargetMessage(message, watch.request, host)) continue;
         watch.seenTargets.add(key);
@@ -258,6 +261,12 @@ export function createNukeEngine(options: NukeEngineOptions) {
         if (error.status === 401 || error.status === 403) controller.abort();
         if (error.status === 429) {
           const delayMs = session.limiter.recordRateLimit(error.retryAfterMs);
+          // A final 429 can leave a watch idle with no further dispatch to refresh its status.
+          if (session.backoffTimer !== null) clearTimeout(session.backoffTimer);
+          session.backoffTimer = setTimeout(() => {
+            session.backoffTimer = null;
+            if (session.watches.size) notifySession(session);
+          }, delayMs);
           log.info(`[Nuke] Rate limited (429) in #${channel}; backing off ${delayMs}ms`, {
             attempt: attempt + 1,
           });
@@ -296,6 +305,7 @@ export function createNukeEngine(options: NukeEngineOptions) {
     };
     if (!eligible()) {
       watch.skipped += 1;
+      if (watch.watchUntil > 0 && watch.nextIndex === watch.queue.length) notifySession(session);
       return true;
     }
 
@@ -396,13 +406,23 @@ export function createNukeEngine(options: NukeEngineOptions) {
         aborted: watch.abortController.signal.aborted,
         durationMs: Date.now() - watch.startedAt,
       });
-      activeHost()?.options.notice(formatCompletionNotice(watch, session.undoStore));
+      activeHost()?.options.notice(formatCompletionNotice(watch, session.snapshot.undoStack));
     }
   }
 
   const unsubscribeMessages = options.timeline.subscribeMessages(receiveMessages);
   const unsubscribeModeration = options.timeline.subscribeModeration(receiveModeration);
-  const historyTimer = setInterval(() => history.prune(), 30_000);
+  const unsubscribeMessageModeration = options.timeline.subscribeMessageModeration((message, state) => {
+    if (state === 'deleted') history.applyModeration({ kind: 'deleted', messageId: message.id });
+  });
+  const unsubscribeRestrictions = subscribeLocalRestrictions((slug, userId) => {
+    if (slug === channel && session.undoStore.invalidate(userId)) notifySession(session);
+  });
+  const historyTimer = setInterval(() => {
+    const now = Date.now();
+    history.prune(now);
+    if (session.undoStore.prune(now)) notifySession(session);
+  }, 30_000);
 
   return {
     getSnapshot: (): NukeSnapshot => session.snapshot,
@@ -528,8 +548,15 @@ export function createNukeEngine(options: NukeEngineOptions) {
 
       const canUndo = (record: UndoRestriction): boolean => {
         const owner = activeHost();
-        if (!owner || record.replaced) return false;
+        if (!owner || !session.undoStore.canUndo(record)) return false;
         const current = owner.history.get(record.message.id) ?? record.message;
+        if (current.sender.id !== record.message.sender.id || current.moderationActive === false) return false;
+        if (
+          current.moderationState &&
+          current.moderationState !== 'deleted' &&
+          current.moderationState !== record.state
+        )
+          return false;
         return !isStaffOrMod(current) && owner.options.canModerate(current);
       };
       const targets = [...batch.restrictions.values()].filter(canUndo);
@@ -562,12 +589,12 @@ export function createNukeEngine(options: NukeEngineOptions) {
                 canDispatch() ? unbanUser(channel, id, username, signal, canDispatch) : null,
               );
               if (dispatchedAt === null) continue;
-              if (!canDispatch()) {
+              if (record.replaced || batch.restrictions.get(id) !== record) {
                 // A live reversal may have already applied our successful undo before the HTTP response.
                 if (record.ownReversalAt !== undefined && record.ownReversalAt >= dispatchedAt) succeeded += 1;
                 continue;
               }
-              batch.restrictions.delete(id);
+              session.undoStore.confirmUndo(batch, record, dispatchedAt);
               succeeded += 1;
               confirmAction(
                 record.message,
@@ -604,12 +631,15 @@ export function createNukeEngine(options: NukeEngineOptions) {
       disposed = true;
       unsubscribeMessages();
       unsubscribeModeration();
+      unsubscribeMessageModeration();
+      unsubscribeRestrictions();
       clearInterval(historyTimer);
       history.dispose();
       session.hosts.delete(host);
       if (!session.hosts.size) {
         session.watches.forEach(stopWatch);
         session.undoAbort?.abort();
+        if (session.backoffTimer !== null) clearTimeout(session.backoffTimer);
         sessions.delete(sessionKey);
       }
     },

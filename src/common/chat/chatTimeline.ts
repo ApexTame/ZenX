@@ -1,9 +1,15 @@
-import type { ChatMessage, KickChatSender } from '~/types/chat';
+import { setMessageDeletion, setUserModeration } from '~/common/chat/chatFeed';
+import type { ChatMessage, ChatModerationState, KickChatSender } from '~/types/chat';
 import type { ChatFeedItem, ChatModerationAction } from '~/types/events';
 import type { UserCardMessage } from '~/types/user';
 
 type Listener = () => void;
 type MessageListener = (messages: ChatMessage[], replacements?: ReadonlyMap<string, string>) => void;
+type MessageModerationListener = (
+  message: ChatMessage,
+  state: ChatModerationState | null,
+  source: 'local' | 'history',
+) => void;
 type FeedUpdate = (items: ChatFeedItem[]) => ChatFeedItem[];
 
 const maximumFeedItems = 1_000;
@@ -18,6 +24,7 @@ export function createChatTimeline() {
   let participantNames = new Map<string, { username: string; color: string }>();
   const listeners = new Set<Listener>();
   const moderationListeners = new Set<(action: ChatModerationAction) => void>();
+  const messageModerationListeners = new Set<MessageModerationListener>();
   const messageListeners = new Set<MessageListener>();
   const pendingReplacements = new Map<string, string>();
   let messageReferences = new Map<string, ChatMessage>();
@@ -193,6 +200,24 @@ export function createChatTimeline() {
 
   return {
     getItems: (): ChatFeedItem[] => items,
+    // HTTP confirmation can precede both the server event and publication of the affected row.
+    applyLocalModeration: (message: ChatMessage, state: ChatModerationState | null): void => {
+      publish(
+        state === 'deleted' ? setMessageDeletion(items, message.id) : setUserModeration(items, message.sender, state),
+      );
+      messageModerationListeners.forEach((listener) => listener(message, state, 'local'));
+    },
+    // History invalidates pending actions without publishing a new entry in the live moderation log.
+    recordHistoryDeletions: (messages: ChatMessage[]): void => {
+      for (const message of messages) {
+        if (message.moderationState === 'deleted')
+          messageModerationListeners.forEach((listener) => listener(message, 'deleted', 'history'));
+      }
+    },
+    subscribeMessageModeration: (listener: MessageModerationListener): (() => void) => {
+      messageModerationListeners.add(listener);
+      return () => messageModerationListeners.delete(listener);
+    },
     recordModeration: (action: ChatModerationAction): void => {
       moderationListeners.forEach((listener) => listener(action));
     },

@@ -7,7 +7,7 @@ zenx-container {
   .zenx-drag-mod-backdrop {
     position: absolute;
     top: 0;
-    right: 100%;
+    z-index: 1;
     height: 100%;
     overflow: hidden;
     background: var(--zenx-background-elevated);
@@ -15,7 +15,6 @@ zenx-container {
 
   .zenx-drag-mod-options {
     display: grid;
-    width: 300px;
     height: 100%;
     grid-auto-flow: column;
     grid-auto-columns: 1fr;

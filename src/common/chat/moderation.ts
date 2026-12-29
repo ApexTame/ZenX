@@ -1,6 +1,26 @@
 import type { ChatAutoModeration, ChatMessage } from '~/types/chat';
 import type { ChatEvent } from '~/types/events';
-import { asRecord } from '~/common/objects';
+import type { KeywordModerationRule } from '~/types/moderation';
+import { asRecord, isRecord } from '~/common/objects';
+
+export function isKeywordModerationRule(value: unknown): value is KeywordModerationRule {
+  if (!isRecord(value)) return false;
+  const { action, matchMode, scope, protectRoles } = value;
+  return (
+    typeof value.id === 'string' &&
+    value.id.trim().length > 0 &&
+    typeof value.enabled === 'boolean' &&
+    typeof value.phrase === 'string' &&
+    typeof value.note === 'string' &&
+    typeof value.channelSlug === 'string' &&
+    typeof value.timeoutMinutes === 'number' &&
+    (value.reason === undefined || typeof value.reason === 'string') &&
+    (action === 'delete' || action === 'timeout' || action === 'ban') &&
+    (matchMode === 'contains' || matchMode === 'word' || matchMode === 'exact' || matchMode === 'pattern') &&
+    (scope === 'channel' || scope === 'shared') &&
+    (protectRoles === undefined || protectRoles === 'mods' || protectRoles === 'vips' || protectRoles === 'subs')
+  );
+}
 
 export interface MessageModerationDetails {
   autoModeration?: ChatAutoModeration;

@@ -1,10 +1,10 @@
-import { useSyncExternalStore } from 'react';
+import { useLayoutEffect, useSyncExternalStore } from 'react';
 import { formatLocaleNumber } from '~/common/locale';
 import { formatDurationShort, formatTimeoutShort } from '../settings';
-import type { NukePreview } from '../types';
+import type { NukePreview, NukePreviewCounts } from '../types';
 
 interface NukeLivePreviewProps {
-  preview: NukePreview;
+  preview: NukePreview & { review: boolean; onDisplay: (counts: NukePreviewCounts | null) => void };
 }
 
 function formatPreviewAction(preview: NukePreview): string {
@@ -15,10 +15,13 @@ function formatPreviewAction(preview: NukePreview): string {
 }
 
 export function NukeLivePreview({ preview }: NukeLivePreviewProps): React.JSX.Element {
-  const { userCount, messageCount, protectedCount, sampleUsers } = useSyncExternalStore(
-    preview.subscribe,
-    preview.getSnapshot,
-  );
+  const counts = useSyncExternalStore(preview.subscribe, preview.getSnapshot);
+  const { userCount, messageCount, protectedCount, sampleUsers } = counts;
+  const { onDisplay } = preview;
+  useLayoutEffect(() => {
+    onDisplay(counts);
+    return () => onDisplay(null);
+  }, [counts, onDisplay]);
 
   const { pastSeconds, futureSeconds } = preview.request;
   const windowLabel =
@@ -42,6 +45,7 @@ export function NukeLivePreview({ preview }: NukeLivePreviewProps): React.JSX.El
           {protectedCount > 0 && <span>{formatLocaleNumber(protectedCount)} protected skipped</span>}
         </div>
       )}
+      {preview.review && <span role="status">Check the action and targets, then press Enter again.</span>}
     </div>
   );
 }

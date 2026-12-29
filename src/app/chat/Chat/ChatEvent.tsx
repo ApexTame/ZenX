@@ -11,9 +11,11 @@ import { SeventvEmoteUpdate } from '~/app/chat/events/SeventvEmoteUpdate';
 
 export function ChatEvent({
   event,
+  active,
   showModerationState,
 }: {
   event: ChatEventValue;
+  active: boolean;
   showModerationState: boolean;
 }): React.JSX.Element {
   const { settings } = useChatContext();
@@ -33,7 +35,9 @@ export function ChatEvent({
     case 'raid':
       return <RaidEvent event={event} />;
     case 'kicks':
-      return <KicksEvent event={event} emotes={settings.emotes} showModerationState={showModerationState} />;
+      return (
+        <KicksEvent event={event} active={active} emotes={settings.emotes} showModerationState={showModerationState} />
+      );
     case 'reward':
       return <RewardEvent event={event} />;
     case 'seventv-emote':

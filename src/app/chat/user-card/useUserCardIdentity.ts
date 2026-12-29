@@ -16,6 +16,7 @@ export function useUserCardIdentity() {
     currentUserId,
     subscriptionEnabled,
     canManageRoles,
+    access,
     onClose,
   } = useUserCardContext();
   const profile = useUserCardProfile(request.sender, channelSlug);
@@ -28,7 +29,7 @@ export function useUserCardIdentity() {
       badges_v2: profile.value.badgesV2?.length ? profile.value.badgesV2 : sender.identity.badges_v2,
     },
   };
-  const roleState = useUserCardRoles(channelSlug, roleSender, canManageRoles);
+  const roleState = useUserCardRoles(channelSlug, roleSender, canManageRoles ? access.signal : null);
   const canGift =
     channelId !== null &&
     chatroomId !== null &&

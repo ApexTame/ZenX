@@ -5,13 +5,13 @@ import { appendChatEvent } from '~/common/chat/chatFeed';
 import { claimChatKey, getChatHostInput, isSameChatContainer } from '~/common/chat/chatHost';
 import { useToggleSetting } from '~/composables/useModuleSetting';
 import { createActiveElementTracker, watchReactHost } from '~/composables/UseReactHook';
+import { readToggleSetting } from '~/db/moduleSettings';
 import type { KickEditorElement } from '~/types/editor';
 import { log } from '~/lib/logger';
 import { commandSuggestions, findCommand, readCommand } from './commandRegistry';
 import { parseNukeCommand } from './commands/nuke/parse';
 import { getNukeDefaults, NUKE_ENABLED } from './commands/nuke/settings';
-import type { NukePreview } from './commands/nuke/types';
-import { useNuke } from './commands/nuke/useNuke';
+import { useNuke, useNukePreview } from './commands/nuke/useNuke';
 import { generateRegex } from './commands/regex/regexCommand';
 import { nativeCommandMenu, watchCommandList } from './nativeCommandMenu';
 import type { ChatCommand } from './types';
@@ -41,9 +41,12 @@ export function useCustomCommands() {
   const [help, setHelp] = useState<ChatCommand | null>(null);
   const [selection, setSelection] = useState<{ choices: ChatCommand[]; index: number } | null>(null);
   const [dismissed, setDismissed] = useState(false);
+  const [previewRevision, setPreviewRevision] = useState(0);
   const mountedRef = useRef(true);
 
   const typedCommand = value ? readCommand(value) : null;
+  const nukeArgs = typedCommand?.name === 'nuke' ? typedCommand.argumentsText.trim() : '';
+  const nukePreview = useNukePreview(engine, nukeArgs, moderation.canModerate, previewRevision);
   const knownCommand = typedCommand ? findCommand(typedCommand.name) : undefined;
   const choices = useMemo(() => {
     if (error && knownCommand) return [knownCommand];
@@ -51,17 +54,6 @@ export function useCustomCommands() {
     return commandSuggestions(value, moderation.access.canModerate, enabled);
   }, [enabled, error, knownCommand, moderation.access.canModerate, value]);
   const selected = selection?.choices === choices ? selection.index : null;
-
-  const nukePreview = useMemo<NukePreview | null>(() => {
-    if (!enabled || !engine || !moderation.access.canModerate) return null;
-    if (!typedCommand || typedCommand.name !== 'nuke') return null;
-    const args = typedCommand.argumentsText.trim();
-    if (!args) return null;
-
-    const parsed = parseNukeCommand(args, getNukeDefaults());
-    if (parsed.kind !== 'run') return null;
-    return engine.preview(parsed.request, moderation.canModerate);
-  }, [enabled, engine, moderation, typedCommand]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -90,6 +82,7 @@ export function useCustomCommands() {
       setHelp(null);
       setSelection(null);
       setDismissed(false);
+      setPreviewRevision(0);
     };
 
     if (!input) {
@@ -279,7 +272,17 @@ export function useCustomCommands() {
         if (nukeCommand.kind === 'stop') engine.stop(nukeCommand.id);
         else if (nukeCommand.kind === 'status') engine.status();
         else if (nukeCommand.kind === 'undo') engine.undo(nukeCommand.id);
-        else engine.run(nukeCommand.request);
+        else {
+          if (event.repeat || !readToggleSetting(NUKE_ENABLED)) return;
+          if (!canSelect || !list?.isConnected || !nukePreview?.matches(nukeCommand.request, event)) {
+            setValue(text);
+            setDismissed(false);
+            setPreviewRevision((revision) => revision + 1);
+            menu?.show();
+            return;
+          }
+          engine.run(nukePreview.request);
+        }
       }
 
       setEditorText('', input);

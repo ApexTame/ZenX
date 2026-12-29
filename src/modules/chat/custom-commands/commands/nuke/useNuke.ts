@@ -1,12 +1,107 @@
-import { useCallback, useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore } from 'react';
 import { useChatContext } from '~/app/chat/ChatContext';
-import { appendChatEvent, setMessageDeletion, setUserModeration } from '~/common/chat/chatFeed';
+import { appendChatEvent } from '~/common/chat/chatFeed';
 import type { ChatTimeline } from '~/common/chat/chatTimeline';
+import { useModuleSetting } from '~/composables/useModuleSetting';
 import type { ChatMessage, ChatModerationState } from '~/types/chat';
 import { createNukeEngine } from './engine';
 import type { NukeEngine } from './engine';
+import { parseNukeCommand } from './parse';
+import {
+  getNukeDefaults,
+  NUKE_ACTION,
+  NUKE_FUTURE,
+  NUKE_LOOKBACK,
+  NUKE_PROTECT,
+  NUKE_REASON,
+  NUKE_TIMEOUT,
+} from './settings';
 import { EmptyNukeSnapshot } from './types';
-import type { NukeActionDetail, NukeSnapshot } from './types';
+import type { NukeActionDetail, NukePreviewCounts, NukeRequest, NukeSnapshot } from './types';
+
+function sameRequest(a: NukeRequest, b: NukeRequest): boolean {
+  return (
+    a.pattern === b.pattern &&
+    a.action === b.action &&
+    (a.action !== 'timeout' || a.timeoutMinutes === b.timeoutMinutes) &&
+    a.pastSeconds === b.pastSeconds &&
+    a.futureSeconds === b.futureSeconds &&
+    a.protectRoles === b.protectRoles &&
+    (a.action === 'delete' || a.reason === b.reason)
+  );
+}
+
+function createPreview(engine: NukeEngine, request: NukeRequest, canModerate: (message: ChatMessage) => boolean) {
+  // The four sample names cannot identify a replacement target with the same count.
+  const target = (message: ChatMessage) => (request.action === 'delete' ? message.id : message.sender.id);
+  let scanning = new Set<string | number>();
+  const preview = engine.preview(request, (message) => {
+    if (!canModerate(message)) return false;
+    scanning.add(target(message));
+    return true;
+  });
+  if (!preview) return null;
+
+  let targets = scanning;
+  scanning = new Set();
+  let displayed: NukePreviewCounts | null = null;
+  let displayedAt = 0;
+  return {
+    ...preview,
+    subscribe: (notify: () => void) =>
+      preview.subscribe(() => {
+        targets = scanning;
+        scanning = new Set();
+        notify();
+      }),
+    onDisplay(counts: NukePreviewCounts | null) {
+      displayed = counts;
+      displayedAt = performance.timeOrigin + performance.now();
+    },
+    matches(current: NukeRequest, event: KeyboardEvent): boolean {
+      // A queued key can predate a newer commit, including in a pop-out with its own clock.
+      const pressedAt = (event.view?.performance.timeOrigin ?? performance.timeOrigin) + event.timeStamp;
+      if (!displayed || pressedAt < displayedAt || displayed !== preview.getSnapshot()) return false;
+      if (!sameRequest(request, current)) return false;
+      // History notifications are batched. Recheck the initial targets synchronously before run().
+      let added = false;
+      const fresh = engine.preview(request, (message) => {
+        if (!canModerate(message)) return false;
+        if (!targets.has(target(message))) added = true;
+        return true;
+      });
+      return (
+        !added &&
+        fresh?.userCount === displayed.userCount &&
+        (request.action !== 'delete' || fresh.messageCount === displayed.messageCount)
+      );
+    },
+  };
+}
+
+export function useNukePreview(
+  engine: NukeEngine | null,
+  args: string,
+  canModerate: (message: ChatMessage) => boolean,
+  revision: number,
+) {
+  const active = Boolean(engine && args);
+  const action = useModuleSetting(active ? NUKE_ACTION : undefined);
+  const timeout = useModuleSetting(active ? NUKE_TIMEOUT : undefined);
+  const lookback = useModuleSetting(active ? NUKE_LOOKBACK : undefined);
+  const future = useModuleSetting(active ? NUKE_FUTURE : undefined);
+  const reason = useModuleSetting(active ? NUKE_REASON : undefined);
+  const protect = useModuleSetting(active ? NUKE_PROTECT : undefined);
+
+  return useMemo(() => {
+    if (!engine || !args) return null;
+    const defaults = getNukeDefaults({ action, timeout, lookback, future, reason, protect });
+    const parsed = parseNukeCommand(args, defaults);
+    if (parsed.kind !== 'run') return null;
+    const preview = createPreview(engine, parsed.request, canModerate);
+    return preview && { ...preview, review: revision > 0 };
+  }, [action, args, canModerate, engine, future, lookback, protect, reason, revision, timeout]);
+}
 
 function updateChatModeration(
   timeline: ChatTimeline,
@@ -17,10 +112,7 @@ function updateChatModeration(
   dispatchedAt: number,
   moderator: string,
 ): void {
-  timeline.update((items) => {
-    if (state === 'deleted') return setMessageDeletion(items, message.id);
-    return setUserModeration(items, message.sender, state);
-  });
+  timeline.applyLocalModeration(message, state);
 
   const receivedAt = Date.now();
   if (state === 'deleted') {

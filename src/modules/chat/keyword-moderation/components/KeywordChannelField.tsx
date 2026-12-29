@@ -11,7 +11,7 @@ const ScopeOptions: SelectOption<KeywordRuleScope>[] = [
   {
     label: 'All moderated channels',
     value: 'shared',
-    description: 'Apply across every channel in Moderated Channels.',
+    description: 'Run in any channel where you have moderator access.',
   },
 ];
 
@@ -105,7 +105,7 @@ export function KeywordChannelField({ rule, disabled, onChange }: KeywordChannel
       ) : (
         <span className="zenx-keywords-hint">
           {supportsCrossChannelAction(rule.action)
-            ? 'Applies across saved Moderated Channels. ZenX skips channels where it cannot verify protected roles.'
+            ? 'Acts in the current channel even if it is not saved. After success, ZenX also checks saved Moderated Channels and skips any where it cannot verify access or protected roles.'
             : 'Applies in every channel where you have moderator access.'}
         </span>
       )}

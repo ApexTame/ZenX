@@ -3,13 +3,12 @@ import { loadChatChannel } from '~/common/chat/chatChannel';
 import type { ChatChannel } from '~/common/chat/chatChannel';
 import { createChatTimeline } from '~/common/chat/chatTimeline';
 import { connectLiveChat } from '~/common/chat/liveChat';
-import { setMessageDeletion, setUserModeration } from '~/common/chat/chatFeed';
 import { useChatSettings } from '~/composables/chat/useChatSettings';
 import { useChatKeywordModeration } from '~/composables/chat/useChatKeywordModeration';
 import { useModeration } from '~/composables/useModeration';
 import { useReplayChat } from '~/composables/useReplayChat';
 import { log } from '~/lib/logger';
-import type { ChatConnectionStatus, ChatMessage, ChatModerationState } from '~/types/chat';
+import type { ChatConnectionStatus } from '~/types/chat';
 import type { KickRoute } from '~/types/playback';
 
 export function useChatSession(route: KickRoute) {
@@ -30,16 +29,13 @@ export function useChatSession(route: KickRoute) {
   }, [loaded, status.error, status.loading]);
   const channel = loaded?.channel;
   const channelSlug = loaded?.replaySource?.channelSlug ?? channel?.slug ?? route.channelSlug;
-  const markModerated = useCallback(
-    (message: ChatMessage, state: ChatModerationState | null): void => {
-      timeline.update((items) =>
-        state === 'deleted' ? setMessageDeletion(items, message.id) : setUserModeration(items, message.sender, state),
-      );
-    },
-    [timeline],
+  const moderation = useModeration(
+    channelSlug,
+    channel?.chatroom.id ?? null,
+    channel?.user_id ?? null,
+    timeline.applyLocalModeration,
   );
-  const moderation = useModeration(channelSlug, channel?.chatroom.id ?? null, channel?.user_id ?? null, markModerated);
-  const prepareMessage = useChatKeywordModeration(channelSlug, settings.keywordRules, moderation);
+  const prepareMessage = useChatKeywordModeration(channelSlug, settings.keywordRules, moderation, timeline);
   const handleMessage = useEffectEvent(prepareMessage);
   const replay = useReplayChat({
     enabled: sessionRoute.kind === 'vod' || sessionRoute.kind === 'clip',

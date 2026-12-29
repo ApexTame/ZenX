@@ -58,6 +58,7 @@ export function parseChatSender(value: unknown): KickChatSender | null {
   // Missing artwork or labels must not remove a protected role from moderation checks.
   const badges: KickChatBadge[] = [];
   const badgesV2: KickChatBadgeImage[] = [];
+  let fallbackBadgeNamesV2: string[] | undefined;
   if (Array.isArray(identity.badges)) {
     for (const entry of identity.badges) {
       const type = getString(entry, 'type');
@@ -69,8 +70,11 @@ export function parseChatSender(value: unknown): KickChatSender | null {
     for (const entry of identity.badges_v2) {
       if (isImageBadge(entry)) badgesV2.push(entry);
       else {
-        const type = getString(entry, 'badge_type') || getString(entry, 'name');
-        if (type) badges.push({ type, text: getString(entry, 'name') || type });
+        const name = getString(entry, 'name');
+        const type = getString(entry, 'badge_type') || name;
+        if (type) badges.push({ type, text: name || type });
+        // Preserve the V2 name as a role when the display fallback already carries a different type.
+        if (name && name !== type) (fallbackBadgeNamesV2 ??= []).push(name);
       }
     }
   }
@@ -82,6 +86,7 @@ export function parseChatSender(value: unknown): KickChatSender | null {
       color: typeof identity.color === 'string' ? identity.color : '#ffffff',
       badges,
       ...(Array.isArray(identity.badges_v2) ? { badges_v2: badgesV2 } : {}),
+      ...(fallbackBadgeNamesV2 ? { fallbackBadgeNamesV2 } : {}),
     },
   };
 }

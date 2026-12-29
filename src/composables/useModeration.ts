@@ -15,10 +15,10 @@ export interface ModerationController {
   failure: { messageId: string; detail: string } | null;
   canModerate: (message: ChatMessage) => boolean;
   isBusy: (messageId: string) => boolean;
-  ban: (message: ChatMessage, reason?: string) => Promise<boolean>;
-  delete: (message: ChatMessage) => Promise<boolean>;
+  ban: (message: ChatMessage, reason?: string, canDispatch?: () => boolean) => Promise<boolean>;
+  delete: (message: ChatMessage, canDispatch?: () => boolean) => Promise<boolean>;
   pin: (message: ChatMessage) => Promise<boolean>;
-  timeout: (message: ChatMessage, minutes?: number, reason?: string) => Promise<boolean>;
+  timeout: (message: ChatMessage, minutes?: number, reason?: string, canDispatch?: () => boolean) => Promise<boolean>;
   unban: (message: ChatMessage) => Promise<boolean>;
 }
 
@@ -94,13 +94,16 @@ export function useModeration(
         busyMessageIds: new Set(current.busyMessageIds).add(messageId),
       }));
 
-      let failed = false;
+      let outcome: 'confirmed' | 'cancelled' | 'failed' = 'confirmed';
       try {
         await action(signal);
       } catch (error) {
         if (signal.aborted) return false;
-        failed = true;
-        log.warn(`Kick did not confirm the ${name} action.`, error);
+        if (error instanceof DOMException && error.name === 'AbortError') outcome = 'cancelled';
+        else {
+          outcome = 'failed';
+          log.warn(`Kick did not confirm the ${name} action.`, error);
+        }
       }
       if (signal.aborted) return false;
       setSession((current) => {
@@ -110,10 +113,11 @@ export function useModeration(
         return {
           ...current,
           busyMessageIds,
-          failure: failed ? { messageId, detail: `Kick did not confirm the ${name} action.` } : current.failure,
+          failure:
+            outcome === 'failed' ? { messageId, detail: `Kick did not confirm the ${name} action.` } : current.failure,
         };
       });
-      if (failed) return false;
+      if (outcome !== 'confirmed') return false;
 
       try {
         onSuccess?.().catch((error: unknown) => log.warn('Could not save the local moderation state.', error));
@@ -135,12 +139,12 @@ export function useModeration(
   );
 
   const remove = useCallback(
-    (message: ChatMessage): Promise<boolean> => {
+    (message: ChatMessage, canDispatch?: () => boolean): Promise<boolean> => {
       if (!chatroomId) return Promise.resolve(false);
       return run(
         message.id,
         'delete',
-        (signal) => deleteMessage(chatroomId, message.id, signal),
+        (signal) => deleteMessage(chatroomId, message.id, signal, canDispatch),
         () => {
           onModerated(message, 'deleted');
           return hideModeratedMessage(channelSlug, message.id);
@@ -151,11 +155,17 @@ export function useModeration(
   );
 
   const timeout = useCallback(
-    (message: ChatMessage, minutes = getDefaultTimeoutMinutes(), reason = ''): Promise<boolean> => {
+    (
+      message: ChatMessage,
+      minutes = getDefaultTimeoutMinutes(),
+      reason = '',
+      canDispatch?: () => boolean,
+    ): Promise<boolean> => {
       return run(
         message.id,
         'timeout',
-        (signal) => timeoutUser(channelSlug, message.sender.id, message.sender.username, minutes, signal, reason),
+        (signal) =>
+          timeoutUser(channelSlug, message.sender.id, message.sender.username, minutes, signal, reason, canDispatch),
         () => {
           onModerated(message, 'timedout');
           return hideModeratedUser(channelSlug, message.sender.username);
@@ -173,11 +183,11 @@ export function useModeration(
   );
 
   const ban = useCallback(
-    (message: ChatMessage, reason = ''): Promise<boolean> => {
+    (message: ChatMessage, reason = '', canDispatch?: () => boolean): Promise<boolean> => {
       return run(
         message.id,
         'ban',
-        (signal) => banUser(channelSlug, message.sender.id, message.sender.username, signal, reason),
+        (signal) => banUser(channelSlug, message.sender.id, message.sender.username, signal, reason, canDispatch),
         () => {
           onModerated(message, 'banned');
           return hideModeratedUser(channelSlug, message.sender.username);

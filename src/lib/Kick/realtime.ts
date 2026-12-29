@@ -235,6 +235,15 @@ export function hasChatSession(chatroomId: number): boolean {
   return rooms.has('chatrooms.' + chatroomId + '.v2');
 }
 
+export function isChatMessageDeleted(chatroomId: number, messageId: string): boolean {
+  return rooms.get('chatrooms.' + chatroomId + '.v2')?.deletedMessageIds.has(messageId) ?? false;
+}
+
+export function rememberChatMessageDeletion(chatroomId: number, messageId: string): void {
+  const room = rooms.get('chatrooms.' + chatroomId + '.v2');
+  if (room) rememberMessageId(room.deletedMessageIds, messageId);
+}
+
 export function hasAnyChatSession(): boolean {
   return rooms.size > 0;
 }

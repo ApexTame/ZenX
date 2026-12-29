@@ -11,6 +11,7 @@ import type { EmoteMap } from '~/types/emotes';
 
 interface KicksEventProps {
   event: Extract<ChatEvent, { kind: 'kicks' }>;
+  active: boolean;
   emotes: EmoteMap;
   showModerationState: boolean;
 }
@@ -45,6 +46,7 @@ function getGiftImageUrl(event: Extract<ChatEvent, { kind: 'kicks' }>): string {
 
 function InlineKicksEvent({
   event,
+  active,
   emotes,
   showModerationState,
   children,
@@ -53,7 +55,12 @@ function InlineKicksEvent({
   const message = useMemo(() => getKicksMessage(event, sender), [event, sender]);
 
   return (
-    <ChatMessage message={message} messageId={event.messageId ?? null} showModerationState={showModerationState}>
+    <ChatMessage
+      message={message}
+      active={active && message.sender.id > 0}
+      messageId={event.messageId?.trim() || null}
+      showModerationState={showModerationState}
+    >
       {children}
       {event.message && (
         <>
@@ -65,7 +72,7 @@ function InlineKicksEvent({
   );
 }
 
-export function KicksEvent({ event, emotes, showModerationState }: KicksEventProps): React.JSX.Element {
+export function KicksEvent({ event, active, emotes, showModerationState }: KicksEventProps): React.JSX.Element {
   const [showArtwork, setShowArtwork] = useState(true);
   const { kicks } = useChatDisplay();
   const display = event.amount < 500 ? kicks?.smallGifts : kicks?.largeGifts;
@@ -80,7 +87,7 @@ export function KicksEvent({ event, emotes, showModerationState }: KicksEventPro
   if (display === 'inline') {
     return (
       <div className="zenx-event-kicks-inline" style={style}>
-        <InlineKicksEvent event={event} emotes={emotes} showModerationState={showModerationState}>
+        <InlineKicksEvent event={event} active={active} emotes={emotes} showModerationState={showModerationState}>
           <span>sent</span>{' '}
           <span className="kicks-inline-gift" title={event.giftName}>
             {imageUrl && showArtwork ? (

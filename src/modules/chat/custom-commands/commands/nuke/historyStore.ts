@@ -71,18 +71,27 @@ export class NukeHistoryStore {
       if (!message.id || !Number.isFinite(timestamp) || timestamp < now - HistoryMs || timestamp > now + 5000) continue;
 
       const previous = this.messages.get(message.id);
+      // A deletion can reach the archive before the feed publishes the updated row.
+      if (previous?.moderationState === 'deleted' && message.moderationState !== 'deleted') continue;
       if (previous) this.remove(message.id);
-      this.messages.set(message.id, message);
+      // The feed keeps a historical label after a reversal. Only active restrictions block a new scan.
+      const archived =
+        message.moderationActive === false && message.moderationState && message.moderationState !== 'deleted'
+          ? { ...message, moderationState: undefined }
+          : message;
+      this.messages.set(message.id, archived);
 
       const username = message.sender.username.toLowerCase();
       const ids = this.idsByUser.get(username) ?? new Set<string>();
       ids.add(message.id);
       this.idsByUser.set(username, ids);
-      this.changed(message, previous);
+      this.changed(archived, previous);
     }
   }
 
-  applyModeration(action: Exclude<ChatModerationAction, { kind: 'clear' }>): void {
+  applyModeration(
+    action: Exclude<ChatModerationAction, { kind: 'clear' | 'deleted' }> | { kind: 'deleted'; messageId: string },
+  ): void {
     const ids =
       action.kind === 'deleted' ? [action.messageId] : (this.idsByUser.get(action.username.toLowerCase()) ?? []);
     const state: ChatModerationState | undefined =

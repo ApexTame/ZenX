@@ -5,6 +5,7 @@ import type { RealtimeEvent } from '~/types/events';
 
 export interface AutoMessageEvent {
   id: string;
+  messageId?: string;
   kind: 'message' | 'subscription' | 'gift' | 'raid' | 'kicks' | 'reward';
   userId: number | null;
   username: string;
@@ -22,6 +23,7 @@ export function parseAutoMessageEvent(event: RealtimeEvent): AutoMessageEvent | 
     const createdAt = Date.parse(message.createdAt);
     return {
       id: message.id,
+      messageId: message.id,
       kind: 'message',
       userId: message.sender.id,
       username: message.sender.username,
@@ -55,6 +57,7 @@ export function parseAutoMessageEvent(event: RealtimeEvent): AutoMessageEvent | 
   if (parsed.kind === 'kicks')
     return {
       id: parsed.id,
+      messageId: parsed.messageId ?? parsed.id,
       kind: 'kicks',
       userId: parsed.sender?.id ?? null,
       username: parsed.username,

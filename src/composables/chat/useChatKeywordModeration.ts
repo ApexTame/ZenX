@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import type { ChatTimeline } from '~/common/chat/chatTimeline';
 import type { ModerationController } from '~/composables/useModeration';
 import { createKeywordExecutor } from '~/modules/chat/keyword-moderation/executor';
 import { createKeywordRuleEngine } from '~/modules/chat/keyword-moderation/rules';
@@ -11,6 +12,7 @@ export function useChatKeywordModeration(
   channelSlug: string,
   rules: KeywordModerationRule[],
   moderation: ModerationController,
+  timeline: ChatTimeline,
 ) {
   const engine = useMemo(() => createKeywordRuleEngine(rules), [rules]);
   const executor = useMemo(() => createKeywordExecutor(), []);
@@ -18,11 +20,29 @@ export function useChatKeywordModeration(
 
   useLayoutEffect(() => {
     const queued = pending.current;
+    if (!engine.ruleCount) return;
+    const cancelMessage = (id: string): void => {
+      queued.delete(id);
+      executor.cancelMessage(id);
+    };
+    // Events arrive before the delayed feed flush, including while access is still loading.
+    const unsubscribe = timeline.subscribeModeration((action) => {
+      if (action.kind === 'deleted') cancelMessage(action.messageId);
+      else if (action.kind === 'clear' && !action.prevented) {
+        queued.clear();
+        executor.cancelPending();
+      }
+    });
+    const stopLocal = timeline.subscribeMessageModeration((message, state) => {
+      if (state === 'deleted') cancelMessage(message.id);
+    });
     return () => {
+      unsubscribe();
+      stopLocal();
       queued.clear();
       executor.clear();
     };
-  }, [channelSlug, executor, moderation.access.signal, rules]);
+  }, [channelSlug, engine, executor, moderation.access.signal, timeline]);
 
   useEffect(() => {
     const queued = pending.current;

@@ -1,4 +1,5 @@
 import { compileFlexibleChatRegex, escapePattern, normalizeChatText } from '~/common/chat/chatPatterns';
+import { isKeywordModerationRule } from '~/common/chat/moderation';
 import { isProtectedChatter } from '~/common/chat/protectedRoles';
 import type { ProtectedRoleLevel } from '~/common/chat/protectedRoles';
 import type { ChatMessage } from '~/types/chat';
@@ -6,6 +7,7 @@ import type { KeywordModerationRule, KeywordRuleAction, KeywordRuleMatchMode } f
 
 export const MaxKeywordTimeoutMinutes = 10_080; // 7 days
 const MaxMessageLength = 2_000;
+const MaxReasonLength = 200;
 
 export interface KeywordRuleMatch {
   label: string;
@@ -120,6 +122,7 @@ export function getPhraseError(rule: Pick<KeywordModerationRule, 'phrase' | 'mat
 }
 
 export function validateKeywordRule(rule: KeywordModerationRule): string | null {
+  if (!isKeywordModerationRule(rule)) return 'Invalid keyword rule.';
   const phraseError = getPhraseError(rule);
   if (phraseError) return phraseError;
 
@@ -134,7 +137,7 @@ export function validateKeywordRule(rule: KeywordModerationRule): string | null 
   ) {
     return 'Timeout must be between 1 minute and 7 days.';
   }
-  if (rule.action !== 'delete' && (rule.reason?.trim().length ?? 0) > 200) {
+  if (rule.action !== 'delete' && (rule.reason?.trim().length ?? 0) > MaxReasonLength) {
     return 'Reason can contain at most 200 characters.';
   }
   return null;
@@ -204,7 +207,7 @@ interface CompiledKeywordRule {
  */
 export function createKeywordRuleEngine(rules: KeywordModerationRule[]) {
   const compiled: CompiledKeywordRule[] = rules
-    .filter((rule) => rule.enabled && !validateKeywordRule(rule))
+    .filter((rule) => rule?.enabled && !validateKeywordRule(rule))
     .sort((first, second) => actionSeverity(second) - actionSeverity(first))
     .map((rule) => {
       const protectRoles = getRuleProtectRoles(rule);
@@ -218,7 +221,7 @@ export function createKeywordRuleEngine(rules: KeywordModerationRule[]) {
           label,
           action: rule.action,
           timeoutMinutes: rule.timeoutMinutes,
-          reason: rule.reason?.trim() || label,
+          reason: rule.reason?.trim() || label.slice(0, MaxReasonLength).replace(/[\uD800-\uDBFF]$/u, ''),
           sharedReason: rule.reason?.trim() ?? '',
           protectRoles,
           crossChannelAction: rule.scope === 'shared' && supportsCrossChannelAction(rule.action),

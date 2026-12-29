@@ -76,14 +76,22 @@ function parseSavedProtect(value: unknown): NukeProtectRoles {
   return value === 'vips' || value === 'subs' ? value : 'mods';
 }
 
-export function getNukeDefaults(): NukeDefaults {
-  const savedReason = readModuleSetting(NUKE_REASON);
+export function getNukeDefaults(
+  saved = {
+    action: readModuleSetting(NUKE_ACTION),
+    timeout: readModuleSetting(NUKE_TIMEOUT),
+    lookback: readModuleSetting(NUKE_LOOKBACK),
+    future: readModuleSetting(NUKE_FUTURE),
+    reason: readModuleSetting(NUKE_REASON),
+    protect: readModuleSetting(NUKE_PROTECT),
+  },
+): NukeDefaults {
   return {
-    action: parseSavedAction(readModuleSetting(NUKE_ACTION)),
-    timeoutMinutes: parseSavedTimeout(readModuleSetting(NUKE_TIMEOUT)),
-    pastSeconds: parseSavedWindow(readModuleSetting(NUKE_LOOKBACK), 300, MaxPastSeconds),
-    futureSeconds: parseSavedWindow(readModuleSetting(NUKE_FUTURE), 0, MaxFutureSeconds),
-    reason: typeof savedReason === 'string' && savedReason.trim() ? savedReason.trim().slice(0, 200) : 'Nuked',
-    protectRoles: parseSavedProtect(readModuleSetting(NUKE_PROTECT)),
+    action: parseSavedAction(saved.action),
+    timeoutMinutes: parseSavedTimeout(saved.timeout),
+    pastSeconds: parseSavedWindow(saved.lookback, 300, MaxPastSeconds),
+    futureSeconds: parseSavedWindow(saved.future, 0, MaxFutureSeconds),
+    reason: typeof saved.reason === 'string' && saved.reason.trim() ? saved.reason.trim().slice(0, 200) : 'Nuked',
+    protectRoles: parseSavedProtect(saved.protect),
   };
 }

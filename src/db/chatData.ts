@@ -1,5 +1,6 @@
 import { liveQuery } from 'dexie';
 import type { Subscription } from 'dexie';
+import { isKeywordModerationRule } from '~/common/chat/moderation';
 import { FavoriteEmotesSettingId, parseFavoriteEmotes } from '~/common/settings';
 import { database } from '~/db/idb';
 import { updateModuleSetting } from '~/db/moduleSettings';
@@ -32,7 +33,11 @@ export function readKeywordRules(): KeywordModerationRule[] | null | undefined {
 }
 
 export async function getKeywordRules(): Promise<KeywordModerationRule[]> {
-  return database.keywordRules.toArray();
+  const records = await database.keywordRules.toArray();
+  const rules = records.filter(isKeywordModerationRule);
+  if (rules.length !== records.length)
+    log.warn('Skipped malformed keyword moderation rules.', records.length - rules.length);
+  return rules;
 }
 
 function publishRules(rules: KeywordModerationRule[] | null): void {

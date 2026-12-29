@@ -111,8 +111,8 @@ export function useChatScroll(
     () => getPausedChat(items, pausedItems),
     [items, pausedItems],
   );
-  // The paused view ends at its original last row. Keep any newly loaded prefix as the timeline rolls forward.
-  if (onLoadPrevious && pausedState && visibleItems.length > pausedState.items.length) {
+  // Retain revisions and loaded history before those rows roll out of the paused window.
+  if (pausedState && visibleItems !== pausedState.items) {
     setPausedState({ ...pausedState, items: visibleItems });
   }
 

@@ -1,23 +1,25 @@
 import {
   appendChatEvent,
   appendChatMessages,
+  applyHistoryDeletions,
   applyModerationEvent,
   filterModeratedMessages,
   mergeChatHistory,
   replaceChatMessage,
   setMessageDeletion,
+  setUserModeration,
 } from '~/common/chat/chatFeed';
 import type { ChatChannel } from '~/common/chat/chatChannel';
 import type { ChatTimeline } from '~/common/chat/chatTimeline';
 import { getDeletedMessageUpdate, mergeAutoModeration } from '~/common/chat/moderation';
 import { getActiveModerationHides } from '~/common/chat/moderationHides';
 import { getWireEventName } from '~/common/chat/messages';
-import { parseChatEvent } from '~/common/chat/events';
+import { hasChatEventId, parseChatEvent } from '~/common/chat/events';
 import { unwrapRecord } from '~/common/objects';
 import { clearModeratedUser, getModerationHides, hideModeratedMessage, hideModeratedUser } from '~/db/moderation';
 import type { ModerationHideRecord } from '~/db/moderation';
 import { getChatHistory } from '~/lib/Kick/getChat';
-import { connectChatEvents } from '~/lib/Kick/realtime';
+import { connectChatEvents, isChatMessageDeleted, rememberChatMessageDeletion } from '~/lib/Kick/realtime';
 import { log } from '~/lib/logger';
 import { readNumberSetting, readToggleSetting } from '~/db/moduleSettings';
 import { subscribeToEmoteUpdates } from '~/store/emotes/emoteStore';
@@ -69,11 +71,16 @@ export function connectLiveChat({
   let recoveryTimer = 0;
   let recoveryAttempts = 0;
   let recoveryGeneration = 0;
+  let pendingSnapshot: ChatMessage[] = [];
+  let pendingRecovery: ChatMessage[] = [];
+  const queuedHistory: ChatMessage[][] = [];
+  let historyLookup: { source: ChatFeedItem[]; merged: ChatFeedItem[] } | undefined;
   let clearedAt = 0;
   let lastClear: { fingerprint: string; receivedAt: number; id: string } | null = null;
   const clearedMessageIds = new Set<string>();
   const deletedMessages = new Map<string, ChatAutoModeration | null>();
   const recentModerationEvents = new Map<string, number>();
+  const lastModerationKind = new Map<string, string>();
   let lastFlushAt = 0;
   let pendingCount = 0;
   let updates: Array<ChatMessage[] | QueuedUpdate> = [];
@@ -87,6 +94,8 @@ export function connectLiveChat({
     timer = 0;
     frame = 0;
     updates = [];
+    queuedHistory.length = 0;
+    historyLookup = undefined;
     pendingCount = 0;
   };
   const flush = (): void => {
@@ -138,7 +147,13 @@ export function connectLiveChat({
         if (message) return message;
       } else if (update.replacement && matches(update.replacement)) return update.replacement;
     }
-    const item = timeline.getItems().findLast((item) => item.kind === 'message' && matches(item.message));
+    const source = timeline.getItems();
+    // Share the feed's ordering and duplicate rules, but keep the context of rows awaiting eviction.
+    if (queuedHistory.length && historyLookup?.source !== source) {
+      const merged = queuedHistory.reduce((items, messages) => mergeChatHistory(messages, items, Infinity), source);
+      historyLookup = { source, merged };
+    }
+    const item = (historyLookup?.merged ?? source).findLast((item) => item.kind === 'message' && matches(item.message));
     return item?.kind === 'message' ? item.message : null;
   };
   const applyCachedDeletion = (message: ChatMessage, replacesMessageId?: string): ChatMessage => {
@@ -218,6 +233,10 @@ export function connectLiveChat({
     recoveryGeneration += 1;
     // Kick timestamps have second precision; keep new messages in the current second.
     clearedAt = Math.floor(Date.now() / 1_000) * 1_000;
+    // A snapshot or recovery can already have IDs while its saved hides are still loading.
+    for (const history of [pendingSnapshot, pendingRecovery, ...queuedHistory]) {
+      for (const message of history) clearedMessageIds.add(message.id);
+    }
     for (const item of timeline.getItems()) {
       if (item.kind === 'message') clearedMessageIds.add(item.id);
     }
@@ -236,8 +255,10 @@ export function connectLiveChat({
     if (chatEvent.kind === 'reward') {
       chatEvent.id = `reward-${chatEvent.redemptionId || crypto.randomUUID()}`;
     }
-    if (chatEvent.kind === 'kicks' && deletedMessages.has(chatEvent.messageId ?? chatEvent.id)) {
-      chatEvent.moderationState = 'deleted';
+    if (chatEvent.kind === 'kicks') {
+      const id = chatEvent.messageId ?? chatEvent.id;
+      if (deletedMessages.has(id) || isChatMessageDeleted(channel.chatroom.id, id))
+        chatEvent.moderationState = 'deleted';
     }
     if (
       chatEvent.kind === 'ban' ||
@@ -245,10 +266,18 @@ export function connectLiveChat({
       chatEvent.kind === 'unban' ||
       chatEvent.kind === 'untimeout'
     ) {
+      // A reversal ends the previous ID-less action's alias window, even if it happens immediately.
+      const hasId = hasChatEventId(event.data);
+      const username = chatEvent.username.toLocaleLowerCase();
       const seenAt = recentModerationEvents.get(chatEvent.id);
-      if (seenAt !== undefined && receivedAt - seenAt < duplicateModerationWindowMs) return;
+      const repeated = lastModerationKind.get(username) === chatEvent.kind;
+      if (seenAt !== undefined && (hasId || (repeated && receivedAt - seenAt < duplicateModerationWindowMs))) return;
       recentModerationEvents.set(chatEvent.id, receivedAt);
+      lastModerationKind.set(username, chatEvent.kind);
       trimToLimit(recentModerationEvents);
+      trimToLimit(lastModerationKind);
+      // An ID-less fingerprint groups alias deliveries, but each accepted action needs its own feed and log row.
+      if (!hasId) chatEvent.id = `${chatEvent.kind}-${crypto.randomUUID()}`;
     }
     if (chatEvent.kind === 'ban' || chatEvent.kind === 'timeout') {
       const username = chatEvent.username.toLocaleLowerCase();
@@ -285,13 +314,25 @@ export function connectLiveChat({
       : history;
     const visible = filterModeratedMessages(current, hides);
     const messages = deletedMessages.size ? visible.map((message) => applyCachedDeletion(message)) : visible;
+    queuedHistory.push(messages);
+    historyLookup = undefined;
     queue((items) => mergeChatHistory(messages, items));
+  };
+  const recordHistoryDeletions = (messages: ChatMessage[]): void => {
+    timeline.recordHistoryDeletions(messages);
+    // A live row can flush before the saved hides lookup lets the full history merge.
+    if (updates.length && messages.some((message) => message.moderationState === 'deleted')) {
+      queue((items) => applyHistoryDeletions(messages, items));
+    }
   };
   const handleSnapshot = (messages: ChatMessage[]): void => {
     if (controller.signal.aborted || !messages.length) return;
     const generation = recoveryGeneration;
+    pendingSnapshot = messages;
+    recordHistoryDeletions(messages);
     // Native snapshots are history. Reuse stored hides without rerunning keyword actions or user lookups.
     getModerationHides(channel.slug).then((hides) => {
+      pendingSnapshot = [];
       if (!controller.signal.aborted && generation === recoveryGeneration) queueHistory(messages, hides);
     });
   };
@@ -309,7 +350,14 @@ export function connectLiveChat({
     const deadline = new AbortController();
     const signal = AbortSignal.any([controller.signal, deadline.signal]);
     const timeout = window.setTimeout(() => deadline.abort(), 10_000);
-    Promise.all([getChatHistory(channel.chatroom.channel_id, signal), getActiveModerationHides(channel.slug, signal)])
+    const history = getChatHistory(channel.chatroom.channel_id, signal).then((messages) => {
+      if (!signal.aborted && generation === recoveryGeneration) {
+        pendingRecovery = messages;
+        recordHistoryDeletions(messages);
+      }
+      return messages;
+    });
+    Promise.all([history, getActiveModerationHides(channel.slug, signal)])
       .then(([history, hides]) => {
         if (controller.signal.aborted || generation !== recoveryGeneration) return;
         queueHistory(history, hides);
@@ -323,6 +371,7 @@ export function connectLiveChat({
         }
       })
       .finally(() => {
+        pendingRecovery = [];
         window.clearTimeout(timeout);
         recovering = false;
         if (recoverAgain) {
@@ -331,6 +380,14 @@ export function connectLiveChat({
         }
       });
   };
+  const stopLocal = timeline.subscribeMessageModeration((message, state, source) => {
+    if (state === 'deleted') rememberChatMessageDeletion(channel.chatroom.id, message.id);
+    // Replay newer confirmations after already queued events so a delayed reversal cannot undo a fresh ban.
+    if (source === 'history' || !updates.length) return;
+    queue((items) =>
+      state === 'deleted' ? setMessageDeletion(items, message.id) : setUserModeration(items, message.sender, state),
+    );
+  });
   const stopEmotes = subscribeToEmoteUpdates((update) => {
     if (update.channelSlug.toLocaleLowerCase() === channel.slug.toLocaleLowerCase())
       queue((items) => appendChatEvent(items, { kind: 'seventv-emote', ...update }));
@@ -352,5 +409,6 @@ export function connectLiveChat({
     cancelPending();
     stopEvents();
     stopEmotes();
+    stopLocal();
   };
 }

@@ -82,7 +82,7 @@ function getProfileBadges(
       if (type && text) badges.push({ type, text });
       if (name && badgeType && imageUrl) {
         badgesV2.push({ name, badge_type: badgeType, image_url: imageUrl, selected: badge?.selected === true });
-      } else if (requireBadges && !(type && text)) {
+      } else if (requireBadges && (badge?.badge_type !== undefined || !(type && text))) {
         throw new Error('Kick returned invalid badge data.');
       }
     }
@@ -318,7 +318,7 @@ function matchesUser(value: unknown, sender: KickChatSender): boolean {
   const record = asRecord(value);
   if (!record) return false;
   const id = Number(record.id ?? record.user_id);
-  const username = String(record.username ?? record.slug ?? '').toLowerCase();
+  const username = (readString(record, 'username') ?? readString(record, 'slug'))?.toLowerCase();
   return id === sender.id || username === sender.username.toLowerCase() || username === sender.slug.toLowerCase();
 }
 
@@ -362,12 +362,13 @@ export async function setUserCardRole(
   sender: KickChatSender,
   role: UserCardRole,
   enabled: boolean,
+  signal: AbortSignal,
 ): Promise<void> {
   const endpoint = getRoleEndpoint(channelSlug, role);
   await kickRequest(
     enabled ? endpoint : `${endpoint}/${encodeURIComponent(sender.username)}`,
     enabled
-      ? { method: 'POST', auth: true, xsrf: true, json: { username: sender.username } }
-      : { method: 'DELETE', auth: true, xsrf: true },
+      ? { method: 'POST', auth: true, xsrf: true, signal, json: { username: sender.username } }
+      : { method: 'DELETE', auth: true, xsrf: true, signal },
   );
 }

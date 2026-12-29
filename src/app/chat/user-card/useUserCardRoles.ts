@@ -1,11 +1,11 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { getSenderBadgeKeys } from '~/common/chat/badgePresentation';
 import { getUserCardRoles, setUserCardRole } from '~/lib/Kick/getUser';
 import type { KickChatSender } from '~/types/chat';
 import type { UserCardRole, UserCardRoles } from '~/types/user';
 
 interface RoleState {
-  key: string;
+  key: { user: string; access: AbortSignal | null };
   roles: UserCardRoles;
   overrides: Partial<UserCardRoles>;
   busyRole: UserCardRole | null;
@@ -17,15 +17,16 @@ function getInitialRoles(sender: KickChatSender): UserCardRoles {
   return { moderator: keys.has('moderator'), vip: keys.has('vip'), og: keys.has('og') };
 }
 
-export function useUserCardRoles(channelSlug: string, sender: KickChatSender, enabled: boolean) {
-  const key = `${channelSlug}:${sender.id}:${sender.username}:${sender.slug}:${enabled}`;
+export function useUserCardRoles(channelSlug: string, sender: KickChatSender, access: AbortSignal | null) {
+  const user = `${channelSlug}:${sender.id}:${sender.username}:${sender.slug}`;
+  const key = useMemo(() => ({ user, access }), [user, access]);
   const [state, setState] = useState<RoleState | null>(null);
   const initial: RoleState = { key, roles: getInitialRoles(sender), overrides: {}, busyRole: null, error: '' };
   const current = state?.key === key ? state : initial;
   const roles = { ...current.roles, ...current.overrides };
-  const lifetime = useRef<{ key: string; controller: AbortController; busy: boolean } | null>(null);
+  const lifetime = useRef<{ key: RoleState['key']; signal: AbortSignal; busy: boolean } | null>(null);
   const loadRoles = useEffectEvent((signal: AbortSignal) => getUserCardRoles(channelSlug, sender, signal));
-  const receiveRoles = useEffectEvent((nextRoles: UserCardRoles | null, requestedKey: string): void => {
+  const receiveRoles = useEffectEvent((nextRoles: UserCardRoles | null, requestedKey: RoleState['key']): void => {
     if (requestedKey !== key) return;
     setState((previous) => ({
       ...(previous?.key === key ? previous : initial),
@@ -34,32 +35,33 @@ export function useUserCardRoles(channelSlug: string, sender: KickChatSender, en
   });
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!key.access || key.access.aborted) return;
     const controller = new AbortController();
-    const session = { key, controller, busy: false };
+    const signal = AbortSignal.any([controller.signal, key.access]);
+    const session = { key, signal, busy: false };
     lifetime.current = session;
-    loadRoles(controller.signal)
+    loadRoles(signal)
       .then((nextRoles) => {
-        if (!controller.signal.aborted) receiveRoles(nextRoles, key);
+        if (!signal.aborted) receiveRoles(nextRoles, key);
       })
       .catch(() => {
-        if (!controller.signal.aborted) receiveRoles(null, key);
+        if (!signal.aborted) receiveRoles(null, key);
       });
     return (): void => {
       controller.abort();
       if (lifetime.current === session) lifetime.current = null;
     };
-  }, [key, enabled]);
+  }, [key]);
 
   const toggleRole = (role: UserCardRole): void => {
     const session = lifetime.current;
-    if (!enabled || !session || session.key !== key || session.controller.signal.aborted || session.busy) return;
+    if (!access || !session || session.key !== key || session.signal.aborted || session.busy) return;
     session.busy = true;
     const next = !roles[role];
     setState({ ...current, busyRole: role, error: '' });
     const finish = (success: boolean): void => {
       session.busy = false;
-      if (session.controller.signal.aborted) return;
+      if (session.signal.aborted) return;
       setState((previous) => {
         if (previous?.key !== key) return previous;
         const changes = success
@@ -68,7 +70,7 @@ export function useUserCardRoles(channelSlug: string, sender: KickChatSender, en
         return { ...previous, ...changes, busyRole: null };
       });
     };
-    setUserCardRole(channelSlug, sender, role, next).then(
+    setUserCardRole(channelSlug, sender, role, next, access).then(
       () => finish(true),
       () => finish(false),
     );

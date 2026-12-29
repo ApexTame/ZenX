@@ -9,6 +9,7 @@ export const KickApi = {
 
 let authorization: string | null = null;
 const authorizationListeners = new Set<(value: string) => void>();
+const featureRequestHeaders = new WeakSet<Headers>();
 
 function normalizeAuthorization(value: string): string | null {
   const token = /^Bearer[ \t]+([^\s,]+)$/iu.exec(value.trim())?.[1];
@@ -73,7 +74,9 @@ export function interceptKickAuthorization(): () => void {
     input,
     init,
   ): Promise<Response> {
-    if (!active) return nativeFetch.call(this, input, init);
+    if (!active || (init?.headers instanceof Headers && featureRequestHeaders.has(init.headers))) {
+      return nativeFetch.call(this, input, init);
+    }
     const requestAuthorization = readRequestAuthorization(input, init);
     if (!requestAuthorization) return nativeFetch.call(this, input, init);
     const generation = ++requested;
@@ -156,8 +159,17 @@ async function resolveKickOptions<Options extends KickRequestOptions>(options: O
   if (options.xsrf) baseHeaders['X-XSRF-TOKEN'] = getXsrfToken();
   if (authHeader) baseHeaders.Authorization = authHeader;
 
+  const request = options.request ?? fetch;
   return {
     ...options,
+    request: options.auth
+      ? (input, init) => {
+          effectiveSignal?.throwIfAborted();
+          // HTTP builds fresh headers. A copied token must never supersede a native account switch.
+          if (init?.headers instanceof Headers) featureRequestHeaders.add(init.headers);
+          return request(input, init);
+        }
+      : options.request,
     credentials: options.credentials ?? 'include',
     headers: mergeHeaders(baseHeaders, options.headers),
     signal: effectiveSignal,
