@@ -99,6 +99,14 @@ export function useSettingsNavigation(modules: Record<string, ModuleDefinition>,
     [scrollController],
   );
 
+  const selectLocation = useCallback((next: SettingsSelection): void => {
+    setPanel((current) => (current.kind === 'category' ? current : { kind: 'category' }));
+    setSearchText('');
+    setSelection((current) =>
+      current.categoryId === next.categoryId && current.subcategoryId === next.subcategoryId ? current : next,
+    );
+  }, []);
+
   const selectCategory = useCallback(
     (categoryId: number): void => {
       const category = index.categoryById.get(categoryId);
@@ -106,11 +114,7 @@ export function useSettingsNavigation(modules: Record<string, ModuleDefinition>,
       const next: SettingsSelection = { categoryId, subcategoryId: category.subcategories[0]?.id ?? null };
       const stayingOnCategory = panel.kind === 'category' && !searchQuery.trim() && categoryId === location.category.id;
 
-      setPanel((current) => (current.kind === 'category' ? current : { kind: 'category' }));
-      setSearchText((current) => (current ? '' : current));
-      setSelection((current) =>
-        current.categoryId === next.categoryId && current.subcategoryId === next.subcategoryId ? current : next,
-      );
+      selectLocation(next);
 
       if (stayingOnCategory) {
         scrollTo(next, null, false, true);
@@ -119,7 +123,7 @@ export function useSettingsNavigation(modules: Record<string, ModuleDefinition>,
       cancelScroll();
       if (contentRef.current) contentRef.current.scrollTop = 0;
     },
-    [cancelScroll, index, location.category.id, panel.kind, scrollTo, searchQuery],
+    [cancelScroll, index, location.category.id, panel.kind, scrollTo, searchQuery, selectLocation],
   );
 
   const selectSubcategory = useCallback(
@@ -127,31 +131,25 @@ export function useSettingsNavigation(modules: Record<string, ModuleDefinition>,
       const next: SettingsSelection = { categoryId, subcategoryId };
       const sameCategoryMounted =
         panel.kind === 'category' && !searchQuery.trim() && categoryId === location.category.id;
-      setPanel((current) => (current.kind === 'category' ? current : { kind: 'category' }));
-      setSearchText((current) => (current ? '' : current));
-      setSelection((current) =>
-        current.categoryId === next.categoryId && current.subcategoryId === next.subcategoryId ? current : next,
-      );
+      selectLocation(next);
       scrollTo(next, getSubcategoryAnchorId(categoryId, subcategoryId), false, sameCategoryMounted);
     },
-    [location.category.id, panel.kind, scrollTo, searchQuery],
+    [location.category.id, panel.kind, scrollTo, searchQuery, selectLocation],
   );
 
   const selectSearchResult = useCallback(
     (result: SettingsSearchResult): void => {
       const next: SettingsSelection = { categoryId: result.categoryId, subcategoryId: result.subcategoryId };
-      setPanel((current) => (current.kind === 'category' ? current : { kind: 'category' }));
-      setSearchText((current) => (current ? '' : current));
-      setSelection(next);
+      selectLocation(next);
       scrollTo(next, getVisibleModuleAnchorId(result.module.id, index.parentIdsByModule, modules), true, false);
     },
-    [index.parentIdsByModule, modules, scrollTo],
+    [index.parentIdsByModule, modules, scrollTo, selectLocation],
   );
 
   const selectProfile = useCallback((): void => {
     cancelScroll();
     setPanel((current) => (current.kind === 'profile' ? current : { kind: 'profile' }));
-    setSearchText((current) => (current ? '' : current));
+    setSearchText('');
     if (contentRef.current) contentRef.current.scrollTop = 0;
   }, [cancelScroll]);
 

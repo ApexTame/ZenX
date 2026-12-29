@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { HttpError } from '~/lib/http';
 import { normalizeChannelSlug } from '~/lib/Kick/getChannel';
 import { getChannelUserProfile } from '~/lib/Kick/getUser';
@@ -59,18 +59,9 @@ export function useUserLookup(currentChannel: string) {
     return (): void => controller.abort();
   }, [request]);
 
-  const search = useCallback((next: LookupRequest): void => {
-    setRequest(next.username && next.targetChannel ? next : null);
-  }, []);
-
-  const clear = useCallback((): void => {
-    setRequest(null);
-  }, []);
-
   return {
     normalizedCurrent,
     state: request ? (lookup?.request === request ? lookup.state : { status: 'loading' as const }) : null,
-    search,
-    clear,
+    setRequest,
   };
 }

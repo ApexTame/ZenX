@@ -1,7 +1,6 @@
 import type { ChatMessage } from '~/types/chat';
 import { compileChatRegex, normalizeChatText } from '~/common/chat/chatPatterns';
 import { unquote } from './parse';
-export { isProtectedChatter, isStaffOrMod } from '~/common/chat/protectedRoles';
 
 const MaxMessageLength = 2000;
 

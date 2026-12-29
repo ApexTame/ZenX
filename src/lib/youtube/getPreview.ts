@@ -1,4 +1,4 @@
-import { asRecord, readHttpsUrl, readString } from '~/common/objects';
+import { readHttpsUrl, readString } from '~/common/objects';
 import { createPromiseCache, fetchJson } from '~/lib/http';
 
 type YouTubePreviewKind = 'video' | 'playlist';
@@ -57,30 +57,22 @@ function createPlaylistTarget(playlistId: string | null | undefined): YouTubePre
   };
 }
 
-export function getYouTubePreviewTarget(value: string): YouTubePreviewTarget | null {
-  try {
-    const url = new URL(value);
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+export function getYouTubePreviewTarget(url: URL): YouTubePreviewTarget | null {
+  const hostname = url.hostname.toLowerCase();
+  const segments = url.pathname.split('/').filter(Boolean);
 
-    const hostname = url.hostname.toLowerCase();
-    const segments = url.pathname.split('/').filter(Boolean);
+  if (isYouTubeShortHost(hostname)) return createVideoTarget(segments[0]);
+  if (isYouTubeNoCookieHost(hostname)) return segments[0] === 'embed' ? createVideoTarget(segments[1]) : null;
+  if (!isYouTubeHost(hostname)) return null;
 
-    if (isYouTubeShortHost(hostname)) return createVideoTarget(segments[0]);
-    if (isYouTubeNoCookieHost(hostname)) return segments[0] === 'embed' ? createVideoTarget(segments[1]) : null;
-    if (!isYouTubeHost(hostname)) return null;
+  if (segments[0] === 'watch') return createVideoTarget(url.searchParams.get('v'));
+  if (isVideoPathPrefix(segments[0])) return createVideoTarget(segments[1]);
+  if (segments[0] === 'playlist') return createPlaylistTarget(url.searchParams.get('list'));
 
-    if (segments[0] === 'watch') return createVideoTarget(url.searchParams.get('v'));
-    if (isVideoPathPrefix(segments[0])) return createVideoTarget(segments[1]);
-    if (segments[0] === 'playlist') return createPlaylistTarget(url.searchParams.get('list'));
-
-    return null;
-  } catch {
-    return null;
-  }
+  return null;
 }
 
-export function normalizeYouTubePreview(value: unknown, target: YouTubePreviewTarget): YouTubePreview | null {
-  const payload = asRecord(value);
+export function normalizeYouTubePreview(payload: unknown, target: YouTubePreviewTarget): YouTubePreview | null {
   const title = readString(payload, 'title');
   const author = readString(payload, 'author_name');
   const thumbnailUrl = readHttpsUrl(payload, 'thumbnail_url');

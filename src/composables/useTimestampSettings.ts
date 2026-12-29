@@ -4,7 +4,7 @@ import { getTimestampVisibility, normalizeTimestampFormat, subscribeTimestampVis
 import type { TimestampSettings } from '~/store/timestamps';
 
 export function useTimestampSettings(): TimestampSettings {
-  const enabled = useSyncExternalStore(subscribeTimestampVisibility, getTimestampVisibility, getTimestampVisibility);
+  const enabled = useSyncExternalStore(subscribeTimestampVisibility, getTimestampVisibility);
   const format = normalizeTimestampFormat(useModuleSetting('timestamp-format'));
 
   return useMemo(() => ({ enabled, format }), [enabled, format]);

@@ -4,10 +4,10 @@ import { CelebrationEvent } from '~/app/chat/events/Celebration';
 import { GiftedSubscriptions } from '~/app/chat/events/GiftedSubscriptions';
 import { RaidEvent } from '~/app/chat/events/RaidEvent';
 import { KicksEvent } from '~/app/chat/events/KicksEvent';
-import { ModerationEvent } from '~/app/chat/events/ModerationEvent';
 import { RewardEvent } from '~/app/chat/events/RewardEvent';
 import { Subscription } from '~/app/chat/events/Subscription';
 import { SeventvEmoteUpdate } from '~/app/chat/events/SeventvEmoteUpdate';
+import { formatModerationEvent } from '~/common/chat/moderation';
 
 export function ChatEvent({
   event,
@@ -20,12 +20,6 @@ export function ChatEvent({
 }): React.JSX.Element {
   const { settings } = useChatContext();
   switch (event.kind) {
-    case 'system':
-      return (
-        <div className="zenx-event-moderation" role="status">
-          <span>{event.text}</span>
-        </div>
-      );
     case 'sub':
       return <Subscription event={event} />;
     case 'celebration':
@@ -43,6 +37,10 @@ export function ChatEvent({
     case 'seventv-emote':
       return <SeventvEmoteUpdate event={event} />;
     default:
-      return <ModerationEvent event={event} />;
+      return (
+        <div className="zenx-event-moderation" role={event.kind === 'system' ? 'status' : undefined}>
+          <span>{event.kind === 'system' ? event.text : formatModerationEvent(event)}</span>
+        </div>
+      );
   }
 }

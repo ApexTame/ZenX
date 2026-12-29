@@ -34,21 +34,10 @@ interface LegacyKickClipPlayback {
 
 const clipPreviewCache = createPromiseCache<string, KickClipPreview>({ limit: 100 });
 
-export function getKickClipId(value: string): string | null {
-  try {
-    const url = new URL(value);
-    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
-    if (url.hostname !== 'kick.com' && url.hostname !== 'www.kick.com') return null;
-    const pathId = url.pathname.match(/\/(?:clip|clips)\/(clip_[a-z\d]+)(?:\/|$)/iu)?.[1];
-    return pathId ?? url.searchParams.get('clip')?.match(/^clip_[a-z\d]+$/iu)?.[0] ?? null;
-  } catch {
-    return null;
-  }
-}
-
-export function unwrapKickClipRecord(value: unknown): Record<string, unknown> | null {
-  const payload = asRecord(value);
-  return asRecord(payload?.clip) ?? payload;
+export function getKickClipId(url: URL): string | null {
+  if (url.hostname !== 'kick.com' && url.hostname !== 'www.kick.com') return null;
+  const pathId = url.pathname.match(/\/(?:clip|clips)\/(clip_[a-z\d]+)(?:\/|$)/iu)?.[1];
+  return pathId ?? url.searchParams.get('clip')?.match(/^clip_[a-z\d]+$/iu)?.[0] ?? null;
 }
 
 async function fetchKickClipRecord(
@@ -61,7 +50,8 @@ async function fetchKickClipRecord(
     webPlatform: false,
     errorLabel,
   });
-  return unwrapKickClipRecord(payload);
+  const record = asRecord(payload);
+  return asRecord(record?.clip) ?? record;
 }
 
 function getOffsetSeconds(value: unknown): number {
@@ -116,10 +106,9 @@ export async function getKickClipSource(clipId: string, signal?: AbortSignal): P
   const title = readString(clip, 'title');
   const url = readHttpsUrl(clip, 'video_url') ?? readHttpsUrl(clip, 'clip_url');
   const duration = clip?.duration;
-  const channel = asRecord(clip?.channel);
-  const creator = asRecord(clip?.creator);
+  const channel = clip?.channel;
   const channelName = readString(channel, 'username') ?? readString(channel, 'slug') ?? 'Kick';
-  const creatorName = readString(creator, 'username') ?? '';
+  const creatorName = readString(clip?.creator, 'username') ?? '';
   const thumbnailUrl = readString(clip, 'thumbnail_url') ?? '';
   if (!title || !url) throw new Error('Kick returned no downloadable clip.');
   if (typeof duration !== 'number' || !Number.isFinite(duration) || duration <= 0) {

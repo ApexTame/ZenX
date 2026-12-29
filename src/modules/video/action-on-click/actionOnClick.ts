@@ -1,10 +1,11 @@
 import { matchesMouseShortcut, parseMouseShortcut } from '~/common/shortcut';
 import type { ParsedMouseShortcut } from '~/common/shortcut';
-import { findReactFiberParent } from '~/composables/UseReactHook';
-import { getActivePlayerVideo, getNativePlayer, hasMethods } from '~/composables/usePlayerHost';
+import { findFiberParent, getReactFiber } from '~/composables/UseReactHook';
+import { getNativePlayer, hasMethods } from '~/composables/usePlayerHost';
 import { readModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import { bindPlayerShortcut } from '~/modules/video/custom-seek-times/customSeekTimes';
 import { watchPlayerVideo } from '~/modules/video/playerMedia';
+import type { VolumePlayer } from '~/modules/video/playerMedia';
 
 export type ClickAction = 'pause-play' | 'mute-unmute';
 
@@ -17,13 +18,8 @@ interface PlaybackOwnerProps {
   toggleIsPlaying: () => void;
 }
 
-interface MutePlayer {
-  getHTMLVideoElement: () => HTMLVideoElement;
-  isMuted: () => boolean;
-  setMuted: (muted: boolean) => void;
-}
-
 const mutePlayerMethods = ['getHTMLVideoElement', 'isMuted', 'setMuted'] as const;
+type MutePlayer = Pick<VolumePlayer, (typeof mutePlayerMethods)[number]>;
 
 function isMutePlayer(value: unknown): value is MutePlayer {
   return hasMethods<MutePlayer>(value, mutePlayerMethods);
@@ -38,8 +34,8 @@ function parseTrigger(value: unknown): ActionTrigger {
 }
 
 function togglePlayback(video: HTMLVideoElement): void {
-  const owner = findReactFiberParent<PlaybackOwnerProps>(
-    video,
+  const owner = findFiberParent<PlaybackOwnerProps>(
+    getReactFiber(video),
     (fiber) => typeof fiber.memoizedProps?.toggleIsPlaying === 'function',
     40,
   );
@@ -128,18 +124,11 @@ export function startActionOnClick(action: ClickAction, pageDocument: Document =
     };
   });
 
-  const onKeyDown = (event: KeyboardEvent): void => {
-    const video = getActivePlayerVideo(videos, pageDocument);
-    if (!video) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    runAction(action, video);
-  };
-
   const stopShortcut = bindPlayerShortcut(
     pageDocument,
     () => (trigger.kind === 'keyboard' ? trigger.shortcut : ''),
-    onKeyDown,
+    () => videos,
+    (video) => runAction(action, video),
   );
 
   return (): void => {

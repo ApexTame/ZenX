@@ -28,13 +28,6 @@
     visibility: hidden;
     pointer-events: none;
   }
-
-  > p {
-    margin: 0;
-    color: var(--zenx-text-muted);
-    font-size: 13px;
-    overflow-wrap: anywhere;
-  }
 }
 
 .zenx-options-changelog,
@@ -56,21 +49,23 @@
   line-height: 1.2;
 }
 
-.zenx-options-results {
-  > h2,
-  > p {
-    color: var(--zenx-text-muted);
-    font-size: 13px;
-    overflow-wrap: anywhere;
-  }
+.zenx-options-content > p,
+.zenx-options-results > p {
+  margin: 0;
+}
 
+.zenx-options-content > p,
+.zenx-options-results > p,
+.zenx-options-results > h2 {
+  color: var(--zenx-text-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.zenx-options-results {
   > h2 {
     margin: 0 0 12px;
     font-weight: 500;
-  }
-
-  > p {
-    margin: 0;
   }
 
   > div {

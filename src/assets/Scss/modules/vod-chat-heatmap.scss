@@ -4,12 +4,6 @@
   @include vod-timeline.track;
 }
 
-.zenx-heatmap-native-preview {
-  z-index: 3;
-  // Clear the tallest emote marker even when Kick's caption is transparent.
-  translate: 0 -32px;
-}
-
 .zenx-heatmap {
   position: absolute;
   z-index: 0;

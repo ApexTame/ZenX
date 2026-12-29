@@ -9,6 +9,12 @@ export function claimChatKey(event: KeyboardEvent): void {
   event.stopImmediatePropagation();
 }
 
+export function isChannelOrVod(pageDocument: Document = document): boolean {
+  const { pathname, search, hostname } = pageDocument.location;
+  const { kind } = getKickRoute(pathname, search, hostname);
+  return kind === 'channel' || kind === 'vod';
+}
+
 export function getChatHostFiber(host: HTMLElement) {
   return findFiberParent<Record<string, unknown>>(
     getReactFiber(host),
@@ -63,7 +69,6 @@ export function watchChatInputs(
 ) {
   return watchReactComponents<Record<string, unknown>, NativeChatInput>({
     document: pageDocument,
-    filter: 'host',
     hostTestId: 'chat-input',
     identify: (fiber) => {
       // The watcher can yield between indexing this fiber and mounting the input.

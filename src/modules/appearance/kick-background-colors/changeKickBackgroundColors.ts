@@ -28,71 +28,49 @@ const subUiVariables = [
   '--edge-color-kick-asphaltBlack-850',
 ];
 
-interface KickSurfaceController {
-  update: (color: string) => void;
-  stop: () => void;
+interface KickSurfaceStyle {
+  style: HTMLStyleElement;
+  color: string;
 }
 
-const backgroundControllers = new WeakMap<Document, KickSurfaceController>();
-const subUiControllers = new WeakMap<Document, KickSurfaceController>();
+const backgroundStyles = new WeakMap<Document, KickSurfaceStyle>();
+const subUiStyles = new WeakMap<Document, KickSurfaceStyle>();
 
 function applyKickSurfaceColor(
   pageDocument: Document,
   value: string,
   fallback: string,
   variables: string[],
-  controllers: WeakMap<Document, KickSurfaceController>,
+  styles: WeakMap<Document, KickSurfaceStyle>,
 ): () => void {
-  let color = normalizeHexColor(value) ?? fallback;
-  const stop = (): void => controllers.get(pageDocument)?.stop();
-  const activeController = controllers.get(pageDocument);
+  const color = normalizeHexColor(value) ?? fallback;
+  // Previews can replace the style without replacing the module's cleanup.
+  const stop = (): void => {
+    const active = styles.get(pageDocument);
+    styles.delete(pageDocument);
+    active?.style.remove();
+  };
   if (color === fallback) {
-    activeController?.stop();
-    return stop;
-  }
-  if (activeController) {
-    activeController.update(color);
+    stop();
     return stop;
   }
 
-  const style = pageDocument.createElement('style');
-  style.setAttribute('data-zenx-style', 'kick-surface');
-  let stopped = false;
+  const active = styles.get(pageDocument);
+  if (active?.color === color) return stop;
 
-  const render = (): void => {
-    const declarations = variables.map((name) => `${name}:${color}!important`).join(';');
-    style.textContent = `:root{${declarations}}`;
-    if (!style.isConnected) (pageDocument.head ?? pageDocument.documentElement).append(style);
-  };
-  const controller: KickSurfaceController = {
-    update: (nextColor): void => {
-      if (nextColor === color) return;
-      color = nextColor;
-      render();
-    },
-    stop: (): void => {
-      if (stopped) return;
-      stopped = true;
-      if (controllers.get(pageDocument) === controller) controllers.delete(pageDocument);
-      style.remove();
-    },
-  };
-
-  render();
-  controllers.set(pageDocument, controller);
+  const style = active?.style ?? pageDocument.createElement('style');
+  if (!active) style.setAttribute('data-zenx-style', 'kick-surface');
+  const declarations = variables.map((name) => `${name}:${color}!important`).join(';');
+  style.textContent = `:root{${declarations}}`;
+  if (!style.isConnected) (pageDocument.head ?? pageDocument.documentElement).append(style);
+  styles.set(pageDocument, { style, color });
   return stop;
 }
 
 export function applyKickBackgroundColor(pageDocument: Document, value: string): () => void {
-  return applyKickSurfaceColor(
-    pageDocument,
-    value,
-    DefaultKickBackgroundColor,
-    backgroundVariables,
-    backgroundControllers,
-  );
+  return applyKickSurfaceColor(pageDocument, value, DefaultKickBackgroundColor, backgroundVariables, backgroundStyles);
 }
 
 export function applyKickSubUiColor(pageDocument: Document, value: string): () => void {
-  return applyKickSurfaceColor(pageDocument, value, DefaultKickSubUiColor, subUiVariables, subUiControllers);
+  return applyKickSurfaceColor(pageDocument, value, DefaultKickSubUiColor, subUiVariables, subUiStyles);
 }

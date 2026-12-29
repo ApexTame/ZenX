@@ -22,6 +22,35 @@ interface TooltipProps {
 
 type TooltipStyle = CSSProperties & { '--zenx-tooltip-arrow': string };
 
+interface TooltipPortalProps {
+  variant: TooltipVariant;
+  position: TooltipPosition;
+  setTooltip: (node: HTMLDivElement | null) => void;
+  children: ReactNode;
+}
+
+export function TooltipPortal({ variant, position, setTooltip, children }: TooltipPortalProps): React.JSX.Element {
+  const style: TooltipStyle = {
+    top: position.top,
+    left: position.left,
+    '--zenx-tooltip-arrow': `${position.arrowOffset}px`,
+  };
+
+  return createPortal(
+    <div
+      ref={setTooltip}
+      role="tooltip"
+      className="zenx-tooltip"
+      data-variant={variant}
+      data-placement={position.placement}
+      style={style}
+    >
+      <div className="zenx-tooltip-content">{children}</div>
+    </div>,
+    document.fullscreenElement ?? document.body,
+  );
+}
+
 export function Tooltip({
   children,
   content,
@@ -109,29 +138,14 @@ export function Tooltip({
     },
   });
 
-  const style: TooltipStyle = {
-    top: position.top,
-    left: position.left,
-    '--zenx-tooltip-arrow': `${position.arrowOffset}px`,
-  };
-
   return (
     <>
       {trigger}
-      {visible &&
-        createPortal(
-          <div
-            ref={setTooltip}
-            role="tooltip"
-            className="zenx-tooltip"
-            data-variant={variant}
-            data-placement={position.placement}
-            style={style}
-          >
-            <div className="zenx-tooltip-content">{content}</div>
-          </div>,
-          document.fullscreenElement ?? document.body,
-        )}
+      {visible && (
+        <TooltipPortal variant={variant} position={position} setTooltip={setTooltip}>
+          {content}
+        </TooltipPortal>
+      )}
     </>
   );
 }

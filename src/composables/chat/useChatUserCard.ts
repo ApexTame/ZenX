@@ -36,8 +36,6 @@ export function useChatUserCard({ channelSlug, timeline, host, canModerate }: Ch
   );
   const openUserCard = useCallback<MentionClickHandler>(
     (username, x, y): void => {
-      pending.current?.abort();
-      pending.current = null;
       const bounds =
         Number.isFinite(x) && Number.isFinite(y) ? undefined : (getChatHostInput(host) ?? host).getBoundingClientRect();
       const position = bounds ? { x: bounds.right, y: bounds.top } : { x, y };
@@ -46,6 +44,7 @@ export function useChatUserCard({ channelSlug, timeline, host, canModerate }: Ch
         setUserCard({ sender, ...position });
         return;
       }
+      pending.current?.abort();
       const controller = new AbortController();
       pending.current = controller;
       getChannelUser(channelSlug, username, controller.signal)

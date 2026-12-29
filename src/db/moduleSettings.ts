@@ -23,9 +23,9 @@ const ReplacementId = '__settings_replacement';
 const settingListeners = new Map<string, Set<ModuleSettingListener>>();
 const previewListeners = new Map<string, Set<ModuleSettingPreviewListener>>();
 const replaceNotifier = createChangeNotifier();
-const settingValues = new Map<string, SettingValue>();
 const pendingWrites = new Map<string, number>();
 
+let settingValues = new Map<string, SettingValue>();
 let loadPromise: Promise<void> | null = null;
 let liveSubscription: Subscription | null = null;
 let replacement: SettingValue | undefined;
@@ -49,7 +49,7 @@ function applySetting(id: string, value: SettingValue): void {
 }
 
 function syncFromRecords(records: ModuleSettingRecord[], preservePending = true): void {
-  const previous = new Map(settingValues);
+  const previous = settingValues;
   const next = new Map<string, SettingValue>();
   const generation = records.find(({ id }) => id === ReplacementId)?.value;
   const replaced = generation !== replacement;
@@ -68,8 +68,7 @@ function syncFromRecords(records: ModuleSettingRecord[], preservePending = true)
     }
   }
 
-  settingValues.clear();
-  for (const [id, value] of next) settingValues.set(id, value);
+  settingValues = next;
 
   for (const id of new Set([...previous.keys(), ...settingValues.keys()])) {
     const updated = settingValues.get(id);
@@ -261,19 +260,18 @@ export function subscribeModuleSettingPreview(id: string, listener: ModuleSettin
   return subscribe(previewListeners, id, listener);
 }
 
-export function parseSettingsBackup(value: unknown): SettingsBackup | null {
+function parseSettingsBackup(value: unknown): Record<string, SettingValue> | null {
   const backup = asRecord(value);
-  const rawSettings = asRecord(backup?.moduleSettings);
-  const rawFavorites = backup?.favoriteEmotes;
-  if (!rawSettings || (backup?.version !== 1 && backup?.version !== 2)) return null;
+  if (backup?.version !== 1 && backup?.version !== 2) return null;
+  const rawFavorites = backup.favoriteEmotes;
   if (backup.version === 1 && !Array.isArray(rawFavorites)) return null;
 
-  const moduleSettings = parseSettingValues(rawSettings);
+  const moduleSettings = parseSettingValues(backup.moduleSettings);
   if (!moduleSettings) return null;
   moduleSettings[FavoriteEmotesSettingId] = JSON.stringify(
     parseFavoriteEmotes(backup.version === 1 ? rawFavorites : moduleSettings[FavoriteEmotesSettingId]),
   );
-  return { version: 2, moduleSettings };
+  return moduleSettings;
 }
 
 export async function exportSettingsBackup(): Promise<SettingsBackup> {
@@ -284,8 +282,8 @@ export async function exportSettingsBackup(): Promise<SettingsBackup> {
   };
 }
 
-export async function importSettingsBackup(backup: SettingsBackup): Promise<void> {
-  const settings = parseSettingValues(backup.moduleSettings);
+export async function importSettingsBackup(value: unknown): Promise<void> {
+  const settings = parseSettingsBackup(value);
   if (!settings) throw new Error('Invalid ZenX settings backup.');
   if (!(await database.ready())) throw new Error('Settings storage unavailable.');
   const records: ModuleSettingRecord[] = Object.entries(settings).map(([id, value]) => ({ id, value }));

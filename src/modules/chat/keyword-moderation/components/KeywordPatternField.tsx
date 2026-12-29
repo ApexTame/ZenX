@@ -3,7 +3,7 @@ import SelectBox from '~/app/settings/components/inputs/SelectBox';
 import type { SelectOption } from '~/app/settings/components/inputs/SelectBox';
 import { compileFlexibleChatRegex } from '~/common/chat/chatPatterns';
 import type { KeywordModerationRule, KeywordRuleMatchMode } from '~/types/moderation';
-import { buildKeywordRegex, getPhraseError, testKeywordRule } from '../rules';
+import { buildKeywordRegex, testKeywordRule } from '../rules';
 
 const MatchModeOptions: SelectOption<KeywordRuleMatchMode>[] = [
   { label: 'Contains', value: 'contains', description: 'Matches anywhere in a message.' },
@@ -14,15 +14,15 @@ const MatchModeOptions: SelectOption<KeywordRuleMatchMode>[] = [
 
 interface KeywordPatternFieldProps {
   rule: KeywordModerationRule;
+  error: string | null;
   onChange: (changes: Partial<KeywordModerationRule>) => void;
 }
 
-export function KeywordPatternField({ rule, onChange }: KeywordPatternFieldProps): React.JSX.Element {
+export function KeywordPatternField({ rule, error, onChange }: KeywordPatternFieldProps): React.JSX.Element {
   const [sample, setSample] = useState('');
   const [copyStatus, setCopyStatus] = useState('');
   const isRegex = rule.matchMode === 'pattern';
-  const error = getPhraseError(rule);
-  const testResult = !error && sample.trim() ? testKeywordRule(rule, sample) : null;
+  const excerpt = !error && sample.trim() ? testKeywordRule(rule, sample) : undefined;
 
   const copyRegex = async (): Promise<void> => {
     try {
@@ -102,9 +102,9 @@ export function KeywordPatternField({ rule, onChange }: KeywordPatternFieldProps
           onChange={(event) => setSample(event.target.value)}
         />
       </label>
-      {testResult && (
-        <div className="zenx-keywords-test" data-matched={testResult.matched || undefined} role="status">
-          {testResult.matched ? `Matches${testResult.excerpt ? `: “${testResult.excerpt}”` : '.'}` : 'Does not match.'}
+      {excerpt !== undefined && (
+        <div className="zenx-keywords-test" data-matched={excerpt !== null || undefined} role="status">
+          {excerpt === null ? 'Does not match.' : excerpt ? `Matches: “${excerpt}”` : 'Matches.'}
         </div>
       )}
     </div>

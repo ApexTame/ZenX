@@ -27,13 +27,12 @@ export function SettingsSearchResults({ query, results, onSelect }: SettingsSear
 
   const pattern = useMemo(() => {
     const terms = getSettingsSearchTerms(query).sort((a, b) => b.length - a.length);
-    if (!terms.length) return null;
     const escapedTerms = terms.map((term) => term.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'));
     return new RegExp(`(${escapedTerms.join('|')})`, 'giu');
   }, [query]);
 
   const highlight = (text: string): ReactNode =>
-    pattern ? text.split(pattern).map((part, index) => (index % 2 ? <mark key={index}>{part}</mark> : part)) : text;
+    text.split(pattern).map((part, index) => (index % 2 ? <mark key={index}>{part}</mark> : part));
 
   return (
     <div className="zenx-options-results">

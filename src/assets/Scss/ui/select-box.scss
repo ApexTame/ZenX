@@ -44,10 +44,6 @@
   svg {
     width: 15px;
     height: 15px;
-    color: var(--zenx-text-muted);
-    transition:
-      color 120ms ease,
-      transform 220ms var(--zenx-ease);
   }
 }
 
@@ -82,7 +78,7 @@
     background: var(--zenx-surface-active);
   }
 
-  &[data-selected] {
+  &[aria-selected='true'] {
     font-weight: 600;
   }
 
@@ -95,9 +91,5 @@
 @media (prefers-reduced-motion: reduce) {
   .zenx-select-menu {
     animation: none;
-  }
-
-  .zenx-select-trigger svg {
-    transition: none;
   }
 }

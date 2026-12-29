@@ -41,26 +41,20 @@ export const ChatSearchMessage = memo(function ChatSearchMessage({
     toggleContext();
   };
 
-  const handleCopy = (event: MouseEvent<HTMLElement>, value = message.content): void => {
-    event.preventDefault();
-    event.stopPropagation();
-    onCopy(value, event.clientX, event.clientY);
-  };
-
   return (
     <div
       className="zenx-search-message"
       data-context={!onContext || undefined}
       data-selected={selected || undefined}
       onClick={onContext ? handleClick : undefined}
-      onContextMenu={handleCopy}
+      onContextMenu={(event) => onCopy(event, message.content)}
       tabIndex={onContext ? 0 : undefined}
       aria-expanded={onContext ? selected : undefined}
       onKeyDown={onContext ? handleKeyDown : undefined}
     >
       <Tooltip variant="chat" content={timestampTooltip}>
         {!canSeek ? (
-          <span className="timestamp" onContextMenu={(event) => handleCopy(event, time)}>
+          <span className="timestamp" onContextMenu={(event) => onCopy(event, time)}>
             {time}
           </span>
         ) : (
@@ -69,7 +63,7 @@ export const ChatSearchMessage = memo(function ChatSearchMessage({
             className="timestamp"
             data-seekable=""
             onClick={() => onSeek(seconds)}
-            onContextMenu={(event) => handleCopy(event, time)}
+            onContextMenu={(event) => onCopy(event, time)}
           >
             {time}
           </button>
@@ -82,10 +76,7 @@ export const ChatSearchMessage = memo(function ChatSearchMessage({
             <MessageTokens content={message.reply.content} emotes={emotes} />
           </div>
         )}
-        <ChatUser
-          sender={message.sender}
-          onUsernameContextMenu={(event) => handleCopy(event, message.sender.username)}
-        />{' '}
+        <ChatUser sender={message.sender} onUsernameContextMenu={(event) => onCopy(event, message.sender.username)} />{' '}
         <span>
           <MessageTokens content={message.content} emotes={emotes} />
         </span>

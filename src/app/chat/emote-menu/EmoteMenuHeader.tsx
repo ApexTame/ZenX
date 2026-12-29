@@ -1,22 +1,19 @@
+import { useEffect, useRef } from 'react';
 import ZenXIcon from '~/assets/Icons/BrandIcons/ZenXIcon';
 import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import SearchIcon from '~/assets/Icons/ControlIcons/SearchIcon';
-import type { RefObject } from 'react';
 import { openSettings } from '~/store/settings';
 
 interface EmoteMenuHeaderProps {
   query: string;
-  searchInput: RefObject<HTMLInputElement | null>;
   onQueryChange: (query: string) => void;
   onClose: () => void;
 }
 
-export function EmoteMenuHeader({
-  query,
-  searchInput,
-  onQueryChange,
-  onClose,
-}: EmoteMenuHeaderProps): React.JSX.Element {
+export function EmoteMenuHeader({ query, onQueryChange, onClose }: EmoteMenuHeaderProps): React.JSX.Element {
+  const searchInput = useRef<HTMLInputElement>(null);
+  useEffect(() => searchInput.current?.focus(), []);
+
   const showSettings = (): void => {
     onClose();
     openSettings();

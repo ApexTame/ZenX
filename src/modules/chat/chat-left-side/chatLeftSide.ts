@@ -1,13 +1,11 @@
-import { getKickRoute } from '~/common/kickRoute';
+import { isChannelOrVod } from '~/common/chat/chatHost';
 import { watchReactComponents } from '~/composables/UseReactHook';
 import { createObjectId } from '~/composables/usePlayerHost';
 
 const layoutAttribute = 'data-zenx-chat-left';
 
 export function syncChatLeftRoute(pageDocument: Document): boolean {
-  const { pathname, search, hostname } = pageDocument.location;
-  const { kind } = getKickRoute(pathname, search, hostname);
-  const active = kind === 'channel' || kind === 'vod';
+  const active = isChannelOrVod(pageDocument);
   pageDocument.documentElement.toggleAttribute(layoutAttribute, active);
   return active;
 }
@@ -50,7 +48,6 @@ export function setChatOnLeft(pageDocument: Document, enabled: boolean): (() => 
   const rowId = createObjectId();
   const stopLayout = watchReactComponents<Record<string, unknown>, { row: HTMLElement; chat: HTMLElement }>({
     document: pageDocument,
-    filter: 'host',
     hostId: 'channel-chatroom',
     // Older Firefox versions have no Navigation API. Refresh the route on the shared React scan there.
     enabled: navigation ? () => pageDocument.documentElement.hasAttribute(layoutAttribute) : syncRoute,

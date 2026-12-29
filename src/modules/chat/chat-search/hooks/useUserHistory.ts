@@ -2,28 +2,16 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useChatContext } from '~/app/chat/ChatContext';
 import { shouldPrefetchOlderMessages } from '~/app/chat/user-card/userCardModel';
 import { useUserCardHistory } from '~/app/chat/user-card/useUserCardHistory';
+import { captureScrollSnapshot } from '~/app/chat/user-card/useUserCardHistoryScroll';
+import type { ScrollSnapshot } from '~/app/chat/user-card/useUserCardHistoryScroll';
 import type { KickChatSender } from '~/types/chat';
 
 const HistoryPageSize = 40;
 
-interface ScrollAnchor {
-  element: HTMLElement;
-  offset: number;
-}
-
-function findVisibleRowAnchor(scroller: HTMLElement): ScrollAnchor | null {
-  const top = scroller.getBoundingClientRect().top;
-  for (const row of scroller.querySelectorAll<HTMLElement>('.zenx-search-message')) {
-    const rect = row.getBoundingClientRect();
-    if (rect.bottom > top) return { element: row, offset: rect.top - top };
-  }
-  return null;
-}
-
-function restoreScrollAnchor(scroller: HTMLElement, anchor: ScrollAnchor | null): void {
-  if (!anchor?.element.isConnected || scroller.scrollTop <= 0) return;
-  const nextOffset = anchor.element.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
-  scroller.scrollTop += nextOffset - anchor.offset;
+function restoreScrollAnchor(scroller: HTMLElement, snapshot: ScrollSnapshot | null): void {
+  if (!snapshot?.anchor.isConnected || scroller.scrollTop <= 0) return;
+  const nextOffset = snapshot.anchor.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+  scroller.scrollTop += nextOffset - snapshot.offset;
 }
 
 export function useUserHistory(sender: KickChatSender) {
@@ -33,7 +21,7 @@ export function useUserHistory(sender: KickChatSender) {
   const { loadMore } = history;
 
   const scroller = useRef<HTMLDivElement>(null);
-  const anchor = useRef<ScrollAnchor | null>(null);
+  const anchor = useRef<ScrollSnapshot | null>(null);
   const loadingOlder = useRef(false);
   const [windowState, setWindowState] = useState<{ count: number | null; oldestId: string | null }>({
     count: HistoryPageSize,
@@ -54,7 +42,7 @@ export function useUserHistory(sender: KickChatSender) {
 
   const captureAnchor = useCallback((): void => {
     const element = scroller.current;
-    if (element) anchor.current = findVisibleRowAnchor(element);
+    if (element) anchor.current = captureScrollSnapshot(element, '.zenx-search-message');
   }, []);
 
   const loadOlder = useCallback((): void => {
@@ -104,7 +92,7 @@ export function useUserHistory(sender: KickChatSender) {
       loading: history.loading,
       loadingMore: history.loadingMore,
       error: history.error,
-      retry: history.retry,
+      retry: loadMore,
       hasMore,
       canViewHistory,
     },

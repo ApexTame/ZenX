@@ -8,7 +8,7 @@
  *
  * Fingerprint: dual independent 32-bit FNV-1a hashes (h1, h2) stored sorted
  * ascending as little-endian Uint32 pairs (8 bytes/entry) encoded in Base64.
- * Decoded lazily on first lookup so extension startup pays zero cost.
+ * Hash pairs are decoded lazily on first lookup.
  */
 
 const PackedHashTableBase64 = [
@@ -207,7 +207,6 @@ function getHashPairs(): Uint32Array {
 
 /**
  * Exact-match check on an already-normalized lowercase transcript token.
- * Uses binary search over sorted 64-bit hash pairs (zero allocations per call).
  */
 export function isProfaneToken(token: string): boolean {
   if (token.length < 3) return false;

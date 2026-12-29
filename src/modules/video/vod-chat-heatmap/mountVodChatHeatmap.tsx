@@ -1,12 +1,13 @@
 import { startNativeVodTimelinePreview } from '~/modules/video/vod-chat-heatmap/nativeVodTimelinePreview';
 import { getKickRoute } from '~/common/kickRoute';
 import { watchReactComponents } from '~/composables/UseReactHook';
-import { createObjectId, getPlayerVideo, seekPlayerVideo } from '~/composables/usePlayerHost';
+import { createObjectId, seekPlayerVideo } from '~/composables/usePlayerHost';
 import { log } from '~/lib/logger';
 import { mountComponent } from '~/modules/mountComponent';
 import { createVodChatHeatmapStore } from '~/modules/video/vod-chat-heatmap/vodChatHeatmapStore';
 import type { VodChatHeatmapStore } from '~/modules/video/vod-chat-heatmap/vodChatHeatmapStore';
 import { VodChatHeatmap } from '~/modules/video/vod-chat-heatmap/components/VodChatHeatmap';
+import { watchVodProgress } from '~/modules/video/watchVodProgress';
 
 export function startVodChatHeatmap(pageDocument: Document = document): () => void {
   const players = new Map<HTMLVideoElement, { store: VodChatHeatmapStore; owners: number }>();
@@ -32,7 +33,6 @@ export function startVodChatHeatmap(pageDocument: Document = document): () => vo
   const enabled = () => getKickRoute(pageDocument.location.pathname).kind === 'vod';
   const stopVideo = watchReactComponents<Record<string, unknown>, HTMLVideoElement>({
     document: pageDocument,
-    filter: 'host',
     hostId: 'video-player',
     enabled,
     identify: (fiber) => {
@@ -55,27 +55,10 @@ export function startVodChatHeatmap(pageDocument: Document = document): () => vo
       };
     },
   });
-  const stopTrack = watchReactComponents<
-    Record<string, unknown>,
-    { progress: HTMLElement; track: HTMLElement; video: HTMLVideoElement }
-  >({
+  const stopTrack = watchVodProgress({
     document: pageDocument,
-    filter: 'host',
-    prop: 'aria-label',
     enabled,
-    identify: (fiber) => {
-      if (typeof fiber.type !== 'string' || fiber.memoizedProps?.['aria-label'] !== 'Loaded progress') return null;
-      const progress = fiber.stateNode;
-      if (!(progress instanceof HTMLElement) || !progress.isConnected) return null;
-      const track = progress.parentElement;
-      const video = getPlayerVideo(progress);
-      if (!track || !video?.isConnected) return null;
-      return {
-        key: `${pageDocument.location.pathname}:${identify(video)}:${identify(track)}:${identify(progress)}`,
-        data: { progress, track, video },
-      };
-    },
-    hook: (_fiber, { progress, track, video }) => {
+    mount: ({ progress, track, video }) => {
       const route = getKickRoute(pageDocument.location.pathname);
       if (route.kind !== 'vod') return (): void => {};
       const { store, release } = acquire(video);

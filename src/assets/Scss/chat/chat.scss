@@ -32,10 +32,7 @@ zenx-container {
 
   @include defaults.border-box;
 
-  button,
-  input,
-  select,
-  textarea {
+  button {
     font-family: inherit;
     font-size: inherit;
   }

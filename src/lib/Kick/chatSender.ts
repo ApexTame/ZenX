@@ -1,4 +1,4 @@
-import { asRecord } from '~/common/objects';
+import { asRecord, parseRecord } from '~/common/objects';
 import { raceAbort } from '~/lib/http';
 import {
   hasAnyChatSession,
@@ -15,15 +15,6 @@ let lastMessageReference = 0;
 interface PendingSend {
   body: string;
   response: Promise<Response>;
-}
-
-function parseJsonRecord(body: string | null): Record<string, unknown> | null {
-  if (!body) return null;
-  try {
-    return asRecord(JSON.parse(body));
-  } catch {
-    return null;
-  }
 }
 
 function createMessageReference(): string {
@@ -52,7 +43,7 @@ export function interceptChatSender(): () => void {
     const body = typeof init?.body === 'string' ? init.body : request ? await request.clone().text() : null;
     lifecycle.signal.throwIfAborted();
     callerSignal?.throwIfAborted();
-    const payload = parseJsonRecord(body);
+    const payload = parseRecord(body);
     if (isV1Send) {
       const reference =
         typeof payload?.client_ref === 'string'

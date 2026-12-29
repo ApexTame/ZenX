@@ -22,7 +22,6 @@ interface RetryState {
 
 interface Resource extends RetryState {
   data?: EmoteLoadResult;
-  updatedAt: number;
   revision: number;
   request?: Promise<void>;
   refetchAfterRequest?: boolean;
@@ -36,7 +35,6 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
       source,
       {
         key: source.endsWith('global') ? source : `${source}:${channelSlug}`,
-        updatedAt: 0,
         retryAt: 0,
         failures: 0,
         revision: 0,
@@ -94,11 +92,11 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
   const commit = (source: Source, data: EmoteLoadResult): void => {
     const resource = resources.get(source)!;
     resource.data = data;
-    resource.updatedAt = Date.now();
-    resource.retryAt = resource.updatedAt + refreshInterval;
+    const updatedAt = Date.now();
+    resource.retryAt = updatedAt + refreshInterval;
     resource.failures = 0;
     resource.revision++;
-    cacheEmotes(resource.key, data, resource.updatedAt);
+    cacheEmotes(resource.key, data, updatedAt);
     publish();
   };
   const fail = (resource: RetryState, error: unknown): void => {
@@ -310,7 +308,6 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
     const cached = getCachedEmotes(resource.key);
     if (cached) {
       resource.data = cached;
-      resource.updatedAt = cached.updatedAt;
       resource.retryAt = cached.updatedAt + refreshInterval;
     }
   }
@@ -321,7 +318,6 @@ function createSession(channelSlug: string, host: HTMLElement, initialUserId: nu
       const cached = await readCachedEmotes(resource.key);
       if (signal.aborted || resource.revision !== revision || !cached) return;
       resource.data = cached;
-      resource.updatedAt = cached.updatedAt;
       resource.retryAt =
         source.endsWith('channel') || source.startsWith('kick') ? 0 : cached.updatedAt + refreshInterval;
       publish();

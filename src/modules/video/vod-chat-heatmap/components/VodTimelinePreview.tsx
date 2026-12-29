@@ -12,7 +12,6 @@ export function VodTimelinePreview({ id, bin, marker, fraction }: VodTimelinePre
   const eventLabel = marker && marker.kind !== 'emote' ? marker.label : null;
   const emotes = eventLabel ? [] : (bin?.emotes.slice(0, 3) ?? []);
   const largest = Math.max(1, ...emotes.map((emote) => emote.count));
-  if (!eventLabel && !emotes.length) return null;
   return (
     <div
       id={id}

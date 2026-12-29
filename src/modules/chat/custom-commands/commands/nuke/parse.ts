@@ -169,7 +169,6 @@ export function parseNukeCommand(argumentsText: string, defaults: NukeDefaults):
         const duration = tokens[index + 1];
         if (action === 'timeout' && duration && DurationTokenPattern.test(duration.raw)) {
           timeoutMinutes = parseTimeoutMinutes(duration.raw);
-          entered.action = `${action} ${duration.raw}`;
           return index + 2;
         }
       } else if (DurationTokenPattern.test(lower)) {

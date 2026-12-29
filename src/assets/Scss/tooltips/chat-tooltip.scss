@@ -6,9 +6,7 @@
   .zenx-tooltip-content {
     padding: 5px 9px;
     color: var(--zenx-text);
-    @include surfaces.popover(var(--zenx-tooltip-surface));
-    border: 1px solid var(--zenx-border);
-    border-radius: var(--zenx-radius);
+    @include surfaces.popover(var(--zenx-tooltip-surface), $radius: var(--zenx-radius));
     box-shadow: var(--zenx-shadow-elevated);
     font: 600 12px/1.4 var(--zenx-font-family);
 

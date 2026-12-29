@@ -1,3 +1,4 @@
+import { deriveMasterFromThumbnail } from '~/common/hls';
 import { asRecord } from '~/common/objects';
 import { createStoreNotifier } from '~/store/changeNotifier';
 
@@ -7,7 +8,7 @@ export interface VodPlayback {
   title: string;
   duration: number;
   manifestUrl: string;
-  language?: string | null;
+  language: string | null;
 }
 
 const MaxCachedPlaybacks = 16;
@@ -24,20 +25,11 @@ export function extractIvsManifestUrl(value: unknown): string | null {
   if (value.startsWith('https://') && value.includes('.m3u8')) return value;
   const match = IvsBasePathPattern.exec(value);
   if (match?.[1]) return `https://stream.kick.com/${match[1]}/media/hls/master.m3u8`;
-  try {
-    const url = new URL(value);
-    const isKickVodHost = /^(?:stream\.kick\.com|production-kick-vod[.-][a-z0-9.-]+)$/u.test(url.hostname);
-    const marker = url.pathname.indexOf('/media/thumbnails/');
-    if (url.protocol === 'https:' && isKickVodHost && marker !== -1) {
-      url.pathname = `${url.pathname.slice(0, marker)}/media/hls/master.m3u8`;
-      url.search = '';
-      url.hash = '';
-      return url.href;
-    }
-  } catch {
-    return null;
-  }
-  return null;
+  const url = deriveMasterFromThumbnail(value);
+  if (!url) return null;
+  url.search = '';
+  url.hash = '';
+  return url.href;
 }
 
 export function normalizeVodPlayback(value: unknown, fallbackVideoId?: string): VodPlayback | null {

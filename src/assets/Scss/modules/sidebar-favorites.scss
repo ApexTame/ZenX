@@ -1,3 +1,6 @@
+@use '../ui/avatar';
+@use '../ui/defaults';
+
 #sidebar-wrapper {
   span:has(> .zenx-sidebar-pin) {
     display: inline-flex;
@@ -36,10 +39,7 @@
     background: var(--edge-color-state-hovered, rgb(255 255 255 / 5%));
   }
 
-  &:focus-visible {
-    outline: 1px solid var(--zenx-accent);
-    outline-offset: -1px;
-  }
+  @include defaults.inset-focus;
 
   svg {
     width: 12px;
@@ -269,27 +269,9 @@
 }
 
 .zenx-favorites-avatar {
-  width: 24px;
-  height: 24px;
-  display: grid;
   flex: none;
-  place-items: center;
-  overflow: hidden;
-  border-radius: 50%;
   background: var(--zenx-settings-hover);
-
-  img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-}
-
-.zenx-favorites-following,
-.zenx-favorites-followed {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  @include avatar.frame(24px);
 }
 
 .zenx-favorites-following {

@@ -88,20 +88,16 @@
 
   .zenx-clip-qualities {
     @include download.qualities(50px, '.zenx-clip-quality-info');
-
-    > button:disabled {
-      opacity: 0.55;
-      cursor: default;
-    }
   }
 
   .zenx-clip-formats {
     @include download.formats;
+  }
 
-    button:disabled {
-      opacity: 0.55;
-      cursor: default;
-    }
+  .zenx-clip-qualities > button:disabled,
+  .zenx-clip-formats button:disabled {
+    opacity: 0.55;
+    cursor: default;
   }
 
   .zenx-clip-error {

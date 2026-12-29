@@ -7,17 +7,8 @@ interface SliderStyle extends CSSProperties {
   '--zenx-slider-progress': string;
 }
 
-export default function Slider({
-  value,
-  label,
-  min,
-  max,
-  step,
-  disabled,
-  formatValue,
-  onPreview,
-  onChange,
-}: SliderProps): React.JSX.Element {
+export default function Slider(props: SliderProps): React.JSX.Element {
+  const { label, min, max, disabled, formatValue } = props;
   const {
     sliderRef,
     outputRef,
@@ -27,7 +18,7 @@ export default function Slider({
     commitDrag,
     cancelDrag,
     handleKeyDown,
-  } = useSlider({ value, min, max, step, disabled, formatValue, onPreview, onChange });
+  } = useSlider(props);
 
   const formattedValue = formatValue?.(normalizedValue);
   const sliderStyle: SliderStyle = {

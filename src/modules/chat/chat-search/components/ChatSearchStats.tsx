@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
 import LeaderboardIcon from '~/assets/Icons/ModuleIcons/LeaderboardIcon';
+import { ChatSearchEmpty } from '~/modules/chat/chat-search/components/ChatSearchStatus';
 import type { SearchResults } from '~/modules/chat/chat-search/core/searchTypes';
 import type { EmoteMap } from '~/types/emotes';
 
@@ -13,13 +14,9 @@ interface ChatSearchStatsProps {
 export function ChatSearchStats({ results, emotes, onSelect }: ChatSearchStatsProps): React.JSX.Element {
   if (!results.indexed) {
     return (
-      <div className="zenx-search-empty">
-        <span className="empty-icon" aria-hidden="true">
-          <LeaderboardIcon />
-        </span>
-        <span className="empty-title">No chat stats yet</span>
-        <span className="empty-description">Top chatters and emotes appear here once messages are indexed.</span>
-      </div>
+      <ChatSearchEmpty icon={<LeaderboardIcon />} title="No chat stats yet">
+        Top chatters and emotes appear here once messages are indexed.
+      </ChatSearchEmpty>
     );
   }
 

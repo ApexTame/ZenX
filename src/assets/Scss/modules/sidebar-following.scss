@@ -1,3 +1,5 @@
+@use '../ui/defaults';
+
 html[data-zenx-sidebar-pending] #sidebar-wrapper > .no-scrollbar:not([data-zenx-sidebar-ready]) {
   visibility: hidden;
 }
@@ -22,10 +24,7 @@ html[data-zenx-sidebar-pending] #sidebar-wrapper > .no-scrollbar:not([data-zenx-
       background: var(--zenx-settings-hover);
     }
 
-    &:focus-visible {
-      outline: 1px solid var(--zenx-accent);
-      outline-offset: -1px;
-    }
+    @include defaults.inset-focus;
   }
 }
 

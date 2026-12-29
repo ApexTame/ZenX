@@ -1,3 +1,4 @@
+@use '../ui/defaults';
 @use '../ui/window';
 
 @mixin layer {
@@ -12,11 +13,7 @@
   font-family: var(--zenx-font-family);
   animation: zenx-settings-layer-in 140ms ease-out;
 
-  *,
-  *::before,
-  *::after {
-    box-sizing: border-box;
-  }
+  @include defaults.border-box;
 
   button,
   input {
@@ -40,7 +37,6 @@
   padding: 20px;
   color: var(--zenx-text);
   @include window.frame;
-  box-shadow: var(--zenx-shadow-elevated);
   scrollbar-color: var(--zenx-border) transparent;
   scrollbar-width: thin;
   animation: zenx-download-panel-in 200ms var(--zenx-ease);
@@ -80,15 +76,7 @@
   > button {
     width: 30px;
     height: 30px;
-    display: grid;
-    flex: none;
-    place-items: center;
-    padding: 0;
-    color: var(--zenx-text-muted);
-    background: transparent;
-    border: 0;
-    border-radius: var(--zenx-radius);
-    cursor: pointer;
+    @include defaults.icon-button;
 
     &:hover:not(:disabled),
     &:focus-visible {
@@ -96,10 +84,7 @@
       background: var(--zenx-surface-active);
     }
 
-    &:focus-visible {
-      outline: 1px solid var(--zenx-accent);
-      outline-offset: -1px;
-    }
+    @include defaults.inset-focus;
 
     svg {
       width: 14px;
@@ -169,10 +154,7 @@
       background: var(--zenx-settings-hover);
     }
 
-    &:focus-visible {
-      outline: 1px solid var(--zenx-accent);
-      outline-offset: -1px;
-    }
+    @include defaults.inset-focus;
 
     &.selected {
       color: $state-color;
@@ -226,10 +208,7 @@
       color: var(--zenx-text);
     }
 
-    &:focus-visible {
-      outline: 1px solid var(--zenx-accent);
-      outline-offset: -1px;
-    }
+    @include defaults.inset-focus;
 
     &.selected {
       color: var(--zenx-accent-contrast);

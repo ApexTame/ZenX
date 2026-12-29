@@ -190,15 +190,10 @@ function SettingsModal({ modules, navigation, onCloseSettings }: SettingsModalPr
     }
   }
 
-  const activeSubcategoryIndex = activeSubcategory
-    ? activeCategory.subcategories.findIndex((subcategory) => subcategory.id === activeSubcategory.id)
-    : 0;
-
   return (
     <div className="zenx-options-layer" data-closing={closing || undefined}>
       <Draggable
         className="zenx-options"
-        keepInViewport
         outsideSelector=".zenx-options-button, [data-zenx-settings-popover], .zenx-options-warning"
         onClose={closeAnimated}
       >
@@ -236,12 +231,11 @@ function SettingsModal({ modules, navigation, onCloseSettings }: SettingsModalPr
                     <div key={category.id} hidden={!isVisible} inert={!isVisible}>
                       <SettingsControls
                         categoryId={category.id}
-                        categoryName={category.name}
                         subcategories={category.subcategories}
                         definitions={modules}
                         moduleNoticeIds={moduleNoticeIds}
                         active={isVisible}
-                        needsAllSections={isVisible && activeSubcategoryIndex > 0}
+                        needsAllSections={isVisible && activeSubcategory !== category.subcategories[0]}
                         onVisibleSubcategoryChange={setVisibleSubcategory}
                         onModulesSeen={handleModulesSeen}
                         onEditorOpen={openEditor}

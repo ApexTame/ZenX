@@ -49,7 +49,7 @@ export function AutoMessagesEditor({ onClose }: ModuleEditorProps): React.JSX.El
                 Loading messages…
               </span>
             ) : (
-              <div className="zenx-automessage-rules">
+              <div className="zenx-editor-list">
                 {editor.rules.map((rule) => (
                   <AutoMessageRuleRow
                     key={rule.id}

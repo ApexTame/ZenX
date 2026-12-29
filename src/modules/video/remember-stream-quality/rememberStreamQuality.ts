@@ -1,30 +1,16 @@
 import { watchReactComponents } from '~/composables/UseReactHook';
 import { createObjectId, getNativePlayer, hasMethods } from '~/composables/usePlayerHost';
 import { readModuleSetting, setModuleSetting } from '~/db/moduleSettings';
-import { watchPlayerVideo } from '~/modules/video/playerMedia';
+import { qualityReadMethods, watchPlayerVideo } from '~/modules/video/playerMedia';
+import type { PlayerQuality, QualityPlayer } from '~/modules/video/playerMedia';
 
 const qualityPreferenceSettingId = 'remember-stream-quality-value';
 const streamQualityKey = 'stream_quality';
-const qualityPlayerMethods = [
-  'getHTMLVideoElement',
-  'getQualities',
-  'getQuality',
-  'isAutoQualityMode',
-  'setAutoQualityMode',
-  'setQuality',
-] as const;
+// Skip owners without setAutoQualityMode before probing a potentially throwing setQuality getter.
+const kickVideoPlayerMethods = [...qualityReadMethods, 'setAutoQualityMode', 'setQuality'] as const;
 
-interface KickQuality {
-  height: number;
-}
-
-interface KickVideoPlayer {
-  getHTMLVideoElement: () => HTMLVideoElement;
-  getQualities: () => KickQuality[];
-  getQuality: () => KickQuality | null;
-  isAutoQualityMode: () => boolean;
+interface KickVideoPlayer extends QualityPlayer {
   setAutoQualityMode: (enabled: boolean) => void;
-  setQuality: (quality: KickQuality) => void;
 }
 
 export function normalizeQualityPreference(value: unknown): number | null {
@@ -41,7 +27,7 @@ function readSessionQuality(storage: Storage): number | null {
 }
 
 function isKickVideoPlayer(value: unknown): value is KickVideoPlayer {
-  return hasMethods<KickVideoPlayer>(value, qualityPlayerMethods);
+  return hasMethods<KickVideoPlayer>(value, kickVideoPlayerMethods);
 }
 
 export function getAvailableQualityHeight(availableHeights: number[], preferredHeight: number): number | null {
@@ -52,7 +38,7 @@ export function getAvailableQualityHeight(availableHeights: number[], preferredH
   return Math.min(...availableHeights);
 }
 
-function getPreferredQuality(player: KickVideoPlayer, preferredHeight: number): KickQuality | null {
+function getPreferredQuality(player: KickVideoPlayer, preferredHeight: number): PlayerQuality | null {
   const qualities = player.getQualities();
   const height = getAvailableQualityHeight(
     qualities.map((quality) => quality.height),
@@ -132,13 +118,11 @@ export function startRememberStreamQuality(pageWindow: Window & typeof globalThi
     let restoreTimer = 0;
     let restoreRun = 0;
     let player: KickVideoPlayer | null = null;
-    let fallbackLookups = 0;
 
     const restart = (): void => {
       restoreRun += 1;
       if (restoreTimer) pageWindow.clearTimeout(restoreTimer);
       player = playersByVideo.get(video) ?? null;
-      fallbackLookups = 0;
       const currentRun = restoreRun;
       let attempts = 0;
       let stableChecks = 0;
@@ -151,10 +135,7 @@ export function startRememberStreamQuality(pageWindow: Window & typeof globalThi
         try {
           player ??= playersByVideo.get(video) ?? null;
           // Avoid repeating full React fiber walks for previews without an IVS player.
-          if (!player && fallbackLookups < 2) {
-            fallbackLookups += 1;
-            player = getNativePlayer(video, isKickVideoPlayer);
-          }
+          if (!player && attempts <= 2) player = getNativePlayer(video, isKickVideoPlayer);
           stableChecks = player && restoreQualityPreference(player, preferredHeight) ? stableChecks + 1 : 0;
         } catch {
           // IVS can expose the player before quality reads and writes are ready.

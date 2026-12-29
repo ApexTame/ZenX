@@ -1,6 +1,6 @@
 import { mergeAutoModeration } from '~/common/chat/moderation';
-import type { ChatTimeline } from '~/common/chat/chatTimeline';
 import type { ModerationLogEntry } from '~/modules/chat/mod-logger/modLogEntries';
+import { createStoreNotifier } from '~/store/changeNotifier';
 
 const entryLimit = 500;
 const seenLimit = 2_000;
@@ -48,8 +48,7 @@ export function createModerationLogStore() {
   let entries: readonly ModerationLogEntry[] = [];
   const seen = new Set<string>();
   const unpaired = new Map<string, Sanction>();
-  const listeners = new Set<() => void>();
-  const publish = (): void => listeners.forEach((listener) => listener());
+  const { subscribe, notify: publish } = createStoreNotifier();
   const record = (entry: ModerationLogEntry): void => {
     if (seen.has(entry.id)) {
       if (entry.kind !== 'deleted') return;
@@ -90,13 +89,8 @@ export function createModerationLogStore() {
 
   return {
     getEntries: (): readonly ModerationLogEntry[] => entries,
-    subscribe(listener: () => void): () => void {
-      listeners.add(listener);
-      return (): void => {
-        listeners.delete(listener);
-      };
-    },
-    start: (timeline: ChatTimeline): (() => void) => timeline.subscribeModeration(record),
+    subscribe,
+    record,
     clear(): void {
       if (!entries.length) return;
       entries = [];

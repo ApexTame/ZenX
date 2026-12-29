@@ -14,7 +14,6 @@ interface WorkerCallbacks {
 export class SearchWorkerClient {
   private worker: Worker | null = null;
   private watchdog: ReturnType<typeof setTimeout> | null = null;
-  private busy = false;
   private readonly callbacks: WorkerCallbacks;
 
   constructor(callbacks: WorkerCallbacks) {
@@ -26,13 +25,12 @@ export class SearchWorkerClient {
   }
 
   get inFlight(): boolean {
-    return this.busy;
+    return this.watchdog !== null;
   }
 
   send(request: SearchSyncRequest): boolean {
     try {
       this.ensureWorker();
-      this.busy = true;
       this.watchdog = setTimeout(() => this.fail('Chat search timed out.'), WorkerWatchdogMs);
       this.worker?.postMessage(request);
       return true;
@@ -51,7 +49,6 @@ export class SearchWorkerClient {
       this.worker.terminate();
     }
     this.worker = null;
-    this.busy = false;
   }
 
   private ensureWorker(): void {
@@ -69,7 +66,6 @@ export class SearchWorkerClient {
       started = true;
       if (event.data === 'ready') return;
       this.clearWatchdog();
-      this.busy = false;
       this.callbacks.onResult(event.data);
     };
     this.worker.onerror = (): void => this.fail(started ? ExecutionError : StartupError);

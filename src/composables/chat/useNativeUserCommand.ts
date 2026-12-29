@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { getChatHostInput } from '~/common/chat/chatHost';
+import { claimChatKey, getChatHostInput } from '~/common/chat/chatHost';
 import { setEditorText } from '~/common/chat/chatEditor';
 
 export function parseNativeUserCommand(value: string): string | null {
@@ -18,8 +18,7 @@ export function useNativeUserCommand(enabled: boolean, host: HTMLElement, onOpen
       const username = parseNativeUserCommand(input.textContent ?? '');
       if (!username) return;
 
-      event.preventDefault();
-      event.stopImmediatePropagation();
+      claimChatKey(event);
       setEditorText('', input);
       onOpen(username);
     };

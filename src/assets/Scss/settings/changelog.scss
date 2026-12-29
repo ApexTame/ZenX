@@ -50,6 +50,7 @@
     display: flex;
     align-items: center;
     color: var(--zenx-text);
+    font-weight: 600;
     line-height: 1.2;
   }
 
@@ -58,7 +59,6 @@
     padding-top: 16px;
     border-top: 1px solid var(--zenx-settings-divider);
     font-size: 15px;
-    font-weight: 600;
 
     &:first-of-type {
       margin-top: 0;
@@ -70,7 +70,6 @@
   h4 {
     margin: 14px 0 7px;
     font-size: 14px;
-    font-weight: 600;
   }
 
   ul {

@@ -5,7 +5,7 @@ import { createAdaptiveSpeedController } from '~/modules/video/adaptive-speed/ad
 import { isAdaptiveSpeedPlayer } from '~/modules/video/adaptive-speed/adaptiveSpeedPlayer';
 import type { AdaptiveSpeedPlayer } from '~/modules/video/adaptive-speed/adaptiveSpeedPlayer';
 import { watchAdaptiveSpeedStrength } from '~/modules/video/adaptive-speed/adaptiveSpeedSettings';
-import { isRestartingPlayer, playerRestartEvent } from '~/modules/video/restart-player/restartPlayer';
+import { getActivePlayerRestart, playerRestartEvent } from '~/modules/video/restart-player/restartPlayer';
 
 export function startAdaptiveSpeed(pageDocument: Document = document): () => void {
   const { strength, stopStrength } = watchAdaptiveSpeedStrength();
@@ -56,7 +56,7 @@ export function startAdaptiveSpeed(pageDocument: Document = document): () => voi
             video = nextVideo;
             controller = createAdaptiveSpeedController(nextVideo, player, {
               strength,
-              canRun: () => getKickRouteKey(route()) === routeKey && !isRestartingPlayer(nextVideo),
+              canRun: () => getKickRouteKey(route()) === routeKey && !getActivePlayerRestart(nextVideo),
             });
             nextVideo.addEventListener(playerRestartEvent, controller.interrupt);
           } catch {

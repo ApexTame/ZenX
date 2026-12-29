@@ -53,7 +53,6 @@ export function ChannelPicker({
     expanded,
     suggestions,
     status,
-    updating,
     counts,
     activeIndex,
     keyboardNav,
@@ -88,7 +87,7 @@ export function ChannelPicker({
           aria-autocomplete="list"
           aria-expanded={expanded}
           aria-controls={expanded ? listId : undefined}
-          aria-activedescendant={expanded && activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
+          aria-activedescendant={activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
           aria-invalid={invalid}
           aria-describedby={describedBy}
           placeholder={placeholder}
@@ -118,8 +117,7 @@ export function ChannelPicker({
         )}
       </div>
 
-      {expanded &&
-        geometry &&
+      {geometry &&
         createPortal(
           <ChannelMenu
             menuRef={menuRef}
@@ -128,7 +126,6 @@ export function ChannelPicker({
             suggestions={suggestions}
             counts={counts}
             status={status}
-            updating={updating}
             activeIndex={activeIndex}
             keyboardNav={keyboardNav}
             manualEntryHint={manualEntryHint}

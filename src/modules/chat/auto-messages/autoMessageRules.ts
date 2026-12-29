@@ -148,9 +148,7 @@ export function parseAutoMessageRules(value: unknown): AutoMessageRule[] {
         !['id', 'name', 'channel', 'trigger', 'match', 'username', 'message'].every(
           (key) => typeof rule[key] === 'string',
         ) ||
-        typeof rule.enabled !== 'boolean' ||
-        typeof rule.intervalMinutes !== 'number' ||
-        typeof rule.cooldownSeconds !== 'number'
+        typeof rule.enabled !== 'boolean'
       )
         return [];
       const candidate = rule as unknown as AutoMessageRule;

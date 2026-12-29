@@ -35,43 +35,33 @@ function isTwitchHost(hostname: string): boolean {
   return hostname === 'twitch.tv' || hostname === 'www.twitch.tv' || hostname === 'm.twitch.tv';
 }
 
-export function getTwitchClipSlug(value: string): string | null {
-  try {
-    const url = new URL(value);
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+export function getTwitchClipSlug(url: URL): string | null {
+  const hostname = url.hostname.toLowerCase();
+  const segments = url.pathname.split('/').filter(Boolean);
 
-    const hostname = url.hostname.toLowerCase();
-    const segments = url.pathname.split('/').filter(Boolean);
-
-    if (hostname === 'clips.twitch.tv') {
-      const slug = segments[0] === 'embed' ? url.searchParams.get('clip') : segments[0];
-      if (!isValidClipSlug(slug) || slug.toLowerCase() === 'embed' || slug.toLowerCase() === 'create') return null;
-      return slug;
-    }
-
-    if (!isTwitchHost(hostname)) return null;
-    const slug = segments[0] === 'clip' ? segments[1] : segments[1] === 'clip' ? segments[2] : null;
-    return isValidClipSlug(slug) ? slug : null;
-  } catch {
-    return null;
+  if (hostname === 'clips.twitch.tv') {
+    const slug = segments[0] === 'embed' ? url.searchParams.get('clip') : segments[0];
+    if (!isValidClipSlug(slug) || slug.toLowerCase() === 'embed' || slug.toLowerCase() === 'create') return null;
+    return slug;
   }
+
+  if (!isTwitchHost(hostname)) return null;
+  const slug = segments[0] === 'clip' ? segments[1] : segments[1] === 'clip' ? segments[2] : null;
+  return isValidClipSlug(slug) ? slug : null;
 }
 
-export function normalizeTwitchClipPreview(value: unknown): TwitchClipPreview | null {
-  const payload = asRecord(value);
-  const clip = asRecord(asRecord(payload?.data)?.clip);
+function normalizeTwitchClipPreview(value: unknown): TwitchClipPreview | null {
+  const clip = asRecord(value);
   if (!clip) return null;
 
   const title = readString(clip, 'title');
   const thumbnailUrl = readHttpsUrl(clip, 'thumbnailURL');
   if (!title || !thumbnailUrl) return null;
 
-  const broadcaster = asRecord(clip.broadcaster);
-  const curator = asRecord(clip.curator);
   return {
     title,
-    broadcaster: readString(broadcaster, 'displayName') ?? readString(broadcaster, 'login'),
-    creator: readString(curator, 'displayName') ?? readString(curator, 'login'),
+    broadcaster: readString(clip.broadcaster, 'displayName') ?? readString(clip.broadcaster, 'login'),
+    creator: readString(clip.curator, 'displayName') ?? readString(clip.curator, 'login'),
     thumbnailUrl,
   };
 }
@@ -95,7 +85,7 @@ async function requestTwitchClipPreview(slug: string): Promise<TwitchClipPreview
   const data = asRecord(payload.data);
   if (data && data.clip === null) return null;
 
-  const preview = normalizeTwitchClipPreview(payload);
+  const preview = normalizeTwitchClipPreview(data?.clip);
   if (!preview) throw new Error('Twitch returned incomplete clip preview details.');
   return preview;
 }

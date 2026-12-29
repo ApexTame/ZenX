@@ -1,5 +1,6 @@
 import { defineModule, text } from '~/modules/moduleDefinition';
-import { mountVodChatResize } from '~/modules/chat/vod-chat-resize/mountVodChatResize';
+import { mountComponent } from '~/modules/mountComponent';
+import { VodChatResize } from '~/modules/chat/vod-chat-resize/components/VodChatResizeFeature';
 import {
   VodChatDefaultWidthSettingId,
   VodChatWidthDefault,
@@ -10,7 +11,7 @@ export default defineModule('vod-chat-resize', ['Chat', 'General'], {
   label: 'Resize Chat Width',
   description: 'Adds Kick-style chat resizing to live streams and VODs.',
   defaultValue: true,
-  effect: mountVodChatResize,
+  effect: (enabled) => mountComponent(document.body, <VodChatResize enabled={enabled} />).unmount,
   children: {
     [VodChatWidthSettingId]: text({
       label: 'Custom Chat Width',

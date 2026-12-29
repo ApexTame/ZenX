@@ -12,7 +12,6 @@ import {
   useNativeSidebar,
   useSidebarPreferences,
 } from '~/modules/layout/sidebars/core/sidebarStore';
-import type { SidebarFavorite } from '~/modules/layout/sidebars/core/sidebarTypes';
 import { SidebarPinButtons } from '~/modules/layout/sidebars/favorites/components/SidebarPinButtons';
 import {
   toggleSidebarFavoriteGroup,
@@ -20,7 +19,7 @@ import {
   useSidebarFavorites,
 } from '~/modules/layout/sidebars/favorites/favoritesStore';
 
-const EmptyFavorites: readonly SidebarFavorite[] = [];
+const EmptyChannels = [] as const;
 
 function patchFollowingRenderer(following: NativeFollowing) {
   const initialLimit = following.rowLimit();
@@ -114,8 +113,8 @@ export function SidebarRuntime(): React.JSX.Element | null {
     tabs && native.complete && !channels.some((channel) => channel.isLive && !pinnedSlugs?.has(channel.channelSlug));
 
   const { channels: rawFavoriteChannels, error: favoriteError } = useFavoriteChannels(
-    pinned ? favorites.channels : EmptyFavorites,
-    channels,
+    pinned ? favorites.channels : EmptyChannels,
+    pinnedSlugs?.size ? channels : EmptyChannels,
     native.complete || native.error,
   );
   const favoriteChannels = useMemo(() => {
@@ -175,5 +174,5 @@ export function SidebarRuntime(): React.JSX.Element | null {
     renderer.current?.update(view);
   }, [view, native.following]);
 
-  return pinned ? <SidebarPinButtons /> : null;
+  return pinnedSlugs ? <SidebarPinButtons pinned={pinnedSlugs} /> : null;
 }

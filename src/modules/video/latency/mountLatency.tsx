@@ -37,7 +37,6 @@ export function startLatency(placement: LatencyPlacement, pageDocument: Document
     { host: HTMLElement; before: Node | null; video: HTMLVideoElement | null }
   >({
     document: pageDocument,
-    filter: 'host',
     hostTag: placement === 'player' ? 'span' : ['span', 'h2'],
     enabled: () => getKickRoute(pageDocument.location.pathname, pageDocument.location.search).kind === 'channel',
     identify: (fiber) => {

@@ -1,4 +1,4 @@
-import { asRecord } from '~/common/objects';
+import { parseRecord } from '~/common/objects';
 import { tokenizeChatMessage } from '~/common/chat/tokenizeChatMessage';
 import { getModuleSetting, saveModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import type { ChatMessage } from '~/types/chat';
@@ -44,17 +44,13 @@ function parseBlockedList(value: unknown, kind: 'users' | 'emotes' | 'phrases'):
 
 export function parseBlockedContentSettings(value: unknown): BlockedContentSettings {
   if (typeof value !== 'string') return DefaultBlockedContentSettings;
-  try {
-    const stored = asRecord(JSON.parse(value));
-    if (stored?.version !== 1) return DefaultBlockedContentSettings;
-    return {
-      users: parseBlockedList(stored.users, 'users'),
-      emotes: parseBlockedList(stored.emotes, 'emotes'),
-      phrases: parseBlockedList(stored.phrases, 'phrases'),
-    };
-  } catch {
-    return DefaultBlockedContentSettings;
-  }
+  const stored = parseRecord(value);
+  if (stored?.version !== 1) return DefaultBlockedContentSettings;
+  return {
+    users: parseBlockedList(stored.users, 'users'),
+    emotes: parseBlockedList(stored.emotes, 'emotes'),
+    phrases: parseBlockedList(stored.phrases, 'phrases'),
+  };
 }
 
 export async function getBlockedContentSettings(): Promise<BlockedContentSettings> {

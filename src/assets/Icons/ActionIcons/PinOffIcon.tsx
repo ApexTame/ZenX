@@ -2,20 +2,12 @@
  * Pin Off from Lucide, licensed under the ISC License.
  * Copyright Lucide Contributors. https://lucide.dev/license
  */
+import { outlineIconDefaults } from '~/assets/Icons/outlineIconDefaults';
 import type { IconProps } from '~/types/icons';
 
 export default function PinOffIcon(props: IconProps): React.JSX.Element {
   return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      {...props}
-    >
+    <svg xmlns="http://www.w3.org/2000/svg" {...outlineIconDefaults} {...props}>
       <path d="M12 17v5" />
       <path d="M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89" />
       <path d="m2 2 20 20" />

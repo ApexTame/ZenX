@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent, MouseEvent, UIEvent } from 'react';
+import type { KeyboardEvent, UIEvent } from 'react';
 import CaptionsIcon from '~/assets/Icons/ModuleIcons/CaptionsIcon';
+import { ChatSearchEmpty } from '~/modules/chat/chat-search/components/ChatSearchStatus';
 import { ChatSearchTranscriptControls } from '~/modules/chat/chat-search/components/ChatSearchTranscriptControls';
 import { ChatSearchTranscriptList } from '~/modules/chat/chat-search/components/ChatSearchTranscriptList';
-import { formatSearchTime } from '~/modules/chat/chat-search/core/searchTime';
 import { findSectionAtTime } from '~/modules/chat/chat-search/core/transcript/chapters';
 import { TranscriptSeekLeadInSeconds } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
 import type { TranscriptMatch, TranscriptSection } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
@@ -73,11 +73,11 @@ export function ChatSearchTranscript({
   if (viewState.key !== viewKey) setViewState({ key: viewKey, selected: 0, visible: InitialVisibleCount });
   const { selected: selectedIndex, visible: visibleCount } = viewState;
   const visibleMatches = useMemo(() => transcript.matches.slice(0, visibleCount), [transcript.matches, visibleCount]);
-  const { sections, visibleSections, matchMode } = transcript;
+  const { sections, visibleSections, hasQuery } = transcript;
   const totalItems = showingSections ? visibleSections.length : transcript.matches.length;
   const renderedItems = showingSections ? visibleSections.length : visibleMatches.length;
   const activeIndex = renderedItems ? Math.min(selectedIndex, renderedItems - 1) : -1;
-  const highlightPlayback = isVod && (showingSections || matchMode === 'browse');
+  const highlightPlayback = isVod && (showingSections || !hasQuery);
 
   useEffect(() => {
     if (!highlightPlayback || !video) return;
@@ -181,31 +181,12 @@ export function ChatSearchTranscript({
     }
   };
 
-  const copyMatch = (event: MouseEvent<HTMLElement>, match: TranscriptMatch): void => {
-    event.preventDefault();
-    event.stopPropagation();
-    const displayTime = Math.max(0, Math.floor(match.time - TranscriptSeekLeadInSeconds));
-    onCopy(`[${formatSearchTime(displayTime)}] ${match.snippet}`, event.clientX, event.clientY);
-  };
-
-  const copySection = (event: MouseEvent<HTMLElement>, section: TranscriptSection): void => {
-    event.preventDefault();
-    event.stopPropagation();
-    onCopy(`[${formatSearchTime(section.start)}] ${section.title}`, event.clientX, event.clientY);
-  };
-
   if (!isVod) {
     return (
       <div className="zenx-search-timeline">
-        <div className="zenx-search-empty">
-          <span className="empty-icon" aria-hidden="true">
-            <CaptionsIcon />
-          </span>
-          <span className="empty-title">VOD transcript &amp; sections</span>
-          <span className="empty-description">
-            Open a Kick VOD to browse automatic sections, search spoken words, and jump straight to the exact moment.
-          </span>
-        </div>
+        <ChatSearchEmpty icon={<CaptionsIcon />} title="VOD transcript &amp; sections">
+          Open a Kick VOD to browse automatic sections, search spoken words, and jump straight to the exact moment.
+        </ChatSearchEmpty>
       </div>
     );
   }
@@ -233,8 +214,7 @@ export function ChatSearchTranscript({
         onToggleExpand={toggleExpandSection}
         onSeekMatch={seekToSpokenMatch}
         onSeekSection={seekToSection}
-        onCopyMatch={copyMatch}
-        onCopySection={copySection}
+        onCopy={onCopy}
       />
     </>
   );

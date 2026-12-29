@@ -8,8 +8,6 @@
     padding: 10px 12px;
     color: var(--zenx-text-secondary);
     @include surfaces.popover(var(--zenx-tooltip-surface));
-    border: 1px solid var(--zenx-border);
-    border-radius: var(--zenx-radius-large);
     box-shadow: var(--zenx-shadow-elevated);
     font: 500 13px/1.4 var(--zenx-font-family);
     white-space: normal;

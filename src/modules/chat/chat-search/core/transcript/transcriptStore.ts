@@ -127,7 +127,6 @@ export class IncrementalTranscriptStore {
   private readonly names: StreamNames;
   private cuesBySegment: Map<number, RawVttCue[]> | null = new Map();
   private cachedSnapshot: TranscriptIndex = EmptyTranscriptIndex;
-  private dirty = false;
 
   constructor(
     segments: SubtitleSegment[],
@@ -171,11 +170,10 @@ export class IncrementalTranscriptStore {
   setSegmentCues(index: number, cues: RawVttCue[]): void {
     if (!this.cuesBySegment || !this.segments[index]) return;
     this.cuesBySegment.set(index, cues);
-    this.dirty = true;
   }
 
   getSnapshot(): TranscriptIndex {
-    if (!this.dirty || !this.cuesBySegment) return this.cachedSnapshot;
+    if (!this.cuesBySegment || this.cuesBySegment.size !== this.segments.length) return this.cachedSnapshot;
 
     const rawCues: RawVttCue[] = [];
     for (let i = 0; i < this.segments.length; i += 1) {
@@ -185,9 +183,8 @@ export class IncrementalTranscriptStore {
     }
 
     this.cachedSnapshot = buildTranscriptIndexFromCues(decodeRollUpCaptions(rawCues), this.duration, this.names);
-    this.dirty = false;
     // Seal only a successfully indexed, complete track. Late writes must not replace it with a partial index.
-    if (this.loadedCount === this.segments.length) this.cuesBySegment = null;
+    this.cuesBySegment = null;
     return this.cachedSnapshot;
   }
 }

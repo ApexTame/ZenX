@@ -19,11 +19,6 @@ export interface KeywordRuleMatch {
   crossChannelAction: boolean;
 }
 
-export interface KeywordTestResult {
-  matched: boolean;
-  excerpt: string | null;
-}
-
 export function supportsCrossChannelAction(action: KeywordRuleAction): boolean {
   return action === 'timeout' || action === 'ban';
 }
@@ -143,47 +138,34 @@ export function validateKeywordRule(rule: KeywordModerationRule): string | null 
   return null;
 }
 
+// A zero-width regex match has an empty excerpt. Only null means no match.
 function buildTextMatcher(
   rule: Pick<KeywordModerationRule, 'phrase' | 'matchMode'>,
-): (content: string) => KeywordTestResult {
+): (content: string) => string | null {
   if (rule.matchMode === 'pattern') {
     const regex = compileFlexibleChatRegex(rule.phrase);
-    return (content) => {
-      const result = regex.exec(content);
-      return result ? { matched: true, excerpt: result[0] } : { matched: false, excerpt: null };
-    };
+    return (content) => regex.exec(content)?.[0] ?? null;
   }
 
   const target = normalizeChatText(rule.phrase);
 
   if (rule.matchMode === 'exact') {
-    return (content) => {
-      const normalized = normalizeChatText(content);
-      return normalized === target ? { matched: true, excerpt: content.trim() } : { matched: false, excerpt: null };
-    };
+    return (content) => (normalizeChatText(content) === target ? content.trim() : null);
   }
 
   if (rule.matchMode === 'word') {
     const wordRegex = new RegExp(`(?:^|[^\\p{L}\\p{N}_])(${escapePattern(target)})(?=$|[^\\p{L}\\p{N}_])`, 'u');
-    return (content) => {
-      const result = wordRegex.exec(normalizeChatText(content));
-      return result ? { matched: true, excerpt: result[1] ?? target } : { matched: false, excerpt: null };
-    };
+    return (content) => wordRegex.exec(normalizeChatText(content))?.[1] ?? null;
   }
 
-  return (content) =>
-    normalizeChatText(content).includes(target)
-      ? { matched: true, excerpt: target }
-      : { matched: false, excerpt: null };
+  return (content) => (normalizeChatText(content).includes(target) ? target : null);
 }
 
 export function testKeywordRule(
   rule: Pick<KeywordModerationRule, 'phrase' | 'matchMode'>,
   content: string,
-): KeywordTestResult {
-  if (content.length > MaxMessageLength || !content.trim() || getPhraseError(rule)) {
-    return { matched: false, excerpt: null };
-  }
+): string | null {
+  if (content.length > MaxMessageLength) return null;
   return buildTextMatcher(rule)(content);
 }
 
@@ -194,10 +176,8 @@ function actionSeverity(rule: KeywordModerationRule): number {
 }
 
 interface CompiledKeywordRule {
-  matches: (content: string) => KeywordTestResult;
-  shared: boolean;
-  channels: Set<string>;
-  protectRoles: ProtectedRoleLevel;
+  matchText: (content: string) => string | null;
+  channels: Set<string> | null;
   match: KeywordRuleMatch;
 }
 
@@ -210,20 +190,17 @@ export function createKeywordRuleEngine(rules: KeywordModerationRule[]) {
     .filter((rule) => rule?.enabled && !validateKeywordRule(rule))
     .sort((first, second) => actionSeverity(second) - actionSeverity(first))
     .map((rule) => {
-      const protectRoles = getRuleProtectRoles(rule);
       const label = rule.note.trim() || rule.phrase.trim();
       return {
-        matches: buildTextMatcher(rule),
-        shared: rule.scope === 'shared',
-        channels: new Set(getRuleChannels(rule)),
-        protectRoles,
+        matchText: buildTextMatcher(rule),
+        channels: rule.scope === 'shared' ? null : new Set(getRuleChannels(rule)),
         match: {
           label,
           action: rule.action,
           timeoutMinutes: rule.timeoutMinutes,
           reason: rule.reason?.trim() || label.slice(0, MaxReasonLength).replace(/[\uD800-\uDBFF]$/u, ''),
           sharedReason: rule.reason?.trim() ?? '',
-          protectRoles,
+          protectRoles: getRuleProtectRoles(rule),
           crossChannelAction: rule.scope === 'shared' && supportsCrossChannelAction(rule.action),
         },
       };
@@ -237,9 +214,9 @@ export function createKeywordRuleEngine(rules: KeywordModerationRule[]) {
       const channel = channelSlug.toLowerCase();
 
       for (const rule of compiled) {
-        if (!rule.shared && !rule.channels.has(channel)) continue;
-        if (!rule.matches(message.content).matched) continue;
-        if (isProtectedChatter(message, rule.protectRoles)) continue;
+        if (rule.channels && !rule.channels.has(channel)) continue;
+        if (rule.matchText(message.content) === null) continue;
+        if (isProtectedChatter(message, rule.match.protectRoles)) continue;
         return { match: rule.match };
       }
 

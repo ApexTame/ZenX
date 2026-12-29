@@ -10,14 +10,8 @@ interface ColorPickerProps extends ColorPickerOptions {
   compact?: boolean;
 }
 
-export default function ColorPicker({
-  value,
-  onChange,
-  onPreview,
-  label = 'Choose color',
-  disabled = false,
-  compact = false,
-}: ColorPickerProps): React.JSX.Element {
+export default function ColorPicker(props: ColorPickerProps): React.JSX.Element {
+  const { label = 'Choose color', disabled = false, compact = false } = props;
   const {
     pickerId,
     triggerRef,
@@ -34,7 +28,7 @@ export default function ColorPicker({
     resetColor,
     close,
     openPicker,
-  } = useColorPicker({ value, onChange, onPreview, disabled });
+  } = useColorPicker(props);
 
   return (
     <div className="zenx-color-picker" data-compact={compact || undefined} data-disabled={disabled || undefined}>
@@ -44,7 +38,7 @@ export default function ColorPicker({
         aria-label={label}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
-        aria-controls={isOpen && position ? pickerId : undefined}
+        aria-controls={position ? pickerId : undefined}
         disabled={disabled}
         onClick={() => (isOpen ? close() : openPicker())}
       >
@@ -62,8 +56,7 @@ export default function ColorPicker({
         )}
       </button>
 
-      {isOpen &&
-        position &&
+      {position &&
         createPortal(
           <div
             ref={popoverRef}

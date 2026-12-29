@@ -1,10 +1,12 @@
 @use '../theme/surfaces';
+@use 'defaults';
 
 @mixin frame {
   @include surfaces.panel;
 
   border: 1px solid var(--zenx-border);
   border-radius: var(--zenx-radius-window);
+  box-shadow: var(--zenx-shadow-elevated);
 }
 
 @mixin header {
@@ -29,15 +31,7 @@
   > button {
     width: 34px;
     height: 34px;
-    display: grid;
-    flex: none;
-    place-items: center;
-    padding: 0;
-    color: var(--zenx-text-muted);
-    background: transparent;
-    border: 0;
-    border-radius: var(--zenx-radius);
-    cursor: pointer;
+    @include defaults.icon-button;
 
     &:hover,
     &:focus-visible,

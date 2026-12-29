@@ -1,6 +1,6 @@
 import { getSenderBadgeKeys } from '~/common/chat/badgePresentation';
 import { normalizeChatUsername } from '~/common/chat/mentions';
-import { asRecord } from '~/common/objects';
+import { asRecord, parseRecord } from '~/common/objects';
 import { getModuleSetting, saveModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import type { ChatMessage } from '~/types/chat';
 import type { HighlightMessageSettings, MessageHighlight } from '~/types/highlight';
@@ -15,7 +15,7 @@ interface HighlightMessageRoleDefinition {
 export const HighlightMessagesSettingId = 'highlight-messages-settings';
 const BotRixUserId = 1_160_406;
 
-export const HighlightMessageRoles: HighlightMessageRoleDefinition[] = [
+export const HighlightMessageRoles = [
   {
     id: 'staff',
     label: 'Kick Staff',
@@ -76,35 +76,22 @@ export const HighlightMessageRoles: HighlightMessageRoleDefinition[] = [
     description: 'Current subscribers of the channel.',
     color: '#5eead4',
   },
-];
+] as const satisfies readonly HighlightMessageRoleDefinition[];
 
-export const DefaultHighlightMessageSettings: HighlightMessageSettings = {
-  staff: false,
-  broadcaster: false,
-  verified: false,
-  bot: false,
-  moderator: false,
-  vip: false,
-  founder: false,
-  og: false,
-  subgifter: false,
-  subscriber: false,
-};
+type RoleId = (typeof HighlightMessageRoles)[number]['id'];
+
+function readRoles(roles: Record<string, unknown>): HighlightMessageSettings {
+  return Object.fromEntries(HighlightMessageRoles.map(({ id }) => [id, roles[id] === true])) as Record<RoleId, boolean>;
+}
+
+export const DefaultHighlightMessageSettings = readRoles({});
 
 export function parseHighlightMessageSettings(value: unknown): HighlightMessageSettings | null {
   if (typeof value !== 'string' || !value.trim()) return null;
 
-  try {
-    const stored = asRecord(JSON.parse(value));
-    const roles = asRecord(stored?.roles);
-    if (!roles) return null;
-
-    return Object.fromEntries(
-      HighlightMessageRoles.map(({ id }) => [id, roles[id] === true]),
-    ) as HighlightMessageSettings;
-  } catch {
-    return null;
-  }
+  const stored = parseRecord(value);
+  const roles = asRecord(stored?.roles);
+  return roles ? readRoles(roles) : null;
 }
 
 export async function getHighlightMessageSettings(): Promise<HighlightMessageSettings> {

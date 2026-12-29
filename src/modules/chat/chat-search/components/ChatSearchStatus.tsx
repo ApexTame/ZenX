@@ -4,6 +4,29 @@ import type { CopyNotice } from '~/modules/chat/chat-search/hooks/useSearchPanel
 import type { VodTranscriptState } from '~/modules/chat/chat-search/hooks/useVodTranscript';
 import { Tooltip } from '~/UI/Tooltip';
 
+interface ChatSearchEmptyProps {
+  icon: React.ReactNode;
+  title: string;
+  status?: 'loading' | 'error';
+  children?: React.ReactNode;
+}
+
+export function ChatSearchEmpty({ icon, title, status, children }: ChatSearchEmptyProps): React.JSX.Element {
+  return (
+    <div
+      className="zenx-search-empty"
+      data-error={status === 'error' ? '' : undefined}
+      role={status === 'error' ? 'alert' : status === 'loading' ? 'status' : undefined}
+    >
+      <span className="empty-icon" data-loading={status === 'loading' ? '' : undefined} aria-hidden="true">
+        {icon}
+      </span>
+      <span className="empty-title">{title}</span>
+      {children !== undefined && <span className="empty-description">{children}</span>}
+    </div>
+  );
+}
+
 interface ChatSearchFooterProps {
   channel: string;
   isVod: boolean;
@@ -32,7 +55,6 @@ export function ChatSearchFooter({
   const complete = snapshot.range !== null && !snapshot.loading && !snapshot.limitReached && !snapshot.error;
   const countLabel = `${results.indexed.toLocaleString()} ${results.indexed === 1 ? 'message' : 'messages'}`;
   const showMatchCount = tab === 'search' && hasFilter && results.indexed > 0 && !results.error;
-  const hasTranscriptQuery = Boolean(transcript.query.trim());
 
   return (
     <div className="zenx-search-footer">
@@ -46,12 +68,12 @@ export function ChatSearchFooter({
       <div className="footer-meta">
         {isTranscript && isVod && transcript.chunkCount > 0 && (
           <span className="result-count">
-            {hasTranscriptQuery && transcript.viewMode === 'sections' ? (
+            {transcript.hasQuery && transcript.viewMode === 'sections' ? (
               <>
                 {transcript.visibleSections.length.toLocaleString()} of {transcript.sections.length.toLocaleString()}{' '}
                 {transcript.sections.length === 1 ? 'section' : 'sections'}
               </>
-            ) : hasTranscriptQuery ? (
+            ) : transcript.hasQuery ? (
               <>
                 {transcript.matches.length.toLocaleString()} {transcript.matches.length === 1 ? 'match' : 'matches'}
               </>

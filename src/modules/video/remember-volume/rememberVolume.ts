@@ -1,7 +1,6 @@
 import { findFiberParent, getReactFiber, watchReactComponents } from '~/composables/UseReactHook';
 import { createObjectId, getPlayerHost, hasMethods } from '~/composables/usePlayerHost';
 import { loadModuleSettings, readModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
-import { log } from '~/lib/logger';
 import { isGainWheelEvent } from '~/modules/video/audio-compressor/compressorSession';
 import { isCompressorVolumeForced } from '~/modules/video/audio-compressor/compressorVolume';
 import { getVolumeControl, volumePlayerMethods } from '~/modules/video/playerMedia';
@@ -43,9 +42,7 @@ export function startRememberVolume(pageDocument: Document = document): () => vo
     if (saved.pending === null) return;
     const volume = saved.pending;
     saved.pending = null;
-    setModuleSetting(volumeSetting, volume).catch((error: unknown) => {
-      log.warn('Could not save the remembered volume.', error);
-    });
+    setModuleSetting(volumeSetting, volume);
   };
   const remember = (value: unknown): void => {
     const volume = parseVolume(value);

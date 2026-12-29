@@ -16,12 +16,7 @@ export function ModLogRow({ entry, emotes }: { entry: ModerationLogEntry; emotes
   const receivedAt = new Date(entry.receivedAt);
 
   return (
-    <div
-      className="zenx-mod-logger-row"
-      data-kind={entry.kind}
-      role="listitem"
-      title={`Received ${receivedAt.toLocaleString()}`}
-    >
+    <div className="zenx-mod-logger-row" role="listitem" title={`Received ${receivedAt.toLocaleString()}`}>
       <span className="zenx-user-message" data-deleted={message ? '' : undefined}>
         <ChatTimestamp createdAt={receivedAt.toISOString()} />
         {message ? (

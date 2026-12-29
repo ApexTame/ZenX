@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import SearchIcon from '~/assets/Icons/ControlIcons/SearchIcon';
 import { ChatSearchContext, ChatSearchMessage } from '~/modules/chat/chat-search/components/ChatSearchMessage';
+import { ChatSearchEmpty } from '~/modules/chat/chat-search/components/ChatSearchStatus';
 import type { SearchMessage } from '~/modules/chat/chat-search/core/searchTypes';
+import type { SearchPanelState } from '~/modules/chat/chat-search/hooks/useSearchPanel';
 import { useSearchScroll } from '~/modules/chat/chat-search/hooks/useSearchScroll';
 import type { EmoteMap } from '~/types/emotes';
 
@@ -18,7 +20,7 @@ interface ChatSearchResultsProps {
   onWindow: (start: number, count: number) => void;
   onContext: (id: string | null) => void;
   onSeek: (seconds: number) => void;
-  onCopy: (value: string, x: number, y: number) => void;
+  onCopy: SearchPanelState['copy'];
 }
 
 interface ChatSearchResultProps extends Pick<ChatSearchResultsProps, 'emotes' | 'onContext' | 'onSeek' | 'onCopy'> {
@@ -108,13 +110,9 @@ export function ChatSearchResults({
   return (
     <div className="zenx-search-timeline zenx-search-results" ref={scroller} onScroll={onScroll}>
       {emptyState ? (
-        <div className="zenx-search-empty">
-          <span className="empty-icon" aria-hidden="true">
-            <SearchIcon />
-          </span>
-          <span className="empty-title">{emptyState.title}</span>
-          <span className="empty-description">{emptyState.description}</span>
-        </div>
+        <ChatSearchEmpty icon={<SearchIcon />} title={emptyState.title}>
+          {emptyState.description}
+        </ChatSearchEmpty>
       ) : (
         <>
           <div style={{ height: top }} />

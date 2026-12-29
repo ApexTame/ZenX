@@ -1,30 +1,7 @@
+import { deriveMasterFromThumbnail, parseDirectVodMaster } from '~/common/hls';
 import { rewriteVodAds } from './playlist';
 import { AdRequestDomains } from './types';
 import type { BlockedAdSegment } from './types';
-
-function parseDirectVodMaster(value: unknown): URL | null {
-  if (typeof value !== 'string') return null;
-  try {
-    const url = new URL(value);
-    const isKickVodHost = /^(?:stream\.kick\.com|production-kick-vod[.-][a-z0-9.-]+)$/u.test(url.hostname);
-    return url.protocol === 'https:' && isKickVodHost && /\/media\/hls\/master\.m3u8$/u.test(url.pathname) ? url : null;
-  } catch {
-    return null;
-  }
-}
-
-function deriveMasterFromThumbnail(thumbnail: unknown): URL | null {
-  if (typeof thumbnail !== 'string') return null;
-  try {
-    const url = new URL(thumbnail);
-    const marker = url.pathname.indexOf('/media/thumbnails/');
-    if (marker === -1) return null;
-    url.pathname = `${url.pathname.slice(0, marker)}/media/hls/master.m3u8`;
-    return parseDirectVodMaster(url.href);
-  } catch {
-    return null;
-  }
-}
 
 export function createVodAdSource(request: typeof fetch) {
   const cachedMasters = new Map<string, string>();

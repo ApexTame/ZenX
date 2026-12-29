@@ -8,13 +8,19 @@ const playerShortcuts = new WeakMap<Document, Set<() => string>>();
 export function bindPlayerShortcut(
   pageDocument: Document,
   getShortcut: () => string,
-  onMatch: (event: KeyboardEvent) => void,
+  getVideos: () => Iterable<HTMLVideoElement>,
+  onMatch: (video: HTMLVideoElement) => void,
 ): () => void {
   const shortcuts = playerShortcuts.get(pageDocument) ?? new Set<() => string>();
   shortcuts.add(getShortcut);
   playerShortcuts.set(pageDocument, shortcuts);
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (matchesKeyboardShortcut(event, getShortcut())) onMatch(event);
+    if (!matchesKeyboardShortcut(event, getShortcut())) return;
+    const video = getActivePlayerVideo(getVideos(), pageDocument);
+    if (!video) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    onMatch(video);
   };
   pageDocument.addEventListener('keydown', onKeyDown, true);
   return (): void => {

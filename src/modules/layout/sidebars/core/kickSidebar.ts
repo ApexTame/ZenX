@@ -3,10 +3,13 @@ import type { ComponentType, ElementType, ReactElement, ReactNode } from 'react'
 import { asRecord } from '~/common/objects';
 import { findFiberParent, findReactComponent } from '~/composables/UseReactHook';
 import type { ReactFiber } from '~/composables/UseReactHook';
+import { hasMethods } from '~/composables/usePlayerHost';
 import { getFollowedChannels, readFollowedChannel, readFollowedChannelsPage } from '~/lib/Kick/getChannel';
 import type { FollowedChannel } from '~/types/channel';
 
 const RefreshIntervalMs = 60_000;
+const sidebarStoreMethods = ['getState', 'subscribe'] as const;
+const hoverCardStoreMethods = ['getState', 'setState', 'subscribe'] as const;
 
 export type NativeSidebarElement = ReactElement<Record<string, unknown>>;
 
@@ -247,17 +250,12 @@ export function readSidebarChannel(props: Record<string, unknown>): FollowedChan
   if (typeof props.slug !== 'string' || typeof props.username !== 'string') return null;
   if (!props.sectionName && props.gaEvent !== 'click_sidebar_offline_channel') return null;
   return {
-    channelId:
-      typeof props.channelId === 'number' && Number.isSafeInteger(props.channelId) && props.channelId > 0
-        ? props.channelId
-        : undefined,
     channelSlug: props.slug.toLowerCase(),
     username: props.username,
     profilePicture: typeof props.profilePicture === 'string' ? props.profilePicture : '',
     categoryName: typeof props.categoryName === 'string' ? props.categoryName : '',
     sessionTitle: typeof props.title === 'string' ? props.title : '',
     isLive: props.gaEvent !== 'click_sidebar_offline_channel' && isSidebarViewerCountProp(props.viewerCount),
-    isReserved: props.isReserved === true,
     viewerCount: typeof props.viewerCount === 'number' ? props.viewerCount : 0,
     showViewerCount: props.viewerCount !== null && props.showViewCount !== false,
   };
@@ -410,18 +408,10 @@ export function findNativeSidebarRows({ owner }: NativeFollowing): NativeSidebar
 }
 
 export function asSidebarHoverCardStore(value: unknown): NativeSidebarHoverCardStore | null {
-  const store = asRecord(value);
-  if (
-    typeof store?.getState !== 'function' ||
-    typeof store.setState !== 'function' ||
-    typeof store.subscribe !== 'function'
-  ) {
-    return null;
-  }
-  const state = asRecord(store.getState());
-  const validCards = state?.cards instanceof Map || asRecord(state?.cards) !== null;
-  if (!state || !validCards || typeof state.enterRow !== 'function') return null;
-  return store as unknown as NativeSidebarHoverCardStore;
+  if (!hasMethods<NativeSidebarHoverCardStore>(value, hoverCardStoreMethods)) return null;
+  const state = asRecord(value.getState());
+  if (!asRecord(state?.cards) || typeof state?.enterRow !== 'function') return null;
+  return value;
 }
 
 export function asNativeHoverCardApi(value: unknown): NativeHoverCardApi | null {
@@ -457,8 +447,8 @@ export function findNativeSidebarStore(fiber: ReactFiber): NativeSidebarStore | 
   const provider = findFiberParent<{ value?: unknown }>(
     fiber,
     (parent) => {
-      const store = asRecord(parent.memoizedProps?.value);
-      if (typeof store?.getState !== 'function' || typeof store.subscribe !== 'function') return false;
+      const store = parent.memoizedProps?.value;
+      if (!hasMethods<NativeSidebarStore>(store, sidebarStoreMethods)) return false;
       const state = asRecord(store.getState());
       return typeof state?.state === 'string' && typeof state.toggleSidebar === 'function';
     },
@@ -703,7 +693,6 @@ export function watchNativeFollowingQuery(
     },
     stop: (): void => {
       state.stopped = true;
-      state.requested = false;
       window.clearInterval(refreshTimer);
       controller.abort();
       unsubscribe();

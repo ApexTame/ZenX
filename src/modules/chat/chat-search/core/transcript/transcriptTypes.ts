@@ -3,7 +3,6 @@ export const TranscriptSeekTitleLimit = 44;
 export const LineGapBreakSeconds = 3.5;
 
 export type TranscriptSpeechKind = 'speech' | 'lyrics';
-export type TranscriptSectionKind = 'speech' | 'lyrics';
 
 export interface SubtitleTrack {
   id: string;
@@ -55,14 +54,14 @@ export interface SectionSpan {
   end: number;
   firstLine: number;
   lastLine: number;
-  kind: TranscriptSectionKind;
+  kind: TranscriptSpeechKind;
 }
 
 export interface TranscriptSection {
   id: string;
   start: number;
   end: number;
-  kind: TranscriptSectionKind;
+  kind: TranscriptSpeechKind;
   title: string;
   preview: string;
   keywords: string[];

@@ -10,7 +10,7 @@ import { ChatViewport } from '~/app/chat/Chat/ChatViewport';
 import { UserCard } from '~/app/chat/user-card/UserCard';
 import type { ChatModule } from '~/modules/moduleDefinition';
 import type { KickRoute } from '~/types/playback';
-import type { KickChatActions } from '~/common/chat/kickChatHook';
+import type { KickChatActions } from '~/common/chat/kickChatActions';
 
 interface ChatAppProps {
   route: KickRoute;

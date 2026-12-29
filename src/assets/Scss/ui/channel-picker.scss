@@ -116,7 +116,7 @@
   cursor: pointer;
   transition: background-color 100ms ease;
 
-  &[data-active] {
+  &[aria-selected='true'] {
     background: var(--zenx-surface-active);
   }
 }

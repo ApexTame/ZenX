@@ -2,8 +2,8 @@ import { useEffect, useRef } from 'react';
 import CloseIcon from '~/assets/Icons/ControlIcons/CloseIcon';
 import DownloadIcon from '~/assets/Icons/ModuleIcons/DownloadIcon';
 import { formatLocaleDecimal } from '~/common/locale';
+import { formatPlaybackTime } from '~/common/playbackTime';
 import type { MediaDownloadFormat, MediaVariant } from '~/lib/mediaDownload';
-import { formatMediaDownloadTime } from '~/lib/mediaDownload';
 import { useClipDownload } from '~/modules/video/clean-clips/useClipDownload';
 import '~/assets/Scss/modules/clean-clips.scss';
 
@@ -98,7 +98,7 @@ export default function CleanClipDownload({
 
   const metaParts = clip ? [clip.channelName] : [];
   if (clip?.creatorName) metaParts.push(`Clipped by ${clip.creatorName}`);
-  if (clip) metaParts.push(formatMediaDownloadTime(clip.duration));
+  if (clip) metaParts.push(formatPlaybackTime(clip.duration));
 
   return (
     <div

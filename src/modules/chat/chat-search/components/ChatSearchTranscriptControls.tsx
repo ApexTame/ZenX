@@ -29,7 +29,6 @@ export function ChatSearchTranscriptControls({
   onJumpToCurrent,
 }: ChatSearchTranscriptControlsProps): React.JSX.Element {
   const percent = Math.min(99, Math.max(0, Math.floor(transcript.progress * 100)));
-  const hasQuery = Boolean(transcript.query.trim());
   const hasSections = transcript.sections.length > 0;
 
   return (
@@ -54,7 +53,6 @@ export function ChatSearchTranscriptControls({
               type="button"
               role="tab"
               aria-selected={showingSections}
-              data-active={showingSections || undefined}
               onClick={() => transcript.setViewMode('sections')}
             >
               Sections
@@ -64,11 +62,10 @@ export function ChatSearchTranscriptControls({
               type="button"
               role="tab"
               aria-selected={!showingSections}
-              data-active={!showingSections || undefined}
               onClick={() => transcript.setViewMode('transcript')}
             >
               Transcript
-              {hasQuery && <span className="count">{transcript.matches.length}</span>}
+              {transcript.hasQuery && <span className="count">{transcript.matches.length}</span>}
             </button>
           </div>
         )}

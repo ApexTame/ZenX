@@ -40,7 +40,7 @@ export function useChannelPicker({
 
   const editable = !disabled && !readOnly;
   const expanded = open && Boolean(query.trim()) && editable;
-  const { suggestions, status, updating, counts } = useChannelSuggestions(query, expanded, excluded);
+  const { suggestions, status, counts } = useChannelSuggestions(query, expanded, excluded);
   const safeActiveIndex = suggestions.length ? Math.min(activeIndex, suggestions.length - 1) : -1;
 
   const calculatePosition = useCallback((trigger: HTMLDivElement): MenuGeometry => {
@@ -113,7 +113,7 @@ export function useChannelPicker({
       return;
     }
 
-    if (expanded && suggestions.length && (event.key === 'Home' || event.key === 'End')) {
+    if (suggestions.length && (event.key === 'Home' || event.key === 'End')) {
       event.preventDefault();
       setKeyboardNav(true);
       setActiveIndex(event.key === 'Home' ? 0 : suggestions.length - 1);
@@ -127,7 +127,7 @@ export function useChannelPicker({
       return;
     }
 
-    if (event.key === 'Enter' && expanded && safeActiveIndex >= 0) {
+    if (event.key === 'Enter' && safeActiveIndex >= 0) {
       event.preventDefault();
       selectChannel(suggestions[safeActiveIndex]);
       return;
@@ -145,7 +145,6 @@ export function useChannelPicker({
     expanded,
     suggestions,
     status,
-    updating,
     counts,
     activeIndex: safeActiveIndex,
     keyboardNav,

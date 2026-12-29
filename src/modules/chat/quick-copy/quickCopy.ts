@@ -10,12 +10,6 @@ import type { KickEditorElement } from '~/types/editor';
 const messageBodySelector = '.zenx-chat-message-body';
 const zeroWidthCharacters = /[\u200B\u2060\uFEFF]/gu;
 
-export type QuickCopyMode = 'disabled' | 'emote-only' | 'emote-text' | 'text-only';
-
-function isQuickCopyMode(value: string): value is QuickCopyMode {
-  return value === 'disabled' || value === 'emote-only' || value === 'emote-text' || value === 'text-only';
-}
-
 export function parseCopiedEmote(name: string, source: string): ChatEmote | null {
   const sevenTvId = source.match(/cdn\.7tv\.app\/emote\/([^/]+)/u)?.[1];
   const kickId = source.match(/files\.kick\.com\/emotes\/([^/]+)/u)?.[1];
@@ -74,8 +68,8 @@ function insertEmote(emote: ChatEmote, input: KickEditorElement): void {
   input.focus();
 }
 
-export function mountQuickCopy(mode: string): () => void {
-  if (!isQuickCopyMode(mode) || mode === 'disabled') return (): void => undefined;
+export function mountQuickCopy(mode: string): (() => void) | void {
+  if (mode !== 'emote-only' && mode !== 'emote-text' && mode !== 'text-only') return;
   const modeClass = `zenx-quick-copy-${mode}`;
 
   toggleRootAppearance('zenx-quick-copy', true);

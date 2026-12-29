@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import DeleteIcon from '~/assets/Icons/ActionIcons/DeleteIcon';
 import { dragToModerateMaximum } from '~/modules/chat/drag-to-moderate/dragModeration';
-import type { DragToModerateAction } from '~/modules/chat/drag-to-moderate/dragModeration';
 import { useDragToModerate } from '~/modules/chat/drag-to-moderate/useDragToModerate';
 import type { DragModerationOptions } from '~/modules/chat/drag-to-moderate/useDragToModerate';
 
@@ -9,18 +8,12 @@ interface DragToModerateProps extends DragModerationOptions {
   children: ReactNode;
 }
 
-function isSelectedOption(option: DragToModerateAction, selected: DragToModerateAction): boolean {
-  if (option.kind !== selected.kind) return false;
-  if (option.kind === 'timeout' && selected.kind === 'timeout') return option.minutes === selected.minutes;
-  return option.kind !== 'none';
-}
-
 export function DragToModerate({ children, ...actions }: DragToModerateProps): React.JSX.Element {
   const { containerRef, cellRef, position, action, options, handlePointerDown, handlePointerMove, handlePointerEnd } =
     useDragToModerate(actions);
   const optionWidth = dragToModerateMaximum / options.length;
   // Reveal at least one full cell and keep the selection clear of the chat scrollbar on narrow rows.
-  const reveal = action.kind === 'none' ? position : Math.max(position, optionWidth);
+  const reveal = action ? Math.max(position, optionWidth) : position;
   const rowStyle = position > 0 ? { transform: `translateX(min(${position}px, 100% - 8px))` } : undefined;
 
   return (
@@ -40,7 +33,7 @@ export function DragToModerate({ children, ...actions }: DragToModerateProps): R
         <div className="zenx-drag-mod-backdrop" style={{ left: -position, width: reveal }} aria-hidden="true">
           <div className="zenx-drag-mod-options" style={{ width: dragToModerateMaximum }}>
             {options.map((option, index) => {
-              const selected = isSelectedOption(option, action);
+              const selected = option === action;
               return (
                 <span
                   ref={selected ? cellRef : undefined}

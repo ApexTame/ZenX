@@ -4,8 +4,7 @@ import type { ModerationHideRecord } from '~/db/moderation';
 import { mergeAutoModeration } from '~/common/chat/moderation';
 
 export function retainChatItems(items: ChatFeedItem[], limit: number): ChatFeedItem[] {
-  const safeLimit = Math.max(1, Math.floor(limit));
-  return items.length <= safeLimit ? items : items.slice(-safeLimit);
+  return items.length <= limit ? items : items.slice(-limit);
 }
 
 const maximumFeedItems = 1_000;

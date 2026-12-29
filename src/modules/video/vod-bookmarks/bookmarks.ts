@@ -2,6 +2,7 @@ import { asRecord } from '~/common/objects';
 import { readModuleSetting, subscribeModuleSetting, updateModuleSetting } from '~/db/moduleSettings';
 import { normalizeChannelSlug } from '~/lib/Kick/getChannel';
 import { log } from '~/lib/logger';
+import { createStoreNotifier } from '~/store/changeNotifier';
 
 export interface VodBookmark {
   id: string;
@@ -136,11 +137,7 @@ export function resolveVodBookmarks(
 
 export function createVodBookmarkStore(): VodBookmarkStore {
   let bookmarks = parseVodBookmarks(readModuleSetting(BookmarkSettingId));
-  const listeners = new Set<() => void>();
-
-  const notify = (): void => {
-    listeners.forEach((listener) => listener());
-  };
+  const { subscribe, notify, clear } = createStoreNotifier();
 
   const commit = async (update: (current: VodBookmark[]) => VodBookmark[]): Promise<boolean> => {
     try {
@@ -180,15 +177,10 @@ export function createVodBookmarkStore(): VodBookmarkStore {
     removeBookmark: (id) => {
       commit((current) => current.filter((entry) => entry.id !== id));
     },
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return (): void => {
-        listeners.delete(listener);
-      };
-    },
+    subscribe,
     dispose: () => {
       unsubscribe();
-      listeners.clear();
+      clear();
     },
   };
 }

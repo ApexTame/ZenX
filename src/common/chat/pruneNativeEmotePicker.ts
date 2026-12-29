@@ -1,6 +1,6 @@
 import { getKickRoute } from '~/common/kickRoute';
 import { asRecord } from '~/common/objects';
-import { patchReactRenderer, watchReactComponents } from '~/composables/UseReactHook';
+import { getCurrentReactFiber, patchReactRenderer, watchReactComponents } from '~/composables/UseReactHook';
 import type { ReactFiber, ReactHook } from '~/composables/UseReactHook';
 
 type SetExpandedPanelId = (value: string | null) => void;
@@ -22,13 +22,6 @@ const EmotePickerExpandedId = 'chat_emotes_picker';
 const RerenderSentinel = Symbol('zenx-emote-picker-rerender');
 const SetExpandedPanelPattern = /\{\s*expandedPanelId\s*:/;
 const ExpandedPanelSelectorPattern = /\.expandedPanelId\b/;
-
-function getLiveOwnerFiber(fiber: ReactFiber): ReactFiber {
-  let root = fiber;
-  while (root.return) root = root.return;
-  const active = (root.stateNode as { current?: ReactFiber } | null)?.current;
-  return active && active !== root && fiber.alternate ? fiber.alternate : fiber;
-}
 
 /**
  * Locate Kick's `expandedPanelId` store hooks in a single pass:
@@ -77,7 +70,7 @@ function findExpandedPanelBinding(fiber: ReactFiber): ExpandedPanelBinding | nul
  * re-renders and commits this owner alone while every other panel remains untouched.
  */
 function triggerOwnerRerender(owner: ReactFiber): (() => void) | null {
-  const binding = findExpandedPanelBinding(getLiveOwnerFiber(owner));
+  const binding = findExpandedPanelBinding(getCurrentReactFiber(owner));
   if (!binding) return null;
 
   let current: unknown;
@@ -148,7 +141,7 @@ export function watchClosedNativeEmotePicker(pageDocument: Document = document):
     }
   };
 
-  return watchReactComponents<object, { owner: ReactFiber; tracked: TrackedOwner }>({
+  return watchReactComponents<object, TrackedOwner>({
     document: pageDocument,
     filter: 'function',
     enabled: () =>
@@ -165,9 +158,9 @@ export function watchClosedNativeEmotePicker(pageDocument: Document = document):
         tracked.renderer = fiber.type;
       }
       remember(fiber, tracked);
-      return { key: `native-emote-picker:${tracked.revision}`, data: { owner: fiber, tracked } };
+      return { key: `native-emote-picker:${tracked.revision}`, data: tracked };
     },
-    hook: (_fiber, { owner, tracked }) => {
+    hook: (owner, tracked) => {
       const { revision } = tracked;
       let restorePendingSnapshot: (() => void) | null = null;
       const restore = patchReactRenderer(
@@ -182,7 +175,6 @@ export function watchClosedNativeEmotePicker(pageDocument: Document = document):
       );
 
       tracked.renderer = owner.type;
-      remember(owner, tracked);
 
       if (owner.child) {
         restorePendingSnapshot = triggerOwnerRerender(owner);

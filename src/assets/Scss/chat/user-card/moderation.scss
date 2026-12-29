@@ -30,19 +30,12 @@
       gap: 2px;
 
       button {
-        display: grid;
-        height: 26px;
+        @include actions.button;
         min-width: 0;
-        place-items: center;
-        padding: 0;
-        border: 0;
-        border-radius: var(--zenx-radius);
-        background: transparent;
         color: var(--zenx-text-muted);
         font-size: 11px;
         font-weight: 600;
         font-variant-numeric: tabular-nums;
-        cursor: pointer;
 
         @include actions.interaction;
 
@@ -60,21 +53,8 @@
 
     .zenx-user-card-mod-button {
       position: relative;
-      display: grid;
+      @include actions.button;
       width: 26px;
-      height: 26px;
-      place-items: center;
-      padding: 0;
-      border: 0;
-      border-radius: var(--zenx-radius);
-      background: transparent;
-      color: var(--zenx-text);
-      cursor: pointer;
-
-      &:hover:not(:disabled),
-      &:focus-visible {
-        background: var(--zenx-surface-active);
-      }
 
       &:focus-visible {
         outline: 1px solid var(--zenx-accent);

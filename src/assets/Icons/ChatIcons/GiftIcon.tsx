@@ -2,20 +2,12 @@
  * Gift from Lucide, licensed under the ISC License.
  * Copyright Lucide Contributors. https://lucide.dev/license
  */
+import { outlineIconDefaults } from '~/assets/Icons/outlineIconDefaults';
 import type { IconProps } from '~/types/icons';
 
 export default function GiftIcon(props: IconProps): React.JSX.Element {
   return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      {...props}
-    >
+    <svg xmlns="http://www.w3.org/2000/svg" {...outlineIconDefaults} {...props}>
       <rect x="3" y="8" width="18" height="4" rx="1" />
       <path d="M12 8v13" />
       <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />

@@ -9,25 +9,21 @@ export default function KicksEventIcon({ width, height }: IconProps): React.JSX.
       ></path>
       <path
         fillRule="evenodd"
-        clipRule="evenodd"
         d="M12.8926 12.9936L10.7203 14.8484C10.5293 15.0115 10.2879 15.093 10.0365 15.093H5.85297C5.60156 15.093 5.3602 15.0115 5.16912 14.8484L3.34888 13.2994L3.94222 12.6165L10.8109 10.8739L12.8926 12.9834V12.9936Z"
         fill="url(#paint1_linear_21129_281951)"
       ></path>
       <path
         fillRule="evenodd"
-        clipRule="evenodd"
         d="M14.6122 9.92612L14.3407 11.4854C14.3005 11.7299 14.1698 11.9541 13.9787 12.1172L12.9529 12.9834L10.8712 10.8739L14.6223 9.92612H14.6122Z"
         fill="url(#paint2_linear_21129_281951)"
       ></path>
       <path
         fillRule="evenodd"
-        clipRule="evenodd"
         d="M15.0648 7.30702L14.6122 9.92612L10.8611 10.8739L7.99501 7.96944L13.9988 4.9325L14.934 6.58345C15.0547 6.79746 15.105 7.05224 15.0547 7.29683L15.0648 7.30702Z"
         fill="url(#paint3_linear_21129_281951)"
       ></path>
       <path
         fillRule="evenodd"
-        clipRule="evenodd"
         d="M12.1584 2.39491L4.42493 4.3516L3.09747 3.00638L3.14775 2.90447C3.26843 2.69046 3.46956 2.5274 3.70086 2.43568L7.63298 0.988545C7.86428 0.907017 8.11569 0.907017 8.34699 0.988545L12.1484 2.39491H12.1584Z"
         fill="url(#paint4_linear_21129_281951)"
       ></path>
@@ -53,7 +49,6 @@ export default function KicksEventIcon({ width, height }: IconProps): React.JSX.
       ></path>
       <path
         fillRule="evenodd"
-        clipRule="evenodd"
         d="M3.84165 3.23056H6.95919V5.34011H7.99501V4.29043H9.03084V3.24075H12.1484V6.39999H11.1126V7.44967H10.0667V8.49935H11.1126V9.54903H12.1484V12.7083H9.03084V11.6586H7.99501V10.6089H6.95919V12.7185H3.84165V3.23056Z"
         fill="black"
       ></path>

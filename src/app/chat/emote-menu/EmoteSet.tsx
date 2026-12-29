@@ -64,51 +64,50 @@ export const EmoteSet = memo(function EmoteSet({
         <span className="zenx-emote-set-count">{set.emotes.length}</span>
         <ChevronDownIcon className={collapsed ? 'collapsed' : ''} />
       </button>
-      {!collapsed &&
-        (hasVisibleRows ? (
-          <div className="zenx-emote-grid" style={{ paddingTop, paddingBottom }}>
-            {visibleEmotes.map((emote) => {
-              const favorite = favorites.has(getEmoteKey(emote));
-              return (
-                <div key={getEmoteIdentity(emote)} className="zenx-emote-item">
-                  <button
-                    className="zenx-emote"
-                    data-locked={emote.locked || undefined}
-                    title={
-                      emote.locked
-                        ? `${emote.name} · Subscribe to use this emote`
-                        : `${emote.name} · ${emote.provider === 'seventv' ? '7TV' : 'Kick'}`
-                    }
-                    aria-label={`${emote.locked ? 'Locked ' : 'Insert '}${emote.name}`}
-                    disabled={emote.locked}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => onSelect(emote)}
-                  >
-                    {emote.locked && (
-                      <LockIcon className="zenx-emote-lock" style={favorite ? { left: 2, right: 'auto' } : undefined} />
-                    )}
-                    <span className="zenx-emote-image">
-                      <img src={emote.imageUrl} alt="" decoding="async" />
-                    </span>
-                    <span>{emote.name}</span>
-                  </button>
-                  {(!emote.locked || favorite) && (
-                    <button
-                      className="zenx-emote-favorite"
-                      data-active={favorite || undefined}
-                      aria-label={`${favorite ? 'Remove' : 'Add'} ${emote.name} ${favorite ? 'from' : 'to'} favorites`}
-                      onClick={() => onToggleFavorite(emote)}
-                    >
-                      <StarIcon />
-                    </button>
+      {hasVisibleRows ? (
+        <div className="zenx-emote-grid" style={{ paddingTop, paddingBottom }}>
+          {visibleEmotes.map((emote) => {
+            const favorite = favorites.has(getEmoteKey(emote));
+            return (
+              <div key={getEmoteIdentity(emote)} className="zenx-emote-item">
+                <button
+                  className="zenx-emote"
+                  data-locked={emote.locked || undefined}
+                  title={
+                    emote.locked
+                      ? `${emote.name} · Subscribe to use this emote`
+                      : `${emote.name} · ${emote.provider === 'seventv' ? '7TV' : 'Kick'}`
+                  }
+                  aria-label={`${emote.locked ? 'Locked ' : 'Insert '}${emote.name}`}
+                  disabled={emote.locked}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => onSelect(emote)}
+                >
+                  {emote.locked && (
+                    <LockIcon className="zenx-emote-lock" style={favorite ? { left: 2, right: 'auto' } : undefined} />
                   )}
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          gridHeight > 0 && <div style={{ height: gridHeight }} aria-hidden="true" />
-        ))}
+                  <span className="zenx-emote-image">
+                    <img src={emote.imageUrl} alt="" decoding="async" />
+                  </span>
+                  <span>{emote.name}</span>
+                </button>
+                {(!emote.locked || favorite) && (
+                  <button
+                    className="zenx-emote-favorite"
+                    data-active={favorite || undefined}
+                    aria-label={`${favorite ? 'Remove' : 'Add'} ${emote.name} ${favorite ? 'from' : 'to'} favorites`}
+                    onClick={() => onToggleFavorite(emote)}
+                  >
+                    <StarIcon />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        gridHeight > 0 && <div style={{ height: gridHeight }} aria-hidden="true" />
+      )}
     </div>
   );
 });

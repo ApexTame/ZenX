@@ -48,10 +48,6 @@ const activeRestarts = new WeakMap<HTMLVideoElement, Promise<void>>();
 const restartListeners = new WeakMap<HTMLVideoElement, Set<() => void>>();
 export const playerRestartEvent = 'zenx-stream-refresh';
 
-export function isRestartingPlayer(video: HTMLVideoElement): boolean {
-  return activeRestarts.has(video);
-}
-
 export function getActivePlayerRestart(video: HTMLVideoElement): Promise<void> | undefined {
   return activeRestarts.get(video);
 }
@@ -177,7 +173,6 @@ export async function restartPlayer(host: HTMLElement, signal: AbortSignal): Pro
         video.addEventListener(
           'playing',
           () => {
-            if (scope.signal.aborted) return;
             pageWindow.clearTimeout(timeoutId);
             catchUpToLiveEdge(video, player, scope.signal).then(() => settle(), settle);
           },
@@ -186,7 +181,6 @@ export async function restartPlayer(host: HTMLElement, signal: AbortSignal): Pro
 
         stopVideoWatch = watchReactComponents<Record<string, unknown>, HTMLVideoElement>({
           document: video.ownerDocument,
-          filter: 'host',
           hostTag: 'video',
           identify: (fiber) =>
             fiber.stateNode === video ? { key: video.ownerDocument.location.pathname, data: video } : null,

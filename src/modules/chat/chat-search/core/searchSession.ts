@@ -15,6 +15,7 @@ import type {
 } from '~/modules/chat/chat-search/core/searchTypes';
 import { SearchWorkerClient } from '~/modules/chat/chat-search/core/searchWorker';
 import { VodChatLoader } from '~/modules/chat/chat-search/core/vodLoader';
+import { createStoreNotifier } from '~/store/changeNotifier';
 import type { ChatMessage } from '~/types/chat';
 
 const MessageLimit = 200_000;
@@ -151,7 +152,7 @@ class ResultWindowCache {
 
 export class ChatSearchSession {
   private readonly corpus = new Map<string, StoredMessage>();
-  private readonly listeners = new Set<() => void>();
+  private readonly notifier = createStoreNotifier();
   private readonly windowCache = new ResultWindowCache();
   private readonly worker: SearchWorkerClient;
   private readonly vodLoader: VodChatLoader;
@@ -162,7 +163,6 @@ export class ChatSearchSession {
   private emoteNames: string[] = [];
   private statsEnabled = false;
   private active = false;
-  private failed = false;
   private vodFetching = false;
   private vodSpan: { channelId: number; from: number; to: number } | null = null;
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -185,12 +185,7 @@ export class ChatSearchSession {
 
   readonly getMessage = (id: string): StoredMessage | undefined => this.corpus.get(id);
 
-  readonly subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return (): void => {
-      this.listeners.delete(listener);
-    };
-  };
+  readonly subscribe = this.notifier.subscribe;
 
   readonly attach = (timeline: ChatTimeline): (() => void) => {
     const unsubscribe = timeline.subscribeMessages((batch, replacements) => this.ingest(batch, replacements));
@@ -242,7 +237,7 @@ export class ChatSearchSession {
 
     this.query = next;
     this.pending.query = next;
-    if (this.failed) {
+    if (this.snapshot.results.error !== null) {
       this.retryWorker();
       return;
     }
@@ -274,8 +269,7 @@ export class ChatSearchSession {
   };
 
   readonly retryWorker = (): void => {
-    if (!this.failed) return;
-    this.failed = false;
+    if (this.snapshot.results.error === null) return;
     this.publish({
       loading: this.vodFetching || this.vodSpan !== null,
       results: { ...this.snapshot.results, error: null },
@@ -298,7 +292,7 @@ export class ChatSearchSession {
 
   private publish(patch: Partial<SearchSessionSnapshot>): void {
     this.snapshot = { ...this.snapshot, ...patch };
-    for (const listener of this.listeners) listener();
+    this.notifier.notify();
   }
 
   private clearTimer(): void {
@@ -323,7 +317,7 @@ export class ChatSearchSession {
   private schedule(delay = LiveBatchDebounceMs): void {
     if (!this.active && !this.pending.export) return;
     if (delay === 0) this.clearTimer();
-    if (!this.failed && !this.flushTimer && !this.worker.inFlight) {
+    if (this.snapshot.results.error === null && !this.flushTimer && !this.worker.inFlight) {
       this.flushTimer = setTimeout(() => this.flush(), delay);
     }
   }
@@ -402,7 +396,6 @@ export class ChatSearchSession {
   }
 
   private handleWorkerError(message: string): void {
-    this.failed = true;
     this.clearTimer();
     this.pending = createPendingSync();
     this.windowCache.invalidate();
@@ -411,7 +404,10 @@ export class ChatSearchSession {
 
   private handleVodProgress(progress: Partial<SearchSessionSnapshot>): void {
     this.vodFetching = progress.loading ?? this.vodFetching;
-    const indexing = !progress.error && !this.failed && (this.pending.documents.size > 0 || this.worker.inFlight);
+    const indexing =
+      !progress.error &&
+      this.snapshot.results.error === null &&
+      (this.pending.documents.size > 0 || this.worker.inFlight);
     this.publish({ ...progress, loading: this.vodFetching || indexing });
     if (!this.vodFetching && (this.pending.documents.size > 0 || !this.worker.alive)) this.schedule(0);
   }
@@ -423,7 +419,6 @@ export class ChatSearchSession {
     this.corpus.clear();
     this.pending = createPendingSync();
     this.windowCache.clear();
-    this.failed = false;
     this.publish({ results: EmptySearchResults, range: null, progress: 0, error: null, limitReached: false });
   }
 

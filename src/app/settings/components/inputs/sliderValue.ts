@@ -1,9 +1,13 @@
-function clamp(value: number, minimum: number, maximum: number): number {
-  return Math.min(maximum, Math.max(minimum, value));
-}
+import { formatLocaleDecimal } from '~/common/locale';
+import { clamp } from '~/common/numbers';
+import type { SliderOptions } from '~/modules/moduleDefinition';
 
 function getStepPrecision(step: number): number {
   return String(step).split('.')[1]?.length ?? 0;
+}
+
+export function formatSliderValue(options: SliderOptions, value: number): string {
+  return `${formatLocaleDecimal(value, getStepPrecision(options.step))}${options.unit ?? ''}`;
 }
 
 export function getSliderDirection(key: string): -1 | 0 | 1 {

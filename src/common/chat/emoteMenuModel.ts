@@ -61,8 +61,8 @@ export function getQuickEmoteQuery(value: string): string | null {
   return value.match(/(?:^|\s)([\w-]{1,40})$/u)?.[1] ?? null;
 }
 
-export function getMatchingEmotes(emotes: ChatEmote[], query: string, limit = 8): ChatEmote[] {
-  if (limit <= 0) return [];
+export function getMatchingEmotes(emotes: ChatEmote[], query: string): ChatEmote[] {
+  const limit = 8;
   const search = query.toLocaleLowerCase();
   const starts: ChatEmote[] = [];
   const contains: ChatEmote[] = [];
@@ -77,9 +77,8 @@ export function getMatchingEmotes(emotes: ChatEmote[], query: string, limit = 8)
   return [...starts, ...contains].slice(0, limit);
 }
 
-export function getSuggestionIndex(index: number, count: number, key: SuggestionArrow, columns = 2): number {
-  if (count < 1) return 0;
-  const offset = key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : key === 'ArrowUp' ? -columns : columns;
+export function getSuggestionIndex(index: number, count: number, key: SuggestionArrow): number {
+  const offset = key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : key === 'ArrowUp' ? -2 : 2;
   return (index + offset + count) % count;
 }
 

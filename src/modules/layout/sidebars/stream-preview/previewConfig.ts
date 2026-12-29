@@ -1,9 +1,10 @@
+import { createStoreNotifier } from '~/store/changeNotifier';
+
 export const DefaultPreviewSize = { width: 304, height: 214 } as const;
 export const MinPreviewSize = { width: 180, height: 120 } as const;
 export const MaxPreviewSize = { width: 800, height: 600 } as const;
 
 const DefaultDelaySeconds = 0.25;
-const MaxDelaySeconds = 5;
 
 export interface SidebarPreviewSize {
   width: number;
@@ -21,7 +22,7 @@ export interface SidebarPreviewConfig {
   size: SidebarPreviewSize;
 }
 
-const listeners = new Set<() => void>();
+const changes = createStoreNotifier();
 let config: SidebarPreviewConfig = {
   audioEnabled: false,
   delaySeconds: DefaultDelaySeconds,
@@ -44,29 +45,19 @@ export function parseSidebarPreviewSize(value: unknown): SidebarPreviewSize {
 }
 
 export function formatSidebarPreviewSize(size: SidebarPreviewSize): string {
-  return `${clampPreviewDimension('width', size.width)}x${clampPreviewDimension('height', size.height)}`;
+  return `${size.width}x${size.height}`;
 }
 
 export function getSidebarPreviewConfig(): SidebarPreviewConfig {
   return config;
 }
 
-export function subscribePreviewConfig(listener: () => void): () => void {
-  listeners.add(listener);
-  return (): void => {
-    listeners.delete(listener);
-  };
-}
+export const subscribePreviewConfig = changes.subscribe;
 
 export function updateSidebarPreviewConfig(update: { audioEnabled?: boolean; delay?: number; size?: string }): void {
   const next: SidebarPreviewConfig = {
     audioEnabled: update.audioEnabled ?? config.audioEnabled,
-    delaySeconds:
-      update.delay !== undefined
-        ? Number.isFinite(update.delay)
-          ? Math.min(MaxDelaySeconds, Math.max(0, update.delay))
-          : DefaultDelaySeconds
-        : config.delaySeconds,
+    delaySeconds: update.delay ?? config.delaySeconds,
     size: update.size !== undefined ? parseSidebarPreviewSize(update.size) : config.size,
   };
   const visualChanged =
@@ -74,5 +65,5 @@ export function updateSidebarPreviewConfig(update: { audioEnabled?: boolean; del
     next.size.width !== config.size.width ||
     next.size.height !== config.size.height;
   config = next;
-  if (visualChanged) listeners.forEach((notify) => notify());
+  if (visualChanged) changes.notify();
 }

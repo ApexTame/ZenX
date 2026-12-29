@@ -3,6 +3,7 @@ import { mountComponent, mountControl } from '~/modules/mountComponent';
 import { watchPlayerVideo } from '~/modules/video/playerMedia';
 import { StreamStatsControl } from '~/modules/video/stream-stats/components/StreamStatsControl';
 import { StreamStatsOverlayHost } from '~/modules/video/stream-stats/components/StreamStatsOverlay';
+import { createStoreNotifier } from '~/store/changeNotifier';
 import '~/assets/Scss/modules/stream-stats.scss';
 
 export interface StreamStatsState {
@@ -14,20 +15,15 @@ export interface StreamStatsState {
 
 function createStreamStatsState(): StreamStatsState {
   let open = false;
-  const listeners = new Set<() => void>();
+  const { notify, subscribe } = createStoreNotifier();
   const setOpen = (next: boolean): void => {
     if (open === next) return;
     open = next;
-    listeners.forEach((listener) => listener());
+    notify();
   };
   return {
     isOpen: () => open,
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return (): void => {
-        listeners.delete(listener);
-      };
-    },
+    subscribe,
     toggle: () => setOpen(!open),
     close: () => setOpen(false),
   };

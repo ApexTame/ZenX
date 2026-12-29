@@ -63,22 +63,20 @@ export function useUserCardModeration(channelSlug: string, sender: KickChatSende
         const failures = results.filter((result) => !result.success).length;
         if (failures > 0)
           update(controller, { error: `Could not ban ${sender.username} in ${failures} moderated channels.` });
-        if (results.some((result) => result.channelSlug === channelSlug && result.success)) {
-          await hideModeratedUser(channelSlug, sender.username);
-          update(controller, { override: true });
-        }
+        if (!results.some((result) => result.channelSlug === channelSlug && result.success)) return;
       } else if (action === 'unban') {
         await unbanUser(channelSlug, sender.id, sender.username, signal);
         if (signal.aborted) return;
         await clearModeratedUser(channelSlug, sender.username);
         update(controller, { override: false });
+        return;
       } else {
         if (action === 'ban') await banUser(channelSlug, sender.id, sender.username, signal);
         else await timeoutUser(channelSlug, sender.id, sender.username, action, signal);
         if (signal.aborted) return;
-        await hideModeratedUser(channelSlug, sender.username);
-        update(controller, { override: true });
       }
+      await hideModeratedUser(channelSlug, sender.username);
+      update(controller, { override: true });
     } catch {
       update(controller, {
         error: `Could not ${typeof action === 'number' ? 'timeout' : action.replace('-', ' ')} ${sender.username}.`,

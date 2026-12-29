@@ -7,6 +7,9 @@ export function createStoreNotifier(onError?: (error: unknown) => void) {
         listeners.delete(listener);
       };
     },
+    clear(): void {
+      listeners.clear();
+    },
     notify(): void {
       listeners.forEach((listener) => {
         try {

@@ -1,3 +1,5 @@
+@use '../../ui/defaults';
+
 .zenx-emote-menu-float .zenx-emote-menu .zenx-emote-menu-search {
   display: flex;
   height: 40px;
@@ -22,18 +24,7 @@
   }
 
   .zenx-emote-menu-search-input {
-    min-width: 0;
-    height: 100%;
-    flex: 1;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--zenx-text);
     font-size: 14px;
-    outline: 0;
-
-    &::placeholder {
-      color: var(--zenx-text-subtle);
-    }
+    @include defaults.search-input;
   }
 }

@@ -7,7 +7,7 @@ const levelColors: Record<LogLevel, string> = {
   error: '#FF3131',
 };
 
-function write(level: LogLevel, message: string, arguments_: unknown[]): void {
+function write(level: LogLevel, message: string, ...arguments_: unknown[]): void {
   const method = level === 'debug' ? 'log' : level;
   globalThis.console[method](
     '%c[ZenX]%c [%s]%c %s',
@@ -21,19 +21,8 @@ function write(level: LogLevel, message: string, arguments_: unknown[]): void {
 }
 
 export const log = {
-  debug(message: string, ...arguments_: unknown[]): void {
-    write('debug', message, arguments_);
-  },
-
-  info(message: string, ...arguments_: unknown[]): void {
-    write('info', message, arguments_);
-  },
-
-  warn(message: string, ...arguments_: unknown[]): void {
-    write('warn', message, arguments_);
-  },
-
-  error(message: string, ...arguments_: unknown[]): void {
-    write('error', message, arguments_);
-  },
+  debug: /* @__PURE__ */ write.bind(null, 'debug'),
+  info: /* @__PURE__ */ write.bind(null, 'info'),
+  warn: /* @__PURE__ */ write.bind(null, 'warn'),
+  error: /* @__PURE__ */ write.bind(null, 'error'),
 };

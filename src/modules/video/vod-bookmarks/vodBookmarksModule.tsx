@@ -1,6 +1,5 @@
 import { getKickRoute } from '~/common/kickRoute';
-import { watchReactComponents } from '~/composables/UseReactHook';
-import { createObjectId, getPlayerVideo, seekPlayerVideo } from '~/composables/usePlayerHost';
+import { getPlayerVideo, seekPlayerVideo } from '~/composables/usePlayerHost';
 import { sleepAbortable } from '~/lib/http';
 import { getChannel, normalizeChannelSlug } from '~/lib/Kick/getChannel';
 import type { KickChannel } from '~/lib/Kick/getChannel';
@@ -11,6 +10,7 @@ import { mountComponent, mountControl } from '~/modules/mountComponent';
 import { createVodBookmarkStore } from '~/modules/video/vod-bookmarks/bookmarks';
 import { VodBookmarkButton } from '~/modules/video/vod-bookmarks/components/VodBookmarkButton';
 import { VodBookmarkTimeline } from '~/modules/video/vod-bookmarks/components/VodBookmarkTimeline';
+import { watchVodProgress } from '~/modules/video/watchVodProgress';
 
 function seekVod(video: HTMLVideoElement, seconds: number): void {
   try {
@@ -60,28 +60,10 @@ function startVodBookmarks(pageDocument: Document = document): () => void {
     ),
   });
 
-  const identify = createObjectId();
-  const stopTimeline = watchReactComponents<
-    Record<string, unknown>,
-    { progress: HTMLElement; track: HTMLElement; video: HTMLVideoElement }
-  >({
+  const stopTimeline = watchVodProgress({
     document: pageDocument,
-    filter: 'host',
-    prop: 'aria-label',
     enabled: () => currentRoute().kind === 'vod',
-    identify: (fiber) => {
-      if (typeof fiber.type !== 'string' || fiber.memoizedProps?.['aria-label'] !== 'Loaded progress') return null;
-      const progress = fiber.stateNode;
-      if (!(progress instanceof HTMLElement) || !progress.isConnected) return null;
-      const track = progress.parentElement;
-      const video = getPlayerVideo(progress);
-      if (!track || !video?.isConnected) return null;
-      return {
-        key: `${pageWindow.location.pathname}:${identify(video)}:${identify(track)}:${identify(progress)}`,
-        data: { progress, track, video },
-      };
-    },
-    hook: (_fiber, { progress, track, video }) => {
+    mount: ({ progress, track, video }) => {
       const route = currentRoute();
       if (route.kind !== 'vod') return (): void => undefined;
 
@@ -115,7 +97,6 @@ function startVodBookmarks(pageDocument: Document = document): () => void {
           .catch(async (error: unknown) => {
             if (signal.aborted || !store.getBookmarks().some((entry) => !entry.videoId && entry.channelSlug === slug))
               throw error;
-            // A successful listing without this VOD stays cached for 30 seconds.
             await sleepAbortable(channel ? 30_000 : 1_200, signal);
             return lookup();
           })

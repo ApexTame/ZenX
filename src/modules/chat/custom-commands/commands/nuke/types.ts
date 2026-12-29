@@ -37,7 +37,7 @@ export interface NukePreviewCounts {
   sampleUsers: string[];
 }
 
-export interface NukePreview extends NukePreviewCounts {
+export interface NukePreview {
   request: NukeRequest;
   getSnapshot: () => NukePreviewCounts;
   subscribe: (listener: () => void) => () => void;

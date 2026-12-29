@@ -3,9 +3,9 @@ import type { KickClipSource } from '~/lib/Kick/getClips';
 import { getKickClipSource } from '~/lib/Kick/getClips';
 import type { MediaDownloadFormat, MediaVariant } from '~/lib/mediaDownload';
 import {
+  createSourceVariant,
   downloadMedia,
-  estimateMediaDownloadBytes,
-  formatMediaDownloadBytes,
+  formatMediaDownloadSize,
   loadMediaVariants,
   getDownloadFileName,
   sanitizeMediaFileName,
@@ -23,8 +23,7 @@ export function useClipDownload(clipId: string, pageDocument: Document) {
   const [selectedVariantId, setSelectedVariantId] = useState('');
   const [format, setFormat] = useState<MediaDownloadFormat>('mp4');
   const [fileName, setFileName] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState(0);
+  const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [downloaded, setDownloaded] = useState(false);
 
@@ -38,17 +37,7 @@ export function useClipDownload(clipId: string, pageDocument: Document) {
         loading.signal.throwIfAborted();
         const variants = parsedVariants.length
           ? parsedVariants.sort((left, right) => right.bandwidth - left.bandwidth)
-          : [
-              {
-                id: clipId,
-                label: 'Source',
-                width: 0,
-                height: 0,
-                frameRate: 0,
-                bandwidth: 0,
-                playlistUrl: clip.url,
-              },
-            ];
+          : [createSourceVariant(clip.url, clipId)];
         setLoaded({ clip, variants, isHls });
         setFileName(sanitizeMediaFileName(`${clip.channelName} - Clip - ${clip.title}`));
       } catch (reason: unknown) {
@@ -68,9 +57,7 @@ export function useClipDownload(clipId: string, pageDocument: Document) {
   const variants = loaded?.variants ?? [];
   const selectedVariant = variants.find((variant) => variant.id === selectedVariantId) ?? variants[0] ?? null;
   const estimatedSize =
-    loaded && selectedVariant && (format === 'mp3' || selectedVariant.bandwidth > 0)
-      ? formatMediaDownloadBytes(estimateMediaDownloadBytes(selectedVariant, loaded.clip.duration, format))
-      : '';
+    loaded && selectedVariant ? formatMediaDownloadSize(selectedVariant, loaded.clip.duration, format) : '';
 
   const selectQuality = (variantId: string): void => {
     setSelectedVariantId(variantId);
@@ -95,7 +82,6 @@ export function useClipDownload(clipId: string, pageDocument: Document) {
     if (!loaded || !selectedVariant || !fileName.trim() || transfer.current) return;
     const controller = new AbortController();
     transfer.current = controller;
-    setBusy(true);
     setError('');
     setProgress(0);
     setDownloaded(false);
@@ -116,10 +102,7 @@ export function useClipDownload(clipId: string, pageDocument: Document) {
           }
         },
       });
-      if (transfer.current === controller) {
-        setProgress(100);
-        setDownloaded(true);
-      }
+      if (transfer.current === controller) setDownloaded(true);
     } catch (reason: unknown) {
       if (transfer.current === controller && !(reason instanceof DOMException && reason.name === 'AbortError')) {
         setError(reason instanceof Error ? reason.message : 'Could not download the clip. Try again.');
@@ -127,7 +110,7 @@ export function useClipDownload(clipId: string, pageDocument: Document) {
     } finally {
       if (transfer.current === controller) {
         transfer.current = null;
-        setBusy(false);
+        setProgress(null);
       }
     }
   };
@@ -140,8 +123,8 @@ export function useClipDownload(clipId: string, pageDocument: Document) {
     format,
     fileName,
     estimatedSize,
-    busy,
-    progress,
+    busy: progress !== null,
+    progress: progress ?? 0,
     error,
     downloaded,
     selectQuality,

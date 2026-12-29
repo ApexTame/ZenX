@@ -18,10 +18,8 @@ import type {
   KickVodRenderFunction,
 } from '~/common/chat/kickChatTree';
 import { getKickRoute } from '~/common/kickRoute';
-import { findFiberParent, findReactFiberParent, getCurrentReactFiber } from '~/composables/UseReactHook';
+import { findFiberParent, getCurrentReactFiber, getReactFiber } from '~/composables/UseReactHook';
 import { log } from '~/lib/logger';
-
-export type { KickChatActions } from '~/common/chat/kickChatActions';
 
 interface KickChatHookOptions {
   onMessages: (messages: unknown[]) => void;
@@ -142,8 +140,8 @@ export function hookKickChat({ onMessages, onSurface }: KickChatHookOptions): Ki
     if (!chatroom) return releaseChat();
     const messageList = chatroom.firstElementChild instanceof HTMLElement ? chatroom.firstElementChild : chatroom;
 
-    const owner = findReactFiberParent<KickMessageListProps>(
-      messageList,
+    const owner = findFiberParent<KickMessageListProps>(
+      getReactFiber(messageList),
       (candidate) => isKickMessageListProps(candidate.pendingProps) || isKickMessageListProps(candidate.memoizedProps),
       20,
     );

@@ -131,9 +131,8 @@ export function createChatTimeline() {
     listeners.forEach((listener) => listener());
   };
 
-  const appendMessages = (batch: ChatMessage[], limit = maximumFeedItems): void => {
+  const appendMessages = (batch: ChatMessage[], cap = maximumFeedItems): void => {
     if (!batch.length) return;
-    const cap = Math.max(1, Math.min(maximumFeedItems, Math.floor(limit)));
     const additions: ChatFeedItem[] = [];
     const addedMessages: ChatMessage[] = [];
     const changedParticipants = participantListeners.size ? new Set<string>() : null;

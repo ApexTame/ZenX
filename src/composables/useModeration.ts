@@ -177,7 +177,7 @@ export function useModeration(
 
   const pin = useCallback(
     (message: ChatMessage): Promise<boolean> => {
-      return run(message.id, 'pin', (signal) => pinMessage(channelSlug, message.id, undefined, signal));
+      return run(message.id, 'pin', (signal) => pinMessage(channelSlug, message.id, signal));
     },
     [channelSlug, run],
   );

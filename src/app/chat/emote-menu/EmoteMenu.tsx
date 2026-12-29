@@ -24,7 +24,7 @@ const OVERSCAN_ROWS = 3;
 const DEFAULT_VIEWPORT_HEIGHT = 340;
 
 export function EmoteMenu({ emotes, loading, onClose, onSelect }: EmoteMenuProps): React.JSX.Element {
-  const { filter, query, collapsedSets, favorites, searchInput, sets, setFilter, setQuery, toggleSet, toggleFavorite } =
+  const { filter, query, collapsedSets, favorites, sets, setFilter, setQuery, toggleSet, toggleFavorite } =
     useEmoteMenu(emotes);
   const bodyRef = useRef<HTMLDivElement>(null);
   const [scrollRow, setScrollRow] = useState(0);
@@ -93,7 +93,7 @@ export function EmoteMenu({ emotes, loading, onClose, onSelect }: EmoteMenuProps
 
   return (
     <div className="zenx-emote-menu" aria-label="ZenX emote menu">
-      <EmoteMenuHeader query={query} searchInput={searchInput} onQueryChange={handleQueryChange} onClose={onClose} />
+      <EmoteMenuHeader query={query} onQueryChange={handleQueryChange} onClose={onClose} />
       <EmoteMenuTabs selected={filter} onSelect={handleFilterChange} />
       <div ref={bodyRef} className="zenx-emote-menu-body">
         {loading && <div className="zenx-emote-menu-empty">Loading emotes…</div>}

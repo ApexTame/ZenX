@@ -4,6 +4,7 @@ import DeleteIcon from '~/assets/Icons/ActionIcons/DeleteIcon';
 import BanIcon from '~/assets/Icons/ActionIcons/BanIcon';
 import { Tooltip } from '~/UI/Tooltip';
 import type { IconProps } from '~/types/icons';
+import { modLogTabTitles } from '~/modules/chat/mod-logger/modLogEntries';
 import type { ModerationLogTab } from '~/modules/chat/mod-logger/modLogEntries';
 
 interface ModLogToolbarProps {
@@ -13,46 +14,11 @@ interface ModLogToolbarProps {
   onSelect: (tab: ModerationLogTab, button: HTMLButtonElement) => void;
 }
 
-const tabs: Array<{ id: ModerationLogTab; label: string; Icon: ComponentType<IconProps> }> = [
-  { id: 'all', label: 'All actions', Icon: ModerationLogsIcon },
-  { id: 'deleted', label: 'Deleted messages', Icon: DeleteIcon },
-  { id: 'sanctions', label: 'Timeouts & bans', Icon: BanIcon },
+const tabs: Array<{ id: ModerationLogTab; Icon: ComponentType<IconProps> }> = [
+  { id: 'all', Icon: ModerationLogsIcon },
+  { id: 'deleted', Icon: DeleteIcon },
+  { id: 'sanctions', Icon: BanIcon },
 ];
-
-function ModLogTab({
-  id,
-  label,
-  Icon,
-  count,
-  active,
-  panelId,
-  onSelect,
-}: {
-  id: ModerationLogTab;
-  label: string;
-  Icon: ComponentType<IconProps>;
-  count: number;
-  active: boolean;
-  panelId: string;
-  onSelect: ModLogToolbarProps['onSelect'];
-}): React.JSX.Element {
-  return (
-    <Tooltip content={label} placement="bottom">
-      <button
-        type="button"
-        className="zenx-mod-logger-tab"
-        data-tab={id}
-        aria-label={label}
-        aria-expanded={active}
-        aria-controls={panelId}
-        onClick={(event) => onSelect(id, event.currentTarget)}
-      >
-        <Icon aria-hidden="true" />
-        {count > 0 && <span className="zenx-mod-logger-count">{count}</span>}
-      </button>
-    </Tooltip>
-  );
-}
 
 function moveFocus(event: KeyboardEvent<HTMLDivElement>): void {
   if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
@@ -72,17 +38,21 @@ function moveFocus(event: KeyboardEvent<HTMLDivElement>): void {
 export function ModLogToolbar({ tab, counts, panelId, onSelect }: ModLogToolbarProps): React.JSX.Element {
   return (
     <div className="zenx-mod-logger-toolbar" role="toolbar" aria-label="Moderation logs" onKeyDown={moveFocus}>
-      {tabs.map(({ id, label, Icon }) => (
-        <ModLogTab
-          key={id}
-          id={id}
-          label={label}
-          Icon={Icon}
-          count={counts[id]}
-          active={tab === id}
-          panelId={panelId}
-          onSelect={onSelect}
-        />
+      {tabs.map(({ id, Icon }) => (
+        <Tooltip key={id} content={modLogTabTitles[id]} placement="bottom">
+          <button
+            type="button"
+            className="zenx-mod-logger-tab"
+            data-tab={id}
+            aria-label={modLogTabTitles[id]}
+            aria-expanded={tab === id}
+            aria-controls={panelId}
+            onClick={(event) => onSelect(id, event.currentTarget)}
+          >
+            <Icon aria-hidden="true" />
+            {counts[id] > 0 && <span className="zenx-mod-logger-count">{counts[id]}</span>}
+          </button>
+        </Tooltip>
       ))}
     </div>
   );

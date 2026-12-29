@@ -8,8 +8,6 @@ import { log } from '~/lib/logger';
 import type { ChatMessage } from '~/types/chat';
 import type { KeywordRuleMatch } from './rules';
 
-export type KeywordActionResult = 'dispatched' | 'deduped' | 'protected' | 'not-ready' | 'unavailable';
-
 const UserActionCooldownMs = 10_000;
 const MaxWaitingMatches = 500;
 
@@ -152,23 +150,23 @@ export function createKeywordExecutor() {
       message: ChatMessage,
       match: KeywordRuleMatch,
       channelSlug: string,
-    ): KeywordActionResult {
-      if (message.moderationState === 'deleted' || moderation.access.signal?.aborted) return 'unavailable';
+    ): 'not-ready' | undefined {
+      if (message.moderationState === 'deleted' || moderation.access.signal?.aborted) return;
       if (moderation.access.status === 'loading') return 'not-ready';
-      if (!moderation.access.canModerate) return 'unavailable';
+      if (!moderation.access.canModerate) return;
       if (isProtectedChatter(message, match.protectRoles) || !moderation.canModerate(message)) {
         log.info(`[KeywordMod] Skipped protected user ${message.sender.username} in #${channelSlug}`, {
           rule: match.label,
           action: match.action,
         });
-        return 'protected';
+        return;
       }
 
       const dedupeKey =
         match.action === 'delete'
           ? `delete:${channelSlug}:${message.id}`
           : `${match.action}:${channelSlug}:${message.sender.id}`;
-      if (activeMessages.has(message.id) || (recentActions.get(dedupeKey) ?? 0) > performance.now()) return 'deduped';
+      if (activeMessages.has(message.id) || (recentActions.get(dedupeKey) ?? 0) > performance.now()) return;
       const current = inFlight.get(dedupeKey);
       if (current) {
         // A removal can invalidate any subset of a burst before the first match runs.
@@ -176,7 +174,7 @@ export function createKeywordExecutor() {
         if (waiting.size >= MaxWaitingMatches) cancelMessage(waiting.keys().next().value!);
         waiting.set(message.id, () => executor.apply(moderation, message, match, channelSlug));
         activeMessages.set(message.id, current);
-        return 'deduped';
+        return;
       }
       recentActions.delete(dedupeKey);
       const task: KeywordTask = { id: message.id, controller: new AbortController() };
@@ -197,7 +195,6 @@ export function createKeywordExecutor() {
             for (const resume of waiting.values()) resume();
           }
         });
-      return 'dispatched';
     },
   };
   return executor;

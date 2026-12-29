@@ -31,11 +31,6 @@ export interface ModerationHideRecord {
   performedAt: number | null;
 }
 
-export interface ChangeNotifier {
-  subscribe: (listener: () => void) => () => void;
-  notify: () => void;
-}
-
 const DatabaseVersion = 19;
 
 const DatabaseSchema = {
@@ -58,16 +53,16 @@ const DatabaseSchema = {
 export class ZenXDatabase extends Dexie {
   private readyPromise: Promise<boolean> | null = null;
 
-  moduleSettings: Table<ModuleSettingRecord, string>;
-  keywordRules: Table<KeywordModerationRule, string>;
-  moderatedChannels: Table<ModeratedChannelRecord, string>;
-  moderationHides: Table<ModerationHideRecord, string>;
-  vodProgress: Table<VodProgressRecord, string>;
-  emoteCache: Table<EmoteCacheRecord, string>;
-  adBlockerTotals: Table<AdBlockerTotalsRecord, string>;
-  adBlockerHistory: Table<AdBlockerHistoryRecord, string>;
-  adBlockerSegmentReceipts: Table<AdBlockerSegmentReceipt, string>;
-  vodTranscripts: Table<VodTranscriptCacheRecord, string>;
+  declare moduleSettings: Table<ModuleSettingRecord, string>;
+  declare keywordRules: Table<KeywordModerationRule, string>;
+  declare moderatedChannels: Table<ModeratedChannelRecord, string>;
+  declare moderationHides: Table<ModerationHideRecord, string>;
+  declare vodProgress: Table<VodProgressRecord, string>;
+  declare emoteCache: Table<EmoteCacheRecord, string>;
+  declare adBlockerTotals: Table<AdBlockerTotalsRecord, string>;
+  declare adBlockerHistory: Table<AdBlockerHistoryRecord, string>;
+  declare adBlockerSegmentReceipts: Table<AdBlockerSegmentReceipt, string>;
+  declare vodTranscripts: Table<VodTranscriptCacheRecord, string>;
 
   constructor() {
     super('ZenX');
@@ -81,16 +76,6 @@ export class ZenXDatabase extends Dexie {
         await settings.put({ id: FavoriteEmotesSettingId, value: JSON.stringify(parseFavoriteEmotes(keys)) });
       });
     this.version(DatabaseVersion).stores(DatabaseSchema);
-    this.moduleSettings = this.table('moduleSettings');
-    this.keywordRules = this.table('keywordRules');
-    this.moderatedChannels = this.table('moderatedChannels');
-    this.moderationHides = this.table('moderationHides');
-    this.vodProgress = this.table('vodProgress');
-    this.emoteCache = this.table('emoteCache');
-    this.adBlockerTotals = this.table('adBlockerTotals');
-    this.adBlockerHistory = this.table('adBlockerHistory');
-    this.adBlockerSegmentReceipts = this.table('adBlockerSegmentReceipts');
-    this.vodTranscripts = this.table('vodTranscripts');
   }
 
   ready(): Promise<boolean> {
@@ -114,7 +99,7 @@ export class ZenXDatabase extends Dexie {
 
 export const database = new ZenXDatabase();
 
-export function createChangeNotifier(): ChangeNotifier {
+export function createChangeNotifier(): ReturnType<typeof createStoreNotifier> {
   return createStoreNotifier((error) => log.warn('Database change listener failed', error));
 }
 

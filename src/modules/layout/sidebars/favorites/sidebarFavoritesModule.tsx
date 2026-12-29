@@ -11,7 +11,6 @@ export default defineModule('sidebar-favorites', ['Layout', 'Sidebar'], {
     'sidebar-favorites-editor': editor({
       label: 'Manage Sidebar Favorites & Groups',
       description: 'Add channels, organize groups and choose their order.',
-      placement: 'inline',
       editor: FavoritesEditor,
       hasData: hasSidebarFavorites,
       subscribe: subscribeSidebarFavorites,

@@ -7,7 +7,6 @@ export default defineModules(['Chat', 'Moderation'], {
   'keyword-moderation-rules': editor({
     label: 'Keyword Moderation',
     description: 'Automatically moderate blocked phrases and regex patterns.',
-    placement: 'end',
     editor: KeywordRulesEditor,
     hasData: hasKeywordRules,
     subscribe: subscribeKeywordRules,
@@ -15,7 +14,6 @@ export default defineModules(['Chat', 'Moderation'], {
   'moderated-channels': editor({
     label: 'Moderated Channels',
     description: 'Manage the Kick channels where you have moderator access.',
-    placement: 'end',
     buttonLabel: 'Manage',
     editor: ModeratedChannelsEditor,
   }),

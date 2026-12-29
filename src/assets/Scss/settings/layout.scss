@@ -28,7 +28,6 @@
     overflow: hidden;
     color: var(--zenx-text);
     @include window.frame;
-    box-shadow: var(--zenx-shadow-elevated);
     animation: zenx-settings-menu-in 240ms var(--zenx-ease);
 
     > [role='dialog'] {

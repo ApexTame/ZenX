@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { exportSettingsBackup, importSettingsBackup, parseSettingsBackup } from '~/db/moduleSettings';
+import { exportSettingsBackup, importSettingsBackup } from '~/db/moduleSettings';
 
 function downloadBackup(content: string): void {
   const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
@@ -31,11 +31,7 @@ export function useSettingsBackup() {
 
       file
         .text()
-        .then((content) => parseSettingsBackup(JSON.parse(content) as unknown))
-        .then((backup) => {
-          if (!backup) throw new Error('Invalid ZenX settings backup.');
-          return importSettingsBackup(backup);
-        })
+        .then((content) => importSettingsBackup(JSON.parse(content) as unknown))
         .then(() => window.location.reload())
         .catch((error: unknown) =>
           setMessage(error instanceof Error ? error.message : 'Settings could not be imported.'),

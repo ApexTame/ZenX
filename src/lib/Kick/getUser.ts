@@ -289,7 +289,7 @@ export async function getUserMessageHistory(
       !Number.isFinite(Date.parse(createdAt))
     )
       return [];
-    const parsed = parseLiveChatMessage('ChatMessageEvent', message);
+    const parsed = parseLiveChatMessage(message);
     return [
       {
         id,
@@ -346,7 +346,6 @@ export async function getUserCardRoles(
   const roles = await Promise.all(
     roleKeys.map(async (role) => {
       const payload = await kickJson(getRoleEndpoint(channelSlug, role), {
-        method: 'GET',
         auth: true,
         xsrf: true,
         signal,

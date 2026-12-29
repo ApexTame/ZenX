@@ -10,7 +10,6 @@ interface ChannelMenuProps {
   suggestions: readonly KickChannelSuggestion[];
   counts: ReadonlyMap<string, number | null>;
   status: 'idle' | 'loading' | 'ready' | 'error';
-  updating: boolean;
   activeIndex: number;
   keyboardNav: boolean;
   manualEntryHint?: string;
@@ -25,26 +24,20 @@ export function ChannelMenu({
   suggestions,
   counts,
   status,
-  updating,
   activeIndex,
   keyboardNav,
   manualEntryHint,
   onSelect,
   onHighlight,
 }: ChannelMenuProps): React.JSX.Element {
+  const updating = status === 'loading';
   return (
     <div
       ref={menuRef}
       className="zenx-channel-menu"
       data-zenx-settings-popover=""
       data-loading={updating || undefined}
-      style={{
-        top: geometry.top,
-        bottom: geometry.bottom,
-        left: geometry.left,
-        width: geometry.width,
-        maxHeight: geometry.maxHeight,
-      }}
+      style={geometry}
     >
       <div role="listbox" aria-label="Kick channels" id={listId} aria-busy={updating}>
         {suggestions.length ? (

@@ -2,6 +2,7 @@ import { getKickRoute } from '~/common/kickRoute';
 import { getNativePlayer, hasMethods } from '~/composables/usePlayerHost';
 import { readModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import { log } from '~/lib/logger';
+import type { LatencyPlayer } from '~/modules/video/latency/latency';
 import { watchPlayerVideo } from '~/modules/video/playerMedia';
 import { restartPlayer } from '~/modules/video/restart-player/restartPlayer';
 
@@ -11,10 +12,7 @@ const SampleIntervalMs = 1_000;
 const StartupGraceMs = 10_000;
 const RestartCooldownMs = 30_000;
 
-interface LiveLatencyPlayer {
-  getHTMLVideoElement: () => HTMLVideoElement;
-  getLiveLatency: () => number;
-  getDuration: () => number;
+interface LiveLatencyPlayer extends LatencyPlayer {
   isPaused: () => boolean;
 }
 

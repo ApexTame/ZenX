@@ -1,5 +1,5 @@
 import { findReactComponent } from '~/composables/UseReactHook';
-import { getChatHostFiber, watchChatInputs } from '~/common/chat/chatHost';
+import { claimChatKey, getChatHostFiber, watchChatInputs } from '~/common/chat/chatHost';
 import { readEditorText } from '~/common/chat/chatEditor';
 import { captureDraft, restoreDraft } from '~/modules/chat/messageDraft';
 
@@ -37,8 +37,7 @@ export function mountQuickSendMessage(): () => void {
       )
         return;
 
-      event.preventDefault();
-      event.stopImmediatePropagation();
+      claimChatKey(event);
       restoreTimers.forEach((timer) => pageWindow.clearTimeout(timer));
       restoreTimers.clear();
       button.click();

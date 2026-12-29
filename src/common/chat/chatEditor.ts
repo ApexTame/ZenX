@@ -2,10 +2,6 @@ import type { EditorElementNode, EditorNode, KickEditor, KickEditorElement } fro
 
 const zeroWidthCharacters = /[\u200B\u2060\uFEFF]/gu;
 
-export function getChatInput(): KickEditorElement | null {
-  return document.querySelector<KickEditorElement>('#chat-input-wrapper [contenteditable]');
-}
-
 export function readEditorText(input: HTMLElement): string {
   const copy = input.cloneNode(true) as HTMLElement;
   copy.querySelectorAll('img').forEach((image): void => {
@@ -32,9 +28,8 @@ export function replaceEditorText(editor: KickEditor, value: string): void {
   });
 }
 
-export function setEditorText(value: string, input: KickEditorElement | null = getChatInput()): void {
-  const editor = input?.__lexicalEditor;
-  if (!input) return;
+export function setEditorText(value: string, input: KickEditorElement): void {
+  const editor = input.__lexicalEditor;
 
   if (!editor) {
     input.textContent = value;

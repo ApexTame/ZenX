@@ -19,7 +19,6 @@ export interface EditorSelection {
 }
 
 export interface EditorNode {
-  __emoteId: string | number;
   decorate: (...args: unknown[]) => unknown;
   getTextContent: () => string;
 }

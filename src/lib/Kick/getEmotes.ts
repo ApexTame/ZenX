@@ -49,8 +49,7 @@ function isCurrentKickSet(
   return !channelName && index === 0;
 }
 
-export function parseKickSets(value: unknown, context: KickSetContext): ChatEmote[] {
-  if (!Array.isArray(value)) return [];
+export function parseKickSets(value: unknown[], context: KickSetContext): ChatEmote[] {
   const emotes: ChatEmote[] = [];
 
   for (const [index, rawSet] of value.entries()) {
@@ -58,7 +57,7 @@ export function parseKickSets(value: unknown, context: KickSetContext): ChatEmot
     if (!set || !Array.isArray(set.emotes)) continue;
     const setId = String(set.id ?? '').toLowerCase();
     const sourceName = readString(set, 'name');
-    const user = asRecord(set.user);
+    const user = set.user;
     const sourceChannelName = sourceName?.replace(/\s+emotes$/iu, '').trim() ?? '';
     const owner = readString(user, 'username') ?? readString(set, 'slug');
     const channelName = owner ?? sourceChannelName;

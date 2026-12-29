@@ -20,6 +20,17 @@
     outline: 1px solid var(--zenx-accent);
     outline-offset: 1px;
   }
+
+  > svg {
+    color: var(--zenx-text-muted);
+    transition:
+      color 120ms ease,
+      transform 220ms var(--zenx-ease);
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
 }
 
 @mixin menu {
@@ -27,8 +38,6 @@
   z-index: 2147483400;
   overflow: hidden auto;
   padding: 4px;
-  border: 1px solid var(--zenx-border);
-  border-radius: var(--zenx-radius-large);
   @include surfaces.popover;
   box-shadow: var(--zenx-shadow-elevated);
   color: var(--zenx-text);

@@ -53,7 +53,6 @@ interface IndexedSearchEntry extends Omit<SettingsSearchResult, 'showDescription
 export interface SettingsIndex {
   categories: SettingsCategory[];
   categoryById: Map<number, SettingsCategory>;
-  subcategoriesByCategory: Map<number, Map<string, SettingsSubcategory>>;
   parentIdsByModule: Map<string, string[]>;
   searchEntries: IndexedSearchEntry[];
 }
@@ -226,15 +225,7 @@ const ModuleOrder = new Map<string, number>(
   ].map((id, index) => [id, index]),
 );
 
-function getModulePlacement(module: SettingsModule): number {
-  if (module.control !== 'EDITOR' || module.placement === 'inline') return 0;
-  return module.placement === 'start' ? -1 : 1;
-}
-
 function compareRootModules(first: SettingsModule, second: SettingsModule): number {
-  const placementDiff = getModulePlacement(first) - getModulePlacement(second);
-  if (placementDiff !== 0) return placementDiff;
-
   const firstOrder = ModuleOrder.get(first.id);
   const secondOrder = ModuleOrder.get(second.id);
   if (firstOrder !== undefined || secondOrder !== undefined) {
@@ -280,18 +271,6 @@ function getParentModuleId(module: SettingsModule, nodes: Map<string, SettingsMo
   }
 
   return parent.id;
-}
-
-function flattenModuleGroups(groups: SettingsModuleGroup[]): SettingsModule[] {
-  const result: SettingsModule[] = [];
-  const visit = (items: SettingsModuleGroup[]): void => {
-    for (const item of items) {
-      result.push(item.module);
-      if (item.children.length) visit(item.children);
-    }
-  };
-  visit(groups);
-  return result;
 }
 
 function buildSubcategoryGroups(modules: SettingsModule[]): SettingsModuleGroup[] {
@@ -350,17 +329,10 @@ function createSubcategories(
 
   for (const subcategory of subcategories.values()) {
     subcategory.groups = buildSubcategoryGroups(subcategory.modules);
-    subcategory.modules = flattenModuleGroups(subcategory.groups);
   }
 
-  const primaryId = getSubcategoryId(categoryName);
   const order = SubcategoryOrder[categoryId] ?? [];
   return [...subcategories.values()].sort((first, second) => {
-    const firstIsPrimary = first.id === primaryId;
-    const secondIsPrimary = second.id === primaryId;
-
-    if (firstIsPrimary !== secondIsPrimary) return firstIsPrimary ? -1 : 1;
-
     const firstIndex = order.indexOf(first.name);
     const secondIndex = order.indexOf(second.name);
     const firstOrder = firstIndex === -1 ? order.length : firstIndex;
@@ -378,17 +350,13 @@ export function createSettingsIndex(modules: Record<string, ModuleDefinition>): 
     subcategories: createSubcategories(id, name, modules),
   }));
   const categoryById = new Map<number, SettingsCategory>();
-  const subcategoriesByCategory = new Map<number, Map<string, SettingsSubcategory>>();
   const parentIdsByModule = new Map<string, string[]>();
   const searchEntries: IndexedSearchEntry[] = [];
 
   for (const category of categories) {
     categoryById.set(category.id, category);
-    const subcategoryMap = new Map<string, SettingsSubcategory>();
-    subcategoriesByCategory.set(category.id, subcategoryMap);
 
     for (const subcategory of category.subcategories) {
-      subcategoryMap.set(subcategory.id, subcategory);
       const indexGroup = (group: SettingsModuleGroup, parentIds: string[], parentLabels: string[]): void => {
         const { module } = group;
         if (parentIds.length) parentIdsByModule.set(module.id, parentIds);
@@ -417,14 +385,14 @@ export function createSettingsIndex(modules: Record<string, ModuleDefinition>): 
     }
   }
 
-  return { categories, categoryById, subcategoriesByCategory, parentIdsByModule, searchEntries };
+  return { categories, categoryById, parentIdsByModule, searchEntries };
 }
 
 export function resolveSettingsLocation(index: SettingsIndex, selection: SettingsSelection): SettingsLocation {
   const category = index.categoryById.get(selection.categoryId) ?? index.categories[0];
 
   const subcategory =
-    (selection.subcategoryId ? index.subcategoriesByCategory.get(category.id)?.get(selection.subcategoryId) : null) ??
+    (selection.subcategoryId ? category.subcategories.find((item) => item.id === selection.subcategoryId) : null) ??
     category.subcategories[0] ??
     null;
 

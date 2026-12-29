@@ -7,7 +7,7 @@ import type { AdBlockReport, PlayerWorkerSettings } from '~/lib/Kick/playerWorke
 import { replaceResponseBody } from '~/lib/response';
 import { createLiveAdSource } from '~/modules/video/ad-blocker/core/liveSource';
 import { rewriteVodAds } from '~/modules/video/ad-blocker/core/playlist';
-import { getCurrentChannelSlug, readCachedPreferences } from '~/modules/video/ad-blocker/core/preferences';
+import { readCachedPreferences } from '~/modules/video/ad-blocker/core/preferences';
 import { AdRequestDomains } from '~/modules/video/ad-blocker/core/types';
 import type { AdBlockerPreferences } from '~/modules/video/ad-blocker/core/types';
 
@@ -87,10 +87,9 @@ export function getKickPlayerWorkerController(page: Window): KickPlayerWorkerCon
 
   const buildSnapshot = (): PlayerWorkerSettings => {
     const route = getKickRoute(page.location.pathname, page.location.search, page.location.hostname);
-    const channel = getCurrentChannelSlug(page);
+    const channel = route.channelSlug.toLowerCase();
     return {
       ...settings,
-      whitelist: [...settings.whitelist],
       channel,
       path: page.location.pathname,
       liveChannel: route.kind === 'channel' ? channel : '',
@@ -193,7 +192,6 @@ export function getKickPlayerWorkerController(page: Window): KickPlayerWorkerCon
 
   watchReactComponents<Record<string, unknown>, null>({
     document: page.document,
-    filter: 'host',
     hostId: 'video-player',
     identify: (fiber) =>
       fiber.type === 'video' && fiber.memoizedProps?.id === 'video-player'

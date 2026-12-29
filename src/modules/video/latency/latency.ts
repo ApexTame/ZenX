@@ -17,13 +17,9 @@ const badLatencyThreshold = 3;
 export const LatencyUpdateInterval = 1_000;
 
 export function readLatency(player: LatencyPlayer): number | null {
-  try {
-    if (player.getDuration() !== Infinity) return null;
-    const latency = player.getLiveLatency();
-    return Number.isFinite(latency) && latency >= 0 ? latency : null;
-  } catch {
-    return null;
-  }
+  if (player.getDuration() !== Infinity) return null;
+  const latency = player.getLiveLatency();
+  return Number.isFinite(latency) && latency >= 0 ? latency : null;
 }
 
 export function formatLatency(seconds: number): string {

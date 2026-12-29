@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import type { MouseEvent } from 'react';
 import { useChatContext } from '~/app/chat/ChatContext';
 import { seekPlayerVideo } from '~/composables/usePlayerHost';
 import type { ChatSearchSession } from '~/modules/chat/chat-search/core/searchSession';
@@ -93,10 +94,12 @@ export function useSearchPanel(session: ChatSearchSession, closing: boolean) {
     [replayVideo],
   );
 
-  const copy = useCallback((value: string, x: number, y: number): void => {
+  const copy = useCallback((event: MouseEvent<HTMLElement>, value: string): void => {
+    event.preventDefault();
+    event.stopPropagation();
     const position = {
-      x: Math.max(8, Math.min(x + 8, window.innerWidth - 180)),
-      y: Math.max(8, Math.min(y + 8, window.innerHeight - 40)),
+      x: Math.max(8, Math.min(event.clientX + 8, window.innerWidth - 180)),
+      y: Math.max(8, Math.min(event.clientY + 8, window.innerHeight - 40)),
     };
     navigator.clipboard.writeText(value).then(
       () => setCopyNotice({ ...position, text: 'Copied' }),

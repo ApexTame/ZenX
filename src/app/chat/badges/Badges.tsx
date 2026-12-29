@@ -74,7 +74,7 @@ function BadgesView({ sender, showAllBadges, sevenTvBadge }: BadgesViewProps): R
 
   const badges = useMemo(() => {
     const imageBadges = getDisplayedImageBadges(badgesV2 ?? [], showAllBadges);
-    const imageBadgeKeys = getImageBadgeKeys(imageBadges);
+    const imageBadgeKeys = new Set(getImageBadgeKeys(imageBadges));
     const textBadges = (textBadgeList ?? []).filter(
       (badge) =>
         !getBadgeLookupKeys(badge).some((key) => imageBadgeKeys.has(key)) ||

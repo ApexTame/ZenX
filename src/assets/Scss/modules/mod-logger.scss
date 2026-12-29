@@ -1,3 +1,4 @@
+@use '../ui/defaults';
 @use '../ui/window';
 
 .zenx-mod-logger {
@@ -9,11 +10,8 @@
   background: var(--color-surface-bg-lowest, var(--zenx-background));
   font: 12px/1.4 var(--zenx-font-family);
 
-  *,
-  *::before,
-  *::after {
-    box-sizing: border-box;
-  }
+  @include defaults.border-box;
+
   :where(button, input) {
     font: inherit;
     color: inherit;
@@ -106,7 +104,6 @@
   margin: 8px;
   overflow: hidden;
   @include window.frame;
-  box-shadow: var(--zenx-shadow-elevated);
 }
 .zenx-mod-logger-header {
   display: flex;

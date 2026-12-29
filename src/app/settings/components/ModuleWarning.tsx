@@ -47,8 +47,6 @@ export function ModuleWarning({ warning, onCancel, onConfirm }: ModuleWarningPro
 
       <div id={descriptionId}>
         <p>{warning.description}</p>
-
-        {warning.note ? <p>{warning.note}</p> : null}
       </div>
 
       <div>
@@ -56,7 +54,7 @@ export function ModuleWarning({ warning, onCancel, onConfirm }: ModuleWarningPro
           Cancel
         </button>
         <button type="button" onClick={onConfirm}>
-          {warning.confirmLabel ?? 'Enable'}
+          Enable
         </button>
       </div>
     </dialog>,

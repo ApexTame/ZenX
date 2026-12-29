@@ -38,11 +38,6 @@
   @include vod-timeline.track;
 }
 
-.zenx-bookmarks-native-preview {
-  z-index: 3;
-  translate: 0 -32px;
-}
-
 .zenx-bookmarks-cursor {
   position: absolute;
   z-index: 4;

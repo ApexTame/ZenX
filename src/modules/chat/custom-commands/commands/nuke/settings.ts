@@ -1,3 +1,4 @@
+import { formatShortModerationDuration } from '~/common/chat/moderationDuration';
 import { readModuleSetting } from '~/db/moduleSettings';
 import type { NukeAction, NukeDefaults, NukeProtectRoles } from './types';
 
@@ -15,7 +16,6 @@ export const MaxTimeoutMinutes = 10080; // 7 days
 
 export function parseDurationSeconds(text: string): number | null {
   const trimmed = text.trim().toLowerCase();
-  if (!trimmed) return null;
   if (trimmed === '0') return 0;
 
   const match = /^(\d+)([smhd])$/u.exec(trimmed);
@@ -31,10 +31,7 @@ export function parseDurationSeconds(text: string): number | null {
 export function formatDurationShort(seconds: number): string {
   const total = Math.max(0, Math.round(seconds));
   if (total === 0) return '0s';
-  if (total % 86400 === 0) return `${total / 86400}d`;
-  if (total % 3600 === 0) return `${total / 3600}h`;
-  if (total % 60 === 0) return `${total / 60}m`;
-  return `${total}s`;
+  return formatShortModerationDuration(total);
 }
 
 export function formatTimeoutShort(minutes: number): string {

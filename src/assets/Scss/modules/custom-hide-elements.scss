@@ -15,12 +15,6 @@ $mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', monospace;
   }
 }
 
-.zenx-hidden-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
 .zenx-hidden-row {
   display: flex;
   align-items: center;
@@ -65,7 +59,8 @@ $mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', monospace;
   }
 }
 
-.zenx-hidden-meta {
+.zenx-hidden-meta,
+.zenx-picker-header {
   min-width: 0;
   display: flex;
   align-items: center;
@@ -195,7 +190,6 @@ html.zenx-picking .zenx-picker-hud button:not(:disabled) * {
   padding: 10px 14px;
   color: var(--zenx-text);
   @include window.frame;
-  box-shadow: var(--zenx-shadow-elevated);
 }
 
 .zenx-picker[data-dock='top'] .zenx-picker-hud {
@@ -209,13 +203,6 @@ html.zenx-picking .zenx-picker-hud button:not(:disabled) * {
   flex: 1;
   flex-direction: column;
   gap: 3px;
-}
-
-.zenx-picker-header {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
 }
 
 .zenx-picker-label {

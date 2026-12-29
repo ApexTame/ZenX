@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { EditorActions } from '~/UI/EditorActions';
 import { EditorHeading } from '~/UI/EditorHeading';
-import { EditorStatus } from '~/UI/EditorStatus';
 
 interface EditorPanelProps {
   variant?: 'panel' | 'plain';
@@ -34,7 +33,6 @@ export function EditorPanel({
 }: EditorPanelProps): React.JSX.Element {
   const classes = ['zenx-editor', variant === 'panel' ? 'zenx-editor-panel' : '', className].filter(Boolean).join(' ');
   const showHeading = title !== undefined || description !== undefined || headerAction !== undefined;
-  const showStatus = ready !== undefined || error !== undefined;
   const showFooter = actions !== undefined || onDone !== undefined;
 
   return (
@@ -45,7 +43,11 @@ export function EditorPanel({
         </EditorHeading>
       ) : null}
       {children}
-      {showStatus ? <EditorStatus ready={ready ?? true} error={error ?? null} /> : null}
+      {error ? (
+        <span role="alert">{error}</span>
+      ) : ready === false ? (
+        <span role="status">Loading your settings…</span>
+      ) : null}
       {showFooter ? (
         <EditorActions>
           {actions}

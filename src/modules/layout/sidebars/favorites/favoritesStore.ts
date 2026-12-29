@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { asRecord } from '~/common/objects';
+import { asRecord, parseRecord } from '~/common/objects';
 import { useModuleSetting } from '~/composables/useModuleSetting';
 import { getModuleSetting, subscribeModuleSetting, updateModuleSetting } from '~/db/moduleSettings';
 import { withTimeoutSignal } from '~/lib/http';
@@ -21,14 +21,7 @@ let pendingWrite: Promise<string> | undefined;
 class FavoriteEditError extends Error {}
 
 export function parseSidebarFavorites(value: unknown): SidebarFavoritesSettings {
-  if (typeof value === 'string') {
-    try {
-      value = JSON.parse(value) as unknown;
-    } catch {
-      return { channels: [], groups: [] };
-    }
-  }
-  const settings = asRecord(value);
+  const settings = parseRecord(value);
   const groupIds = new Set<string>();
   const groups: SidebarFavoriteGroup[] = Array.isArray(settings?.groups)
     ? settings.groups.flatMap((item) => {

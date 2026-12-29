@@ -1,6 +1,7 @@
 import type { CompressorConfig, GainScrollRule } from '~/modules/video/audio-compressor/compressorConfig';
 import { forceCompressorVolume } from '~/modules/video/audio-compressor/compressorVolume';
 import type { AudioPlayer } from '~/modules/video/playerMedia';
+import { createStoreNotifier } from '~/store/changeNotifier';
 
 export interface CompressorSnapshot {
   active: boolean;
@@ -102,7 +103,7 @@ function isCapturableVideo(video: HTMLVideoElement): boolean {
 }
 
 export function createCompressorSession(video: HTMLVideoElement, initialConfig: CompressorConfig): CompressorSession {
-  const listeners = new Set<() => void>();
+  const { notify, subscribe } = createStoreNotifier();
   let config = initialConfig;
   let player: AudioPlayer | null = null;
   let host: HTMLElement | null = null;
@@ -134,7 +135,7 @@ export function createCompressorSession(video: HTMLVideoElement, initialConfig: 
     }
     if (!changed) return;
     snapshot = { ...snapshot, ...patch };
-    listeners.forEach((listener) => listener());
+    notify();
   };
 
   const syncForcedVolume = (active: boolean): void => {
@@ -274,12 +275,7 @@ export function createCompressorSession(video: HTMLVideoElement, initialConfig: 
 
   return {
     getSnapshot: () => snapshot,
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return (): void => {
-        listeners.delete(listener);
-      };
-    },
+    subscribe,
     bind: (nextPlayer, nextHost) => {
       binding?.abort();
       player = nextPlayer;

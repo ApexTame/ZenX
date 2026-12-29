@@ -14,7 +14,7 @@ export function useModuleSetting(id: string | undefined): SettingValue | undefin
   );
   const getSnapshot = useCallback((): SettingValue | undefined => (id ? readModuleSetting(id) : undefined), [id]);
 
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  return useSyncExternalStore(subscribe, getSnapshot);
 }
 
 export function useToggleSetting(id: string | undefined, defaultValue = false): boolean {

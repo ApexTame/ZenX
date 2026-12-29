@@ -23,6 +23,18 @@ export const compressorSettingIds = {
   scrollStep: 'volume-on-mouse-wheel-step',
 } as const;
 
+export const compressorRanges = {
+  gain: { defaultValue: 100, min: 0, max: 1000 },
+  minGain: { defaultValue: 0, min: 0, max: 100 },
+  maxGain: { defaultValue: 200, min: 100, max: 1000 },
+  threshold: { defaultValue: -50, min: -100, max: 0 },
+  knee: { defaultValue: 40, min: 0, max: 40 },
+  ratio: { defaultValue: 12, min: 1, max: 20 },
+  attack: { defaultValue: 0, min: 0, max: 1000 },
+  release: { defaultValue: 250, min: 0, max: 1000 },
+  scrollStep: { defaultValue: 5, min: 1, max: 10 },
+} as const;
+
 export interface GainScrollRule {
   rightMouse: boolean;
   modifier: 'none' | 'alt' | 'shift' | 'ctrl';
@@ -62,13 +74,15 @@ function readString(id: string, fallback: string): string {
 }
 
 export function readCompressorConfig(previews?: ReadonlyMap<string, number>): CompressorConfig {
-  const readNumber = (id: string, fallback: number, min: number, max: number): number => {
+  const readNumber = (key: keyof typeof compressorRanges): number => {
+    const id = compressorSettingIds[key];
+    const { defaultValue: fallback, min, max } = compressorRanges[key];
     const preview = previews?.get(id);
     if (preview === undefined) return readNumberSetting(id, fallback, min, max);
     return Number.isFinite(preview) ? Math.min(max, Math.max(min, preview)) : fallback;
   };
-  const minGain = readNumber(compressorSettingIds.minGain, 0, 0, 100) / 100;
-  const maxGain = readNumber(compressorSettingIds.maxGain, 200, 100, 1000) / 100;
+  const minGain = readNumber('minGain') / 100;
+  const maxGain = readNumber('maxGain') / 100;
   const gainScrollKey = readString(compressorSettingIds.gainScroll, '0');
 
   return {
@@ -76,16 +90,16 @@ export function readCompressorConfig(previews?: ReadonlyMap<string, number>): Co
     shortcut: readString(compressorSettingIds.shortcut, '').trim().toLowerCase() || 'a',
     gainEnabled: readToggleSetting(compressorSettingIds.gainEnabled),
     forceVolume: readToggleSetting(compressorSettingIds.forceVolume),
-    gain: readNumber(compressorSettingIds.gain, 100, 0, 1000) / 100,
+    gain: readNumber('gain') / 100,
     minGain,
     maxGain,
     gainScroll: Object.hasOwn(gainScrollRules, gainScrollKey) ? gainScrollRules[gainScrollKey]! : null,
-    scrollStep: readNumber(compressorSettingIds.scrollStep, 5, 1, 10) / 100,
-    threshold: readNumber(compressorSettingIds.threshold, -50, -100, 0),
-    knee: readNumber(compressorSettingIds.knee, 40, 0, 40),
-    ratio: readNumber(compressorSettingIds.ratio, 12, 1, 20),
-    attack: readNumber(compressorSettingIds.attack, 0, 0, 1000) / 1000,
-    release: readNumber(compressorSettingIds.release, 250, 0, 1000) / 1000,
+    scrollStep: readNumber('scrollStep') / 100,
+    threshold: readNumber('threshold'),
+    knee: readNumber('knee'),
+    ratio: readNumber('ratio'),
+    attack: readNumber('attack') / 1000,
+    release: readNumber('release') / 1000,
   };
 }
 

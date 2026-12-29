@@ -53,18 +53,13 @@ function readActivePlayerVodManifest(videoId: string): { manifestUrl: string; du
   return source;
 }
 
-function trackFromCacheRecord(record: VodTranscriptCacheRecord): SubtitleTrack {
+type ActiveTrack = Pick<SubtitleTrack, 'id' | 'name'>;
+
+function trackFromCacheRecord(record: VodTranscriptCacheRecord): ActiveTrack {
   const separator = record.trackId.indexOf(':', record.trackId.indexOf(':') + 1);
   const id = separator >= 0 ? record.trackId.slice(0, separator) : record.trackId;
   const name = (separator >= 0 ? record.trackId.slice(separator + 1) : '') || record.language || 'VOD';
-  return {
-    id,
-    language: record.language,
-    name,
-    playlistUrl: '',
-    isDefault: true,
-    autoSelect: true,
-  };
+  return { id, name };
 }
 
 export type SharedTranscriptStatus = 'idle' | 'resolving' | 'loading' | 'ready' | 'unavailable' | 'error';
@@ -74,12 +69,11 @@ export interface VodTranscriptHubSnapshot {
   channelSlug: string;
   status: SharedTranscriptStatus;
   resolutionFailed?: boolean;
-  activeTrack: SubtitleTrack | null;
+  activeTrack: ActiveTrack | null;
   index: TranscriptIndex;
   loadedSegments: number;
   totalSegments: number;
   duration: number;
-  done: boolean;
   error: string | null;
 }
 
@@ -97,7 +91,6 @@ function createInitialSnapshot(channelSlug: string, videoId: string): VodTranscr
     loadedSegments: 0,
     totalSegments: 0,
     duration: 0,
-    done: false,
     error: null,
   };
 }
@@ -138,7 +131,7 @@ class VodTranscriptEntry {
   }
 
   private pauseIfInFlight(): void {
-    if (this.snapshot.done) return;
+    if (this.snapshot.status === 'ready' || this.snapshot.status === 'unavailable') return;
     if (this.snapshot.status !== 'resolving' && this.snapshot.status !== 'loading' && !this.controller) return;
     this.controller?.abort();
     this.controller = null;
@@ -151,8 +144,7 @@ class VodTranscriptEntry {
   ensureLoaded(forceRetry = false): void {
     if (!forceRetry) {
       if (this.controller && (this.snapshot.status === 'resolving' || this.snapshot.status === 'loading')) return;
-      if (this.snapshot.status === 'ready' && this.snapshot.done) return;
-      if (this.snapshot.status === 'unavailable') return;
+      if (this.snapshot.status === 'ready' || this.snapshot.status === 'unavailable') return;
     }
 
     this.controller?.abort();
@@ -178,7 +170,6 @@ class VodTranscriptEntry {
       status: 'error',
       resolutionFailed,
       index: EmptyTranscriptIndex,
-      done: false,
       error,
     });
   }
@@ -236,7 +227,7 @@ class VodTranscriptEntry {
     const { signal } = controller;
     const { videoId, channelSlug } = this.snapshot;
 
-    this.emit({ status: 'resolving', resolutionFailed: false, done: false, error: null });
+    this.emit({ status: 'resolving', resolutionFailed: false, error: null });
 
     if (!forceRetry) {
       const cached = await getCachedVodTranscriptByVideoId(videoId);
@@ -253,7 +244,6 @@ class VodTranscriptEntry {
           loadedSegments: index.cues.length,
           totalSegments: index.cues.length,
           duration: index.duration,
-          done: true,
           error: null,
         });
         return;
@@ -296,55 +286,42 @@ class VodTranscriptEntry {
         status: 'unavailable',
         activeTrack: null,
         duration: source.duration,
-        done: true,
         error: null,
       });
       return;
     }
 
-    this.emit({ activeTrack, duration: source.duration });
-    await this.loadSelectedTrack(activeTrack, controller, forceRetry);
-  }
-
-  private async loadSelectedTrack(track: SubtitleTrack, controller: AbortController, refresh: boolean): Promise<void> {
-    const { signal } = controller;
-    const switchedTrack = this.activePlaylistUrl !== track.playlistUrl;
-    this.activePlaylistUrl = track.playlistUrl;
+    const switchedTrack = this.activePlaylistUrl !== activeTrack.playlistUrl;
+    this.activePlaylistUrl = activeTrack.playlistUrl;
     this.emit({
       status: 'loading',
-      activeTrack: track,
+      activeTrack,
+      duration: source.duration,
       index: EmptyTranscriptIndex,
       ...(switchedTrack ? { loadedSegments: 0, totalSegments: 0 } : {}),
-      done: false,
       error: null,
     });
 
-    try {
-      await loadVodTranscript(
-        this.snapshot.videoId,
-        track,
-        this.snapshot.duration,
-        { channelSlug: this.snapshot.channelSlug, title: this.vodTitle },
-        (progress) => {
-          if (signal.aborted) return;
-          this.emit({
-            status: progress.done ? 'ready' : 'loading',
-            index: progress.done ? progress.index : EmptyTranscriptIndex,
-            loadedSegments: progress.loadedSegments,
-            totalSegments: progress.totalSegments,
-            duration: Math.max(this.snapshot.duration, progress.duration),
-            done: progress.done,
-            error: null,
-          });
-        },
-        signal,
-        refresh,
-      );
-      this.clearController(controller);
-    } catch (error: unknown) {
-      if (signal.aborted) return;
-      this.fail(controller, error instanceof Error ? error.message : 'Could not load VOD transcript.');
-    }
+    await loadVodTranscript(
+      videoId,
+      activeTrack,
+      source.duration,
+      { channelSlug, title: source.title },
+      (progress) => {
+        if (signal.aborted) return;
+        this.emit({
+          status: progress.done ? 'ready' : 'loading',
+          index: progress.done ? progress.index : EmptyTranscriptIndex,
+          loadedSegments: progress.loadedSegments,
+          totalSegments: progress.totalSegments,
+          duration: Math.max(this.snapshot.duration, progress.duration),
+          error: null,
+        });
+      },
+      signal,
+      forceRetry,
+    );
+    this.clearController(controller);
   }
 
   dispose(): void {

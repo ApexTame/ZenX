@@ -1,11 +1,5 @@
 import { watchReactComponents } from '~/composables/UseReactHook';
-import {
-  createObjectId,
-  getActivePlayerVideo,
-  getPlayerHost,
-  getPlayerVideo,
-  hasMethods,
-} from '~/composables/usePlayerHost';
+import { createObjectId, getPlayerHost, getPlayerVideo, hasMethods } from '~/composables/usePlayerHost';
 import { mountControl } from '~/modules/mountComponent';
 import AudioCompressorButton from '~/modules/video/audio-compressor/components/AudioCompressorButton';
 import { readCompressorConfig, subscribeCompressorConfig } from '~/modules/video/audio-compressor/compressorConfig';
@@ -112,16 +106,12 @@ export function startAudioCompressor(pageDocument: Document = document): () => v
     },
   });
 
-  const onKeyDown = (event: KeyboardEvent): void => {
-    const video = getActivePlayerVideo(bound.keys(), pageDocument);
-    const entry = video ? bound.get(video) : undefined;
-    if (!entry) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    entry.session.toggle();
-  };
-
-  const stopShortcut = bindPlayerShortcut(pageDocument, () => config.shortcut, onKeyDown);
+  const stopShortcut = bindPlayerShortcut(
+    pageDocument,
+    () => config.shortcut,
+    () => bound.keys(),
+    (video) => bound.get(video)?.session.toggle(),
+  );
 
   return (): void => {
     stopShortcut();

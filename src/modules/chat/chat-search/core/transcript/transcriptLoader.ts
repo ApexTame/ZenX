@@ -1,5 +1,6 @@
 import { getCachedVodTranscript, saveCachedVodTranscript } from '~/db/vodTranscripts';
 import type { VodTranscriptCacheRecord } from '~/db/vodTranscripts';
+import { sleepAbortable } from '~/lib/http';
 import type { StreamNames } from '~/modules/chat/chat-search/core/transcript/chapterTopics';
 import {
   buildTranscriptIndexFromCues,
@@ -109,20 +110,7 @@ async function fetchVttSegmentWithRetry(url: string, signal: AbortSignal, refres
     }
     if (attempt >= MaxSegmentRetries) break;
 
-    await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(
-        () => {
-          signal.removeEventListener('abort', onAbort);
-          resolve();
-        },
-        300 * (attempt + 1),
-      );
-      const onAbort = (): void => {
-        clearTimeout(timer);
-        reject(signal.reason);
-      };
-      signal.addEventListener('abort', onAbort, { once: true });
-    });
+    await sleepAbortable(300 * (attempt + 1), signal);
   }
 
   return null;
@@ -137,20 +125,15 @@ export async function loadVodTranscript(
   signal: AbortSignal,
   refresh = false,
 ): Promise<void> {
+  const finish = (index: TranscriptIndex, totalSegments: number, duration = index.duration): void => {
+    onProgress({ index, loadedSegments: totalSegments, totalSegments, duration, done: true });
+  };
+
   const cacheTrackId = `${track.id}:${track.name}`;
   const cached = refresh ? null : await getCachedVodTranscript(videoId, cacheTrackId);
   signal.throwIfAborted();
   const index = cached && restoreCachedTranscript(cached, videoId, knownDuration, names, cacheTrackId);
-  if (index) {
-    onProgress({
-      index,
-      loadedSegments: index.cues.length,
-      totalSegments: index.cues.length,
-      duration: index.duration,
-      done: true,
-    });
-    return;
-  }
+  if (index) return finish(index, index.cues.length);
 
   const cacheKey = `${videoId.toLowerCase()}:${cacheTrackId}`;
   const previous = trackCache.get(cacheKey);
@@ -173,27 +156,10 @@ export async function loadVodTranscript(
 
   const totalSegments = store.segments.length;
   if (totalSegments === 0) {
-    onProgress({
-      index: EmptyTranscriptIndex,
-      loadedSegments: 0,
-      totalSegments: 0,
-      duration: Math.max(knownDuration, store.duration),
-      done: true,
-    });
-    return;
+    return finish(EmptyTranscriptIndex, 0, Math.max(knownDuration, store.duration));
   }
 
-  if (store.complete) {
-    const finalIndex = store.getSnapshot();
-    onProgress({
-      index: finalIndex,
-      loadedSegments: totalSegments,
-      totalSegments,
-      duration: finalIndex.duration,
-      done: true,
-    });
-    return;
-  }
+  if (store.complete) return finish(store.getSnapshot(), totalSegments);
 
   const pending = store.segments.filter((segment) => !store.hasSegment(segment.index));
   let nextCursor = 0;
@@ -262,13 +228,7 @@ export async function loadVodTranscript(
     });
   }
 
-  onProgress({
-    index: finalIndex,
-    loadedSegments: activeStore.loadedCount,
-    totalSegments,
-    duration: finalIndex.duration,
-    done: true,
-  });
+  finish(finalIndex, totalSegments);
 }
 
 export function exportTranscriptAsText(

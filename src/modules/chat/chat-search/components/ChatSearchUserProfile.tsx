@@ -1,5 +1,6 @@
 import { Badges, SubscriberBadgeProvider } from '~/app/chat/badges/Badges';
 import { UserCardDetails } from '~/app/chat/user-card/UserCardDetails';
+import { buildResolvedIdentity } from '~/common/chat/badgePresentation';
 import { useSevenTvUsernameStyle } from '~/composables/useSeventvCosmetics';
 import { ChatSearchUserMessages } from '~/modules/chat/chat-search/components/ChatSearchUserMessages';
 import type { SearchPanelState } from '~/modules/chat/chat-search/hooks/useSearchPanel';
@@ -19,21 +20,6 @@ interface UserProfileCardProps {
   resolvedSender: KickChatSender;
   profile: UserCardProfile;
   channel: string;
-}
-
-function buildResolvedIdentity(
-  sender: KickChatSender,
-  resolvedSender: KickChatSender,
-  profile: UserCardProfile,
-): KickChatSender {
-  return {
-    ...sender,
-    identity: {
-      ...resolvedSender.identity,
-      badges: profile.badges?.length ? profile.badges : resolvedSender.identity.badges,
-      badges_v2: profile.badgesV2?.length ? profile.badgesV2 : resolvedSender.identity.badges_v2,
-    },
-  };
 }
 
 function UserProfileCard({ sender, resolvedSender, profile, channel }: UserProfileCardProps): React.JSX.Element {

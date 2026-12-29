@@ -16,7 +16,6 @@ export function useChatSender(username: string, suppliedSender?: KickChatSender)
   const participant = useSyncExternalStore(
     (listener) => timeline.subscribeParticipant(username, listener),
     () => timeline.getParticipantName(username),
-    () => timeline.getParticipantName(username),
   );
   const knownSender = suppliedSender ?? (participant ? timeline.getParticipant(username) : undefined);
   const key = `${state.channelSlug}/${username.toLocaleLowerCase()}`;

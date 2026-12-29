@@ -21,7 +21,6 @@ export default defineModules(['Layout', 'Custom'], {
   'custom-hide-elements-editor': editor({
     label: 'Manage Hidden Elements',
     description: 'Manage the elements you have hidden on Kick.',
-    placement: 'inline',
     buttonLabel: 'Manage',
     editor: CustomHideElementsEditor,
   }),

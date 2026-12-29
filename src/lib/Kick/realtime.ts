@@ -1,4 +1,4 @@
-import { asRecord } from '~/common/objects';
+import { asRecord, unwrapRecord } from '~/common/objects';
 import { getDeletedMessageUpdate } from '~/common/chat/moderation';
 import {
   getConfirmedReactChatMessage,
@@ -80,11 +80,10 @@ function deliver(room: ChatRoom, channel: string, event: RealtimeEvent): void {
     nativeSnapshots.delete(room.channel);
   }
   // Validate before remembering an ID: incomplete native/HTTP payloads cannot suppress Pusher.
-  const parsed = isMessage ? (event.message ?? parseLiveChatMessage(event.name, event.data)) : null;
+  const parsed = isMessage ? (event.message ?? parseLiveChatMessage(event.data)) : null;
   const message = parsed && applyRoomDeletion(room, parsed);
   if (isMessage && !message) {
-    const envelope = asRecord(event.data);
-    const payload = asRecord(envelope?.data) ?? envelope;
+    const payload = unwrapRecord(event.data);
     if (payload?.type !== 'celebration') return;
   }
   const messageRef = message ? getMessageRef(event.data) : null;
@@ -179,7 +178,6 @@ function allSessionsHaveMessage(room: ChatRoom, id: string): boolean {
 
 /** Kick now inserts optimistic native entries using the client UUID message_ref before server confirmation. */
 export function ignoreOptimisticChatMessageId(id: string): void {
-  if (!id) return;
   rememberMessageId(ignoredOptimisticIds, id, maximumOptimisticIds);
   for (const [channel, snapshot] of nativeSnapshots) {
     const next = snapshot.filter((entry) => entry.id !== id);

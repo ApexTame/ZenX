@@ -3,6 +3,7 @@ import type { FocusEvent, PointerEvent, RefObject } from 'react';
 import { ChatRow } from '~/app/chat/Chat/ChatRow';
 import type { ChatFeedItem } from '~/types/events';
 import { useChatContext } from '~/app/chat/ChatContext';
+import { getChatItemKey as getRowKey } from '~/composables/useChatScroll';
 
 interface ChatListProps {
   items: ChatFeedItem[];
@@ -20,10 +21,6 @@ const OverscanPx = 720;
 const ScrollSyncThresholdPx = 280;
 const ScrollHoverCooldownMs = 140;
 const FallbackViewportHeight = 760;
-
-function getRowKey(item: ChatFeedItem): string {
-  return `${item.kind}-${item.id}`;
-}
 
 function findFirstIndexAtOffset(offsets: number[], target: number): number {
   let low = 0;
@@ -333,12 +330,9 @@ export const ChatList = memo(function ChatList({
         const scrollerRect = scroller.getBoundingClientRect();
         const actualContentTop = anchorElement.getBoundingClientRect().top - scrollerRect.top + scroller.scrollTop;
         const drift = actualContentTop - anchor.contentTop;
-        if (Math.abs(drift) >= 0.5) {
-          const adjustedTop = Math.max(0, scroller.scrollTop + drift);
-          syncedScrollRef.current = { pauseId, top: adjustedTop };
-          scroller.scrollTop = adjustedTop;
-        }
-      } else if (scrollAdjustment !== 0) {
+        scrollAdjustment = Math.abs(drift) >= 0.5 ? drift : 0;
+      }
+      if (scrollAdjustment !== 0) {
         const adjustedTop = Math.max(0, scroller.scrollTop + scrollAdjustment);
         syncedScrollRef.current = { pauseId, top: adjustedTop };
         scroller.scrollTop = adjustedTop;

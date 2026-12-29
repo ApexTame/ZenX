@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useToggleSetting } from '~/composables/useModuleSetting';
 import {
   getCachedUrlPreview,
@@ -20,30 +20,29 @@ export function UrlPreview({ url }: UrlPreviewProps): React.JSX.Element | null {
   const kickClips = useToggleSetting('clip-previews');
   const twitchClips = useToggleSetting('twitch-clip-previews');
   const youtube = useToggleSetting('youtube-url-previews');
-  const target = resolveUrlPreviewTarget(url, { kickClips, twitchClips, youtube });
+  const target = useMemo(
+    () => resolveUrlPreviewTarget(url, { kickClips, twitchClips, youtube }),
+    [url, kickClips, twitchClips, youtube],
+  );
   const targetKey = target?.key ?? null;
   const cachedPreview = targetKey ? getCachedUrlPreview(targetKey) : undefined;
   const [loadedPreview, setLoadedPreview] = useState<LoadedUrlPreview | null>(null);
   const preview =
     cachedPreview !== undefined ? cachedPreview : loadedPreview?.key === targetKey ? loadedPreview.preview : null;
 
-  useEffect((): (() => void) => {
+  useEffect(() => {
+    if (!target || cachedPreview !== undefined) return;
     let active = true;
-    if (targetKey && cachedPreview === undefined) {
-      const currentTarget = resolveUrlPreviewTarget(url, { kickClips, twitchClips, youtube });
-      if (currentTarget) {
-        getUrlPreview(currentTarget)
-          .then((value): void => {
-            if (active) setLoadedPreview({ key: currentTarget.key, preview: value });
-          })
-          .catch((): void => undefined);
-      }
-    }
+    getUrlPreview(target)
+      .then((value): void => {
+        if (active) setLoadedPreview({ key: target.key, preview: value });
+      })
+      .catch((): void => undefined);
 
     return (): void => {
       active = false;
     };
-  }, [cachedPreview, kickClips, targetKey, twitchClips, url, youtube]);
+  }, [cachedPreview, target]);
 
   if (!preview) return null;
 

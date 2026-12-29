@@ -1,3 +1,6 @@
+@use '../ui/avatar';
+@use '../ui/defaults';
+
 @mixin button {
   color: var(--zenx-text);
   background: var(--zenx-surface-active);
@@ -12,15 +15,7 @@
 }
 
 @mixin icon-button {
-  display: grid;
-  flex: none;
-  place-items: center;
-  padding: 0;
-  color: var(--zenx-text-muted);
-  background: transparent;
-  border: 0;
-  border-radius: var(--zenx-radius);
-  cursor: pointer;
+  @include defaults.icon-button;
 
   &:hover,
   &:focus-visible {
@@ -29,12 +24,8 @@
   }
 }
 
-@mixin avatar {
-  img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
+@mixin avatar($size) {
+  @include avatar.frame($size);
 
   img.bundled {
     transform: scale(1.25);

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { shouldPrefetchOlderMessages } from '~/app/chat/user-card/userCardModel';
 import type { UserCardMessage } from '~/types/user';
 
-interface ScrollSnapshot {
+export interface ScrollSnapshot {
   anchor: HTMLElement;
   offset: number;
   top: number;
@@ -16,9 +16,9 @@ interface HistoryScrollOptions {
   loadMore: () => void;
 }
 
-function captureScrollSnapshot(element: HTMLDivElement): ScrollSnapshot | null {
+export function captureScrollSnapshot(element: HTMLDivElement, selector: string): ScrollSnapshot | null {
   const containerTop = element.getBoundingClientRect().top;
-  for (const anchor of element.querySelectorAll<HTMLElement>('.zenx-user-card-message')) {
+  for (const anchor of element.querySelectorAll<HTMLElement>(selector)) {
     const rect = anchor.getBoundingClientRect();
     if (rect.bottom > containerTop) return { anchor, offset: rect.top - containerTop, top: element.scrollTop };
   }
@@ -71,14 +71,14 @@ export function useUserCardHistoryScroll({
     const element = messagesElement.current;
     if (!element || loadPending.current || loading || loadingMore) return;
     loadPending.current = true;
-    scrollSnapshot.current = captureScrollSnapshot(element);
+    scrollSnapshot.current = captureScrollSnapshot(element, '.zenx-user-card-message');
     onLoadMore();
   };
 
   const loadOlderMessages = (element: HTMLDivElement): void => {
     followsLatest.current = element.scrollHeight - element.clientHeight - element.scrollTop <= 4;
     if (loadPending.current) {
-      scrollSnapshot.current = captureScrollSnapshot(element) ?? scrollSnapshot.current;
+      scrollSnapshot.current = captureScrollSnapshot(element, '.zenx-user-card-message') ?? scrollSnapshot.current;
       return;
     }
     if (!shouldPrefetchOlderMessages(element.scrollTop, element.clientHeight, hasMore, loadingMore)) return;

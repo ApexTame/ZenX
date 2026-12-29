@@ -60,7 +60,6 @@ function buildHighlightedSnippet(
   anchorOffset: number,
 ): { snippet: string; highlights: TranscriptHighlight[] } {
   const { norm, normToRawStart, normToRawEnd } = buildNormalizedMap(rawText);
-  if (!norm) return { snippet: rawText, highlights: [] };
 
   const rawRanges: TranscriptHighlight[] = [];
 
@@ -206,12 +205,16 @@ function searchFuzzyBm25(
   limit: number,
   newestFirst: boolean,
 ): TranscriptMatch[] {
-  if (!queryTerms.length || !index.lines.length || limit <= 0) return [];
+  if (!queryTerms.length || limit <= 0) return [];
 
   const totalDocs = index.lines.length;
   const avgDocLen = Math.max(1, index.avgLineTokens);
+  const lineScores = new Map<
+    number,
+    { score: number; matchedQueryCount: number; matchedTokens: Set<string>; bestToken: string; bestTokenScore: number }
+  >();
 
-  const termCandidates = queryTerms.map((term, termIdx) => {
+  for (const [termIdx, term] of queryTerms.entries()) {
     const isLast = termIdx === queryTerms.length - 1;
     const maxDist = term.length >= 7 ? 2 : term.length >= 4 ? 1 : 0;
     const matchedTokens: Array<{ token: string; boost: number }> = [];
@@ -235,20 +238,10 @@ function searchFuzzyBm25(
       }
     }
 
-    return matchedTokens;
-  });
-
-  const lineScores = new Map<
-    number,
-    { score: number; matchedQueryCount: number; matchedTokens: Set<string>; bestToken: string; bestTokenScore: number }
-  >();
-
-  for (let termIdx = 0; termIdx < termCandidates.length; termIdx += 1) {
-    const expansions = termCandidates[termIdx]!;
-    if (!expansions.length) continue;
+    if (!matchedTokens.length) continue;
 
     const perTermBest = new Map<number, { score: number; token: string }>();
-    for (const { token, boost } of expansions) {
+    for (const { token, boost } of matchedTokens) {
       const postings = index.invertedIndex.get(token)!;
       const df = postings.length;
       const idf = Math.log(1 + (totalDocs - df + 0.5) / (df + 0.5));

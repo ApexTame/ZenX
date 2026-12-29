@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { formatLocaleDecimal } from '~/common/locale';
+import type { SettingValue } from '~/common/settings';
 
 export type ModuleCleanup = () => void;
 
@@ -7,11 +7,9 @@ export type ModuleCategoryName = 'Appearance' | 'Chat' | 'Video' | 'Layout';
 
 export type ModuleCategory = [category: ModuleCategoryName, subcategory: string];
 
-type ModuleValue = boolean | number | string;
-
 export interface ModuleDisabledCondition {
   setting: string;
-  equals: ModuleValue;
+  equals: SettingValue;
 }
 
 export interface SelectOption {
@@ -30,41 +28,36 @@ export interface SliderOptions {
 export interface ModuleEnableWarning {
   title: string;
   description: string;
-  note?: string;
-  confirmLabel?: string;
-  acceptedSetting?: string;
+  acceptedSetting: string;
 }
 
-interface ModuleConfig<Value extends ModuleValue> {
+interface ModuleConfig<Value extends SettingValue> {
   category: ModuleCategory;
   label: string;
   description: string;
   defaultValue: Value;
   defaultSetting?: string;
   disabledIf?: ModuleDisabledCondition;
+  effect?: (value: Value) => ModuleCleanup | void;
 }
 
 export interface ToggleModule extends ModuleConfig<boolean> {
   control: 'TOGGLE';
   enableWarning?: ModuleEnableWarning;
-  effect?: (value: boolean) => ModuleCleanup | void;
 }
 
 export interface SliderModule extends ModuleConfig<number> {
   control: 'SLIDER';
   options: SliderOptions;
-  effect?: (value: number) => ModuleCleanup | void;
 }
 
 export interface ColorModule extends ModuleConfig<string> {
   control: 'COLOR';
-  effect?: (value: string) => ModuleCleanup | void;
 }
 
 export interface SelectModule extends ModuleConfig<string> {
   control: 'SELECT';
   options: SelectOption[];
-  effect?: (value: string) => ModuleCleanup | void;
 }
 
 export interface ModuleTextInputProps {
@@ -80,7 +73,6 @@ export interface TextModule extends ModuleConfig<string> {
   input?: ComponentType<ModuleTextInputProps>;
   unit?: string;
   placeholder?: string;
-  effect?: (value: string) => ModuleCleanup | void;
 }
 
 export interface ModuleEditorProps {
@@ -93,7 +85,6 @@ export interface EditorModule {
   description: string;
   control: 'EDITOR';
   defaultValue: false;
-  placement?: 'start' | 'inline' | 'end';
   buttonLabel?: string;
   editor: ComponentType<ModuleEditorProps>;
   hasData?: () => Promise<boolean>;
@@ -113,10 +104,6 @@ export interface ChatModule {
 export interface ModuleBundle {
   modules: Record<string, ModuleDefinition>;
   chat?: ChatModule[];
-}
-
-export interface ModuleFile {
-  default: ModuleBundle;
 }
 
 type SettingInput<Module extends ModuleDefinition> = Omit<Module, 'control' | 'category'> & {
@@ -154,9 +141,13 @@ export type ModuleToggleInput = Omit<ToggleSettingInput, 'category'> & {
   chat?: ComponentType;
 };
 
-export function formatSliderValue(options: SliderOptions, value: number): string {
-  const precision = String(options.step).split('.')[1]?.length ?? 0;
-  return `${formatLocaleDecimal(value, precision)}${options.unit ?? ''}`;
+export function resolveModuleValue(module: ModuleDefinition, value: SettingValue | undefined): SettingValue {
+  if (module.control === 'EDITOR') return module.defaultValue;
+  if (module.control === 'TOGGLE') return typeof value === 'boolean' ? value : module.defaultValue;
+  if (module.control === 'SLIDER') {
+    return typeof value === 'number' && Number.isFinite(value) ? value : module.defaultValue;
+  }
+  return typeof value === 'string' ? value : module.defaultValue;
 }
 
 export function toggle(config: ToggleSettingInput): SettingBlueprint {
@@ -256,29 +247,21 @@ function registerSetting(
   };
 }
 
-function isSettingBlueprint(value: SettingBlueprint | ModuleToggleInput): value is SettingBlueprint {
-  return 'control' in value;
-}
-
-export function defineModule(id: string, category: ModuleCategory, config: ModuleToggleInput): ModuleBundle;
-export function defineModule(id: string, category: ModuleCategory, config: SettingBlueprint): ModuleBundle;
 export function defineModule(
   id: string,
   category: ModuleCategory,
   config: SettingBlueprint | ModuleToggleInput,
 ): ModuleBundle {
   const modules: Record<string, ModuleDefinition> = {};
-  let chatComponent: ComponentType | undefined;
 
-  if (isSettingBlueprint(config)) {
+  if (config.control) {
     registerSetting(modules, id, config, category);
-  } else {
-    const { chat, ...toggleConfig } = config;
-    chatComponent = chat;
-    registerSetting(modules, id, { control: 'TOGGLE', ...toggleConfig }, category);
+    return { modules };
   }
 
-  return chatComponent ? { modules, chat: [{ id, Component: chatComponent }] } : { modules };
+  const { chat, ...toggleConfig } = config;
+  registerSetting(modules, id, toggle(toggleConfig), category);
+  return chat ? { modules, chat: [{ id, Component: chat }] } : { modules };
 }
 
 export function defineModules(

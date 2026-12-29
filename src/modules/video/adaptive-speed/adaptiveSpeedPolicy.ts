@@ -129,13 +129,12 @@ export function createAdaptiveSpeedPolicy(): AdaptiveSpeedPolicy {
       if (excess <= tuning.stopExcess) state.catchingUp = false;
       if (!state.catchingUp) return { rate: 1, atTarget };
 
-      const desired = Math.min(strength, 1 + excess / 1.4, 1 + (sample.buffer - tuning.floor) / 1.25);
-      const baseRate = Math.max(1, activeRate);
-      const step = Math.max(-0.5 * elapsed, Math.min(0.2 * elapsed, desired - baseRate));
-      const ramped = baseRate <= 1.005 ? Math.min(desired, Math.max(1.04, baseRate + step)) : baseRate + step;
+      const desired = Math.min(strength, 1 + excess / 1.4);
+      const step = Math.max(-0.5 * elapsed, Math.min(0.2 * elapsed, desired - activeRate));
+      const ramped = activeRate <= 1.005 ? Math.min(desired, Math.max(1.04, activeRate + step)) : activeRate + step;
       // Quantize to 0.02x increments to minimize audio resampler churn.
-      const quantized = Math.min(strength, Math.round(Math.max(1, ramped) * 50) / 50);
-      const rate = quantized < (baseRate > 1.005 ? 1.02 : 1.04) ? 1 : quantized;
+      const quantized = Math.min(strength, Math.round(ramped * 50) / 50);
+      const rate = quantized < (activeRate > 1.005 ? 1.02 : 1.04) ? 1 : quantized;
       if (rate === 1) state.catchingUp = false;
       return { rate, atTarget: rate === 1 && atTarget };
     },

@@ -70,7 +70,6 @@ export function parseDropCampaigns(value: unknown): DropCampaign[] {
 
 async function readCampaigns(path: string, signal: AbortSignal): Promise<DropCampaign[]> {
   const payload = await kickJson(`${dropsApi}/${path}`, {
-    method: 'GET',
     auth: true,
     signal,
     errorLabel: 'Could not load Kick Drops',

@@ -1,5 +1,3 @@
-import { normalizeHexColor } from '~/common/color';
-
 export const DefaultKickAccentColor = '#53FC18';
 
 const subscriptionButtonSelector = 'button[data-testid="sub-button"]';
@@ -24,10 +22,6 @@ const activeControllers = new WeakMap<Document, KickAccentController>();
 function isDefaultKickGreen(value: string): boolean {
   const compact = value.toLocaleLowerCase().replace(/\s/gu, '');
   return compact === '#53fc18' || compact === 'rgb(83,252,24)' || compact === 'rgba(83,252,24,1)';
-}
-
-export function normalizeKickAccentColor(value: unknown): string {
-  return typeof value === 'string' ? (normalizeHexColor(value) ?? DefaultKickAccentColor) : DefaultKickAccentColor;
 }
 
 function isExternalStylesheetNode(node: Node, ownStyle: HTMLStyleElement): boolean {

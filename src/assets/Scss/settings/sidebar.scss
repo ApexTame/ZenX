@@ -1,3 +1,4 @@
+@use '../ui/defaults';
 @use 'shared';
 
 .zenx-options-sidebar {
@@ -44,19 +45,8 @@
       }
 
       input {
-        min-width: 0;
-        height: 100%;
-        flex: 1;
-        padding: 0;
-        color: var(--zenx-text);
-        background: transparent;
-        border: 0;
-        outline: 0;
         appearance: none;
-
-        &::placeholder {
-          color: var(--zenx-text-subtle);
-        }
+        @include defaults.search-input;
 
         &::-webkit-search-cancel-button {
           display: none;
@@ -223,18 +213,12 @@
     }
 
     > span:first-child {
-      width: 28px;
-      height: 28px;
-      display: grid;
-      place-items: center;
-      overflow: hidden;
       color: var(--zenx-text);
       background: var(--zenx-surface-hover);
-      border-radius: 50%;
       font-size: 12px;
       font-weight: 700;
 
-      @include shared.avatar;
+      @include shared.avatar(28px);
     }
 
     > span:last-of-type {

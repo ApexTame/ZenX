@@ -1,12 +1,11 @@
-import type { ChatModule, ModuleDefinition, ModuleFile } from '~/modules/moduleDefinition';
+import type { ChatModule, ModuleBundle, ModuleDefinition } from '~/modules/moduleDefinition';
 
-const files = import.meta.glob<ModuleFile>('./**/*Module*.{ts,tsx}', { eager: true });
+const files = import.meta.glob<ModuleBundle>('./**/*Module*.{ts,tsx}', { eager: true, import: 'default' });
 
 export const modules: Record<string, ModuleDefinition> = {};
 export const chatModules: ChatModule[] = [];
 
-for (const file of Object.values(files)) {
-  const bundle = file.default;
+for (const bundle of Object.values(files)) {
   Object.assign(modules, bundle.modules);
   if (bundle.chat) chatModules.push(...bundle.chat);
 }

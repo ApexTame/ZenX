@@ -1,4 +1,4 @@
-import { findFiberParent, getReactFiber, watchReactHost } from '~/composables/UseReactHook';
+import { findFiberParent, getCurrentReactFiber, getReactFiber, watchReactHost } from '~/composables/UseReactHook';
 import { getChatHostFiber, getChatSuggestionPanel } from '~/common/chat/chatHost';
 
 function rowState(element: HTMLElement): { empty?: boolean; highlighted?: boolean } | null {
@@ -10,10 +10,7 @@ function rowState(element: HTMLElement): { empty?: boolean; highlighted?: boolea
     2,
   );
   if (!owner) return null;
-  let root = owner;
-  while (root.return) root = root.return;
-  const active = (root.stateNode as { current?: typeof root } | null)?.current;
-  return (active && active !== root ? owner.alternate : owner)?.memoizedProps ?? owner.memoizedProps;
+  return getCurrentReactFiber(owner).memoizedProps ?? owner.memoizedProps;
 }
 
 /** Kick owns the panel, selection and animation; ZenX contributes only its command rows. */

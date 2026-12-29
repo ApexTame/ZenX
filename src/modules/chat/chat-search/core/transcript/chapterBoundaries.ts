@@ -91,26 +91,25 @@ export function findChapterSpans(
 ): SectionSpan[] {
   const blocks = buildBlocks(lines, mentions, lineOfWord);
   const topicCount = new Set(mentions.map(({ topic }) => topic.id)).size;
-  const starts: Array<{ block: Block; isLyrics: boolean }> = [];
+  const starts: Block[] = [];
 
   for (let first = 0; first < blocks.length;) {
     let end = first + 1;
     while (end < blocks.length && blocks[end]!.isLyrics === blocks[first]!.isLyrics) end += 1;
     const run = blocks.slice(first, end);
-    const { isLyrics } = run[0]!;
-    const cuts = isLyrics || topicCount === 0 ? [0] : splitSpeech(run, lines, topicCount, duration);
-    for (const cut of cuts) starts.push({ block: run[cut]!, isLyrics });
+    const cuts = run[0]!.isLyrics || topicCount === 0 ? [0] : splitSpeech(run, lines, topicCount, duration);
+    for (const cut of cuts) starts.push(run[cut]!);
     first = end;
   }
 
-  return starts.map(({ block, isLyrics }, index) => {
-    const next = starts[index + 1]?.block;
+  return starts.map((block, index) => {
+    const next = starts[index + 1];
     return {
       start: block.start,
       end: next?.start ?? Math.max(duration, block.start),
       firstLine: block.firstLine,
       lastLine: next ? next.firstLine - 1 : lines.length - 1,
-      kind: isLyrics ? 'lyrics' : 'speech',
+      kind: block.isLyrics ? 'lyrics' : 'speech',
     };
   });
 }

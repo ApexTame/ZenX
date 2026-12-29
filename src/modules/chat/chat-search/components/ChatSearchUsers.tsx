@@ -7,6 +7,7 @@ import LoadingIcon from '~/assets/Icons/ControlIcons/LoadingIcon';
 import SearchIcon from '~/assets/Icons/ControlIcons/SearchIcon';
 import ProfileIcon from '~/assets/Icons/ModuleIcons/ProfileIcon';
 import { normalizeChannelSlug } from '~/lib/Kick/getChannel';
+import { ChatSearchEmpty } from '~/modules/chat/chat-search/components/ChatSearchStatus';
 import { ChatSearchUserProfile } from '~/modules/chat/chat-search/components/ChatSearchUserProfile';
 import { ClearButton } from '~/modules/chat/chat-search/components/ClearButton';
 import type { UserLookupScope } from '~/modules/chat/chat-search/core/searchTypes';
@@ -28,16 +29,17 @@ export function ChatSearchUsers({ channel, onCopy }: ChatSearchUsersProps): Reac
   const [targetChannel, setTargetChannel] = useState('');
   const [username, setUsername] = useState('');
   const { state: chat } = useChatContext();
-  const { state, search, clear, normalizedCurrent } = useUserLookup(channel);
+  const { state, setRequest, normalizedCurrent } = useUserLookup(channel);
 
   const normalizedUser = username.trim().replace(/^@/, '');
   const resolvedChannel = scope === 'channel' ? normalizedCurrent : normalizeChannelSlug(targetChannel);
   const missingCurrent = scope === 'channel' && !resolvedChannel;
   const canSubmit = Boolean(normalizedUser && resolvedChannel);
+  const ScopeIcon = scope === 'global' ? GlobeIcon : ProfileIcon;
 
   const handleScopeChange = (nextScope: UserLookupScope): void => {
     setScope(nextScope);
-    clear();
+    setRequest(null);
   };
 
   return (
@@ -46,7 +48,7 @@ export function ChatSearchUsers({ channel, onCopy }: ChatSearchUsersProps): Reac
         className="zenx-search-controls"
         onSubmit={(event) => {
           event.preventDefault();
-          if (canSubmit) search({ username: normalizedUser, scope, targetChannel: resolvedChannel });
+          if (canSubmit) setRequest({ username: normalizedUser, scope, targetChannel: resolvedChannel });
         }}
       >
         <div className="search-row">
@@ -65,7 +67,7 @@ export function ChatSearchUsers({ channel, onCopy }: ChatSearchUsersProps): Reac
                 label="Clear username"
                 onClear={() => {
                   setUsername('');
-                  clear();
+                  setRequest(null);
                 }}
               />
             )}
@@ -110,36 +112,22 @@ export function ChatSearchUsers({ channel, onCopy }: ChatSearchUsersProps): Reac
             </div>
           )}
           {!state && !missingCurrent && (
-            <div className="zenx-search-empty">
-              <span className="empty-icon" aria-hidden="true">
-                {scope === 'global' ? <GlobeIcon /> : <ProfileIcon />}
-              </span>
-              <span className="empty-title">
-                {scope === 'global' ? 'Find a user in any channel' : `Find a user in ${channel}`}
-              </span>
-              <span className="empty-description">
-                {scope === 'global'
-                  ? 'Enter a username and channel to see their profile, badges, follow date and time, and subscription.'
-                  : 'See their profile, badges, follow date and time, subscription, and available messages.'}
-              </span>
-            </div>
+            <ChatSearchEmpty
+              icon={<ScopeIcon />}
+              title={scope === 'global' ? 'Find a user in any channel' : `Find a user in ${channel}`}
+            >
+              {scope === 'global'
+                ? 'Enter a username and channel to see their profile, badges, follow date and time, and subscription.'
+                : 'See their profile, badges, follow date and time, subscription, and available messages.'}
+            </ChatSearchEmpty>
           )}
           {state?.status === 'loading' && (
-            <div className="zenx-search-empty" role="status">
-              <span className="empty-icon" data-loading="" aria-hidden="true">
-                <LoadingIcon />
-              </span>
-              <span className="empty-title">Looking up user…</span>
-            </div>
+            <ChatSearchEmpty icon={<LoadingIcon />} title="Looking up user…" status="loading" />
           )}
           {state?.status === 'error' && (
-            <div className="zenx-search-empty" data-error="" role="alert">
-              <span className="empty-icon" aria-hidden="true">
-                {scope === 'global' ? <GlobeIcon /> : <ProfileIcon />}
-              </span>
-              <span className="empty-title">{state.title}</span>
-              <span className="empty-description">{state.error}</span>
-            </div>
+            <ChatSearchEmpty icon={<ScopeIcon />} title={state.title} status="error">
+              {state.error}
+            </ChatSearchEmpty>
           )}
         </div>
       )}

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 import { useChatContext } from '~/app/chat/ChatContext';
 import { setEditorText } from '~/common/chat/chatEditor';
 import { appendChatEvent } from '~/common/chat/chatFeed';
-import { claimChatKey, getChatHostInput, isSameChatContainer } from '~/common/chat/chatHost';
+import { claimChatKey, isSameChatContainer } from '~/common/chat/chatHost';
 import { useToggleSetting } from '~/composables/useModuleSetting';
 import { createActiveElementTracker, watchReactHost } from '~/composables/UseReactHook';
 import { readToggleSetting } from '~/db/moduleSettings';
@@ -329,11 +329,10 @@ export function useCustomCommands() {
   );
 
   function complete(name: string): void {
-    const target = input ?? getChatHostInput(host);
-    if (target && isCommandNameOnly(target.textContent ?? '')) {
-      setEditorText('/' + name + ' ', target);
+    if (input && isCommandNameOnly(input.textContent ?? '')) {
+      setEditorText('/' + name + ' ', input);
     }
-    target?.focus();
+    input?.focus();
   }
 
   return {

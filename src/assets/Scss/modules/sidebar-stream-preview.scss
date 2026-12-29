@@ -15,7 +15,6 @@ html[data-zenx-stream-preview-open] [data-scope='hover-card'][data-part='positio
   overflow: hidden;
   color: var(--zenx-text);
   @include window.frame;
-  box-shadow: var(--zenx-shadow-elevated);
   font-family: var(--zenx-font-family);
   animation: zenx-sidebar-stream-preview-in 120ms ease-out;
 

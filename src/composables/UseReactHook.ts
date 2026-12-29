@@ -76,14 +76,6 @@ export function findFiberParent<Props extends object>(
   return null;
 }
 
-export function findReactFiberParent<Props extends object>(
-  element: Element,
-  matches: (fiber: ReactFiber<Props>) => boolean,
-  traversalLimit = 20,
-): ReactFiber<Props> | null {
-  return findFiberParent(getReactFiber(element), matches, traversalLimit);
-}
-
 const reactRootCache = new WeakMap<Document, string>();
 
 function readContainerFiber(node: Node, key: string): ReactFiber | null {
@@ -253,7 +245,6 @@ export function watchReactHost(
   const pageDocument = options.document ?? document;
   return watchReactComponents<Record<string, unknown>, HTMLElement>({
     document: pageDocument,
-    filter: 'host',
     hostId: options.id,
     hostTestId: options.testId,
     hostTag: options.tag,

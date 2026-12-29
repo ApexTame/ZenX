@@ -60,7 +60,6 @@ export function RestartPlayerButton({ host, signal }: RestartPlayerButtonProps):
       <button
         type="button"
         className="zenx-refresh-button"
-        data-restarting={busy || undefined}
         aria-label={label}
         aria-busy={busy}
         disabled={busy}

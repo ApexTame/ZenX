@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore } from 'react';
 import { useChatContext } from '~/app/chat/ChatContext';
 import { appendChatEvent } from '~/common/chat/chatFeed';
 import type { ChatTimeline } from '~/common/chat/chatTimeline';
@@ -18,6 +18,9 @@ import {
 } from './settings';
 import { EmptyNukeSnapshot } from './types';
 import type { NukeActionDetail, NukePreviewCounts, NukeRequest, NukeSnapshot } from './types';
+
+const getEmptySnapshot = () => EmptyNukeSnapshot;
+const subscribeEmpty = () => () => undefined;
 
 function sameRequest(a: NukeRequest, b: NukeRequest): boolean {
   return (
@@ -70,10 +73,11 @@ function createPreview(engine: NukeEngine, request: NukeRequest, canModerate: (m
         if (!targets.has(target(message))) added = true;
         return true;
       });
+      const counts = fresh?.getSnapshot();
       return (
         !added &&
-        fresh?.userCount === displayed.userCount &&
-        (request.action !== 'delete' || fresh.messageCount === displayed.messageCount)
+        counts?.userCount === displayed.userCount &&
+        (request.action !== 'delete' || counts.messageCount === displayed.messageCount)
       );
     },
   };
@@ -182,12 +186,8 @@ export function useNuke(enabled: boolean): { engine: NukeEngine | null; snapshot
     };
   }, [enabled, operatorId, signal, state.channelSlug, state.chatroomId, state.replaySource, timeline]);
 
-  const subscribe = useCallback(
-    (listener: () => void): (() => void) => (engine ? engine.subscribe(listener) : (): void => undefined),
-    [engine],
-  );
-  const getSnapshot = useCallback((): NukeSnapshot => (engine ? engine.getSnapshot() : EmptyNukeSnapshot), [engine]);
-  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const getSnapshot = engine?.getSnapshot ?? getEmptySnapshot;
+  const snapshot = useSyncExternalStore(engine?.subscribe ?? subscribeEmpty, getSnapshot, getSnapshot);
 
   return { engine, snapshot };
 }

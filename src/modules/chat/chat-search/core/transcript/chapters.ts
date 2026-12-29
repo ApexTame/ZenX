@@ -77,8 +77,8 @@ function pickMoments(
  * Finds the chapter that covers a time. Silence belongs to the chapter before it, and times outside
  * the captions belong to the first or last chapter.
  */
-export function findSectionIndexAtTime(sections: TranscriptSection[], seconds: number): number {
-  if (!sections.length) return -1;
+export function findSectionAtTime(sections: TranscriptSection[], seconds: number): TranscriptSection | null {
+  if (!sections.length) return null;
   let low = 0;
   let high = sections.length - 1;
   while (low < high) {
@@ -86,11 +86,7 @@ export function findSectionIndexAtTime(sections: TranscriptSection[], seconds: n
     if (sections[middle]!.start <= seconds) low = middle;
     else high = middle - 1;
   }
-  return low;
-}
-
-export function findSectionAtTime(sections: TranscriptSection[], seconds: number): TranscriptSection | null {
-  return sections[findSectionIndexAtTime(sections, seconds)] ?? null;
+  return sections[low]!;
 }
 
 /** Splits a VOD transcript into chapters and names each one after what was said in it. */

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { formatLocaleNumber } from '~/common/locale';
 import type { KickChannelSuggestion } from '~/lib/Kick/searchChannels';
 
 const compactCount = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
-const fullCount = new Intl.NumberFormat();
 
 interface ChannelOptionProps {
   channel: KickChannelSuggestion;
@@ -31,7 +31,7 @@ export function ChannelOption({
   }, [active, scrollOnActive]);
 
   const showImage = Boolean(channel.avatarUrl) && failedAvatar !== channel.avatarUrl;
-  const liveTitle = typeof count === 'number' ? `${fullCount.format(count)} viewers` : 'Live now';
+  const liveTitle = typeof count === 'number' ? `${formatLocaleNumber(count)} viewers` : 'Live now';
 
   return (
     <div
@@ -41,7 +41,6 @@ export function ChannelOption({
       aria-selected={active}
       aria-label={`${channel.username}, ${channel.isLive ? liveTitle : 'Offline'}`}
       className="zenx-channel-option"
-      data-active={active || undefined}
       onPointerEnter={onHighlight}
       onPointerDown={(event) => event.preventDefault()}
       onClick={onSelect}

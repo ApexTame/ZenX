@@ -1,3 +1,5 @@
+import { clamp } from '~/common/numbers';
+
 export function normalizeHexColor(value: string): string | null {
   const compact = value.trim().replace(/^#/, '');
   if (/^[\da-f]{3}$/i.test(compact)) {
@@ -12,15 +14,13 @@ function toLinearChannel(value: number): number {
 
 const lightForegroundLuminance = toLinearChannel(0xf4 / 255);
 
-/** Composite translucent fills over the ZenX background unless a different surface is supplied. */
-export function getContrastColor(value: string, background = '#0A0A0A'): string {
+/** Composite translucent fills over the ZenX background (#0A0A0A). */
+export function getContrastColor(value: string): string {
   const hex = normalizeHexColor(value) ?? '#000000';
   const alpha = hex.length === 9 ? Number.parseInt(hex.slice(7), 16) / 255 : 1;
-  const surface = alpha < 1 ? (normalizeHexColor(background) ?? '#0A0A0A') : null;
   const [red, green, blue] = [1, 3, 5].map((start) => {
     const fill = Number.parseInt(hex.slice(start, start + 2), 16);
-    const base = surface ? Number.parseInt(surface.slice(start, start + 2), 16) : 0;
-    return toLinearChannel((fill * alpha + base * (1 - alpha)) / 255);
+    return toLinearChannel((fill * alpha + 0x0a * (1 - alpha)) / 255);
   });
   const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
   const blackContrast = (luminance + 0.05) / 0.05;
@@ -32,10 +32,6 @@ export interface HsvColor {
   hue: number;
   saturation: number;
   value: number;
-}
-
-function clamp(value: number, minimum: number, maximum: number): number {
-  return Math.min(maximum, Math.max(minimum, value));
 }
 
 export function normalizeHsvColor(color: HsvColor): HsvColor {

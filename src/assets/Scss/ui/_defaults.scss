@@ -6,6 +6,40 @@
   }
 }
 
+@mixin icon-button($color: var(--zenx-text-muted), $radius: var(--zenx-radius)) {
+  display: grid;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  color: $color;
+  background: transparent;
+  border: 0;
+  border-radius: $radius;
+  cursor: pointer;
+}
+
+@mixin search-input {
+  min-width: 0;
+  height: 100%;
+  flex: 1;
+  padding: 0;
+  color: var(--zenx-text);
+  background: transparent;
+  border: 0;
+  outline: 0;
+
+  &::placeholder {
+    color: var(--zenx-text-subtle);
+  }
+}
+
+@mixin inset-focus($width: 1px) {
+  &:focus-visible {
+    outline: $width solid var(--zenx-accent);
+    outline-offset: -$width;
+  }
+}
+
 @mixin control-transition {
   transition:
     background-color 140ms ease,

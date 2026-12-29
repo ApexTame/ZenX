@@ -5,7 +5,6 @@ export function getTrackpadDragDelta(deltaX: number, deltaY: number): number {
 }
 
 export type DragToModerateAction =
-  | { kind: 'none'; label: '' }
   | { kind: 'delete'; label: 'Delete' }
   | { kind: 'timeout'; label: string; minutes: number }
   | { kind: 'ban'; label: 'Ban' }
@@ -29,10 +28,13 @@ export function getDragToModerateOptions(banned: boolean): DragToModerateAction[
   return dragToModerateOptions.map((option) => (option.kind === 'ban' ? { kind: 'unban', label: 'Unban' } : option));
 }
 
-export function getDragToModerateAction(position: number, options: DragToModerateAction[]): DragToModerateAction {
-  if (position < dragDeadzone) return { kind: 'none', label: '' };
+export function getDragToModerateAction(
+  position: number,
+  options: DragToModerateAction[],
+): DragToModerateAction | undefined {
+  if (position < dragDeadzone) return;
 
   const optionWidth = dragToModerateMaximum / options.length;
   const optionIndex = Math.min(options.length - 1, Math.floor(position / optionWidth));
-  return options[optionIndex] ?? { kind: 'none', label: '' };
+  return options[optionIndex];
 }

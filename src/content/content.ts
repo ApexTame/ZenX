@@ -1,7 +1,7 @@
 import { asRecord } from '~/common/objects';
 import { isSettingValue } from '~/common/settings';
 import type { SettingValue } from '~/common/settings';
-import { log } from '~/lib/logger';
+import { appendSiteScript, devEntry } from './siteScript';
 
 const LegacyRestoreChannel = 'zenx:legacy-storage';
 const LegacyRestoredKey = `__idb_restored:${window.location.origin}`;
@@ -11,9 +11,7 @@ function inject(): void {
   // Firefox dev injects `/@zenx/dev.js` from `dev-loader.js` in the page's MAIN world.
   if (import.meta.env.VITE_ZENX_DEV_LOADER || document.getElementById('zenx-extension')) return;
 
-  const devServer = import.meta.env.VITE_ZENX_DEV_SERVER;
-
-  if (!devServer) {
+  if (!devEntry) {
     const style = document.createElement('link');
     style.id = 'zenx-stylesheet';
     style.rel = 'stylesheet';
@@ -21,20 +19,7 @@ function inject(): void {
     (document.head ?? document.documentElement).append(style);
   }
 
-  const script = document.createElement('script');
-  script.id = 'zenx-extension';
-  script.type = 'module';
-  script.src = devServer ? `${devServer}/@zenx/dev.js` : chrome.runtime.getURL('site.js');
-
-  if (devServer) {
-    script.addEventListener(
-      'error',
-      () => log.info(`ZenX dev server is unavailable at ${devServer}. Start it with npm run dev.`),
-      { once: true },
-    );
-  }
-
-  (document.head ?? document.documentElement).append(script);
+  appendSiteScript(devEntry || chrome.runtime.getURL('site.js'));
 }
 
 // One-time import of settings saved in extension storage during v1.0.2 back into page IndexedDB.

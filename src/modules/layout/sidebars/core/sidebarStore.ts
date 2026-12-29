@@ -21,6 +21,7 @@ import type {
   NativeSidebarStore,
 } from '~/modules/layout/sidebars/core/kickSidebar';
 import type { SidebarRowHost, SidebarTab } from '~/modules/layout/sidebars/core/sidebarTypes';
+import { createStoreNotifier } from '~/store/changeNotifier';
 
 export interface NativeSidebarSnapshot extends NativeFollowingSnapshot {
   following: NativeFollowing | null;
@@ -88,7 +89,6 @@ function watchSidebar(): () => void {
       templates: NativeSidebarRows | null;
     }
   >({
-    filter: 'host',
     hostId: 'sidebar-wrapper',
     identify: (wrapper) => {
       let following: NativeFollowing | null = null;
@@ -261,7 +261,7 @@ export function useSidebarRows(): readonly SidebarRowHost[] {
 
 // --- Ephemeral Sidebar UI Preferences ---
 
-const preferenceListeners = new Set<() => void>();
+const { subscribe: subscribePreferences, notify: notifyPreferences } = createStoreNotifier();
 let preferences: SidebarPreferences = { tab: 'online', ascending: false, searchQuery: '' };
 
 function updatePreferences(next: Partial<SidebarPreferences>): void {
@@ -273,7 +273,7 @@ function updatePreferences(next: Partial<SidebarPreferences>): void {
     return;
   }
   preferences = { ...preferences, ...next };
-  preferenceListeners.forEach((notify) => notify());
+  notifyPreferences();
 }
 
 export function setSidebarTab(tab: SidebarTab): void {
@@ -286,13 +286,6 @@ export function toggleSidebarSort(): void {
 
 export function setSidebarSearchQuery(searchQuery: string): void {
   updatePreferences({ searchQuery });
-}
-
-function subscribePreferences(listener: () => void): () => void {
-  preferenceListeners.add(listener);
-  return (): void => {
-    preferenceListeners.delete(listener);
-  };
 }
 
 export function useSidebarPreferences(): SidebarPreferences {
@@ -315,7 +308,6 @@ function startSidebarReadyGate(): () => void {
   const fallbackTimer = window.setTimeout(clearPending, ReadyFallbackMs);
 
   const stop = watchReactComponents<Record<string, unknown>, HTMLElement>({
-    filter: 'host',
     hostId: 'sidebar-wrapper',
     identify: (fiber) => {
       const wrapper = fiber.stateNode;

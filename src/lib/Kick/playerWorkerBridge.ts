@@ -133,7 +133,7 @@ export function runPlayerWorkerBridge(
         settings.liveChannel === settings.channel &&
         /(?:^|\.)live-video\.net$/u.test(url.hostname);
 
-      let isLiveMedia = canBlockLive && liveMediaPaths.has(normalizeMediaPath(url.href, entry));
+      const isLiveMedia = canBlockLive && liveMediaPaths.has(normalizeMediaPath(url.href, entry));
       let workingBody = body;
 
       if (canBlockLive && body.includes('#EXT-X-STREAM-INF:') && /#EXT-X-CUE-OUT|stitched-ad/iu.test(body)) {
@@ -142,7 +142,6 @@ export function runPlayerWorkerBridge(
         // Match the IVS channel path so another player's stream is never substituted.
         if (cleanMaster && new URL(cleanMaster.address).pathname === url.pathname) {
           workingBody = cleanMaster.playlist;
-          isLiveMedia = true;
           for (const reference of collectPlaylistReferences(workingBody)) {
             addBounded(liveMediaPaths, normalizeMediaPath(reference, cleanMaster.address), 256);
           }

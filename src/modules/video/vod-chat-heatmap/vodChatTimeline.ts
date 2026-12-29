@@ -24,7 +24,6 @@ export interface TimelineBin {
   start: number;
   end: number;
   rate: number;
-  sampleCount: number;
   sampleStart: number | null;
   sampleEnd: number | null;
   emoteSamples: { content: string; time: number }[];
@@ -58,7 +57,6 @@ export function createTimelineBin(start: number, end: number): TimelineBin {
     start,
     end,
     rate: 0,
-    sampleCount: 0,
     sampleStart: null,
     sampleEnd: null,
     emoteSamples: [],
@@ -75,7 +73,11 @@ export function analyzeTimelineSample(
   emotes: EmoteMap,
 ): TimelineBin {
   const seen = new Set<string>();
-  const samples: Array<{ message: Record<string, unknown>; time: number }> = [];
+  const events = new Map<string, TimelineMarker>();
+  const emoteSamples: TimelineBin['emoteSamples'] = [];
+  let accepted = 0;
+  let sampleStart: number | null = null;
+  let sampleEnd: number | null = null;
   for (const value of messages) {
     const message = asRecord(value);
     if (!message || typeof message.created_at !== 'string') continue;
@@ -85,12 +87,10 @@ export function analyzeTimelineSample(
       if (seen.has(message.id)) continue;
       seen.add(message.id);
     }
-    samples.push({ message, time });
-  }
-  const events = new Map<string, TimelineMarker>();
-  const times = samples.map((sample) => sample.time);
-  const emoteSamples: TimelineBin['emoteSamples'] = [];
-  for (const { message, time } of samples) {
+    accepted += 1;
+    if (sampleStart === null || time < sampleStart) sampleStart = time;
+    if (sampleEnd === null || time > sampleEnd) sampleEnd = time;
+
     try {
       const event = readEvent(message, time);
       if (event && events.size < 16) events.set(event.id, event);
@@ -101,18 +101,13 @@ export function analyzeTimelineSample(
     if (message.type !== 'message' && message.type !== 'reply') continue;
     emoteSamples.push({ content: message.content, time });
   }
-  const sampleStart = times.length ? Math.min(...times) : null;
-  const sampleEnd = times.length ? Math.max(...times) : null;
   // A page wholly inside a busy interval observes its tail, not the whole interval.
   const span =
-    samples.length > 1 && samples.length === messages.length && sampleStart !== null
-      ? bin.end - sampleStart
-      : bin.end - bin.start;
+    accepted > 1 && accepted === messages.length && sampleStart !== null ? bin.end - sampleStart : bin.end - bin.start;
   return {
     ...bin,
     loaded: true,
     rate: (emoteSamples.length / Math.max(1, span)) * 60,
-    sampleCount: emoteSamples.length,
     sampleStart,
     sampleEnd,
     emoteSamples,
@@ -157,7 +152,7 @@ export function getTimelineMarkers(bins: TimelineBin[]): TimelineMarker[] {
   const baseline = rates[Math.floor(rates.length / 2)] ?? 0;
   const candidates = bins
     .flatMap((bin, index) => {
-      if (loaded.length < 8 || bin.sampleCount < 4 || bin.rate < Math.max(10, baseline * 2)) return [];
+      if (loaded.length < 8 || bin.emoteSamples.length < 4 || bin.rate < Math.max(10, baseline * 2)) return [];
       if (bin.rate < (bins[index - 1]?.rate ?? 0) || bin.rate <= (bins[index + 1]?.rate ?? 0)) return [];
       return [{ bin, index }];
     })

@@ -17,13 +17,9 @@ declare module 'mux.js' {
     flush(): void;
   }
 
-  interface TransmuxerConstructor {
-    new (options?: TransmuxerOptions): Transmuxer;
-  }
-
   const muxjs: {
     mp4: {
-      Transmuxer: TransmuxerConstructor;
+      Transmuxer: new (options?: TransmuxerOptions) => Transmuxer;
     };
   };
 

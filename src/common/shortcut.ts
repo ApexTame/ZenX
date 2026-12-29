@@ -1,16 +1,10 @@
 const modifierKeys = new Set(['ctrl', 'alt', 'shift', 'meta']);
 
-const mouseButtons = {
-  click: 0,
-  'middle-click': 1,
-  'right-click': 2,
-} as const;
-
-const mouseButtonLabels: Record<string, string> = {
-  click: 'Click',
-  'middle-click': 'Middle Click',
-  'right-click': 'Right Click',
-};
+const mouseButtons = [
+  { button: 0, token: 'click', label: 'Click' },
+  { button: 1, token: 'middle-click', label: 'Middle Click' },
+  { button: 2, token: 'right-click', label: 'Right Click' },
+] as const;
 
 export interface ParsedMouseShortcut {
   button: 0 | 1 | 2;
@@ -38,8 +32,7 @@ export function formatKeyboardShortcut(
 export function formatMouseShortcut(
   event: Pick<MouseEvent, 'button' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey'>,
 ): string | null {
-  const buttonName =
-    event.button === 0 ? 'click' : event.button === 1 ? 'middle-click' : event.button === 2 ? 'right-click' : null;
+  const buttonName = mouseButtons.find(({ button }) => button === event.button)?.token;
   if (!buttonName) return null;
   return [...getModifierParts(event), buttonName].join('+');
 }
@@ -47,13 +40,14 @@ export function formatMouseShortcut(
 export function parseMouseShortcut(shortcut: string): ParsedMouseShortcut | null {
   const parts = shortcut.trim().toLowerCase().split('+').filter(Boolean);
   const buttonToken = parts.at(-1);
-  if (!buttonToken || !(buttonToken in mouseButtons)) return null;
+  const mouse = mouseButtons.find(({ token }) => token === buttonToken);
+  if (!mouse) return null;
 
   const modifiers = parts.slice(0, -1);
   if (modifiers.some((part) => !modifierKeys.has(part))) return null;
 
   return {
-    button: mouseButtons[buttonToken as keyof typeof mouseButtons],
+    button: mouse.button,
     ctrlKey: modifiers.includes('ctrl'),
     altKey: modifiers.includes('alt'),
     shiftKey: modifiers.includes('shift'),
@@ -78,7 +72,8 @@ export function formatShortcutDisplay(shortcut: string): string {
     .split('+')
     .filter(Boolean)
     .map((part) => {
-      if (part in mouseButtonLabels) return mouseButtonLabels[part]!;
+      const mouse = mouseButtons.find(({ token }) => token === part);
+      if (mouse) return mouse.label;
       return part.length === 1 ? part.toUpperCase() : part[0]!.toUpperCase() + part.slice(1);
     })
     .join(' + ');

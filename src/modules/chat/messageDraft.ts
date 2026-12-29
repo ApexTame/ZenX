@@ -7,10 +7,10 @@ export interface MessageDraft {
   state?: EditorState;
 }
 
-export function captureDraft(input: KickEditorElement): MessageDraft {
+export function captureDraft(input: KickEditorElement, text = readEditorText(input)): MessageDraft {
   const editor = input.__lexicalEditor;
   return {
-    text: readEditorText(input),
+    text,
     editor,
     state: editor?.getEditorState?.() ?? editor?._editorState,
   };

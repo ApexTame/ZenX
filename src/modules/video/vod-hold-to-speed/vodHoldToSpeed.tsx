@@ -9,7 +9,6 @@ export function startVodHoldToSpeed(pageDocument: Document = document): () => vo
   const identify = createObjectId();
   return watchReactComponents<Record<string, unknown>, { video: HTMLVideoElement; player: HTMLElement }>({
     document: pageDocument,
-    filter: 'host',
     hostId: 'video-player',
     enabled: () => getKickRoute(pageDocument.location.pathname, pageDocument.location.search).kind === 'vod',
     identify: (fiber) => {

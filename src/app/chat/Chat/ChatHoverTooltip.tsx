@@ -1,6 +1,6 @@
-import type { CSSProperties, RefObject } from 'react';
+import type { RefObject } from 'react';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { TooltipPortal } from '~/UI/Tooltip';
 import { getTooltipPosition } from '~/UI/tooltipPosition';
 import type { TooltipPlacement, TooltipPosition } from '~/UI/tooltipPosition';
 
@@ -12,8 +12,6 @@ interface ActiveTooltip {
   emoteProvider: string | null;
   emoteSet: string | null;
 }
-
-type TooltipStyle = CSSProperties & { '--zenx-tooltip-arrow': string };
 
 const TooltipSelector = '[data-zenx-tip]';
 const ScrollSuppressMs = 160;
@@ -56,8 +54,6 @@ export function ChatHoverTooltip({
         current.placement,
         window.innerWidth,
         window.innerHeight,
-        'center',
-        8,
       ),
     );
   }, []);
@@ -81,7 +77,7 @@ export function ChatHoverTooltip({
     setActive(readTooltip(trigger));
   });
 
-  const hideIfOutside = useEffectEvent((relatedTarget: EventTarget | null): void => {
+  const hideIfOutside = useEffectEvent(({ relatedTarget }: PointerEvent | FocusEvent): void => {
     const current = active?.anchor;
     if (!current) return;
     if (relatedTarget instanceof Node && current.contains(relatedTarget)) return;
@@ -105,23 +101,21 @@ export function ChatHoverTooltip({
       hide();
     };
     const onFocusIn = (event: FocusEvent): void => showForTarget(container, event.target);
-    const onPointerOut = (event: PointerEvent): void => hideIfOutside(event.relatedTarget);
-    const onFocusOut = (event: FocusEvent): void => hideIfOutside(event.relatedTarget);
 
     container.addEventListener('pointerover', onPointerOver);
-    container.addEventListener('pointerout', onPointerOut);
+    container.addEventListener('pointerout', hideIfOutside);
     container.addEventListener('pointerleave', hide);
     container.addEventListener('focusin', onFocusIn);
-    container.addEventListener('focusout', onFocusOut);
+    container.addEventListener('focusout', hideIfOutside);
     container.addEventListener('pointerdown', hide, true);
     container.addEventListener('wheel', onScrollOrWheel, { capture: true, passive: true });
     container.addEventListener('scroll', onScrollOrWheel, { capture: true, passive: true });
     return (): void => {
       container.removeEventListener('pointerover', onPointerOver);
-      container.removeEventListener('pointerout', onPointerOut);
+      container.removeEventListener('pointerout', hideIfOutside);
       container.removeEventListener('pointerleave', hide);
       container.removeEventListener('focusin', onFocusIn);
-      container.removeEventListener('focusout', onFocusOut);
+      container.removeEventListener('focusout', hideIfOutside);
       container.removeEventListener('pointerdown', hide, true);
       container.removeEventListener('wheel', onScrollOrWheel, true);
       container.removeEventListener('scroll', onScrollOrWheel, true);
@@ -153,34 +147,18 @@ export function ChatHoverTooltip({
 
   if (!active) return null;
 
-  const style: TooltipStyle = {
-    top: position.top,
-    left: position.left,
-    '--zenx-tooltip-arrow': `${position.arrowOffset}px`,
-  };
-
-  return createPortal(
-    <div
-      ref={setTooltip}
-      role="tooltip"
-      className="zenx-tooltip"
-      data-variant="chat"
-      data-placement={position.placement}
-      style={style}
-    >
-      <div className="zenx-tooltip-content">
-        {active.emoteSrc && showEmoteImages ? (
-          <div className="zenx-emote-tooltip">
-            <img className="zenx-emote-tooltip-preview" src={active.emoteSrc} alt="" />
-            <span className="zenx-emote-tooltip-name">{active.text}</span>
-            {active.emoteProvider && <span>{active.emoteProvider}</span>}
-            {active.emoteSet && <span>{active.emoteSet}</span>}
-          </div>
-        ) : (
-          active.text
-        )}
-      </div>
-    </div>,
-    document.fullscreenElement ?? document.body,
+  return (
+    <TooltipPortal variant="chat" position={position} setTooltip={setTooltip}>
+      {active.emoteSrc && showEmoteImages ? (
+        <div className="zenx-emote-tooltip">
+          <img className="zenx-emote-tooltip-preview" src={active.emoteSrc} alt="" />
+          <span className="zenx-emote-tooltip-name">{active.text}</span>
+          {active.emoteProvider && <span>{active.emoteProvider}</span>}
+          {active.emoteSet && <span>{active.emoteSet}</span>}
+        </div>
+      ) : (
+        active.text
+      )}
+    </TooltipPortal>
   );
 }

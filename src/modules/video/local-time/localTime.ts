@@ -186,7 +186,6 @@ export function startLocalTime(): () => void {
     Record<string, unknown>,
     TimeLabel & { video: HTMLVideoElement; labels: Set<() => void> }
   >({
-    filter: 'host',
     hostTag: 'span',
     enabled: () => videos.size > 0 && getKickRoute(window.location.pathname).kind === 'vod',
     identify: (fiber) => {

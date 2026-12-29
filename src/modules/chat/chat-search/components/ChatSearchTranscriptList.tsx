@@ -4,7 +4,8 @@ import CopyIcon from '~/assets/Icons/ActionIcons/CopyIcon';
 import ChevronRightIcon from '~/assets/Icons/ControlIcons/ChevronRightIcon';
 import LoadingIcon from '~/assets/Icons/ControlIcons/LoadingIcon';
 import CaptionsIcon from '~/assets/Icons/ModuleIcons/CaptionsIcon';
-import { formatCompactSearchTime } from '~/modules/chat/chat-search/core/searchTime';
+import { ChatSearchEmpty } from '~/modules/chat/chat-search/components/ChatSearchStatus';
+import { formatCompactSearchTime, formatSearchTime } from '~/modules/chat/chat-search/core/searchTime';
 import { findSectionAtTime } from '~/modules/chat/chat-search/core/transcript/chapters';
 import { TranscriptSeekLeadInSeconds } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
 import type {
@@ -12,6 +13,7 @@ import type {
   TranscriptMatch,
   TranscriptSection,
 } from '~/modules/chat/chat-search/core/transcript/transcriptTypes';
+import type { SearchPanelState } from '~/modules/chat/chat-search/hooks/useSearchPanel';
 import type { VodTranscriptState } from '~/modules/chat/chat-search/hooks/useVodTranscript';
 import { Tooltip } from '~/UI/Tooltip';
 
@@ -28,8 +30,7 @@ interface ChatSearchTranscriptListProps {
   onToggleExpand: (sectionId: string) => void;
   onSeekMatch: (time: number) => void;
   onSeekSection: (section: TranscriptSection) => void;
-  onCopyMatch: (event: MouseEvent<HTMLElement>, match: TranscriptMatch) => void;
-  onCopySection: (event: MouseEvent<HTMLElement>, section: TranscriptSection) => void;
+  onCopy: SearchPanelState['copy'];
 }
 
 function renderHighlightedSnippet(snippet: string, highlights: TranscriptHighlight[]): React.JSX.Element {
@@ -69,66 +70,45 @@ export function ChatSearchTranscriptList({
   onToggleExpand,
   onSeekMatch,
   onSeekSection,
-  onCopyMatch,
-  onCopySection,
+  onCopy,
 }: ChatSearchTranscriptListProps): React.JSX.Element {
-  const { visibleSections } = transcript;
-  const hasQuery = Boolean(transcript.query.trim());
+  const { visibleSections, hasQuery } = transcript;
 
   return (
     <div ref={listRef} className="zenx-search-timeline zenx-search-results" onScroll={onScroll}>
       {transcript.status === 'unavailable' && (
-        <div className="zenx-search-empty">
-          <span className="empty-icon" aria-hidden="true">
-            <CaptionsIcon />
-          </span>
-          <span className="empty-title">No captions available</span>
-          <span className="empty-description">Kick did not include subtitle tracks for this VOD.</span>
-        </div>
+        <ChatSearchEmpty icon={<CaptionsIcon />} title="No captions available">
+          Kick did not include subtitle tracks for this VOD.
+        </ChatSearchEmpty>
       )}
 
       {transcript.status === 'error' && (
-        <div className="zenx-search-empty" data-error="" role="alert">
-          <span className="empty-icon" aria-hidden="true">
-            <CaptionsIcon />
-          </span>
-          <span className="empty-title">Could not load transcript</span>
-          <span className="empty-description">{transcript.error ?? 'Try again in a moment.'}</span>
-        </div>
+        <ChatSearchEmpty icon={<CaptionsIcon />} title="Could not load transcript" status="error">
+          {transcript.error ?? 'Try again in a moment.'}
+        </ChatSearchEmpty>
       )}
 
       {transcript.status === 'loading' && (
-        <div className="zenx-search-empty" role="status">
-          <span className="empty-icon" data-loading="" aria-hidden="true">
-            <LoadingIcon />
-          </span>
-          <span className="empty-title">Loading VOD captions…</span>
-          <span className="empty-description">Sections and transcript will appear once captions finish loading.</span>
-        </div>
+        <ChatSearchEmpty icon={<LoadingIcon />} title="Loading VOD captions…" status="loading">
+          Sections and transcript will appear once captions finish loading.
+        </ChatSearchEmpty>
       )}
 
       {transcript.status === 'ready' && showingSections && visibleSections.length === 0 && (
-        <div className="zenx-search-empty">
-          <span className="empty-icon" aria-hidden="true">
-            <CaptionsIcon />
-          </span>
-          <span className="empty-title">No matching sections</span>
-          <span className="empty-description">Try a different keyword or switch to the Transcript tab.</span>
-        </div>
+        <ChatSearchEmpty icon={<CaptionsIcon />} title="No matching sections">
+          Try a different keyword or switch to the Transcript tab.
+        </ChatSearchEmpty>
       )}
 
       {transcript.status === 'ready' && !showingSections && visibleMatches.length === 0 && (
-        <div className="zenx-search-empty">
-          <span className="empty-icon" aria-hidden="true">
-            <CaptionsIcon />
-          </span>
-          <span className="empty-title">{hasQuery ? 'No spoken matches found' : 'No spoken captions in this VOD'}</span>
-          <span className="empty-description">
-            {hasQuery
-              ? 'Try fewer words or a different phrasing.'
-              : 'Caption segments were empty for the selected language.'}
-          </span>
-        </div>
+        <ChatSearchEmpty
+          icon={<CaptionsIcon />}
+          title={hasQuery ? 'No spoken matches found' : 'No spoken captions in this VOD'}
+        >
+          {hasQuery
+            ? 'Try fewer words or a different phrasing.'
+            : 'Caption segments were empty for the selected language.'}
+        </ChatSearchEmpty>
       )}
 
       {showingSections && visibleSections.length > 0 && (
@@ -138,14 +118,15 @@ export function ChatSearchTranscriptList({
             const playing = index === playingIndex;
             const expanded = expandedSectionId === section.id;
             const formattedTime = formatCompactSearchTime(section.start);
-            const spanDuration = formatSectionDuration(Math.max(0, section.end - section.start));
+            const spanDuration = formatSectionDuration(section.end - section.start);
             const hitCount = hasQuery ? (transcript.sectionHitCounts.get(section.id) ?? 0) : 0;
+            const copySection = (event: MouseEvent<HTMLElement>): void =>
+              onCopy(event, `[${formatSearchTime(section.start)}] ${section.title}`);
 
             return (
               <Fragment key={section.id}>
                 <div
                   data-index={index}
-                  data-selected={selected || undefined}
                   data-playing={playing || undefined}
                   data-expanded={expanded || undefined}
                   className="zenx-transcript-section"
@@ -154,7 +135,7 @@ export function ChatSearchTranscriptList({
                   title={section.preview || undefined}
                   onMouseEnter={() => onHoverIndex(index)}
                   onClick={() => onSeekSection(section)}
-                  onContextMenu={(event) => onCopySection(event, section)}
+                  onContextMenu={copySection}
                 >
                   <span className="timestamp">{formattedTime}</span>
                   <span className="section-title">{section.title}</span>
@@ -171,7 +152,7 @@ export function ChatSearchTranscriptList({
                       type="button"
                       className="copy-button"
                       aria-label={`Copy section ${section.title} at ${formattedTime}`}
-                      onClick={(event) => onCopySection(event, section)}
+                      onClick={copySection}
                     >
                       <CopyIcon aria-hidden="true" />
                     </button>
@@ -209,21 +190,19 @@ export function ChatSearchTranscriptList({
                         ))}
                       </div>
                     )}
-                    {section.moments.length > 0 && (
-                      <div className="section-moments">
-                        {section.moments.map((moment, momentIndex) => (
-                          <button
-                            key={`${section.id}-m-${momentIndex}`}
-                            type="button"
-                            className="moment-row"
-                            onClick={() => onSeekMatch(moment.time)}
-                          >
-                            <span className="moment-time">{formatCompactSearchTime(moment.time)}</span>
-                            <span className="moment-text">{moment.text}</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
+                    <div className="section-moments">
+                      {section.moments.map((moment, momentIndex) => (
+                        <button
+                          key={`${section.id}-m-${momentIndex}`}
+                          type="button"
+                          className="moment-row"
+                          onClick={() => onSeekMatch(moment.time)}
+                        >
+                          <span className="moment-time">{formatCompactSearchTime(moment.time)}</span>
+                          <span className="moment-text">{moment.text}</span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
               </Fragment>
@@ -240,11 +219,11 @@ export function ChatSearchTranscriptList({
             const displayTime = Math.max(0, Math.floor(match.time - TranscriptSeekLeadInSeconds));
             const formattedTime = formatCompactSearchTime(displayTime);
             const prev = index > 0 ? visibleMatches[index - 1] : null;
-            const showGroupHeader =
-              hasQuery && (transcript.exactCount > 0 || transcript.fuzzyCount > 0) && match.kind !== prev?.kind;
-            const ownerSection =
-              hasQuery && transcript.sections.length > 0 ? findSectionAtTime(transcript.sections, match.time) : null;
+            const showGroupHeader = hasQuery && match.kind !== prev?.kind;
+            const ownerSection = hasQuery ? findSectionAtTime(transcript.sections, match.time) : null;
             const isLyrics = match.speechKind === 'lyrics';
+            const copyMatch = (event: MouseEvent<HTMLElement>): void =>
+              onCopy(event, `[${formatSearchTime(displayTime)}] ${match.snippet}`);
 
             return (
               <Fragment key={match.id}>
@@ -257,14 +236,13 @@ export function ChatSearchTranscriptList({
                 )}
                 <div
                   data-index={index}
-                  data-selected={selected || undefined}
                   data-playing={playing || undefined}
                   className="zenx-transcript-item"
                   role="option"
                   aria-selected={selected}
                   onMouseEnter={() => onHoverIndex(index)}
                   onClick={() => onSeekMatch(match.time)}
-                  onContextMenu={(event) => onCopyMatch(event, match)}
+                  onContextMenu={copyMatch}
                 >
                   <Tooltip variant="chat" content="Jump to this moment">
                     <span className="timestamp">{formattedTime}</span>
@@ -272,14 +250,14 @@ export function ChatSearchTranscriptList({
                   {isLyrics && <span className="kind-tag">Lyrics</span>}
                   <div className="match-body">
                     <span className="snippet">{renderHighlightedSnippet(match.snippet, match.highlights)}</span>
-                    {hasQuery && ownerSection && <span className="section-tag">{ownerSection.title}</span>}
+                    {ownerSection && <span className="section-tag">{ownerSection.title}</span>}
                   </div>
                   <Tooltip content="Copy snippet">
                     <button
                       type="button"
                       className="copy-button"
                       aria-label={`Copy transcript snippet at ${formattedTime}`}
-                      onClick={(event) => onCopyMatch(event, match)}
+                      onClick={copyMatch}
                     >
                       <CopyIcon aria-hidden="true" />
                     </button>

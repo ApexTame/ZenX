@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useRef } from 'react';
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react';
+import { clamp } from '~/common/numbers';
 
 interface ChatScrollbarProps {
   containerRef: RefObject<HTMLDivElement | null>;
@@ -16,10 +17,6 @@ interface DragSession {
 }
 
 const MinThumbHeightPx = 28;
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
 
 export const ChatScrollbar = memo(function ChatScrollbar({
   containerRef,

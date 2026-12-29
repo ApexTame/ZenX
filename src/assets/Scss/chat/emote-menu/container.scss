@@ -1,5 +1,5 @@
-@use '../../theme/surfaces';
 @use '../../ui/defaults';
+@use '../../ui/window';
 
 .zenx-emote-menu-float {
   position: fixed;
@@ -21,10 +21,7 @@
     grid-template-rows: auto auto auto minmax(0, 1fr);
     overflow: hidden;
     contain: layout style;
-    border: 1px solid var(--zenx-border);
-    border-radius: var(--zenx-radius-window);
-    @include surfaces.panel;
-    box-shadow: var(--zenx-shadow-elevated);
+    @include window.frame;
     color: var(--zenx-text);
     animation: zenx-settings-popover-in 180ms var(--zenx-ease);
   }

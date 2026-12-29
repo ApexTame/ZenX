@@ -199,14 +199,6 @@ export function selectMediaSegments(segments: MediaSegment[], start: number, end
   return segments.filter((segment) => segment.end > start && segment.start < end);
 }
 
-export function formatMediaDownloadTime(seconds: number): string {
-  const safeSeconds = Math.max(0, Math.floor(seconds));
-  const hours = Math.floor(safeSeconds / 3_600);
-  const minutes = Math.floor((safeSeconds % 3_600) / 60);
-  const remainder = safeSeconds % 60;
-  return [hours, minutes, remainder].map((part) => String(part).padStart(2, '0')).join(':');
-}
-
 export function sanitizeMediaFileName(value: string): string {
   const printableValue = [...value].filter((character) => character.charCodeAt(0) >= 32).join('');
   const sanitized = printableValue
@@ -218,16 +210,14 @@ export function sanitizeMediaFileName(value: string): string {
   return sanitized || 'kick-video';
 }
 
-export function estimateMediaDownloadBytes(
+export function formatMediaDownloadSize(
   variant: Pick<MediaVariant, 'bandwidth'>,
   duration: number,
-  format: MediaDownloadFormat = 'mp4',
-): number {
+  format: MediaDownloadFormat,
+): string {
   const bitrate = format === 'mp3' ? 192_000 : variant.bandwidth;
-  return Math.max(0, (bitrate * duration) / 8);
-}
-
-export function formatMediaDownloadBytes(bytes: number): string {
+  if (!(bitrate > 0)) return '';
+  const bytes = (bitrate * duration) / 8;
   if (!Number.isFinite(bytes) || bytes <= 0) return 'Unknown size';
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   const unitIndex = Math.min(Math.floor(Math.log(bytes) / Math.log(1_024)), units.length - 1);
@@ -684,6 +674,10 @@ export async function downloadMedia(options: MediaDownloadOptions): Promise<void
   }
 }
 
+export function createSourceVariant(playlistUrl: string, id = 'source'): MediaVariant {
+  return { id, label: 'Source', width: 0, height: 0, frameRate: 0, bandwidth: 0, playlistUrl };
+}
+
 export async function loadMediaVariants(manifestUrl: string, signal?: AbortSignal): Promise<MediaVariant[]> {
   const response = await fetch(manifestUrl, { signal });
   if (!response.ok) throw new Error(`Kick returned ${response.status} for the video qualities.`);
@@ -691,7 +685,7 @@ export async function loadMediaVariants(manifestUrl: string, signal?: AbortSigna
   const url = response.url || manifestUrl;
   const variants = parseMediaMasterPlaylist(playlist, url);
   if (!variants.length && playlist.includes('#EXTINF:') && parseMediaPlaylist(playlist, url).length) {
-    return [{ id: 'source', label: 'Source', width: 0, height: 0, frameRate: 0, bandwidth: 0, playlistUrl: url }];
+    return [createSourceVariant(url)];
   }
   return variants;
 }

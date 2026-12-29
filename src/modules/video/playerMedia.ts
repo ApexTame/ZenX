@@ -19,6 +19,22 @@ export function readPlayableBuffer(video: HTMLVideoElement): number | null {
   return null;
 }
 
+export interface PlayerQuality {
+  height: number;
+  framerate?: number;
+  bitrate?: number;
+}
+
+export interface QualityPlayer {
+  getHTMLVideoElement: () => HTMLVideoElement;
+  getQualities: () => PlayerQuality[];
+  getQuality: () => PlayerQuality | null;
+  isAutoQualityMode: () => boolean;
+  setQuality: (quality: PlayerQuality) => void;
+}
+
+export const qualityReadMethods = ['getHTMLVideoElement', 'getQualities', 'getQuality', 'isAutoQualityMode'] as const;
+
 export interface AudioPlayer {
   getHTMLVideoElement: () => HTMLVideoElement;
   getVolume: () => number;

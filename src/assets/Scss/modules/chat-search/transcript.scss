@@ -41,7 +41,7 @@
       background: transparent;
     }
 
-    &[data-active] {
+    &[aria-selected='true'] {
       &,
       &:hover:not(:disabled) {
         color: var(--zenx-text);
@@ -88,7 +88,7 @@
   transition: background-color 100ms ease;
 
   &:hover,
-  &[data-selected] {
+  &[aria-selected='true'] {
     background: var(--zenx-settings-hover);
   }
 
@@ -132,9 +132,9 @@
   }
 }
 
-.zenx-transcript-section:is(:hover, [data-selected]) :is(.copy-button, .expand-button),
+.zenx-transcript-section:is(:hover, [aria-selected='true']) :is(.copy-button, .expand-button),
 .zenx-transcript-section :is(.copy-button, .expand-button):focus-visible,
-.zenx-transcript-item:is(:hover, [data-selected]) .copy-button,
+.zenx-transcript-item:is(:hover, [aria-selected='true']) .copy-button,
 .zenx-transcript-item .copy-button:focus-visible {
   opacity: 1;
 }
@@ -164,7 +164,7 @@
   }
 
   &:hover .timestamp,
-  &[data-selected] .timestamp,
+  &[aria-selected='true'] .timestamp,
   &[data-playing] .timestamp {
     background: var(--zenx-surface-hover);
     color: var(--zenx-text);
@@ -318,7 +318,7 @@
   align-items: baseline;
 
   &:hover .timestamp,
-  &[data-selected] .timestamp,
+  &[aria-selected='true'] .timestamp,
   &[data-playing] .timestamp {
     color: var(--zenx-text);
   }

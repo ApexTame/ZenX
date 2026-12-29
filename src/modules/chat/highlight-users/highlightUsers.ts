@@ -1,6 +1,6 @@
 import { messageMentionsUsername } from '~/common/chat/mentions';
 import { normalizeHexColor } from '~/common/color';
-import { asRecord } from '~/common/objects';
+import { asRecord, parseRecord } from '~/common/objects';
 import { getModuleSetting, saveModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import { DefaultZenXAccentColor } from '~/modules/appearance/zenx-accent-color/zenxAccentColor';
 import type { ChatMessage } from '~/types/chat';
@@ -58,24 +58,20 @@ function migrateHighlightUsers(record: Record<string, unknown>): HighlightUser[]
 export function parseHighlightUsersSettings(value: unknown): HighlightUsersSettings | null {
   if (typeof value !== 'string' || !value.trim()) return null;
 
-  try {
-    const record = asRecord(JSON.parse(value));
-    if (!record) return null;
-    const version = typeof record.version === 'number' ? record.version : 1;
+  const record = parseRecord(value);
+  if (!record) return null;
+  const version = typeof record.version === 'number' ? record.version : 1;
 
-    return {
-      users: migrateHighlightUsers(record),
-      mentionColor: readColor(record.mentionColor, DefaultMentionColor),
-      replyColor:
-        version >= 2 && typeof record.replyColor === 'string'
-          ? readColor(record.replyColor, DefaultZenXAccentColor)
-          : null,
-      highlightReplies: record.highlightReplies !== false,
-      highlightSelf: record.highlightSelf === true,
-    };
-  } catch {
-    return null;
-  }
+  return {
+    users: migrateHighlightUsers(record),
+    mentionColor: readColor(record.mentionColor, DefaultMentionColor),
+    replyColor:
+      version >= 2 && typeof record.replyColor === 'string'
+        ? readColor(record.replyColor, DefaultZenXAccentColor)
+        : null,
+    highlightReplies: record.highlightReplies !== false,
+    highlightSelf: record.highlightSelf === true,
+  };
 }
 
 export async function getHighlightUsersSettings(): Promise<HighlightUsersSettings> {

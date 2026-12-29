@@ -33,7 +33,7 @@ export function useModLogger() {
     [entries],
   );
 
-  useEffect(() => store.start(timeline), [store, timeline]);
+  useEffect(() => timeline.subscribeModeration(store.record), [store, timeline]);
   useEffect(
     () =>
       watchReactHost(
@@ -71,7 +71,6 @@ export function useModLogger() {
     counts,
     results,
     emotes,
-    total: entries.length,
     close,
     selectTab,
     setQuery,

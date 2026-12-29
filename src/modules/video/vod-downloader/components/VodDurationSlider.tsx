@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
-import { formatMediaDownloadTime } from '~/lib/mediaDownload';
+import { clamp } from '~/common/numbers';
+import { formatPlaybackTime } from '~/common/playbackTime';
 
 interface VodDurationSliderProps {
   duration: number;
@@ -12,10 +13,6 @@ interface VodDurationSliderProps {
 
 const handles = ['start', 'end'] as const;
 type SliderHandle = (typeof handles)[number];
-
-function clamp(value: number, minimum: number, maximum: number): number {
-  return Math.min(Math.max(value, minimum), maximum);
-}
 
 function getPointerTime(clientX: number, track: HTMLDivElement, duration: number): number {
   const bounds = track.getBoundingClientRect();
@@ -33,7 +30,7 @@ export default function VodDurationSlider({
   const track = useRef<HTMLDivElement>(null);
   const maximum = Math.max(1, duration);
   const percent = { start: (start / maximum) * 100, end: (end / maximum) * 100 };
-  const times = { start: formatMediaDownloadTime(start), end: formatMediaDownloadTime(end) };
+  const times = { start: formatPlaybackTime(start), end: formatPlaybackTime(end) };
 
   const updateHandle = (handle: SliderHandle, value: number): void => {
     if (handle === 'start') {
@@ -90,7 +87,6 @@ export default function VodDurationSlider({
         {handles.map((handle) => (
           <button
             key={handle}
-            className={handle}
             aria-label={`Download ${handle === 'start' ? 'starts' : 'ends'} at ${times[handle]}`}
             title={times[handle]}
             disabled={disabled}
@@ -103,7 +99,7 @@ export default function VodDurationSlider({
       </div>
       <div className="zenx-downloader-times">
         <span>{times.start}</span>
-        <span>{formatMediaDownloadTime(end - start)} selected</span>
+        <span>{formatPlaybackTime(end - start)} selected</span>
         <span>{times.end}</span>
       </div>
     </div>

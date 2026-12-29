@@ -42,8 +42,7 @@ function formatSkippedSeconds(seconds: number): string | null {
   return minutes ? `${minutes}m ${whole % 60}s` : `${whole}s`;
 }
 
-function isNoticeEligible(event: AdBlockEvent | null, player: NoticePlayer): event is AdBlockEvent {
-  if (!event) return false;
+function isNoticeEligible(event: AdBlockEvent, player: NoticePlayer): boolean {
   if (event.kind !== 'live' && event.kind !== 'vod') return false;
   if (Date.now() - event.occurredAt >= NoticeDurationMs) return false;
 
@@ -129,7 +128,6 @@ export function mountAdBlockerNotice(): () => void {
   const shownEvents = new WeakSet<AdBlockEvent>();
 
   return watchReactComponents<Record<string, unknown>, NoticePlayer>({
-    filter: 'host',
     hostId: 'video-player',
     identify: (fiber) => {
       if (fiber.type !== 'video' || fiber.memoizedProps?.id !== 'video-player') return null;

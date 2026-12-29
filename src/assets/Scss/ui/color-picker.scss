@@ -61,10 +61,6 @@
     > svg {
       width: 14px;
       height: 14px;
-      color: var(--zenx-text-muted);
-      transition:
-        color 120ms ease,
-        transform 220ms var(--zenx-ease);
     }
   }
 
@@ -109,9 +105,7 @@
   overscroll-behavior: contain;
   padding: 12px;
   color: var(--zenx-text);
-  @include surfaces.popover;
-  border: 1px solid var(--zenx-border);
-  border-radius: var(--zenx-radius-window);
+  @include surfaces.popover($radius: var(--zenx-radius-window));
   box-shadow: var(--zenx-shadow-elevated);
   animation: zenx-settings-popover-in 120ms ease-out;
   contain: layout paint;
@@ -171,13 +165,10 @@
     }
   }
 
-  > div:nth-child(2) {
+  > div:nth-child(2),
+  > button {
     position: relative;
-    height: 132px;
-    overflow: hidden;
-    background-image: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent);
     border-radius: var(--zenx-radius);
-    cursor: crosshair;
     touch-action: none;
 
     &:focus-visible {
@@ -187,43 +178,41 @@
 
     > span {
       position: absolute;
-      width: 14px;
-      height: 14px;
-      border: 2px solid #fff;
-      border-radius: 50%;
       box-shadow: 0 0 0 1px #000;
       pointer-events: none;
       transform: translate(-50%, -50%);
     }
   }
 
+  > div:nth-child(2) {
+    height: 132px;
+    overflow: hidden;
+    background-image: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent);
+    cursor: crosshair;
+
+    > span {
+      width: 14px;
+      height: 14px;
+      border: 2px solid #fff;
+      border-radius: 50%;
+    }
+  }
+
   > button {
-    position: relative;
     width: 100%;
     height: 16px;
     margin-top: 10px;
     padding: 0;
     background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
     border: 0;
-    border-radius: var(--zenx-radius);
     cursor: pointer;
-    touch-action: none;
-
-    &:focus-visible {
-      outline: 2px solid var(--zenx-accent);
-      outline-offset: 2px;
-    }
 
     > span {
-      position: absolute;
       top: 50%;
       width: 8px;
       height: 20px;
       background: #fff;
       border-radius: var(--zenx-radius);
-      box-shadow: 0 0 0 1px #000;
-      pointer-events: none;
-      transform: translate(-50%, -50%);
     }
   }
 }
@@ -231,9 +220,5 @@
 @media (prefers-reduced-motion: reduce) {
   .zenx-color-popover {
     animation: none;
-  }
-
-  .zenx-color-picker > button > svg {
-    transition: none;
   }
 }

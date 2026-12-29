@@ -5,7 +5,7 @@ import {
   findFiberParent,
   findReactComponent,
 } from '~/composables/UseReactHook';
-import { getKickRoute } from '~/common/kickRoute';
+import { isChannelOrVod } from '~/common/chat/chatHost';
 import { readModuleSetting, setModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import type { VodChatResizeHandleProps } from '~/modules/chat/vod-chat-resize/components/VodChatResizeHandle';
 import {
@@ -76,11 +76,6 @@ export function useChatWidth(resizeEnabled: boolean) {
       const width = getEffectiveWidth(chat);
       parent.style.setProperty('--chat-width', `${width}px`);
       setHandle(resizeEnabled ? { chat, width, onWidthCommit: saveDefaultWidth } : null);
-    };
-
-    const isChannelOrVod = (): boolean => {
-      const route = getKickRoute(window.location.pathname, window.location.search, window.location.hostname);
-      return route.kind === 'channel' || route.kind === 'vod';
     };
 
     const chats = createActiveElementTracker<HTMLElement>((chat) => {

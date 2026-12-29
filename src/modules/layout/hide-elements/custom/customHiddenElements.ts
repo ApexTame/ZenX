@@ -138,7 +138,6 @@ function readTypeName(type: unknown): string | null {
 }
 
 function getComponentName(fiber: ReactFiber): string | null {
-  if (typeof fiber.type === 'string') return null;
   const name = readTypeName(fiber.type) ?? readTypeName(fiber.elementType);
   if (!name || name.length < 3 || IgnoredComponents.has(name) || /^Primitive\./u.test(name)) return null;
   return name;
@@ -248,7 +247,7 @@ function matchesDirectOwner(
     }
     if (matchedComponent && matchedProp) return true;
   }
-  return matchedComponent && matchedProp;
+  return false;
 }
 
 function matchesAncestorPath(

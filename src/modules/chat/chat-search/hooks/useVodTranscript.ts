@@ -61,7 +61,7 @@ export function useVodTranscript(active: boolean, isVod: boolean, pageDocument: 
   );
 
   const sections = hubSnapshot.index.sections;
-  const hasQuery = Boolean(query.trim());
+  const hasQuery = searchResult.mode === 'search';
 
   const { visibleSections, sectionHitCounts } = useMemo(() => {
     const hitCounts = new Map<string, number>();
@@ -122,7 +122,8 @@ export function useVodTranscript(active: boolean, isVod: boolean, pageDocument: 
   const indexing = Boolean(
     active &&
     hasVodRoute &&
-    (hubSnapshot.status === 'resolving' || (hubSnapshot.activeTrack && !hubSnapshot.done && !hubSnapshot.error)),
+    (hubSnapshot.status === 'resolving' ||
+      (hubSnapshot.activeTrack && hubSnapshot.status !== 'ready' && !hubSnapshot.error)),
   );
 
   const progress =
@@ -146,7 +147,7 @@ export function useVodTranscript(active: boolean, isVod: boolean, pageDocument: 
     matches: searchResult.matches,
     exactCount: searchResult.exactCount,
     fuzzyCount: searchResult.fuzzyCount,
-    matchMode: searchResult.mode,
+    hasQuery,
     canExport: Boolean(hasVodRoute && hubSnapshot.index.lines.length > 0),
     setQuery,
     setNewestFirst,

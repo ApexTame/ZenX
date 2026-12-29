@@ -1,31 +1,14 @@
 import { createObjectId, hasMethods } from '~/composables/usePlayerHost';
 import { watchReactComponents } from '~/composables/UseReactHook';
+import { qualityReadMethods } from '~/modules/video/playerMedia';
+import type { PlayerQuality, QualityPlayer } from '~/modules/video/playerMedia';
 
-interface PlayerQuality {
-  height: number;
-  framerate?: number;
-  bitrate?: number;
-}
-
-interface QualityPlayer {
-  getHTMLVideoElement: () => HTMLVideoElement;
-  getQualities: () => PlayerQuality[];
-  getQuality: () => PlayerQuality | null;
-  isAutoQualityMode: () => boolean;
-  setQuality: (quality: PlayerQuality) => void;
+interface AutoMaxPlayer extends QualityPlayer {
   addEventListener: (event: string, listener: () => void) => void;
   removeEventListener: (event: string, listener: () => void) => void;
 }
 
-const qualityPlayerMethods = [
-  'getHTMLVideoElement',
-  'getQualities',
-  'getQuality',
-  'isAutoQualityMode',
-  'setQuality',
-  'addEventListener',
-  'removeEventListener',
-] as const;
+const autoMaxPlayerMethods = [...qualityReadMethods, 'setQuality', 'addEventListener', 'removeEventListener'] as const;
 
 function compareQuality(first: PlayerQuality, second: PlayerQuality): number {
   return (
@@ -43,7 +26,7 @@ function highestQuality(qualities: PlayerQuality[]): PlayerQuality | null {
   return highest;
 }
 
-function bindPlayer(player: QualityPlayer): () => void {
+function bindPlayer(player: AutoMaxPlayer): () => void {
   let active = true;
   let requested: PlayerQuality | null = null;
   const apply = (): void => {
@@ -80,13 +63,13 @@ function bindPlayer(player: QualityPlayer): () => void {
 
 export function startAutoMaxQuality(pageDocument: Document = document): () => void {
   const identify = createObjectId();
-  const players = new Map<QualityPlayer, { owners: number; dispose: () => void }>();
-  return watchReactComponents<{ videoPlayer?: unknown }, QualityPlayer>({
+  const players = new Map<AutoMaxPlayer, { owners: number; dispose: () => void }>();
+  return watchReactComponents<{ videoPlayer?: unknown }, AutoMaxPlayer>({
     document: pageDocument,
     prop: 'videoPlayer',
     identify: (fiber) => {
       const player = fiber.memoizedProps?.videoPlayer;
-      if (!hasMethods<QualityPlayer>(player, qualityPlayerMethods)) return null;
+      if (!hasMethods<AutoMaxPlayer>(player, autoMaxPlayerMethods)) return null;
       try {
         const video = player.getHTMLVideoElement();
         if (video?.ownerDocument !== pageDocument || !video.isConnected || video.id !== 'video-player') return null;

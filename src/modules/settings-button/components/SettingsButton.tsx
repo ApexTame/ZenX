@@ -119,7 +119,6 @@ export function mountSettingsButton(): () => void {
 
   const headerId = createObjectId();
   const stopPopout = watchReactComponents<{ id?: string }, { anchor: HTMLElement; header: HTMLElement }>({
-    filter: 'host',
     hostId: 'chatroom-messages',
     enabled: () => window.location.pathname.includes('/popout/'),
     identify: (fiber) => {

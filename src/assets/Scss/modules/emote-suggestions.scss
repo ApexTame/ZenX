@@ -1,3 +1,4 @@
+@use '../ui/defaults';
 @use '../ui/window';
 
 .zenx-autocomplete-hide-native {
@@ -12,16 +13,11 @@
   flex-direction: column;
   overflow: hidden;
   @include window.frame;
-  box-shadow: var(--zenx-shadow-elevated);
   color: var(--zenx-text);
   font: 12px/1.25 var(--zenx-font-family);
   animation: zenx-settings-popover-in 160ms var(--zenx-ease);
 
-  *,
-  *::before,
-  *::after {
-    box-sizing: border-box;
-  }
+  @include defaults.border-box;
 
   .zenx-autocomplete-header {
     display: flex;

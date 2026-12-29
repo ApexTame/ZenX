@@ -128,9 +128,7 @@ export function getMessageRef(value: unknown): string | null {
   return typeof reference === 'string' && reference.trim() ? reference : null;
 }
 
-export function parseLiveChatMessage(name: string, value: unknown): ChatMessage | null {
-  if (getWireEventName(name) !== 'ChatMessageEvent') return null;
-
+export function parseLiveChatMessage(value: unknown): ChatMessage | null {
   const message = unwrapRecord(value);
   return message && message.type !== 'celebration' ? normalizeMessage(message) : null;
 }
@@ -185,7 +183,7 @@ export function getConfirmedReactChatMessage(value: unknown): ConfirmedReactChat
   if (!Number.isSafeInteger(chatroomId) || chatroomId <= 0) return null;
   if (message.type !== 'message' && message.type !== 'reply') return null;
   if (message.user_id !== undefined && Number(sender?.id) !== Number(message.user_id)) return null;
-  const parsed = parseLiveChatMessage('ChatMessageEvent', message);
+  const parsed = parseLiveChatMessage(message);
   if (!parsed || !Number.isFinite(Date.parse(parsed.createdAt))) return null;
 
   return { channel: `chatrooms.${String(chatroomId)}.v2`, id, message: parsed };

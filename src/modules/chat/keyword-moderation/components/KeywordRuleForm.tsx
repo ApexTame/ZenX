@@ -41,6 +41,7 @@ export function KeywordRuleForm({
   onSave,
   onCancel,
 }: KeywordRuleFormProps): React.JSX.Element {
+  const phraseError = getPhraseError(draft);
   return (
     <div className="zenx-keywords-form zenx-editor-form zenx-editor-panel" inert={busy}>
       <EditorHeading title={isExisting ? 'Edit rule' : 'New rule'}>
@@ -55,7 +56,7 @@ export function KeywordRuleForm({
         </span>
       </EditorHeading>
 
-      <KeywordPatternField rule={draft} onChange={onChange} />
+      <KeywordPatternField rule={draft} error={phraseError} onChange={onChange} />
 
       <div className="zenx-keywords-grid">
         <label>
@@ -159,7 +160,7 @@ export function KeywordRuleForm({
           type="button"
           className="zenx-editor-button"
           data-primary=""
-          disabled={Boolean(getPhraseError(draft)) || busy}
+          disabled={Boolean(phraseError) || busy}
           onClick={onSave}
         >
           {busy ? 'Saving…' : 'Save rule'}

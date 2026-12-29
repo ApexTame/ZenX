@@ -1,5 +1,5 @@
 import { watchReactHost } from '~/composables/UseReactHook';
-import { getKickRoute } from '~/common/kickRoute';
+import { isChannelOrVod } from '~/common/chat/chatHost';
 import { readModuleSetting, subscribeModuleSetting, subscribeModuleSettingPreview } from '~/db/moduleSettings';
 import fullscreenChatStyles from '~/assets/Scss/modules/fullscreen-chat.scss?inline';
 
@@ -25,10 +25,6 @@ export function mountFullscreenChat(nativeSurface: HTMLElement, chatHost: HTMLEl
     overlay.remove();
   };
 
-  const isChannelOrVod = (): boolean => {
-    const route = getKickRoute(location.pathname, location.search, location.hostname);
-    return route.kind === 'channel' || route.kind === 'vod';
-  };
   const synchronize = (): void => {
     const fullscreen = document.fullscreenElement;
     if (!players || !isChannelOrVod() || !nativeSurface.isConnected || !(fullscreen instanceof HTMLElement)) {

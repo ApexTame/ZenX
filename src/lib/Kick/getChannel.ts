@@ -166,7 +166,6 @@ export async function getFollowedChannels(
     if (cursor !== null) url.searchParams.set('cursor', String(cursor));
 
     const rawPage = await kickJson(url, {
-      method: 'GET',
       auth: true,
       xsrf: true,
       signal,

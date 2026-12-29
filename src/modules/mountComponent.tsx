@@ -246,7 +246,6 @@ function createControlGroup(pageDocument: Document, target: ControlOptions['targ
   const refresh = (): void => mounts.forEach((host, mount) => mount.render(render(host)));
   const stopAnchor = watchReactComponents<Record<string, unknown>, HTMLElement>({
     document: pageDocument,
-    filter: 'host',
     hostTestId: target === 'player' ? 'video-player-pip' : 'sub-button',
     identify: (fiber) => {
       if (!(fiber.stateNode instanceof HTMLElement)) return null;
@@ -274,7 +273,6 @@ function createControlGroup(pageDocument: Document, target: ControlOptions['targ
     target === 'player'
       ? watchReactComponents<Record<string, unknown>, HTMLVideoElement>({
           document: pageDocument,
-          filter: 'host',
           hostId: 'video-player',
           identify: (fiber) =>
             fiber.type === 'video' && fiber.stateNode instanceof HTMLVideoElement

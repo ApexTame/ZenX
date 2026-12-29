@@ -1,3 +1,5 @@
+@use '../ui/defaults';
+
 // Line up row separators with the row text instead of the wider focus background.
 @mixin divider {
   position: relative;
@@ -97,15 +99,7 @@
 .zenx-options-reset {
   width: 24px;
   height: 24px;
-  display: grid;
-  flex: none;
-  place-items: center;
-  padding: 0;
-  color: var(--zenx-text-subtle);
-  background: transparent;
-  border: 0;
-  border-radius: var(--zenx-radius);
-  cursor: pointer;
+  @include defaults.icon-button(var(--zenx-text-subtle));
 
   &:hover:not(:disabled),
   &:focus-visible {

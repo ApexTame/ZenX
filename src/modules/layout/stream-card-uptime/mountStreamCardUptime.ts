@@ -18,10 +18,8 @@ interface ThumbnailCardMatch {
   identity: StreamCardIdentity;
 }
 
-interface MountedBadge {
-  host: HTMLElement;
+interface MountedBadge extends ThumbnailCardMatch {
   badge: HTMLElement;
-  identity: StreamCardIdentity;
 }
 
 const MaxOwnerDepth = 16;
@@ -118,7 +116,7 @@ export function mountStreamCardUptime(): () => void {
     indexedQueries.set(query, data);
     const now = Date.now();
     const updatedAt = typeof query.state.dataUpdatedAt === 'number' ? query.state.dataUpdatedAt : now;
-    return startTimes.indexQuery(query.queryKey, data, updatedAt, now, query);
+    return startTimes.indexQuery(query, updatedAt, now);
   };
 
   const attachQueryClient = (client: KickQueryClient): (() => void) => {
@@ -152,7 +150,6 @@ export function mountStreamCardUptime(): () => void {
   const stopClients = watchQueryClients(['getQueryCache'], attachQueryClient);
 
   const stopCards = watchReactComponents<Record<string, unknown>, ThumbnailCardMatch>({
-    filter: 'host',
     hostTestId: 'media-card-thumbnail',
     identify: identifyThumbnailCard,
     hook: (_fiber, { host, identity }) => {

@@ -1,5 +1,6 @@
 import { getKickRoute } from '~/common/kickRoute';
 import { asRecord } from '~/common/objects';
+import { createProviderSubscriptions } from '~/composables/providerSubscriptions';
 import type { MountedComponent } from '~/modules/mountComponent';
 import { mountComponent } from '~/modules/mountComponent';
 import type { ReactFiber } from '~/composables/UseReactHook';
@@ -117,28 +118,13 @@ function attachClipModalStore(
 }
 
 export function mountCleanClips(pageDocument: Document = document): () => void {
-  const stores = new WeakMap<object, { store: DownloadClipModalStore; users: number; dispose: () => void }>();
   const storeId = createObjectId();
   const openClips = new Map<DownloadClipModalStore, string>();
   const patchedRenderers = new WeakSet<object>();
 
-  const retainStore = (store: DownloadClipModalStore): (() => void) => {
-    let entry = stores.get(store);
-    if (!entry) {
-      entry = { store, users: 0, dispose: attachClipModalStore(store, pageDocument, openClips) };
-      stores.set(store, entry);
-    }
-    entry.users += 1;
-    let released = false;
-    return (): void => {
-      if (released) return;
-      released = true;
-      entry.users -= 1;
-      if (entry.users > 0) return;
-      stores.delete(store);
-      entry.dispose();
-    };
-  };
+  const stores = createProviderSubscriptions((store: DownloadClipModalStore) =>
+    attachClipModalStore(store, pageDocument, openClips),
+  );
 
   const initialStore = asDownloadClipStore(
     findReactComponent<Record<string, unknown>>(
@@ -150,7 +136,7 @@ export function mountCleanClips(pageDocument: Document = document): () => void {
       getReactRoot(pageDocument),
     )?.memoizedProps?.value,
   );
-  let releaseInitial = initialStore ? retainStore(initialStore) : null;
+  let releaseInitial = initialStore ? stores.retain(initialStore) : null;
 
   const stopStoreWatch = watchReactComponents<Record<string, unknown>, DownloadClipModalStore>({
     document: pageDocument,
@@ -159,7 +145,7 @@ export function mountCleanClips(pageDocument: Document = document): () => void {
       const store = asDownloadClipStore(fiber.memoizedProps?.value);
       return store ? { key: `kick-download-clip-store:${storeId(store)}`, data: store } : null;
     },
-    hook: (_fiber, store) => retainStore(store),
+    hook: (_fiber, store) => stores.retain(store),
     afterSync: () => {
       releaseInitial?.();
       releaseInitial = null;
@@ -179,11 +165,11 @@ export function mountCleanClips(pageDocument: Document = document): () => void {
       if (!isNativeModalHost(fiber, patchedRenderers)) return null;
       const provider = findFiberParent<{ value?: object }>(
         fiber.return,
-        (parent) => Boolean(parent.memoizedProps?.value && stores.has(parent.memoizedProps.value)),
+        (parent) => Boolean(parent.memoizedProps?.value && stores.get(parent.memoizedProps.value)),
         80,
       );
       const value = provider?.memoizedProps?.value;
-      const store = value && stores.get(value)?.store;
+      const store = value && stores.get(value);
       return store ? { key: `kick-download-clip-modal-host:${storeId(store)}`, data: store } : null;
     },
     hook: (fiber, store) => {

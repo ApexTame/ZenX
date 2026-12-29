@@ -43,15 +43,6 @@ export function readRequestAuthorization(input: RequestInfo | URL, init?: Reques
   }
 }
 
-export function captureKickAuthorization(value: string | null): void {
-  if (!value || value === authorization) return;
-  const nextAuthorization = normalizeAuthorization(value);
-  if (!nextAuthorization || nextAuthorization === authorization) return;
-
-  authorization = nextAuthorization;
-  authorizationListeners.forEach((listener) => listener(nextAuthorization));
-}
-
 export function subscribeKickAuthorization(listener: (value: string) => void): () => void {
   authorizationListeners.add(listener);
   return (): void => {
@@ -83,7 +74,10 @@ export function interceptKickAuthorization(): () => void {
     const response = await nativeFetch.call(this, input, init);
     if (active && response.ok && generation > captured) {
       captured = generation;
-      captureKickAuthorization(requestAuthorization);
+      if (requestAuthorization !== authorization) {
+        authorization = requestAuthorization;
+        authorizationListeners.forEach((listener) => listener(requestAuthorization));
+      }
     }
     return response;
   };

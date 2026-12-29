@@ -1,4 +1,3 @@
-import { getActivePlayerVideo } from '~/composables/usePlayerHost';
 import { readModuleSetting, subscribeModuleSetting } from '~/db/moduleSettings';
 import { log } from '~/lib/logger';
 import { mountControl } from '~/modules/mountComponent';
@@ -50,15 +49,12 @@ export function mountScreenshotButton(mode: ScreenshotMode, pageDocument: Docume
     }
   };
 
-  const onKeyDown = (event: KeyboardEvent): void => {
-    const video = getActivePlayerVideo(videos, pageDocument);
-    if (!video) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    triggerShortcutCapture(video);
-  };
-
-  const stopShortcut = bindPlayerShortcut(pageDocument, () => shortcut, onKeyDown);
+  const stopShortcut = bindPlayerShortcut(
+    pageDocument,
+    () => shortcut,
+    () => videos,
+    triggerShortcutCapture,
+  );
 
   return (): void => {
     stopShortcut();

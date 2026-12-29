@@ -14,8 +14,8 @@ export function measureScrollDestination(
   target: HTMLElement | null,
   center: boolean,
 ): number {
-  const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
   if (!target) return 0;
+  const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
 
   // Fall back to the containing section when a module sits inside a skipped content-visibility subtree.
   const measuredTarget =
@@ -51,12 +51,13 @@ export function createSettingsScrollController(): SettingsScrollController {
   const scrollTo: SettingsScrollController['scrollTo'] = (getScroller, anchorId, { center, immediate, onFinish }) => {
     cancel();
 
-    const run = (): void => {
+    const run = (retryMissing = false): void => {
       frame = 0;
       const scroller = getScroller();
       const target = anchorId ? (scroller?.querySelector<HTMLElement>(`#${CSS.escape(anchorId)}`) ?? null) : null;
       if (!scroller || (anchorId && !target)) {
-        onFinish();
+        if (retryMissing && anchorId) frame = window.requestAnimationFrame(() => run());
+        else onFinish();
         return;
       }
 
@@ -106,11 +107,8 @@ export function createSettingsScrollController(): SettingsScrollController {
       frame = window.requestAnimationFrame(step);
     };
 
-    if (immediate && (!anchorId || getScroller()?.querySelector(`#${CSS.escape(anchorId)}`))) {
-      run();
-    } else {
-      frame = window.requestAnimationFrame(run);
-    }
+    if (immediate) run(true);
+    else frame = window.requestAnimationFrame(() => run());
   };
 
   return { cancel, scrollTo };

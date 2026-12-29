@@ -6,11 +6,10 @@ import Slider from '~/app/settings/components/inputs/Slider';
 import TextInput from '~/app/settings/components/inputs/TextInput';
 import Toggle from '~/app/settings/components/inputs/Toggle';
 import { ModuleWarning } from '~/app/settings/components/ModuleWarning';
-import { formatSliderValue } from '~/modules/moduleDefinition';
-import type { ModuleDefinition, ValueModuleDefinition } from '~/modules/moduleDefinition';
+import { resolveModuleValue, type ModuleDefinition } from '~/modules/moduleDefinition';
 import { previewModuleSetting, readModuleSetting, saveModuleSetting, setModuleSetting } from '~/db/moduleSettings';
 import { AdBlockerSettingIds } from '~/modules/video/ad-blocker/core/types';
-import { normalizeSliderValue } from '~/app/settings/components/inputs/sliderValue';
+import { formatSliderValue, normalizeSliderValue } from '~/app/settings/components/inputs/sliderValue';
 import type { SettingValue } from '~/common/settings';
 import { useModuleSetting } from '~/composables/useModuleSetting';
 import { useModuleDisabled } from '~/app/settings/useModuleDisabled';
@@ -24,15 +23,6 @@ interface ModuleControlProps {
   parentDisabled?: boolean;
 }
 
-function isValidValue(
-  control: ValueModuleDefinition['control'],
-  value: SettingValue | undefined,
-): value is SettingValue {
-  if (control === 'TOGGLE') return typeof value === 'boolean';
-  if (control === 'SLIDER') return typeof value === 'number' && Number.isFinite(value);
-  return typeof value === 'string';
-}
-
 export const ModuleControl = memo(function ModuleControl({
   module,
   definitions,
@@ -42,8 +32,8 @@ export const ModuleControl = memo(function ModuleControl({
   const [warningOpen, setWarningOpen] = useState(false);
   const storedValue = useModuleSetting(module.id);
   const storedDefault = useModuleSetting(module.defaultSetting);
-  const value = isValidValue(module.control, storedValue) ? storedValue : module.defaultValue;
-  const rawDefault = isValidValue(module.control, storedDefault) ? storedDefault : module.defaultValue;
+  const value = resolveModuleValue(module, storedValue);
+  const rawDefault = resolveModuleValue(module, storedDefault);
   const conditionDisabled = useModuleDisabled(module, definitions);
   const disabled = parentDisabled || conditionDisabled;
   const warning = module.control === 'TOGGLE' ? module.enableWarning : undefined;
@@ -64,11 +54,7 @@ export const ModuleControl = memo(function ModuleControl({
 
   const updateValue = useCallback(
     (nextValue: SettingValue): void => {
-      if (
-        nextValue === true &&
-        warning &&
-        (!warning.acceptedSetting || readModuleSetting(warning.acceptedSetting) !== true)
-      ) {
+      if (nextValue === true && warning && readModuleSetting(warning.acceptedSetting) !== true) {
         setWarningOpen(true);
         return;
       }
@@ -154,7 +140,7 @@ export const ModuleControl = memo(function ModuleControl({
           warning={warning}
           onCancel={() => setWarningOpen(false)}
           onConfirm={() => {
-            if (warning.acceptedSetting) setModuleSetting(warning.acceptedSetting, true);
+            setModuleSetting(warning.acceptedSetting, true);
             setModuleSetting(module.id, true);
             setWarningOpen(false);
           }}

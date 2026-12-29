@@ -1,5 +1,5 @@
-@use '../../theme/surfaces';
 @use '../../ui/defaults';
+@use '../../ui/window';
 
 .zenx-user-card {
   position: fixed;
@@ -9,10 +9,7 @@
   max-height: min(512px, 100vh - 16px);
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--zenx-border);
-  border-radius: var(--zenx-radius-window);
-  @include surfaces.panel;
-  box-shadow: var(--zenx-shadow-elevated);
+  @include window.frame;
   color: var(--zenx-text);
   font-family: var(--zenx-font-family);
   font-size: 12px;
@@ -20,24 +17,14 @@
 
   @include defaults.border-box;
 
-  button,
-  select {
+  button {
     font: inherit;
+    @include defaults.control-transition;
   }
 
   .spin,
   .zenx-user-card-timeline-loader svg {
-    animation: zenx-user-card-spin 700ms linear infinite;
-  }
-
-  button {
-    @include defaults.control-transition;
-  }
-}
-
-@keyframes zenx-user-card-spin {
-  to {
-    transform: rotate(360deg);
+    animation: zenx-spin 700ms linear infinite;
   }
 }
 

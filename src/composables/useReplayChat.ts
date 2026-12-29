@@ -46,8 +46,6 @@ export function useReplayChat({
   );
   const segments = useSyncExternalStore(clock?.subscribe ?? subscribeEmptyClock, clock?.getSnapshot ?? getEmptyClock);
 
-  const handleAppend = useEffectEvent(onAppend);
-  const handleReplace = useEffectEvent(onReplace);
   const handleLoadingChange = useEffectEvent(onLoadingChange);
   const handleError = useEffectEvent(onError);
 
@@ -106,8 +104,8 @@ export function useReplayChat({
       channelId,
       getClockOffsetMs: clock?.offset,
       historyLimit: initialLimitRef.current,
-      onAppend: handleAppend,
-      onReplace: handleReplace,
+      onAppend,
+      onReplace,
       onLoadingChange: handleLoadingChange,
       onError: handleError,
     });
@@ -156,45 +154,33 @@ export function useReplayChat({
       syncLoop();
     };
 
+    const listeners = new AbortController();
+    const { signal } = listeners;
+    const passive = { passive: true, signal };
     if (clock) {
-      video.addEventListener('loadedmetadata', clock.connect);
-      video.addEventListener('playing', clock.connect);
+      video.addEventListener('loadedmetadata', clock.connect, { signal });
+      video.addEventListener('playing', clock.connect, { signal });
     }
-    video.addEventListener('seeking', handleSeeking, { passive: true });
-    video.addEventListener('seeked', handleSeeked, { passive: true });
-    video.addEventListener('timeupdate', handleTick, { passive: true });
-    video.addEventListener('play', handleTick, { passive: true });
-    video.addEventListener('playing', handleTick, { passive: true });
-    video.addEventListener('pause', syncLoop, { passive: true });
-    video.addEventListener('ended', syncLoop, { passive: true });
-    video.addEventListener('ratechange', handleTick, { passive: true });
-    video.addEventListener('loadedmetadata', handleTick, { passive: true });
-    document.addEventListener('visibilitychange', handleVisibility);
+    video.addEventListener('seeking', handleSeeking, passive);
+    video.addEventListener('seeked', handleSeeked, passive);
+    for (const event of ['timeupdate', 'play', 'playing', 'ratechange', 'loadedmetadata']) {
+      video.addEventListener(event, handleTick, passive);
+    }
+    video.addEventListener('pause', syncLoop, passive);
+    video.addEventListener('ended', syncLoop, passive);
+    document.addEventListener('visibilitychange', handleVisibility, { signal });
 
     replay.seek(video.currentTime, false, video.duration);
     syncLoop();
 
     return (): void => {
+      listeners.abort();
       stopLoop();
       stopWatchingClock?.();
       replayRef.current = null;
       replay.dispose();
-      if (clock) {
-        video.removeEventListener('loadedmetadata', clock.connect);
-        video.removeEventListener('playing', clock.connect);
-      }
-      video.removeEventListener('seeking', handleSeeking);
-      video.removeEventListener('seeked', handleSeeked);
-      video.removeEventListener('timeupdate', handleTick);
-      video.removeEventListener('play', handleTick);
-      video.removeEventListener('playing', handleTick);
-      video.removeEventListener('pause', syncLoop);
-      video.removeEventListener('ended', syncLoop);
-      video.removeEventListener('ratechange', handleTick);
-      video.removeEventListener('loadedmetadata', handleTick);
-      document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [channelId, clock, source, video]);
+  }, [channelId, clock, onAppend, onReplace, source, video]);
 
   return { loadPrevious, video, clock: segments };
 }

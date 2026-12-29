@@ -70,23 +70,22 @@ export function createChatSearchIndex() {
     else map.delete(key);
   };
 
-  const selectTop = (map: Map<string, number>, limit = TopLimit): [string, number][] => {
+  const selectTop = (map: Map<string, number>): [string, number][] => {
     const top: [string, number][] = [];
     for (const [key, count] of map) {
-      if (top.length === limit) {
-        const last = top[limit - 1];
+      if (top.length === TopLimit) {
+        const last = top[TopLimit - 1];
         if (count < last[1] || (count === last[1] && key >= last[0])) continue;
       }
 
-      let slot = top.length < limit ? top.length : limit - 1;
+      let slot = top.length < TopLimit ? top.length : TopLimit - 1;
       while (slot > 0) {
         const previous = top[slot - 1];
         if (count < previous[1] || (count === previous[1] && key >= previous[0])) break;
+        top[slot] = previous;
         slot -= 1;
       }
 
-      if (top.length < limit) top.push([key, count]);
-      for (let i = top.length - 1; i > slot; i -= 1) top[i] = top[i - 1];
       top[slot] = [key, count];
     }
     return top;

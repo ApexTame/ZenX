@@ -1,5 +1,5 @@
 import { readEditorText } from '~/common/chat/chatEditor';
-import { getChatHostFiber, watchChatInputs } from '~/common/chat/chatHost';
+import { claimChatKey, getChatHostFiber, watchChatInputs } from '~/common/chat/chatHost';
 import { findReactComponent, watchReactHost } from '~/composables/UseReactHook';
 import { captureDraft, restoreDraft, type MessageDraft } from '~/modules/chat/messageDraft';
 
@@ -11,8 +11,7 @@ interface ChannelHistory {
 const historyLimit = 50;
 const channelLimit = 50;
 
-function suggestionsOpen(input: HTMLElement, host: HTMLElement): boolean {
-  if (readEditorText(input).startsWith('/')) return true;
+function suggestionsOpen(host: HTMLElement): boolean {
   const native = findReactComponent<Record<string, unknown>>(
     (fiber) => fiber.memoizedProps?.id === 'chat-emote-suggestion-panel',
     getChatHostFiber(host),
@@ -48,9 +47,9 @@ export function startSentMessageHistory(): () => void {
       { document: host.ownerDocument, id: 'send-message-button' },
     );
 
-    const remember = (): void => {
+    const remember = (text?: string): void => {
       if (sendButton?.disabled || sendButton?.getAttribute('aria-disabled') === 'true') return;
-      const message = captureDraft(input);
+      const message = captureDraft(input, text);
       if (!message.text || message.text.startsWith('/')) return;
       if (history.at(-1)?.text !== message.text) {
         ownedDrafts.add(message);
@@ -65,19 +64,16 @@ export function startSentMessageHistory(): () => void {
       if (!(event.target instanceof Node)) return;
       if (!input.contains(event.target) || event.isComposing) return;
 
-      if (event.key === 'Enter') {
-        if (!event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !suggestionsOpen(input, host)) {
-          remember();
-        }
-        return;
-      }
-      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || suggestionsOpen(input, host)) return;
+      if (event.key !== 'Enter' && event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
 
+      const text = readEditorText(input);
+      if (text.startsWith('/') || suggestionsOpen(host)) return;
+      if (event.key === 'Enter') return remember(text);
       if (!history.length || (index === -1 && event.key === 'ArrowDown')) return;
 
       if (event.key === 'ArrowUp') {
-        if (index === -1) draft = captureDraft(input);
+        if (index === -1) draft = captureDraft(input, text);
         index = index === -1 ? history.length - 1 : Math.max(0, index - 1);
         restoreDraft(input, history[index]);
       } else {
@@ -85,8 +81,7 @@ export function startSentMessageHistory(): () => void {
         restoreDraft(input, index < history.length ? history[index] : (draft ?? { text: '' }));
         if (index === history.length) index = -1;
       }
-      event.preventDefault();
-      event.stopImmediatePropagation();
+      claimChatKey(event);
     };
 
     const onClick = (event: MouseEvent): void => {

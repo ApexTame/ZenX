@@ -32,12 +32,17 @@ export function readKeywordRules(): KeywordModerationRule[] | null | undefined {
   return snapshot;
 }
 
-export async function getKeywordRules(): Promise<KeywordModerationRule[]> {
-  const records = await database.keywordRules.toArray();
-  const rules = records.filter(isKeywordModerationRule);
-  if (rules.length !== records.length)
-    log.warn('Skipped malformed keyword moderation rules.', records.length - rules.length);
-  return rules;
+async function loadKeywordRules(): Promise<KeywordModerationRule[] | null> {
+  try {
+    const records = await database.keywordRules.toArray();
+    const rules = records.filter(isKeywordModerationRule);
+    if (rules.length !== records.length)
+      log.warn('Skipped malformed keyword moderation rules.', records.length - rules.length);
+    return rules;
+  } catch (error: unknown) {
+    log.warn('Could not read keyword rules. Automatic moderation is paused.', error);
+    return null;
+  }
 }
 
 function publishRules(rules: KeywordModerationRule[] | null): void {
@@ -57,12 +62,7 @@ export function retryKeywordRules(): void {
     publishRules(null);
     return;
   }
-  subscription = liveQuery(() =>
-    getKeywordRules().catch((error: unknown) => {
-      log.warn('Could not read keyword rules. Automatic moderation is paused.', error);
-      return null;
-    }),
-  ).subscribe(publishRules);
+  subscription = liveQuery(loadKeywordRules).subscribe(publishRules);
 }
 
 export function subscribeKeywordRules(listener: () => void): () => void {

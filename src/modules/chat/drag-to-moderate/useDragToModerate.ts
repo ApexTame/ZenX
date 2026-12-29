@@ -161,7 +161,7 @@ export function useDragToModerate({ busy, banned, onBan, onDelete, onTimeout, on
       const current = getDragToModerateAction(endPosition, options);
       const cell = visibleCell.current;
       updatePosition(0);
-      if (busy || current !== action || !cell || !isPreviewVisible(cell)) return;
+      if (busy || !action || current !== action || !cell || !isPreviewVisible(cell)) return;
       if (action.kind === 'delete') onDelete?.();
       if (action.kind === 'timeout') onTimeout(action.minutes);
       if (action.kind === 'ban') onBan();

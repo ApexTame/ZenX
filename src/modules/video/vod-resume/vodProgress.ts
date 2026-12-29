@@ -13,15 +13,6 @@ export function getVodIdFromUrl(value: string, baseUrl = 'https://kick.com'): st
   }
 }
 
-export function formatVodProgress(seconds: number): string {
-  const totalSeconds = Math.max(0, Math.floor(seconds));
-  const hours = Math.floor(totalSeconds / 3_600);
-  const minutes = Math.floor((totalSeconds % 3_600) / 60);
-  const remainingSeconds = totalSeconds % 60;
-  const time = [minutes, remainingSeconds].map((part) => String(part).padStart(2, '0')).join(':');
-  return hours ? `${String(hours).padStart(2, '0')}:${time}` : time;
-}
-
 export function isVodProgressCurrent(progress: VodProgressRecord): boolean {
   return Date.now() - progress.updatedAt <= VodProgressMaxAge;
 }

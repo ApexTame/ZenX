@@ -1,7 +1,9 @@
+import { sleepAbortable } from '~/lib/http';
 import { getChannel } from '~/lib/Kick/getChannel';
 import { getReplayChatSample } from '~/lib/Kick/getChat';
 import { getVodReplaySource } from '~/lib/Kick/getVideo';
 import { log } from '~/lib/logger';
+import { createStoreNotifier } from '~/store/changeNotifier';
 import { getEmoteLoadState, getLoadedEmotes, subscribeToEmotes } from '~/store/emotes/emoteStore';
 import { analyzeTimelineSample, createTimelineBin, getTimelineEmotes, getTimelineMarkers } from './vodChatTimeline';
 import type { TimelineBin, TimelineMarker } from './vodChatTimeline';
@@ -28,21 +30,6 @@ const emptySnapshot = (): HeatmapSnapshot => ({
 const durationMatches = (first: number, second: number): boolean =>
   first > 0 && second > 0 && Math.abs(first - second) <= Math.max(5, Math.max(first, second) * 0.02);
 
-function yieldToPlayer(signal: AbortSignal, delay = 0): Promise<void> {
-  signal.throwIfAborted();
-  return new Promise((resolve, reject) => {
-    const abort = (): void => {
-      clearTimeout(timer);
-      reject(signal.reason);
-    };
-    const timer = setTimeout(() => {
-      signal.removeEventListener('abort', abort);
-      resolve();
-    }, delay);
-    signal.addEventListener('abort', abort, { once: true });
-  });
-}
-
 function buildBins(duration: number): TimelineBin[] {
   const count = Math.min(96, Math.max(24, Math.ceil(duration / 300)));
   return Array.from({ length: count }, (_, index) =>
@@ -55,17 +42,13 @@ export function createVodChatHeatmapStore() {
   let authoritativeDuration = false;
   let controller: AbortController | null = null;
   let stopEmotes: (() => void) | null = null;
-  const listeners = new Set<() => void>();
+  const { subscribe, notify, clear } = createStoreNotifier((error) =>
+    log.warn('Could not update a VOD timeline listener', error),
+  );
   const cache = new Map<string, { snapshot: HeatmapSnapshot; authoritativeDuration: boolean }>();
   const publish = (next: HeatmapSnapshot): void => {
     snapshot = next;
-    listeners.forEach((listener) => {
-      try {
-        listener();
-      } catch (error) {
-        log.warn('Could not update a VOD timeline listener', error);
-      }
-    });
+    notify();
   };
   const cancel = (): void => {
     stopEmotes?.();
@@ -181,10 +164,10 @@ export function createVodChatHeatmapStore() {
 
       // Retry any isolated bins that hit transient rate limiting during the initial sweep.
       if (failed.size > 0 && failed.size <= Math.ceil(count * 0.35)) {
-        await yieldToPlayer(signal, 1_200);
+        await sleepAbortable(1_200, signal);
         for (const index of [...failed]) {
           await sampleBin(index);
-          if (failed.size > 0) await yieldToPlayer(signal, 150);
+          if (failed.size > 0) await sleepAbortable(150, signal);
         }
         signal.throwIfAborted();
       }
@@ -209,7 +192,7 @@ export function createVodChatHeatmapStore() {
             analyzedWith[index] = loadedEmotes;
           }
           if (performance.now() - chunkStarted >= 6) {
-            await yieldToPlayer(signal);
+            await sleepAbortable(0, signal);
             signal.throwIfAborted();
             chunkStarted = performance.now();
           }
@@ -267,17 +250,12 @@ export function createVodChatHeatmapStore() {
 
   return {
     getSnapshot: (): HeatmapSnapshot => snapshot,
-    subscribe: (listener: () => void): (() => void) => {
-      listeners.add(listener);
-      return (): void => {
-        listeners.delete(listener);
-      };
-    },
+    subscribe,
     load,
     dispose: (): void => {
       cancel();
       authoritativeDuration = false;
-      listeners.clear();
+      clear();
       cache.clear();
     },
   };

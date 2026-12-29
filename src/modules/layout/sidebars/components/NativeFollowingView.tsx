@@ -139,34 +139,32 @@ export class NativeFollowingView extends Component<NativeFollowingViewProps, Nat
     this.props.onSetLimit(Math.max(5, sorted.length));
   }
 
-  private renderPagination(children: ReactNode, count: number, limit: number, custom: boolean): ReactNode {
-    if (Array.isArray(children)) return children.map((child) => this.renderPagination(child, count, limit, custom));
+  private renderPagination(children: ReactNode, count: number, limit: number): ReactNode {
+    if (Array.isArray(children)) return children.map((child) => this.renderPagination(child, count, limit));
     if (!isValidElement<Record<string, unknown>>(children)) return children;
 
     const testId = children.props['data-testid'];
     if (testId === 'sidebar-show-more-following' || testId === 'sidebar-show-less-following') {
       if (this.state.view?.searchQuery) return null;
-      if (custom) {
-        const isMore = testId === 'sidebar-show-more-following';
-        if (isMore ? count <= limit : limit <= 5) return null;
-        return {
-          ...children,
-          props: {
-            ...children.props,
-            onClick: () => {
-              const next = isMore ? limit + 5 : Math.max(5, limit - 5);
-              this.props.onSetLimit(next);
-              this.setState({ limit: next, manualLimit: true });
-            },
+      const isMore = testId === 'sidebar-show-more-following';
+      if (isMore ? count <= limit : limit <= 5) return null;
+      return {
+        ...children,
+        props: {
+          ...children.props,
+          onClick: () => {
+            const next = isMore ? limit + 5 : Math.max(5, limit - 5);
+            this.props.onSetLimit(next);
+            this.setState({ limit: next, manualLimit: true });
           },
-        };
-      }
+        },
+      };
     }
 
     return 'children' in children.props
       ? replaceNativeSidebarChildren(
           children,
-          this.renderPagination(children.props.children as ReactNode, count, limit, custom),
+          this.renderPagination(children.props.children as ReactNode, count, limit),
         )
       : children;
   }
@@ -319,11 +317,7 @@ export class NativeFollowingView extends Component<NativeFollowingViewProps, Nat
     const custom = view.tabs || view.sort || Boolean(view.favorites) || view.autoExpand || searching;
     const model = buildFollowingModel(view);
     const limit = searching ? model.sorted.length : this.resolveLimit(view, model.sorted.length);
-    return this.renderPagination(
-      this.renderFollowing(this.props.children, view, model, limit, custom),
-      model.sorted.length,
-      limit,
-      custom,
-    );
+    const following = this.renderFollowing(this.props.children, view, model, limit, custom);
+    return custom ? this.renderPagination(following, model.sorted.length, limit) : following;
   }
 }

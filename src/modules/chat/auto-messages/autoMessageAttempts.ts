@@ -25,7 +25,6 @@ function readEntries(value: unknown, now: number): Attempt[] {
     const entry = asRecord(value);
     return typeof entry?.key === 'string' &&
       typeof entry.at === 'number' &&
-      Number.isFinite(entry.at) &&
       entry.at <= now &&
       entry.at > now - retention
       ? [{ key: entry.key, at: entry.at }]

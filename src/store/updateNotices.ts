@@ -22,10 +22,8 @@ export interface UpdateNoticeState {
 export const SeenUpdatesSettingId = 'zenx-seen-updates';
 
 function normalizeModuleIds(moduleIds: Iterable<string>): string[] {
-  const unique = new Set<string>();
-  for (const id of moduleIds) {
-    if (typeof id === 'string' && id.length > 0) unique.add(id);
-  }
+  const unique = new Set(moduleIds);
+  unique.delete('');
   return [...unique].sort();
 }
 

@@ -69,7 +69,6 @@
   max-height: calc(100vh - 16px);
   overflow: hidden;
   resize: both;
-  box-shadow: var(--zenx-shadow-elevated);
   color: var(--zenx-text);
   font: 13px/1.5 var(--zenx-font-family);
   animation: zenx-settings-layer-in 160ms var(--zenx-ease);
@@ -228,8 +227,6 @@
   position: fixed;
   z-index: 100000;
   padding: 6px 12px;
-  border: 1px solid var(--zenx-border);
-  border-radius: var(--zenx-radius-large);
   @include surfaces.popover;
   box-shadow: 0 4px 16px rgb(0 0 0 / 30%);
   pointer-events: none;

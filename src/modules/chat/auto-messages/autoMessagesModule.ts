@@ -11,7 +11,6 @@ export default defineModule(AutoMessagesSettingId, ['Chat', 'General'], {
     'auto-messages-editor': editor({
       label: 'Saved Messages',
       description: 'Choose what to send and when.',
-      placement: 'inline',
       buttonLabel: 'Manage',
       editor: AutoMessagesEditor,
     }),

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 const UserScrollWindowMs = 400;
 const ScrollUpKeys = new Set(['ArrowUp', 'PageUp', 'Home']);
 
-function getChatItemKey(item: ChatFeedItem): string {
+export function getChatItemKey(item: ChatFeedItem): string {
   return `${item.kind}-${item.id}`;
 }
 
@@ -260,30 +260,23 @@ export function useChatScroll(
       if (element.scrollTop > 0) pause(element);
     };
 
-    element.addEventListener('wheel', onWheel, { passive: true });
-    element.addEventListener('pointerdown', onPointerDown, { passive: true });
-    element.addEventListener('touchmove', onTouchMove, { passive: true });
-    element.addEventListener('keydown', onKeyDown, { passive: true });
-    ownerWindow.addEventListener('pointermove', onPointerMove, { passive: true });
-    ownerWindow.addEventListener('pointerup', onPointerEnd, { passive: true });
-    ownerWindow.addEventListener('pointercancel', onPointerEnd, { passive: true });
-    ownerWindow.addEventListener('blur', onPointerEnd, { passive: true });
-    ownerWindow.addEventListener('touchend', onTouchEnd, { passive: true });
-    ownerWindow.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    const listeners = new AbortController();
+    const options = { passive: true, signal: listeners.signal };
+    element.addEventListener('wheel', onWheel, options);
+    element.addEventListener('pointerdown', onPointerDown, options);
+    element.addEventListener('touchmove', onTouchMove, options);
+    element.addEventListener('keydown', onKeyDown, options);
+    ownerWindow.addEventListener('pointermove', onPointerMove, options);
+    ownerWindow.addEventListener('pointerup', onPointerEnd, options);
+    ownerWindow.addEventListener('pointercancel', onPointerEnd, options);
+    ownerWindow.addEventListener('blur', onPointerEnd, options);
+    ownerWindow.addEventListener('touchend', onTouchEnd, options);
+    ownerWindow.addEventListener('touchcancel', onTouchEnd, options);
 
     return (): void => {
       scrollbarDragging.current = false;
       touchActive.current = false;
-      element.removeEventListener('wheel', onWheel);
-      element.removeEventListener('pointerdown', onPointerDown);
-      element.removeEventListener('touchmove', onTouchMove);
-      element.removeEventListener('keydown', onKeyDown);
-      ownerWindow.removeEventListener('pointermove', onPointerMove);
-      ownerWindow.removeEventListener('pointerup', onPointerEnd);
-      ownerWindow.removeEventListener('pointercancel', onPointerEnd);
-      ownerWindow.removeEventListener('blur', onPointerEnd);
-      ownerWindow.removeEventListener('touchend', onTouchEnd);
-      ownerWindow.removeEventListener('touchcancel', onTouchEnd);
+      listeners.abort();
     };
   }, [finishGesture, pause]);
 

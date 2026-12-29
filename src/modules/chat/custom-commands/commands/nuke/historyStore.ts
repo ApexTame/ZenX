@@ -1,6 +1,6 @@
+import { isProtectedChatter } from '~/common/chat/protectedRoles';
 import type { ChatMessage, ChatModerationState } from '~/types/chat';
 import type { ChatModerationAction } from '~/types/events';
-import { isProtectedChatter } from './matcher';
 import { MaxPastSeconds } from './settings';
 import type { NukePreview, NukePreviewCounts, NukeRequest } from './types';
 
@@ -131,7 +131,6 @@ export class NukeHistoryStore {
     };
     let counts = read();
     return {
-      ...counts,
       request,
       getSnapshot: () => counts,
       subscribe: (listener) => {

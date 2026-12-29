@@ -1,4 +1,5 @@
 import type { ChatTimeline } from '~/common/chat/chatTimeline';
+import { isProtectedChatter } from '~/common/chat/protectedRoles';
 import { formatLocaleNumber } from '~/common/locale';
 import { clearModeratedUser, hideModeratedMessage, hideModeratedUser } from '~/db/moderation';
 import { HttpError } from '~/lib/http';
@@ -7,7 +8,7 @@ import { log } from '~/lib/logger';
 import type { ChatMessage, ChatModerationState } from '~/types/chat';
 import type { ChatModerationAction } from '~/types/events';
 import { NukeHistoryStore } from './historyStore';
-import { compileNukeMatcher, isProtectedChatter, isStaffOrMod } from './matcher';
+import { compileNukeMatcher } from './matcher';
 import { NukeRateLimiter } from './rateLimiter';
 import { formatDurationShort, formatTimeoutShort } from './settings';
 import type { NukeActionDetail, NukePreview, NukeRequest, NukeSnapshot, NukeWatchSnapshot } from './types';
@@ -42,7 +43,6 @@ interface ChannelSession {
   nextRunId: number;
   watches: Map<number, ActiveWatch>;
   undoStore: NukeUndoStore;
-  undoing: boolean;
   undoAbort: AbortController | null;
   limiter: NukeRateLimiter;
   backoffTimer: ReturnType<typeof setTimeout> | null;
@@ -90,7 +90,7 @@ function buildSnapshot(session: ChannelSession): NukeSnapshot {
     });
   }
 
-  return { watches, undoStack: session.undoStore.getSummaries(), undoing: session.undoing };
+  return { watches, undoStack: session.undoStore.getSummaries(), undoing: Boolean(session.undoAbort) };
 }
 
 function getOrCreateSession(key: string): ChannelSession {
@@ -102,7 +102,6 @@ function getOrCreateSession(key: string): ChannelSession {
     nextRunId: 1,
     watches: new Map(),
     undoStore: new NukeUndoStore(),
-    undoing: false,
     undoAbort: null,
     limiter: new NukeRateLimiter(),
     backoffTimer: null,
@@ -234,9 +233,9 @@ export function createNukeEngine(options: NukeEngineOptions) {
     dispatch: (signal: AbortSignal, dispatchedAt: number) => Promise<void> | null,
   ): Promise<number | null> {
     const { signal } = controller;
-    for (let attempt = 0; attempt <= MaxRetriesOn429; attempt += 1) {
-      const acquired = await session.limiter.acquire(signal);
-      if (!acquired || signal.aborted) return null;
+    for (let attempt = 0; ; attempt += 1) {
+      await session.limiter.acquire(signal);
+      if (signal.aborted) return null;
       if (!activeHost()) {
         controller.abort();
         return null;
@@ -279,10 +278,9 @@ export function createNukeEngine(options: NukeEngineOptions) {
         signal.removeEventListener('abort', abort);
       }
     }
-    return null;
   }
 
-  async function processTarget(watch: ActiveWatch, message: ChatMessage): Promise<boolean> {
+  async function processTarget(watch: ActiveWatch, message: ChatMessage): Promise<void> {
     const { request } = watch;
     const { id, username } = message.sender;
     const eligible = (): boolean => {
@@ -306,7 +304,7 @@ export function createNukeEngine(options: NukeEngineOptions) {
     if (!eligible()) {
       watch.skipped += 1;
       if (watch.watchUntil > 0 && watch.nextIndex === watch.queue.length) notifySession(session);
-      return true;
+      return;
     }
 
     const restriction: UndoRestriction | null =
@@ -334,7 +332,7 @@ export function createNukeEngine(options: NukeEngineOptions) {
       if (dispatchedAt === null || restriction?.replaced || !activeHost()) {
         watch.skipped += 1;
         if (watch.watchUntil > 0) notifySession(session);
-        return !watch.abortController.signal.aborted;
+        return;
       }
       watch.succeeded += 1;
 
@@ -351,14 +349,11 @@ export function createNukeEngine(options: NukeEngineOptions) {
       const actionId = restriction ? `zenx-nuke-${watch.id}-${watch.startedAt}-${message.id}` : `deleted-${message.id}`;
       confirmAction(message, restriction?.state ?? 'deleted', request, actionId, dispatchedAt);
       notifySession(session);
-      return true;
     } catch (error) {
       watch.failed += 1;
       const detail = error instanceof Error ? error.message : 'Kick rejected the action.';
       log.info(`[Nuke #${watch.id}] Skipped target ${message.sender.username} (${watch.request.action})`, { detail });
-      if (watch.abortController.signal.aborted) return false;
-      notifySession(session);
-      return true;
+      if (!watch.abortController.signal.aborted) notifySession(session);
     } finally {
       if (restriction) session.undoStore.pending.delete(restriction);
     }
@@ -375,7 +370,7 @@ export function createNukeEngine(options: NukeEngineOptions) {
         }
         const target = watch.nextIndex < watch.queue.length ? watch.queue[watch.nextIndex++]! : null;
         if (!target) break;
-        if (!(await processTarget(watch, target))) break;
+        await processTarget(watch, target);
       }
     };
 
@@ -434,10 +429,7 @@ export function createNukeEngine(options: NukeEngineOptions) {
       };
     },
 
-    preview(
-      request: NukeRequest,
-      canModerate: (message: ChatMessage) => boolean = options.canModerate,
-    ): NukePreview | null {
+    preview(request: NukeRequest, canModerate: (message: ChatMessage) => boolean): NukePreview | null {
       try {
         return history.preview(request, compileNukeMatcher(request.pattern), canModerate);
       } catch {
@@ -509,7 +501,7 @@ export function createNukeEngine(options: NukeEngineOptions) {
         stopWatch(watch);
         return;
       }
-      if (!session.watches.size && !session.undoing) throw new Error('There are no active nukes running.');
+      if (!session.watches.size && !session.undoAbort) throw new Error('There are no active nukes running.');
       log.info(`[Nuke] Stopped all active watches in #${channel}`, { count: session.watches.size });
       session.watches.forEach(stopWatch);
       session.undoAbort?.abort();
@@ -541,7 +533,7 @@ export function createNukeEngine(options: NukeEngineOptions) {
     undo(id: number | null = null): void {
       if (disposed) return;
       if (!options.canRun()) throw new Error('Moderator access is required.');
-      if (session.undoing) throw new Error('An undo is already running. Use /nuke stop to cancel.');
+      if (session.undoAbort) throw new Error('An undo is already running. Use /nuke stop to cancel.');
 
       const batch = session.undoStore.findBatch(id);
       if (!batch) throw new Error('There are no confirmed bans or timeouts to undo.');
@@ -557,12 +549,11 @@ export function createNukeEngine(options: NukeEngineOptions) {
           current.moderationState !== record.state
         )
           return false;
-        return !isStaffOrMod(current) && owner.options.canModerate(current);
+        return !isProtectedChatter(current, 'mods') && owner.options.canModerate(current);
       };
       const targets = [...batch.restrictions.values()].filter(canUndo);
       if (!targets.length) throw new Error('There are no remaining restrictions from that nuke to undo.');
 
-      session.undoing = true;
       const controller = new AbortController();
       session.undoAbort = controller;
       notifySession(session);
@@ -613,7 +604,6 @@ export function createNukeEngine(options: NukeEngineOptions) {
           }
         } finally {
           session.undoStore.pruneEmpty(batch);
-          session.undoing = false;
           session.undoAbort = null;
           notifySession(session);
           log.info(`[Nuke #${batch.id}] Undo finished in #${channel}`, { succeeded, failed });

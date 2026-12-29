@@ -22,7 +22,7 @@ export default function VodDownloaderPanel({ playback, host, onClose }: VodDownl
     fileName,
     start,
     end,
-    state,
+    downloading,
     error,
     rangeError,
     estimatedSize,
@@ -45,7 +45,7 @@ export default function VodDownloaderPanel({ playback, host, onClose }: VodDownl
           <span>Download VOD</span>
           <span className="zenx-downloader-channel">{playback.channelName}</span>
         </div>
-        <button aria-label="Close VOD downloader" disabled={state === 'downloading'} onClick={onClose}>
+        <button aria-label="Close VOD downloader" disabled={downloading} onClick={onClose}>
           <CloseIcon />
         </button>
       </div>
@@ -64,13 +64,13 @@ export default function VodDownloaderPanel({ playback, host, onClose }: VodDownl
         error={qualityError}
         onRetry={retryQualities}
         selectedId={selectedVariantId}
-        disabled={state === 'downloading'}
+        disabled={downloading}
         onSelect={selectQuality}
       />
 
       <VodDownloadOptions
         format={format}
-        disabled={state === 'downloading'}
+        disabled={downloading}
         hasDuration={playback.duration > 0}
         onFormatChange={setFormat}
         onFullVod={selectFullVod}
@@ -83,7 +83,7 @@ export default function VodDownloaderPanel({ playback, host, onClose }: VodDownl
           duration={playback.duration}
           start={start}
           end={end}
-          disabled={state === 'downloading' || !playback.duration}
+          disabled={downloading || !playback.duration}
           onChange={(nextStart, nextEnd) => {
             setRange({ start: nextStart, end: nextEnd });
           }}
@@ -105,7 +105,7 @@ export default function VodDownloaderPanel({ playback, host, onClose }: VodDownl
       </div>
 
       <VodDownloadActions
-        downloading={state === 'downloading'}
+        downloading={downloading}
         progress={progressPercent}
         label={downloadLabel}
         disabledReason={disabledReason}

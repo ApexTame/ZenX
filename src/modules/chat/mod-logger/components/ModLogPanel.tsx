@@ -5,6 +5,7 @@ import SearchIcon from '~/assets/Icons/ControlIcons/SearchIcon';
 import ResetIcon from '~/assets/Icons/ActionIcons/ResetIcon';
 import { Tooltip } from '~/UI/Tooltip';
 import type { EmoteMap } from '~/types/emotes';
+import { modLogTabTitles } from '~/modules/chat/mod-logger/modLogEntries';
 import type { ModerationLogEntry, ModerationLogTab } from '~/modules/chat/mod-logger/modLogEntries';
 
 interface ModLogPanelProps {
@@ -19,12 +20,6 @@ interface ModLogPanelProps {
   onClear: () => void;
   onClose: () => void;
 }
-
-const titles: Record<ModerationLogTab, string> = {
-  all: 'All actions',
-  deleted: 'Deleted messages',
-  sanctions: 'Timeouts & bans',
-};
 
 const emptyMessages: Record<ModerationLogTab, string> = {
   all: 'No moderation actions yet',
@@ -50,7 +45,7 @@ export function ModLogPanel({
       <div className="zenx-mod-logger-clip">
         <div className="zenx-mod-logger-panel" role="region" aria-labelledby={`${id}-title`}>
           <div className="zenx-mod-logger-header">
-            <span id={`${id}-title`}>{titles[tab]}</span>
+            <span id={`${id}-title`}>{modLogTabTitles[tab]}</span>
             <div className="zenx-mod-logger-tools">
               <Tooltip content="Clear recorded history" placement="bottom">
                 <button
@@ -82,7 +77,7 @@ export function ModLogPanel({
               onChange={(event) => onQueryChange(event.currentTarget.value)}
             />
           </div>
-          <div key={tab} className="zenx-mod-logger-list" role="list" aria-label={titles[tab]}>
+          <div key={tab} className="zenx-mod-logger-list" role="list" aria-label={modLogTabTitles[tab]}>
             {open &&
               (entries.length ? (
                 entries.map((entry) => <ModLogRow key={entry.id} entry={entry} emotes={emotes} />)

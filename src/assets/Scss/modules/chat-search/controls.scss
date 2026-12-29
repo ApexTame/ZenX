@@ -1,3 +1,5 @@
+@use '../../ui/defaults';
+
 .zenx-search-controls {
   display: flex;
   flex-direction: column;
@@ -43,19 +45,8 @@
     }
 
     input {
-      flex: 1;
-      min-width: 0;
-      height: 100%;
-      padding: 0;
-      color: var(--zenx-text);
-      background: transparent;
-      border: 0;
-      outline: 0;
       font: inherit;
-
-      &::placeholder {
-        color: var(--zenx-text-subtle);
-      }
+      @include defaults.search-input;
     }
   }
 

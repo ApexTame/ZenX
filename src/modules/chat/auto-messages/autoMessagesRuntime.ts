@@ -25,6 +25,7 @@ import {
 } from '~/modules/chat/auto-messages/autoMessageMatching';
 import type { AutoMessageEvent } from '~/modules/chat/auto-messages/autoMessageMatching';
 import type { AutoMessageRule } from '~/modules/chat/auto-messages/autoMessageRules';
+import { createStoreNotifier } from '~/store/changeNotifier';
 import type { RealtimeEvent } from '~/types/events';
 
 interface AutoMessagesStatus {
@@ -34,25 +35,20 @@ interface AutoMessagesStatus {
 }
 
 const statusState = { snapshot: { channel: '', message: 'Auto Messages is off.', error: false } };
-const statusListeners = new Set<() => void>();
+const statusNotifier = createStoreNotifier();
 
 function publishStatus(message: string, channel = '', error = false): void {
   const current = statusState.snapshot;
   if (current.message === message && current.channel === channel && current.error === error) return;
   statusState.snapshot = { channel, message, error };
-  statusListeners.forEach((listener) => listener());
+  statusNotifier.notify();
 }
 
 export function readAutoMessagesStatus(): AutoMessagesStatus {
   return statusState.snapshot;
 }
 
-export function subscribeAutoMessagesStatus(listener: () => void): () => void {
-  statusListeners.add(listener);
-  return (): void => {
-    statusListeners.delete(listener);
-  };
-}
+export const subscribeAutoMessagesStatus = statusNotifier.subscribe;
 
 function currentRoute() {
   return getKickRoute(location.pathname, location.search, location.hostname);
@@ -101,10 +97,11 @@ function startChat(chat: NativeChatInput, rules: AutoMessageRule[]): () => void 
         if (!active()) return;
         const seen = new Set(history.slice(-2_000).map(({ id }) => autoMessageFingerprint(`message:${id}`)));
         let connected = false;
-        let pending: { event: AutoMessageEvent; cancelled: boolean } | undefined;
-        const deleted = (event: AutoMessageEvent): boolean =>
-          event.messageId !== undefined && isChatMessageDeleted(channel.chatroom.id, event.messageId);
-        const send = async (rule: AutoMessageRule, event: AutoMessageEvent): Promise<void> => {
+        let pending: { event: AutoMessageEvent | null; cancelled: boolean } | undefined;
+        const deleted = (event: AutoMessageEvent | null): boolean =>
+          event?.messageId !== undefined && isChatMessageDeleted(channel.chatroom.id, event.messageId);
+        const send = async (rule: AutoMessageRule, event: AutoMessageEvent | null): Promise<void> => {
+          const triggerId = event?.id ?? `interval:${Date.now()}`;
           if (!usable() || !connected || pending || !navigator.onLine || deleted(event)) return;
           const cooldown = rule.trigger === 'interval' ? rule.intervalMinutes * 60_000 : rule.cooldownSeconds * 1_000;
           if (isAutoMessageCoolingDown(user.id, channel.chatroom.id, rule.id, cooldown, roomSpacing)) return;
@@ -125,8 +122,9 @@ function startChat(chat: NativeChatInput, rules: AutoMessageRule[]): () => void 
                 return;
               }
               if (!usable() || !connected || attempt.cancelled || deleted(event)) return;
+              const context = event ?? { username: '', message: '', count: 0 };
               const content = encodeAutoMessageEmotes(
-                formatAutoMessage(rule.message, { ...event, channel: channel.slug }),
+                formatAutoMessage(rule.message, { ...context, channel: channel.slug }),
                 rule.emotes,
               );
               if (!content || content.length > 500 || content.startsWith('/')) {
@@ -142,7 +140,7 @@ function startChat(chat: NativeChatInput, rules: AutoMessageRule[]): () => void 
                   connected &&
                   !attempt.cancelled &&
                   !deleted(event) &&
-                  claimAutoMessageAttempt(user.id, channel.chatroom.id, rule.id, event.id, cooldown, roomSpacing),
+                  claimAutoMessageAttempt(user.id, channel.chatroom.id, rule.id, triggerId, cooldown, roomSpacing),
               );
               if (usable()) publishStatus(`Sent ${rule.name || 'an automatic message'}.`, channel.slug);
             });
@@ -158,7 +156,7 @@ function startChat(chat: NativeChatInput, rules: AutoMessageRule[]): () => void 
         const onEvent = (wire: RealtimeEvent): void => {
           if (!active()) return;
           // Only chat messages and KICKs gifts have a source subject to chat moderation.
-          if (!wire.message && pending?.event.messageId) {
+          if (!wire.message && pending?.event?.messageId) {
             const name = getWireEventName(wire.name);
             if (name === 'MessageDeletedEvent') {
               if (deleted(pending.event)) pending.cancelled = true;
@@ -181,7 +179,6 @@ function startChat(chat: NativeChatInput, rules: AutoMessageRule[]): () => void 
           const event = parseAutoMessageEvent(wire);
           if (!event || event.userId === user.id || event.username.toLowerCase() === user.username.toLowerCase())
             return;
-          if (event.kind === 'message' && event.createdAt === null) return;
           if (event.createdAt !== null && (!Number.isFinite(event.createdAt) || event.createdAt < startedAt)) return;
           const key = autoMessageFingerprint(`${event.kind}:${event.id}`);
           if (seen.has(key)) return;
@@ -194,16 +191,7 @@ function startChat(chat: NativeChatInput, rules: AutoMessageRule[]): () => void 
           const timer = window.setTimeout(() => {
             timers.delete(timer);
             if (signal.aborted) return;
-            const event: AutoMessageEvent = {
-              id: `interval:${Date.now()}`,
-              kind: 'message',
-              userId: null,
-              username: '',
-              message: '',
-              count: 0,
-              createdAt: null,
-            };
-            send(rule, event).finally(() => {
+            send(rule, null).finally(() => {
               if (!signal.aborted && chat.input.isConnected) schedule(rule);
             });
           }, delay);

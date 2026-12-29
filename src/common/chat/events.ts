@@ -52,14 +52,13 @@ function parseCelebration(record: Record<string, unknown>): ChatEvent | null {
   if (getString(message, 'type') !== 'celebration' || celebration?.type !== 'subscription_renewed') return null;
 
   const sender = parseChatSender(message.sender);
-  const username = sender?.username ?? '';
-  const months = celebration ? getNumber(celebration, 'total_months') || getNumber(celebration, 'totalMonths') : 0;
-  if (!sender || !username || !months) return null;
+  const months = getNumber(celebration, 'total_months') || getNumber(celebration, 'totalMonths');
+  if (!sender || !months) return null;
 
   return {
     kind: 'celebration',
-    id: getString(message, 'id') || getEventId('celebration', message, username),
-    username,
+    id: getString(message, 'id') || getEventId('celebration', message, sender.username),
+    username: sender.username,
     months,
     message: getString(message, 'content'),
     sender,

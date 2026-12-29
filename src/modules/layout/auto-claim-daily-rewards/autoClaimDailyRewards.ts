@@ -96,9 +96,7 @@ export function getDailyReward(challenges: unknown[]): DailyReward | null {
       typeof challenge.status === 'string' &&
       challenge.recurrence === 'daily' &&
       condition?.type === 'watch_time_minutes' &&
-      typeof condition.progress === 'number' &&
       Number.isFinite(condition.progress) &&
-      typeof condition.threshold === 'number' &&
       Number.isFinite(condition.threshold)
     ) {
       return value as DailyReward;

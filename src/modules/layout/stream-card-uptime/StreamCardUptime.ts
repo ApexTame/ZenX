@@ -1,4 +1,5 @@
 import { asRecord, isPlainObject } from '~/common/objects';
+import type { KickQuery } from '~/modules/layout/kickQueries';
 
 export interface StreamCardIdentity {
   streamId: string | null;
@@ -168,13 +169,7 @@ export function collectStreamStartTimes(value: unknown, now = Date.now()): Strea
 }
 
 export interface StreamStartTimeIndex {
-  indexQuery: (
-    queryKey: readonly unknown[],
-    data: unknown,
-    updatedAt?: number,
-    now?: number,
-    source?: object,
-  ) => boolean;
+  indexQuery: (source: KickQuery, updatedAt: number, now: number) => boolean;
   removeQuery: (source: object) => boolean;
   resolve: (identity: StreamCardIdentity) => number | null;
 }
@@ -206,9 +201,9 @@ export function createStreamStartTimeIndex(): StreamStartTimeIndex {
   };
 
   return {
-    indexQuery(queryKey, data, updatedAt = 0, now = Date.now(), source = queryKey): boolean {
-      if (data == null || isExcludedStreamQueryKey(queryKey)) return removeQuery(source);
-      const times = collectStreamStartTimes(data, now);
+    indexQuery(source, updatedAt, now): boolean {
+      if (isExcludedStreamQueryKey(source.queryKey)) return removeQuery(source);
+      const times = collectStreamStartTimes(source.state.data, now);
       if (!times.length) return removeQuery(source);
       const previous = byQuery.get(source);
       if (

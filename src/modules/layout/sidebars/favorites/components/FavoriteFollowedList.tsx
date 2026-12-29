@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import PinIcon from '~/assets/Icons/ActionIcons/PinIcon';
 import OfflineIcon from '~/assets/Icons/Kick/OfflineIcon';
+import { formatLocaleNumber } from '~/common/locale';
 import { useFollowedChannels } from '~/composables/useFollowedChannels';
 import { matchesFollowedChannel } from '~/modules/layout/sidebars/core/sidebarChannels';
 import type { SidebarFavoritesSettings } from '~/modules/layout/sidebars/core/sidebarTypes';
@@ -9,8 +10,6 @@ import { toggleSidebarFavorite } from '~/modules/layout/sidebars/favorites/favor
 import { LastLiveLabel } from '~/modules/layout/sidebars/last-live/components/LastLiveLabel';
 import { useLastLiveTime } from '~/modules/layout/sidebars/last-live/lastLiveStore';
 import type { FollowedChannel } from '~/types/channel';
-
-const viewerCountFormatter = new Intl.NumberFormat();
 
 function LazyLastLive({ channelSlug }: { channelSlug: string }): React.JSX.Element {
   const [visible, setVisible] = useState(false);
@@ -40,6 +39,7 @@ function FollowedChannelRow({
   channel: FollowedChannel;
   onPinResult: (error: string) => void;
 }): React.JSX.Element {
+  const viewers = channel.isLive && channel.showViewerCount ? formatLocaleNumber(channel.viewerCount) : null;
   return (
     <div className="zenx-favorites-channel">
       <FavoriteChannelIdentity username={channel.username} profilePicture={channel.profilePicture}>
@@ -55,13 +55,7 @@ function FollowedChannelRow({
         {channel.isLive ? (
           <>
             <span className="zenx-favorites-live" />
-            <span
-              title={
-                channel.showViewerCount ? `${viewerCountFormatter.format(channel.viewerCount)} viewers` : undefined
-              }
-            >
-              {channel.showViewerCount ? viewerCountFormatter.format(channel.viewerCount) : 'Live'}
-            </span>
+            <span title={viewers ? `${viewers} viewers` : undefined}>{viewers ?? 'Live'}</span>
           </>
         ) : (
           <>
@@ -101,7 +95,7 @@ export function FavoriteFollowedList({ settings }: { settings: SidebarFavoritesS
   useEffect(loadChannels, [loadChannels]);
 
   return (
-    <div className="zenx-favorites-following">
+    <div className="zenx-editor-list zenx-favorites-following">
       <span className="zenx-favorites-label">Following</span>
       <input
         aria-label="Find a followed channel to pin"
@@ -124,7 +118,7 @@ export function FavoriteFollowedList({ settings }: { settings: SidebarFavoritesS
           </button>
         </div>
       ) : matches.length ? (
-        <div className="zenx-favorites-followed">
+        <div className="zenx-editor-list zenx-favorites-followed">
           {matches.map((channel) => (
             <FollowedChannelRow key={channel.channelSlug} channel={channel} onPinResult={setPinError} />
           ))}

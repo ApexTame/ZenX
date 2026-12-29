@@ -1,3 +1,6 @@
+@use '../../ui/avatar';
+@use '../../ui/defaults';
+
 .zenx-emote-menu-float .zenx-emote-menu-body .zenx-emote-set {
   .zenx-emote-set-header {
     position: sticky;
@@ -21,10 +24,7 @@
       color: var(--zenx-text);
     }
 
-    &:focus-visible {
-      outline: 2px solid var(--zenx-accent);
-      outline-offset: -2px;
-    }
+    @include defaults.inset-focus(2px);
 
     > svg {
       width: 14px;
@@ -39,26 +39,15 @@
   }
 
   .zenx-emote-set-avatar {
-    display: grid;
-    width: 20px;
-    height: 20px;
-    place-items: center;
-    overflow: hidden;
-    border-radius: 50%;
     background: var(--zenx-surface-active);
     color: var(--zenx-text-secondary);
     font-size: 10px;
     font-weight: 700;
+    @include avatar.frame(20px);
 
     svg {
       width: 12px;
       height: 12px;
-    }
-
-    img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
     }
 
     &[data-provider='kick'] {

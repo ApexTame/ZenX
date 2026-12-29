@@ -27,7 +27,7 @@ function ActiveModLogger(): React.JSX.Element | null {
           tab={log.tab}
           open={log.open}
           entries={log.results}
-          total={log.total}
+          total={log.counts.all}
           emotes={log.emotes}
           query={log.query}
           onQueryChange={log.setQuery}

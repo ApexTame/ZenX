@@ -40,7 +40,16 @@ function storeSettledPreview(key: string, value: UrlPreviewData | null): UrlPrev
   return value;
 }
 
-export function resolveUrlPreviewTarget(url: string, options: UrlPreviewOptions): UrlPreviewTarget | null {
+export function resolveUrlPreviewTarget(value: string, options: UrlPreviewOptions): UrlPreviewTarget | null {
+  if (!options.kickClips && !options.twitchClips && !options.youtube) return null;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+
   if (options.kickClips) {
     const clipId = getKickClipId(url);
     if (clipId) return { provider: 'kick-clip', key: `kick-clip:${clipId}`, id: clipId };

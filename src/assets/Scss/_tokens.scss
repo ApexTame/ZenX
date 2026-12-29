@@ -84,18 +84,13 @@
 
   @include defaults.border-box;
 
-  button {
+  button,
+  button:hover,
+  button:focus-visible,
+  button:active {
     transform: none;
     translate: none;
     scale: none;
-
-    &:hover,
-    &:focus-visible,
-    &:active {
-      transform: none;
-      translate: none;
-      scale: none;
-    }
   }
 }
 

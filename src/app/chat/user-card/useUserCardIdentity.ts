@@ -2,7 +2,7 @@ import { useUserCardContext } from '~/app/chat/user-card/UserCardContext';
 import { useUserCardProfile } from '~/app/chat/user-card/useUserCardProfile';
 import { useUserCardRoles } from '~/app/chat/user-card/useUserCardRoles';
 import { openGiftSubscriptionDialog } from '~/app/chat/user-card/userCardModel';
-import { getBadgeLookupKeys } from '~/common/chat/badgePresentation';
+import { buildResolvedIdentity, getBadgeLookupKeys } from '~/common/chat/badgePresentation';
 
 const roleNames = new Set(['moderator', 'vip', 'og']);
 
@@ -21,14 +21,7 @@ export function useUserCardIdentity() {
   } = useUserCardContext();
   const profile = useUserCardProfile(request.sender, channelSlug);
   const sender = history.messages.at(-1)?.sender ?? request.sender;
-  const roleSender = {
-    ...sender,
-    identity: {
-      ...sender.identity,
-      badges: profile.value.badges?.length ? profile.value.badges : sender.identity.badges,
-      badges_v2: profile.value.badgesV2?.length ? profile.value.badgesV2 : sender.identity.badges_v2,
-    },
-  };
+  const roleSender = buildResolvedIdentity(sender, sender, profile.value);
   const roleState = useUserCardRoles(channelSlug, roleSender, canManageRoles ? access.signal : null);
   const canGift =
     channelId !== null &&

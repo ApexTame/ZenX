@@ -4,14 +4,14 @@
   @include player-button.action;
   @include player-button.busy;
 
-  &[data-restarting] svg {
+  &[aria-busy='true'] svg {
     animation: zenx-spin 800ms linear infinite;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .zenx-refresh-button,
-  .zenx-refresh-button[data-restarting] svg {
+  .zenx-refresh-button[aria-busy='true'] svg {
     transition: none;
     animation: none;
   }

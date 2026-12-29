@@ -1,15 +1,10 @@
 import PinIcon from '~/assets/Icons/ActionIcons/PinIcon';
 import ReplyIcon from '~/assets/Icons/ActionIcons/ReplyIcon';
-import type { ModerationController } from '~/composables/useModeration';
-import type { ChatMessage } from '~/types/chat';
 import { ActionButton, ModerationButtons } from '~/app/chat/ActionBar/ActionButton';
 import { CopyButton } from '~/app/chat/ActionBar/CopyButton';
 import { useToggleSetting } from '~/composables/useModuleSetting';
 
-interface ActionBarProps {
-  message: ChatMessage;
-  moderation: ModerationController;
-  onDelete?: () => void;
+interface ActionBarProps extends React.ComponentProps<typeof ModerationButtons> {
   onPin?: () => void;
   onReply?: () => void;
 }

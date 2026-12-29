@@ -1,6 +1,6 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import type { useChatSession } from '~/composables/chat/useChatSession';
-import type { KickChatActions } from '~/common/chat/kickChatHook';
+import type { KickChatActions } from '~/common/chat/kickChatActions';
 import type { ChatTimeline } from '~/common/chat/chatTimeline';
 import type { TimestampSettings } from '~/store/timestamps';
 import { formatLocaleNumber } from '~/common/locale';

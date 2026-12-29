@@ -120,7 +120,6 @@ export function useUserCardHistory(
     historyVersion: history.version,
     hasMore: history.status !== 'error' && history.cursor !== null && history.cursor > 0,
     error: history.status === 'error',
-    retry: loadMore,
     loadMore,
   };
 }

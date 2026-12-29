@@ -7,13 +7,8 @@ import type { SelectBoxProps } from '~/app/settings/components/inputs/useSelectB
 
 export type { SelectOption } from '~/app/settings/components/inputs/useSelectBox';
 
-export default function SelectBox<T extends string>({
-  value,
-  options,
-  onChange,
-  ariaLabel = 'Select an option',
-  disabled = false,
-}: SelectBoxProps<T>): React.JSX.Element {
+export default function SelectBox<T extends string>(props: SelectBoxProps<T>): React.JSX.Element {
+  const { value, options, ariaLabel = 'Select an option', disabled = false } = props;
   const {
     baseId,
     triggerRef,
@@ -28,8 +23,8 @@ export default function SelectBox<T extends string>({
     selectOption,
     highlightPointerOption,
     handleKeyDown,
-  } = useSelectBox({ value, options, onChange, disabled });
-  const expanded = isOpen && Boolean(position);
+  } = useSelectBox(props);
+  const expanded = Boolean(position);
 
   return (
     <div className="zenx-select" data-disabled={disabled || undefined} data-open={isOpen || undefined}>
@@ -53,8 +48,7 @@ export default function SelectBox<T extends string>({
         <ChevronDownIcon aria-hidden="true" />
       </button>
 
-      {isOpen &&
-        position &&
+      {position &&
         createPortal(
           <div
             ref={menuRef}
@@ -63,14 +57,7 @@ export default function SelectBox<T extends string>({
             className="zenx-select-menu"
             data-zenx-settings-popover=""
             aria-label={ariaLabel}
-            style={{
-              top: position.top,
-              bottom: position.bottom,
-              left: position.left,
-              minWidth: position.width,
-              maxWidth: position.maxWidth,
-              maxHeight: position.maxHeight,
-            }}
+            style={position}
           >
             {options.map((option, index) => {
               const selected = option.value === value;
@@ -83,7 +70,6 @@ export default function SelectBox<T extends string>({
                   id={`${baseId}-option-${index}`}
                   className="zenx-select-option"
                   data-highlighted={index === highlightedIndex || undefined}
-                  data-selected={selected || undefined}
                   aria-selected={selected}
                   onPointerDown={(event) => event.preventDefault()}
                   onPointerMove={() => highlightPointerOption(index)}

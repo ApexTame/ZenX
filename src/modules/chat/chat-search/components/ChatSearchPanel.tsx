@@ -25,7 +25,7 @@ function getEmptyState(
   isVod: boolean,
   isClip: boolean,
 ): { title: string; description: string } | null {
-  if (results.total || results.error) return null;
+  if (results.total) return null;
   if (results.indexed) {
     return {
       title: 'No matching messages',
@@ -55,7 +55,6 @@ export default function ChatSearchPanel({ session, closing, onClose }: ChatSearc
   const [transparent, setTransparent] = useState(false);
   const { element, style, startDragging } = useDraggable({
     initialPosition: { x: Math.max(8, (window.innerWidth - 780) / 2), y: Math.max(8, (window.innerHeight - 560) / 2) },
-    keepInViewport: true,
     viewportPadding: 8,
     closeOnOutside: false,
     onClose,
@@ -71,7 +70,6 @@ export default function ChatSearchPanel({ session, closing, onClose }: ChatSearc
     search.tab === 'transcript' ? transcript.canExport : search.ready && results.total > 0 && !results.error;
   const handleExport = search.tab === 'transcript' ? transcript.exportTranscript : session.export;
   const hasFilter = Boolean(query.text || query.username.trim());
-  const emptyState = getEmptyState(results, search.isVod, search.isClip);
   const resultsKey = `${query.text}\0${query.username}\0${query.newestFirst ? 1 : 0}\0${range.from}\0${range.to}`;
 
   const renderMainContent = (): React.JSX.Element => {
@@ -96,11 +94,7 @@ export default function ChatSearchPanel({ session, closing, onClose }: ChatSearc
         {results.error}
       </div>
     ) : !search.ready ? (
-      <ChatSearchLoading
-        progress={snapshot.progress}
-        indexed={results.indexed}
-        error={snapshot.error ?? results.error}
-      />
+      <ChatSearchLoading progress={snapshot.progress} indexed={results.indexed} error={snapshot.error} />
     ) : null;
 
     if (search.tab === 'stats') {
@@ -127,7 +121,7 @@ export default function ChatSearchPanel({ session, closing, onClose }: ChatSearc
             context={search.context}
             selectedId={query.contextId}
             emotes={search.emotes}
-            emptyState={emptyState}
+            emptyState={getEmptyState(results, search.isVod, search.isClip)}
             onWindow={session.setWindow}
             onContext={search.selectContext}
             onSeek={search.seek}

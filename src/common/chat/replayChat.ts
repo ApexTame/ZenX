@@ -1,7 +1,7 @@
 import { getReplayChatHistory, getReplayRetryDelayMs, isRetryableReplayError } from '~/lib/Kick/getChat';
 import type { ReplayHistoryPage } from '~/lib/Kick/getChat';
 import { sleepAbortable } from '~/lib/http';
-import { createReplayBuffer, parseReplayTime, toOldestFirst, upperBound } from '~/common/chat/replayTimeline';
+import { createReplayBuffer, toOldestFirst, upperBound } from '~/common/chat/replayTimeline';
 import type { ReplaySegment } from '~/common/chat/replayTimeline';
 import type { ChatMessage } from '~/types/chat';
 import type { ReplaySource } from '~/types/playback';
@@ -35,41 +35,17 @@ function toCursorUs(ms: number): string {
   return String(BigInt(Math.max(0, Math.floor(ms))) * 1_000n);
 }
 
-function nextCursor(raw: string | null, current: bigint): string | null {
-  if (!raw || !/^\d+$/u.test(raw)) return null;
-  // Kick excludes the exact cursor microsecond; +1 keeps boundary ties without repeating pages.
-  const next = BigInt(raw) + 1n;
-  return next < current ? String(next) : null;
-}
-
-function pageOldestMs(messages: readonly ChatMessage[], cursorUs: string | null): number | null {
-  // Prefer Kick's exact microsecond cursor because message.createdAt is truncated to whole seconds.
-  if (cursorUs && /^\d+$/u.test(cursorUs)) return Number(BigInt(cursorUs) / 1_000n);
-  let oldest: number | null = null;
-  for (const message of messages) {
-    const time = parseReplayTime(message.createdAt);
-    if (oldest === null || time < oldest) oldest = time;
-  }
-  return oldest;
-}
-
-function clampLimit(limit: number): number {
-  return Math.max(1, Math.min(1_000, Math.floor(limit)));
-}
-
 /** Coordinates VOD and clip chat replay with merged interval caching, sub-second pacing, and O(k) appends. */
 export function createReplayChat(options: ReplayChatOptions) {
   const vodStart = options.source.startedAt;
   const buffer = createReplayBuffer(vodStart);
   const timers: Partial<Record<TimerKey, ReturnType<typeof setTimeout>>> = {};
-  const playback = {
-    playhead: vodStart + Math.max(0, options.source.offsetSeconds) * 1_000,
+  const playback: { playhead: number; rate: number; vodEnd: number | null } = {
+    playhead: vodStart,
     rate: 1,
-    vodEnd: options.source.durationSeconds
-      ? vodStart + (options.source.offsetSeconds + options.source.durationSeconds) * 1_000
-      : null,
+    vodEnd: null,
   };
-  const limits = { base: clampLimit(options.historyLimit), active: clampLimit(options.historyLimit) };
+  const limits = { base: options.historyLimit, active: options.historyLimit };
   const retry = { attempts: 0, after: 0, stopped: false };
 
   let segment: ReplaySegment | null = null;
@@ -176,12 +152,17 @@ export function createReplayChat(options: ReplayChatOptions) {
   };
 
   const advancePage = (page: ReplayHistoryPage, cursor: string, oldest: number) => {
-    const rawOldest = pageOldestMs(page.messages, page.cursor);
-    const next = nextCursor(page.cursor, BigInt(cursor));
+    if (!page.cursor || !/^\d+$/u.test(page.cursor)) return { oldest, cursor, exhausted: true };
+    // Prefer Kick's exact microsecond cursor because message.createdAt is truncated to whole seconds.
+    const cursorUs = BigInt(page.cursor);
+    const oldestMs = Number(cursorUs / 1_000n);
+    // Kick excludes the exact cursor microsecond; +1 keeps boundary ties without repeating pages.
+    const next = cursorUs + 1n;
+    const advances = next < BigInt(cursor);
     return {
-      oldest: rawOldest === null ? oldest : Math.min(oldest, rawOldest),
-      cursor: next ?? cursor,
-      exhausted: !next || (rawOldest !== null && rawOldest <= vodStart),
+      oldest: Math.min(oldest, oldestMs),
+      cursor: advances ? String(next) : cursor,
+      exhausted: !advances || oldestMs <= vodStart,
     };
   };
 
@@ -241,7 +222,7 @@ export function createReplayChat(options: ReplayChatOptions) {
 
         collected = [...toOldestFirst(page.messages), ...collected];
         for (const message of page.messages) {
-          const time = parseReplayTime(message.createdAt);
+          const time = Date.parse(message.createdAt);
           if (time >= vodStart && time <= playback.playhead) countAtPlayhead += 1;
         }
 
@@ -376,11 +357,10 @@ export function createReplayChat(options: ReplayChatOptions) {
     },
 
     setHistoryLimit(nextLimit: number): void {
-      const normalized = clampLimit(nextLimit);
-      if (normalized === limits.base) return;
+      if (nextLimit === limits.base) return;
       if (request?.kind === 'previous') cancelRequest();
-      limits.base = normalized;
-      limits.active = normalized;
+      limits.base = nextLimit;
+      limits.active = nextLimit;
       if (segment && segment.start <= playback.playhead && playback.playhead <= segment.end) {
         publish(segment, true);
         if (!buffer.hasHistoryAt(segment, playback.playhead, limits.active, 180_000)) sync(false);

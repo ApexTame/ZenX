@@ -11,7 +11,6 @@ const controlledByMasterToggle = { setting: ids.all, equals: true };
 const multipleBlockerWarning = {
   title: 'Use one adblocker on Kick',
   description: 'Disable other adblockers on Kick before enabling ZenX. Running several can cause playback problems.',
-  confirmLabel: 'Enable',
   acceptedSetting: ids.warningAccepted,
 };
 

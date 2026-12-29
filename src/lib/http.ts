@@ -162,8 +162,6 @@ export function createPromiseCache<Key, Value>({
       if (cached && (cached.expiresAt === null || cached.expiresAt > now)) {
         return raceAbort(cached.promise, signal);
       }
-      if (cached) entries.delete(key);
-
       prune(now);
 
       const promise = load().then(

@@ -3,7 +3,6 @@ import { normalizeChatHistory } from '~/common/chat/messages';
 import { asRecord, readString } from '~/common/objects';
 import { HttpError, sleepAbortable } from '~/lib/http';
 import { KickApi, kickJson } from '~/lib/Kick/request';
-import { log } from '~/lib/logger';
 
 export interface ReplayHistoryPage {
   messages: ChatMessage[];
@@ -41,13 +40,6 @@ export async function getReplayChatHistory(
   replayRequests += 1;
   try {
     const history = await getReplayHistoryResponse(channelId, query, signal);
-    log.debug('VOD chat history response', {
-      cursor: cursorUs,
-      messages: history.messages.length,
-      firstTimestamp: readString(history.messages[0], 'created_at'),
-      lastTimestamp: readString(history.messages.at(-1), 'created_at'),
-      hasNextPage: Boolean(history.cursor),
-    });
     return { messages: normalizeChatHistory(history.messages), cursor: history.cursor };
   } finally {
     replayRequests -= 1;

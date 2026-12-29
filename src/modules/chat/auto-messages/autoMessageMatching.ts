@@ -20,7 +20,6 @@ export function parseAutoMessageEvent(event: RealtimeEvent): AutoMessageEvent | 
   const message = event.message;
   if (message) {
     if (message.moderationState || message.moderationActive || message.autoModeration) return null;
-    const createdAt = Date.parse(message.createdAt);
     return {
       id: message.id,
       messageId: message.id,
@@ -29,11 +28,11 @@ export function parseAutoMessageEvent(event: RealtimeEvent): AutoMessageEvent | 
       username: message.sender.username,
       message: message.content,
       count: 1,
-      createdAt: Number.isFinite(createdAt) ? createdAt : null,
+      createdAt: Date.parse(message.createdAt),
     };
   }
   const parsed = parseChatEvent(event.name, event.data);
-  if (!parsed || !['sub', 'celebration', 'gift', 'raid', 'kicks', 'reward'].includes(parsed.kind)) return null;
+  if (!parsed) return null;
   if (parsed.kind === 'sub' || parsed.kind === 'celebration')
     return {
       id: parsed.id,

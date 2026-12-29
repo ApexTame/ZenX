@@ -146,17 +146,12 @@ export function deleteMessage(
   );
 }
 
-export function pinMessage(
-  channelSlug: string,
-  messageId: string,
-  duration = 120,
-  signal?: AbortSignal,
-): Promise<void> {
+export function pinMessage(channelSlug: string, messageId: string, signal?: AbortSignal): Promise<void> {
   return requestFirst(
     [
       {
         url: `${KickApi.origin}/api/v2/channels/${encodeURIComponent(channelSlug)}/pinned-message`,
-        options: { method: 'POST', json: { message_id: messageId, duration } },
+        options: { method: 'POST', json: { message_id: messageId, duration: 120 } },
       },
     ],
     signal,

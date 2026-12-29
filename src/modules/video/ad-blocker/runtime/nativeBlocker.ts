@@ -2,6 +2,7 @@ import { getKickRoute } from '~/common/kickRoute';
 import { asRecord } from '~/common/objects';
 import { patchReactRenderer, watchReactComponents } from '~/composables/UseReactHook';
 import type { ReactFiber } from '~/composables/UseReactHook';
+import { hasMethods } from '~/composables/usePlayerHost';
 import { getCurrentChannelSlug, normalizeChannelSlug } from '../core/preferences';
 import type { AdBlockerPolicy, AdBlockKind } from '../core/types';
 
@@ -11,7 +12,6 @@ interface BannerErrorBoundary {
   forceUpdate: () => void;
 }
 
-type BannerPlacement = { channel: string; boundary: BannerErrorBoundary };
 type PlayerPlacement = { kind: Exclude<AdBlockKind, 'banners'>; channel: string };
 
 const MaxBannerTreeDepth = 8;
@@ -194,15 +194,12 @@ export function startNativeAdBlocker(
     },
   });
 
-  const stopBanners = watchReactComponents<Record<string, unknown>, BannerPlacement>({
+  const stopBanners = watchReactComponents<Record<string, unknown>, BannerErrorBoundary>({
     document: page.document,
     filter: 'class',
     identify: (fiber) => {
-      if (!fiber.memoizedProps || !fiber.stateNode || typeof fiber.stateNode !== 'object') return null;
-      const instance = asRecord(fiber.stateNode);
-      if (typeof instance?.render !== 'function' || typeof instance.forceUpdate !== 'function') {
-        return null;
-      }
+      const instance = fiber.stateNode;
+      if (!fiber.memoizedProps || !hasMethods<BannerErrorBoundary>(instance, ['render', 'forceUpdate'])) return null;
       const bannerSlot = findBannerSlotProps(fiber.memoizedProps.children);
       if (!bannerSlot) return null;
 
@@ -211,19 +208,19 @@ export function startNativeAdBlocker(
 
       return {
         key: `banner:${channel}`,
-        data: { channel, boundary: instance as unknown as BannerErrorBoundary },
+        data: instance,
       };
     },
-    hook: (_fiber, placement) => {
-      const { boundary } = placement;
+    hook: (_fiber, boundary) => {
       const originalRender = boundary.render;
       const hasOwnRender = Object.hasOwn(boundary, 'render');
       let counted = false;
 
       const suppressedRender = (): unknown => {
         const slot = findBannerSlotProps(boundary.props.children);
-        const channel = slot ? resolvePlacementChannel(slot, page) : placement.channel;
-        if (!active || !slot || !policy(channel).banners) return originalRender.call(boundary);
+        if (!active || !slot) return originalRender.call(boundary);
+        const channel = resolvePlacementChannel(slot, page);
+        if (!policy(channel).banners) return originalRender.call(boundary);
 
         if (!counted && hasFilledGptBanner(page, slot)) {
           counted = true;

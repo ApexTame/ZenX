@@ -31,10 +31,7 @@ function peekCache<Value>(cache: Map<string, CacheEntry<Value>>, key: string): C
 function setCache<Value>(cache: Map<string, CacheEntry<Value>>, key: string, value: Value, limit: number): void {
   cache.delete(key);
   cache.set(key, { value, fetchedAt: Date.now() });
-  if (cache.size > limit) {
-    const oldest = cache.keys().next().value;
-    if (oldest !== undefined) cache.delete(oldest);
-  }
+  if (cache.size > limit) cache.delete(cache.keys().next().value!);
 }
 
 export function useChannelSuggestions(rawQuery: string, expanded: boolean, excluded: readonly string[]) {
@@ -43,7 +40,7 @@ export function useChannelSuggestions(rawQuery: string, expanded: boolean, exclu
   const [countRevision, setCountRevision] = useState(0);
   // Keep the active result stable across cache expiry. Reopening or changing the query checks freshness again.
   const request = useMemo(
-    () => (expanded && query ? { query, cached: peekCache(searchCache, query)?.value } : null),
+    () => (expanded ? { query, cached: peekCache(searchCache, query)?.value } : null),
     [expanded, query],
   );
 
@@ -89,7 +86,6 @@ export function useChannelSuggestions(rawQuery: string, expanded: boolean, exclu
   );
 
   const status = !request ? 'idle' : request.cached ? 'ready' : (current?.status ?? 'loading');
-  const updating = status === 'loading';
 
   const liveSlugs = useMemo(
     () =>
@@ -145,5 +141,5 @@ export function useChannelSuggestions(rawQuery: string, expanded: boolean, exclu
     return () => window.clearTimeout(timer);
   }, [nextExpiry]);
 
-  return { suggestions, status, updating, counts } as const;
+  return { suggestions, status, counts } as const;
 }

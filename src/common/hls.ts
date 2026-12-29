@@ -6,6 +6,31 @@ interface PlaylistVariant {
   bandwidth: number;
 }
 
+function parseKickVodUrl(value: unknown): URL | null {
+  if (typeof value !== 'string') return null;
+  try {
+    const url = new URL(value);
+    const isKickVodHost = /^(?:stream\.kick\.com|production-kick-vod[.-][a-z0-9.-]+)$/u.test(url.hostname);
+    return url.protocol === 'https:' && isKickVodHost ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+export function parseDirectVodMaster(value: unknown): URL | null {
+  const url = parseKickVodUrl(value);
+  return url?.pathname.endsWith('/media/hls/master.m3u8') ? url : null;
+}
+
+export function deriveMasterFromThumbnail(thumbnail: unknown): URL | null {
+  const url = parseKickVodUrl(thumbnail);
+  if (!url) return null;
+  const marker = url.pathname.indexOf('/media/thumbnails/');
+  if (marker === -1) return null;
+  url.pathname = `${url.pathname.slice(0, marker)}/media/hls/master.m3u8`;
+  return url;
+}
+
 export function parseHlsAttributes(value: string): Record<string, string> {
   const attributes: Record<string, string> = {};
   const pattern = /([A-Z0-9-]+)=("[^"]*"|[^,]*)/gu;

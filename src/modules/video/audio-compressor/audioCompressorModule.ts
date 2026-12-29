@@ -1,7 +1,7 @@
 import ShortcutInput from '~/app/settings/components/inputs/ShortcutInput';
 import { defineModule, select, slider, text, toggle } from '~/modules/moduleDefinition';
 import { startAudioCompressor } from '~/modules/video/audio-compressor/audioCompressor';
-import { compressorSettingIds } from '~/modules/video/audio-compressor/compressorConfig';
+import { compressorRanges, compressorSettingIds } from '~/modules/video/audio-compressor/compressorConfig';
 
 export default defineModule('audio-compressor', ['Video', 'Audio'], {
   label: 'Audio Compressor',
@@ -40,27 +40,21 @@ export default defineModule('audio-compressor', ['Video', 'Audio'], {
         [compressorSettingIds.gain]: slider({
           label: 'Default Compressor Gain',
           description: 'Starting gain for each player.',
-          defaultValue: 100,
-          min: 0,
-          max: 1000,
+          ...compressorRanges.gain,
           step: 1,
           unit: '%',
         }),
         [compressorSettingIds.minGain]: slider({
           label: 'Minimum Compressor Gain',
           description: 'Lowest available gain.',
-          defaultValue: 0,
-          min: 0,
-          max: 100,
+          ...compressorRanges.minGain,
           step: 1,
           unit: '%',
         }),
         [compressorSettingIds.maxGain]: slider({
           label: 'Maximum Compressor Gain',
           description: 'Highest available gain.',
-          defaultValue: 200,
-          min: 100,
-          max: 1000,
+          ...compressorRanges.maxGain,
           step: 1,
           unit: '%',
         }),
@@ -76,45 +70,35 @@ export default defineModule('audio-compressor', ['Video', 'Audio'], {
     [compressorSettingIds.threshold]: slider({
       label: 'Compressor Threshold',
       description: 'Volume level where compression starts.',
-      defaultValue: -50,
-      min: -100,
-      max: 0,
+      ...compressorRanges.threshold,
       step: 1,
       unit: ' dB',
     }),
     [compressorSettingIds.knee]: slider({
       label: 'Compressor Knee',
       description: 'How gradually compression starts.',
-      defaultValue: 40,
-      min: 0,
-      max: 40,
+      ...compressorRanges.knee,
       step: 1,
       unit: ' dB',
     }),
     [compressorSettingIds.ratio]: slider({
       label: 'Compressor Ratio',
       description: 'Compression strength.',
-      defaultValue: 12,
-      min: 1,
-      max: 20,
+      ...compressorRanges.ratio,
       step: 1,
       unit: ':1',
     }),
     [compressorSettingIds.attack]: slider({
       label: 'Compressor Attack',
       description: 'How quickly compression starts.',
-      defaultValue: 0,
-      min: 0,
-      max: 1000,
+      ...compressorRanges.attack,
       step: 1,
       unit: ' ms',
     }),
     [compressorSettingIds.release]: slider({
       label: 'Compressor Release',
       description: 'How quickly compression stops.',
-      defaultValue: 250,
-      min: 0,
-      max: 1000,
+      ...compressorRanges.release,
       step: 1,
       unit: ' ms',
     }),

@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MediaDownloadFormat, MediaDownloadProgress, MediaVariant } from '~/lib/mediaDownload';
 import {
-  estimateMediaDownloadBytes,
-  formatMediaDownloadBytes,
+  formatMediaDownloadSize,
   getDownloadFileName,
   sanitizeMediaFileName,
   downloadMedia,
@@ -19,12 +18,6 @@ interface QualityState {
   error: string;
 }
 
-interface DownloadState {
-  status: 'idle' | 'downloading' | 'error';
-  error: string;
-  progress: MediaDownloadProgress;
-}
-
 export function useVodDownloader(playback: VodPlayback, host: HTMLElement) {
   const { manifestUrl, duration } = playback;
   const [qualities, setQualities] = useState<QualityState | null>(null);
@@ -37,12 +30,8 @@ export function useVodDownloader(playback: VodPlayback, host: HTMLElement) {
   const [fileName, setFileName] = useState(() => sanitizeMediaFileName(`${playback.channelName} - ${playback.title}`));
   const [range, setRange] = useState<{ start: number; end: number } | null>(null);
   const { start, end } = range ?? { start: 0, end: duration };
-  const [download, setDownload] = useState<DownloadState>({
-    status: 'idle',
-    error: '',
-    progress: { completedSegments: 0, totalSegments: 0 },
-  });
-  const { status: state, error, progress } = download;
+  const [progress, setProgress] = useState<MediaDownloadProgress | null>(null);
+  const [error, setError] = useState('');
   const downloadController = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -86,10 +75,8 @@ export function useVodDownloader(playback: VodPlayback, host: HTMLElement) {
       ? 'Choose a valid time range within this VOD.'
       : 'Waiting for the VOD duration.';
   const estimatedSize =
-    selectedVariant && validRange && (format === 'mp3' || selectedVariant.bandwidth > 0)
-      ? formatMediaDownloadBytes(estimateMediaDownloadBytes(selectedVariant, end - start, format))
-      : '';
-  const progressPercent = progress.totalSegments
+    selectedVariant && validRange ? formatMediaDownloadSize(selectedVariant, end - start, format) : '';
+  const progressPercent = progress?.totalSegments
     ? Math.round((progress.completedSegments / progress.totalSegments) * 100)
     : 0;
   const disabledReason = !selectedVariant
@@ -117,11 +104,8 @@ export function useVodDownloader(playback: VodPlayback, host: HTMLElement) {
 
     const controller = new AbortController();
     downloadController.current = controller;
-    setDownload({
-      status: 'downloading',
-      error: '',
-      progress: { completedSegments: 0, totalSegments: 0 },
-    });
+    setError('');
+    setProgress({ completedSegments: 0, totalSegments: 0 });
 
     try {
       await downloadMedia({
@@ -133,24 +117,21 @@ export function useVodDownloader(playback: VodPlayback, host: HTMLElement) {
         pageDocument: host.ownerDocument,
         signal: controller.signal,
         onProgress: (nextProgress): void => {
-          if (downloadController.current === controller)
-            setDownload((current) => ({ ...current, progress: nextProgress }));
+          if (downloadController.current === controller) setProgress(nextProgress);
         },
       });
-      if (downloadController.current === controller) setDownload((current) => ({ ...current, status: 'idle' }));
     } catch (reason: unknown) {
-      if (downloadController.current !== controller) return;
-      if (reason instanceof DOMException && reason.name === 'AbortError') {
-        setDownload((current) => ({ ...current, status: 'idle' }));
-        return;
+      if (
+        downloadController.current === controller &&
+        !(reason instanceof DOMException && reason.name === 'AbortError')
+      ) {
+        setError(reason instanceof Error ? reason.message : 'The VOD could not be downloaded.');
       }
-      setDownload((current) => ({
-        ...current,
-        status: 'error',
-        error: reason instanceof Error ? reason.message : 'The VOD could not be downloaded.',
-      }));
     } finally {
-      if (downloadController.current === controller) downloadController.current = null;
+      if (downloadController.current === controller) {
+        downloadController.current = null;
+        setProgress(null);
+      }
     }
   };
 
@@ -167,7 +148,7 @@ export function useVodDownloader(playback: VodPlayback, host: HTMLElement) {
     fileName,
     start,
     end,
-    state,
+    downloading: progress !== null,
     error,
     rangeError,
     estimatedSize,

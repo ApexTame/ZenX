@@ -38,11 +38,7 @@ export function useKeywordRulesEditor() {
   const isExistingDraft = Boolean(draft && rules.some((rule) => rule.id === draft.id));
 
   const editRule = (rule = createKeywordRule(currentChannel())): void => {
-    setDraft({
-      ...rule,
-      protectRoles: getRuleProtectRoles(rule),
-      reason: rule.reason ?? '',
-    });
+    setDraft(rule);
     setStatus('');
   };
 
@@ -83,6 +79,22 @@ export function useKeywordRulesEditor() {
     }
   };
 
+  const writeDraft = async (action: 'save' | 'delete', rule: KeywordModerationRule): Promise<void> => {
+    const controller = lifetime.current;
+    setBusy(true);
+    try {
+      if (action === 'save') await saveKeywordRule(rule);
+      else await deleteKeywordRule(rule.id);
+      if (controller?.signal.aborted) return;
+      setDraft(null);
+      setStatus(action === 'save' ? 'Rule saved.' : 'Rule deleted.');
+    } catch {
+      if (!controller?.signal.aborted) setStatus(`Could not ${action} the rule. Try again.`);
+    } finally {
+      if (!controller?.signal.aborted) setBusy(false);
+    }
+  };
+
   const saveRule = async (): Promise<void> => {
     if (!draft || busy) return;
     const error = validateKeywordRule(draft);
@@ -100,35 +112,12 @@ export function useKeywordRulesEditor() {
       channelSlug: draft.scope === 'shared' ? '' : getRuleChannels(draft).join(', '),
     };
 
-    const controller = lifetime.current;
-    setBusy(true);
-    try {
-      await saveKeywordRule(rule);
-      if (controller?.signal.aborted) return;
-      setDraft(null);
-      setStatus('Rule saved.');
-    } catch {
-      if (!controller?.signal.aborted) setStatus('Could not save the rule. Try again.');
-    } finally {
-      if (!controller?.signal.aborted) setBusy(false);
-    }
+    await writeDraft('save', rule);
   };
 
   const removeRule = async (): Promise<void> => {
     if (!draft || busy) return;
-
-    const controller = lifetime.current;
-    setBusy(true);
-    try {
-      await deleteKeywordRule(draft.id);
-      if (controller?.signal.aborted) return;
-      setDraft(null);
-      setStatus('Rule deleted.');
-    } catch {
-      if (!controller?.signal.aborted) setStatus('Could not delete the rule. Try again.');
-    } finally {
-      if (!controller?.signal.aborted) setBusy(false);
-    }
+    await writeDraft('delete', draft);
   };
 
   return {

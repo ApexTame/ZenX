@@ -103,7 +103,7 @@ export function CustomHideElementsEditor({ onClose }: ModuleEditorProps): React.
       doneDisabled={pending > 0}
       onDone={onClose}
     >
-      <div className="zenx-hidden-list">
+      <div className="zenx-editor-list">
         {rules.map((rule) => (
           <CustomHiddenRuleRow key={rule.id} rule={rule} save={save} />
         ))}

@@ -12,7 +12,7 @@ interface UpdateNotices extends UpdateNoticeState {
 }
 
 export function useUpdateNotices(): UpdateNotices {
-  const snapshot = useSyncExternalStore(subscribeUpdateNotices, getUpdateNoticeSnapshot, getUpdateNoticeSnapshot);
+  const snapshot = useSyncExternalStore(subscribeUpdateNotices, getUpdateNoticeSnapshot);
 
   useEffect(() => {
     // Remounting retries acknowledgments that failed to persist.

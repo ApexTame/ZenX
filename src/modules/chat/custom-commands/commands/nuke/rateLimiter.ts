@@ -50,7 +50,7 @@ export class NukeRateLimiter {
     return delayMs;
   }
 
-  async acquire(signal: AbortSignal): Promise<boolean> {
+  async acquire(signal: AbortSignal): Promise<void> {
     while (!signal.aborted) {
       const now = Date.now();
       if (this.backoffUntil > now) {
@@ -61,13 +61,11 @@ export class NukeRateLimiter {
       this.refill();
       if (this.tokens >= 1) {
         this.tokens -= 1;
-        return true;
+        return;
       }
 
       const waitMs = Math.max(25, this.refillIntervalMs - (now - this.lastRefillAt));
       await waitAbortable(waitMs, signal);
     }
-
-    return false;
   }
 }

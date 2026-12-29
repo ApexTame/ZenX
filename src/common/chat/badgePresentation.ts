@@ -1,5 +1,6 @@
 import type { KickChatBadge, KickChatBadgeImage, KickChatSender } from '~/types/chat';
 import type { SubscriberBadge } from '~/types/channel';
+import type { UserCardProfile } from '~/types/user';
 
 const badgeAliases: Record<string, string> = {
   channelsubscriber: 'subscriber',
@@ -66,17 +67,29 @@ export function getBadgeOrder(badge: KickChatBadge): number {
   return order === -1 ? badgeOrder.length : order;
 }
 
-export function getImageBadgeKeys(badges: KickChatBadgeImage[]): Set<string> {
-  return new Set(badges.flatMap((badge) => [normalizeBadgeKey(badge.badge_type), normalizeBadgeKey(badge.name)]));
+export function getImageBadgeKeys(badges: KickChatBadgeImage[]): string[] {
+  return badges.flatMap((badge) => [normalizeBadgeKey(badge.badge_type), normalizeBadgeKey(badge.name)]);
 }
 
 export function getSenderBadgeKeys(sender: KickChatSender): Set<string> {
   const textBadgeKeys = sender.identity.badges.flatMap(getBadgeLookupKeys);
-  const imageBadgeKeys = (sender.identity.badges_v2 ?? []).flatMap((badge) => [
-    normalizeBadgeKey(badge.badge_type),
-    normalizeBadgeKey(badge.name),
-  ]);
+  const imageBadgeKeys = getImageBadgeKeys(sender.identity.badges_v2 ?? []);
   return new Set([...textBadgeKeys, ...imageBadgeKeys].filter(Boolean));
+}
+
+export function buildResolvedIdentity(
+  sender: KickChatSender,
+  resolvedSender: KickChatSender,
+  profile: UserCardProfile,
+): KickChatSender {
+  return {
+    ...sender,
+    identity: {
+      ...resolvedSender.identity,
+      badges: profile.badges?.length ? profile.badges : resolvedSender.identity.badges,
+      badges_v2: profile.badgesV2?.length ? profile.badgesV2 : resolvedSender.identity.badges_v2,
+    },
+  };
 }
 
 export function getDisplayedImageBadges(badges: KickChatBadgeImage[], showAll: boolean): KickChatBadgeImage[] {
@@ -99,14 +112,11 @@ export function getImageBadgeTooltip(badge: KickChatBadgeImage, fallbackCount: n
   return badge.name;
 }
 
-export function getSubscriberMonths(badges: KickChatBadge[]): number | null {
-  const badge = badges.find((candidate) => getBadgeLookupKeys(candidate).includes('subscriber'));
-  return badge ? getTextCount(badge) : null;
-}
-
 export function getLevelBadgeCount(badges: KickChatBadge[]): number | null {
-  const levelBadge = badges.find((badge) => getBadgeLookupKeys(badge).includes('level'));
-  return levelBadge ? getTextCount(levelBadge) : getSubscriberMonths(badges);
+  const badge =
+    badges.find((candidate) => getBadgeLookupKeys(candidate).includes('level')) ??
+    badges.find((candidate) => getBadgeLookupKeys(candidate).includes('subscriber'));
+  return badge ? getTextCount(badge) : null;
 }
 
 export function isSubscriberLevelBadge(badge: KickChatBadgeImage): boolean {

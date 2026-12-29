@@ -5,19 +5,12 @@ import { Badges } from '~/app/chat/badges/Badges';
 import { getModerationLabel } from '~/common/chat/moderation';
 import { MessageTokens } from '~/app/chat/Chat/tokens/MessageTokens';
 import { useSevenTvUsernameStyle } from '~/composables/useSeventvCosmetics';
-
-const messageTimeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+import { formatChatTimestamp } from '~/store/timestamps';
 
 interface UserCardHistoryMessageProps {
   message: UserCardMessage;
   sender: KickChatSender;
   emotes: EmoteMap;
-}
-
-function formatTime(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  return messageTimeFormat.format(date);
 }
 
 export function UserCardHistoryMessage({ message, sender, emotes }: UserCardHistoryMessageProps): React.JSX.Element {
@@ -26,7 +19,7 @@ export function UserCardHistoryMessage({ message, sender, emotes }: UserCardHist
   const moderationLabel = getModerationLabel(message.moderationState);
   return (
     <div className="zenx-user-card-message" data-deleted={message.moderationState ? '' : undefined}>
-      <time className="zenx-user-card-message-timestamp">{formatTime(message.createdAt)}</time>
+      <time className="zenx-user-card-message-timestamp">{formatChatTimestamp(message.createdAt, 'system')}</time>
       <span className="zenx-user-card-message-line">
         <span className="zenx-chat-user">
           <Badges sender={identity} />

@@ -7,8 +7,6 @@ zenx-container {
     bottom: calc(100% - 2px);
     display: inline-flex;
     padding: 2px;
-    border: 1px solid var(--zenx-border);
-    border-radius: var(--zenx-radius-large);
     @include surfaces.popover;
     box-shadow: var(--zenx-shadow-elevated);
     z-index: 2;

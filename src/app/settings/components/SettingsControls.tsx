@@ -11,7 +11,6 @@ interface SubcategoryStyle extends CSSProperties {
 
 interface SettingsControlsProps {
   categoryId: number;
-  categoryName: string;
   subcategories: SettingsSubcategory[];
   definitions: Record<string, ModuleDefinition>;
   moduleNoticeIds: Set<string>;
@@ -30,7 +29,6 @@ function findSubcategory(container: HTMLElement, categoryId: number, subcategory
 
 const SettingsControls = memo(function SettingsControls({
   categoryId,
-  categoryName,
   subcategories,
   definitions,
   moduleNoticeIds,
@@ -176,7 +174,7 @@ const SettingsControls = memo(function SettingsControls({
         };
         return (
           <div id={getSubcategoryAnchorId(categoryId, subcategory.id)} style={subcategoryStyle} key={subcategory.id}>
-            {subcategory.name !== categoryName && <h3>{subcategory.name}</h3>}
+            <h3>{subcategory.name}</h3>
             <div>
               {subcategory.groups.map((group) => (
                 <ModuleGroup

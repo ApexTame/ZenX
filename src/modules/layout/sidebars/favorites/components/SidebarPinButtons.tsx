@@ -4,7 +4,7 @@ import PinOffIcon from '~/assets/Icons/ActionIcons/PinOffIcon';
 import { ComponentPortal } from '~/modules/mountComponent';
 import { useNativeSidebar, useSidebarRows } from '~/modules/layout/sidebars/core/sidebarStore';
 import type { SidebarFavorite } from '~/modules/layout/sidebars/core/sidebarTypes';
-import { toggleSidebarFavorite, useSidebarFavorites } from '~/modules/layout/sidebars/favorites/favoritesStore';
+import { toggleSidebarFavorite } from '~/modules/layout/sidebars/favorites/favoritesStore';
 
 interface PinButtonProps {
   channel: Omit<SidebarFavorite, 'groupId'>;
@@ -53,13 +53,11 @@ function PinButton({ channel, pinned, live }: PinButtonProps): React.JSX.Element
   );
 }
 
-export function SidebarPinButtons(): React.JSX.Element | null {
+export function SidebarPinButtons({ pinned }: { pinned: ReadonlySet<string> }): React.JSX.Element | null {
   const rows = useSidebarRows();
-  const settings = useSidebarFavorites();
   const { expanded } = useNativeSidebar();
   if (!expanded) return null;
 
-  const pinned = new Set(settings.channels.map(({ slug }) => slug));
   return (
     <>
       {rows.map(({ id, name, channel }) =>

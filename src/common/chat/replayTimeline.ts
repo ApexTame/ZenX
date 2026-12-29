@@ -21,16 +21,11 @@ export interface ReplaySegmentInput {
   nextCursor: string | null;
 }
 
-export function parseReplayTime(createdAt: string): number {
-  const time = Date.parse(createdAt);
-  return Number.isFinite(time) ? time : 0;
-}
-
 /** Kick pages run newest first. created_at ties cannot be sorted later, so page order is the only record of them. */
 export function toOldestFirst(messages: readonly ChatMessage[]): ChatMessage[] {
   const first = messages[0];
   const last = messages.at(-1);
-  if (first && last && parseReplayTime(first.createdAt) < parseReplayTime(last.createdAt)) return [...messages];
+  if (first && last && Date.parse(first.createdAt) < Date.parse(last.createdAt)) return [...messages];
   return messages.toReversed();
 }
 
@@ -153,7 +148,7 @@ export function createReplayBuffer(vodStart: number, maxCachedMessages = 4_000) 
       }
       const incoming: ReplayEntry[] = [];
       for (const message of input.messages) {
-        const time = parseReplayTime(message.createdAt);
+        const time = Date.parse(message.createdAt);
         if (time < vodStart) continue;
         incoming.push(cached.get(message.id) ?? { message, time, displayAt: Infinity });
       }

@@ -17,9 +17,8 @@ interface Selection {
   markerId: string | null;
 }
 
-function createAreaPath(activity: number[]): string {
+function createAreaPath(activity: number[], maximum: number): string {
   if (!activity.some((rate) => rate > 0)) return '';
-  const maximum = Math.max(1, ...activity);
   const points = activity.map((rate, index) => ({
     x: ((index + 0.5) / activity.length) * 1_000,
     y: 36 - Math.sqrt(Math.max(0, rate) / maximum) * 32,
@@ -44,8 +43,8 @@ export function VodChatHeatmap({ store, video, progress, videoId, channelSlug, o
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const previewId = useId();
-  const path = useMemo(() => createAreaPath(state.activity), [state.activity]);
-  const peak = Math.max(1, ...state.activity);
+  const peak = useMemo(() => Math.max(1, ...state.activity), [state.activity]);
+  const path = useMemo(() => createAreaPath(state.activity, peak), [state.activity, peak]);
 
   useLayoutEffect(() => {
     const update = (): void => {
@@ -69,7 +68,7 @@ export function VodChatHeatmap({ store, video, progress, videoId, channelSlug, o
   const visible = hovered || focused;
   const showPreview = visible && (marker && marker.kind !== 'emote' ? focused : Boolean(bin?.emotes.length));
   const fraction = duration ? selectedTime / duration : 0;
-  const empty = state.status === 'ready' && !state.activity.some((rate) => rate > 0);
+  const empty = state.status === 'ready' && !path;
   const status = state.status === 'error' ? 'Activity unavailable · Retry' : empty ? 'No chat activity found' : null;
 
   const measureBounds = (): void => {
@@ -84,9 +83,11 @@ export function VodChatHeatmap({ store, video, progress, videoId, channelSlug, o
     selectionRef.current = next;
     setSelection(next);
   };
+  const findBinIndex = (time: number): number =>
+    state.bins.findIndex((entry) => entry.start <= time && entry.end > time);
   const pick = (x: number, markerId: string | null = null): number => {
     const event = state.markers.find((entry) => entry.id === markerId);
-    if (event) return state.bins.findIndex((entry) => entry.start <= event.time && entry.end > event.time);
+    if (event) return findBinIndex(event.time);
     const box = boundsRef.current;
     return box?.width ? Math.max(0, Math.min(count - 1, Math.floor(((x - box.left) / box.width) * count))) : 0;
   };
@@ -148,11 +149,7 @@ export function VodChatHeatmap({ store, video, progress, videoId, channelSlug, o
             event.key === 'PageUp'
               ? state.markers.findLast((entry) => entry.time < selectedTime)
               : state.markers.find((entry) => entry.time > selectedTime);
-          if (next)
-            select(
-              state.bins.findIndex((entry) => entry.start <= next.time && entry.end > next.time),
-              next.id,
-            );
+          if (next) select(findBinIndex(next.time), next.id);
         } else {
           select(
             event.key === 'Home' ? 0 : event.key === 'End' ? count - 1 : index + (event.key === 'ArrowRight' ? 1 : -1),
@@ -191,12 +188,7 @@ export function VodChatHeatmap({ store, video, progress, videoId, channelSlug, o
           selected={visible && entry.id === marker?.id}
           height={
             entry.kind === 'emote'
-              ? Math.sqrt(
-                  (state.bins.find((window) => window.start <= entry.time && window.end > entry.time)?.rate ?? 0) /
-                    peak,
-                ) *
-                  22 +
-                trackHeight
+              ? Math.sqrt((state.bins[findBinIndex(entry.time)]?.rate ?? 0) / peak) * 22 + trackHeight
               : trackHeight / 2
           }
         />

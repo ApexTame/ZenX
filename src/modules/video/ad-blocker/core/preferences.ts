@@ -34,10 +34,8 @@ export function normalizeChannelSlug(value: string): string | null {
 }
 
 export function parseWhitelist(value: unknown): string[] {
-  if (typeof value !== 'string') return [];
-
   try {
-    const parsed: unknown = JSON.parse(value);
+    const parsed: unknown = typeof value === 'string' ? JSON.parse(value) : value;
     if (!Array.isArray(parsed)) return [];
 
     const channels = new Set<string>();
@@ -88,7 +86,7 @@ export function readCachedPreferences(page: Window): AdBlockerPreferences {
         vod: parsed.vod === true,
         endStream: parsed.endStream === true,
         banners: parsed.banners === true,
-        whitelist: parseWhitelist(JSON.stringify(parsed.whitelist)),
+        whitelist: Array.isArray(parsed.whitelist) ? parseWhitelist(parsed.whitelist) : [],
       };
     }
 

@@ -1,8 +1,15 @@
 import { formatAutoModRules } from '~/common/chat/moderation';
+import { formatShortModerationDuration } from '~/common/chat/moderationDuration';
 import type { ChatModerationAction } from '~/types/events';
 
 export type ModerationLogTab = 'all' | 'deleted' | 'sanctions';
 export type ModerationLogEntry = ChatModerationAction & { nukeDispatchedAt?: number };
+
+export const modLogTabTitles: Record<ModerationLogTab, string> = {
+  all: 'All actions',
+  deleted: 'Deleted messages',
+  sanctions: 'Timeouts & bans',
+};
 
 export function formatLogAction(entry: ModerationLogEntry): string {
   switch (entry.kind) {
@@ -18,7 +25,7 @@ export function formatLogAction(entry: ModerationLogEntry): string {
       return 'Timeout removed';
     case 'timeout':
       return entry.duration > 0 && Number.isFinite(entry.duration)
-        ? `Timed out for ${formatLogDuration(entry.duration)}`
+        ? `Timed out for ${formatShortModerationDuration(entry.duration)}`
         : 'Timed out';
   }
 }
@@ -48,11 +55,4 @@ export function filterModerationLogs(
           : [entry.username, entry.moderator, 'message' in entry ? entry.message?.content : ''];
     return [formatLogAction(entry), ...details].join(' ').toLocaleLowerCase().includes(search);
   });
-}
-
-function formatLogDuration(seconds: number): string {
-  if (seconds % 86_400 === 0) return `${seconds / 86_400}d`;
-  if (seconds % 3_600 === 0) return `${seconds / 3_600}h`;
-  if (seconds % 60 === 0) return `${seconds / 60}m`;
-  return `${seconds}s`;
 }

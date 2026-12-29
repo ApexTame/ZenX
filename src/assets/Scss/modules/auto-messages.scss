@@ -5,12 +5,6 @@
   }
 }
 
-.zenx-automessage-rules {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
 .zenx-automessage-rule {
   display: flex;
   align-items: center;
@@ -91,9 +85,7 @@
 
 .zenx-automessage-tools {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
   margin-top: 8px;
 }
 

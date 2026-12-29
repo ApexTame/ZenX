@@ -2,6 +2,7 @@
  * Audio Lines from Lucide, licensed under the ISC License.
  * Copyright Lucide Contributors. https://lucide.dev/license
  */
+import { outlineIconDefaults } from '~/assets/Icons/outlineIconDefaults';
 import type { IconProps } from '~/types/icons';
 
 interface AudioIconProps extends IconProps {
@@ -10,16 +11,7 @@ interface AudioIconProps extends IconProps {
 
 export default function AudioIcon({ slashed = false, ...props }: AudioIconProps): React.JSX.Element {
   return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      {...props}
-    >
+    <svg xmlns="http://www.w3.org/2000/svg" {...outlineIconDefaults} {...props}>
       <path d="M2 10v3" />
       <path d="M6 6v11" />
       <path d="M10 3v18" />

@@ -28,7 +28,6 @@ function copiedViewerRecord(
   previous: Record<string, unknown>,
   manual: boolean,
 ): boolean {
-  if (current === previous) return true;
   if (manual) {
     for (const key of [
       'livestreamId',
@@ -134,10 +133,6 @@ function mapViewerFlags(value: unknown, restore?: ViewerBackup, manual = false):
   return visit(value, 0, restore?.patched, restore?.original);
 }
 
-export function revealHiddenViewerCounts(value: unknown): unknown {
-  return mapViewerFlags(value);
-}
-
 function attachQueryClient(client: ViewerQueryClient): () => void {
   const cache = client.getQueryCache();
   const originals = new Map<KickQuery, ViewerBackup>();
@@ -164,7 +159,7 @@ function attachQueryClient(client: ViewerQueryClient): () => void {
     const previous = originals.get(query);
     if (previous?.patched === data) return;
     const original = previous ? mapViewerFlags(data, previous, manual) : data;
-    const next = revealHiddenViewerCounts(data);
+    const next = mapViewerFlags(data);
     if (next === data && original === data) {
       originals.delete(query);
       return;

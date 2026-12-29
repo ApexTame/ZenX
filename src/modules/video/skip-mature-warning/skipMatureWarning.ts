@@ -1,4 +1,5 @@
 import { asRecord } from '~/common/objects';
+import { createProviderSubscriptions } from '~/composables/providerSubscriptions';
 import { findReactComponent, getReactRoot, watchReactComponents } from '~/composables/UseReactHook';
 import { createObjectId } from '~/composables/usePlayerHost';
 
@@ -55,26 +56,8 @@ function attachMatureContentStore(store: MatureContentStore): () => void {
 }
 
 export function startSkipMatureWarning(pageDocument: Document = document): () => void {
-  const stores = new WeakMap<MatureContentStore, { users: number; dispose: () => void }>();
+  const { retain } = createProviderSubscriptions(attachMatureContentStore);
   const id = createObjectId();
-
-  const retain = (store: MatureContentStore): (() => void) => {
-    let entry = stores.get(store);
-    if (!entry) {
-      entry = { users: 0, dispose: attachMatureContentStore(store) };
-      stores.set(store, entry);
-    }
-    entry.users += 1;
-    let released = false;
-    return (): void => {
-      if (released) return;
-      released = true;
-      entry.users -= 1;
-      if (entry.users > 0) return;
-      stores.delete(store);
-      entry.dispose();
-    };
-  };
 
   const initialStore = asMatureContentStore(
     findReactComponent<Record<string, unknown>>(

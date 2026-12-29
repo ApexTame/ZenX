@@ -22,7 +22,6 @@ interface DragState {
 
 interface DraggableOptions {
   initialPosition?: DraggablePosition;
-  keepInViewport?: boolean;
   viewportPadding: number;
   closeOnOutside: boolean;
   onClose: () => void;
@@ -39,7 +38,6 @@ const interactiveSelector = 'button, input, select, textarea, a';
 
 export function useDraggable({
   initialPosition,
-  keepInViewport = false,
   viewportPadding,
   closeOnOutside,
   onClose,
@@ -165,7 +163,7 @@ export function useDraggable({
   };
 
   useEffect(() => {
-    if (!keepInViewport || !position) return;
+    if (!position) return;
     const clampToViewport = (): void => {
       const card = element.current;
       if (!card) return;
@@ -178,7 +176,7 @@ export function useDraggable({
     };
     window.addEventListener('resize', clampToViewport);
     return (): void => window.removeEventListener('resize', clampToViewport);
-  }, [keepInViewport, position, viewportPadding]);
+  }, [position, viewportPadding]);
 
   const style: CSSProperties = position
     ? { left: Math.round(position.x), top: Math.round(position.y) }

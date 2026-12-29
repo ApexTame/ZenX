@@ -176,17 +176,6 @@ export async function getVodPlayback(videoId: string, signal?: AbortSignal): Pro
   return normalizeVodPlayback(payload, videoId);
 }
 
-async function resolveVodManifestFromPlayback(videoId: string): Promise<ResolvedVodManifest | null> {
-  const normalized = await getVodPlayback(videoId);
-  if (!normalized) return null;
-  return {
-    manifestUrl: normalized.manifestUrl,
-    duration: normalized.duration,
-    language: normalized.language ?? null,
-    title: normalized.title,
-  };
-}
-
 async function resolveVodManifestFromVideoApi(videoId: string): Promise<ResolvedVodManifest | null> {
   const payload = asRecord(
     await kickOptionalJson(`${KickApi.origin}/api/v1/video/${encodeURIComponent(videoId)}`, {
@@ -294,7 +283,7 @@ export function resolveVodManifest(
   return resolvedManifestCache.getOrLoad(
     normalizedId,
     async () => {
-      for (const resolver of [resolveVodManifestFromPlayback, resolveVodManifestFromVideoApi]) {
+      for (const resolver of [getVodPlayback, resolveVodManifestFromVideoApi]) {
         const resolved = await resolver(videoId);
         if (resolved) return resolved;
       }

@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { createEmoteSets } from '~/common/chat/emoteMenuModel';
 import { getEmoteKey } from '~/common/emotes';
 import { FavoriteEmotesSettingId, parseFavoriteEmotes } from '~/common/settings';
@@ -13,7 +13,6 @@ export function useEmoteMenu(emotes: ChatEmote[]) {
   const [collapsedSets, setCollapsedSets] = useState<Set<string>>(() => new Set());
   const storedFavorites = useModuleSetting(FavoriteEmotesSettingId);
   const favorites = useMemo(() => new Set(parseFavoriteEmotes(storedFavorites)), [storedFavorites]);
-  const searchInput = useRef<HTMLInputElement>(null);
   const deferredQuery = useDeferredValue(query);
   const sets = useMemo(() => {
     const result = createEmoteSets(emotes, filter, deferredQuery);
@@ -31,8 +30,6 @@ export function useEmoteMenu(emotes: ChatEmote[]) {
       ? [{ key: 'favorites', name: 'Favorite Emotes', emotes: favoriteEmotes }, ...result]
       : result;
   }, [deferredQuery, emotes, favorites, filter]);
-
-  useEffect(() => searchInput.current?.focus(), []);
 
   const toggleSet = useCallback((key: string): void => {
     setCollapsedSets((current) => {
@@ -53,5 +50,5 @@ export function useEmoteMenu(emotes: ChatEmote[]) {
     [favorites],
   );
 
-  return { filter, query, collapsedSets, favorites, searchInput, sets, setFilter, setQuery, toggleSet, toggleFavorite };
+  return { filter, query, collapsedSets, favorites, sets, setFilter, setQuery, toggleSet, toggleFavorite };
 }

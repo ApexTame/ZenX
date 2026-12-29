@@ -4,7 +4,3 @@ interface ImportMetaEnv {
   readonly VITE_ZENX_DEV_RELOAD_URL: string;
   readonly VITE_ZENX_DEV_LOADER: boolean;
 }
-
-interface ImportMeta {
-  readonly env: ImportMetaEnv;
-}
