@@ -1,3 +1,22 @@
+# December 29, 2026
+
+- Improved: `/nuke` asks you to confirm again if the action or targets change after you see the preview.
+- Improved: Drag to Moderate now waits for the action label to appear before you can apply it.
+- Improved: Stream Search keeps the captions it already loaded when you retry an incomplete VOD transcript.
+- Improved: VOD Download skips quality options that would leave your video without sound and tells you if none are supported.
+- Fixed: `/undo` could lift a newer ban when you tried to undo an expired timeout.
+- Fixed: Words like “ban” in a `/nuke` reason could change the action you selected.
+- Fixed: Bans and timeouts from `/nuke` could appear twice in the moderation log.
+- Fixed: Queued moderation actions could carry over after you switched accounts or channels.
+- Fixed: Keyword Moderation could still act on a message after you disabled the matching rule.
+- Fixed: Protected users could be banned or timed out when their badges failed to load.
+- Fixed: Auto Messages could reply to a message that a moderator had already deleted.
+- Fixed: A short ad at the start of a VOD could erase your saved playback position.
+- Fixed: Audio compressor controls could stop responding when Kick reloaded the player.
+- Fixed: Search and pin buttons could stay hidden when you expanded the Following sidebar.
+- Fixed: Changes to favorite emotes in one tab could overwrite changes you made in another.
+- Fixed: Importing an invalid backup could replace your saved settings.
+
 # December 23, 2026
 
 - Fixed: Highlighted messages losing their color when Alternate Backgrounds is on.
