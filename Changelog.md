@@ -1,3 +1,7 @@
+# January 1, 2027
+
+- Fixed: Chat event cards now use the darker background color.
+
 # December 29, 2026
 
 - Improved: `/nuke` asks you to confirm again if the action or targets change after you see the preview.
